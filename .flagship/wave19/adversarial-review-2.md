@@ -64,3 +64,14 @@ badge dedup/cache non-poisoning, orders-join safety on the my-bids wire.
 web tsc clean · backend tsc clean · eslint clean (19 files) · next build
 green (112 routes) · prod smoke 9/9 routes 200 · save-search chip renders
 on /category/women.
+
+## Post-resolution addendum
+- Native badge-count matcher extended to the web vocabulary
+  (categories/conditions/priceMin-priceMax) — cross-saved rows badge
+  honestly on mobile too (2a936c1f; NUL-byte sentinel corrected in
+  33b45db9).
+- Contract harness: `tile-heart-visible-desktop` now hovers before
+  asserting — the heart is intentional Vinted reveal grammar
+  (a3615155). Full suite 17/17.
+- Backend matcher + schema covered by 3 new tests (filter-only save,
+  plural vocabulary, sort-only rejection) — 20/20 (9fe6c176).
