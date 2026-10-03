@@ -8,8 +8,6 @@
  * surface receives the same shape from the backend quote endpoint.
  */
 
-import { WALLET_BALANCE } from '@/lib/data/fixtures';
-
 // ── Fixture rate constants ────────────────────────────────────────────
 
 /** 1ZE is USD-par by contract (izeToUsd at 1:1). */
@@ -111,11 +109,6 @@ export function executeQuote(quote: ConvertQuote): ConversionResult {
     rate: quote.direction === 'ize_to_gbp' ? GBP_PER_USD : 1 / GBP_PER_USD,
     timestamp: new Date().toISOString(),
   };
-}
-
-/** Current fiat pocket settled balance — fixture seed for session state. */
-export function gbpSettledSeed(): number {
-  return WALLET_BALANCE.available;
 }
 
 // ── Formatting ────────────────────────────────────────────────────────
