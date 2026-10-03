@@ -20,11 +20,15 @@ import { useSavedSearches } from '@/lib/store/savedSearches';
 import { aiFeatureOn, useAIPrefs } from '@/lib/store/aiPrefs';
 import { countActiveFilters } from '@/components/filters/filterTypes';
 import { DATA_MODE } from '@/lib/api/client';
-import { fetchAutocompleteSuggestions } from '@/lib/api/services/search';
+import {
+  autocompleteQueryOptions,
+  trendingSearchesQueryOptions,
+} from '@/lib/hooks/search-queries';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { SearchLanding } from './SearchLanding';
 import { SearchRecovery } from './SearchRecovery';
 import { categoryLabel } from './categoryDirectoryStore';
+import { TRENDING_SEARCHES } from './taxonomy';
 import {
   matchListings,
   normalizeTerm,
@@ -178,26 +182,58 @@ export function SearchClient() {
   );
 
   const debouncedInput = useDebouncedValue(input.trim(), 220);
+  // One debounce, one cache — the key normalizes ("nike" / "Níke " share an
+  // entry) and the 60s stale window means repeat keystrokes and revisited
+  // prefixes resolve from cache, never the wire. React Query dedupes any
+  // same-key in-flight call across subscribers (this field and the global
+  // header's suggest layer share the key).
   const autocomplete = useQuery({
-    queryKey: ['search', 'autocomplete', 'results-field', debouncedInput],
-    queryFn: ({ signal }) =>
-      fetchAutocompleteSuggestions(debouncedInput, 8, signal),
+    ...autocompleteQueryOptions(debouncedInput),
     enabled:
       DATA_MODE === 'live' &&
       fieldFocused &&
       autocompleteOn &&
       debouncedInput.length >= 2,
-    staleTime: 30_000,
     retry: false,
+  });
+
+  // Empty-query popular set — prefetched on input focus so the first
+  // suggestions are instant. The key is the landing's own trending key,
+  // so on the landing the set is already warm by the time the field is
+  // focused; on a results view the first focus fires one shared request.
+  const popularSet = useQuery({
+    ...trendingSearchesQueryOptions(6),
+    enabled: DATA_MODE === 'live' && fieldFocused && autocompleteOn,
   });
 
   const rows = useMemo<(QuerySuggestion & { submit?: boolean })[]>(() => {
     const term = input.trim();
     let base: QuerySuggestion[];
-    if (DATA_MODE === 'live') {
-      if (!term) {
-        base = [];
-      } else if (autocomplete.isError) {
+    if (!term) {
+      // Empty-query focus — the aggregated popular set at the entry
+      // point: recent searches lead, real trending queries follow
+      // (fixture mode substitutes the authored popular terms). Every row
+      // submits through runSearch, so this is a deep link, not a label.
+      const trending =
+        DATA_MODE === 'live' ? (popularSet.data ?? []) : TRENDING_SEARCHES;
+      const seen = new Set<string>();
+      base = [];
+      for (const r of recent) {
+        const key = normalizeTerm(r);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        base.push({ term: r, icon: 'clock' });
+      }
+      for (const t of trending) {
+        const label = typeof t === 'string' ? t : t.query;
+        const key = normalizeTerm(label);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        base.push({ term: label, icon: 'trending' });
+      }
+      base = base.slice(0, 8);
+    } else if (DATA_MODE === 'live') {
+      if (autocomplete.isError) {
         base = suggestQueries(input, recent, 7, activeCategory);
       } else {
         const norm = normalizeTerm(term);
@@ -228,6 +264,7 @@ export function SearchClient() {
     activeCategoryScope,
     autocomplete.data,
     autocomplete.isError,
+    popularSet.data,
   ]);
 
   // A live response can shorten the options while a keyboard highlight
@@ -309,7 +346,7 @@ export function SearchClient() {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <SearchHeaderBar
         input={input}
         isLanding={isLanding}

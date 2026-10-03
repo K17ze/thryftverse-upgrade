@@ -12,12 +12,23 @@
 import { Fragment } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import type { TrendingTerm } from '@/lib/api/services/listings';
 
 interface TrendingShortcutsProps {
-  terms: string[];
+  /** Plain strings (fixture dataset) or measured entries — when a term
+   *  carries a real backend `frequency` the chip shows the demand count
+   *  ("+8.8k searches", Depop's verified PRSA grammar). Counts absent
+   *  from the payload stay omitted rather than rendered as zero. */
+  terms: (string | TrendingTerm)[];
   brands: string[];
   onSelect: (term: string) => void;
   className?: string;
+}
+
+function formatFrequency(n: number): string {
+  if (n < 1000) return `${n}`;
+  const k = n / 1000;
+  return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`;
 }
 
 export function TrendingShortcuts({
@@ -34,11 +45,21 @@ export function TrendingShortcuts({
       <SectionHeader title="Trending" className="-mx-4 sm:-mx-6" />
       {terms.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {terms.map((term) => (
-            <Chip key={term} icon="trending" onClick={() => onSelect(term)}>
-              {term}
-            </Chip>
-          ))}
+          {terms.map((entry) => {
+            const term = typeof entry === 'string' ? entry : entry.query;
+            const frequency =
+              typeof entry === 'string' ? undefined : entry.frequency;
+            return (
+              <Chip key={term} icon="trending" onClick={() => onSelect(term)}>
+                {term}
+                {frequency !== undefined ? (
+                  <span className="ml-1 text-text-muted">
+                    +{formatFrequency(frequency)} searches
+                  </span>
+                ) : null}
+              </Chip>
+            );
+          })}
         </div>
       ) : null}
       {brands.length > 0 ? (

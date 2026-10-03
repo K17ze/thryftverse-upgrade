@@ -147,19 +147,38 @@ export async function searchListings(
 /** GET /search/trending — real trending queries from the backend's
  *  query-frequency tracker (searchExtended.ts). Mirrors mobile
  *  feedApi.fetchTrendingSearches — returns [] when there is no real
- *  trend data; callers must not fabricate trends in that case. */
+ *  trend data; callers must not fabricate trends in that case.
+ *  `frequency` is the observed search volume the tracker measured —
+ *  surfaces may render it as demand evidence (Depop's "+8.8k searches"
+ *  grammar); absent or non-positive counts stay omitted, never zeroed. */
+export interface TrendingTerm {
+  query: string;
+  frequency?: number;
+}
+
 export async function fetchTrendingSearches(
   limit = 6,
   signal?: AbortSignal,
-): Promise<string[]> {
-  const payload = await fetchJson<{ ok: boolean; items?: { query?: string }[] }>(
+): Promise<TrendingTerm[]> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    items?: { query?: string; frequency?: number }[];
+  }>(
     `/search/trending?limit=${Math.min(Math.max(limit, 1), 20)}`,
     undefined,
     { signal },
   );
   return (payload.items ?? [])
-    .map((i) => i.query)
-    .filter((q): q is string => typeof q === 'string' && q.length > 0);
+    .filter((i): i is { query: string; frequency?: number } =>
+      typeof i.query === 'string' && i.query.length > 0,
+    )
+    .map((i) => ({
+      query: i.query,
+      frequency:
+        typeof i.frequency === 'number' && i.frequency > 0
+          ? i.frequency
+          : undefined,
+    }));
 }
 
 export interface ListingDetailResponse {

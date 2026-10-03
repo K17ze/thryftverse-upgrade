@@ -33,7 +33,7 @@ export function TrendingQueries() {
   const trending = useTrendingListings();
   const searches = useTrendingSearches();
 
-  const terms = LIVE ? searches.terms : TRENDING_SEARCHES;
+  const terms = LIVE ? searches.entries : TRENDING_SEARCHES;
   const brands = LIVE ? rankBrands(trending.listings) : POPULAR_BRANDS;
 
   const run = (term: string) =>

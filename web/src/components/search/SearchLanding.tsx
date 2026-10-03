@@ -173,7 +173,7 @@ export function SearchLanding({
     () => (LIVE ? trending.items.slice(0, 8) : TRENDING_ITEMS),
     [trending.items],
   );
-  const trendingSearches = LIVE ? searches.terms : TRENDING_SEARCHES;
+  const trendingSearches = LIVE ? searches.entries : TRENDING_SEARCHES;
   const brands = useMemo(
     () => (LIVE ? rankBrands(trending.listings) : POPULAR_BRANDS),
     [trending.listings],
