@@ -27,6 +27,10 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import {
+  onRovingKeyDown,
+  rovingTabIndex,
+} from '@/components/ui/rovingTabindex';
 import { useToast } from '@/components/ui/Toast';
 import { useSellerListings } from '@/lib/hooks/queries';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -140,6 +144,26 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
 
   const sellerUsername = listing.seller?.username;
 
+  // Filter chip row — one roving order across both facets: size chips
+  // (0…s-1), category chips (s…s+c-1), then Clear. The single tab stop
+  // is the first active filter, else the first chip.
+  const sizeChips = facetHasChoice(facets.sizes) ? facets.sizes : [];
+  const catChips = facetHasChoice(facets.categories) ? facets.categories : [];
+  const clearIndex = sizeChips.length + catChips.length;
+  const chipFocusIndex =
+    sizeFilter !== null
+      ? Math.max(
+          sizeChips.findIndex((f) => f.value === sizeFilter),
+          0,
+        )
+      : categoryFilter !== null
+        ? sizeChips.length +
+          Math.max(
+            catChips.findIndex((f) => f.value === categoryFilter),
+            0,
+          )
+        : 0;
+
   const clearFilters = () => {
     setSizeFilter(null);
     setCategoryFilter(null);
@@ -205,66 +229,93 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
 
       {/* Rail filters — size + category chips derived from the rail pool.
           A facet only renders when it offers a real choice (≥2 options),
-          and every chip has at least one item behind it. */}
+          and every chip has at least one item behind it. A labelled
+          toggle group (these filter, they don't navigate) with the
+          roving-tabindex grammar: one tab stop — the first active
+          filter, else the first chip — arrows/Home/End walk the row. */}
       {showFilterChips ? (
-        <nav
+        <div
+          role="group"
           className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto"
           aria-label="Filter this seller's items"
+          onKeyDown={onRovingKeyDown}
         >
-          {facetHasChoice(facets.sizes)
-            ? facets.sizes.map((f) => (
-                <Chip
-                  key={f.value}
-                  selected={sizeFilter === f.value}
-                  aria-label={`Filter by size ${f.label}, ${f.count} items`}
-                  onClick={() =>
-                    setSizeFilter((v) => (v === f.value ? null : f.value))
-                  }
-                >
-                  Size {f.label}
-                  <span className="tnum text-meta opacity-60">{f.count}</span>
-                </Chip>
-              ))
-            : null}
-          {facetHasChoice(facets.categories)
-            ? facets.categories.map((f) => (
-                <Chip
-                  key={f.value}
-                  selected={categoryFilter === f.value}
-                  aria-label={`Filter by ${f.label}, ${f.count} items`}
-                  onClick={() =>
-                    setCategoryFilter((v) => (v === f.value ? null : f.value))
-                  }
-                >
-                  {f.label}
-                  <span className="tnum text-meta opacity-60">{f.count}</span>
-                </Chip>
-              ))
-            : null}
+          {sizeChips.map((f, i) => (
+            <Chip
+              key={f.value}
+              selected={sizeFilter === f.value}
+              data-roving-item
+              tabIndex={rovingTabIndex(i, chipFocusIndex)}
+              aria-label={`Filter by size ${f.label}, ${f.count} items`}
+              onClick={() =>
+                setSizeFilter((v) => (v === f.value ? null : f.value))
+              }
+            >
+              Size {f.label}
+              <span className="tnum text-meta opacity-60">{f.count}</span>
+            </Chip>
+          ))}
+          {catChips.map((f, i) => (
+            <Chip
+              key={f.value}
+              selected={categoryFilter === f.value}
+              data-roving-item
+              tabIndex={rovingTabIndex(
+                sizeChips.length + i,
+                chipFocusIndex,
+              )}
+              aria-label={`Filter by ${f.label}, ${f.count} items`}
+              onClick={() =>
+                setCategoryFilter((v) => (v === f.value ? null : f.value))
+              }
+            >
+              {f.label}
+              <span className="tnum text-meta opacity-60">{f.count}</span>
+            </Chip>
+          ))}
           {filtersActive ? (
             <button
               type="button"
               onClick={clearFilters}
+              data-roving-item
+              tabIndex={rovingTabIndex(clearIndex, chipFocusIndex)}
               className="pressable shrink-0 px-1.5 text-caption font-medium text-text-secondary hover:text-text-primary"
             >
               Clear
             </button>
           ) : null}
-        </nav>
+        </div>
       ) : null}
 
       {/* Rail — other active listings; tap toggles the bundle pick. The
           -m-1/p-1 bleed keeps the selected ring from clipping at the
           scroll edges. */}
       {visibleItems.length > 0 ? (
+        /* APG carousel: named group region carries the count, the
+           scroller stays the list, each pick announces as a slide. The
+           wrapper is unstyled — margins stay on the scroller. */
         <div
-          className="no-scrollbar -m-1 mt-3 flex gap-2 overflow-x-auto p-1"
-          role="list"
+          role="group"
+          aria-roledescription="carousel"
+          aria-label={
+            sellerUsername
+              ? `More items from @${sellerUsername}, ${visibleItems.length} items`
+              : `More items from this seller, ${visibleItems.length} items`
+          }
         >
-          {visibleItems.map((item) => {
+          <div
+            className="no-scrollbar -m-1 mt-3 flex gap-2 overflow-x-auto p-1"
+            role="list"
+            aria-label={
+              sellerUsername
+                ? `More items from @${sellerUsername}`
+                : 'More items from this seller'
+            }
+          >
+            {visibleItems.map((item) => {
             const selected = selectedIds.has(item.id);
             return (
-              <div key={item.id} role="listitem" className="w-[76px] shrink-0">
+              <div key={item.id} role="listitem" aria-roledescription="slide" className="w-[76px] shrink-0">
                 <button
                   type="button"
                   onClick={() => toggleItem(item)}
@@ -307,6 +358,7 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
               </div>
             );
           })}
+          </div>
         </div>
       ) : (
         <p className="mt-3 text-caption text-text-muted">

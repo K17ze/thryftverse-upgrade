@@ -54,7 +54,7 @@ const VOTE_WORD = { for: 'for', against: 'against', abstain: 'abstain' } as cons
 
 function DetailSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-[1440px]" aria-busy="true" aria-label="Loading corporate action">
+    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-360" aria-busy="true" aria-label="Loading corporate action">
       <Skeleton className="h-11 w-11 rounded-full" />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-16">
         <div className="min-w-0">
@@ -71,7 +71,7 @@ function DetailSkeleton() {
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-3 w-full" />
           <Skeleton className="h-3 w-full" />
-          <Skeleton className="mt-6 h-[52px] w-full rounded-md" />
+          <Skeleton className="mt-6 h-13 w-full rounded-md" />
         </div>
       </div>
     </div>
@@ -143,7 +143,7 @@ export function CorporateActionDetailView({
       : null;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-360">
       <div className="flex items-center gap-1">
         <IconButton
           name="back"
@@ -151,9 +151,6 @@ export function CorporateActionDetailView({
           onClick={() => router.push(`/co-own/${assetId}`)}
           className="-ml-2"
         />
-        <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
-          Corporate action
-        </span>
       </div>
 
       {/* Desktop grammar: the resolution reads in the main column; the
@@ -235,7 +232,7 @@ export function CorporateActionDetailView({
       <section aria-labelledby="tally-heading" className="mt-8 lg:mt-0">
         <h2
           id="tally-heading"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-section-title font-semibold text-text-primary"
         >
           Tally
         </h2>

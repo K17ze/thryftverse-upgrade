@@ -107,7 +107,7 @@ export function TradeLedger({ entries }: { entries: TradeLedgerEntry[] | undefin
       <div className="flex items-baseline justify-between">
         <h3
           id="ledger-heading"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-section-title font-semibold text-text-primary"
         >
           Trade ledger
         </h3>

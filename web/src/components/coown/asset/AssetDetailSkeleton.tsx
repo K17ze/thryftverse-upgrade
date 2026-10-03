@@ -3,11 +3,11 @@ import { Skeleton } from '@/components/ui/Skeleton';
 /** AssetDetailSkeleton — mirrors the terminal geometry while queries settle. */
 export function AssetDetailSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pt-8 lg:max-w-[1440px]" aria-busy="true">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pt-8 lg:max-w-360" aria-busy="true">
       <Skeleton className="h-5 w-24" />
 
       <div className="mt-5 flex items-start gap-4">
-        <Skeleton className="h-[72px] w-[72px] rounded-lg" />
+        <Skeleton className="h-18 w-18 rounded-lg" />
         <div className="flex-1 space-y-2.5 pt-1">
           <Skeleton className="h-8 w-3/4 max-w-md" />
           <Skeleton className="h-4 w-1/3" />
@@ -34,7 +34,7 @@ export function AssetDetailSkeleton() {
           </div>
           <Skeleton className="mt-3 h-3 w-64" />
           <Skeleton className="mt-5 h-9 w-56 rounded-full" />
-          <Skeleton className="mt-4 h-[260px] w-full rounded-lg" />
+          <Skeleton className="mt-4 h-65 w-full rounded-lg" />
           {/* Order book — tab row + ladder rows */}
           <div className="mt-10 flex gap-5 border-b border-border-subtle pb-2" aria-hidden="true">
             <Skeleton className="h-4 w-12" />
@@ -57,7 +57,7 @@ export function AssetDetailSkeleton() {
               <Skeleton key={i} className="h-4 w-full" />
             ))}
           </div>
-          <Skeleton className="mt-6 h-[52px] w-full rounded-md" />
+          <Skeleton className="mt-6 h-13 w-full rounded-md" />
         </div>
       </div>
     </div>

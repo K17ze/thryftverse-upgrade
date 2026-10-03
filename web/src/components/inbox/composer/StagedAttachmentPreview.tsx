@@ -6,6 +6,7 @@
  * or voice clips with native audio playback before the user commits to sending.
  */
 
+import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { formatElapsed } from './VoiceRecordingBar';
@@ -42,11 +43,14 @@ export function StagedAttachmentPreview({
     <div className="flex items-center gap-2 px-3 pt-2.5 md:px-4">
       {staged.kind === 'image' ? (
         <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border-subtle bg-surface-alt">
-          {/* eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable */}
-          <img
+          {/* The staged preview is always a blob: URI — AppImage renders it
+              as a plain img internally (next/image can't optimize it). */}
+          <AppImage
             src={staged.uri}
             alt="Photo ready to send"
-            className="h-full w-full object-cover"
+            fill
+            sizes="56px"
+            className="h-full w-full"
           />
         </div>
       ) : staged.kind === 'document' ? (

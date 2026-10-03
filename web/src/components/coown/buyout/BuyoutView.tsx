@@ -45,7 +45,7 @@ export function BuyoutView({ id }: { id: string }) {
   const asset = w.asset;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
       <Link
         href={`/co-own/${asset.id}`}
         className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"
@@ -126,10 +126,10 @@ export function BuyoutView({ id }: { id: string }) {
               >
                 <h2
                   id="buyout-offers"
-                  className="flex items-baseline justify-between text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+                  className="flex items-baseline justify-between text-section-title font-semibold text-text-primary"
                 >
                   Active buyout offers
-                  <span className="tnum normal-case tracking-normal">{w.offers.length}</span>
+                  <span className="tnum">{w.offers.length}</span>
                 </h2>
                 {w.offers.length === 0 ? (
                   <p className="mt-4 text-body text-text-secondary">

@@ -29,7 +29,7 @@ export function FreshDropsRail({ units }: { units: DiscoveryFeedUnit[] }) {
   const items = freshItems(units);
   if (items.length === 0) return null;
   return (
-    <ModuleSection title="Fresh drops" href="/explore" bordered={false} moduleId="fresh-drops">
+    <ModuleSection title="Fresh drops" href="/browse?sort=newest" bordered={false} moduleId="fresh-drops">
       <ListingRail items={items} label="Fresh drops" />
     </ModuleSection>
   );

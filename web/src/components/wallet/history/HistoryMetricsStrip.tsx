@@ -30,7 +30,7 @@ function StatCell({
 }) {
   return (
     <div className="rounded-md border border-border-subtle bg-surface-alt/40 p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-6 lg:py-4">
-      <p className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+      <p className="text-label text-text-muted">
         {label}
       </p>
       {children}

@@ -237,7 +237,7 @@ export function PricePanel({
             </>
           )
         ) : (
-          <Skeleton className="h-[260px] w-full rounded-lg" />
+          <Skeleton className="h-65 w-full rounded-lg" />
         )}
       </div>
     </section>
@@ -255,7 +255,7 @@ function PriceTable({
   title: string;
 }) {
   return (
-    <div className="max-h-[260px] overflow-y-auto rounded-lg border border-border-subtle">
+    <div className="max-h-65 overflow-y-auto rounded-lg border border-border-subtle">
       <table className="w-full text-meta">
         <caption className="sr-only">
           {title} unit price history — {w} window

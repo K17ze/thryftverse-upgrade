@@ -7,7 +7,17 @@
  * that page ~one viewport of cards. No autoplay, no fade mask.
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  Children,
+  cloneElement,
+  Fragment,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { prefersReducedMotion } from '@/lib/motion';
 import { IconButton } from '@/components/ui/IconButton';
 
@@ -15,9 +25,13 @@ interface RailProps {
   label: string;
   children: React.ReactNode;
   className?: string;
+  /** Slide total for the accessible name — falls back to the rendered
+   *  children count when the caller doesn't know it (e.g. a capped window
+   *  of a larger set should pass the rendered length). */
+  count?: number;
 }
 
-export function Rail({ label, children, className = '' }: RailProps) {
+export function Rail({ label, children, className = '', count }: RailProps) {
   const ref = useRef<HTMLDivElement>(null);
   const listId = useId();
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -49,8 +63,22 @@ export function Rail({ label, children, className = '' }: RailProps) {
     });
   };
 
+  const itemCount = count ?? Children.count(children);
+
   return (
-    <div className="group/rail relative">
+    /* APG carousel: the named group is the carousel region ("{label}, N
+       items"), the scroller stays a real list, and each item announces as
+       a slide with positional info. Callers already tag their items
+       role="listitem" — cloneElement lays the "slide" roledescription on
+       that same root node, so no wrapper div disturbs snap/gap (composite
+       children that don't forward the prop simply keep their listitem
+       role). */
+    <div
+      className="group/rail relative"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label={itemCount > 0 ? `${label}, ${itemCount} items` : label}
+    >
       <div
         ref={ref}
         id={listId}
@@ -58,7 +86,14 @@ export function Rail({ label, children, className = '' }: RailProps) {
         aria-label={label}
         className={`no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6 ${className}`}
       >
-        {children}
+        {Children.map(children, (child) =>
+          isValidElement(child) && child.type !== Fragment
+            ? cloneElement(
+                child as ReactElement<{ 'aria-roledescription'?: string }>,
+                { 'aria-roledescription': 'slide' },
+              )
+            : child,
+        )}
       </div>
       {(['left', 'right'] as const).map((side) => (
         /* Tailwind v4 emits `flex`/`inline-flex` after `hidden`, so

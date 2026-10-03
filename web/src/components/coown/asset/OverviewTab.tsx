@@ -47,7 +47,7 @@ export function OverviewTab({
   return (
     <div className="grid gap-10 lg:grid-cols-2">
       <div>
-        <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h3 className="text-section-title font-semibold text-text-primary">
           About
         </h3>
         <p className="mt-3 text-body leading-relaxed text-text-secondary">
@@ -80,7 +80,7 @@ export function OverviewTab({
       </div>
 
       <div>
-        <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h3 className="text-section-title font-semibold text-text-primary">
           Key stats
         </h3>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-5">

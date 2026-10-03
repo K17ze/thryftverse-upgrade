@@ -9,6 +9,7 @@
  */
 
 import { useRef } from 'react';
+import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { VisualSearchRegionPicker } from './VisualSearchRegionPicker';
 import type { VisualSearchRegion } from './visualSearchTypes';
@@ -52,14 +53,15 @@ export function VisualSearchQueryPanel({
           onCommit={onCommitRegion}
         />
       ) : (
-        <div className="relative overflow-hidden rounded-lg bg-surface-alt">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={previewUrl}
-            alt="Your photo"
-            className="block aspect-[4/5] w-full object-cover"
-          />
-        </div>
+        // The blob: preview falls back to a plain img inside AppImage —
+        // the reserved 4:5 frame holds the column stable while it decodes.
+        <AppImage
+          src={previewUrl}
+          alt="Your photo"
+          aspectRatio={0.8}
+          sizes="(max-width: 768px) 100vw, 400px"
+          className="rounded-lg"
+        />
       )}
 
       <p className="clamp-1 mt-2 text-caption text-text-muted">

@@ -120,7 +120,7 @@ export function MarketRow({
       />
 
       {/* Mobile — stacked row */}
-      <div className="pointer-events-none relative z-[1] py-4 md:hidden">
+      <div className="pointer-events-none relative z-1 py-4 md:hidden">
         <div className="flex items-start gap-3">
           <AssetThumb src={asset.imageUrl} alt="" className="h-14 w-14 shrink-0" />
           <div className="min-w-0 flex-1">
@@ -156,7 +156,7 @@ export function MarketRow({
       </div>
 
       {/* Desktop — one dense market row */}
-      <div className={`${MARKET_GRID} pointer-events-none relative z-[1] items-center gap-4 px-1 py-3.5`}>
+      <div className={`${MARKET_GRID} pointer-events-none relative z-1 items-center gap-4 px-1 py-3.5`}>
         <div className="flex min-w-0 items-center gap-3">
           <AssetThumb src={asset.imageUrl} alt="" className="h-12 w-12 shrink-0" />
           <div className="min-w-0">

@@ -54,7 +54,7 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
         aria-label={`Open ${asset.title} market`}
       />
       {/* Mobile */}
-      <div className="pointer-events-none relative z-[1] py-4 md:hidden">
+      <div className="pointer-events-none relative z-1 py-4 md:hidden">
         <div className="flex items-start gap-3">
           <AssetThumb
             src={asset.imageUrl}
@@ -112,7 +112,7 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
       </div>
       {/* Desktop */}
       <div
-        className={`${GRID} pointer-events-none relative z-[1] items-center gap-4 px-1 py-3.5`}
+        className={`${GRID} pointer-events-none relative z-1 items-center gap-4 px-1 py-3.5`}
       >
         <div className="flex min-w-0 items-center gap-3">
           <AssetThumb

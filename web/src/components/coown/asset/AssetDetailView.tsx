@@ -107,7 +107,7 @@ export function AssetDetailView({ id }: { id: string }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-44 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-44 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:max-w-360">
       <MarketHeader
         asset={asset}
         alertActive={hasAlert}

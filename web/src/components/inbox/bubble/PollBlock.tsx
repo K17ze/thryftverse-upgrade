@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import type { ChatPoll } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 
 interface PollBlockProps {
   poll: ChatPoll;
@@ -32,6 +33,9 @@ export function PollBlock({
   onToggle,
 }: PollBlockProps) {
   const [pendingIdx, setPendingIdx] = useState<number | null>(null);
+  // The in-flight marker clears on a timer — tracked so it can't fire a
+  // setState after the bubble unmounts (thread switch, message edit).
+  const { scheduleTimeout } = useTimeoutRef();
   const totalVotes = poll.voteCounts.reduce((a, b) => a + b, 0);
   const closed =
     poll.closesAt != null && Date.parse(poll.closesAt) < Date.now();
@@ -43,7 +47,7 @@ export function PollBlock({
     // The caller's optimistic write converges the poll — a short timer
     // clears the local in-flight marker (no async handle to await).
     onToggle(idx);
-    setTimeout(() => setPendingIdx(null), 400);
+    scheduleTimeout(() => setPendingIdx(null), 400);
   };
 
   return (

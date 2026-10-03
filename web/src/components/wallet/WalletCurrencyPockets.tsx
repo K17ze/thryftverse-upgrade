@@ -69,7 +69,7 @@ export function WalletCurrencyPockets({ balanceHidden = false }: WalletCurrencyP
   if (isLoading) {
     return (
       <section aria-label="Currency balances" aria-busy className="mt-8 px-4 sm:px-6">
-        <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Currency balances
         </h2>
         <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
@@ -90,7 +90,7 @@ export function WalletCurrencyPockets({ balanceHidden = false }: WalletCurrencyP
   if (isError && !data) {
     return (
       <section aria-label="Currency balances" className="mt-8 px-4 sm:px-6">
-        <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Currency balances
         </h2>
         <div className="mt-2 flex items-baseline justify-between border-y border-border-subtle py-3">
@@ -126,7 +126,7 @@ export function WalletCurrencyPockets({ balanceHidden = false }: WalletCurrencyP
   return (
     <section aria-label="Currency balances" className="mt-8 px-4 sm:px-6">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Currency balances
         </h2>
         <span className="flex items-baseline gap-4">

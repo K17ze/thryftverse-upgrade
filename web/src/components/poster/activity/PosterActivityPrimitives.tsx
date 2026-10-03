@@ -22,4 +22,21 @@ export function hourLabel(hour: number): string {
   return hour < 12 ? `${hour}am` : `${hour - 12}pm`;
 }
 
-export const tick = (ms = 200) => new Promise((r) => setTimeout(r, ms));
+/** Simulated fixture latency — the query's AbortSignal drops the pending
+ *  timer on cancel/unmount so a torn-down fetch holds no dangling handle. */
+export const tick = (signal?: AbortSignal, ms = 200) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
+  });

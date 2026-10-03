@@ -58,11 +58,18 @@ export function StoryRail() {
   if (sorted.length === 0) return null;
 
   return (
+    /* APG carousel: named group region carries the count, the scroller is
+       the list, each tile announces as a slide. */
     <div
-      className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 sm:px-6"
-      role="list"
-      aria-label="Poster stories"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label={`Poster stories, ${sorted.length} items`}
     >
+      <div
+        className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 sm:px-6"
+        role="list"
+        aria-label="Poster stories"
+      >
       {sorted.map((story, idx) => {
         const isUnwatched = !story.seen;
         // The count badge rides the first unwatched tile (mobile parity).
@@ -80,6 +87,7 @@ export function StoryRail() {
             key={story.id}
             href={`/poster/${story.id}`}
             role="listitem"
+            aria-roledescription="slide"
             aria-label={`Open poster story${story.username ? ` by @${story.username}` : ''}${isUnwatched ? ', new' : ''}`}
             className="pressable group relative shrink-0"
           >
@@ -128,6 +136,7 @@ export function StoryRail() {
           </Link>
         );
       })}
+      </div>
     </div>
   );
 }

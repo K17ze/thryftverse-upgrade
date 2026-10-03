@@ -190,9 +190,9 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
 
             {/* Payment method selection */}
             <div className="mt-6">
-              <label className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <p className="text-label text-text-muted">
                 Funding method
-              </label>
+              </p>
               <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
                 {DEPOSIT_METHODS.map((m) => {
                   const selected = method === m.id;

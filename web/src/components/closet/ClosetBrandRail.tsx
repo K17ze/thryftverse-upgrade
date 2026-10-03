@@ -35,10 +35,16 @@ export function ClosetBrandRail({
   onTogglePriceDrops,
   padded = true,
 }: ClosetBrandRailProps) {
+  // Carousel semantics bound the strip to a countable object; the chips
+  // keep their native button + aria-pressed semantics (they're filter
+  // toggles, not slides — putting listitem on them would strip that).
+  const chipCount =
+    (priceDrops > 0 ? 1 : 0) + (brands.length > 0 ? brands.length + 1 : 0);
   return (
     <nav
       className={`no-scrollbar flex gap-1.5 overflow-x-auto whitespace-nowrap pb-3 ${padded ? 'px-4 sm:px-6' : ''}`}
-      aria-label="Filter this closet"
+      aria-roledescription="carousel"
+      aria-label={`Filter this closet, ${chipCount} filter${chipCount === 1 ? '' : 's'}`}
     >
       {priceDrops > 0 ? (
         <Chip

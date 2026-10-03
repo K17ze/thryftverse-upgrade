@@ -175,7 +175,7 @@ export function PortfolioView() {
   // read the demo identity's holdings.
   if (isGuest) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
         <EmptyState
           icon="layers"
           title="Sign in to see your portfolio"
@@ -189,7 +189,7 @@ export function PortfolioView() {
 
   if (assetsQ.isError || !assetsQ.data) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
         <EmptyState
           icon="wallet"
           title="Portfolio unavailable"
@@ -221,7 +221,7 @@ export function PortfolioView() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Portfolio</h1>

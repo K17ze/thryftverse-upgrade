@@ -102,7 +102,7 @@ export function MarketHeader({
               alt={asset.title}
               aspectRatio={1}
               sizes="96px"
-              className="h-[72px] w-[72px] rounded-lg"
+              className="h-18 w-18 rounded-lg"
             />
           </button>
           <div className="min-w-0">

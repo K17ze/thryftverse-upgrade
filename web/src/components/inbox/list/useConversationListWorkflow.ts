@@ -11,6 +11,7 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { useInboxPrefs } from '@/lib/store/inboxPrefs';
 import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
 import { useToast } from '@/components/ui/Toast';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { acceptFixtureRequest, liveConversationApi } from '../groupAdmin';
 import { useInboxSafety } from '../inboxSafety';
 import { useChatDrafts } from '../useChatDrafts';
@@ -49,6 +50,8 @@ export function useConversationListWorkflow() {
   }, [rawUnreadRows]);
   const qc = useQueryClient();
   const toast = useToast();
+  // Deferred focus parking below must not fire after unmount.
+  const { scheduleTimeout } = useTimeoutRef();
   const [tab, setTab] = useState<Tab>('all');
   const tabsId = useId();
   const [q, setQ] = useState('');
@@ -242,7 +245,7 @@ export function useConversationListWorkflow() {
           void qc.invalidateQueries({ queryKey: ['conversations'] });
         }
         toast.show(`${name} blocked — they can't message you`, 'success');
-        window.setTimeout(() => {
+        scheduleTimeout(() => {
           if (parkTarget?.isConnected) {
             parkTarget.focus({ preventScroll: true });
           } else {

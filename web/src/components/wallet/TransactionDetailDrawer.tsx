@@ -116,12 +116,9 @@ export function TransactionDetailDrawer({
           </div>
         </div>
 
-        {/* Wire-field detail table */}
+        {/* Wire-field detail table — the sheet title already names it. */}
         <div className="mt-6">
-          <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
-            Details
-          </h3>
-          <dl className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
+          <dl className="divide-y divide-border-subtle border-y border-border-subtle">
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="text-body text-text-secondary">Description</dt>
               <dd className="max-w-[65%] text-right text-body font-medium text-text-primary">

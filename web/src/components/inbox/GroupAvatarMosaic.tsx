@@ -10,10 +10,6 @@
 import { AppImage } from '@/components/ui/AppImage';
 import { AVATAR_PALETTE } from '@/theme/tokens';
 
-/** Staged picker URIs (blob:/data:) can't route through next/image — same
- *  guard as MessageBubble/EditGroupSheet. */
-const isLocalUri = (uri: string) => uri.startsWith('blob:') || uri.startsWith('data:');
-
 export interface MosaicMember {
   id: string;
   displayName?: string | null;
@@ -77,18 +73,15 @@ export function GroupAvatarMosaic({
         className={`relative shrink-0 overflow-hidden rounded-full ${className}`}
         style={{ width: size, height: size }}
       >
-        {isLocalUri(groupPhoto) ? (
-          // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
-          <img src={groupPhoto} alt="Group photo" className="h-full w-full object-cover" />
-        ) : (
-          <AppImage
-            src={groupPhoto}
-            alt="Group photo"
-            fill
-            sizes={`${size}px`}
-            className="h-full w-full"
-          />
-        )}
+        {/* Staged blob:/data: picks fall back to a plain img inside
+            AppImage; remote covers route through next/image. */}
+        <AppImage
+          src={groupPhoto}
+          alt="Group photo"
+          fill
+          sizes={`${size}px`}
+          className="h-full w-full"
+        />
       </div>
     );
   }

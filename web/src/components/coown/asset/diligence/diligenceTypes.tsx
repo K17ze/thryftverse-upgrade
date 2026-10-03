@@ -90,7 +90,7 @@ export function RuleHead({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="pressable flex min-h-[52px] w-full items-center gap-3 py-3 text-left"
+      className="pressable flex min-h-13 w-full items-center gap-3 py-3 text-left"
     >
       <span className="flex-1 text-body-emphasis font-semibold text-text-primary">{label}</span>
       {meta ? <span className="truncate text-meta text-text-secondary">{meta}</span> : null}

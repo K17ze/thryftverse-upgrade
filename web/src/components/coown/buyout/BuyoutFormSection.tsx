@@ -53,7 +53,7 @@ export function BuyoutFormSection({
       >
         <h2
           id="buyout-form"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-section-title font-semibold text-text-primary"
         >
           Make a buyout offer
         </h2>

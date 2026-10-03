@@ -1,7 +1,6 @@
 'use client';
 
 import type { Message } from '@/lib/contracts/domain';
-import { isLocalMediaUri } from '@/lib/utils/media';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 
@@ -47,14 +46,9 @@ export function MediaAttachment({
               </span>
             </span>
           </span>
-        ) : isLocalMediaUri(m.mediaUri) ? (
-          // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
-          <img
-            src={m.mediaUri}
-            alt="Shared media"
-            className="mb-1 max-h-72 w-full max-w-[320px] rounded-xl object-cover"
-          />
         ) : (
+          // blob:/data: media falls back to a plain img inside AppImage —
+          // the reserved 4:3 frame keeps the bubble stable either way.
           <AppImage
             src={m.mediaUri}
             alt="Shared media"
@@ -79,17 +73,8 @@ export function MediaAttachment({
     );
   }
 
-  if (isLocalMediaUri(m.mediaUri)) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
-      <img
-        src={m.mediaUri}
-        alt="Shared media"
-        className="mb-1 max-h-72 w-full max-w-[320px] rounded-xl object-cover"
-      />
-    );
-  }
-
+  // Local blob:/data: media renders as a plain img inside AppImage; the
+  // reserved 4:3 frame matches the remote branch so neither shifts layout.
   return (
     <AppImage
       src={m.mediaUri}

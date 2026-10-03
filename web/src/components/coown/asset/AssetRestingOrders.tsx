@@ -33,7 +33,7 @@ export function AssetRestingOrders({
       <div className="flex items-baseline justify-between">
         <h2
           id="resting-heading"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-section-title font-semibold text-text-primary"
         >
           Your resting orders
         </h2>

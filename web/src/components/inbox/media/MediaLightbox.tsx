@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { lockBodyScroll } from '@/lib/a11y/scrollLock';
 import { restoreFocus } from '@/lib/a11y/focus';
+import { useReducedMotion } from '@/lib/motion';
 import { AppImage } from '@/components/ui/AppImage';
 import { IconButton } from '@/components/ui/IconButton';
 import {
@@ -34,6 +35,9 @@ export function MediaLightbox({
   const current = Math.min(Math.max(index, 0), Math.max(0, count - 1));
   const item = items[current];
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Reduced-motion viewers get a paused player — controls stay live, the
+  // clip just never starts on its own.
+  const reducedMotion = useReducedMotion();
 
   const step = (dir: 1 | -1) => {
     if (count < 2) return;
@@ -100,11 +104,15 @@ export function MediaLightbox({
               key={item.id}
               src={item.uri}
               controls
-              autoPlay
+              autoPlay={!reducedMotion}
               className="max-h-[78dvh] max-w-full rounded-lg"
             />
           ) : isLocalUri(item.uri) ? (
-            // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
+            // Stays a plain img: the lightbox is contain-fit at intrinsic
+            // size (max bounds below), and AppImage's local branch renders
+            // h-full/w-full cover inside a fixed frame — that would crop a
+            // portrait blob pick instead of letterboxing it.
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               key={item.id}
               src={item.uri}

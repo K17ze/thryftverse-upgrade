@@ -32,7 +32,24 @@ export interface ConversationAgentsData {
   deployments: ConversationBotDeployment[];
 }
 
-const tick = (ms = 80) => new Promise((r) => setTimeout(r, ms));
+/** Simulated fixture latency — the query's AbortSignal drops the pending
+ *  timer on cancel/unmount so a torn-down fetch holds no dangling handle. */
+const tick = (signal?: AbortSignal, ms = 80) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 
 export function useConversationAgents(
   conversationId: string | undefined,
@@ -45,7 +62,7 @@ export function useConversationAgents(
   const query = useQuery<ConversationAgentsData>({
     queryKey: key,
     enabled: enabled && !!conversationId,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         const [agents, deployments] = await Promise.all([
           agentService.fetchChatAgents(),
@@ -53,7 +70,7 @@ export function useConversationAgents(
         ]);
         return { agents, deployments };
       }
-      await tick();
+      await tick(signal);
       return {
         agents: CONVERSATION_AGENTS,
         deployments: [

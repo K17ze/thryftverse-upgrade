@@ -173,6 +173,9 @@ interface LedgerListProps {
   entries: WalletLedgerEntry[];
   emptyTitle: string;
   emptySubtitle: string;
+  /** Labelled next-step for the empty state (e.g. 'Clear filters'). */
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
   onSelectEntry?: (entry: WalletLedgerEntry) => void;
 }
 
@@ -180,6 +183,8 @@ export function LedgerList({
   entries,
   emptyTitle,
   emptySubtitle,
+  emptyActionLabel,
+  onEmptyAction,
   onSelectEntry,
 }: LedgerListProps) {
   if (entries.length === 0) {
@@ -189,6 +194,8 @@ export function LedgerList({
         icon="receipt"
         title={emptyTitle}
         subtitle={emptySubtitle}
+        actionLabel={emptyActionLabel}
+        onAction={onEmptyAction}
       />
     );
   }

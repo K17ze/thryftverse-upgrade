@@ -134,7 +134,7 @@ export function PayoutsView() {
       <div className="lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-x-16 xl:gap-x-20">
       {/* Saved payout destinations */}
       <section aria-label="Saved payout destinations" className="mt-8 px-4 sm:px-6">
-        <h2 className="text-label text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           {isLive ? 'Payout destinations' : 'Bank accounts'}
         </h2>
 
@@ -243,7 +243,7 @@ export function PayoutsView() {
 
       {/* Withdrawal history */}
       <section aria-label="Withdrawal history" className="mt-10 px-4 sm:px-6 lg:mt-8">
-        <h2 className="text-label text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Withdrawal history
         </h2>
 

@@ -20,10 +20,6 @@ import { mosaicMembers } from './inboxModel';
 const MAX_NAME = 80;
 const MAX_DESCRIPTION = 280;
 
-/** blob:/data: URIs come from the local file picker — next/image can't
- *  optimize them, same guard as MessageBubble. */
-const isLocalUri = (uri: string) => uri.startsWith('blob:') || uri.startsWith('data:');
-
 export function EditGroupSheet({
   open,
   onClose,
@@ -159,21 +155,15 @@ export function EditGroupSheet({
           <p className="text-body font-medium text-text-primary">Cover photo</p>
           {displayCover ? (
             <div className="relative mt-1.5">
-              {isLocalUri(displayCover) ? (
-                // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
-                <img
-                  src={displayCover}
-                  alt="Group cover"
-                  className="h-24 w-full rounded-lg object-cover"
-                />
-              ) : (
-                <AppImage
-                  src={displayCover}
-                  alt="Group cover"
-                  sizes="400px"
-                  className="h-24 w-full rounded-lg"
-                />
-              )}
+              {/* blob:/data: drafts from the picker render as a plain img
+                  inside AppImage; saved remote covers optimize through it. */}
+              <AppImage
+                src={displayCover}
+                alt="Group cover"
+                fill
+                sizes="400px"
+                className="h-24 w-full rounded-lg"
+              />
               <button
                 type="button"
                 onClick={() => coverInputRef.current?.click()}

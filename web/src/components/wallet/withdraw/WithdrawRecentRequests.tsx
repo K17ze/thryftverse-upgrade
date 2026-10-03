@@ -23,7 +23,7 @@ export function WithdrawRecentRequests({
   if (requestsError) {
     return (
       <section aria-label="Recent withdrawals" className="mt-10 px-4 sm:px-6">
-        <h2 className="text-label text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Recent withdrawals
         </h2>
         <p className="mt-3 text-body text-text-muted">
@@ -44,7 +44,7 @@ export function WithdrawRecentRequests({
 
   return (
     <section aria-label="Recent withdrawals" className="mt-10 px-4 sm:px-6">
-      <h2 className="text-label text-text-muted">
+      <h2 className="text-section-title font-semibold text-text-primary">
         Recent withdrawals
       </h2>
       <ul className="mt-1 divide-y divide-border-subtle">

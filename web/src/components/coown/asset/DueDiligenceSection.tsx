@@ -112,7 +112,7 @@ export function DueDiligenceSection({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3
           id="diligence-heading"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-section-title font-semibold text-text-primary"
         >
           Market rules
         </h3>

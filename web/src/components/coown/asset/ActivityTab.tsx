@@ -89,7 +89,7 @@ export function ActivityTab({
 
       <div className="space-y-12">
         <section aria-labelledby="distributions-heading">
-          <h3 id="distributions-heading" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <h3 id="distributions-heading" className="text-section-title font-semibold text-text-primary">
             Distributions
           </h3>
           {distributions === undefined ? (
@@ -155,7 +155,7 @@ export function ActivityTab({
         </section>
 
         <section aria-labelledby="actions-heading">
-          <h3 id="actions-heading" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <h3 id="actions-heading" className="text-section-title font-semibold text-text-primary">
             Corporate actions
           </h3>
           {actions === undefined ? (
@@ -177,7 +177,7 @@ export function ActivityTab({
 
         {notices != null && notices.length > 0 ? (
           <section aria-labelledby="notices-heading">
-            <h3 id="notices-heading" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+            <h3 id="notices-heading" className="text-section-title font-semibold text-text-primary">
               Market notices
             </h3>
             <ul className="mt-1 divide-y divide-border-subtle">

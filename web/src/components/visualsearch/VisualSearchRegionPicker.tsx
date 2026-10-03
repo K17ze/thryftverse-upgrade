@@ -150,7 +150,13 @@ export function VisualSearchRegionPicker({
           setDraft(null);
         }}
       >
-        {/* Plain img — blob previews don't go through next/image. */}
+        {/* Stays a plain img by design, not just because blob previews
+            bypass next/image: the frame's height is the image's own
+            natural aspect (h-auto w-full — a fixed box would letterbox),
+            and the scrim/frame overlay is positioned as fractions of the
+            rendered element's rect, so pointer coordinates map 1:1 onto
+            image pixels. AppImage's reserved-ratio wrapper can't express
+            "size to whatever this upload is". */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageUrl}

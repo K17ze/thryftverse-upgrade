@@ -180,7 +180,7 @@ export function CoOwnHubView() {
 
   if (isError || !assets || assets.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:max-w-[1440px]">
+      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:max-w-360">
         <EmptyState
           icon="trending"
           title="Markets unavailable"
@@ -201,7 +201,7 @@ export function CoOwnHubView() {
   const openCount = knownAssets.length - pausedCount - exitingCount;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
       <HubHeader
         openCount={openCount}
         pausedCount={pausedCount}

@@ -136,14 +136,9 @@ export function SharedMediaGrid({
                 <span className="flex h-full w-full items-center justify-center text-text-muted">
                   <Icon name="videocam" size={22} />
                 </span>
-              ) : isLocalUri(item.uri) ? (
-                // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
-                <img
-                  src={item.uri}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
               ) : (
+                // Local blob:/data: media renders as a plain img inside
+                // AppImage; remote media optimizes through next/image.
                 <AppImage
                   src={item.uri}
                   alt=""

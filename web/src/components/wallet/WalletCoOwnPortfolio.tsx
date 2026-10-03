@@ -64,7 +64,7 @@ function LivePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
     return (
       <SectionShell
         title={
-          <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <h2 className="text-section-title font-semibold text-text-primary">
             Co-Own fractional equity
           </h2>
         }
@@ -97,7 +97,7 @@ function LivePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
     <SectionShell
       title={
         <div className="flex items-center gap-1.5">
-          <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <h2 className="text-section-title font-semibold text-text-primary">
             Co-Own fractional equity
           </h2>
           <Badge variant="neutral" className="py-0 text-micro">
@@ -140,7 +140,7 @@ function FixturePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
     <SectionShell
       title={
         <div className="flex items-center gap-1.5">
-          <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <h2 className="text-section-title font-semibold text-text-primary">
             Co-Own fractional equity
           </h2>
           <Badge variant="neutral" className="py-0 text-micro">

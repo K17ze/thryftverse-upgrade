@@ -24,7 +24,7 @@ export function DripSection({
     <section aria-labelledby="drip-heading" className="mt-8">
       <h2
         id="drip-heading"
-        className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+        className="text-section-title font-semibold text-text-primary"
       >
         Reinvest income (DRIP)
       </h2>

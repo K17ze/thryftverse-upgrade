@@ -28,9 +28,9 @@ export function usePosterActivityWorkflow() {
   const { data, isLoading, isError, refetch } = useQuery<ActivityData>({
     queryKey: ['poster-story-activity', id, DATA_MODE, user?.id ?? 'guest'],
     enabled: !isLive || !!user,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!isLive) {
-        await tick();
+        await tick(signal);
         const story = archiveStoryById(id) ?? null;
         return {
           story,

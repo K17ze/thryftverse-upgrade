@@ -44,7 +44,7 @@ export function DistributionsView() {
 
   if (!loading && isGuest) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
         <EmptyState
           icon="payout"
           title="Sign in to see your income"
@@ -58,7 +58,7 @@ export function DistributionsView() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
         <Skeleton className="h-8 w-52" />
         <div className="mt-8 grid grid-cols-3 gap-6" aria-hidden="true">
           {[0, 1, 2].map((i) => (
@@ -119,7 +119,7 @@ export function DistributionsView() {
       .sort((a, b) => Date.parse(a.exDate) - Date.parse(b.exDate))[0] ?? null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Distributions</h1>

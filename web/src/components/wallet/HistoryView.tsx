@@ -205,6 +205,22 @@ export function HistoryView() {
     setDrawerOpen(true);
   };
 
+  // Any active filter makes the empty state a filter miss — the labelled
+  // recovery is clearing them, not leaving the page.
+  const hasActiveFilters =
+    filter !== 'all' ||
+    dateRange !== 'all' ||
+    assetFilter !== 'ALL' ||
+    searchQuery.trim().length > 0;
+
+  const clearLedgerFilters = () => {
+    setFilter('all');
+    setDateRange('all');
+    setAssetFilter('ALL');
+    setSearchQuery('');
+    setVisibleCount(LEDGER_PAGE_SIZE);
+  };
+
   // "Load more" reveals buffered rows first; once the loaded slice is
   // exhausted it widens the server-side window (limit grows, capped at
   // the endpoint's max).
@@ -324,7 +340,15 @@ export function HistoryView() {
             <LedgerList
               entries={visible}
               emptyTitle="No activity found"
-              emptySubtitle="No movements match your current filters or search term."
+              emptySubtitle={
+                hasActiveFilters
+                  ? 'No movements match your current filters or search term.'
+                  : 'Your ledger fills in as money moves — sales, purchases and deposits land here.'
+              }
+              emptyActionLabel={hasActiveFilters ? 'Clear filters' : 'Explore items'}
+              onEmptyAction={
+                hasActiveFilters ? clearLedgerFilters : () => router.push('/explore')
+              }
               onSelectEntry={handleSelectEntry}
             />
           </div>

@@ -26,7 +26,7 @@ export function Row({ label, value, last }: { label: string; value: string; last
 
 export function BuyoutSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
       <div className="skeleton h-4 w-24 rounded-sm" aria-hidden="true" />
       <div className="mt-4 skeleton h-9 w-48 rounded-sm" aria-hidden="true" />
       <div className="mt-8 space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-16 lg:space-y-0" aria-hidden="true">

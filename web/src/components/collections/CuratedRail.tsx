@@ -230,21 +230,47 @@ export function CuratedRail() {
   if (LIVE && !liveQuery.isLoading && cards.length === 0) return null;
 
   return (
-    <section aria-label="Curated collections" className="mt-10">
+    <section
+      aria-label={
+        cards.length > 0
+          ? `Curated collections, ${cards.length} items`
+          : 'Curated collections'
+      }
+      aria-roledescription="carousel"
+      className="mt-10"
+    >
       <div className="flex items-baseline justify-between border-b border-border-subtle px-4 pb-3 sm:px-6">
         <h2 className="text-section-title font-semibold text-text-primary">Curated</h2>
         <span className="text-meta text-text-muted">Picked by members</span>
       </div>
 
-      <div className="no-scrollbar mt-5 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:scroll-px-6 sm:px-6">
+      <div
+        role="list"
+        aria-label="Curated collections"
+        className="no-scrollbar mt-5 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:scroll-px-6 sm:px-6"
+      >
         {LIVE && liveQuery.isLoading
           ? [0, 1, 2, 3].map((i) => (
               <div
                 key={i}
+                role="listitem"
+                aria-roledescription="slide"
                 className="skeleton aspect-[3/4] w-[220px] shrink-0 rounded-lg sm:w-[260px] lg:w-[300px]"
               />
             ))
-          : cards.map((c) => <CuratedCard key={c.id} collection={c} onOpen={setOpen} />)}
+          : cards.map((c) => (
+              /* display:contents keeps the card's own snap/width classes as
+                 the flex item — the button root can't take role="listitem"
+                 without losing button semantics. */
+              <div
+                key={c.id}
+                role="listitem"
+                aria-roledescription="slide"
+                className="contents"
+              >
+                <CuratedCard collection={c} onOpen={setOpen} />
+              </div>
+            ))}
       </div>
 
       <CuratedSheet collection={open} onClose={() => setOpen(null)} />
@@ -255,14 +281,21 @@ export function CuratedRail() {
 /** Rail skeleton — mirrors the card rhythm while curated data resolves. */
 export function CuratedRailSkeleton() {
   return (
-    <section aria-label="Curated collections" className="mt-10" aria-busy>
+    <section
+      aria-label="Curated collections"
+      aria-roledescription="carousel"
+      className="mt-10"
+      aria-busy
+    >
       <div className="px-4 sm:px-6">
         <div className="skeleton h-6 w-32 rounded-md" />
       </div>
-      <div className="mt-5 flex gap-3 overflow-hidden px-4 sm:px-6">
+      <div role="list" className="mt-5 flex gap-3 overflow-hidden px-4 sm:px-6">
         {[0, 1, 2, 3].map((i) => (
           <div
             key={i}
+            role="listitem"
+            aria-roledescription="slide"
             className="skeleton aspect-[3/4] w-[220px] shrink-0 rounded-lg sm:w-[260px] lg:w-[300px]"
           />
         ))}

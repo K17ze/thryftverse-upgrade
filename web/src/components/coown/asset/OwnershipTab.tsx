@@ -103,7 +103,7 @@ export function OwnershipTab({
   return (
     <div className="grid gap-10 lg:grid-cols-2">
       <div>
-        <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h3 className="text-section-title font-semibold text-text-primary">
           Allocation
         </h3>
         <div className="mt-3">
@@ -137,7 +137,7 @@ export function OwnershipTab({
           </p>
         ) : null}
 
-        <h3 className="mt-8 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h3 className="mt-8 text-section-title font-semibold text-text-primary">
           Holder rights
         </h3>
         {rights ? (
@@ -200,7 +200,7 @@ export function OwnershipTab({
       </div>
 
       <div>
-        <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h3 className="text-section-title font-semibold text-text-primary">
           Issuer
         </h3>
         <div className="mt-3 flex items-start gap-3.5">

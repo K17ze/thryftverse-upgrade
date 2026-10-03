@@ -20,6 +20,7 @@ const RAIL_LIMIT = 10;
 
 export function SearchAuctionRail({ query }: { query: string }) {
   const { auctions, isLoading, isError } = useAuctionSearchRail(query);
+  const railAuctions = auctions.slice(0, RAIL_LIMIT);
 
   // Failed rail read → nothing renders. The listings surface owns the
   // error grammar; a supplementary rail never adds a second one.
@@ -29,13 +30,14 @@ export function SearchAuctionRail({ query }: { query: string }) {
     return (
       <section
         aria-label="Auctions"
+        aria-roledescription="carousel"
         aria-busy
         className="px-4 pb-4 sm:px-6"
       >
         <h2 className="text-label text-text-muted">Auctions</h2>
-        <div className="mt-3 flex gap-3 overflow-hidden">
+        <div role="list" className="mt-3 flex gap-3 overflow-hidden">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="flex w-36 shrink-0 flex-col gap-2 sm:w-44">
+            <div key={i} role="listitem" aria-roledescription="slide" className="flex w-36 shrink-0 flex-col gap-2 sm:w-44">
               <Skeleton className="aspect-[0.8] w-full rounded-lg" />
               <Skeleton className="h-4 w-4/5" />
               <Skeleton className="h-4 w-20" />
@@ -49,7 +51,11 @@ export function SearchAuctionRail({ query }: { query: string }) {
   if (auctions.length === 0) return null;
 
   return (
-    <section aria-label="Auctions" className="px-4 pb-4 sm:px-6">
+    <section
+      aria-label={`Auctions, ${railAuctions.length} items`}
+      aria-roledescription="carousel"
+      className="px-4 pb-4 sm:px-6"
+    >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-label text-text-muted">Auctions</h2>
         <Link
@@ -59,9 +65,18 @@ export function SearchAuctionRail({ query }: { query: string }) {
           See all auctions
         </Link>
       </div>
-      <div className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
-        {auctions.slice(0, RAIL_LIMIT).map((auction, index) => (
-          <div key={auction.id} className="w-36 shrink-0 snap-start sm:w-44">
+      <div
+        role="list"
+        aria-label="Auctions"
+        className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6"
+      >
+        {railAuctions.map((auction, index) => (
+          <div
+            key={auction.id}
+            role="listitem"
+            aria-roledescription="slide"
+            className="w-36 shrink-0 snap-start sm:w-44"
+          >
             <AuctionCard auction={auction} priority={index < 2} />
           </div>
         ))}

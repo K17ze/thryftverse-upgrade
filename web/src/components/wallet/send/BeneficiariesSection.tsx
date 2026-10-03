@@ -86,7 +86,7 @@ export function BeneficiariesSection({
   return (
     <section aria-label="Recipients" className="px-4 sm:px-6">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           To
         </h2>
         <button

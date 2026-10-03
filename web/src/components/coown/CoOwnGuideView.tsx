@@ -44,7 +44,7 @@ const SECTIONS: { icon: AppIconName; title: string; body: string }[] = [
 export function CoOwnGuideView() {
   const router = useRouter();
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-[1100px]">
+    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-275">
       <div className="flex items-center gap-1">
         <IconButton
           name="back"
@@ -52,9 +52,6 @@ export function CoOwnGuideView() {
           onClick={() => router.push('/co-own')}
           className="-ml-2"
         />
-        <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
-          Guide
-        </span>
       </div>
 
       <header className="mt-6 lg:mt-10 lg:max-w-2xl">

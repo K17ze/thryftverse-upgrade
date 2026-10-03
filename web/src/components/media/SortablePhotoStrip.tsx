@@ -10,7 +10,7 @@
  * region so the change is perceivable off-pointer too.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
@@ -63,6 +63,14 @@ export function SortablePhotoStrip({
   /** Reorder announcements for the polite live region. */
   const [announcement, setAnnouncement] = useState('');
   const announceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // A pending announcement must not fire setState after unmount.
+  useEffect(
+    () => () => {
+      if (announceTimer.current) clearTimeout(announceTimer.current);
+    },
+    [],
+  );
 
   const announce = (message: string) => {
     // Clearing first re-triggers the live region when consecutive moves

@@ -25,7 +25,11 @@ function CollectionCard({
   onOpen: () => void;
 }) {
   return (
-    <article className="w-[72vw] min-w-[240px] max-w-[320px] shrink-0 snap-start sm:w-[320px] lg:w-[380px] lg:max-w-[380px]">
+    <article
+      role="listitem"
+      aria-roledescription="slide"
+      className="w-[72vw] min-w-[240px] max-w-[320px] shrink-0 snap-start sm:w-[320px] lg:w-[380px] lg:max-w-[380px]"
+    >
       <button
         type="button"
         onClick={onOpen}
@@ -79,18 +83,26 @@ function CollectionCard({
 export function GalleriaCollectionRail({ collections, onOpen }: GalleriaCollectionRailProps) {
   if (collections.length === 0) return null;
   return (
+    /* APG carousel: named group region carries the count; the unstyled
+       wrapper keeps the scroller's mt-8 spacing intact. */
     <div
-      role="list"
-      aria-label="Featured collections"
-      className="no-scrollbar mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label={`Featured collections, ${collections.length} items`}
     >
-      {collections.map((collection) => (
-        <CollectionCard
-          key={collection.id}
-          collection={collection}
-          onOpen={() => onOpen(collection)}
-        />
-      ))}
+      <div
+        role="list"
+        aria-label="Featured collections"
+        className="no-scrollbar mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto"
+      >
+        {collections.map((collection) => (
+          <CollectionCard
+            key={collection.id}
+            collection={collection}
+            onOpen={() => onOpen(collection)}
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -20,14 +20,22 @@ export function RelatedAssets({ assets, currentId }: { assets: CoOwnAsset[]; cur
   if (related.length === 0) return null;
 
   return (
-    <section aria-labelledby="related-heading">
+    /* The section is the named carousel region (heading + visible count);
+       the scroller keeps native list semantics, each row a slide. */
+    <section
+      aria-labelledby="related-heading related-count"
+      aria-roledescription="carousel"
+    >
       <div className="flex items-baseline justify-between">
-        <h2 className="text-section-title font-semibold text-text-primary">More markets</h2>
-        <p className="text-meta text-text-muted tnum">{related.length}</p>
+        <h2 id="related-heading" className="text-section-title font-semibold text-text-primary">More markets</h2>
+        <p id="related-count" className="text-meta text-text-muted tnum">{related.length} {related.length === 1 ? 'item' : 'items'}</p>
       </div>
-      <ul className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+      <ul
+        aria-label={`More markets, ${related.length} items`}
+        className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3"
+      >
         {related.map((a) => (
-          <li key={a.id} className="min-w-[240px] shrink-0 sm:min-w-0">
+          <li key={a.id} aria-roledescription="slide" className="min-w-60 shrink-0 sm:min-w-0">
             <Link
               href={`/co-own/${a.id}`}
               className="pressable flex items-center gap-3 rounded-lg p-2 hover:bg-row"

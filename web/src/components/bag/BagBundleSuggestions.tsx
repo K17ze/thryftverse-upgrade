@@ -36,9 +36,14 @@ export function BagBundleSuggestions({
         <section
           key={group.sellerId}
           className="mt-8 border-t border-border-subtle pt-8"
+          aria-roledescription="carousel"
+          aria-labelledby={`bundle-sugg-${group.sellerId}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-body-emphasis font-bold text-text-primary">
+            <h2
+              id={`bundle-sugg-${group.sellerId}`}
+              className="text-body-emphasis font-bold text-text-primary"
+            >
               {group.username ? (
                 <Link
                   href={`/u/${group.username}/bundle`}
@@ -63,11 +68,17 @@ export function BagBundleSuggestions({
           <div
             className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-1"
             role="list"
+            aria-label={
+              group.username
+                ? `Bundle suggestions from @${group.username}, ${group.suggestions.length} items`
+                : `Bundle suggestions, ${group.suggestions.length} items`
+            }
           >
             {group.suggestions.map((s) => (
               <div
                 key={s.id}
                 role="listitem"
+                aria-roledescription="slide"
                 className="group relative w-[140px] shrink-0"
               >
                 <Link

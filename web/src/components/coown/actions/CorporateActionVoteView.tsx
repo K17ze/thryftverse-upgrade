@@ -63,7 +63,7 @@ function VoteSkeleton() {
           <Skeleton key={i} className="h-14 w-full rounded-lg" />
         ))}
       </div>
-      <Skeleton className="mt-8 h-[52px] w-full rounded-md" />
+      <Skeleton className="mt-8 h-13 w-full rounded-md" />
     </div>
   );
 }
@@ -212,9 +212,6 @@ export function CorporateActionVoteView({
           onClick={() => router.push(`/co-own/${assetId}/actions/${actionId}`)}
           className="-ml-2"
         />
-        <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
-          Vote
-        </span>
       </div>
 
       <header className="mt-6">
@@ -258,7 +255,7 @@ export function CorporateActionVoteView({
       ) : (
         <>
           <div className="mt-6 flex items-baseline justify-between border-b border-border-subtle pb-3">
-            <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <span className="text-body text-text-secondary">
               Your voting power
             </span>
             <span className="tnum text-body-emphasis font-semibold text-text-primary">
@@ -341,7 +338,7 @@ export function CorporateActionVoteView({
       <section aria-labelledby="vote-tally-heading" className="mt-10">
         <h2
           id="vote-tally-heading"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-section-title font-semibold text-text-primary"
         >
           Tally so far
         </h2>

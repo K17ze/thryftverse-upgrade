@@ -135,7 +135,7 @@ export function ExchangeFormSection({
     <section aria-label="Exchange form" className="mt-6 px-4 sm:px-6">
       {/* You send — funded pockets first */}
       <div className="flex items-center justify-between">
-        <p className="text-meta uppercase tracking-[0.08em] text-text-muted">You send</p>
+        <p className="text-body-emphasis font-semibold text-text-primary">You send</p>
         <span className="tnum text-meta text-text-muted">
           Available: {formatMinorAmount(sourceBalanceMinor, sourceCurrency)}
         </span>
@@ -202,7 +202,7 @@ export function ExchangeFormSection({
       </div>
 
       {/* You receive — all supported codes */}
-      <p className="text-meta uppercase tracking-[0.08em] text-text-muted">You receive</p>
+      <p className="text-body-emphasis font-semibold text-text-primary">You receive</p>
       <CurrencyChipRow
         selected={targetCurrency}
         codes={SUPPORTED_CURRENCY_CODES}

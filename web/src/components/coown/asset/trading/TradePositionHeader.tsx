@@ -20,7 +20,7 @@ export function TradePositionHeader({
   return (
     <div className="border-b border-border-subtle pb-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h3 className="text-body-emphasis font-semibold text-text-primary">
           Your position
         </h3>
         <span className="tnum text-body-emphasis font-semibold text-text-primary">

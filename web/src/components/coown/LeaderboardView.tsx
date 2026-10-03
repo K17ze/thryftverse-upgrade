@@ -102,7 +102,7 @@ function AllocMeter({ pct }: { pct: number }) {
 
 function LeaderboardSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]" aria-busy="true" aria-label="Loading leaderboard">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360" aria-busy="true" aria-label="Loading leaderboard">
       <Skeleton className="h-9 w-48" />
       <Skeleton className="mt-3 h-4 w-72" />
       <div className="mt-8 flex items-center justify-between border-b border-border-subtle pb-4">
@@ -227,7 +227,7 @@ export function LeaderboardView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Leaderboard</h1>
@@ -294,7 +294,7 @@ export function LeaderboardView() {
                   aria-label={`Rank ${i + 1} — ${asset.title}`}
                 />
                 <div
-                  className={`pointer-events-none relative z-[1] grid ${GRID} items-center gap-4 px-1 py-3.5`}
+                  className={`pointer-events-none relative z-1 grid ${GRID} items-center gap-4 px-1 py-3.5`}
                 >
                   <span className="text-center text-meta text-text-muted tnum">{i + 1}</span>
                   <div className="flex min-w-0 items-center gap-3">
@@ -348,7 +348,7 @@ export function LeaderboardView() {
                 className="absolute inset-0 z-0"
                 aria-label={`Rank ${i + 1} — ${asset.title}`}
               />
-              <div className="pointer-events-none relative z-[1] py-4">
+              <div className="pointer-events-none relative z-1 py-4">
                 <div className="flex items-start gap-3">
                   <span className="w-5 pt-1 text-center text-meta text-text-muted tnum">
                     {i + 1}

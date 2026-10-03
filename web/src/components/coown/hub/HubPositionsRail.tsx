@@ -44,7 +44,7 @@ export function HubPositionsRail({ positions, assets }: HubPositionsRailProps) {
   return (
     <section aria-label="Your positions" className="mt-8">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-label text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Your positions
         </h2>
         <Link

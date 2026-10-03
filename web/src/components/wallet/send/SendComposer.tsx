@@ -142,7 +142,7 @@ export function SendComposer(props: SendComposerProps) {
   return (
     <>
       <section aria-label="Amount" className="mt-8 px-4 sm:px-6">
-        <p className="text-meta uppercase tracking-[0.08em] text-text-muted">You send</p>
+        <p className="text-body-emphasis font-semibold text-text-primary">You send</p>
         {fundedCodes.length > 0 ? (
           <div role="group" aria-label="Source pocket" className="mt-2 flex flex-wrap gap-2">
             {fundedCodes.map((code) => {

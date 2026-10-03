@@ -24,7 +24,24 @@ import type { DiscoveryFeedUnit, Look } from '@/lib/contracts/domain';
 import { listingById, userById } from '@/lib/data/fixtures';
 import { relatedLooksFor } from '@/lib/data/fixtures-content';
 
-const tick = (ms = 240) => new Promise((r) => setTimeout(r, ms));
+/** Simulated fixture latency — the query's AbortSignal drops the pending
+ *  timer on cancel/unmount so a torn-down fetch holds no dangling handle. */
+const tick = (signal?: AbortSignal, ms = 240) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 const PAGE = 6;
 
 /** Same ranker as fixtures-content.relatedLooksFor, generalized to take
@@ -55,14 +72,14 @@ function rankRelated(all: Look[], source: Look, sourceCats: Set<string>): Look[]
 function useRelatedLooks(look: Look) {
   return useQuery<Look[]>({
     queryKey: ['related-looks', look.id, DATA_MODE],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         const all = await socialService.fetchLooks();
         // Live item ids aren't in the fixture catalogue — the category
         // signal stays empty instead of matching ghost categories.
         return rankRelated(all, look, new Set()).slice(0, 12);
       }
-      await tick();
+      await tick(signal);
       // The fixture ranker owns the seeded ordering — no re-rank.
       return relatedLooksFor(look.id, 12);
     },

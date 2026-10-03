@@ -30,7 +30,7 @@ export function WalletSellerEarningsStrip({
   return (
     <section aria-label="Seller earnings" className="mt-8 px-4 sm:px-6">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Seller liquidity
         </h2>
         <Link

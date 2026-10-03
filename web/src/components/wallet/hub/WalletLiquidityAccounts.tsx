@@ -28,7 +28,7 @@ export function WalletLiquidityAccounts({
   return (
     <section aria-label="Balances" className="mt-8 px-4 sm:px-6">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Liquidity pockets
         </h2>
         <span className="flex items-baseline gap-4">

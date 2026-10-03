@@ -31,16 +31,33 @@ import {
 import { useSession } from '@/lib/session/SessionProvider';
 import { formatCount, timeAgo } from '@/lib/utils/format';
 
-const tick = (ms = 260) => new Promise((r) => setTimeout(r, ms));
+/** Simulated fixture latency — the query's AbortSignal drops the pending
+ *  timer on cancel/unmount so a torn-down fetch holds no dangling handle. */
+const tick = (signal?: AbortSignal, ms = 260) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 
 const COMMENTS_KEY = (lookId: string) => ['look-comments', lookId, DATA_MODE] as const;
 
 function useLookComments(lookId: string) {
   return useQuery<LookComment[]>({
     queryKey: COMMENTS_KEY(lookId),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') return socialService.fetchLookComments(lookId);
-      await tick();
+      await tick(signal);
       return lookCommentsFor(lookId);
     },
   });

@@ -41,7 +41,7 @@ export function PriceAlertsView() {
   // must fall through to the error branch, not skeleton forever.
   if (assetsQ.isLoading || (!ready && !alertsError)) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1100px]">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-275">
         <div className="skeleton h-8 w-44 rounded-sm" aria-hidden="true" />
         <div className="mt-8 space-y-1.5" aria-hidden="true">
           {[0, 1, 2].map((i) => (
@@ -57,7 +57,7 @@ export function PriceAlertsView() {
   // for a failed alerts read: retry whichever source errored.
   if (assetsQ.isError || !assetsQ.data || alertsError) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1100px]">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-275">
         <h1 className="text-editorial-display text-text-primary">Price alerts</h1>
         <EmptyState
           icon="notifications"
@@ -74,7 +74,7 @@ export function PriceAlertsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1100px]">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-275">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Price alerts</h1>
@@ -131,7 +131,7 @@ export function PriceAlertsView() {
             <section aria-labelledby="alerts-active">
               <h2
                 id="alerts-active"
-                className="mt-8 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+                className="mt-8 text-section-title font-semibold text-text-primary"
               >
                 Active
               </h2>
@@ -156,7 +156,7 @@ export function PriceAlertsView() {
             <section aria-labelledby="alerts-fired">
               <h2
                 id="alerts-fired"
-                className="mt-8 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+                className="mt-8 text-section-title font-semibold text-text-primary"
               >
                 Triggered
               </h2>
@@ -181,7 +181,7 @@ export function PriceAlertsView() {
             <section aria-labelledby="alerts-paused">
               <h2
                 id="alerts-paused"
-                className="mt-8 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+                className="mt-8 text-section-title font-semibold text-text-primary"
               >
                 Paused
               </h2>

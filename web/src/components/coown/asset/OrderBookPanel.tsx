@@ -98,10 +98,7 @@ export function OrderBookPanel({
 
   return (
     <section aria-label="Order book">
-      <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
-          Order book
-        </h3>
+      <div className="flex items-baseline justify-end gap-4">
         {book ? (
           <p className="text-meta text-text-muted tnum">
             {book.bids.length + book.asks.length} levels · {book.source}

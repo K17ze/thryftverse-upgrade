@@ -1,4 +1,10 @@
+import type { Metadata } from 'next';
 import { SellerHubChrome } from '@/components/seller/SellerHubChrome';
+
+export const metadata: Metadata = {
+  title: 'Seller hub',
+  description: 'Listings, orders, earnings and tools for ThryftVerse sellers.',
+};
 
 /**
  * Seller-hub layout — below lg the pages render exactly as they did (the

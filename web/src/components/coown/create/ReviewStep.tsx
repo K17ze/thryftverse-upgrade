@@ -88,7 +88,7 @@ export function ReviewStep({ draft, listing }: ReviewStepProps) {
           width={48}
           height={60}
           sizes="48px"
-          className="h-[60px] w-12 shrink-0 rounded-md"
+          className="h-15 w-12 shrink-0 rounded-md"
         />
         <div className="min-w-0 flex-1">
           <p className="clamp-1 text-body-emphasis font-medium text-text-primary">

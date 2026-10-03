@@ -77,7 +77,7 @@ export function CreateCoOwnView() {
 
   if (sessionLoading) {
     return (
-      <div className="mx-auto w-full max-w-[720px] px-4 pt-6 sm:px-6">
+      <div className="mx-auto w-full max-w-180 px-4 pt-6 sm:px-6">
         <div
           className="flex flex-col gap-4"
           aria-busy
@@ -104,7 +104,7 @@ export function CreateCoOwnView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-180 px-4 pb-16 pt-6 sm:px-6">
       <h1 className="text-screen-title text-text-primary">Issue a Co-Own</h1>
       <p className="mt-1 text-body text-text-secondary">
         Split one of your listings into tradable units.

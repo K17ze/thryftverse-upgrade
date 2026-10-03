@@ -15,8 +15,6 @@ import type { Conversation } from '@/lib/contracts/domain';
 import { GroupAvatarMosaic } from './GroupAvatarMosaic';
 import { memberCount, mosaicMembers } from './inboxModel';
 
-const isLocalUri = (uri: string) => uri.startsWith('blob:') || uri.startsWith('data:');
-
 export function GroupInfoHero({
   conversation,
   viewerId,
@@ -70,19 +68,15 @@ export function GroupInfoHero({
       {cover ? (
         <div className="relative">
           <div className="relative h-44 w-full overflow-hidden bg-surface-alt">
-            {isLocalUri(cover) ? (
-              // eslint-disable-next-line @next/next/no-img-element -- local pick, not optimizable
-              <img src={cover} alt="Group cover" className="h-full w-full object-cover" />
-            ) : (
-              <AppImage
-                src={cover}
-                alt="Group cover"
-                fill
-                sizes="(max-width: 768px) 100vw, 360px"
-                className="h-full w-full"
-                fallbackIcon="images"
-              />
-            )}
+            {/* Local picks render as a plain img inside AppImage. */}
+            <AppImage
+              src={cover}
+              alt="Group cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 360px"
+              className="h-full w-full"
+              fallbackIcon="images"
+            />
             {canEdit ? (
               <button
                 type="button"

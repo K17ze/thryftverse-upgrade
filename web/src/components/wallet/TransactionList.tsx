@@ -57,7 +57,7 @@ export function TransactionList({ transactions, currency }: TransactionListProps
       <div className="mt-2">
         {groups.map(([day, items]) => (
           <div key={day}>
-            <h3 className="px-4 pb-1 pt-5 text-label font-semibold uppercase tracking-wider text-text-muted sm:px-6">
+            <h3 className="px-4 pb-1 pt-5 text-body-emphasis font-semibold text-text-primary sm:px-6">
               {formatDate(day)}
             </h3>
             <ul className="divide-y divide-border-subtle">

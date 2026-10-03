@@ -30,7 +30,24 @@ import type { ConfirmSheetState } from '@/components/orders/ConfirmSheet';
 
 export const FRAME_MS = 6000;
 export const HOLD_MS = 180;
-const tick = (ms = 240) => new Promise((r) => setTimeout(r, ms));
+/** Simulated fixture latency — the query's AbortSignal drops the pending
+ *  timer on cancel/unmount so a torn-down fetch holds no dangling handle. */
+const tick = (signal?: AbortSignal, ms = 240) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(id);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 
 export interface PosterView {
   id: string;
@@ -47,7 +64,7 @@ export interface PosterView {
 export function usePoster(id: string) {
   return useQuery<PosterView | null>({
     queryKey: ['poster', id, DATA_MODE],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         const story = await socialService.fetchPosterStory(id);
         if (!story) return null;
@@ -64,7 +81,7 @@ export function usePoster(id: string) {
           story: socialService.mapPosterStoryToArchive(story),
         };
       }
-      await tick();
+      await tick(signal);
       const poster = POSTERS.find((p) => p.id === id);
       if (poster) {
         const slides = POSTER_SLIDES[id] ?? [poster.coverUri];

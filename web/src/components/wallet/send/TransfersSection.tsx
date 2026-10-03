@@ -103,7 +103,7 @@ export function TransfersSection({
 
   return (
     <section aria-label="Recent transfers" className="mt-10 px-4 sm:px-6">
-      <h2 className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+      <h2 className="text-section-title font-semibold text-text-primary">
         Recent transfers
       </h2>
 

@@ -41,7 +41,7 @@ export function WithdrawDestinationsSection({
 }: WithdrawDestinationsSectionProps) {
   return (
     <section aria-label="Payout destination" className="mt-10 px-4 sm:px-6">
-      <h2 className="text-label text-text-muted">
+      <h2 className="text-section-title font-semibold text-text-primary">
         Transfer to
       </h2>
       {policyHint ? (
