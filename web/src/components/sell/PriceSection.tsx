@@ -8,6 +8,7 @@
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import { useTaxonomy } from '@/lib/hooks/sell/useTaxonomy';
+import { usePriceCompsPool } from '@/lib/hooks/sell/usePriceCompsPool';
 import { categoryNodeName } from './taxonomy';
 import {
   PRICE_POSITION_COPY,
@@ -33,11 +34,16 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
   const price = parsePriceInput(draft.price);
   const originalPrice = parsePriceInput(draft.originalPrice);
   const brand = draft.brand.trim();
-  const comps = priceCompsFor(draft.category, brand || null);
+  // The comp pool is provenance-owned: fixture rows in design mode, a
+  // server-scoped fetch live — fixture prices never reach a live render.
+  const compsPool = usePriceCompsPool(draft.category);
+  const comps = compsPool ? priceCompsFor(compsPool, brand || null) : null;
   const { taxonomy } = useTaxonomy();
   const categoryName = categoryNodeName(taxonomy.categories, draft.category);
   const position =
-    price != null ? pricePosition(price, draft.category, brand || null) : null;
+    price != null && compsPool
+      ? pricePosition(price, compsPool, brand || null)
+      : null;
   const fee = price != null ? protectionFeeGbp(price) : 0;
   const buyerPays = price != null ? price + fee : null;
   // Discount read-out — mirrors mobile computeDiscount: only a genuine

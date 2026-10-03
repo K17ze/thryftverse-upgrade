@@ -1,4 +1,4 @@
-import { LISTINGS } from '@/lib/data/fixtures';
+import type { Listing } from '@/lib/contracts/domain';
 
 // ============================================================================
 // PRICING — buyer-protection fee mirrors calculatePlatformChargeGbp:
@@ -29,9 +29,9 @@ export function sanitizePriceInput(raw: string): string {
   );
 }
 
-/** Suggested price — median of comparable live listings in the category. */
-export function suggestedPriceFor(category: string): number | null {
-  return priceCompsFor(category)?.median ?? null;
+/** Suggested price — median of the comparable pool. */
+export function suggestedPriceFor(pool: Listing[]): number | null {
+  return priceCompsFor(pool)?.median ?? null;
 }
 
 export interface PriceComps {
@@ -45,19 +45,20 @@ export interface PriceComps {
 }
 
 /**
- * Comparable set for a category — live listings only (this fixture pool has
- * no sold records, so nothing here claims sold-price evidence). Used for
- * the suggestion chip, the range line and the market-position read.
+ * Comparable set derived from an already category-scoped pool — live asking
+ * prices only (the pool carries no sold records, so nothing here claims
+ * sold-price evidence). The caller owns the pool's provenance: fixture mode
+ * filters the bundled catalogue, live mode fetches the category server-side
+ * — fixture prices must never reach a live render as market evidence.
  *
  * When the draft carries a brand and at least two same-brand listings exist
- * in the category, the pool narrows to them — a two-listing range is still
- * a truthful range. Below that the whole category pool stands.
+ * in the pool, the range narrows to them — a two-listing range is still a
+ * truthful range. Below that the whole pool stands.
  */
 export function priceCompsFor(
-  category: string,
+  pool: Listing[],
   brand?: string | null,
 ): PriceComps | null {
-  const pool = LISTINGS.filter((l) => l.category === category);
   const wanted = brand?.trim().toLowerCase();
   const sameBrand = wanted
     ? pool.filter((l) => l.brand?.trim().toLowerCase() === wanted)
@@ -87,10 +88,10 @@ export type PricePosition = 'below' | 'within' | 'above' | 'near-low' | 'near-hi
 
 export function pricePosition(
   price: number,
-  category: string,
+  pool: Listing[],
   brand?: string | null,
 ): PricePosition | null {
-  const comps = priceCompsFor(category, brand);
+  const comps = priceCompsFor(pool, brand);
   if (!comps || comps.count < 3 || !(price > 0)) return null;
   if (price < comps.min * 0.8) return 'below';
   if (price > comps.max * 1.2) return 'above';
