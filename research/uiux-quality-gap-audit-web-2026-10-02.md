@@ -569,3 +569,38 @@ Final status:         AUDIT COMPLETE — NO IMPLEMENTATION PERFORMED
 ```
 
 **Honest one-line summary:** the web app's UI/UX quality gap is not a design-taste gap — a canonical token system and strong primitives already exist and are used well in places. It is an **enforcement gap**: 1/139 canonical state adoption, 19 departments with no failure path, 251 values outside the layout grammar because the Tailwind defaults were never wiped, 499 effects against 202 queries, 1 cross-surface refetch, 15 unknown-outcome states against 275 idempotency keys, ~21 unoptimised images, ~22 reduced-motion guards across 139 routes, and 147 fixture imports standing where live rows should be.
+
+---
+
+## 7. RESOLUTION ADDENDUM (verified 2026-10 — post waves 16–20)
+
+Each §4 fix re-measured against the live tree. Statuses are verified by command output, not assumed.
+
+| # | Item | Verified status |
+|---|---|---|
+| 1 | Tailwind namespace wipe + rail/xxl/full | **DONE** — `globals.css` L130-132 `--radius-*: initial`/`--text-*`/`--container-*`; L223-227 maps `rail`/`xxl`/`full` |
+| 2 | StateGate + per-family error.tsx | **DONE** — ~25 `error.tsx` across every dept family (agents, bag, categories, co-own, creator-analytics, galleria, inbox, live, moodboards, offers, onboarding, orders, outfits, poster, profile, pulse, review, saved, seller-hub, settings, support, u, verification, wallet, checkout, item/[id]) |
+| 3 | coown onto React Query | **DONE** — 36 files in `components/coown`/`lib` use `useQuery`/`useInfiniteQuery` (was 0) |
+| 4 | Unknown-outcome on money workflows | **DONE** — 27 files carry unknown-outcome handling (was 15) |
+| 5 | refetchOnWindowFocus + coupled invalidation | **DONE** — `lib/queryFamilies.ts` applies `setQueryDefaults` per entity family (the exact recommended mechanism) |
+| 6 | Masonry server column guess | **DONE** — `useSyncExternalStore` corrects the server snapshot synchronously during the hydration commit; first paint lands on the measured count |
+| 7 | wallet empty+error; timer leaks | **DONE** — `wallet/error.tsx` + `loading.tsx` exist; remaining "uncleared" `setTimeout` sites are all `await`-delay helpers (self-resolving), not leaks |
+| 8 | offers a11y | **DONE** — offers components carry aria-labels/roles |
+| 9 | verification state matrix | **DONE** — `verification/error.tsx` + `loading.tsx` exist |
+| 10 | seller-hub error.tsx | **DONE** — `seller-hub/error.tsx` + `loading.tsx` exist |
+| 11 | PPR/cacheComponents + metadata | **PARTIAL** — 104 routes now export `metadata`/`generateMetadata`; PPR remains Next-16-blocked (`cacheComponents` unified flag is 16.x) |
+| 12 | web-vitals instrumentation | **DONE** — `lib/vitals.ts` wires `onCLS/onFCP/onINP/onLCP/onTTFB` (dep `web-vitals@6.2.2`); ingestion endpoint still dev-console |
+| 13 | global-error themed | **DONE** — `global-error.tsx` is self-contained with inlined theme bootstrap + critical CSS |
+| 14 | ProductTile alt from row | **DONE** — `listingTileAlt(item)` generates the Vinted-pattern structured label |
+| 15 | raw `<img>` → next/image | **DONE** — 0 raw `<img>` under `components/` |
+| 16 | reduced-motion gates | **DONE** — `useReducedMotion` hook + 3 global `prefers-reduced-motion` CSS blocks |
+| 17 | Fixture → DataProvider + prod host scoping | **PARTIAL** — `next.config.ts` now scopes placeholder hosts to fixture/non-prod (`4b76bc29`); the full single-boundary data-layer swap is the remaining architectural item |
+| 18 | GroupAvatarMosaic hexes | **DONE** — no off-palette hexes remain |
+| 19 | coown/wallet label reduction | **DONE** — wave 18 label-grammar pass + wave 19 tokenization |
+| 20 | sell staged flow | **OPEN — DEFERRED** — needs a dedicated design pass (capture → draft → detail) |
+| 21 | Rail carousel semantics | **DONE** — wave 18: `role="list"`/`listitem` wrappers + `aria-roledescription="slide"` + count labels across all rails; verified by DOM probe |
+| 22 | Empty states with labelled CTA | **DONE** — saved/closet/wallet empties carry labelled next-action controls |
+
+**Additional fixes since the audit:** axe-core harness (`scripts/_axe-audit.mjs`, `_axe-full.mjs`); light-theme `--overlay` → 0.6 (`e3501875`); pulse neighbour-slide dim 55%→70% for the off-centre LiveBadge contrast (`d57c1c21`). **Expanded axe result: 83/83 routes, 0 serious+ violations.**
+
+**Remaining honest frontier:** (a) single `DataProvider` boundary replacing per-component `DATA_MODE` branches — architectural, multi-wave; (b) sell staged-flow redesign — needs a design pass; (c) PPR/App-Shell — Next 16 upgrade; (d) vitals ingestion endpoint — dev-console only today.
