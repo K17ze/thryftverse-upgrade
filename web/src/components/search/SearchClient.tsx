@@ -234,7 +234,14 @@ export function SearchClient() {
       base = base.slice(0, 8);
     } else if (DATA_MODE === 'live') {
       if (autocomplete.isError) {
-        base = suggestQueries(input, recent, 7, activeCategory);
+        // Server autocomplete failed — degrade to the user's own recent
+        // terms only. Fixture-vocab suggestions would be presented as
+        // live catalogue truth.
+        const norm = normalizeTerm(term);
+        base = recent
+          .filter((r) => normalizeTerm(r).startsWith(norm))
+          .slice(0, 5)
+          .map((r) => ({ term: r, icon: 'clock' as const }));
       } else {
         const norm = normalizeTerm(term);
         const seen = new Set<string>([norm]);

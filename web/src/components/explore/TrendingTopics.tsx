@@ -15,7 +15,50 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { ModuleSection } from '@/components/home/modules/ModuleSection';
-import { TRENDING_TOPICS } from './topics';
+import { DATA_MODE } from '@/lib/api/client';
+import { useListings } from '@/lib/hooks/queries';
+import { TRENDING_TOPICS, type ExploreTopic } from './topics';
+
+const LIVE = DATA_MODE === 'live';
+
+function TopicTile({ topic }: { topic: ExploreTopic }) {
+  // Live covers resolve through the topic's real browse scope — the
+  // fixture-authored image only ever renders in fixture mode. A topic
+  // whose scope is empty in live mode drops rather than render a bare
+  // panel posing as a product.
+  const resolved = useListings(topic.scope.category, topic.scope.query, {
+    limit: 1,
+    subcategory: topic.scope.subcategory,
+    enabled: LIVE,
+  });
+  const liveItem = LIVE ? (resolved.data?.items[0] ?? null) : null;
+  if (LIVE && !resolved.isLoading && !liveItem) return null;
+  const cover = LIVE ? (liveItem?.images[0] ?? '') : topic.image;
+
+  return (
+    /* listitem wraps the link — the role on the anchor itself
+       would strip its implicit link role (see EntryBand). */
+    <div role="listitem" className="w-40 shrink-0 snap-start sm:w-auto">
+      <Link
+        href={topic.href}
+        aria-label={`${topic.label} — explore the theme`}
+        className="pressable group relative block overflow-hidden rounded-lg"
+      >
+        <AppImage
+          src={cover}
+          alt={topic.label}
+          aspectRatio={0.75}
+          sizes="(max-width: 640px) 160px, (max-width: 1024px) 30vw, 16vw"
+          className="w-full media-zoom"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
+        <span className="clamp-1 absolute inset-x-3 bottom-2.5 text-body-emphasis font-semibold text-scrim-text-primary">
+          {topic.label}
+        </span>
+      </Link>
+    </div>
+  );
+}
 
 export function TrendingTopics() {
   return (
@@ -26,27 +69,7 @@ export function TrendingTopics() {
         aria-label="Explore themes"
       >
         {TRENDING_TOPICS.map((topic) => (
-          /* listitem wraps the link — the role on the anchor itself
-             would strip its implicit link role (see EntryBand). */
-          <div key={topic.label} role="listitem" className="w-40 shrink-0 snap-start sm:w-auto">
-          <Link
-            href={topic.href}
-            aria-label={`${topic.label} — explore the theme`}
-            className="pressable group relative block overflow-hidden rounded-lg"
-          >
-            <AppImage
-              src={topic.image}
-              alt={topic.label}
-              aspectRatio={0.75}
-              sizes="(max-width: 640px) 160px, (max-width: 1024px) 30vw, 16vw"
-              className="w-full media-zoom"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
-            <span className="clamp-1 absolute inset-x-3 bottom-2.5 text-body-emphasis font-semibold text-scrim-text-primary">
-              {topic.label}
-            </span>
-          </Link>
-          </div>
+          <TopicTile key={topic.label} topic={topic} />
         ))}
       </div>
     </ModuleSection>
