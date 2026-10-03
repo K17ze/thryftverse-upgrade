@@ -57,7 +57,9 @@ export function ProfileHeroIdentity({
   children,
 }: ProfileHeroIdentityProps) {
   const memberSince =
-    formatMemberSince(user.createdAt) ?? sellerTrust?.memberSince ?? memberSinceFor(user.id);
+    formatMemberSince(user.createdAt) ??
+    formatMemberSince(sellerTrust?.memberSince) ??
+    memberSinceFor(user.id);
   // The trust summary's tier is evidence-derived server-side (fail-closed);
   // the user-contract flags are the fallback when the read hasn't landed.
   const verificationTier =

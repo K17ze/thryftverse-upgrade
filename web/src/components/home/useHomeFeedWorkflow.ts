@@ -16,6 +16,7 @@ import {
   type ServeItemMeta,
 } from '@/lib/hooks/feed-queries';
 import { useSession } from '@/lib/session/SessionProvider';
+import { useListingIds } from '@/lib/hooks/listing-resolution';
 import { useFeedPrefs } from '@/lib/feedPrefs';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { useFollows } from '@/lib/store/follows';
@@ -67,11 +68,25 @@ export function useHomeFeedWorkflow() {
     [hydrated, viewedListingIds],
   );
 
+  // Like/view → affinity resolution. Fixture ids resolve against the
+  // catalogue; live ids need the batch-settled GET /listings/:id read —
+  // without it the whole like→suggest loop silently no-ops in live mode.
+  // Capped: explicit likes first, then the most recent views.
+  const affinityIds = useMemo(
+    () => [...new Set([...likedIds, ...viewedIds])].slice(0, 80),
+    [likedIds, viewedIds],
+  );
+  const affinityResolved = useListingIds(affinityIds);
+  const resolveListing = useMemo(() => {
+    const byId = affinityResolved.byId;
+    return (id: string) => byId.get(id);
+  }, [affinityResolved.byId]);
+
   const followingFeed = useFollowingFeed(mode === 'following');
   const followingLive = mode === 'following' && DATA_MODE === 'live' && user != null;
-  const followingUnits = useMemo<DiscoveryFeedUnit[]>(
+  const followingPageUnits = useMemo<DiscoveryFeedUnit[][]>(
     () =>
-      (followingFeed.data?.pages ?? []).flatMap((p) =>
+      (followingFeed.data?.pages ?? []).map((p) =>
         p.items.map((listing) => ({
           type: 'listing' as const,
           id: `listing-${listing.id}`,
@@ -79,6 +94,10 @@ export function useHomeFeedWorkflow() {
         })),
       ),
     [followingFeed.data],
+  );
+  const followingUnits = useMemo<DiscoveryFeedUnit[]>(
+    () => followingPageUnits.flat(),
+    [followingPageUnits],
   );
 
   const pages = useMemo(() => feed.data?.pages ?? [], [feed.data]);
@@ -124,10 +143,11 @@ export function useHomeFeedWorkflow() {
       deriveHomeSignals({
         units: allUnits,
         likedIds,
+        resolveListing,
         intentTopics,
         metaByListing,
       }),
-    [allUnits, likedIds, intentTopics, metaByListing],
+    [allUnits, likedIds, resolveListing, intentTopics, metaByListing],
   );
 
   const signalChips = useMemo(() => {
@@ -144,43 +164,61 @@ export function useHomeFeedWorkflow() {
     ).length;
   }, [allUnits, followedSellers]);
 
+  // The ranking pipeline works per served page: each page is deduped,
+  // filtered and re-ranked independently, then concatenated. Global
+  // ranking across the flattened list would let a boosted page-2+ unit
+  // claim an earlier listing slot and visibly move tiles already on
+  // screen — per-page ranking keeps appends strictly append-only.
+  const sourcePages = useMemo<DiscoveryFeedUnit[][]>(() => {
+    if (followingLive) return followingPageUnits;
+    const seen = new Set<string>();
+    return pages.map((p) =>
+      p.units.filter((u) => {
+        if (seen.has(u.id)) return false;
+        seen.add(u.id);
+        return true;
+      }),
+    );
+  }, [pages, followingLive, followingPageUnits]);
+
   // Filter and rank are separate stages. The filter output is what the
   // rank pass rewrites, so it stays memoized on its own deps — feed/pref
   // changes that can't move a unit never touch the O(n) rank below.
-  const filteredUnits = useMemo<DiscoveryFeedUnit[]>(() => {
+  const filteredPages = useMemo<DiscoveryFeedUnit[][]>(() => {
     const hide = (list: DiscoveryFeedUnit[]) =>
       list.filter((u) => u.type !== 'listing' || !hiddenSet.has(u.listing.id));
     if (followingLive) {
-      let source = hide(followingUnits);
+      return sourcePages.map((page) => {
+        const source = hide(page);
+        if (signal.key === 'all') return source;
+        const key = signal.key;
+        return source.filter(
+          (u) => u.type === 'listing' && matchesHomeSignal(u.listing, key),
+        );
+      });
+    }
+    return sourcePages.map((page) => {
+      let source = hide(page);
+      if (mode === 'following') {
+        source = source.filter(
+          (u) => u.type === 'listing' && followedSellers.has(u.listing.sellerId),
+        );
+      }
       if (signal.key !== 'all') {
         const key = signal.key;
         source = source.filter(
-          (u) => u.type === 'listing' && matchesHomeSignal(u.listing, key),
+          (u) => u.type !== 'listing' || matchesHomeSignal(u.listing, key),
         );
       }
       return source;
-    }
-    let source = hide(allUnits);
-    if (mode === 'following') {
-      source = source.filter(
-        (u) => u.type === 'listing' && followedSellers.has(u.listing.sellerId),
-      );
-    }
-    if (signal.key !== 'all') {
-      const key = signal.key;
-      source = source.filter(
-        (u) => u.type !== 'listing' || matchesHomeSignal(u.listing, key),
-      );
-    }
-    return source;
+    });
   }, [
-    allUnits,
+    sourcePages,
     mode,
     signal.key,
     followedSellers,
     hiddenSet,
     followingLive,
-    followingUnits,
   ]);
 
   // Local affinity rank only applies to the baseline feed — the
@@ -198,6 +236,7 @@ export function useHomeFeedWorkflow() {
       downweightedKeys: downKeys,
       downweightedSizes: downSizes,
       priceCeilings: ceilings,
+      resolveListing,
     };
     const hasSignals =
       signals.likedIds.length +
@@ -207,12 +246,14 @@ export function useHomeFeedWorkflow() {
         downSizes.length +
         ceilings.length >
       0;
-    // No signals → pass the filtered array through by reference. A no-op
+    // No signals → pass the filtered pages through by reference. A no-op
     // rankFeedUnits call still allocates a fresh list, which would
     // invalidate every downstream memo (chunks, band segments, cells).
-    return hasSignals ? rankFeedUnits(filteredUnits, signals) : filteredUnits;
+    return filteredPages.flatMap((page) =>
+      hasSignals ? rankFeedUnits(page, signals) : page,
+    );
   }, [
-    filteredUnits,
+    filteredPages,
     localRank,
     likedIds,
     followingIds,
@@ -220,6 +261,7 @@ export function useHomeFeedWorkflow() {
     downKeys,
     downSizes,
     ceilings,
+    resolveListing,
   ]);
 
   const activeFeed = followingLive ? followingFeed : feed;

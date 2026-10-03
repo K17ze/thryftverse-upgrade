@@ -64,6 +64,9 @@ export interface SaveSearchOptions {
   alertsOn?: boolean;
   /** Called after persistence succeeds, with the authoritative alert state. */
   onSaved?: (search: SavedSearch) => void;
+  /** Called after a live write fails and the optimistic row is rolled back —
+   *  surfaces without a syncError consumer still owe the user the truth. */
+  onError?: () => void;
 }
 
 interface SavedSearchesState {
@@ -257,6 +260,7 @@ export const useSavedSearches = create<SavedSearchesState>()(
                 searches: s.searches.filter((x) => x.id !== search.id),
                 syncError: 'save',
               }));
+              opts?.onError?.();
             });
         } else {
           opts?.onSaved?.(search);

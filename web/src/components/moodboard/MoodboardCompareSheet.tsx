@@ -19,7 +19,7 @@ import {
   type MoodboardItemPosition,
   type MoodboardVersionRow,
 } from '@/lib/data/fixtures-content';
-import { listingById } from '@/lib/data/fixtures';
+import { useListingIds } from '@/lib/hooks/listing-resolution';
 import { timeAgo } from '@/lib/utils/format';
 
 interface BoardSnapshot {
@@ -46,6 +46,10 @@ function MiniCanvas({
   label: string;
 }) {
   const theme = moodboardThemeById(snapshot.themeId);
+  // Snapshot ids are real listing ids — resolve them through the shared
+  // live/fixture path, not the fixture catalogue (a live board's ids
+  // render nothing through fixture rows).
+  const { byId } = useListingIds(snapshot.itemIds);
   return (
     <figure className="min-w-0 flex-1">
       <figcaption className="mb-1.5 text-meta font-semibold uppercase tracking-wide text-text-muted">
@@ -56,7 +60,7 @@ function MiniCanvas({
         style={{ backgroundColor: theme.backgroundColor }}
       >
         {snapshot.itemIds.map((id, i) => {
-          const listing = listingById(id);
+          const listing = byId.get(id);
           if (!listing) return null;
           const pos = snapshot.positions?.[id] ?? {
             x: 0.2 + (i % 3) * 0.3,

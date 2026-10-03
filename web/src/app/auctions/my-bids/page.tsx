@@ -68,7 +68,15 @@ export default function MyBidsPage() {
   // Guests have no bid ledger — the fixture 'me' rows belong to the
   // signed-in demo identity, never to an anonymous viewer.
   const viewerId = user?.id;
-  const { board, isLoading, isError, refetch } = useMyBids(viewerId ?? '');
+  const {
+    board,
+    isLoading,
+    isError,
+    refetch,
+    hasMoreBids,
+    fetchingMoreBids,
+    fetchMoreBids,
+  } = useMyBids(viewerId ?? '');
   const { watched } = useAuctionWatchlist();
   const [tab, setTab] = useState<Tab>('active');
   const tabsId = useId();
@@ -261,6 +269,22 @@ export default function MyBidsPage() {
           </>
           </StateGate>
         )}
+        {/* Bid history is keyset-paginated — older wins/losses must stay
+            reachable. The affordance sits outside the state gate so an
+            empty tab can still page deeper (a win older than the loaded
+            pages is not "No wins yet"). */}
+        {tab !== 'watching' && hasMoreBids ? (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={fetchMoreBids}
+              disabled={fetchingMoreBids}
+              className="rounded-full border border-border-default px-5 py-2 text-label font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary disabled:opacity-50"
+            >
+              {fetchingMoreBids ? 'Loading…' : 'Load older bids'}
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

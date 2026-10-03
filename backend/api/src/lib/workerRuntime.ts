@@ -291,6 +291,18 @@ export async function queueUserNotification(input: {
   // nothing — a banner for a notification that can never appear in the feed
   // is a ghost the badge and feed can never reconcile.
   if (shouldPush || suppressionReason === 'unmapped_event_type') {
+    // Resolve the actor's handle here, not in every emitter — realtime
+    // consumers (web screenHref, native banner tap) route UserProfile
+    // events by username, which the REST feed already joins but the
+    // realtime payload lacked.
+    let actorUsername: string | null = null;
+    if (input.actorUserId) {
+      const actorResult = await db.query<{ username: string }>(
+        `SELECT username FROM users WHERE id = $1 LIMIT 1`,
+        [input.actorUserId],
+      );
+      actorUsername = actorResult.rows[0]?.username ?? null;
+    }
     publishRealtimeEvent({
       topic: `notifications.user:${input.userId}`,
       type: 'notification.queued',
@@ -303,6 +315,7 @@ export async function queueUserNotification(input: {
         body: input.body,
         eventType,
         actorUserId: input.actorUserId ?? null,
+        actorUsername,
         imageUrl: input.imageUrl ?? null,
         route: input.route ?? null,
         // Quiet-hours-deferred events are feed-visible now but must not

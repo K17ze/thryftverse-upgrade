@@ -16,7 +16,7 @@
  * real signal behind it is never offered.
  */
 
-import type { DiscoveryFeedUnit, DiscoveryListingSummary } from '@/lib/contracts/domain';
+import type { DiscoveryFeedUnit, DiscoveryListingSummary, Listing } from '@/lib/contracts/domain';
 import { listingById, LISTINGS } from '@/lib/data/fixtures';
 import type { ServeItemMeta } from '@/lib/hooks/feed-queries';
 
@@ -126,6 +126,10 @@ interface SignalInput {
   units: DiscoveryFeedUnit[];
   /** Wishlist listing ids — resolve to brand/category affinity. */
   likedIds: readonly string[];
+  /** id → listing resolver. Live mode passes the batch-settled
+   *  useListingIds map (fixture catalogue ids never resolve live ids);
+   *  absent = fixture `listingById`. */
+  resolveListing?: (id: string) => Listing | undefined;
   /** Intent-ledger topics (live mode only; null when unavailable). */
   intentTopics?: readonly { label: string; influenceBand: string }[] | null;
   /** listingId → serve meta for server-ranked items. */
@@ -143,6 +147,7 @@ interface SignalInput {
 export function deriveHomeSignals({
   units,
   likedIds,
+  resolveListing,
   intentTopics,
   metaByListing,
 }: SignalInput): HomeSignal[] {
@@ -180,8 +185,9 @@ export function deriveHomeSignals({
   }
 
   // 3. Wishlist affinity — the local taste loop.
+  const lookup = resolveListing ?? listingById;
   for (const id of likedIds) {
-    const liked = listingById(id);
+    const liked = lookup(id);
     if (!liked) continue;
     if (liked.brand) bump(liked.brand, liked.brand, 2);
     bump(liked.category, liked.category, 1);

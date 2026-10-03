@@ -286,15 +286,6 @@ function boardPollInterval(
   return tightest;
 }
 
-/** The same grammar for rows that carry only the wire's lifecycle word
- *  (the my-bids payload): 10s live, 45s scheduled, the post-end sweep
- *  cadence, nothing once settled. */
-function wireLifecyclePoll(lifecycle: string | undefined): number | false {
-  if (lifecycle === 'live') return 10_000;
-  if (lifecycle === 'scheduled' || lifecycle === 'upcoming') return 45_000;
-  return POST_END_POLL_MS.get(lifecycle ?? '') ?? false;
-}
-
 /** The detail serve carries its own bid ledger (top 20, with usernames).
  *  It seeds the bids cache so the first paint renders instantly; the
  *  standalone /bids route (≤200 rows, usernames included) is the
@@ -864,16 +855,44 @@ export function useMyBids(viewerId: string) {
     },
     refetchInterval: (query) => boardPollInterval(query.state.data, 10_000),
   });
-  const { data: bids, isLoading: bidsLoading, isError: bidsError, refetch: refetchBids } = useQuery({
+  const {
+    data: bidsPages,
+    isLoading: bidsLoading,
+    isError: bidsError,
+    refetch: refetchBids,
+    hasNextPage: hasMoreBids,
+    fetchNextPage: fetchMoreBids,
+    isFetchingNextPage: fetchingMoreBids,
+  } = useInfiniteQuery<
+    auctionsService.MyAuctionBidsPage,
+    Error,
+    InfiniteData<auctionsService.MyAuctionBidsPage>,
+    readonly unknown[],
+    string | undefined
+  >({
     queryKey: ['auction-bids-all', viewerId],
     // Guests have no ledger — never hit the authed endpoint for them.
     enabled: viewerId !== '' || DATA_MODE !== 'live',
-    queryFn: async ({ signal }) => {
+    initialPageParam: undefined,
+    // The wire paginates bid history by keyset cursor — a win older than
+    // the first page must stay reachable (the flat 30-row default used
+    // to render a truthful-looking "No wins yet").
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    queryFn: async ({
+      signal,
+      pageParam,
+    }): Promise<auctionsService.MyAuctionBidsPage> => {
       if (DATA_MODE === 'live') {
-        return auctionsService.fetchMyAuctionBids('all', signal);
+        return auctionsService.fetchMyAuctionBids('all', {
+          cursor: pageParam as string | undefined,
+          signal,
+        });
       }
       await tick();
-      return allBids();
+      return {
+        items: allBids() as unknown as auctionsService.MyAuctionBidApi[],
+        nextCursor: null,
+      };
     },
     // Live rows poll on the wire lifecycle's own cadence — a live bid
     // re-reads at 10s so outbid/leading states can't freeze at mount.
@@ -881,17 +900,31 @@ export function useMyBids(viewerId: string) {
     // commit; nothing external mutates them, so they never poll.
     refetchInterval: (query) => {
       if (DATA_MODE !== 'live') return false;
-      const rows = query.state.data as auctionsService.MyAuctionBidApi[] | undefined;
+      const rows = (
+        query.state.data as
+          | InfiniteData<auctionsService.MyAuctionBidsPage>
+          | undefined
+      )?.pages.flatMap((p) => p.items);
       if (rows === undefined || rows === null) return 10_000;
       let tightest: number | false = false;
       for (const row of rows) {
-        const per = wireLifecyclePoll(row.auction.lifecycle);
+        // Post-end rows must key the sweep cadence off the RAW status —
+        // the canonical lifecycle flattens 'awaiting_payment' and
+        // 'payment_expired' to 'ended', which is not a POST_END key.
+        const per =
+          row.auction.lifecycle === 'live'
+            ? 10_000
+            : POST_END_POLL_MS.get(row.auction.status ?? '') ?? false;
         if (per === 10_000) return 10_000;
         if (per !== false && (tightest === false || per < tightest)) tightest = per;
       }
       return tightest;
     },
   });
+  const bids = useMemo(
+    () => bidsPages?.pages.flatMap((p) => p.items),
+    [bidsPages],
+  );
 
   // /users/me/auction-bids stamps no serverNow the service surfaces, so
   // with the board read gone skew resolves to 0 in live mode — the 30s-
@@ -966,7 +999,7 @@ export function useMyBids(viewerId: string) {
           })
         : myBidRows(
             (auctions ?? []).map((item) => toViewModel(item, correctedNow)),
-            (bids ?? []) as AuctionBid[],
+            (bids ?? []) as unknown as AuctionBid[],
             viewerId,
           );
     const pick = (status: MyBidRow['status']) =>
@@ -990,6 +1023,11 @@ export function useMyBids(viewerId: string) {
     // The board reads both queries — either leg failing means the ledger
     // is incomplete, so surface it as one retryable error, never as empty.
     isError: auctionsError || bidsError,
+    hasMoreBids: hasMoreBids ?? false,
+    fetchingMoreBids,
+    fetchMoreBids: () => {
+      if (hasMoreBids) void fetchMoreBids();
+    },
     refetch: () => {
       // The auctions query is disabled in live mode — a manual refetch
       // there would fire the unscoped board fetch this hook dropped.

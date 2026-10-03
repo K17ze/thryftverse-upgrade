@@ -714,6 +714,7 @@ export function mapReviewRow(row: {
       row.reviewerName ??
       row.reviewerUsername ??
       'Member',
+    reviewerUsername: reviewer?.username ?? row.reviewerUsername ?? null,
     reviewerAvatar: reviewer?.avatar ?? row.reviewerAvatar ?? '',
     rating: typeof row.rating === 'number' ? row.rating : 0,
     text: row.comment ?? row.text ?? row.body ?? '',

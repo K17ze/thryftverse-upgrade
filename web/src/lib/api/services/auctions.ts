@@ -1091,17 +1091,27 @@ export interface MyAuctionBidApi {
   };
 }
 
+export interface MyAuctionBidsPage {
+  items: MyAuctionBidApi[];
+  nextCursor: string | null;
+}
+
 export async function fetchMyAuctionBids(
   status?: 'active' | 'leading' | 'outbid' | 'won' | 'lost' | 'all',
-  signal?: AbortSignal,
-): Promise<MyAuctionBidApi[]> {
-  const qs = status && status !== 'all' ? `?status=${status}` : '';
-  const payload = await fetchJson<{ ok: boolean; items: MyAuctionBidApi[] }>(
-    `/users/me/auction-bids${qs}`,
-    undefined,
-    { signal },
-  );
-  return payload.items ?? [];
+  opts: { limit?: number; cursor?: string; signal?: AbortSignal } = {},
+): Promise<MyAuctionBidsPage> {
+  const params = new URLSearchParams();
+  if (status && status !== 'all') params.set('status', status);
+  params.set('limit', String(opts.limit ?? 60));
+  if (opts.cursor) params.set('cursor', opts.cursor);
+  const payload = await fetchJson<{
+    ok: boolean;
+    items: MyAuctionBidApi[];
+    nextCursor?: string | null;
+  }>(`/users/me/auction-bids?${params.toString()}`, undefined, {
+    signal: opts.signal,
+  });
+  return { items: payload.items ?? [], nextCursor: payload.nextCursor ?? null };
 }
 
 // ── 1ZE display rates — GET /auctions/1ze-rates ────────────────────────────

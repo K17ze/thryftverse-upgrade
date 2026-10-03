@@ -36687,7 +36687,7 @@ app.get('/auctions/home', async (request, reply) => {
   // (sellerRes) and the viewer's own watchlist stay unfiltered: reach
   // restricts distribution to others, not the owner's view of their stock.
   const reachExclusion = reachExcludedSql('u');
-  const [liveRes, upcomingRes, endedRes, sellerRes, watchlistRes, categoryRes, upcomingCategoryRes] = await Promise.all([
+  const [liveRes, upcomingRes, endedRes, sellerRes, watchlistRes, categoryRes, upcomingCategoryRes, categoryCountsRes, sellerCountsRes] = await Promise.all([
     db.query(baseSelect + ` AND a.starts_at <= NOW() AND a.ends_at > NOW() ${reachExclusion} ORDER BY a.ends_at ASC LIMIT 30`, viewerParams),
     db.query(baseSelect + ` AND a.starts_at > NOW() ${reachExclusion} ORDER BY a.starts_at ASC LIMIT 20`, viewerParams),
     db.query(baseSelect + ` AND a.ends_at <= NOW() ${reachExclusion} ORDER BY a.ends_at DESC LIMIT 20`, viewerParams),
@@ -36699,6 +36699,32 @@ app.get('/auctions/home', async (request, reply) => {
       : Promise.resolve({ rows: [] as any[] }),
     db.query(`SELECT DISTINCT COALESCE(l.category, '') AS category FROM auctions a LEFT JOIN listings l ON l.id = a.listing_id LEFT JOIN users u ON u.id = a.seller_id WHERE a.cancelled_at IS NULL AND a.starts_at <= NOW() AND a.ends_at > NOW() ${reachExclusion} AND COALESCE(l.category, '') != '' ORDER BY category ASC`),
     db.query(`SELECT DISTINCT COALESCE(l.category, '') AS category FROM auctions a LEFT JOIN listings l ON l.id = a.listing_id LEFT JOIN users u ON u.id = a.seller_id WHERE a.cancelled_at IS NULL AND a.starts_at > NOW() ${reachExclusion} AND COALESCE(l.category, '') != '' ORDER BY category ASC`),
+    // Real per-category availability — the live/upcoming rails are
+    // LIMIT-bounded, so counting rows inside them understates a world
+    // with more lots than the rail window. One grouped COUNT answers
+    // the tile's number honestly.
+    db.query<{ category: string; auction_count: string | number }>(
+      `SELECT COALESCE(l.category, '') AS category, COUNT(*)::int AS auction_count
+         FROM auctions a
+         JOIN listings l ON l.id = a.listing_id
+         LEFT JOIN users u ON u.id = a.seller_id
+        WHERE a.cancelled_at IS NULL AND a.ends_at > NOW()
+          AND COALESCE(l.category, '') != '' ${reachExclusion}
+        GROUP BY l.category`,
+    ),
+    // Same bounded-window fix for the seller summary: the rail caps at
+    // 20 rows, the counts must cover the seller's whole book.
+    viewerUserId
+      ? db.query<{ live_count: string | number; scheduled_count: string | number; completed_count: string | number }>(
+          `SELECT
+             COUNT(*) FILTER (WHERE a.starts_at <= NOW() AND a.ends_at > NOW())::int AS live_count,
+             COUNT(*) FILTER (WHERE a.starts_at > NOW())::int AS scheduled_count,
+             COUNT(*) FILTER (WHERE a.ends_at <= NOW() OR a.settled_at IS NOT NULL)::int AS completed_count
+           FROM auctions a
+          WHERE a.cancelled_at IS NULL AND a.seller_id = $1`,
+          [viewerUserId],
+        )
+      : Promise.resolve({ rows: [] as { live_count: string | number; scheduled_count: string | number; completed_count: string | number }[] }),
   ]);
 
   // â”€â”€ Row mapper (shared with /auctions list endpoint) â”€â”€
@@ -36887,17 +36913,19 @@ app.get('/auctions/home', async (request, reply) => {
     availableCount?: number;
   }> = [];
 
+  const categoryCountBySlug = new Map<string, number>(
+    (categoryCountsRes.rows ?? []).map((r) => [r.category, Number(r.auction_count)]),
+  );
+
   for (const cat of allCategories) {
     // Find a representative image from live items first, then upcoming
     const repItem = liveItems.find((i) => i.category === cat && i.imageUrl)
       ?? upcomingItems.find((i) => i.category === cat && i.imageUrl);
-    const liveCount = liveItems.filter((i) => i.category === cat).length;
-    const upcomingCount = upcomingItems.filter((i) => i.category === cat).length;
     categoryWorlds.push({
       categoryKey: cat,
       displayName: categoryDisplayName(cat),
       representativeImageUrl: repItem?.imageUrl ?? null,
-      availableCount: (liveCount + upcomingCount) || undefined,
+      availableCount: categoryCountBySlug.get(cat) || undefined,
     });
   }
 
@@ -36910,10 +36938,11 @@ app.get('/auctions/home', async (request, reply) => {
   // â”€â”€ Seller summary â”€â”€
   let sellerSummary: { liveCount: number; scheduledCount: number; completedCount: number } | undefined;
   if (sellerItems.length > 0) {
+    const counts = sellerCountsRes.rows[0];
     sellerSummary = {
-      liveCount: sellerItems.filter((i) => i.lifecycle === 'live').length,
-      scheduledCount: sellerItems.filter((i) => i.lifecycle === 'upcoming').length,
-      completedCount: sellerItems.filter((i) => i.lifecycle === 'ended' || i.lifecycle === 'settled').length,
+      liveCount: Number(counts?.live_count ?? 0),
+      scheduledCount: Number(counts?.scheduled_count ?? 0),
+      completedCount: Number(counts?.completed_count ?? 0),
     };
   }
 
@@ -40020,6 +40049,24 @@ app.get('/users/me/auction-bids', async (request, reply) => {
   const limitParam = paramIdx;
   params.push(limit + 1);
 
+  // Push the bid-state predicate into SQL — filtering after LIMIT made a
+  // scoped page under-fill (or hand the client an empty page with a live
+  // nextCursor). "Live" mirrors resolveCanonicalLifecycle for rows a
+  // bidder can hold: not cancelled, not settled, ends_at still ahead.
+  const liveClause = `a.cancelled_at IS NULL AND a.settled_at IS NULL AND a.ends_at > NOW()`;
+  const statusCondition =
+    status === 'active'
+      ? ` AND ${liveClause}`
+      : status === 'leading'
+        ? ` AND ${liveClause} AND ab.amount_gbp >= a.current_bid_gbp`
+        : status === 'outbid'
+          ? ` AND ${liveClause} AND ab.amount_gbp < a.current_bid_gbp`
+          : status === 'won'
+            ? ` AND NOT (${liveClause}) AND a.winner_bidder_id = $1`
+            : status === 'lost'
+              ? ` AND NOT (${liveClause}) AND (a.winner_bidder_id IS NULL OR a.winner_bidder_id <> $1)`
+              : '';
+
   const result = await db.query<{
     id: number;
     auction_id: string;
@@ -40075,7 +40122,7 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         LIMIT 1
       ) cover_media ON true
       LEFT JOIN users u ON u.id = a.seller_id
-      WHERE ab.bidder_id = $1 AND ab.retracted_at IS NULL${cursorCondition}
+      WHERE ab.bidder_id = $1 AND ab.retracted_at IS NULL${statusCondition}${cursorCondition}
       ORDER BY ab.created_at DESC, ab.id DESC
       LIMIT $${limitParam}
     `,
@@ -40138,18 +40185,15 @@ app.get('/users/me/auction-bids', async (request, reply) => {
     };
   });
 
-  const filtered = status === 'all' ? items : items.filter((item) => {
-    if (status === 'active') return item.bidState === 'leading' || item.bidState === 'outbid';
-    return item.bidState === status;
-  });
-
+  // Status scoping happened in SQL — items already honour the requested
+  // filter, so paging and filtering can no longer disagree.
   let nextCursor: string | null = null;
   if (hasMore && pageRows.length > 0) {
     const last = pageRows[pageRows.length - 1];
     nextCursor = Buffer.from(JSON.stringify({ ts: last.created_at, id: String(last.id) }), 'utf-8').toString('base64url');
   }
 
-  return { ok: true, items: filtered, nextCursor };
+  return { ok: true, items, nextCursor };
 });
 
 // Auction lifecycle endpoints (cancel / payment / second-chance /

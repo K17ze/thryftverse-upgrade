@@ -19,6 +19,7 @@
 import type {
   DiscoveryFeedUnit,
   DiscoveryListingSummary,
+  Listing,
   ListingFeedUnit,
 } from '@/lib/contracts/domain';
 import { listingById } from '@/lib/data/fixtures';
@@ -41,6 +42,10 @@ export interface FeedRankSignals {
   downweightedSizes?: readonly SizeDownweight[];
   /** Category price ceilings from "Too expensive" feedback. */
   priceCeilings?: readonly PriceCeiling[];
+  /** id → listing resolver for like/view affinity. Live mode passes the
+   *  batch-settled useListingIds map (fixture ids never resolve live ids);
+   *  absent = fixture `listingById`. */
+  resolveListing?: (id: string) => Listing | undefined;
 }
 
 /** A boosted listing lands in every Nth listing slot — interleaved, not clustered. */
@@ -57,11 +62,12 @@ interface Affinity {
 }
 
 function buildAffinity(signals: FeedRankSignals): Affinity | null {
+  const lookup = signals.resolveListing ?? listingById;
   const brands = new Set<string>();
   const categories = new Set<string>();
   const subcategories = new Set<string>();
   for (const id of signals.likedIds) {
-    const liked = listingById(id);
+    const liked = lookup(id);
     if (!liked) continue;
     if (liked.brand) brands.add(liked.brand.toLowerCase());
     categories.add(liked.category.toLowerCase());
@@ -70,7 +76,7 @@ function buildAffinity(signals: FeedRankSignals): Affinity | null {
   const viewedCategories = new Set<string>();
   const viewedSubcategories = new Set<string>();
   for (const id of signals.viewedIds ?? []) {
-    const viewed = listingById(id);
+    const viewed = lookup(id);
     if (!viewed) continue;
     viewedCategories.add(viewed.category.toLowerCase());
     if (viewed.subcategory) viewedSubcategories.add(viewed.subcategory.toLowerCase());

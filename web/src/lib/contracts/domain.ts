@@ -320,6 +320,9 @@ export interface Review {
   userId: string;
   reviewerId: string;
   reviewerName: string;
+  /** The reviewer's public handle — the /u/[username] link leg. Emitted
+   *  by the wire but absent on rows persisted before it shipped. */
+  reviewerUsername?: string | null;
   reviewerAvatar: string;
   rating: number;
   text: string;

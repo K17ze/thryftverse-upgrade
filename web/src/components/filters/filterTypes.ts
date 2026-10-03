@@ -391,11 +391,14 @@ export function coerceFilters(raw: unknown): ListingFilters {
   const num = (v: unknown): number | null =>
     typeof v === 'number' && !Number.isNaN(v) ? v : null;
   return {
-    conditions: strArr(r.conditions).filter(
+    // Singular aliases absorb the native-saved wire shape — a row saved
+    // on mobile (condition, minPrice/maxPrice) must describe and replay
+    // identically on web.
+    conditions: strArr(r.conditions ?? r.condition).filter(
       (c): c is ListingCondition => (CONDITION_OPTIONS as string[]).includes(c),
     ),
-    priceMin: num(r.priceMin),
-    priceMax: num(r.priceMax),
+    priceMin: num(r.priceMin ?? r.minPrice),
+    priceMax: num(r.priceMax ?? r.maxPrice),
     categories: strArr(r.categories ?? r.category),
     sizes: strArr(r.sizes ?? r.size),
     brands: strArr(r.brands ?? r.brand),

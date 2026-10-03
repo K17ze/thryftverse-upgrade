@@ -2,7 +2,7 @@
 
 /**
  * ClosetSortControl — compact sort trigger + option sheet. Same grammar as
- * filters/SortMenu, scoped to the closet's order set (mobile ClosetSortMenu
+ * the search sort control, scoped to the closet's order set (mobile ClosetSortMenu
  * port: Newest / Price ↑ / Price ↓ / Most liked).
  */
 

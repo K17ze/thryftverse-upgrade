@@ -51,8 +51,10 @@ export function verificationTierFor(user: User): ProfileVerificationTier | null 
 export function reviewerHref(review: Review): string | undefined {
   if (review.isAutomatic) return undefined;
   if (review.reviewerId === 'me') return '/profile';
-  const reviewer = userById(review.reviewerId);
-  return reviewer ? `/u/${reviewer.username}` : undefined;
+  // The wire's own handle resolves in live mode — the fixture catalogue
+  // lookup only exists for seeded review rows.
+  const username = review.reviewerUsername ?? userById(review.reviewerId)?.username;
+  return username ? `/u/${username}` : undefined;
 }
 
 /** Route for a profile board — collections vs moodboards resolve on

@@ -49,6 +49,10 @@ export function useSaveSearch(query: string) {
               : 'Search saved — find it under Saved',
           'success',
         ),
+      // The store rolls the optimistic row back — without this the
+      // 'Saving…' toast would be the last word the user hears.
+      onError: () =>
+        toast.show("Couldn't save the search — try again", 'error'),
     });
   };
 

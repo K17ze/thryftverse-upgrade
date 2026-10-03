@@ -31,27 +31,65 @@ type SavedSearchRouteDependencies = {
   resolveAuthenticatedUserId: (request: FastifyRequest) => string;
 };
 
-// Mirrors the client's SavedSearch['filters'] shape (store/useStore.ts).
-// Extra keys pass through so future filter fields persist without a
-// schema change; the matcher below only honours the fields it understands.
+// Two filter vocabularies persist on the same rows: native sends the
+// singular shape below, web sends its multi-select ListingFilters
+// (categories/conditions/priceMin/priceMax/…). Both are declared so the
+// matcher honours either — extra keys still pass through for future
+// filter fields the matcher does not evaluate.
 const savedSearchFiltersSchema = z
   .object({
     brands: z.array(z.string().min(1).max(120)).max(20).optional(),
     sizes: z.array(z.string().min(1).max(60)).max(30).optional(),
     condition: z.string().min(1).max(60).optional(),
+    conditions: z.array(z.string().min(1).max(60)).max(10).optional(),
+    category: z.string().min(1).max(120).optional(),
+    categories: z.array(z.string().min(1).max(120)).max(20).optional(),
     sort: z.string().min(1).max(60).optional(),
     minPrice: z.number().nonnegative().max(1_000_000).optional(),
     maxPrice: z.number().nonnegative().max(1_000_000).optional(),
-    category: z.string().min(1).max(120).optional(),
+    priceMin: z.number().nonnegative().max(1_000_000).optional(),
+    priceMax: z.number().nonnegative().max(1_000_000).optional(),
+    includeSold: z.boolean().optional(),
   })
   .passthrough();
 
-const createSavedSearchSchema = z.object({
-  id: z.string().min(2).max(120).optional(),
-  query: z.string().trim().min(1).max(200),
-  filters: savedSearchFiltersSchema.optional(),
-  alertsEnabled: z.boolean().optional(),
-});
+// Keys the matcher below can actually evaluate — an "alert me on
+// everything" subscription (no query, no matchable constraint) would
+// notify on every new listing, so it is rejected at the schema edge.
+// `sort`, `includeSold` and `colours` are deliberately absent: sort is
+// ordering not constraint, includeSold is irrelevant to new-listing
+// alerts, and listings carry no colour field to test against.
+const MATCHABLE_FILTER_KEYS = [
+  'brands',
+  'sizes',
+  'condition',
+  'conditions',
+  'category',
+  'categories',
+  'minPrice',
+  'maxPrice',
+  'priceMin',
+  'priceMax',
+] as const;
+
+const createSavedSearchSchema = z
+  .object({
+    id: z.string().min(2).max(120).optional(),
+    // '' is a legitimate filter-only save (web category-scope parity) —
+    // the matcher skips its text clause entirely on an empty query.
+    query: z.string().trim().max(200),
+    filters: savedSearchFiltersSchema.optional(),
+    alertsEnabled: z.boolean().optional(),
+  })
+  .refine(
+    (v) =>
+      v.query.length > 0 ||
+      MATCHABLE_FILTER_KEYS.some((key) => {
+        const value = (v.filters ?? {})[key];
+        return Array.isArray(value) ? value.length > 0 : value !== undefined;
+      }),
+    { message: 'A saved search needs a query or at least one filter' },
+  );
 
 const patchSavedSearchSchema = z.object({
   alertsEnabled: z.boolean(),
@@ -214,20 +252,32 @@ export function listingMatchesSavedSearch(
     }
   }
 
-  const condition = typeof filters.condition === 'string' ? filters.condition : null;
-  if (condition && condition !== 'Any') {
-    if ((listing.condition ?? '').toLowerCase() !== condition.toLowerCase()) {
+  // Singular (native) and plural (web multi-select) vocabularies coexist
+  // on stored rows — union both before evaluating.
+  const conditions = [
+    ...stringArray(filters.conditions),
+    ...(typeof filters.condition === 'string' ? [filters.condition] : []),
+  ].filter((c) => c !== 'Any');
+  if (conditions.length > 0) {
+    const listingCondition = (listing.condition ?? '').toLowerCase();
+    if (!conditions.some((c) => c.toLowerCase() === listingCondition)) {
       return false;
     }
   }
 
-  const category = typeof filters.category === 'string' ? filters.category.trim().toLowerCase() : '';
-  if (category) {
+  const categories = [
+    ...stringArray(filters.categories),
+    ...(typeof filters.category === 'string' ? [filters.category] : []),
+  ].map((c) => c.trim().toLowerCase()).filter(Boolean);
+  if (categories.length > 0) {
     const listingCategory = (listing.category ?? '').trim().toLowerCase();
     if (
-      listingCategory !== category
-      && !listingCategory.includes(category)
-      && !category.includes(listingCategory || '\0')
+      !categories.some(
+        (category) =>
+          listingCategory === category
+          || listingCategory.includes(category)
+          || category.includes(listingCategory || '\0'),
+      )
     ) {
       return false;
     }
@@ -235,8 +285,8 @@ export function listingMatchesSavedSearch(
 
   const price = Number(listing.price_gbp);
   if (Number.isFinite(price)) {
-    const minPrice = numberOrUndefined(filters.minPrice);
-    const maxPrice = numberOrUndefined(filters.maxPrice);
+    const minPrice = numberOrUndefined(filters.minPrice) ?? numberOrUndefined(filters.priceMin);
+    const maxPrice = numberOrUndefined(filters.maxPrice) ?? numberOrUndefined(filters.priceMax);
     if (minPrice !== undefined && price < minPrice) return false;
     if (maxPrice !== undefined && price > maxPrice) return false;
   }
@@ -295,9 +345,18 @@ export async function evaluateSavedSearchAlertsForListing({
     for (const search of searches.rows) {
       evaluated += 1;
       if (!listingMatchesSavedSearch(listing, search)) continue;
+      // Filter-only saves carry no query — label the notification by
+      // its strongest facet instead of rendering `""`.
+      const label =
+        search.query.trim() ||
+        stringArray(search.filters?.categories)[0] ||
+        (typeof search.filters?.category === 'string'
+          ? search.filters.category
+          : '') ||
+        'your saved search';
       const eventId = await queueNotification({
         userId: search.user_id,
-        title: `New match for "${search.query}"`,
+        title: `New match for "${label}"`,
         body: `${listing.title} — £${Number(listing.price_gbp).toFixed(2)}`,
         eventType: 'saved_search_match',
         payload: {
@@ -310,7 +369,7 @@ export async function evaluateSavedSearchAlertsForListing({
           params: {
             categoryId: 'search',
             searchQuery: search.query,
-            title: `Search: "${search.query}"`,
+            title: `Search: "${label}"`,
           },
         },
         idempotencyKey: `saved_search_${search.id}_${listing.id}`,

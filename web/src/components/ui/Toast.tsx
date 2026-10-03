@@ -52,8 +52,8 @@ const EXIT_MS = 160;
 const AUTO_DISMISS_MS = 3200;
 /** Floor for a resumed timer so a toast can't vanish the instant focus leaves. */
 const RESUME_MIN_MS = 1000;
-/** Concurrent-toast ceiling — the native banner stack caps at 3; overflow
- *  evicts the oldest live toast so a notification burst can't pile up. */
+/** Concurrent-toast ceiling — overflow evicts the oldest live toast so a
+ *  notification burst can't pile up (the native banner stack caps too). */
 const MAX_TOASTS = 4;
 
 const ToastContext = createContext<{
