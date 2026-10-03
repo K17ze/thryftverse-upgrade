@@ -193,6 +193,63 @@ if (want('no-percent-badge-anywhere')) {
   }
 }
 
+// ── Auctions 1440: hub tiles keep the authored grammar ──
+{
+  const { ctx, page } = await open('/auctions', 1440, 900);
+  if (want('auction-tile-stretched-link')) {
+    // Every tile navigates via a stretched link carrying the full
+    // "title, price, status" aria-label grammar — a bare image link or
+    // a missing status phrase is a regression.
+    const bad = await page.$$eval('article', (arts) =>
+      arts.filter((a) => {
+        const link = [...a.querySelectorAll('a[href^="/auctions/"]')].find((l) =>
+          l.getAttribute('aria-label'),
+        );
+        if (!link) return true;
+        const label = link.getAttribute('aria-label');
+        return !/£/.test(label) || !/ends in|starts|sold|ended|cancelled|reserve|payment/i.test(label);
+      }).length,
+    );
+    record('auction-tile-stretched-link', bad === 0, `${bad} tiles missing the label grammar`);
+  }
+  if (want('auction-tile-no-seller-row')) {
+    // Seller identity lives on the detail surface — a /u/ link inside a
+    // tile is the marketplace-row grammar the card explicitly avoids.
+    const n = await page.$$eval('article a[href^="/u/"]', (els) => els.length);
+    record('auction-tile-no-seller-row', n === 0, `${n} seller links inside tiles`);
+  }
+  if (want('auction-live-status')) {
+    // The board's first-viewport grammar: live lots carry a countdown
+    // status line. An empty match means the status line regressed to a
+    // static badge or vanished.
+    const n = await page.$$eval('article p', (els) =>
+      els.filter((p) => /Ends in|Starts in|Starts\s+[A-Z][a-z]{2}\s/.test(p.textContent)).length,
+    );
+    record('auction-live-status', n >= 1, `${n} live countdown status lines`);
+  }
+  await ctx.close();
+}
+
+// ── Explore 1440: themes rail keeps authored tiles ──
+if (want('explore-themes-tiles')) {
+  const { ctx, page } = await open('/explore', 1440, 900);
+  const rail = page.locator('[role="list"][aria-label="Explore themes"]');
+  const tiles = await rail.locator('[role="listitem"] a').all();
+  const detail = [];
+  let bad = 0;
+  for (const t of tiles) {
+    const href = await t.getAttribute('href');
+    const img = await t.locator('img').count();
+    const label = (await t.getAttribute('aria-label')) ?? '';
+    if (!/^\/(category|search)/.test(href ?? '') || img === 0 || !label.includes('explore the theme')) {
+      bad += 1;
+      detail.push(href);
+    }
+  }
+  record('explore-themes-tiles', tiles.length >= 4 && bad === 0, `${tiles.length} tiles, bad=${bad} ${detail}`);
+  await ctx.close();
+}
+
 // ── Settings: System / Light / Dark ──
 if (want('settings-theme-three-way')) {
   const { ctx, page } = await open('/settings', 1440, 900);
