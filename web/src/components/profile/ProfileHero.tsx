@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Listing, User } from '@/lib/contracts/domain';
+import type { SellerTrustSummary } from '@/lib/api/services/sellers';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useCreateConversation } from '@/lib/hooks/queries';
@@ -48,6 +49,9 @@ interface ProfileHeroProps {
   /** Viewer relationship state — public variant only; lands on the
    *  options menu when provided. */
   viewer?: ProfileViewerState;
+  /** Live seller-trust summary (GET /sellers/:id) — authoritative tier,
+   *  response/dispatch labels, evidence badges. Public variant only. */
+  sellerTrust?: SellerTrustSummary | null;
 }
 
 export function ProfileHero({
@@ -59,6 +63,7 @@ export function ProfileHero({
   onStatPress,
   closetMedia,
   viewer,
+  sellerTrust,
 }: ProfileHeroProps) {
   const router = useRouter();
   const { show } = useToast();
@@ -102,6 +107,7 @@ export function ProfileHero({
           user={user}
           hasCoverBand={hasCoverBand}
           editable={variant === 'self'}
+          sellerTrust={variant === 'public' ? sellerTrust : undefined}
         >
           <ProfileStatsStrip
             user={user}

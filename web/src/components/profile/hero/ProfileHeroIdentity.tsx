@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { User } from '@/lib/contracts/domain';
+import type { SellerTrustSummary } from '@/lib/api/services/sellers';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { BioText } from './BioText';
@@ -10,6 +11,7 @@ import {
   memberSinceFor,
   verificationTierFor,
   VERIFICATION_BADGE,
+  type ProfileVerificationTier,
 } from '../profileViewModel';
 
 /** Normalize a stored website into a safe external href. */
@@ -18,12 +20,32 @@ export function websiteHref(website: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+/** Evidence-backed standards badges (GET /sellers/:id `badges`) — slug →
+ *  the same display grammar the fixture `user.badges` labels already use. */
+const TRUST_BADGE: Record<string, { label: string; icon: AppIconName }> = {
+  topSeller: { label: 'Top Seller', icon: 'shieldCheck' },
+  fastShipper: { label: 'Fast Shipper', icon: 'zap' },
+  responsive: { label: 'Responsive', icon: 'chat' },
+};
+
+/** Seller-trust tier vocabulary is the same scale (email → id → seller),
+ *  resolved server-side from active evidence rows. */
+const TRUST_TIER: Record<string, ProfileVerificationTier> = {
+  email: 'email',
+  id: 'id',
+  seller: 'seller',
+};
+
 interface ProfileHeroIdentityProps {
   user: User;
   hasCoverBand: boolean;
   /** Owner only — the EditProfilePreview camera badge deep-linking to
    *  /profile/edit?focus=avatar. */
   editable?: boolean;
+  /** Live seller-trust summary — the authoritative tier + response/dispatch
+   *  evidence (native UserProfileScreen trust line). Null/absent in fixture
+   *  mode, where user.badges stays the seeded truth. */
+  sellerTrust?: SellerTrustSummary | null;
   children?: React.ReactNode;
 }
 
@@ -31,10 +53,16 @@ export function ProfileHeroIdentity({
   user,
   hasCoverBand,
   editable = false,
+  sellerTrust,
   children,
 }: ProfileHeroIdentityProps) {
-  const memberSince = formatMemberSince(user.createdAt) ?? memberSinceFor(user.id);
-  const verificationTier = verificationTierFor(user);
+  const memberSince =
+    formatMemberSince(user.createdAt) ?? sellerTrust?.memberSince ?? memberSinceFor(user.id);
+  // The trust summary's tier is evidence-derived server-side (fail-closed);
+  // the user-contract flags are the fallback when the read hasn't landed.
+  const verificationTier =
+    (sellerTrust?.verificationTier ? TRUST_TIER[sellerTrust.verificationTier] : undefined) ??
+    verificationTierFor(user);
   const displayName = user.displayName?.trim() || null;
 
   // Trust signals — the verification tier + seller badges read as one
@@ -60,6 +88,33 @@ export function ProfileHeroIdentity({
       iconClass: 'text-commerce-trust',
       label: b,
     })),
+    // Evidence slugs the profile aggregate doesn't project — dedupe on the
+    // rendered label so 'Top Seller' never double-badges a seller already
+    // carrying it from the user row.
+    ...(sellerTrust?.badges ?? [])
+      .map((slug) => TRUST_BADGE[slug])
+      .filter(
+        (b): b is { label: string; icon: AppIconName } =>
+          b != null && !user.badges.includes(b.label),
+      )
+      .map((b) => ({
+        key: `trust-badge-${b.label}`,
+        icon: b.icon,
+        iconClass: 'text-commerce-trust',
+        label: b.label,
+      })),
+  ];
+
+  // Response/dispatch evidence — the native trust row ("Replies in 1h ·
+  // Dispatches same day"). Each label is null until real evidence exists,
+  // so a segment that never lands never leaves a stray "·".
+  const trustMetaSegments: { key: string; label: string }[] = [
+    ...(sellerTrust?.responseTimeLabel
+      ? [{ key: 'replies', label: `Replies ${sellerTrust.responseTimeLabel}` }]
+      : []),
+    ...(sellerTrust?.dispatchTimeLabel
+      ? [{ key: 'dispatch', label: sellerTrust.dispatchTimeLabel }]
+      : []),
   ];
 
   // Meta line — dot-separated segments; a segment that never lands never
@@ -163,6 +218,17 @@ export function ProfileHeroIdentity({
         ) : null}
 
         {user.bio ? <BioText bio={user.bio} /> : null}
+
+        {trustMetaSegments.length > 0 ? (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-text-secondary">
+            {trustMetaSegments.map((s, i) => (
+              <span key={s.key} className="flex items-center gap-1.5">
+                {i > 0 ? <span aria-hidden>·</span> : null}
+                {s.label}
+              </span>
+            ))}
+          </p>
+        ) : null}
 
         {metaSegments.length > 0 ? (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-text-muted">

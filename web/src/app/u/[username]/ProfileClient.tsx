@@ -55,6 +55,7 @@ export function ProfileClient() {
     tabs,
     tabContentRef,
     onStatPress,
+    sellerTrust,
     storefront,
     closetVisible,
     unblockPending,
@@ -78,7 +79,7 @@ export function ProfileClient() {
       onUnblock={handleUnblock}
     >
       {user ? (
-        <div className="mx-auto max-w-300">
+        <div className="mx-auto max-w-content">
           <div ref={heroRef}>
             <ProfileHero
               user={user}
@@ -89,6 +90,7 @@ export function ProfileClient() {
               onStatPress={onStatPress}
               closetMedia={closetMediaPool}
               viewer={aggregate ?? undefined}
+              sellerTrust={sellerTrust}
             />
           </div>
 

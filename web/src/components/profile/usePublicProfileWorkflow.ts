@@ -8,6 +8,7 @@ import {
   usePublicProfileByUsername,
   useSellerListingsPaged,
 } from '@/lib/hooks/profile-queries';
+import { useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
 import { LOOKS } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
@@ -53,6 +54,12 @@ export function usePublicProfileWorkflow() {
 
   const { data: reviews, isLoading: reviewsLoading } = useReviews(user?.id ?? '');
   const { data: reviewSummary } = useReviewSummary(user?.id ?? '');
+
+  // Seller trust evidence (native UserProfileScreen parity) — GET /sellers/:id
+  // is the authoritative source for the verification tier, response-time and
+  // dispatch-pace labels, and the evidence-backed standards badges the hero
+  // renders. Live mode only; fixture profiles keep their seeded badges.
+  const { data: sellerTrust } = useSellerTrustSummary(user?.id ?? null);
 
   useEffect(() => {
     if (user?.id && me?.id === user.id) router.replace('/profile');
@@ -190,6 +197,7 @@ export function usePublicProfileWorkflow() {
     reviewRows,
     reviewSummary,
     reviewsLoading,
+    sellerTrust,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
