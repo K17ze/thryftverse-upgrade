@@ -325,6 +325,13 @@ import {
   type ListingMediaItem,
 } from './lib/media/listingMediaProjection.js';
 import {
+  resolveProxyBidPlan,
+  evaluateBidRetractionWindow,
+  resolvePostRetractionResolution,
+  BID_RETRACTION_REASONS,
+  SELLER_BID_CANCEL_REASON,
+} from './lib/auctionProxyBidding.js';
+import {
   processCatalogImportDiscovery,
   processCatalogImportHydration,
   processCatalogImportMedia,
@@ -9530,6 +9537,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'auction_outbid', 'auction_won', 'auction_ending_soon',
   'auction_bid', 'auction_cancelled', 'auction_reserve_not_met',
   'auction_sold_awaiting_payment', 'auction_payment_expired', 'auction_sold',
+  'auction_bid_retracted',
   'new_follower', 'new_listing_from_followed_seller',
   'live_started',
   'payment_failed', 'dispatch_extension_proposed', 'dispatch_extension_responded',
@@ -36545,6 +36553,7 @@ app.get('/users/:userId/market-history', async (request, reply) => {
         INNER JOIN auctions a ON a.id = ab.auction_id
         INNER JOIN listings l ON l.id = a.listing_id
         WHERE ab.bidder_id = $1
+          AND ab.retracted_at IS NULL
 
         UNION ALL
 
@@ -36634,7 +36643,7 @@ app.get('/auctions/home', async (request, reply) => {
   // Parameterised: viewer ID passed as $1 to every authenticated query.
   // Anonymous queries use literal false/NULL with no parameter.
   const viewerSelect = viewerUserId
-    ? `, EXISTS (SELECT 1 FROM auction_watchlist aw WHERE aw.auction_id = a.id AND aw.user_id = $1) AS is_watched, (SELECT MAX(ab.amount_gbp)::text FROM auction_bids ab WHERE ab.auction_id = a.id AND ab.bidder_id = $1) AS viewer_highest_bid`
+    ? `, EXISTS (SELECT 1 FROM auction_watchlist aw WHERE aw.auction_id = a.id AND aw.user_id = $1) AS is_watched, (SELECT MAX(ab.amount_gbp)::text FROM auction_bids ab WHERE ab.auction_id = a.id AND ab.bidder_id = $1 AND ab.retracted_at IS NULL) AS viewer_highest_bid`
     : `, false::boolean AS is_watched, NULL::text AS viewer_highest_bid`;
 
   const baseSelect = `
@@ -37209,7 +37218,7 @@ app.get('/auctions', async (request, reply) => {
 
   const viewerParamIdx = paramIdx + 1;
   const viewerSelect = viewerUserId
-    ? `, EXISTS (SELECT 1 FROM auction_watchlist aw WHERE aw.auction_id = a.id AND aw.user_id = $${viewerParamIdx}) AS is_watched, (SELECT MAX(ab.amount_gbp)::text FROM auction_bids ab WHERE ab.auction_id = a.id AND ab.bidder_id = $${viewerParamIdx}) AS viewer_highest_bid`
+    ? `, EXISTS (SELECT 1 FROM auction_watchlist aw WHERE aw.auction_id = a.id AND aw.user_id = $${viewerParamIdx}) AS is_watched, (SELECT MAX(ab.amount_gbp)::text FROM auction_bids ab WHERE ab.auction_id = a.id AND ab.bidder_id = $${viewerParamIdx} AND ab.retracted_at IS NULL) AS viewer_highest_bid`
     : `, false::boolean AS is_watched, NULL::text AS viewer_highest_bid`;
 
   if (viewerUserId) {
@@ -37671,16 +37680,20 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
     auction_id: string;
     bidder_id: string;
     amount_gbp: number | string;
+    is_auto: boolean;
+    retracted_at: string | null;
+    retracted_reason: string | null;
     created_at: string;
     bidder_username: string | null;
   }>(
     `
-      SELECT ab.id, ab.auction_id, ab.bidder_id, ab.amount_gbp, ab.created_at,
+      SELECT ab.id, ab.auction_id, ab.bidder_id, ab.amount_gbp, ab.is_auto,
+             ab.retracted_at, ab.retracted_reason, ab.created_at,
              u.username AS bidder_username
       FROM auction_bids ab
       LEFT JOIN users u ON u.id = ab.bidder_id
       WHERE ab.auction_id = $1
-      ORDER BY ab.created_at DESC
+      ORDER BY ab.created_at DESC, ab.id DESC
       LIMIT $2
     `,
     [auctionId, limit]
@@ -37696,6 +37709,13 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
       // bid-list read (detail's bidActivity already carries it).
       bidderUsername: row.bidder_username ?? 'unknown',
       amountGbp: Number(row.amount_gbp),
+      // Server-generated proxy defence/advance row — clients may tag it
+      // "Automatic" in the bid ledger.
+      isAuto: row.is_auto === true,
+      // Retraction stays visible in the ledger (eBay shows retracted
+      // bids in bid history) — NULL while the bid is live.
+      retractedAt: row.retracted_at,
+      retractedReason: row.retracted_reason,
       createdAt: row.created_at,
     })),
   };
@@ -37724,6 +37744,7 @@ app.post('/auctions/:auctionId/bids', {
       required: ['amountGbp'],
       properties: {
         amountGbp: { type: 'number', exclusiveMinimum: 0 },
+        maxBidGbp: { type: 'number', exclusiveMinimum: 0, maximum: 10000000 },
         idempotencyKey: { type: 'string', minLength: 4, maxLength: 140 },
       },
       additionalProperties: false,
@@ -37738,8 +37759,15 @@ app.post('/auctions/:auctionId/bids', {
   const paramsSchema = z.object({ auctionId: z.string().min(2) });
   const bodySchema = z.object({
     amountGbp: z.number().positive(),
+    // Optional proxy (maximum) bid ceiling — the server auto-defends the
+    // bidder's lead up to this amount with second-price increments. It must
+    // cover the submitted amount and is capped to keep ceilings sane.
+    maxBidGbp: z.number().positive().finite().max(10_000_000).optional(),
     idempotencyKey: z.string().min(4).max(140).optional(),
-  });
+  }).refine(
+    (value) => value.maxBidGbp === undefined || value.maxBidGbp >= value.amountGbp,
+    { message: 'maxBidGbp must be greater than or equal to amountGbp' },
+  );
 
   const { auctionId } = paramsSchema.parse(request.params);
   const payload = bodySchema.parse(request.body);
@@ -37747,7 +37775,7 @@ app.post('/auctions/:auctionId/bids', {
 
   const idempotencyKey = payload.idempotencyKey;
   const scopedKey = idempotencyKey ? `bid:${idempotencyKey}` : null;
-  const requestHash = computeRequestHash({ auctionId, bidderId, amountGbp: payload.amountGbp, operation: 'bid' });
+  const requestHash = computeRequestHash({ auctionId, bidderId, amountGbp: payload.amountGbp, maxBidGbp: payload.maxBidGbp ?? null, operation: 'bid' });
 
   const client = await db.connect();
   let amlAlert: { alertId: string; status: string } | null = null;
@@ -37912,20 +37940,32 @@ app.post('/auctions/:auctionId/bids', {
     const currentBid = Number(auction.current_bid_gbp);
     const minIncrement = Number(auction.min_increment_gbp) || 0.01;
     const amountGbp = roundTo(payload.amountGbp, 2);
+    const maxBidGbp = payload.maxBidGbp === undefined ? null : roundTo(payload.maxBidGbp, 2);
     const minimumNextBid = roundTo(currentBid + minIncrement, 2);
 
-    // Fetch previous top bidder to send outbid notification
-    const previousTopBidder = await client.query<{ bidder_id: string }>(
+    // Fetch the current top ledger row — its bidder is the lead, and its
+    // COALESCE(max_bid_gbp, amount_gbp) is the only ARMED proxy ceiling
+    // (earlier losers' maxima are dead once outbid). Ordered by amount with
+    // id as the same-transaction tiebreak — auto-defence rows can share a
+    // created_at with the bid that triggered them.
+    const previousTopBidder = await client.query<{
+      bidder_id: string;
+      amount_gbp: number | string;
+      max_bid_gbp: number | string | null;
+    }>(
       `
-        SELECT bidder_id
+        SELECT bidder_id, amount_gbp, max_bid_gbp
         FROM auction_bids
-        WHERE auction_id = $1
-        ORDER BY amount_gbp DESC, created_at DESC
+        WHERE auction_id = $1 AND retracted_at IS NULL
+        ORDER BY amount_gbp DESC, id DESC
         LIMIT 1
       `,
       [auctionId]
     );
     const previousTopBidderId = previousTopBidder.rows[0]?.bidder_id ?? null;
+    const previousTopCeilingGbp = previousTopBidder.rows[0]
+      ? Number(previousTopBidder.rows[0].max_bid_gbp ?? previousTopBidder.rows[0].amount_gbp)
+      : null;
 
     if (amountGbp < minimumNextBid) {
       await client.query('ROLLBACK');
@@ -37938,10 +37978,13 @@ app.post('/auctions/:auctionId/bids', {
       };
     }
 
+    // Eligibility and AML run against the bidder's true commitment — the
+    // proxy ceiling when supplied, otherwise the submitted amount.
+    const committedGbp = maxBidGbp ?? amountGbp;
     const eligibility = await evaluateMarketEligibility(client, {
       userId: bidderId,
       market: 'auctions',
-      orderNotionalGbp: amountGbp,
+      orderNotionalGbp: committedGbp,
     });
 
     if (!eligibility.allowed) {
@@ -37953,6 +37996,7 @@ app.post('/auctions/:auctionId/bids', {
         payload: {
           auctionId,
           amountGbp,
+          maxBidGbp,
           code: eligibility.code,
           message: eligibility.message,
         },
@@ -37969,7 +38013,7 @@ app.post('/auctions/:auctionId/bids', {
     const amlAssessment = await evaluateAmlRisk(client, {
       userId: bidderId,
       market: 'auctions',
-      amountGbp,
+      amountGbp: committedGbp,
       counterpartyUserId: auction.seller_id,
     });
 
@@ -37982,7 +38026,7 @@ app.post('/auctions/:auctionId/bids', {
           relatedUserId: auction.seller_id,
           market: 'auctions',
           eventType: 'bid',
-          amountGbp,
+          amountGbp: committedGbp,
           referenceId: auctionId,
           ruleCode: 'AML_PRE_TRADE_BLOCK',
           notes: 'Auction bid blocked by AML pre-trade evaluation',
@@ -38018,7 +38062,9 @@ app.post('/auctions/:auctionId/bids', {
     }
 
     // Reject bids that meet or exceed the Buy Now price â€” user must use the dedicated Buy Now flow
-    if (auction.buy_now_price_gbp !== null && amountGbp >= Number(auction.buy_now_price_gbp)) {
+    // The proxy ceiling is bound by the same rule as the submitted amount
+    // so auto-resolution can never push current_bid into Buy Now territory.
+    if (auction.buy_now_price_gbp !== null && committedGbp >= Number(auction.buy_now_price_gbp)) {
       await client.query('ROLLBACK');
       reply.code(409);
       return {
@@ -38029,19 +38075,53 @@ app.post('/auctions/:auctionId/bids', {
       };
     }
 
-    const bidResult = await client.query<{
-      id: number;
-      created_at: string;
-    }>(
-      `
-        INSERT INTO auction_bids (auction_id, bidder_id, amount_gbp, idempotency_key)
-        VALUES ($1, $2, $3, $4)
-        RETURNING id, created_at
-      `,
-      [auctionId, bidderId, amountGbp, scopedKey ?? null]
-    );
+    // Second-price proxy resolution (lib/auctionProxyBidding.ts): the
+    // incoming bid lands at its submitted amount, then armed ceilings fire
+    // — the incumbent auto-defends and/or the new leader's proxy advances.
+    // Every step is a real ledger row counted in bid_count; only the first
+    // row carries the caller's idempotency key.
+    const proxyPlan = resolveProxyBidPlan({
+      bidderId,
+      amountGbp,
+      maxBidGbp,
+      incrementGbp: minIncrement,
+      topBidderId: previousTopBidderId,
+      topCeilingGbp: previousTopCeilingGbp,
+    });
 
-    const nextBidCount = auction.bid_count + 1;
+    let bidId = 0;
+    let bidCreatedAt = '';
+    let bidAuctionSequence: number | null = null;
+    for (const [index, planRow] of proxyPlan.rows.entries()) {
+      const inserted = await client.query<{
+        id: number;
+        created_at: string;
+        auction_sequence: number | null;
+      }>(
+        `
+          INSERT INTO auction_bids (auction_id, bidder_id, amount_gbp, max_bid_gbp, is_proxy, is_auto, idempotency_key)
+          VALUES ($1, $2, $3, $4, $5, $6, $7)
+          RETURNING id, created_at, auction_sequence
+        `,
+        [
+          auctionId,
+          planRow.bidderId,
+          planRow.amountGbp,
+          planRow.maxBidGbp,
+          planRow.isProxy,
+          planRow.isAuto,
+          index === 0 ? scopedKey : null,
+        ]
+      );
+      if (index === 0) {
+        bidId = inserted.rows[0].id;
+        bidCreatedAt = inserted.rows[0].created_at;
+        bidAuctionSequence = inserted.rows[0].auction_sequence;
+      }
+    }
+
+    const nextBidCount = auction.bid_count + proxyPlan.rows.length;
+    const resolvedCurrentBidGbp = proxyPlan.currentBidGbp;
 
     // Anti-sniping — a bid landing inside the configured window extends
     // the close by the configured step, bounded by max_extensions. The
@@ -38075,7 +38155,7 @@ app.post('/auctions/:auctionId/bids', {
             extension_count = extension_count + CASE WHEN $4::timestamptz IS NULL THEN 0 ELSE 1 END
         WHERE id = $1
       `,
-      [auctionId, amountGbp, nextBidCount, extendedEndsAt]
+      [auctionId, resolvedCurrentBidGbp, nextBidCount, extendedEndsAt]
     );
 
     const effectiveEndsAt = extendedEndsAt ?? auction.ends_at;
@@ -38110,15 +38190,20 @@ app.post('/auctions/:auctionId/bids', {
         responseBody: {
           ok: true,
           bid: {
-            id: bidResult.rows[0].id,
+            id: bidId,
             auctionId,
             bidderId,
             amountGbp,
-            createdAt: bidResult.rows[0].created_at,
+            // Echo the armed ceiling the ledger row actually carries — a
+            // leader's plain re-bid can still be proxy-armed via ceiling
+            // carry-over (resolveProxyBidPlan same-bidder rule).
+            isProxy: proxyPlan.rows[0].isProxy,
+            maxBidGbp: proxyPlan.rows[0].maxBidGbp,
+            createdAt: bidCreatedAt,
           },
           auction: {
             id: auctionId,
-            currentBidGbp: amountGbp,
+            currentBidGbp: resolvedCurrentBidGbp,
             bidCount: nextBidCount,
             isBuyNow: false,
             endsAt: effectiveEndsAt,
@@ -38138,8 +38223,14 @@ app.post('/auctions/:auctionId/bids', {
       type: 'auction.bid.created',
       payload: {
         auctionId,
+        // G19: bidId + auctionSequence let clients dedupe their own echo
+        // and detect ledger gaps; currentBidGbp is the POST-RESOLUTION
+        // price (auto-defence/advance can move it beyond amountGbp).
+        bidId,
+        auctionSequence: bidAuctionSequence,
         bidderId,
         amountGbp,
+        currentBidGbp: resolvedCurrentBidGbp,
         bidCount: nextBidCount,
         isBuyNow: false,
         endsAt: effectiveEndsAt,
@@ -38155,7 +38246,7 @@ app.post('/auctions/:auctionId/bids', {
       type: 'auction.bid.created',
       payload: {
         auctionId,
-        currentBidGbp: amountGbp,
+        currentBidGbp: resolvedCurrentBidGbp,
         bidCount: nextBidCount,
         isBuyNow: false,
         endsAt: effectiveEndsAt,
@@ -38189,22 +38280,25 @@ app.post('/auctions/:auctionId/bids', {
       request.log.error({ err: error, auctionId }, 'Failed to queue seller bid notification');
     }
 
-    // Notify the previous top bidder that they've been outbid
-    if (previousTopBidderId && previousTopBidderId !== bidderId) {
+    // Notify the displaced party. On a takeover that's the previous top
+    // bidder; when the incumbent's armed ceiling instantly outbid the
+    // incoming bid, the displaced party IS the incoming bidder — eBay's
+    // instant "you were outbid" beat still applies to them.
+    if (proxyPlan.outbidUserId) {
       try {
         await queueUserNotification({
-          userId: previousTopBidderId,
+          userId: proxyPlan.outbidUserId,
           title: 'You\'ve been outbid',
-          body: `Someone outbid you with ${amountGbp.toFixed(2)} GBP${auction.listing_title ? ` on ${auction.listing_title}` : ''}. Place a new bid to reclaim the top spot.`,
+          body: `Someone outbid you with ${resolvedCurrentBidGbp.toFixed(2)} GBP${auction.listing_title ? ` on ${auction.listing_title}` : ''}. Place a new bid to reclaim the top spot.`,
           eventType: 'auction_outbid',
           payload: {
             auctionId,
             listingId: auction.listing_id,
             event: 'auction_outbid',
-            newBidAmountGbp: amountGbp,
-            // The next bid must beat the bid that just landed — the client
+            newBidAmountGbp: resolvedCurrentBidGbp,
+            // The next bid must beat the resolved top price — the client
             // reads this to prefill the bid sheet (notificationRouting.ts).
-            minimumNextBidGbp: roundTo(amountGbp + minIncrement, 2),
+            minimumNextBidGbp: roundTo(resolvedCurrentBidGbp + minIncrement, 2),
             openBidSheet: true,
             auctionTitle: auction.listing_title ?? undefined,
             listingImage: auction.listing_image_url ?? undefined,
@@ -38225,6 +38319,9 @@ app.post('/auctions/:auctionId/bids', {
       payload: {
         auctionId,
         amountGbp,
+        maxBidGbp,
+        resolvedCurrentBidGbp,
+        defenceFired: proxyPlan.defenceFired,
         bidCount: nextBidCount,
         amlAlertId: amlAlert?.alertId ?? null,
       },
@@ -38234,15 +38331,21 @@ app.post('/auctions/:auctionId/bids', {
     return {
       ok: true,
       bid: {
-        id: bidResult.rows[0].id,
+        id: bidId,
         auctionId,
         bidderId,
         amountGbp,
-        createdAt: bidResult.rows[0].created_at,
+        // The stored row's ceiling (see idempotent responseBody above):
+        // carry-over can keep a plain re-bid proxy-armed.
+        isProxy: proxyPlan.rows[0].isProxy,
+        maxBidGbp: proxyPlan.rows[0].maxBidGbp,
+        createdAt: bidCreatedAt,
       },
       auction: {
         id: auctionId,
-        currentBidGbp: amountGbp,
+        // Post-resolution price — proxy defence/advance can move the lead
+        // beyond the submitted amountGbp.
+        currentBidGbp: resolvedCurrentBidGbp,
         bidCount: nextBidCount,
         isBuyNow: false,
         endsAt: effectiveEndsAt,
@@ -38267,7 +38370,502 @@ app.post('/auctions/:auctionId/bids', {
   }
 });
 
-// â”€â”€ Dedicated Buy Now endpoint â€” atomic fixed-price purchase â”€â”€
+// ── Bid retraction (eBay-parity) ──
+// POST /auctions/:auctionId/bids/:bidId/retract — the bid owner retracts
+// their own bid inside eBay's window rules.
+// POST /auctions/:auctionId/bids/:bidId/cancel — the seller removes a
+// bid on their auction (stored as retracted_reason='seller_cancelled').
+//
+// Both share one locked-transaction core. The bidder's PARTICIPATION is
+// the unit of retraction: every non-retracted ledger row they own on the
+// auction (their ceiling row plus any auto defence/advance rows) is
+// marked retracted_at/retracted_reason, then leader and current price
+// are re-resolved second-price over the remaining live rows. Rows are
+// never deleted — the ledger stays complete for bid history and audit.
+
+type BidRetractionActor = 'bidder' | 'seller';
+
+async function runAuctionBidRetraction(input: {
+  request: FastifyRequest;
+  reply: FastifyReply;
+  auctionId: string;
+  bidId: number;
+  actor: BidRetractionActor;
+  /** Stored retracted_reason — an enum reason for bidder retractions. */
+  reason: string;
+  /** Optional seller note (cancel path) — audit/notification copy only. */
+  sellerNote?: string | null;
+}): Promise<Record<string, unknown>> {
+  const { request, reply, auctionId, bidId, actor, reason } = input;
+  const actorUserId = request.authUser!.userId;
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Lock the auction row first — the same FOR UPDATE discipline as the
+    // bid route, so a retraction can never interleave with a concurrent
+    // bid resolution and see a half-written ledger.
+    const auctionResult = await client.query<{
+      id: string;
+      seller_id: string;
+      listing_id: string;
+      starts_at: string;
+      ends_at: string;
+      starting_bid_gbp: number | string;
+      current_bid_gbp: number | string;
+      min_increment_gbp: number | string;
+      bid_count: number;
+      cancelled_at: string | null;
+      settled_at: string | null;
+      winner_bidder_id: string | null;
+      listing_title: string | null;
+      listing_image_url: string | null;
+    }>(
+      `
+        SELECT a.id, a.seller_id, a.listing_id, a.starts_at, a.ends_at,
+               a.starting_bid_gbp, a.current_bid_gbp, a.min_increment_gbp,
+               a.bid_count, a.cancelled_at, a.settled_at, a.winner_bidder_id,
+               l.title AS listing_title,
+               COALESCE(
+                 CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
+                 l.image_url
+               ) AS listing_image_url
+        FROM auctions a
+        LEFT JOIN listings l ON l.id = a.listing_id
+        LEFT JOIN LATERAL (
+          SELECT li.media_type, li.poster_url
+          FROM listing_images li
+          WHERE li.listing_id = l.id
+          ORDER BY li.sort_order, li.created_at
+          LIMIT 1
+        ) cover_media ON true
+        WHERE a.id = $1
+        FOR UPDATE OF a
+      `,
+      [auctionId]
+    );
+
+    const auction = auctionResult.rows[0];
+    if (!auction) {
+      await client.query('ROLLBACK');
+      reply.code(404);
+      return { ok: false, error: 'Auction not found' };
+    }
+
+    // The seller gate runs before the bid lookup — a non-seller gets a
+    // uniform 403 and cannot probe bid ids on someone else's auction.
+    if (actor === 'seller' && auction.seller_id !== actorUserId) {
+      await client.query('ROLLBACK');
+      reply.code(403);
+      return { ok: false, error: 'Only the seller can cancel bids on this auction', code: 'SELLER_RESTRICTED' };
+    }
+
+    const bidResult = await client.query<{
+      id: number;
+      auction_id: string;
+      bidder_id: string;
+      created_at: string;
+      retracted_at: string | null;
+    }>(
+      `
+        SELECT id, auction_id, bidder_id, created_at, retracted_at
+        FROM auction_bids
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [bidId]
+    );
+
+    const bid = bidResult.rows[0];
+    if (!bid || bid.auction_id !== auctionId) {
+      await client.query('ROLLBACK');
+      reply.code(404);
+      return { ok: false, error: 'Bid not found' };
+    }
+
+    if (actor === 'bidder' && bid.bidder_id !== actorUserId) {
+      await client.query('ROLLBACK');
+      reply.code(403);
+      return { ok: false, error: 'You can only retract your own bids', code: 'BID_NOT_OWNED' };
+    }
+
+    // Retraction only applies to a live auction — same canonical
+    // lifecycle resolution the bid route uses (terminal states first).
+    const canonical = resolveCanonicalLifecycle({
+      cancelledAt: auction.cancelled_at,
+      settledAt: auction.settled_at,
+      winnerBidderId: auction.winner_bidder_id,
+      startsAt: auction.starts_at,
+      endsAt: auction.ends_at,
+    });
+    if (canonical.lifecycle !== 'live') {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return { ok: false, error: 'Bids can only be retracted while the auction is live.', code: 'AUCTION_NOT_LIVE' };
+    }
+
+    if (bid.retracted_at) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return { ok: false, error: 'This bid has already been retracted.', code: 'BID_ALREADY_RETRACTED' };
+    }
+
+    // eBay window: inside the last 12h only bids ≤60min old are
+    // retractable; with ≥12h remaining retraction is allowed until end.
+    // The seller-cancel path is not window-bound.
+    if (actor === 'bidder') {
+      const window = evaluateBidRetractionWindow({
+        endsAt: auction.ends_at,
+        bidCreatedAt: bid.created_at,
+      });
+      if (window === 'window_closed') {
+        await client.query('ROLLBACK');
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'This bid can no longer be retracted — retraction inside the final 12 hours is limited to bids placed in the last 60 minutes.',
+          code: 'RETRACTION_WINDOW_CLOSED',
+        };
+      }
+    }
+
+    // Leader BEFORE the mark — used to detect whether the retraction
+    // displaced the lead (the retracted bidder no longer heads the ledger).
+    const previousTop = await client.query<{ bidder_id: string }>(
+      `
+        SELECT bidder_id
+        FROM auction_bids
+        WHERE auction_id = $1 AND retracted_at IS NULL
+        ORDER BY amount_gbp DESC, id DESC
+        LIMIT 1
+      `,
+      [auctionId]
+    );
+    const previousLeaderId = previousTop.rows[0]?.bidder_id ?? null;
+
+    // Retract the bidder's whole participation — their ceiling row and
+    // every auto defence/advance row, not just the identified bid.
+    const retracted = await client.query(
+      `
+        UPDATE auction_bids
+        SET retracted_at = NOW(), retracted_reason = $3
+        WHERE auction_id = $1 AND bidder_id = $2 AND retracted_at IS NULL
+      `,
+      [auctionId, bid.bidder_id, reason]
+    );
+    const retractedCount = retracted.rowCount ?? 0;
+
+    // Re-resolve over the remaining live ledger — second-price among the
+    // surviving rows+ceilings (lib/auctionProxyBidding.ts).
+    const remaining = await client.query<{
+      id: number;
+      bidder_id: string;
+      amount_gbp: number | string;
+      max_bid_gbp: number | string | null;
+    }>(
+      `
+        SELECT id, bidder_id, amount_gbp, max_bid_gbp
+        FROM auction_bids
+        WHERE auction_id = $1 AND retracted_at IS NULL
+        ORDER BY amount_gbp DESC, id DESC
+      `,
+      [auctionId]
+    );
+
+    const minIncrement = Number(auction.min_increment_gbp) || 0.01;
+    const resolution = resolvePostRetractionResolution({
+      rows: remaining.rows.map((row) => ({
+        id: row.id,
+        bidderId: row.bidder_id,
+        amountGbp: Number(row.amount_gbp),
+        maxBidGbp: row.max_bid_gbp === null ? null : Number(row.max_bid_gbp),
+      })),
+      incrementGbp: minIncrement,
+      startingBidGbp: Number(auction.starting_bid_gbp),
+    });
+    const nextBidCount = remaining.rows.length;
+    const resolvedCurrentBidGbp = resolution.currentBidGbp;
+    const minimumNextBid = roundTo(resolvedCurrentBidGbp + minIncrement, 2);
+
+    await client.query(
+      `
+        UPDATE auctions
+        SET current_bid_gbp = $2, bid_count = $3, updated_at = NOW()
+        WHERE id = $1
+      `,
+      [auctionId, resolvedCurrentBidGbp, nextBidCount]
+    );
+
+    await client.query('COMMIT');
+
+    publishRealtimeEvent({
+      topic: `auction:${auctionId}`,
+      type: 'auction.bid.retracted',
+      payload: {
+        auctionId,
+        bidderId: bid.bidder_id,
+        bidCount: nextBidCount,
+        currentBidGbp: resolvedCurrentBidGbp,
+        minimumNextBidGbp: minimumNextBid,
+      },
+      seq: true,
+      version: 1,
+    });
+
+    publishRealtimeEvent({
+      topic: 'auctions.market',
+      type: 'auction.bid.retracted',
+      payload: {
+        auctionId,
+        currentBidGbp: resolvedCurrentBidGbp,
+        bidCount: nextBidCount,
+      },
+      seq: true,
+      version: 1,
+    });
+
+    const listingLabel = auction.listing_title ?? `auction ${auctionId}`;
+
+    try {
+      if (actor === 'bidder') {
+        // Seller-facing: a participant dropped out and the board moved.
+        await queueUserNotification({
+          userId: auction.seller_id,
+          title: 'Bid retracted',
+          body: `A bid was retracted on ${listingLabel}. The current bid is now ${resolvedCurrentBidGbp.toFixed(2)} GBP across ${nextBidCount} bid${nextBidCount === 1 ? '' : 's'}.`,
+          eventType: 'auction_bid_retracted',
+          payload: {
+            auctionId,
+            listingId: auction.listing_id,
+            event: 'auction_bid_retracted',
+            bidderId: bid.bidder_id,
+            reason,
+            currentBidGbp: resolvedCurrentBidGbp,
+            bidCount: nextBidCount,
+            auctionTitle: auction.listing_title ?? undefined,
+            listingImage: auction.listing_image_url ?? undefined,
+          },
+          route: { screen: 'AuctionDetail', params: { auctionId } },
+          idempotencyKey: `auction-bid-retract-${auctionId}-${bidId}`,
+          metadata: { source: 'auction_bid_retract_route' },
+        });
+      } else {
+        // Bidder-facing: the seller removed their bid.
+        await queueUserNotification({
+          userId: bid.bidder_id,
+          title: 'Your bid was removed',
+          body: input.sellerNote
+            ? `The seller removed your bid on ${listingLabel}: ${input.sellerNote}`
+            : `The seller removed your bid on ${listingLabel}.`,
+          eventType: 'auction_bid_retracted',
+          payload: {
+            auctionId,
+            listingId: auction.listing_id,
+            event: 'auction_bid_cancelled_by_seller',
+            bidderId: bid.bidder_id,
+            reason,
+            currentBidGbp: resolvedCurrentBidGbp,
+            bidCount: nextBidCount,
+            auctionTitle: auction.listing_title ?? undefined,
+            listingImage: auction.listing_image_url ?? undefined,
+          },
+          route: { screen: 'AuctionDetail', params: { auctionId } },
+          idempotencyKey: `auction-bid-cancel-${auctionId}-${bidId}`,
+          metadata: { source: 'auction_bid_cancel_route' },
+        });
+      }
+    } catch (error) {
+      request.log.error({ err: error, auctionId }, 'Failed to queue bid retraction notification');
+    }
+
+    // If the retraction displaced the leader, the newly-exposed top bidder
+    // now leads — tell them (same event type; it is the retraction that
+    // changed their position).
+    if (
+      resolution.leadingBidderId &&
+      resolution.leadingBidderId !== previousLeaderId &&
+      resolution.leadingBidderId !== bid.bidder_id
+    ) {
+      try {
+        await queueUserNotification({
+          userId: resolution.leadingBidderId,
+          title: 'You\'re now the highest bidder',
+          body: `The top bid on ${listingLabel} was removed — your bid now leads at ${resolvedCurrentBidGbp.toFixed(2)} GBP.`,
+          eventType: 'auction_bid_retracted',
+          payload: {
+            auctionId,
+            listingId: auction.listing_id,
+            event: 'auction_bid_retracted',
+            currentBidGbp: resolvedCurrentBidGbp,
+            minimumNextBidGbp: minimumNextBid,
+            auctionTitle: auction.listing_title ?? undefined,
+            listingImage: auction.listing_image_url ?? undefined,
+          },
+          route: { screen: 'AuctionDetail', params: { auctionId } },
+          idempotencyKey: `auction-bid-retract-lead-${auctionId}-${resolution.leadingBidId}`,
+          metadata: { source: 'auction_bid_retract_route' },
+        });
+      } catch (error) {
+        request.log.error({ err: error, auctionId }, 'Failed to queue new-leader notification');
+      }
+    }
+
+    await appendComplianceAuditSafe(request, {
+      eventType: actor === 'bidder' ? 'auction.bid.retracted' : 'auction.bid.cancelled_by_seller',
+      subjectUserId: bid.bidder_id,
+      payload: {
+        auctionId,
+        bidId,
+        reason,
+        retractedCount,
+        previousLeaderId,
+        leadingBidderId: resolution.leadingBidderId,
+        currentBidGbp: resolvedCurrentBidGbp,
+        bidCount: nextBidCount,
+        ...(input.sellerNote ? { sellerNote: input.sellerNote } : {}),
+      },
+    });
+
+    return {
+      ok: true,
+      auction: {
+        id: auctionId,
+        currentBidGbp: resolvedCurrentBidGbp,
+        bidCount: nextBidCount,
+        minimumNextBidGbp: minimumNextBid,
+      },
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    reply.code(500);
+    return {
+      ok: false,
+      error: `Unable to retract bid: ${(error as Error).message}`,
+    };
+  } finally {
+    client.release();
+  }
+}
+
+app.post('/auctions/:auctionId/bids/:bidId/retract', {
+  config: {
+    rateLimit: {
+      max: 30,
+      timeWindow: '1 minute',
+    },
+  },
+  // Fastify JSON Schema — structural defence-in-depth (mirrors the bid
+  // route). `reason` stays optional here so an absent/invalid value falls
+  // through to the Zod layer, which returns the coded REASON_REQUIRED 400.
+  schema: {
+    params: {
+      type: 'object',
+      required: ['auctionId', 'bidId'],
+      properties: {
+        auctionId: { type: 'string', minLength: 2 },
+        bidId: { type: 'string', minLength: 1 },
+      },
+    },
+    body: {
+      type: 'object',
+      properties: {
+        reason: { type: 'string', enum: [...BID_RETRACTION_REASONS] },
+      },
+      additionalProperties: false,
+    },
+  },
+}, async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const paramsSchema = z.object({
+    auctionId: z.string().min(2),
+    bidId: z.coerce.number().int().positive(),
+  });
+  const bodySchema = z.object({
+    reason: z.enum(BID_RETRACTION_REASONS),
+  });
+
+  const { auctionId, bidId } = paramsSchema.parse(request.params);
+  const parsedBody = bodySchema.safeParse(request.body ?? {});
+  if (!parsedBody.success) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: 'A valid retraction reason is required: wrong_amount, description_changed or seller_unreachable.',
+      code: 'REASON_REQUIRED',
+    };
+  }
+
+  return runAuctionBidRetraction({
+    request,
+    reply,
+    auctionId,
+    bidId,
+    actor: 'bidder',
+    reason: parsedBody.data.reason,
+  });
+});
+
+app.post('/auctions/:auctionId/bids/:bidId/cancel', {
+  config: {
+    rateLimit: {
+      max: 30,
+      timeWindow: '1 minute',
+    },
+  },
+  schema: {
+    params: {
+      type: 'object',
+      required: ['auctionId', 'bidId'],
+      properties: {
+        auctionId: { type: 'string', minLength: 2 },
+        bidId: { type: 'string', minLength: 1 },
+      },
+    },
+    body: {
+      type: 'object',
+      properties: {
+        reason: { type: 'string', minLength: 1, maxLength: 500 },
+      },
+      additionalProperties: false,
+    },
+  },
+}, async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const paramsSchema = z.object({
+    auctionId: z.string().min(2),
+    bidId: z.coerce.number().int().positive(),
+  });
+  // Optional seller note — surfaced in the bidder notification and the
+  // compliance audit. The stored retracted_reason is always
+  // 'seller_cancelled'; the client never supplies a retraction reason.
+  const bodySchema = z.object({
+    reason: z.string().min(1).max(500).optional(),
+  });
+
+  const { auctionId, bidId } = paramsSchema.parse(request.params);
+  const payload = bodySchema.parse(request.body ?? {});
+
+  return runAuctionBidRetraction({
+    request,
+    reply,
+    auctionId,
+    bidId,
+    actor: 'seller',
+    reason: SELLER_BID_CANCEL_REASON,
+    sellerNote: payload.reason ?? null,
+  });
+});
+
+// ── Dedicated Buy Now endpoint — atomic fixed-price purchase ──
 app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
   if (!request.authUser) {
     reply.code(401);
@@ -38386,6 +38984,19 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       await client.query('ROLLBACK');
       reply.code(409);
       return { ok: false, error: 'This auction has ended. Buy Now is no longer available.', code: 'AUCTION_ENDED' };
+    }
+
+    // eBay parity — Buy Now is withdrawn the moment bidding opens.
+    // bid_count counts non-retracted rows (the retraction path rewrites
+    // it), so >0 means a live bid race: the fixed price no longer applies.
+    if (auction.bid_count > 0) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'Buy Now is no longer available — bidding has started.',
+        code: 'BUY_NOW_WITHDRAWN',
+      };
     }
 
     // Holiday mode is a hard pause — same gate as POST /orders: every
@@ -38801,7 +39412,9 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     seller_avatar: string | null;
     seller_display_name: string | null;
     is_watched: boolean | null;
+    watcher_count: number;
     viewer_highest_bid: string | null;
+    viewer_max_bid_gbp: string | null;
   }>(
     `
       SELECT
@@ -38845,7 +39458,12 @@ app.get('/auctions/:auctionId', async (request, reply) => {
         u.avatar AS seller_avatar,
         u.display_name AS seller_display_name,
         ${viewerUserId ? `EXISTS (SELECT 1 FROM auction_watchlist aw WHERE aw.auction_id = a.id AND aw.user_id = $2)::boolean` : 'false::boolean'} AS is_watched,
-        ${viewerUserId ? `(SELECT MAX(ab.amount_gbp)::text FROM auction_bids ab WHERE ab.auction_id = a.id AND ab.bidder_id = $2)` : 'NULL::text'} AS viewer_highest_bid
+        (SELECT COUNT(*)::int FROM auction_watchlist wc WHERE wc.auction_id = a.id) AS watcher_count,
+        ${viewerUserId ? `(SELECT MAX(ab.amount_gbp)::text FROM auction_bids ab WHERE ab.auction_id = a.id AND ab.bidder_id = $2 AND ab.retracted_at IS NULL)` : 'NULL::text'} AS viewer_highest_bid,
+        ${viewerUserId ? `(SELECT COALESCE(t.max_bid_gbp, t.amount_gbp)::text
+            FROM (SELECT bidder_id, amount_gbp, max_bid_gbp FROM auction_bids
+                  WHERE auction_id = a.id AND retracted_at IS NULL ORDER BY amount_gbp DESC, id DESC LIMIT 1) t
+            WHERE t.bidder_id = $2)` : 'NULL::text'} AS viewer_max_bid_gbp
       FROM auctions a
       LEFT JOIN listings l ON l.id = a.listing_id
       LEFT JOIN LATERAL (
@@ -38885,6 +39503,13 @@ app.get('/auctions/:auctionId', async (request, reply) => {
   let viewerState: 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller' = 'not_participating';
   const isWatched = !!row.is_watched;
   const viewerHighestBid = row.viewer_highest_bid ? Number(row.viewer_highest_bid) : null;
+  // The viewer's ARMED proxy ceiling — only populated while they lead a
+  // live auction. Once displaced (or the auction resolves), their max is
+  // dead and the field is NULL (second-price semantics, lib/auctionProxyBidding.ts).
+  const viewerMaxBidGbp =
+    computedStatus === 'live' && row.viewer_max_bid_gbp !== null
+      ? Number(row.viewer_max_bid_gbp)
+      : null;
 
   if (viewerUserId && row.seller_id === viewerUserId) {
     viewerState = 'seller';
@@ -38906,15 +39531,20 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     id: number;
     bidder_id: string;
     amount_gbp: number | string;
+    is_auto: boolean;
+    retracted_at: string | null;
+    retracted_reason: string | null;
     created_at: string;
     bidder_username: string | null;
   }>(
     `
-      SELECT ab.id, ab.bidder_id, ab.amount_gbp, ab.created_at, u.username AS bidder_username
+      SELECT ab.id, ab.bidder_id, ab.amount_gbp, ab.is_auto,
+             ab.retracted_at, ab.retracted_reason,
+             ab.created_at, u.username AS bidder_username
       FROM auction_bids ab
       LEFT JOIN users u ON u.id = ab.bidder_id
       WHERE ab.auction_id = $1
-      ORDER BY ab.amount_gbp DESC, ab.created_at ASC
+      ORDER BY ab.amount_gbp DESC, ab.created_at ASC, ab.id DESC
       LIMIT 20
     `,
     [auctionId]
@@ -39005,7 +39635,9 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       paidAt: row.paid_at,
       viewerState,
       viewerHighestBid,
+      viewerMaxBidGbp,
       isWatched,
+      watcherCount: Number(row.watcher_count ?? 0),
       winnerBidderId: row.winner_bidder_id,
       settledAt: row.settled_at,
       cancelledAt: row.cancelled_at,
@@ -39033,7 +39665,12 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       bidderUsername: b.bidder_username ?? 'unknown',
       amountGbp: Number(b.amount_gbp),
       createdAt: b.created_at,
+      isAuto: b.is_auto === true,
       isViewer: viewerUserId === b.bidder_id,
+      // Retracted rows stay in the ledger — clients render them struck
+      // through. NULL while the bid is live.
+      retractedAt: b.retracted_at,
+      retractedReason: b.retracted_reason,
     })),
     serverNow: new Date().toISOString(),
   };
@@ -39357,7 +39994,7 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         LIMIT 1
       ) cover_media ON true
       LEFT JOIN users u ON u.id = a.seller_id
-      WHERE ab.bidder_id = $1${cursorCondition}
+      WHERE ab.bidder_id = $1 AND ab.retracted_at IS NULL${cursorCondition}
       ORDER BY ab.created_at DESC, ab.id DESC
       LIMIT $${limitParam}
     `,

@@ -230,6 +230,13 @@ export function useMoodboardCollaboratorsWorkflow(boardId: string, open: boolean
   };
 
   const loading = LIVE && (membersQuery.isLoading || (isOwner && invitesQuery.isLoading));
+  // Error is not absence — a failed members/invites read must surface a
+  // retry, never render as an empty board.
+  const loadError = LIVE && (membersQuery.isError || (isOwner && invitesQuery.isError));
+  const retry = () => {
+    void membersQuery.refetch();
+    if (isOwner) void invitesQuery.refetch();
+  };
 
   return {
     members,
@@ -238,6 +245,8 @@ export function useMoodboardCollaboratorsWorkflow(boardId: string, open: boolean
     setInviteRole,
     busy,
     loading,
+    loadError,
+    retry,
     createInvite,
     changeRole,
     removeMemberRow,

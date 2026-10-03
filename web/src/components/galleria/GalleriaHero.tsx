@@ -47,7 +47,7 @@ export function GalleriaHero({ editorial, onOpen }: GalleriaHeroProps) {
           <p className="text-label text-scrim-text-secondary">
             {editorial.kicker}
           </p>
-          <h1 className="mt-3 max-w-2xl whitespace-pre-line font-serif text-display-large font-bold leading-[1.04] text-scrim-text-primary sm:text-[56px] sm:leading-[1.02]">
+          <h1 className="mt-3 max-w-2xl whitespace-pre-line font-serif text-display-large text-scrim-text-primary sm:text-editorial-hero">
             {editorial.title}
           </h1>
           <p className="mt-4 max-w-md text-body-large text-scrim-text-secondary">{editorial.dek}</p>

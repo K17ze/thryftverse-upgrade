@@ -8,6 +8,7 @@
  */
 
 import { AppImage } from '@/components/ui/AppImage';
+import { AVATAR_PALETTE } from '@/theme/tokens';
 
 /** Staged picker URIs (blob:/data:) can't route through next/image — same
  *  guard as MessageBubble/EditGroupSheet. */
@@ -19,21 +20,11 @@ export interface MosaicMember {
   avatar?: string | null;
 }
 
-/** Telegram/WhatsApp pattern — stable colour per id (FNV-1a), every fill
- *  has ≥3:1 contrast against the on-media initials. Deliberately a DATA
- *  palette mirroring mobile's AVATAR_PALETTE (avatar hues must match the
- *  same id across platforms), not a themed surface colour — hexes here
- *  are the contract, not a token violation. */
-const AVATAR_PALETTE = [
-  '#E5484D',
-  '#F5A623',
-  '#46A758',
-  '#0EA5E9',
-  '#6366F1',
-  '#A855F7',
-  '#EC4899',
-  '#14B8A6',
-] as const;
+/** Telegram/WhatsApp pattern — stable colour per id (FNV-1a) off the
+ *  shared AVATAR_PALETTE hue ramp (theme/tokens, ported from mobile's
+ *  designTokens). Every fill has ≥3:1 contrast against the on-media
+ *  initials and the same id must render the same colour on every
+ *  platform — the palette is a data contract, not a surface colour. */
 
 function hashString(str: string): number {
   let hash = 0x811c9dc5;

@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/services/fx';
 import type { SupportedCurrencyCode } from '@/lib/constants/currencies';
 import type { User } from '@/lib/contracts/domain';
+import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import {
   buildFixtureQuote,
   formatTimestamp,
@@ -39,6 +40,10 @@ export function useExchangeQuote({
   const [quote, setQuote] = useState<FxQuotePayload | null>(null);
   const [isFetchingQuote, setIsFetchingQuote] = useState(false);
   const [quoteError, setQuoteError] = useState(false);
+  /** 'unknown' when the quote POST's response was lost mid-flight — the
+   *  keyed write may have committed. The retry replays the same
+   *  idempotency key, so checking status IS re-requesting the quote. */
+  const [quoteErrorKind, setQuoteErrorKind] = useState<'unknown' | 'failed' | null>(null);
   const [quoteNonce, setQuoteNonce] = useState(0);
 
   const quoteKeyRef = useRef<string | null>(null);
@@ -61,14 +66,17 @@ export function useExchangeQuote({
     ) {
       setQuote(null);
       setQuoteError(false);
+      setQuoteErrorKind(null);
       setIsFetchingQuote(false);
       return;
     }
     let cancelled = false;
     const controller = new AbortController();
+    let fixtureTimer: number | null = null;
     const debounce = window.setTimeout(() => {
       setIsFetchingQuote(true);
       setQuoteError(false);
+      setQuoteErrorKind(null);
       if (!quoteKeyRef.current) quoteKeyRef.current = newAttemptKey();
       const attemptKey = quoteKeyRef.current;
       const fetchQuote: Promise<FxQuotePayload> = isLive
@@ -83,13 +91,13 @@ export function useExchangeQuote({
             controller.signal,
           ).then((res) => res.quote)
         : new Promise((resolve) =>
-            window.setTimeout(
+            (fixtureTimer = window.setTimeout(
               () =>
                 resolve(
                   buildFixtureQuote(sourceCurrency, targetCurrency, amountMinorStr, attemptKey),
                 ),
               300,
-            ),
+            )),
           );
       fetchQuote
         .then((nextQuote) => {
@@ -99,10 +107,13 @@ export function useExchangeQuote({
           }
           setQuote(nextQuote);
         })
-        .catch(() => {
+        .catch((err) => {
           if (!cancelled) {
             setQuote(null);
             setQuoteError(true);
+            // A dropped response is ambiguous — the keyed write may have
+            // committed. 'unknown' is the honest branch, not "unavailable".
+            setQuoteErrorKind(isOutcomeAmbiguous(err) ? 'unknown' : 'failed');
           }
         })
         .finally(() => {
@@ -113,6 +124,7 @@ export function useExchangeQuote({
       cancelled = true;
       controller.abort();
       window.clearTimeout(debounce);
+      if (fixtureTimer !== null) window.clearTimeout(fixtureTimer);
     };
   }, [
     isLive,
@@ -167,6 +179,7 @@ export function useExchangeQuote({
     setQuote,
     isFetchingQuote,
     quoteError,
+    quoteErrorKind,
     quoteNonce,
     setQuoteNonce,
     handleRetryQuote,

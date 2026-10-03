@@ -11,6 +11,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { formatCount } from '@/lib/utils/format';
 import type {
   PosterArchiveStory,
@@ -37,11 +38,7 @@ function relativeDate(iso: string): string {
 }
 
 function StatusPill({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-overlay px-2 py-0.5 text-micro font-semibold text-scrim-text-primary">
-      {children}
-    </span>
-  );
+  return <MediaBadge>{children}</MediaBadge>;
 }
 
 function CountPills({
@@ -55,16 +52,14 @@ function CountPills({
   return (
     <span className="flex flex-col items-end gap-1">
       {views ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-overlay px-2 py-0.5 text-micro font-semibold text-scrim-text-primary">
-          <Icon name="eye" size={11} />
-          <span className="tnum">{formatCount(views)}</span>
-        </span>
+        <MediaBadge icon="eye" className="tnum">
+          {formatCount(views)}
+        </MediaBadge>
       ) : null}
       {frames > 1 ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-overlay px-2 py-0.5 text-micro font-semibold text-scrim-text-primary">
-          <Icon name="layers" filled size={11} />
-          <span className="tnum">{frames}</span>
-        </span>
+        <MediaBadge icon="layers" className="tnum">
+          {frames}
+        </MediaBadge>
       ) : null}
     </span>
   );

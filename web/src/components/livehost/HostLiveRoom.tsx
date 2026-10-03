@@ -14,6 +14,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import { seededRandom } from '@/components/live/useLivePresence';
 import { formatCount } from '@/lib/utils/format';
@@ -30,9 +31,6 @@ interface HostLiveRoomProps {
   onPinsChange: (pinIds: string[]) => void;
   onEnd: (stats: HostSummaryStats) => void;
 }
-
-const mediaPill =
-  'tnum inline-flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary';
 
 export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLiveRoomProps) {
   const id = stream.session.id;
@@ -123,17 +121,15 @@ export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLi
             <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
               <div className="flex items-center gap-1.5">
                 <LiveBadge />
-                <span className={`${mediaPill} uppercase tracking-[0.08em]`}>Demo</span>
+                <MediaBadge className="uppercase tracking-[0.08em]">Demo</MediaBadge>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className={mediaPill} aria-label="Simulated viewers">
-                  <Icon name="eye" size={12} />
+                <MediaBadge icon="eye" className="tnum" aria-label="Simulated viewers">
                   {formatCount(viewers)}
-                </span>
-                <span className={mediaPill} aria-label="Elapsed time">
-                  <Icon name="clock" size={12} />
+                </MediaBadge>
+                <MediaBadge icon="clock" className="tnum" aria-label="Elapsed time">
                   {formatClock(elapsed)}
-                </span>
+                </MediaBadge>
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-14">

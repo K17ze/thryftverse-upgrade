@@ -40,6 +40,7 @@ import { PdpSkeleton } from '@/components/pdp/PdpSkeleton';
 import { PdpBuyDock } from '@/components/pdp/PdpBuyDock';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
+import { Button } from '@/components/ui/Button';
 import { useRecordListingView } from '@/lib/store/recentlyViewed';
 import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 
@@ -54,13 +55,13 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   // whose signature lives outside this route's reach). Stamped stale so
   // the mount revalidation still re-reads it in the background; a cached
   // row (earlier visit, session write) is never clobbered by the seed.
-  if (id && initialListing && queryClient.getQueryData(['listing', id]) == null) {
+  if (id && initialListing && queryClient.getQueryData(['listing', id]) === undefined) {
     queryClient.setQueryData<Listing | null>(['listing', id], initialListing, {
       updatedAt: 0,
     });
   }
 
-  const { data: listing, isLoading, isError, refetch } = useListing(id);
+  const { data: listing, isLoading, isError, isFetching, refetch } = useListing(id);
   const {
     data: sellerListings,
     isLoading: sellerLoading,
@@ -87,7 +88,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   }
 
   // A failed fetch is not a removed listing — retry, don't misreport.
-  if (isError) {
+  if (isError && !listing) {
     return (
       <EmptyState
         icon="alert"
@@ -108,6 +109,16 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   return (
     <div className="mx-auto max-w-[1280px] xl:max-w-[1440px]">
       <PdpBreadcrumb listing={listing} />
+      {isError ? (
+        <div className="mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-subtle py-2 sm:mx-6">
+          <p role="status" className="text-body text-text-secondary">
+            Couldn’t refresh this item. Price and availability may have changed.
+          </p>
+          <Button variant="quiet" onClick={() => void refetch()} disabled={isFetching} aria-label="Retry loading this item">
+            {isFetching ? 'Retrying…' : 'Try again'}
+          </Button>
+        </div>
+      ) : null}
 
       {/* One grid: media + evidence left, buy panel right. The aside spans
           both rows so lg:sticky pins it from the gallery through the last

@@ -132,7 +132,7 @@ export function BotBuilder() {
         </div>
         <div className="mt-8 px-4 sm:px-6" aria-busy aria-label="Loading builder">
           <Skeleton className="h-4 w-32" />
-          <Skeleton className="mt-4 h-11 w-full max-w-[460px] rounded-lg" />
+          <Skeleton className="mt-4 h-11 w-full max-w-115 rounded-lg" />
           <Skeleton className="mt-8 h-4 w-24" />
           <Skeleton className="mt-3 h-14 w-full" />
           <Skeleton className="mt-px h-14 w-full" />
@@ -165,7 +165,7 @@ export function BotBuilder() {
         <h2 className="px-4 text-label text-text-muted sm:px-6">
           Name
         </h2>
-        <div className="mt-2 px-4 sm:px-6 lg:max-w-[460px]">
+        <div className="mt-2 px-4 sm:px-6 lg:max-w-115">
           <input
             type="text"
             value={name}

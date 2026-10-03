@@ -11,6 +11,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { StateGate } from '@/components/flagship/StateGate';
 import { OrderReceipt } from '@/components/orders/OrderReceipt';
 import { useOrder } from '@/lib/hooks/order-queries';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -116,27 +117,25 @@ export default function OrderReceiptPage() {
     );
   }
 
-  if (isError) {
+  // Error is not absence — the gate resolves error vs not-found; children
+  // stay null because the receipt below dereferences the order eagerly.
+  if (isError || !order) {
     return (
-      <EmptyState
-        icon="alert"
-        title="Couldn't load this receipt"
-        subtitle="Check your connection and try again."
-        actionLabel="Try again"
-        onAction={() => void refetch()}
-      />
-    );
-  }
-
-  if (!order) {
-    return (
-      <EmptyState
-        icon="receipt"
-        title="Order not found"
-        subtitle="This order may have been removed, or the link is incomplete."
-        actionLabel="View all orders"
-        onAction={() => router.push('/orders')}
-      />
+      <StateGate
+        domain="orders"
+        isLoading={false}
+        isError={isError}
+        isEmpty={!order}
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load this receipt",
+          errorRecovery: 'Check your connection and try again.',
+          empty: 'Order not found — it may have been removed, or the link is incomplete.',
+        }}
+        emptyAction={{ label: 'View all orders', onClick: () => router.push('/orders') }}
+      >
+        {null}
+      </StateGate>
     );
   }
 

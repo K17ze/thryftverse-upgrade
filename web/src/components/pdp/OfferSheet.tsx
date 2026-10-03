@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { AppImage } from '@/components/ui/AppImage';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
@@ -37,9 +38,27 @@ interface OfferSheetProps {
   /** Write in flight — the confirm button locks so a double-tap can't
    *  fire a second create while the first outcome is unresolved. */
   busy?: boolean;
+  /** 'unknown' — the send's response was lost mid-flight and the keyed
+   *  write may have committed. Replaces the confirm row with the
+   *  check-status recovery; resending replays the same key. */
+  outcome?: 'unknown' | null;
+  checking?: boolean;
+  onCheckStatus?: () => void;
+  onDismissOutcome?: () => void;
 }
 
-export function OfferSheet({ open, onClose, listing, counterTo, onSend, busy = false }: OfferSheetProps) {
+export function OfferSheet({
+  open,
+  onClose,
+  listing,
+  counterTo,
+  onSend,
+  busy = false,
+  outcome = null,
+  checking = false,
+  onCheckStatus,
+  onDismissOutcome,
+}: OfferSheetProps) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [expiryHours, setExpiryHours] = useState<number>(DEFAULT_EXPIRY_HOURS);
@@ -185,26 +204,37 @@ export function OfferSheet({ open, onClose, listing, counterTo, onSend, busy = f
             checkout — your payment method is only charged then.
           </p>
 
-          <div className="flex gap-2">
-            <Button variant="secondary" size="lg" onClick={() => setReviewing(false)} disabled={busy}>
-              Back
-            </Button>
-            <Button
-              variant="primary"
-              size="lg"
-              className="flex-1"
-              disabled={busy}
-              aria-busy={busy}
-              onClick={() => onSend(Math.round(numeric * 100) / 100, expiryHours)}
-            >
-              {busy ? 'Sending…' : (
-                <>
-                  Confirm {counterTo ? 'counter' : 'offer'} ·{' '}
-                  <span className="tnum">{formatPrice(numeric)}</span>
-                </>
-              )}
-            </Button>
-          </div>
+          {outcome === 'unknown' ? (
+            <UnknownOutcomeState
+              compact
+              body="The confirmation was lost — your offer may have been sent. Check its status before sending again; resending replays the same request safely."
+              onCheckStatus={onCheckStatus}
+              checking={checking}
+              onDismiss={onDismissOutcome ?? (() => setReviewing(false))}
+              dismissLabel="Back to offer"
+            />
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="secondary" size="lg" onClick={() => setReviewing(false)} disabled={busy}>
+                Back
+              </Button>
+              <Button
+                variant="primary"
+                size="lg"
+                className="flex-1"
+                disabled={busy}
+                aria-busy={busy}
+                onClick={() => onSend(Math.round(numeric * 100) / 100, expiryHours)}
+              >
+                {busy ? 'Sending…' : (
+                  <>
+                    Confirm {counterTo ? 'counter' : 'offer'} ·{' '}
+                    <span className="tnum">{formatPrice(numeric)}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         /* ── Compose step ── */

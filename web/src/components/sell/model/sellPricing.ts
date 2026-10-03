@@ -34,15 +34,36 @@ export function suggestedPriceFor(category: string): number | null {
   return priceCompsFor(category)?.median ?? null;
 }
 
+export interface PriceComps {
+  min: number;
+  max: number;
+  median: number;
+  count: number;
+  /** True when the pool narrowed to same-brand listings — the caller
+   *  labels the range accordingly so it never overstates its evidence. */
+  branded: boolean;
+}
+
 /**
  * Comparable set for a category — live listings only (this fixture pool has
  * no sold records, so nothing here claims sold-price evidence). Used for
  * the suggestion chip, the range line and the market-position read.
+ *
+ * When the draft carries a brand and at least two same-brand listings exist
+ * in the category, the pool narrows to them — a two-listing range is still
+ * a truthful range. Below that the whole category pool stands.
  */
 export function priceCompsFor(
   category: string,
-): { min: number; max: number; median: number; count: number } | null {
-  const prices = LISTINGS.filter((l) => l.category === category)
+  brand?: string | null,
+): PriceComps | null {
+  const pool = LISTINGS.filter((l) => l.category === category);
+  const wanted = brand?.trim().toLowerCase();
+  const sameBrand = wanted
+    ? pool.filter((l) => l.brand?.trim().toLowerCase() === wanted)
+    : [];
+  const branded = sameBrand.length >= 2;
+  const prices = (branded ? sameBrand : pool)
     .map((l) => l.price)
     .filter((p) => Number.isFinite(p) && p > 0)
     .sort((a, b) => a - b);
@@ -52,18 +73,24 @@ export function priceCompsFor(
     max: prices[prices.length - 1] ?? 0,
     median: Math.round(prices[Math.floor(prices.length / 2)] ?? 0),
     count: prices.length,
+    branded,
   };
 }
 
 /**
  * Market position vs the comparable range — mirrors mobile's 20% band:
  * comfortably inside the range is "within", beyond ±20% of the range edges
- * is above/below, anything else is near an edge.
+ * is above/below, anything else is near an edge. Compares against the same
+ * pool the hint displays, brand-narrowed included.
  */
 export type PricePosition = 'below' | 'within' | 'above' | 'near-low' | 'near-high';
 
-export function pricePosition(price: number, category: string): PricePosition | null {
-  const comps = priceCompsFor(category);
+export function pricePosition(
+  price: number,
+  category: string,
+  brand?: string | null,
+): PricePosition | null {
+  const comps = priceCompsFor(category, brand);
   if (!comps || comps.count < 3 || !(price > 0)) return null;
   if (price < comps.min * 0.8) return 'below';
   if (price > comps.max * 1.2) return 'above';

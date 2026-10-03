@@ -9,7 +9,7 @@
  */
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { notFound, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   POSTER_HIGHLIGHTS,
@@ -25,7 +25,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 
 const FRAME_MS = 5000;
 const HOLD_MS = 180;
@@ -117,6 +117,19 @@ export default function PosterHighlightPage({
     return () => window.removeEventListener('keydown', onKey);
   }, [next, prev, router]);
 
+  // Clear the press-and-hold timer on unmount — a hold interrupted by
+  // navigation (Escape/back mid-press) must never fire setPaused after
+  // the viewer is gone.
+  useEffect(
+    () => () => {
+      if (holdTimer.current) {
+        clearTimeout(holdTimer.current);
+        holdTimer.current = null;
+      }
+    },
+    [],
+  );
+
   // Press-and-hold pauses — mirrors the mobile long-press. The tap still
   // resolves through click so keyboard activation works; a released hold
   // suppresses that click instead of advancing.
@@ -147,41 +160,38 @@ export default function PosterHighlightPage({
     advance();
   };
 
-  if (isLoading) {
-    return (
-      <div
-        className="flex h-[calc(100dvh-4rem-76px)] items-center justify-center md:h-[calc(100dvh-4rem)]"
-        aria-busy
-        aria-label="Loading highlight"
-      >
-        <Skeleton className="h-full w-full max-w-[560px] lg:max-w-[640px]" />
-      </div>
-    );
-  }
-
   // Error is not absence — a failed fetch gets a retry, not a gravestone.
-  if (isError) {
+  // The gate renders the state; children stay null because the viewer JSX
+  // below dereferences the resolved highlight eagerly.
+  if (isLoading || isError) {
     return (
-      <EmptyState
-        icon="warning"
-        title="Couldn't load this highlight"
-        subtitle="Check your connection and try again."
-        actionLabel="Try again"
-        onAction={() => void refetch()}
-      />
+      <StateGate
+        domain="search"
+        isLoading={isLoading}
+        isError={isError}
+        skeleton={
+          <div
+            className="flex h-[calc(100dvh-4rem-76px)] items-center justify-center md:h-[calc(100dvh-4rem)]"
+            aria-busy
+            aria-label="Loading highlight"
+          >
+            <Skeleton className="h-full w-full max-w-[560px] lg:max-w-[640px]" />
+          </div>
+        }
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load this highlight",
+          errorRecovery: 'Check your connection and try again.',
+        }}
+      >
+        {null}
+      </StateGate>
     );
   }
 
+  // A definitive miss is a 404 — the segment not-found boundary owns it.
   if (!highlight || frames.length === 0) {
-    return (
-      <EmptyState
-        icon="bookmark"
-        title="Highlight unavailable"
-        subtitle="This highlight may have been removed."
-        actionLabel="Back to archive"
-        onAction={() => router.push('/poster/archive')}
-      />
-    );
+    notFound();
   }
 
   const active = frames[Math.min(frame, frameCount - 1)];

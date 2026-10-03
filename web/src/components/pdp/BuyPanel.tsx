@@ -20,6 +20,7 @@ import { formatCount, timeAgo } from '@/lib/utils/format';
 import { PdpPriceBlock } from './PdpPriceBlock';
 import { PdpSellerCard } from './PdpSellerCard';
 import { PdpActions } from './PdpActions';
+import { PdpSignalRow } from './PdpSignalRow';
 import { PdpShippingInfo } from './PdpShippingInfo';
 import { SizeGuideSheet } from './SizeGuideSheet';
 import { BundleUpsellRow } from '@/components/bundle/BundleUpsellRow';
@@ -62,6 +63,10 @@ export function BuyPanel({ listing }: BuyPanelProps) {
     offerOpen,
     setOfferOpen,
     offerSending,
+    offerOutcome,
+    setOfferOutcome,
+    checkingOfferStatus,
+    checkOfferStatus,
     showPriceAlert,
     priceAlertEnabled,
     priceAlertMutation,
@@ -114,9 +119,15 @@ export function BuyPanel({ listing }: BuyPanelProps) {
         showToast={show}
       />
 
+      {/* Conversational placement (eBay VI): the demand line plus the
+          fulfilment-trust row sit directly under the CTAs — the evidence
+          that closes the purchase reads at the decision point, not lower
+          in the disclosure block. Owners never see a benefits pitch for
+          their own listing. */}
       {signalLine ? (
         <p className="tnum mt-2.5 text-caption text-text-secondary">{signalLine}</p>
       ) : null}
+      {!isOwner ? <PdpSignalRow listing={listing} /> : null}
 
       {/* Quiet action row — Favourite affordance, count metrics, and overflow */}
       <div className="mt-3 flex items-center border-b border-border-subtle pb-4">
@@ -202,9 +213,16 @@ export function BuyPanel({ listing }: BuyPanelProps) {
 
       <OfferSheet
         open={offerOpen}
-        onClose={() => setOfferOpen(false)}
+        onClose={() => {
+          setOfferOpen(false);
+          setOfferOutcome(null);
+        }}
         listing={listing}
         busy={offerSending}
+        outcome={offerOutcome}
+        checking={checkingOfferStatus}
+        onCheckStatus={() => void checkOfferStatus()}
+        onDismissOutcome={() => setOfferOutcome(null)}
         onSend={handleSendOffer}
       />
 

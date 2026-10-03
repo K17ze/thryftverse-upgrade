@@ -14,7 +14,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { buildPulseFeed, buildPulseFeedLive } from '@/components/pulse/pulseModel';
 import { PulseFeed } from '@/components/pulse/PulseFeed';
 import { PulseFeedSkeleton } from '@/components/pulse/PulseFeedSkeleton';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 
 const tick = (ms = 320) => new Promise((r) => setTimeout(r, ms));
 
@@ -33,35 +33,27 @@ function usePulseFeed() {
 export default function PulsePage() {
   const router = useRouter();
   const { data: cards, isLoading, isError, refetch } = usePulseFeed();
-
-  if (isLoading) return <PulseFeedSkeleton />;
+  const feed = cards ?? [];
 
   // Last-good wins over the error panel: a failed refetch keeps the
-  // populated feed on screen (FRESH-02) — the error state is only for a
-  // no-content failure.
-  if (isError && (!cards || cards.length === 0)) {
-    return (
-      <EmptyState
-        icon="warning"
-        title="Couldn't load Pulse"
-        subtitle="Check your connection and try again."
-        actionLabel="Try again"
-        onAction={() => void refetch()}
-      />
-    );
-  }
-
-  if (!cards || cards.length === 0) {
-    return (
-      <EmptyState
-        icon="feed"
-        title="The marketplace is quiet"
-        subtitle="Check back soon for live auctions, fresh drops and new creator posts."
-        actionLabel="Browse all"
-        onAction={() => router.push('/explore')}
-      />
-    );
-  }
-
-  return <PulseFeed cards={cards} />;
+  // populated feed on screen (FRESH-02) — the gate's error state is only
+  // entered on a no-content failure.
+  return (
+    <StateGate
+      domain="listings"
+      isLoading={isLoading}
+      isError={isError && feed.length === 0}
+      isEmpty={feed.length === 0}
+      skeleton={<PulseFeedSkeleton />}
+      onRetry={() => void refetch()}
+      copy={{
+        error: "Couldn't load Pulse",
+        errorRecovery: 'Check your connection and try again.',
+        empty: 'The marketplace is quiet — check back soon for live auctions, fresh drops and new creator posts.',
+      }}
+      emptyAction={{ label: 'Browse all', onClick: () => router.push('/explore') }}
+    >
+      <PulseFeed cards={feed} />
+    </StateGate>
+  );
 }

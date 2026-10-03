@@ -99,7 +99,10 @@ export function useRespondToVerificationDemand() {
         input.evidenceNotes,
       );
     },
-    onSuccess: () => {
+    onSuccess: (_result, input) => {
+      // The demand row also renders on the co-own asset's recourse
+      // dossier — that read keys on the asset, not the demands list.
+      void qc.invalidateQueries({ queryKey: ['coown', 'recourse', input.assetId] });
       return qc.invalidateQueries({ queryKey: demandsKey(userId) });
     },
   });

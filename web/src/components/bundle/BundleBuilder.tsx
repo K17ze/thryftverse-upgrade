@@ -41,6 +41,14 @@ import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
 import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
 import { formatCount, formatPrice } from '@/lib/utils/format';
+import { ClosetFilterControls } from '@/components/closet/ClosetFilterControls';
+import {
+  applyClosetFilters,
+  EMPTY_CLOSET_FILTERS,
+  sortClosetListings,
+  type ClosetFilters,
+  type ClosetSortKey,
+} from '@/components/closet/closetFilters';
 import { BundleItemCard } from './BundleItemCard';
 import { BundleTray } from './BundleTray';
 import { BUNDLE_MIN_ITEMS } from './bundleRules';
@@ -112,6 +120,15 @@ export function BundleBuilder({ username }: { username: string }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const preselectDone = useRef(false);
 
+  // Picker filtering — the same closet facet grammar the seller's shop
+  // page uses (search + brand + size + condition + category + price
+  // drops + sort), so a buyer can find "blue dress, size S, good
+  // condition" inside a deep inventory. Filtering narrows what the grid
+  // shows; it never touches the selection — a filtered-out pick stays in
+  // the parcel and stays visible in the tray.
+  const [filters, setFilters] = useState<ClosetFilters>(EMPTY_CLOSET_FILTERS);
+  const [sort, setSort] = useState<ClosetSortKey>('newest');
+
   // Your own closet isn't bundleable — route to the owner surface, the
   // same redirect /u/[username] performs.
   useEffect(() => {
@@ -128,6 +145,14 @@ export function BundleBuilder({ username }: { username: string }) {
     [sellerListings, me?.id],
   );
   const excludedCount = (sellerListings?.length ?? 0) - eligible.length;
+
+  // The pickable window — facets derive from `eligible`, never the raw
+  // seller list, so counts only ever promise items that can actually
+  // enter a parcel.
+  const visible = useMemo(
+    () => sortClosetListings(applyClosetFilters(eligible, filters), sort),
+    [eligible, filters, sort],
+  );
 
   // ?item=<id> — the PDP deep link pre-stages the listing you came from.
   const preselectId = searchParams.get('item');
@@ -333,21 +358,48 @@ export function BundleBuilder({ username }: { username: string }) {
                 {BUNDLE_MIN_ITEMS}.
               </p>
             ) : null}
-            <div
-              role="list"
-              aria-label={`Items available from @${user.username}`}
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-            >
-              {eligible.map((l) => (
-                <BundleItemCard
-                  key={l.id}
-                  listing={l}
-                  selected={selected.has(l.id)}
-                  inBag={baggedIds.has(l.id)}
-                  onToggle={() => toggleItem(l)}
-                />
-              ))}
-            </div>
+            {/* Closet-grade filtering once the inventory exceeds a glance
+                — at BUNDLE_MIN_ITEMS or fewer the whole parcel is already
+                on screen and the chrome would be noise. */}
+            {eligible.length > BUNDLE_MIN_ITEMS ? (
+              <ClosetFilterControls
+                items={eligible}
+                filters={filters}
+                onFiltersChange={setFilters}
+                sort={sort}
+                onSortChange={setSort}
+                filteredCount={visible.length}
+                searchPlaceholder="Search this seller's items"
+                padded={false}
+                sticky="header"
+              />
+            ) : null}
+            {visible.length === 0 ? (
+              <EmptyState
+                icon="filter"
+                title="No items match"
+                subtitle="Nothing in this seller's stock fits those filters — try removing one."
+                actionLabel="Clear filters"
+                onAction={() => setFilters(EMPTY_CLOSET_FILTERS)}
+                compact
+              />
+            ) : (
+              <div
+                role="list"
+                aria-label={`Items available from @${user.username}`}
+                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+              >
+                {visible.map((l) => (
+                  <BundleItemCard
+                    key={l.id}
+                    listing={l}
+                    selected={selected.has(l.id)}
+                    inBag={baggedIds.has(l.id)}
+                    onToggle={() => toggleItem(l)}
+                  />
+                ))}
+              </div>
+            )}
             {excludedCount > 0 ? (
               <p className="mt-3 text-meta text-text-muted">
                 {excludedCount} {excludedCount === 1 ? 'item' : 'items'} sold or

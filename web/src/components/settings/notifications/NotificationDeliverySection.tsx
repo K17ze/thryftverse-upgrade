@@ -1,6 +1,7 @@
 'use client';
 
 import { SettingsSection } from '../SettingsSection';
+import { SettingsRow } from '../SettingsRow';
 import { Switch } from '../Switch';
 
 function MasterRow({
@@ -15,15 +16,11 @@ function MasterRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-      <div className="min-w-0 flex-1">
-        <p className="text-body-emphasis text-text-primary">{label}</p>
-        <p className="text-caption text-text-muted">
-          {paused ? 'Paused — your categories are kept' : 'Alerts reach this account'}
-        </p>
-      </div>
-      <Switch checked={on} onChange={onChange} aria-label={label} />
-    </div>
+    <SettingsRow
+      label={label}
+      subtitle={paused ? 'Paused — your categories are kept' : 'Alerts reach this account'}
+      trailing={<Switch checked={on} onChange={onChange} aria-label={label} />}
+    />
   );
 }
 

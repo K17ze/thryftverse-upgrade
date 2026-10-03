@@ -15,6 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { DATA_MODE } from '@/lib/api/client';
@@ -94,6 +95,20 @@ export function ConvertView() {
         actionLabel="Retry"
         onAction={() => void refetch()}
       />
+    );
+  }
+
+  if (workflow.step === 'unknown') {
+    return (
+      <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+        <UnknownOutcomeState
+          body="The confirmation was lost — the conversion may have completed. Check your balances before converting again; resubmitting replays the same request safely."
+          onCheckStatus={() => void workflow.checkConvertStatus()}
+          checking={workflow.checkingStatus}
+          onDismiss={() => workflow.setStep('amount')}
+          dismissLabel="Back to convert"
+        />
+      </div>
     );
   }
 

@@ -26,6 +26,11 @@ export const IZE_POCKET_SEED = { settled: 128.4, pending: 6, reserved: 0 };
 
 export type ConvertDirection = 'ize_to_gbp' | 'gbp_to_ize';
 
+/** 'unknown' — the live conversion POST's response was lost mid-flight;
+ *  the keyed write may have committed. Check status re-reads the
+ *  pockets; a resubmit replays the same idempotency key. */
+export type ConvertStep = 'amount' | 'executing' | 'receipt' | 'error' | 'unknown';
+
 export interface ConvertQuote {
   direction: ConvertDirection;
   sourceAmount: number;

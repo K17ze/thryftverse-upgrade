@@ -16,11 +16,13 @@ import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useSignupWall } from '@/components/auth/SignupWall';
+import { useCreateConversation } from '@/lib/hooks/queries';
 import { DATA_MODE } from '@/lib/api/client';
 import * as auctionsService from '@/lib/api/services/auctions';
 import { maskBidder } from '@/components/auctions/BidHistory';
 import { auctionOutcome, formatClock } from '@/lib/data/fixtures-auctions';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
+import { userById } from '@/lib/data/fixtures';
 import { checkoutTotals } from '@/lib/commerce/postage';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -42,6 +44,7 @@ export function AuctionEndedState({
   const { user } = useSession();
   const { requireAuth, wall } = useSignupWall();
   const qc = useQueryClient();
+  const createConversation = useCreateConversation();
   const [paying, setPaying] = useState(false);
   const [resolving, setResolving] = useState<'accept' | 'decline' | 'accept-highest' | null>(null);
 
@@ -63,9 +66,23 @@ export function AuctionEndedState({
     auction.secondChanceOfferedTo != null &&
     auction.secondChanceOfferedTo === user.id;
 
+  // Seller contact — the win's only path when the listing can't take a
+  // payment. Live carries the seller on the detail read; fixture resolves
+  // the authored member row. Never a fabricated handle.
+  const sellerHandle =
+    auction.seller?.username ??
+    auction.seller?.displayName ??
+    listing?.seller?.username ??
+    (DATA_MODE !== 'live' ? (userById(auction.sellerId)?.username ?? null) : null);
+
+  // The VM's msToEnd is derived upstream from the skew-corrected clock —
+  // endsAt − msToEnd recovers that same clock, so the payment window
+  // counts on server time like the rest of the rail instead of the
+  // device's possibly-skewed Date.now().
+  const correctedNow = Date.parse(auction.endsAt) - auction.msToEnd;
   const deadlineLeftMs =
     auction.paymentDeadlineAt != null
-      ? Date.parse(auction.paymentDeadlineAt) - Date.now()
+      ? Date.parse(auction.paymentDeadlineAt) - correctedNow
       : null;
   const awaitingPayment =
     auction.serverLifecycle === 'awaiting_payment' ||
@@ -90,6 +107,19 @@ export function AuctionEndedState({
     void qc.invalidateQueries({ queryKey: ['auction', auction.id] });
     void qc.invalidateQueries({ queryKey: ['auctions'] });
     void qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
+  };
+
+  /** DM the seller — the same create-conversation route PDP runs; the
+   *  listing binds as context only when it still resolves. */
+  const messageSeller = () => {
+    if (!requireAuth('message_seller')) return;
+    void createConversation
+      .mutateAsync({
+        memberIds: [auction.sellerId],
+        ...(listing ? { itemId: listing.id } : {}),
+      })
+      .then((conversation) => router.push(`/inbox/${conversation.id}`))
+      .catch(() => show('Could not open the conversation', 'error'));
   };
 
   const answerSecondChance = async (accept: boolean) => {
@@ -249,11 +279,22 @@ export function AuctionEndedState({
               : 'The winning bid went unpaid — the payment window closed.'}
         </p>
       ) : null}
-
       {sold && topBidderName ? (
         <p className="text-caption text-text-secondary">
           {isSeller ? 'Sold to' : 'Winning bidder'} {maskBidder(topBidderName)}
           {awaitingPayment && !viewerWon ? ' · awaiting payment' : ''}
+        </p>
+      ) : null}
+      {/* The second-chance chain is real — the sweep auto-offers the next
+          bidder, and the seller should see that instead of a dead close.
+          A lapsed offer clears the field; the relist path below then owns
+          the exhausted chain. */}
+      {isSeller &&
+      auction.secondChanceOfferedTo != null &&
+      (outcome === 'payment_expired' ||
+        auction.serverLifecycle === 'second_chance_offered') ? (
+        <p className="text-caption text-text-secondary">
+          Offered to the next bidder · they have 24h to accept
         </p>
       ) : null}
       {outcome === 'no_bids' ? (
@@ -330,10 +371,28 @@ export function AuctionEndedState({
               : `Accept highest bid · ${formatPrice(auction.currentBid)}`}
           </Button>
           <Link
-            href="/auctions/create"
+            href={`/auctions/create?relist=${encodeURIComponent(auction.id)}`}
             className="pressable self-center text-caption font-semibold text-text-secondary hover:text-text-primary"
           >
             Relist instead
+          </Link>
+        </div>
+      ) : null}
+
+      {/* Relist — the seller's next step on every unsold close that
+          didn't already get the button above (cancelled, payment lapsed,
+          no bids, or a demo-mode reserve miss). The create flow prefills
+          from this run; whether the listing can actually go again is the
+          create POST's own call, not a client pre-check. */}
+      {isSeller &&
+      !sold &&
+      !(outcome === 'reserve_not_met' && DATA_MODE === 'live') ? (
+        <div className="mt-2 border-t border-border-subtle pt-3">
+          <Link
+            href={`/auctions/create?relist=${encodeURIComponent(auction.id)}`}
+            className="pressable text-caption font-semibold text-text-secondary hover:text-text-primary"
+          >
+            Relist this item
           </Link>
         </div>
       ) : null}
@@ -382,9 +441,35 @@ export function AuctionEndedState({
             This win isn&apos;t payable right now — check your orders or contact support.
           </p>
         ) : (
-          <p className="mt-1 text-caption text-text-muted">
-            The listing behind this win is no longer active — the seller will be in touch.
-          </p>
+          <div className="mt-1 flex flex-col gap-1">
+            <p className="text-caption text-text-muted">
+              The listing behind this win is no longer active
+              {sellerHandle ? (
+                <>
+                  {' — '}
+                  <Link
+                    href={`/u/${sellerHandle}`}
+                    className="pressable font-semibold text-text-secondary underline-offset-4 hover:underline"
+                  >
+                    @{sellerHandle}
+                  </Link>
+                  {' is your point of contact.'}
+                </>
+              ) : (
+                ' — the seller will be in touch.'
+              )}
+            </p>
+            {sellerHandle ? (
+              <button
+                type="button"
+                onClick={messageSeller}
+                disabled={createConversation.isPending}
+                className="pressable inline-flex min-h-11 items-center self-start text-caption font-semibold text-brand hover:underline disabled:opacity-50"
+              >
+                Message seller
+              </button>
+            ) : null}
+          </div>
         )
       ) : null}
       {wall}

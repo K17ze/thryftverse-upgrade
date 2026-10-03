@@ -17,6 +17,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -152,41 +153,42 @@ export default function PosterArchivePage() {
 
   // Live mode: hold the skeleton while the stored session resolves — the
   // archive is owner-scoped, so isGuest before hydration is undecided, not
-  // truth.
-  if (isLoading || (isLive && sessionLoading)) {
+  // truth. The BackBar sits outside the gate — it renders in every state.
+  if (isLoading || isError || (isLive && sessionLoading)) {
     return (
-      <div className="mx-auto max-w-[1200px] pb-16" aria-busy aria-label="Loading archive">
+      <div className="mx-auto max-w-[1200px] pb-16">
         <BackBar />
-        <div className="flex items-center justify-between px-4 pt-2 sm:px-6">
-          <Skeleton className="h-8 w-44" />
-          <Skeleton className="h-9 w-32" />
-        </div>
-        <div className="mt-5 px-4 sm:px-6">
-          <Skeleton className="h-9 w-72 rounded-full" />
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i}>
-              <Skeleton className="aspect-[9/16] w-full rounded-lg" />
-              <Skeleton className="mt-2 h-3.5 w-16" />
+        <StateGate
+          domain="profile"
+          isLoading={isLoading || (isLive && sessionLoading)}
+          isError={isError}
+          skeleton={
+            <div aria-busy aria-label="Loading archive">
+              <div className="flex items-center justify-between px-4 pt-2 sm:px-6">
+                <Skeleton className="h-8 w-44" />
+                <Skeleton className="h-9 w-32" />
+              </div>
+              <div className="mt-5 px-4 sm:px-6">
+                <Skeleton className="h-9 w-72 rounded-full" />
+              </div>
+              <div className="mt-5 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={i}>
+                    <Skeleton className="aspect-[9/16] w-full rounded-lg" />
+                    <Skeleton className="mt-2 h-3.5 w-16" />
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="mx-auto max-w-[1200px]">
-        <BackBar />
-        <EmptyState
-          icon="warning"
-          title="Could not load archive"
-          subtitle="Check your connection and try again."
-          actionLabel="Try again"
-          onAction={() => void refetch()}
-        />
+          }
+          onRetry={() => void refetch()}
+          copy={{
+            error: 'Could not load archive',
+            errorRecovery: 'Check your connection and try again.',
+          }}
+        >
+          {null}
+        </StateGate>
       </div>
     );
   }

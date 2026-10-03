@@ -1,9 +1,13 @@
 'use client';
 
 /**
- * AuctionCard — media-first hub tile. Live pulse badge, countdown chip on
- * media, current bid + bid count, window progress hairline, buy-now line
- * and the seller identity. Whole tile navigates via a stretched link.
+ * AuctionCard — media-first hub tile (Depop grammar). The image dominates;
+ * the only on-media chrome is the live badge and a bare 44px watch
+ * affordance. Metadata is one tight stack — an urgency-toned status/
+ * countdown line, the title, then the bid line ("£X · N bids · viewer
+ * position"), with reserve honesty and the buy-now route only when the
+ * data is real. The live window reads as a hairline progress mark. The
+ * whole tile navigates via a stretched link.
  */
 
 import Link from 'next/link';
@@ -13,12 +17,8 @@ import type {
   MyBidStatus,
 } from '@/lib/contracts/auction';
 import { AppImage } from '@/components/ui/AppImage';
-import { Avatar } from '@/components/ui/Avatar';
-import { Icon } from '@/components/ui/Icon';
-import {
-  AuctionCountdownChip,
-  URGENT_MS,
-} from '@/components/auctions/AuctionCountdown';
+import { MediaBadge } from '@/components/ui/MediaBadge';
+import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import {
@@ -26,37 +26,49 @@ import {
   countdownUrgency,
   formatClock,
   formatDuration,
-  isBidWar,
 } from '@/lib/data/fixtures-auctions';
-import { listingById, userById } from '@/lib/data/fixtures';
-import { DATA_MODE } from '@/lib/api/client';
 import { formatPrice } from '@/lib/utils/format';
 
-/** "8:30pm" — wall-clock start for scheduled auctions, not a countdown. */
-function startTime(iso: string): string {
-  return new Date(iso)
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "8:30pm" / "Sat 8:30pm" — wall-clock start for scheduled auctions,
+ *  not a countdown. Beyond a day out the bare time lies by omission —
+ *  the weekday names which evening it means. */
+function startTime(iso: string, withWeekday: boolean): string {
+  const date = new Date(iso);
+  const time = date
     .toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
     .replace(/\s/g, '')
     .toLowerCase();
+  if (!withWeekday) return time;
+  return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`;
 }
 
 /**
- * Card chip grammar — honest urgency only. Live ticks down from the real
- * endsAt ("Ends in 2h 14m"); inside the urgency hour the chip switches
- * to ticking m:ss ("Ends in 34:12") — eBay escalation grammar, not a
- * flattened "Ending soon". The board's shared now-clock re-renders every
- * second, so the digits are real. Scheduled auctions announce a
- * wall-clock start; ended auctions just say so.
+ * Status-line grammar — honest urgency only. Live ticks down from the real
+ * endsAt ("Ends in 2h 14m"); inside the urgency hour it switches to ticking
+ * m:ss ("Ends in 34:12") — eBay escalation grammar, not a flattened
+ * "Ending soon". The board's shared now-clock re-renders every second, so
+ * the digits are real. Scheduled auctions announce a wall-clock start —
+ * inside the final hour that flips to the ticking "Starts in 4:12" since
+ * the opening is what a watcher is waiting for. Ended lots carry the
+ * honest outcome, never a flat "Ended" over a cancelled or reserve-missed
+ * run.
  */
 export function auctionChipLabel(auction: AuctionViewModel): string {
   if (auction.lifecycle === 'ended') {
-    // Honest ended label — a cancelled or reserve-not-met run isn't "ended".
     const outcome = auctionOutcome(auction);
     if (outcome === 'cancelled') return 'Cancelled';
     if (outcome === 'reserve_not_met') return 'Reserve not met';
+    if (outcome === 'payment_expired') return 'Payment expired';
+    if (outcome === 'sold') return 'Sold';
     return 'Ended';
   }
-  if (auction.lifecycle === 'upcoming') return `Starts ${startTime(auction.startsAt)}`;
+  if (auction.lifecycle === 'upcoming') {
+    return auction.msToStart < URGENT_MS
+      ? `Starts in ${formatClock(auction.msToStart)}`
+      : `Starts ${startTime(auction.startsAt, auction.msToStart > DAY_MS)}`;
+  }
   return auction.msToEnd < URGENT_MS
     ? `Ends in ${formatClock(auction.msToEnd)}`
     : `Ends in ${formatDuration(auction.msToEnd)}`;
@@ -69,10 +81,31 @@ export function auctionChipUrgency(auction: AuctionViewModel): CountdownUrgency 
 }
 
 /**
+ * Status-line tone on canvas — quiet while the window is far, warm inside
+ * the last hour, strong in the final five minutes. Ended lots take the
+ * ledger's outcome tones: a settled run reads secondary, a reserve miss
+ * or expired payment reads amber, a cancelled or dead run reads muted.
+ */
+function auctionStatusTone(auction: AuctionViewModel): string {
+  const urgency = auctionChipUrgency(auction);
+  if (urgency === 'ended') {
+    const outcome = auctionOutcome(auction);
+    if (outcome === 'sold') return 'text-text-secondary';
+    if (outcome === 'reserve_not_met' || outcome === 'payment_expired') {
+      return 'text-warning-text';
+    }
+    return 'text-text-muted';
+  }
+  if (urgency === 'final') return 'font-semibold text-danger-text';
+  if (urgency === 'soon') return 'text-warning-text';
+  return 'text-text-muted';
+}
+
+/**
  * The viewer's own bid position on a tile — the same MyBidStatus the
  * attention strip and the results ledger read (one source, no parallel
  * derivation). Renders only when the board carries a real row for the
- * auction: no bid, no badge.
+ * auction: no bid, no mark.
  */
 const VIEWER_STATUS_LABEL: Record<MyBidStatus, string> = {
   winning: 'Leading',
@@ -103,14 +136,16 @@ export function viewerStatusTone(status: MyBidStatus): string {
       : 'text-success-text';
 }
 
-/** Scrim chip on media — the countdown chip's grammar, minus the clock. */
+/** Scrim chip on media — the countdown chip's grammar, minus the clock.
+ *  Used by the runway card where the media edge has room for it; compact
+ *  tiles carry the same status inline on the bid line. */
 export function ViewerBidChip({ status }: { status: MyBidStatus }) {
   return (
-    <span className="inline-flex items-center rounded-md bg-overlay px-2.5 py-1 text-meta font-semibold">
+    <MediaBadge>
       <span className={`drop-scrim ${VIEWER_CHIP_TONE[status]}`}>
         {VIEWER_STATUS_LABEL[status]}
       </span>
-    </span>
+    </MediaBadge>
   );
 }
 
@@ -123,104 +158,103 @@ interface AuctionCardProps {
 }
 
 export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProps) {
-  // Live auctions carry the seller projection on the payload; fixture
-  // auctions resolve through USERS. A live seller with no projection
-  // renders no seller row rather than a fabricated handle.
-  const seller = auction.seller
-    ? {
-        username: auction.seller.username,
-        avatar: auction.seller.avatar,
-        isVerified: false,
-      }
-    : DATA_MODE === 'live'
-      ? null
-      : userById(auction.sellerId);
-  const listing = DATA_MODE === 'live' ? null : listingById(auction.listingId);
-  const ratio = listing?.mediaAspectRatio ?? 0.8;
+  const live = auction.lifecycle === 'live';
   const label = auctionChipLabel(auction);
-  const urgency = auctionChipUrgency(auction);
+  // Reserve honesty — the contract exposes the floor only so surfaces can
+  // say met/not-met; the number itself is never quoted (eBay's grammar).
+  // Only a live board makes the claim; upcoming lots haven't started and
+  // ended lots already carry the outcome in the status line.
+  const reserveState =
+    live && auction.reservePrice != null
+      ? auction.currentBid >= auction.reservePrice
+        ? 'met'
+        : 'unmet'
+      : null;
 
   return (
     <article className="group relative pressable">
       <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+        {/* Consistent 3:4 frame — the grid's rhythm comes from uniform
+            media, not per-listing ratios. Quiet 3% zoom on hover, the
+            same media grammar as the discovery tile. */}
         <AppImage
           src={auction.image}
           alt={auction.title}
-          aspectRatio={ratio}
+          aspectRatio={3 / 4}
           priority={priority}
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1440px) 20vw, 16vw"
+          className="media-zoom"
         />
 
         {/* Live pulse — the only badge that moves, reduced-motion safe */}
-        {auction.lifecycle === 'live' ? (
-          <LiveBadge className="absolute left-2 top-2" />
-        ) : null}
+        {live ? <LiveBadge className="absolute left-2 top-2" /> : null}
 
-        {/* Watch — the watchlist's re-entry point, eye glyph on media
-            (mobile runway grammar). Sits above the stretched link. */}
+        {/* Watch — bare glyph over a 44px target, no chrome (the tile
+            rule). Sits above the stretched link. */}
         <AuctionWatchButton
           auctionId={auction.id}
           variant="media"
-          className="absolute right-0.5 top-0.5 z-[2]"
+          className="absolute right-0 top-0 z-[2]"
         />
-
-        {/* Countdown — anchored to the media edge, scrim legible */}
-        <div className="absolute bottom-2 left-2">
-          <AuctionCountdownChip label={label} urgency={urgency} />
-        </div>
-
-        {/* Viewer position — the board's own status, opposite corner */}
-        {viewerStatus ? (
-          <div className="absolute bottom-2 right-2">
-            <ViewerBidChip status={viewerStatus} />
-          </div>
-        ) : null}
       </div>
 
-      <div className="flex flex-col gap-1 px-1 pt-2">
-        <h3 className="clamp-1 text-body-emphasis text-text-primary">{auction.title}</h3>
+      {/* Metadata — one tight stack: status → title → bid line → honesty
+          lines, then the live window hairline. Seller stays on the detail
+          surface (the tile is media + market state). */}
+      <div className="flex flex-col px-0.5 pt-2">
+        <p className={`tnum text-caption font-medium ${auctionStatusTone(auction)}`}>
+          {label}
+        </p>
 
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="tnum text-price-list font-bold text-text-primary">
-            {formatPrice(auction.currentBid)}
+        <h3 className="clamp-1 mt-0.5 text-body font-medium text-text-primary">
+          {auction.title}
+        </h3>
+
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+          {auction.lifecycle === 'upcoming' ? (
+            <span className="text-meta text-text-muted">Opening bid</span>
+          ) : null}
+          <span className="tnum text-body-large font-bold text-text-primary">
+            {formatPrice(
+              auction.lifecycle === 'upcoming' ? auction.startingBid : auction.currentBid,
+            )}
           </span>
-          {/* Bid count — a contested lot (5+ live bids) earns the
-              primary tone + fire glyph; the count itself never hides. */}
-          <span
-            className={`tnum inline-flex items-center gap-1 text-meta ${
-              isBidWar(auction)
-                ? 'font-semibold text-text-primary'
-                : 'text-text-muted'
+          {auction.lifecycle !== 'upcoming' ? (
+            <span className="tnum text-meta text-text-muted">
+              · {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
+            </span>
+          ) : null}
+          {viewerStatus ? (
+            <span className={`tnum text-meta font-semibold ${viewerStatusTone(viewerStatus)}`}>
+              · {viewerStatusLabel(viewerStatus)}
+            </span>
+          ) : null}
+        </p>
+
+        {reserveState ? (
+          <p
+            className={`mt-0.5 text-meta font-medium ${
+              reserveState === 'met' ? 'text-success-text' : 'text-warning-text'
             }`}
           >
-            {isBidWar(auction) ? <Icon name="fire" size={12} /> : null}
-            {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
-          </span>
-        </div>
-
-        {auction.buyNowPrice != null ? (
-          <span className="tnum text-meta text-text-secondary">
-            Buy now {formatPrice(auction.buyNowPrice)}
-          </span>
+            {reserveState === 'met' ? 'Reserve met' : 'Reserve not met'}
+          </p>
         ) : null}
 
-        {/* Window progress — brand while live, hairline once settled */}
-        <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-surface-alt">
-          <div
-            className={`h-full rounded-full ${
-              auction.lifecycle === 'ended' ? 'bg-border' : 'bg-brand'
-            }`}
-            style={{ width: `${Math.round(auction.progress * 100)}%` }}
-          />
-        </div>
+        {auction.buyNowPrice != null && live ? (
+          <p className="tnum mt-0.5 text-meta text-text-muted">
+            Buy now {formatPrice(auction.buyNowPrice)}
+          </p>
+        ) : null}
 
-        {seller ? (
-          <div className="mt-0.5 flex items-center gap-1.5 text-text-secondary">
-            <Avatar src={seller.avatar} name={seller.username ?? null} size={20} />
-            <span className="clamp-1 text-meta font-medium">@{seller.username}</span>
-            {seller.isVerified ? (
-              <Icon name="verified" size={11} className="text-commerce-trust" />
-            ) : null}
+        {/* Window progress — a hairline, live lots only. Upcoming sits at
+            zero and ended is always full, so neither earns the mark. */}
+        {live ? (
+          <div className="mt-1.5 h-px w-full bg-border" aria-hidden="true">
+            <div
+              className="h-full bg-brand"
+              style={{ width: `${Math.round(auction.progress * 100)}%` }}
+            />
           </div>
         ) : null}
       </div>
@@ -228,7 +262,11 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
       <Link
         href={`/auctions/${auction.id}`}
         className="absolute inset-0 z-[1] rounded-lg"
-        aria-label={`${auction.title}, current bid ${formatPrice(auction.currentBid)}, ${label}${
+        aria-label={`${auction.title}, ${
+          auction.lifecycle === 'upcoming'
+            ? `opening bid ${formatPrice(auction.startingBid)}`
+            : `current bid ${formatPrice(auction.currentBid)}`
+        }, ${label}${
           viewerStatus ? `, ${VIEWER_STATUS_LABEL[viewerStatus].toLowerCase()}` : ''
         }`}
       />

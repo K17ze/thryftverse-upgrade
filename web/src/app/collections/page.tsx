@@ -18,6 +18,7 @@ import { UserCollectionCard } from '@/components/collections/UserCollectionCard'
 import { CuratedRail } from '@/components/collections/CuratedRail';
 import { CreateCollectionSheet } from '@/components/collections/CreateCollectionSheet';
 import { CollectionsPageSkeleton } from '@/components/collections/CollectionsSkeleton';
+import { StateGate } from '@/components/flagship/StateGate';
 import { useUserCollections } from '@/lib/hooks/collections-queries';
 import { useMyListings } from '@/lib/hooks/queries';
 import { useSignupWall } from '@/components/auth/SignupWall';
@@ -132,13 +133,18 @@ export default function CollectionsPage() {
   if (isError) {
     return (
       <div className="mx-auto max-w-[1440px]">
-        <EmptyState
-          icon="warning"
-          title="Couldn't load collections"
-          subtitle="Your collections couldn't be synced. Check your connection and try again."
-          actionLabel="Retry"
-          onAction={() => void refetch()}
-        />
+        <StateGate
+          domain="inventory"
+          isLoading={false}
+          isError
+          onRetry={() => void refetch()}
+          copy={{
+            error: "Couldn't load collections",
+            errorRecovery: "Your collections couldn't be synced. Check your connection and try again.",
+          }}
+        >
+          {null}
+        </StateGate>
       </div>
     );
   }

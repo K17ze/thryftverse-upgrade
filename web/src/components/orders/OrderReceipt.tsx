@@ -266,7 +266,14 @@ export function OrderReceipt({
           ) : null}
           <Row
             label={`Postage${
-              carrierName ? ` · ${[carrierName, serviceName].filter(Boolean).join(' ')}` : ''
+              carrierName
+                ? ` · ${
+                    serviceName &&
+                    serviceName.toLowerCase().startsWith(carrierName.toLowerCase())
+                      ? serviceName
+                      : [carrierName, serviceName].filter(Boolean).join(' ')
+                  }`
+                : ''
             }`}
             value={detail.shippingFee > 0 ? formatPrice(detail.shippingFee) : 'Included'}
           />

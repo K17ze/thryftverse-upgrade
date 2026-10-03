@@ -11,14 +11,16 @@ import { Icon } from '@/components/ui/Icon';
 
 interface SellHeaderProps {
   editing: Listing | null;
-  draftSavedVisible: boolean;
+  /** Last autosave write — persisted quietly ("Draft saved · 14:32"), never
+   *  a fake timer: it only exists once a real localStorage write landed. */
+  draftSavedAt: Date | null;
   canSaveDraftToShelf: boolean;
   onSaveAndExit: () => void;
 }
 
 export function SellHeader({
   editing,
-  draftSavedVisible,
+  draftSavedAt,
   canSaveDraftToShelf,
   onSaveAndExit,
 }: SellHeaderProps) {
@@ -37,10 +39,17 @@ export function SellHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-3 pt-1.5">
-        {draftSavedVisible ? (
-          <span className="flex items-center gap-1 text-caption text-text-muted">
+        {draftSavedAt ? (
+          <span
+            className="flex items-center gap-1 text-caption text-text-muted"
+            aria-live="polite"
+          >
             <Icon name="check" size={12} />
-            Draft saved
+            Draft saved ·{' '}
+            {draftSavedAt.toLocaleTimeString('en-GB', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
           </span>
         ) : null}
         {editing ? (

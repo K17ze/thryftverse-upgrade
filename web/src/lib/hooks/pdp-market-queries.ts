@@ -73,6 +73,9 @@ export interface PdpMarketEvidence {
   soldComps: SoldCompsEvidence | null;
   /** Live reads in flight — fixture mode resolves synchronously. */
   isLoading: boolean;
+  priceHistoryStatus: 'pending' | 'error' | 'success';
+  isPriceHistoryFetching: boolean;
+  retryPriceHistory: () => void;
 }
 
 function finitePrice(value: number | string | null | undefined): number | null {
@@ -94,7 +97,10 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
         undefined,
         { signal },
       );
-      return (payload.items ?? [])
+      if (payload.ok === false || !Array.isArray(payload.items)) {
+        throw new Error('Price history is unavailable');
+      }
+      return payload.items
         .map((e): ListingPriceEvent | null => {
           const previousPrice = finitePrice(e.previousPrice);
           const newPrice = finitePrice(e.newPrice);
@@ -127,8 +133,8 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
     },
   });
 
-  const fixture = useMemo<PdpMarketEvidence>(() => {
-    if (!listing || live) return { priceEvents: [], soldComps: null, isLoading: false };
+  const fixture = useMemo(() => {
+    if (!listing || live) return { priceEvents: [], soldComps: null };
     const items = soldComparablesFor(listing);
     const prices = items.map((i) => i.soldPrice);
     return {
@@ -141,15 +147,23 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
             items,
           }
         : null,
-      isLoading: false,
     };
   }, [listing, live]);
 
-  if (!live) return fixture;
+  if (!live) return {
+    ...fixture,
+    isLoading: false,
+    priceHistoryStatus: 'success',
+    isPriceHistoryFetching: false,
+    retryPriceHistory: () => undefined,
+  };
   return {
     priceEvents: historyQuery.data ?? [],
     soldComps: compsQuery.data ?? null,
-    isLoading: !!listingId && (historyQuery.isLoading || compsQuery.isLoading),
+    isLoading: !!listingId && (historyQuery.isPending || compsQuery.isPending),
+    priceHistoryStatus: historyQuery.status,
+    isPriceHistoryFetching: historyQuery.isFetching,
+    retryPriceHistory: () => { void historyQuery.refetch(); },
   };
 }
 

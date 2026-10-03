@@ -70,7 +70,7 @@ export function CollaboratorItem({
             disabled={busy}
             onClick={() => onRemove(m)}
             aria-label={`Remove @${m.name ?? m.userId}`}
-            className="pressable flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:text-danger-text disabled:opacity-50"
+            className="pressable flex h-11 w-11 items-center justify-center rounded-md text-text-muted hover:text-danger-text disabled:opacity-50"
           >
             <Icon name="personRemove" size={17} />
           </button>

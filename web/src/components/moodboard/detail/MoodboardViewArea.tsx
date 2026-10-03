@@ -6,10 +6,9 @@ import { EditableMoodboardGrid } from '@/components/moodboard/EditableMoodboardG
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { DATA_MODE } from '@/lib/api/client';
-import { itemMovedBefore, itemToLayer, movedItem } from '@/lib/store/moodboards';
+import { itemMovedBefore, movedItem } from '@/lib/store/moodboards';
 import type { DiscoveryFeedUnit, DiscoveryListingSummary, Listing } from '@/lib/contracts/domain';
 import type { MoodboardItemPosition } from '@/lib/data/fixtures-content';
-import type { useMoodboardActions } from '@/lib/hooks/moodboard-queries';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -42,10 +41,6 @@ export function MoodboardViewArea({
   units,
   columns,
   setBoardItems,
-  rowIdByListing,
-  boardActions,
-  trackLive,
-  show,
 }: {
   boardId: string;
   items: Listing[];
@@ -75,10 +70,6 @@ export function MoodboardViewArea({
   units: DiscoveryFeedUnit[];
   columns: number;
   setBoardItems: (boardId: string, itemIds: string[]) => void;
-  rowIdByListing: Record<string, string>;
-  boardActions: ReturnType<typeof useMoodboardActions>;
-  trackLive: (promise: Promise<void>) => Promise<void>;
-  show: (message: string, tone?: 'info' | 'success' | 'error') => void;
 }) {
   return (
     <>

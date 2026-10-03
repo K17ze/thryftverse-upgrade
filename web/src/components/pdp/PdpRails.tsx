@@ -21,6 +21,8 @@ import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PdpSectionTitle } from './PdpSectionTitle';
 import { PdpRailScroller } from './PdpRailScroller';
+import { useHydrated } from '@/lib/store/useStore';
+import { useRecentlyViewed } from '@/lib/store/recentlyViewed';
 import { formatCount } from '@/lib/utils/format';
 
 interface PdpRailsProps {
@@ -49,6 +51,19 @@ export function PdpRails({
 }: PdpRailsProps) {
   const seller = listing.seller;
   const sellerUsername = seller?.username ?? null;
+
+  // Visited treatment — the session's own viewed trail (persisted store,
+  // hydration-gated like every persisted read) gives the rails' titles a
+  // real "seen" state, the equivalent of :visited for tile links. The
+  // recently-viewed rail itself stays undimmed — being seen is its
+  // premise, not a signal.
+  const hydrated = useHydrated();
+  const viewedIds = useRecentlyViewed((s) => s.listingIds);
+  const seen = useMemo(() => new Set(viewedIds), [viewedIds]);
+  const tileClass = (id: string) =>
+    `w-[150px] shrink-0 sm:w-[180px]${
+      hydrated && seen.has(id) ? ' [&_h3_span]:text-text-secondary' : ''
+    }`;
 
   /**
    * Match basis for the similar rail — the source (live: the
@@ -153,7 +168,7 @@ export function PdpRails({
           )}
           <PdpRailScroller>
             {sellerItems.map((item) => (
-              <div key={item.id} role="listitem" className="w-[150px] shrink-0 sm:w-[180px]">
+              <div key={item.id} role="listitem" className={tileClass(item.id)}>
                 <ProductTile item={mapListingToDiscoverySummary(item)} />
               </div>
             ))}
@@ -171,7 +186,7 @@ export function PdpRails({
           </div>
           <PdpRailScroller>
             {similarItems.map((item) => (
-              <div key={item.id} role="listitem" className="w-[150px] shrink-0 sm:w-[180px]">
+              <div key={item.id} role="listitem" className={tileClass(item.id)}>
                 <ProductTile item={mapListingToDiscoverySummary(item)} />
               </div>
             ))}

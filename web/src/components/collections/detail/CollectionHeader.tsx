@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 
 interface CollectionHeaderProps {
   showHero: boolean;
@@ -68,15 +69,12 @@ export function CollectionHeader({
               {title}
             </h1>
             {isPrivate ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-                <Icon name="lock" size={11} />
+              <MediaBadge icon="lock" className="shrink-0">
                 Private
-              </span>
+              </MediaBadge>
             ) : null}
             {archived ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-                Archived
-              </span>
+              <MediaBadge className="shrink-0">Archived</MediaBadge>
             ) : null}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-scrim-text-secondary">

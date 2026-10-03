@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Desktop header — flat canvas, hairline base. Logo, primary nav,
- * command search, utility icons, Sell CTA, avatar.
+ * Search owns the desktop masthead. Departments occupy a separate,
+ * scrolling-away row; only the 64px masthead remains sticky.
  * Mobile collapses to logo + search entry; tabs live in MobileTabBar.
  */
 
@@ -46,9 +46,6 @@ export function Header() {
         <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:gap-3 md:h-16 md:gap-4 md:px-6">
           <Logo className="shrink-0" />
 
-          {/* Primary nav — desktop only, department flyouts on hover/focus */}
-          <DepartmentNav />
-
           {/* Search — command-center, grows to fill. Below md it collapses
               to an icon that routes to the dedicated /search surface; the
               mobile tab bar owns primary navigation. */}
@@ -67,10 +64,15 @@ export function Header() {
           />
         </div>
 
-        {/* Department rail — only in the md–lg gap: below md the tab bar
-            owns navigation, at lg the inline DepartmentNav takes over. */}
-        <HeaderDepartmentRail />
       </header>
+      {/* Kept outside the sticky header so filters and buy panels retain
+          their 64px anchor. All seven departments and flyouts remain. */}
+      <div className="relative z-elevated hidden border-b border-border-subtle bg-header md:block">
+        <div className="mx-auto max-w-[1440px] lg:px-6">
+          <DepartmentNav />
+          <HeaderDepartmentRail />
+        </div>
+      </div>
       {wall}
     </>
   );

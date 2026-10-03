@@ -220,7 +220,7 @@ export function DepartmentNav() {
 
   return (
     <nav
-      className="ml-2 hidden h-full items-stretch gap-1 lg:flex"
+      className="-ml-3 hidden h-11 items-stretch gap-3 lg:flex"
       aria-label={t('chrome.aria.primaryNav')}
     >
       {NAV.map((item) => {

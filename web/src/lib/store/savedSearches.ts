@@ -61,6 +61,8 @@ export interface SaveSearchOptions {
   /** Override the alert default — visual saves start off because only
    *  text/facets persist; the image itself is not a durable matcher. */
   alertsOn?: boolean;
+  /** Called after persistence succeeds, with the authoritative alert state. */
+  onSaved?: (search: SavedSearch) => void;
 }
 
 interface SavedSearchesState {
@@ -218,6 +220,10 @@ export const useSavedSearches = create<SavedSearchesState>()(
         };
         set((s) => ({ searches: [search, ...s.searches] }));
         if (LIVE) {
+          const userId = sessionUserId();
+          const epoch = sessionEpoch();
+          const stillCurrent = () =>
+            !!userId && sessionIdentityIsCurrent(userId, epoch);
           void savedService
             .createSavedSearch({
               query,
@@ -225,6 +231,13 @@ export const useSavedSearches = create<SavedSearchesState>()(
               alertsEnabled: search.alertsOn,
             })
             .then((remote) => {
+              if (!stillCurrent()) return;
+              const confirmed = {
+                ...mapRemoteSearch(remote),
+                kind: search.kind,
+                queryId: search.queryId,
+                resultCount: search.resultCount,
+              };
               // Adopt the canonical server row — the backend dedupes on
               // (user, normalized query+filters), so the returned id can
               // differ from the optimistic local one.
@@ -232,18 +245,14 @@ export const useSavedSearches = create<SavedSearchesState>()(
                 syncError: null,
                 searches: s.searches.map((x) =>
                   x.id === search.id
-                    ? {
-                        ...mapRemoteSearch(remote),
-                        // Local-only context the server doesn't store.
-                        kind: search.kind,
-                        queryId: search.queryId,
-                        resultCount: search.resultCount,
-                      }
+                    ? confirmed
                     : x,
                 ),
               }));
+              opts?.onSaved?.(confirmed);
             })
             .catch(() => {
+              if (!stillCurrent()) return;
               // Rollback — a failed save drops the optimistic row and
               // flags the failure instead of pretending it persisted.
               set((s) => ({
@@ -251,6 +260,8 @@ export const useSavedSearches = create<SavedSearchesState>()(
                 syncError: 'save',
               }));
             });
+        } else {
+          opts?.onSaved?.(search);
         }
         return search;
       },

@@ -6,11 +6,13 @@
  */
 
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Listing, ListingCondition, User } from '@/lib/contracts/domain';
 import type { SignupAction } from '@/components/auth/SignupWall';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import * as listingsService from '@/lib/api/services/listings';
+import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { recordListing, updateListing } from '@/lib/data/fixtures-commerce';
 import {
   DESCRIPTION_MIN,
@@ -58,10 +60,21 @@ export function useSellPublish({
   clearPersistedDraft,
   setErrors,
 }: UseSellPublishOptions) {
+  const qc = useQueryClient();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedListing, setPublishedListing] = useState<Listing | null>(null);
+
+  /** A confirmed publish rewrites listing truth on every surface that
+   *  carries it — the browse/search grids, the PDP detail (edits), the
+   *  member's closet, the seller's inventory and the id-resolution
+   *  caches — plus the seller-hub aggregates under 'seller'. Without
+   *  this the success screen linked to stale reads until staleTime. */
+  const invalidatePublishedReads = () => {
+    invalidateListingSurfaces(qc);
+    void qc.invalidateQueries({ queryKey: ['seller'] });
+  };
 
   /** The listing id minted for this publish attempt — stable across
    *  retries so a replayed create is a byte-identical idempotent upsert,
@@ -279,6 +292,7 @@ export function useSellPublish({
           }
 
           publishIdRef.current = null;
+          invalidatePublishedReads();
           setPublishedListing(published);
           setPreviewOpen(false);
           window.scrollTo({ top: 0 });
@@ -327,6 +341,7 @@ export function useSellPublish({
       (listing as Listing & { sustainabilityTags?: string[] }).sustainabilityTags =
         draft.sustainabilityTags.length ? [...draft.sustainabilityTags] : undefined;
       clearPersistedDraft();
+      invalidatePublishedReads();
       setPublishedListing(listing);
       setPreviewOpen(false);
       setPublishing(false);

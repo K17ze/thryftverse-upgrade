@@ -173,9 +173,9 @@ async function ensureGroupConversationAccess(
   return conversation;
 }
 
-type ConversationContextListingStatus = 'active' | 'sold' | 'paused' | 'deleted';
+type ConversationContextListingStatus = 'active' | 'sold' | 'paused' | 'deleted' | 'draft' | 'risk_pending';
 type ConversationContextOfferStatus = 'pending' | 'countered' | 'accepted' | 'rejected' | 'expired' | 'withdrawn';
-type ConversationContextOrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'completed' | 'cancelled' | 'refunded';
+type ConversationContextOrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'completed' | 'cancelled' | 'refunded' | 'delivery_failed' | 'returned' | 'refunding';
 
 interface ConversationContextShape {
   listing?: {
@@ -227,10 +227,15 @@ const ORDER_STATUS_MAP: Record<string, ConversationContextOrderStatus> = {
   completed: 'completed',
   cancelled: 'cancelled',
   refunded: 'refunded',
+  delivery_failed: 'delivery_failed',
+  returned: 'returned',
+  refunding: 'refunding',
 };
 
 function mapListingStatus(raw: string): ConversationContextListingStatus {
-  if (raw === 'sold' || raw === 'paused' || raw === 'deleted') return raw;
+  if (raw === 'sold' || raw === 'paused' || raw === 'deleted' || raw === 'draft' || raw === 'risk_pending') {
+    return raw;
+  }
   return 'active';
 }
 
@@ -332,10 +337,15 @@ async function resolveConversationsContextBatch(
 
   for (const entry of entries) {
     const listingData = entry.itemId ? listingById.get(entry.itemId) : undefined;
-    if (!listingData) continue;
 
-    const context: ConversationContextShape = {
-      listing: {
+    // Offer/order/protection don't depend on the listing row resolving —
+    // an offer negotiated in a generic DM (resolveOfferConversationId can
+    // bind a thread whose item_id is null) or an order on a since-deleted
+    // listing must still reach the client. Emit each piece independently.
+    const context: ConversationContextShape = {};
+
+    if (listingData) {
+      context.listing = {
         id: entry.itemId!,
         title: listingData.title,
         price: listingData.price,
@@ -344,8 +354,8 @@ async function resolveConversationsContextBatch(
         status: mapListingStatus(listingData.status),
         condition: listingData.condition ?? undefined,
         sellerId: listingData.seller_id ?? undefined,
-      },
-    };
+      };
+    }
 
     const offerData = offerByConversationId.get(entry.conversationId);
     if (offerData) {
@@ -363,14 +373,19 @@ async function resolveConversationsContextBatch(
 
     const orderData = entry.itemId ? orderByListingId.get(entry.itemId) : undefined;
     if (orderData) {
-      const mappedOrderStatus = ORDER_STATUS_MAP[orderData.status] ?? 'pending';
-      context.order = {
-        id: orderData.id,
-        status: mappedOrderStatus,
-        totalAmount: orderData.total,
-        currency: 'GBP',
-        createdAt: orderData.created_at,
-      };
+      // An unmapped status is unknowable — omit the order rather than
+      // mislabel it 'pending' (a failed delivery must never read as
+      // "Order placed").
+      const mappedOrderStatus = ORDER_STATUS_MAP[orderData.status];
+      if (mappedOrderStatus) {
+        context.order = {
+          id: orderData.id,
+          status: mappedOrderStatus,
+          totalAmount: orderData.total,
+          currency: 'GBP',
+          createdAt: orderData.created_at,
+        };
+      }
 
       if (orderData.escrow_release_scheduled_at && !orderData.escrow_released_at) {
         const expiresAt = orderData.escrow_release_scheduled_at;
@@ -384,7 +399,9 @@ async function resolveConversationsContextBatch(
       }
     }
 
-    result.set(entry.conversationId, context);
+    if (context.listing || context.offer || context.order || context.protection) {
+      result.set(entry.conversationId, context);
+    }
   }
 
   return result;

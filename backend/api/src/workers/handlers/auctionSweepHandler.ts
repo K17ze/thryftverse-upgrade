@@ -97,12 +97,17 @@ export async function advanceSecondChanceOffer(input: {
     bidder_id: string;
     amount_gbp: string;
   }>(
+    // Winner ordering rule shared with the live bid route and the sweep:
+    // highest amount wins, ties go to the NEWEST row (id DESC) — proxy
+    // defence rows share a created_at with the bid that triggered them,
+    // and the incumbent's defence row must outrank the tied challenger.
     `
       SELECT id, bidder_id, amount_gbp::text
       FROM auction_bids
       WHERE auction_id = $1
+        AND retracted_at IS NULL
         AND NOT (bidder_id = ANY($2::text[]))
-      ORDER BY amount_gbp DESC, created_at ASC, id ASC
+      ORDER BY amount_gbp DESC, id DESC
       LIMIT 1
     `,
     [auction.id, excluded],
@@ -296,7 +301,12 @@ async function sweepEndedAuctions(
         SELECT id, bidder_id, amount_gbp::text, auction_sequence
         FROM auction_bids
         WHERE auction_id = $1
-        ORDER BY amount_gbp DESC, created_at ASC, id ASC
+          -- Retracted rows are dead ledger — a retracted bid can never win.
+          AND retracted_at IS NULL
+        -- Tie rule: equal amounts resolve to the NEWEST row (id DESC),
+        -- matching the live leader read in the bid route so settlement
+        -- crowns the bidder clients actually saw leading.
+        ORDER BY amount_gbp DESC, id DESC
         LIMIT 1
       `,
       [auction.id],
@@ -357,7 +367,7 @@ async function sweepEndedAuctions(
       // Notify all bidders that the auction ended without a sale
       if (top) {
         const allBidders = await client.query<{ bidder_id: string }>(
-          `SELECT DISTINCT bidder_id FROM auction_bids WHERE auction_id = $1`,
+          `SELECT DISTINCT bidder_id FROM auction_bids WHERE auction_id = $1 AND retracted_at IS NULL`,
           [auction.id],
         );
         for (const row of allBidders.rows) {

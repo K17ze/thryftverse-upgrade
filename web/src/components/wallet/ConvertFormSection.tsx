@@ -14,6 +14,7 @@ import {
   formatIze,
   sanitizeAmount,
   type ConvertQuote,
+  type ConvertStep,
 } from './convertViewModel';
 
 interface ConvertFormSectionProps {
@@ -36,8 +37,8 @@ interface ConvertFormSectionProps {
   onRetryQuote: () => void;
   quoteRateLabel: string;
   secondsRemaining: number;
-  step: 'amount' | 'executing' | 'receipt' | 'error';
-  setStep: (step: 'amount' | 'executing' | 'receipt' | 'error') => void;
+  step: ConvertStep;
+  setStep: (step: ConvertStep) => void;
   errorMessage: string;
   onReview: () => void;
   onSetPercentage: (pct: number) => void;

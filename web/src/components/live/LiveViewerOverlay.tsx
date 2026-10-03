@@ -16,6 +16,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useFollows } from '@/lib/store/follows';
@@ -207,19 +208,17 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
             <>
               <LiveBadge />
               {viewers != null ? (
-                <span className="tnum inline-flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-                  <Icon name="eye" size={12} />
+                <MediaBadge icon="eye" className="tnum">
                   {formatCount(viewers)}
-                </span>
+                </MediaBadge>
               ) : null}
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-meta font-semibold uppercase tracking-wide text-scrim-text-primary">
-              <Icon name="play" size={12} filled />
+            <MediaBadge icon="play" className="uppercase tracking-wide">
               {session.durationMinutes != null
                 ? `Replay · ${session.durationMinutes} min`
                 : 'Replay'}
-            </span>
+            </MediaBadge>
           )}
           <IconButton name="share" aria-label="Share show" onMedia onClick={() => void share()} />
           <IconButton name="close" aria-label="Close" onMedia onClick={onClose} />

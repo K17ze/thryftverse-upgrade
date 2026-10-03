@@ -56,7 +56,7 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
   const { show } = useToast();
   const { user } = useSession();
   const queryClient = useQueryClient();
-  const { data: comments, isLoading } = useLookComments(lookId);
+  const { data: comments, isLoading, isError, refetch } = useLookComments(lookId);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   // Session-local like state for fixture comments (no demo write edge).
@@ -130,6 +130,19 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
                   </div>
                 </div>
               ))}
+            </div>
+          ) : isError ? (
+            // Error is not absence — a failed fetch gets a retry, never
+            // reads as an empty thread.
+            <div className="flex flex-col items-center gap-2 py-8">
+              <p className="text-body text-text-muted">Couldn’t load comments.</p>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="pressable text-body font-semibold text-text-primary"
+              >
+                Try again
+              </button>
             </div>
           ) : rows.length === 0 ? (
             <p className="py-8 text-center text-body text-text-muted">

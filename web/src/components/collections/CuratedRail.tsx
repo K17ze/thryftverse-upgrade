@@ -236,7 +236,7 @@ export function CuratedRail() {
         <span className="text-meta text-text-muted">Picked by members</span>
       </div>
 
-      <div className="no-scrollbar mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:px-6">
+      <div className="no-scrollbar mt-5 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:scroll-px-6 sm:px-6">
         {LIVE && liveQuery.isLoading
           ? [0, 1, 2, 3].map((i) => (
               <div

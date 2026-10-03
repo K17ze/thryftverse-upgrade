@@ -20,6 +20,7 @@ import type {
   CoOwnAsset,
   OrderBookLevel,
 } from '@/lib/contracts/coown';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { TradeReceiptView } from './trading/TradeReceiptView';
 import { TradeReviewCard } from './trading/TradeReviewCard';
 import { FirstTradeGate } from './trading/FirstTradeGate';
@@ -70,7 +71,18 @@ export function TradePanel({
         />
       )}
 
-      {workflow.receipt ? (
+      {workflow.orderOutcome === 'unknown' ? (
+        <div className="rounded-lg border border-border-subtle">
+          <UnknownOutcomeState
+            compact
+            body="The confirmation was lost while placing the order — it may have been recorded. Check the order status before placing another; resubmitting replays the same request safely."
+            onCheckStatus={() => void workflow.checkOrderStatus()}
+            checking={workflow.checkingStatus}
+            onDismiss={() => workflow.setOrderOutcome(null)}
+            dismissLabel="Back to order"
+          />
+        </div>
+      ) : workflow.receipt ? (
         <TradeReceiptView
           result={workflow.receipt}
           onDone={() => {

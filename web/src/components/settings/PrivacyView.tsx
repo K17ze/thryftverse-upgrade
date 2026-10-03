@@ -282,7 +282,7 @@ export function PrivacyView() {
             emptyText="Nobody blocked. Blocked members can’t message you, follow you, or see your listings."
           />
         ) : (
-          <Skeleton className="h-[52px] w-full rounded-none" />
+          <Skeleton className="h-13 w-full rounded-none" />
         )}
       </SettingsSection>
 
@@ -296,7 +296,7 @@ export function PrivacyView() {
             emptyText="Nobody restricted. Restricted members can still see your profile, but their messages land in requests."
           />
         ) : (
-          <Skeleton className="h-[52px] w-full rounded-none" />
+          <Skeleton className="h-13 w-full rounded-none" />
         )}
       </SettingsSection>
 
@@ -310,7 +310,7 @@ export function PrivacyView() {
             emptyText="Nobody muted. Muting silences a member’s message notifications — they aren’t told."
           />
         ) : (
-          <Skeleton className="h-[52px] w-full rounded-none" />
+          <Skeleton className="h-13 w-full rounded-none" />
         )}
       </SettingsSection>
 

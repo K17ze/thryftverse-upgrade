@@ -96,7 +96,7 @@ export function AddressesView() {
     return (
       <div aria-busy aria-label="Loading addresses" className="mt-2 space-y-px">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[88px] w-full rounded-none" />
+          <Skeleton key={i} className="h-22 w-full rounded-none" />
         ))}
       </div>
     );

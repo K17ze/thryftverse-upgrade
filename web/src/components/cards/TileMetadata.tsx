@@ -1,8 +1,6 @@
 'use client';
 
-import Link from 'next/link';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
-import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -10,67 +8,77 @@ interface TileMetadataProps {
   item: DiscoveryListingSummary;
 }
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Titles often lead with the brand ("Adidas Samba OG" under brand
+ *  "Adidas") — drop a redundant brand prefix (brand + space, hyphen,
+ *  dash or colon) for display only; empty remainders keep the title. */
+function stripBrandPrefix(title: string, brand: string): string {
+  const stripped = title
+    .replace(new RegExp(`^${escapeRegExp(brand)}[\\s\\-–—:]+`, 'i'), '')
+    .trim();
+  return stripped.length > 0 ? stripped : title;
+}
+
 /**
- * TileMetadata — strict metadata budget:
- * disclosure → brand → title → size · condition → price + shipping → authenticity → seller.
- * Seller avatar link is z-elevated over the card's stretched link.
+ * TileMetadata — Vestiaire structure with eBay's "Was" price:
+ * disclosure → brand → title → (authenticity) size · condition →
+ * price + struck original + free delivery. Seller lives on PDP.
  */
 export function TileMetadata({ item }: TileMetadataProps) {
-  const sellerUsername = item.seller?.username ?? null;
   const isFreePostage =
     item.shippingPayer === 'seller' ||
     (typeof item.shippingPrice === 'number' && item.shippingPrice === 0);
   const isVerifiedAuthentic = item.authenticity?.status === 'verified';
+  const hasPriceDrop =
+    !item.isSold &&
+    item.status !== 'sold' &&
+    typeof item.originalPrice === 'number' &&
+    item.price != null &&
+    item.originalPrice > item.price;
+  const facts = [item.size, item.condition].filter(Boolean).join(' · ');
 
   return (
-    <div className="flex flex-col gap-1 px-1 pt-2">
+    <div className="flex flex-col px-0.5 pt-2">
       {item.disclosure ? (
-        <span className="text-meta font-medium text-text-muted">
-          {item.disclosure}
-        </span>
+        <span className="text-meta font-medium text-text-muted">{item.disclosure}</span>
       ) : null}
-      {item.brand ? (
-        <span className="clamp-1 text-label text-text-secondary">
-          {item.brand}
+      <h3 className="flex flex-col">
+        <span className="clamp-1 text-body font-semibold text-text-primary">
+          {item.brand ?? item.title}
         </span>
-      ) : null}
-      <h3 className="clamp-2 text-body text-text-primary">{item.title}</h3>
-      {item.size || item.condition ? (
-        <span className="clamp-1 text-meta text-text-muted">
-          {[item.size, item.condition].filter(Boolean).join(' · ')}
-        </span>
+        {item.brand ? (
+          <span className="clamp-1 text-body text-text-secondary">
+            {stripBrandPrefix(item.title, item.brand)}
+          </span>
+        ) : null}
+      </h3>
+      {facts || isVerifiedAuthentic ? (
+        <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
+          {isVerifiedAuthentic ? (
+            <>
+              <Icon name="verified" size={12} className="shrink-0 text-commerce-trust" />
+              <span className="sr-only">Authenticity verified</span>
+            </>
+          ) : null}
+          <span className="clamp-1">{facts}</span>
+        </p>
       ) : null}
       {item.price != null ? (
-        <div className="flex flex-wrap items-baseline gap-1.5">
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
           <span className="tnum text-body-large font-bold text-text-primary">
             {formatPrice(item.price)}
           </span>
+          {hasPriceDrop ? (
+            <s className="tnum text-meta text-text-muted">
+              <span className="sr-only">Was </span>
+              {formatPrice(item.originalPrice!)}
+            </s>
+          ) : null}
           {isFreePostage ? (
-            <span className="text-meta font-medium text-commerce-trust">
-              Free delivery
-            </span>
+            <span className="text-meta font-medium text-commerce-trust">Free delivery</span>
           ) : null}
-        </div>
-      ) : null}
-      {isVerifiedAuthentic ? (
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-commerce-trust">
-          <Icon name="verified" size={11} />
-          <span>Authenticity Guaranteed</span>
-        </div>
-      ) : null}
-      {sellerUsername ? (
-        /* Real link — middle-click/context-menu/Enter all work;
-           z-elevated lifts it over the tile's stretched link. */
-        <Link
-          href={`/u/${sellerUsername}`}
-          className="relative z-elevated mt-0.5 flex items-center gap-1.5 self-start rounded-sm text-text-secondary hover:text-text-primary"
-        >
-          <Avatar src={item.seller?.avatar} name={sellerUsername} size={20} />
-          <span className="clamp-1 text-meta font-medium">@{sellerUsername}</span>
-          {item.seller?.verified ? (
-            <Icon name="verified" size={11} className="text-commerce-trust" />
-          ) : null}
-        </Link>
+        </p>
       ) : null}
     </div>
   );

@@ -158,7 +158,7 @@ export function NotificationPrefsView() {
     return (
       <div aria-busy aria-label="Loading preferences" className="mt-2 space-y-px">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <Skeleton key={i} className="h-[52px] w-full rounded-none" />
+          <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}
       </div>
     );

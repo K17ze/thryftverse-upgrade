@@ -16,6 +16,9 @@ export interface MasonryGridProps {
   emptyActionLabel?: string;
   onEmptyAction?: () => void;
   prioritizeFirst?: boolean;
+  /** Commerce results: render a uniform grid at this media aspect ratio
+   *  (browse/search/category) instead of masonry. */
+  uniformRatio?: number;
 }
 
 export function unitRatio(unit: DiscoveryFeedUnit): number {

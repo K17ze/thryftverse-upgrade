@@ -14,8 +14,8 @@
  */
 
 import { SettingsSection } from './SettingsSection';
+import { SettingsRow } from './SettingsRow';
 import { Switch } from './Switch';
-import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useHydrated } from '@/lib/store/useStore';
 import {
@@ -123,7 +123,7 @@ export function AccessibilityView() {
           </div>
         ) : (
           <div aria-busy aria-label="Loading text size">
-            <Skeleton className="m-4 h-[72px] rounded-lg sm:m-5" />
+            <Skeleton className="m-4 h-18 rounded-lg sm:m-5" />
           </div>
         )}
       </SettingsSection>
@@ -132,25 +132,23 @@ export function AccessibilityView() {
         <SettingsSection key={group.section} title={group.section}>
           {hydrated ? (
             group.rows.map((row) => (
-              <div
+              <SettingsRow
                 key={row.key}
-                className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5"
-              >
-                <Icon name={row.icon} size={18} className="shrink-0 text-text-secondary" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-body-emphasis text-text-primary">{row.label}</p>
-                  <p className="clamp-1 text-caption text-text-muted">{row.sub}</p>
-                </div>
-                <Switch
-                  checked={flagValues[row.key]}
-                  onChange={(v) => setAccessibilityFlag(row.key, v)}
-                  aria-label={row.label}
-                />
-              </div>
+                icon={row.icon}
+                label={row.label}
+                subtitle={row.sub}
+                trailing={
+                  <Switch
+                    checked={flagValues[row.key]}
+                    onChange={(v) => setAccessibilityFlag(row.key, v)}
+                    aria-label={row.label}
+                  />
+                }
+              />
             ))
           ) : (
             <div aria-busy aria-label={`Loading ${group.section.toLowerCase()} settings`}>
-              <Skeleton className="h-[52px] w-full rounded-none" />
+              <Skeleton className="h-13 w-full rounded-none" />
             </div>
           )}
         </SettingsSection>
@@ -158,17 +156,11 @@ export function AccessibilityView() {
 
       {/* Device settings — the browser/OS layer keeps its own authority. */}
       <SettingsSection title="Device settings">
-        <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-          <Icon name="info" size={18} className="shrink-0 text-text-secondary" />
-          <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">Works with your device</p>
-            <p className="text-caption text-text-muted">
-              Reduced motion, contrast and zoom set in your browser or operating
-              system are respected automatically — these options add
-              ThryftVerse-level control on top.
-            </p>
-          </div>
-        </div>
+        <SettingsRow
+          icon="info"
+          label="Works with your device"
+          subtitle="Reduced motion, contrast and zoom set in your browser or operating system are respected automatically — these options add ThryftVerse-level control on top."
+        />
       </SettingsSection>
 
       <p className="px-4 pt-5 text-caption text-text-muted sm:px-5">

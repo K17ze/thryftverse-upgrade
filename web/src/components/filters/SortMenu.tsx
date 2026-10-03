@@ -39,14 +39,17 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
         title="Sort by"
         maxWidth={400}
       >
-        <ul className="py-2">
+        {/* Single-select option list — listbox/option semantics (one
+            checked choice), matching SortDropdown's desktop pattern. */}
+        <ul role="listbox" aria-label="Sort results" className="py-2">
           {SORT_OPTIONS.map((o) => {
             const active = o.value === value;
             return (
-              <li key={o.value}>
+              <li key={o.value} role="none">
                 <button
                   type="button"
-                  aria-pressed={active}
+                  role="option"
+                  aria-selected={active}
                   onClick={() => {
                     onChange(o.value);
                     setOpen(false);

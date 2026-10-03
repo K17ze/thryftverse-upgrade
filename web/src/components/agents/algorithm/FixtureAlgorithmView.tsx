@@ -28,7 +28,7 @@ function LocalTopicRow({
   const setTopicWeight = useAlgorithmPrefs((s) => s.setTopicWeight);
   const removeTopic = useAlgorithmPrefs((s) => s.removeTopic);
   return (
-    <li className="flex min-h-[56px] items-center gap-3 px-4 py-2 sm:px-6">
+    <li className="flex min-h-14 items-center gap-3 px-4 py-2 sm:px-6">
       <span className="flex h-8 w-6 shrink-0 items-center text-text-muted">
         <Icon name={kind === 'brands' ? 'pricetag' : 'heart'} size={15} />
       </span>
@@ -104,7 +104,7 @@ function LocalTopicSection({
       {/* Inline add + quick picks — the mobile add-row grammar; desktop
           keeps the input to form width, not full canvas. */}
       <div className="mt-4 px-4 sm:px-6">
-        <div className="flex gap-2 lg:max-w-[440px]">
+        <div className="flex gap-2 lg:max-w-110">
           <input
             type="text"
             value={query}
@@ -214,7 +214,7 @@ export function FixtureAlgorithmView() {
       />
 
       {/* Honesty note — device-local in fixture mode, always shown */}
-      <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-[720px]">
+      <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-180">
         <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
         <p className="text-meta leading-relaxed text-text-secondary">
           Saved on this device. These affect your home feed ranking — they
@@ -225,7 +225,7 @@ export function FixtureAlgorithmView() {
       {!hydrated ? (
         <div aria-busy aria-label="Loading your preferences" className="mt-8 space-y-px">
           {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-[56px] w-full rounded-none" />
+            <Skeleton key={i} className="h-14 w-full rounded-none" />
           ))}
         </div>
       ) : (

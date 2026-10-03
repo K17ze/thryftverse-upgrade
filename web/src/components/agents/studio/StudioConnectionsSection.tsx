@@ -49,7 +49,7 @@ export function StudioConnectionsSection({
         <button
           type="button"
           onClick={workflow.openForm}
-          className="pressable mt-2 flex min-h-[56px] w-full items-center gap-1 px-4 text-left sm:px-5"
+          className="pressable mt-2 flex min-h-14 w-full items-center gap-1 px-4 text-left sm:px-5"
         >
           <span className="flex h-11 w-9 shrink-0 items-center text-brand">
             <Icon name="desktop" size={18} />

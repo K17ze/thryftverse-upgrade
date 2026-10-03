@@ -54,7 +54,7 @@ export function PdpRailScroller({ children, className = '' }: PdpRailScrollerPro
     <div
       ref={ref}
       role="list"
-      className={`no-scrollbar flex gap-2 overflow-x-auto px-4 sm:px-6 ${className}`}
+      className={`no-scrollbar flex gap-2 overflow-x-auto px-4 sm:px-6 [&_.group:hover_h3]:underline [&_.group:hover_h3]:underline-offset-2 ${className}`}
       style={mask ? { WebkitMaskImage: mask, maskImage: mask } : undefined}
     >
       {children}

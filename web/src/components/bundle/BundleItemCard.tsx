@@ -13,6 +13,7 @@ import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { formatPrice } from '@/lib/utils/format';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
@@ -65,9 +66,7 @@ export function BundleItemCard({ listing, selected, inBag, onToggle }: BundleIte
           <Icon name={selected ? 'check' : 'plus'} filled={selected} size={16} />
         </span>
         {inBag ? (
-          <span className="absolute bottom-2 left-2 rounded-full bg-overlay px-2 py-0.5 text-meta font-medium text-scrim-text-primary">
-            In bag
-          </span>
+          <MediaBadge className="absolute bottom-2 left-2">In bag</MediaBadge>
         ) : null}
       </button>
       <div className="mt-2 flex items-baseline justify-between gap-2">

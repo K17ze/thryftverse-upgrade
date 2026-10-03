@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import { DATA_MODE } from '@/lib/api/client';
 import { Icon } from '@/components/ui/Icon';
+import { useReducedMotion } from '@/lib/motion';
 import { seededRandom } from './useLivePresence';
 import { formatCount } from '@/lib/utils/format';
 
@@ -46,6 +47,10 @@ export function LiveReactions({ session }: { session: LiveSession }) {
   const [sent, setSent] = useState(0);
   const seq = useRef(0);
   const rand = useRef(seededRandom(`${session.id}:fx`));
+  // Reduced-motion is a spawn gate, not just a CSS squash — the in-app
+  // `reduce-motion` preference isn't reachable by the stylesheet's media
+  // query, and spawning invisible glyphs is wasted work either way.
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     rand.current = seededRandom(`${session.id}:fx`);
@@ -54,25 +59,31 @@ export function LiveReactions({ session }: { session: LiveSession }) {
     setSent(0);
   }, [session.id]);
 
-  const spawn = useCallback((mine: boolean) => {
-    const r = rand.current;
-    const heart: FloatHeart = {
-      id: ++seq.current,
-      dx: (r() * 2 - 1) * 26,
-      sc: 0.8 + r() * 0.45,
-    };
-    setHearts((hs) => [...hs.slice(-(MAX_GLYPHS - 1)), heart]);
-    if (mine) setSent((c) => c + 1);
-  }, []);
+  const spawn = useCallback(
+    (mine: boolean) => {
+      // The tap still registers (the sent counter is the ack); only the
+      // float animation is withheld under reduced motion.
+      if (mine) setSent((c) => c + 1);
+      if (reducedMotion) return;
+      const r = rand.current;
+      const heart: FloatHeart = {
+        id: ++seq.current,
+        dx: (r() * 2 - 1) * 26,
+        sc: 0.8 + r() * 0.45,
+      };
+      setHearts((hs) => [...hs.slice(-(MAX_GLYPHS - 1)), heart]);
+    },
+    [reducedMotion],
+  );
 
   // Ambient trickle — crowd presence is authored fixture theatre and runs
   // on fixture/demo shows only. A real live session gets no invented
   // reactions: the only glyphs that float there are ones the viewer sent.
   useEffect(() => {
-    if (!live || DATA_MODE === 'live') return;
+    if (!live || DATA_MODE === 'live' || reducedMotion) return;
     const id = window.setInterval(() => spawn(false), AMBIENT_MS);
     return () => window.clearInterval(id);
-  }, [live, spawn]);
+  }, [live, spawn, reducedMotion]);
 
   const remove = useCallback((id: number) => {
     setHearts((hs) => hs.filter((h) => h.id !== id));

@@ -174,9 +174,9 @@ export default function HelpPage() {
         </div>
         <Link
           href="/support"
-          className="pressable inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface-alt px-4 text-body font-semibold text-text-primary hover:bg-surface-raised"
+          className="pressable inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 rounded-md bg-surface-alt px-5 text-body-emphasis font-semibold text-text-primary hover:bg-surface-raised"
         >
-          <Icon name="chat" size={16} />
+          <Icon name="chat" size={18} />
           Contact support
         </Link>
       </div>

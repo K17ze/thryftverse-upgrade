@@ -24,6 +24,15 @@ export type AuctionTerminalReason =
   | 'second_chance'
   | 'seller_accepted_below_reserve';
 
+/** The wire shape `auction.antiSniping` takes on the detail serve —
+ *  seconds-based fields, absent on the board list and fixture rows. */
+export interface AuctionAntiSnipingPolicy {
+  enabled?: boolean;
+  windowSeconds?: number | null;
+  extensionSeconds?: number | null;
+  maxExtensions?: number | null;
+}
+
 export interface AuctionMarketItem {
   id: string;
   /** The listing under the hammer — links the auction to the catalogue. */
@@ -59,6 +68,10 @@ export interface AuctionMarketItem {
   /** Server-computed max the viewer has bid — detail read; supersedes
    *  re-deriving the lead from a bounded bid-history window. */
   viewerHighestBid?: number | null;
+  /** The viewer's armed proxy ceiling (their "Set maximum bid" value) —
+   *  detail read; the server only reports it while they hold the top row
+   *  of a live run, so a dead ceiling reads null. Absent on fixture rows. */
+  viewerMaxBidGbp?: number | null;
   /** Per-viewer watch flag the live board/detail echoes when authed —
    *  seeds the local watchlist; the local store stays the optimistic
    *  write path. Absent on fixture rows. */
@@ -66,6 +79,18 @@ export interface AuctionMarketItem {
   /** Server clock at response time (ISO) — stamped on live detail/board
    *  rows so countdown surfaces can correct device-clock skew. */
   serverNow?: string;
+  /** Per-auction close policy — detail read only; absent rows resolve
+   *  to the platform default via resolveClosePolicy (fixtures honour it:
+   *  the runtime genuinely extends endsAt on a late bid). */
+  antiSniping?: AuctionAntiSnipingPolicy | null;
+  /** Anti-sniping extensions applied so far — detail read. */
+  extensionCount?: number | null;
+  /** Members watching the run — detail read only; absent or 0 renders
+   *  nothing (never a fabricated "0 watching"). */
+  watcherCount?: number;
+  /** The seller's configured bid-step floor — detail read when the serve
+   *  projects it; a relist carries it forward to the next run. */
+  minIncrement?: number;
   /** Seller summary from the market payload — live surfaces (Pulse
    *  creator rows) need it; fixture callers leave it undefined. */
   seller?: {
@@ -92,6 +117,20 @@ export interface AuctionBid {
   bidderAvatar: string | null;
   amount: number;
   createdAt: string;
+  /** Server-flagged proxy row — the second-price resolver's automatic
+   *  defence/advance entries, not a manually placed bid. Ledger surfaces
+   *  tag it quietly; absent on fixture rows. */
+  isAuto?: boolean;
+  /** Server-declared ownership — the bid routes emit it when they can
+   *  prove the row is the caller's; the bidderId comparison stays the
+   *  fallback on surfaces (and fixtures) where it's absent. */
+  isViewer?: boolean;
+  /** Withdrawn instant — set when the bidder retracted. The row stays in
+   *  the ledger marked "Retracted"; its amount no longer sets the price. */
+  retractedAt?: string | null;
+  /** The bidder-declared retraction reason — the serve only projects it
+   *  to the bidder/seller; surfaces never render it to other viewers. */
+  retractedReason?: string | null;
 }
 
 /** Viewer's relationship to an auction — derived, never stored. 'active'

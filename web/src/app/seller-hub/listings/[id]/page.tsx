@@ -11,7 +11,7 @@
 import { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -179,33 +179,34 @@ export default function ManageListingPage({
       </div>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {isLoading ? (
-        <div className="mt-6" aria-busy aria-label="Loading listing">
-          <div className="flex gap-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-40 w-32 shrink-0 rounded-md" />
-            ))}
+      <StateGate
+        domain="inventory"
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={!listing}
+        skeleton={
+          <div className="mt-6" aria-busy aria-label="Loading listing">
+            <div className="flex gap-2">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-40 w-32 shrink-0 rounded-md" />
+              ))}
+            </div>
+            <Skeleton className="mt-4 h-5 w-64" />
+            <Skeleton className="mt-2 h-4 w-40" />
           </div>
-          <Skeleton className="mt-4 h-5 w-64" />
-          <Skeleton className="mt-2 h-4 w-40" />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon="alert"
-          title="Couldn't load this listing"
-          subtitle="Check your connection and try again."
-          actionLabel="Retry"
-          onAction={() => void refetch()}
-        />
-      ) : !listing ? (
-        <EmptyState
-          icon="inventory"
-          title="Listing not found"
-          subtitle="It may have sold, been deleted, or belongs to another account."
-          actionLabel="Back to listings"
-          onAction={() => router.replace('/seller-hub/listings')}
-        />
-      ) : (
+        }
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load this listing",
+          errorRecovery: 'Check your connection and try again.',
+          empty: 'Listing not found — it may have sold, been deleted, or belong to another account.',
+        }}
+        emptyAction={{
+          label: 'Back to listings',
+          onClick: () => router.replace('/seller-hub/listings'),
+        }}
+      >
+        {listing ? (
         <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-12">
           <div>
             <ListingManageMediaRail listing={listing} status={status} />
@@ -239,7 +240,8 @@ export default function ManageListingPage({
             ) : null}
           </div>
         </div>
-      )}
+        ) : null}
+      </StateGate>
 
       <ListingManageSheets
         listing={listing}

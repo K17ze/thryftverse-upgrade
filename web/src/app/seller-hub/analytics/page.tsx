@@ -12,8 +12,8 @@
 
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Chip } from '@/components/ui/Chip';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { StateGate } from '@/components/flagship/StateGate';
 import {
   shortDate,
 } from '@/components/seller/analytics/SellerAnalyticsPrimitives';
@@ -68,21 +68,25 @@ export default function SellerAnalyticsPage() {
         </span>
       </div>
 
-      {analytics.isLoading ? (
-        <div className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
-          <Skeleton className="h-48 w-full rounded-md" />
-          <Skeleton className="h-40 w-full rounded-md" />
-          <Skeleton className="h-32 w-full rounded-md" />
-        </div>
-      ) : analytics.isError ? (
-        <EmptyState
-          icon="alert"
-          title="Couldn't load analytics"
-          subtitle="The aggregates didn't come through — try again."
-          actionLabel="Retry"
-          onAction={() => void analytics.refetch()}
-        />
-      ) : a ? (
+      <StateGate
+        domain="analytics"
+        isLoading={analytics.isLoading}
+        isError={analytics.isError}
+        isEmpty={!a}
+        skeleton={
+          <div className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
+            <Skeleton className="h-48 w-full rounded-md" />
+            <Skeleton className="h-40 w-full rounded-md" />
+            <Skeleton className="h-32 w-full rounded-md" />
+          </div>
+        }
+        onRetry={() => void analytics.refetch()}
+        copy={{
+          error: "Couldn't load analytics",
+          errorRecovery: "The aggregates didn't come through — try again.",
+        }}
+      >
+        {a ? (
         <>
           {/* Revenue + demand funnel — the two demand reads sit
               side-by-side at lg (chart dominant, funnel the ledger). */}
@@ -109,7 +113,8 @@ export default function SellerAnalyticsPage() {
             </p>
           ) : null}
         </>
-      ) : null}
+        ) : null}
+      </StateGate>
 
       {/* Custom range — real ISO dates, validated */}
       <SellerAnalyticsCustomRangeSheet

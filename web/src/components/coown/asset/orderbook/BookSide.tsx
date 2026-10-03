@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
+import { MOTION, useReducedMotion } from '@/lib/motion';
 import type { OrderBookLevel } from '@/lib/contracts/coown';
 import { gbp } from '../../format';
 
@@ -20,6 +22,9 @@ interface LevelRowProps {
   /** Cumulative units at this level — the depth-bar fill. */
   cum: number;
   maxCum: number;
+  /** Reduced-motion flag — hoisted to BookSide so twelve rows share one
+   *  matchMedia subscription instead of carrying their own. */
+  reduced: boolean;
   onSelect: (price: number, side: 'buy' | 'sell') => void;
 }
 
@@ -28,9 +33,24 @@ export function LevelRow({
   side,
   cum,
   maxCum,
+  reduced,
   onSelect,
 }: LevelRowProps) {
   const bid = side === 'bid';
+  // Size-change flash: prevUnits is seeded from the first render, so the
+  // initial snapshot never flashes — only a level whose size actually
+  // moved on a streamed (or polled) update does. Instant on, slow fade.
+  const prevUnits = useRef(level.units);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (prevUnits.current === level.units) return;
+    prevUnits.current = level.units;
+    if (reduced) return;
+    setFlash(true);
+    const hold = window.setTimeout(() => setFlash(false), MOTION.duration.normal);
+    return () => window.clearTimeout(hold);
+  }, [level.units, reduced]);
+
   return (
     <li>
       <button
@@ -45,6 +65,17 @@ export function LevelRow({
             bid ? 'bg-coown-up-subtle' : 'bg-coown-down-subtle'
           }`}
           style={{ width: `${Math.min(100, (cum / maxCum) * 100)}%` }}
+        />
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 ${
+            bid ? 'bg-coown-up/20' : 'bg-coown-down/20'
+          } ${flash ? 'opacity-100' : 'opacity-0 transition-opacity'}`}
+          style={
+            flash
+              ? undefined
+              : { transitionDuration: `${MOTION.duration.slower}ms` }
+          }
         />
         <span
           className={`relative text-body font-medium tnum ${
@@ -82,6 +113,7 @@ export function BookSide({
   onSelect,
 }: BookSideProps) {
   const bid = side === 'bid';
+  const reduced = useReducedMotion();
   return (
     <div>
       <p
@@ -104,6 +136,7 @@ export function BookSide({
               side={side}
               cum={cums[i] ?? level.units}
               maxCum={maxCum}
+              reduced={reduced}
               onSelect={onSelect}
             />
           ))}

@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Sheet } from '@/components/ui/Sheet';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
@@ -37,13 +38,15 @@ export function TopUpSheet({ open, onClose, currency }: TopUpSheetProps) {
   const { user } = useSession();
   const [amount, setAmount] = useState<number>(50);
   const [busy, setBusy] = useState(false);
+  // Handler-created timer — tracked so it can't fire after unmount.
+  const { scheduleTimeout } = useTimeoutRef();
 
   // No top-up endpoint exists — the sheet is a fixture-mode demo surface.
   if (DATA_MODE === 'live') return null;
 
   const confirm = () => {
     setBusy(true);
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const entry: WalletLedgerEntry = {
         id: `tu-${Date.now().toString(36)}`,
         kind: 'topup',

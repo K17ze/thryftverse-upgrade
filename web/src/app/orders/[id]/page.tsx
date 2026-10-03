@@ -27,6 +27,7 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { OrderStatusBadge } from '@/components/orders/OrderRow';
 import { OrderDetailSkeleton } from '@/components/orders/OrderDetailSkeleton';
+import { StateGate } from '@/components/flagship/StateGate';
 import { OrderSupportSection } from '@/components/orders/OrderSupportSection';
 import { isCancelledStatus } from '@/components/orders/orderCapabilities';
 import { DATA_MODE } from '@/lib/api/client';
@@ -121,27 +122,25 @@ export default function OrderDetailPage() {
     );
   }
 
-  if (isError) {
+  // Error is not absence — the gate resolves error vs not-found; children
+  // stay null because the detail surface below dereferences the order.
+  if (isError || !order) {
     return (
-      <EmptyState
-        icon="alert"
-        title="Couldn't load this order"
-        subtitle="Check your connection and try again — the order is safe."
-        actionLabel="Try again"
-        onAction={() => void refetch()}
-      />
-    );
-  }
-
-  if (!order) {
-    return (
-      <EmptyState
-        icon="receipt"
-        title="Order not found"
-        subtitle="This order may have been removed, or the link is incomplete."
-        actionLabel="View all orders"
-        onAction={() => router.push('/orders')}
-      />
+      <StateGate
+        domain="orders"
+        isLoading={false}
+        isError={isError}
+        isEmpty={!order}
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load this order",
+          errorRecovery: 'Check your connection and try again — the order is safe.',
+          empty: 'Order not found — it may have been removed, or the link is incomplete.',
+        }}
+        emptyAction={{ label: 'View all orders', onClick: () => router.push('/orders') }}
+      >
+        {null}
+      </StateGate>
     );
   }
 

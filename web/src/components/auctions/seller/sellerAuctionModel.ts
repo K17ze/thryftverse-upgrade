@@ -169,7 +169,7 @@ export function sellerPrice(auction: AuctionViewModel): { prefix: string; amount
 
 // ── Seller lifecycle actions — the backend's real preconditions ──
 
-export type SellerLifecycleAction = 'cancel' | 'accept_highest_bid';
+export type SellerLifecycleAction = 'cancel' | 'accept_highest_bid' | 'relist';
 
 /** Which seller lifecycle writes this auction currently qualifies for —
  *  mirrors the route's own preconditions so the row never offers a write
@@ -178,7 +178,11 @@ export type SellerLifecycleAction = 'cancel' | 'accept_highest_bid';
  *    bound winner, so only scheduled/live windows with no terminal stamp
  *    and no winner show the verb.
  *  - POST /auctions/:id/accept-highest-bid requires status
- *    'reserve_not_met' and a standing top bid. */
+ *    'reserve_not_met' and a standing top bid.
+ *  - 'relist' isn't a write at all — it navigates to the create flow
+ *    with the prior run prefilled; every unsold close qualifies for it.
+ *    The create POST's own LISTING_NOT_AUCTIONABLE refusal stays the
+ *    guard on whether the underlying listing can actually go again. */
 export function sellerLifecycleActions(auction: AuctionViewModel): SellerLifecycleAction[] {
   const actions: SellerLifecycleAction[] = [];
   const running = auction.lifecycle === 'live' || auction.lifecycle === 'upcoming';
@@ -190,6 +194,9 @@ export function sellerLifecycleActions(auction: AuctionViewModel): SellerLifecyc
     auction.terminalReason === 'reserve_not_met';
   if (reserveNotMet && auction.bidCount > 0) {
     actions.push('accept_highest_bid');
+  }
+  if (sellerAuctionBucket(auction) === 'unsold') {
+    actions.push('relist');
   }
   return actions;
 }

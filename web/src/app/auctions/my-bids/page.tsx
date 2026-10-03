@@ -11,9 +11,11 @@ import { useId, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon } from '@/components/ui/Icon';
+import { StateGate } from '@/components/flagship/StateGate';
+import { Chip } from '@/components/ui/Chip';
+import type { AppIconName } from '@/components/ui/Icon';
 import { MyBidRow, AuctionRowSkeleton, AuctionBoardSkeleton, AuctionCard } from '@/components/auctions';
-import { useMyBids, useWatchedAuctionBoard } from '@/lib/hooks/auction-queries';
+import { useMyBids, useNowTick, useWatchedAuctionBoard } from '@/lib/hooks/auction-queries';
 import { useAuctionWatchlist } from '@/components/auctions/auctionWatchlist';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated } from '@/lib/store/useStore';
@@ -29,22 +31,33 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'watching', label: 'Watching' },
 ];
 
-const EMPTY_COPY: Record<Tab, { title: string; subtitle: string }> = {
+const EMPTY_COPY: Record<
+  Tab,
+  { icon: AppIconName; title: string; subtitle: string; cta: string }
+> = {
   active: {
+    icon: 'auction',
     title: 'No active bids',
     subtitle: 'Auctions where your bid is leading — or has been passed — land here.',
+    cta: 'Browse auctions',
   },
   won: {
+    icon: 'receipt',
     title: 'No wins yet',
-    subtitle: 'Auctions you win settle here with the final price.',
+    subtitle: 'Auctions you win settle here with the final price and the pay step.',
+    cta: 'Discover live',
   },
   lost: {
+    icon: 'auction',
     title: 'Nothing lost',
-    subtitle: "Auctions that closed above your bids appear here.",
+    subtitle: 'Auctions that closed above your bids appear here.',
+    cta: 'Browse auctions',
   },
   watching: {
+    icon: 'eye',
     title: 'Not watching anything',
     subtitle: 'Watch an auction from its page and it stays pinned here.',
+    cta: 'Discover live',
   },
 };
 
@@ -60,6 +73,8 @@ export default function MyBidsPage() {
   const [tab, setTab] = useState<Tab>('active');
   const tabsId = useId();
   const [endingSoonest, setEndingSoonest] = useState(false);
+  // One shared clock for the rows — every countdown ticks in lockstep.
+  const now = useNowTick(1000);
   // Watching is a server-side scope (watchedOnly) in live mode — the old
   // localStorage ∩ board-page-1 intersection silently dropped watched
   // lots beyond the first page. Fixture mode keeps the local set.
@@ -147,19 +162,13 @@ export default function MyBidsPage() {
           parity), honest ordering against the real window. */}
       {tab === 'active' && activeRows.length > 1 ? (
         <div className="mt-4">
-          <button
-            type="button"
-            aria-pressed={endingSoonest}
+          <Chip
+            selected={endingSoonest}
+            icon="clock"
             onClick={() => setEndingSoonest((v) => !v)}
-            className={`pressable inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-caption font-semibold ${
-              endingSoonest
-                ? 'bg-brand-subtle text-text-primary'
-                : 'bg-surface-alt text-text-secondary hover:text-text-primary'
-            }`}
           >
-            <Icon name="clock" size={14} />
             Ending soonest
-          </button>
+          </Chip>
         </div>
       ) : null}
 
@@ -169,32 +178,27 @@ export default function MyBidsPage() {
         id={tabPanelId(tabsId, tab)}
         aria-labelledby={tabId(tabsId, tab)}
       >
-        {isLoading ? (
-          <div className="flex flex-col">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <AuctionRowSkeleton key={index} />
-            ))}
-          </div>
-        ) : tab === 'watching' ? (
-          !hydrated || watchedLoading ? (
-            <AuctionBoardSkeleton count={4} />
-          ) : boardError ? (
-            <EmptyState
-              icon="alert"
-              title="Couldn't load auctions"
-              subtitle="Check your connection and try again."
-              actionLabel="Try again"
-              onAction={() => void refetchBoard()}
-            />
-          ) : watchingRows.length === 0 ? (
-            <EmptyState
-              icon="eye"
-              title={EMPTY_COPY.watching.title}
-              subtitle={EMPTY_COPY.watching.subtitle}
-              actionLabel="Browse auctions"
-              onAction={() => router.push('/auctions')}
-            />
-          ) : (
+        {/* The watching tab reads a second query — each scope gets its
+            own gate; the per-tab empty copy still resolves from
+            EMPTY_COPY via the copy override. */}
+        {tab === 'watching' ? (
+          <StateGate
+            domain="listings"
+            isLoading={!hydrated || watchedLoading}
+            isError={boardError}
+            isEmpty={watchingRows.length === 0}
+            skeleton={<AuctionBoardSkeleton count={4} />}
+            onRetry={() => void refetchBoard()}
+            copy={{
+              error: "Couldn't load auctions",
+              errorRecovery: 'Check your connection and try again.',
+              empty: `${EMPTY_COPY.watching.title} — ${EMPTY_COPY.watching.subtitle}`,
+            }}
+            emptyAction={{
+              label: EMPTY_COPY.watching.cta,
+              onClick: () => router.push('/auctions'),
+            }}
+          >
             <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {watchingRows.map((auction) => (
                 <AuctionCard
@@ -204,25 +208,32 @@ export default function MyBidsPage() {
                 />
               ))}
             </div>
-          )
-        ) : isError ? (
-          <EmptyState
-            icon="alert"
-            title="Couldn't load your bids"
-            subtitle="Check your connection and try again."
-            actionLabel="Try again"
-            onAction={() => void refetch()}
-          />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon="auction"
-            title={EMPTY_COPY[tab].title}
-            subtitle={EMPTY_COPY[tab].subtitle}
-            actionLabel="Browse auctions"
-            onAction={() => router.push('/auctions')}
-          />
+          </StateGate>
         ) : (
-          <>
+          <StateGate
+            domain="orders"
+            isLoading={isLoading}
+            isError={isError}
+            isEmpty={rows.length === 0}
+            skeleton={
+              <div className="flex flex-col">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <AuctionRowSkeleton key={index} />
+                ))}
+              </div>
+            }
+            onRetry={() => void refetch()}
+            copy={{
+              error: "Couldn't load your bids",
+              errorRecovery: 'Check your connection and try again.',
+              empty: `${EMPTY_COPY[tab].title} — ${EMPTY_COPY[tab].subtitle}`,
+            }}
+            emptyAction={{
+              label: EMPTY_COPY[tab].cta,
+              onClick: () => router.push('/auctions'),
+            }}
+          >
+            <>
             {/* Column header at lg — mirrors MyBidRow's cell geometry. */}
             <div
               aria-hidden
@@ -230,7 +241,7 @@ export default function MyBidsPage() {
             >
               <span className="w-16 shrink-0" />
               <span className="min-w-0 flex-1 text-label text-text-muted">
-                Auction
+                Item
               </span>
               <span className="w-32 shrink-0 text-label text-text-muted">
                 Status
@@ -239,15 +250,16 @@ export default function MyBidsPage() {
                 Your bid
               </span>
               <span className="w-44 shrink-0 text-right text-label text-text-muted">
-                Closes
+                Time left
               </span>
             </div>
             <ul className="divide-y divide-border-subtle border-y border-border-subtle lg:border-t-0">
               {rows.map((row) => (
-                <MyBidRow key={row.auction.id} row={row} />
+                <MyBidRow key={row.auction.id} row={row} now={now} />
               ))}
             </ul>
           </>
+          </StateGate>
         )}
       </div>
     </div>

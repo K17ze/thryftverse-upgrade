@@ -11,6 +11,7 @@
 
 import { Fragment } from 'react';
 import { Chip } from '@/components/ui/Chip';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 
 interface TrendingShortcutsProps {
   terms: string[];
@@ -28,7 +29,9 @@ export function TrendingShortcuts({
   if (terms.length === 0 && brands.length === 0) return null;
   return (
     <section className={className}>
-      <h2 className="text-label text-text-muted">Trending</h2>
+      {/* Hosts pad their own gutter (px-4/sm:px-6) — the negative margin
+          lets SectionHeader's built-in padding land the title on it. */}
+      <SectionHeader title="Trending" className="-mx-4 sm:-mx-6" />
       {terms.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {terms.map((term) => (
@@ -44,7 +47,7 @@ export function TrendingShortcuts({
             terms.length > 0 ? 'mt-3.5 pt-2' : 'mt-2'
           }`}
         >
-          <span className="shrink-0 py-1.5 pr-2 text-caption font-medium text-text-muted">
+          <span className="shrink-0 py-1.5 pr-2 text-body font-medium text-text-muted">
             Popular brands
           </span>
           {/* Scrollable single line — every brand stays reachable on

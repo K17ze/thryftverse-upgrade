@@ -14,6 +14,7 @@ import { ShareSheet } from '../ShareSheet';
 import { ConfirmationSheet } from '../ConfirmationSheet';
 import { AuctionOverflowSheet } from '../auction/AuctionOverflowSheet';
 import { AuctionBidHistorySheet } from '../auction/AuctionBidHistorySheet';
+import { AuctionRetractBidSheet } from '../auction/AuctionRetractBidSheet';
 import { AuctionRulesSheet } from '../auction/AuctionRulesSheet';
 import { AuctionSellerActions } from '../auction/AuctionSellerActions';
 import type { AuctionConfirmationRequest } from '../../hooks/useAuctionDetail';
@@ -23,6 +24,7 @@ import type {
   AuctionBidActivity,
   AuctionDetail,
   AuctionDetailResponse,
+  BidRetractionReason,
   BuyNowResult,
 } from '../../services/marketApi';
 import type { AuctionDetailPresentation } from '../../hooks/auctiondetail/useAuctionDetailPresentation';
@@ -71,6 +73,13 @@ interface Props {
   onCloseMediaViewer: () => void;
   cancelAuctionConfirmation: AuctionConfirmationRequest | null;
   onDismissConfirmation: () => void;
+  // Bidder retract — reason-sheet state owned by useAuctionDetail.
+  onRetractBid: (bid: AuctionBidActivity) => void;
+  retractTarget: AuctionBidActivity | null;
+  retractError: string | null;
+  isRetractingBid: boolean;
+  onDismissRetract: () => void;
+  onConfirmRetract: (reason: BidRetractionReason) => void;
 }
 
 /**
@@ -119,6 +128,12 @@ export function AuctionDetailSheets({
   onCloseMediaViewer,
   cancelAuctionConfirmation,
   onDismissConfirmation,
+  onRetractBid,
+  retractTarget,
+  retractError,
+  isRetractingBid,
+  onDismissRetract,
+  onConfirmRetract,
 }: Props) {
   const navigation = useNavigation<NavT>();
   const { formatFromFiat } = useFormattedPrice();
@@ -212,6 +227,19 @@ export function AuctionDetailSheets({
         serverNow={serverNow}
         formatFromFiat={formatFromFiat}
         onRetry={onRetryBidHistory}
+        isLive={isLive}
+        onRetractBid={onRetractBid}
+      />
+
+      {/* ── Retract confirm — rendered after the history sheet so it
+          stacks on top while the ledger stays beneath. ── */}
+      <AuctionRetractBidSheet
+        bid={retractTarget}
+        pending={isRetractingBid}
+        error={retractError}
+        formatFromFiat={formatFromFiat}
+        onDismiss={onDismissRetract}
+        onConfirm={onConfirmRetract}
       />
 
       <AuctionSellerActions

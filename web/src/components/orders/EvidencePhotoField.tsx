@@ -4,13 +4,15 @@
  * EvidencePhotoField — the evidence attach control shared by the order
  * issue and return sheets. Reason-specific guidance owns whether this
  * renders at all; when it does, tiles preview the real picked images
- * (object URLs — blob previews can't flow through next/image, same rule
- * as ReportEvidenceGrid) with a per-tile remove action. Live mode uploads
- * via the uploads service on pick; fixture mode keeps the object URL —
- * the same session-local honesty boundary as the rest of fixture mode.
+ * through AppImage — its blob:/data: branch renders object URLs on a
+ * plain <img> internally, and swaps to next/image once the live upload
+ * returns a remote URL. Live mode uploads via the uploads service on
+ * pick; fixture mode keeps the object URL — the same session-local
+ * honesty boundary as the rest of fixture mode.
  */
 
 import { useRef, useState } from 'react';
+import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { DATA_MODE } from '@/lib/api/client';
@@ -93,11 +95,12 @@ export function EvidencePhotoField({ label, hint, items, onChange }: EvidencePho
         <ul className="mt-2.5 flex flex-wrap gap-2">
           {items.map((item, i) => (
             <li key={item.id} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- object-URL previews cannot go through next/image */}
-              <img
+              <AppImage
                 src={item.uri}
                 alt={`Evidence photo ${i + 1}`}
-                className="h-[72px] w-[72px] rounded-md object-cover"
+                aspectRatio={1}
+                sizes="72px"
+                className="h-[72px] w-[72px] rounded-md"
               />
               {item.state === 'uploading' ? (
                 <span className="absolute inset-0 flex items-center justify-center rounded-md bg-media-overlay-scrim">

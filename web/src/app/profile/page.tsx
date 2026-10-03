@@ -17,55 +17,38 @@ import { useStore } from '@/lib/store/useStore';
 import { LOOKS } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
-import { boardHref } from '@/components/profile/profileViewModel';
-import { useOwnerBoards, type OwnerBoard } from '@/components/profile/useOwnerBoards';
+import { useOwnerBoards } from '@/components/profile/useOwnerBoards';
 import { ShopRail } from '@/components/profile/ShopRail';
-import { HighlightsRail } from '@/components/profile/HighlightsRail';
-import { BoardSortControl } from '@/components/profile/BoardSortControl';
+import { OwnerAwayBanner } from '@/components/profile/OwnerAwayBanner';
+import { ProfileUtilityRail } from '@/components/profile/ProfileUtilityRail';
+import { ProfileCompletionNudge } from '@/components/profile/ProfileCompletionNudge';
 import { sortBoards, useBoardPrefs } from '@/components/profile/boardPrefs';
 import { CreateBoardSheet } from '@/components/profile/CreateBoardSheet';
+import { OwnerBoardsPanel } from '@/components/profile/OwnerBoardsPanel';
 import { ProfileHero, type ProfileStatKey } from '@/components/profile/ProfileHero';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
+import { useHeroScrolledOut } from '@/components/profile/useHeroScrolledOut';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
-import { ProfileSectionHeader } from '@/components/profile/SectionHeader';
 import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
 import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
 import { ClosetListingsSection } from '@/components/closet';
 import { LooksGrid } from '@/components/profile/LooksGrid';
 import { ReviewList, ReviewListSkeleton, ReviewSummary } from '@/components/profile/ReviewList';
 import { ProfileAbout } from '@/components/profile/ProfileAbout';
-import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
+import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon } from '@/components/ui/Icon';
-import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
 import { useListingIds } from '@/lib/hooks/listing-resolution';
 
 type TabKey = 'listings' | 'looks' | 'boards' | 'saved' | 'about' | 'reviews';
-
-/** Board card — the collage resolves through the live-aware hook so a
- *  live board never renders catalogue ghosts (fixture keeps the same
- *  derivation). */
-function ProfileBoardCard({ board }: { board: OwnerBoard }) {
-  const resolved = useBoardCoverThumbs(board.itemIds, 4, board.coverUri, board.coverItemId);
-  // Live moodboards carry wire thumbs + itemCount — membership isn't on
-  // the list wire, so the empty itemIds derivation stays a fallback.
-  const thumbs = board.thumbs && board.thumbs.length > 0 ? board.thumbs : resolved;
-  return (
-    <BoardCard
-      href={boardHref(board)}
-      title={board.title}
-      thumbs={thumbs}
-      count={board.itemCount ?? board.itemIds.length}
-      isPrivate={board.isPrivate}
-    />
-  );
-}
 
 export default function ProfilePage() {
   const router = useRouter();
   const { user, isGuest } = useSession();
   const [tab, setTab] = useState<TabKey>('listings');
   const tabsId = useId();
+  // Collapsed-header signal (mobile parity): once the hero scrolls fully
+  // under the site header, the tab rail re-surfaces identity + Edit.
+  const { heroRef, scrolledOut } = useHeroScrolledOut();
   // File-to-board picker state — the saved tile being offered to a board.
   const [filing, setFiling] = useState<{ id: string; title: string } | null>(null);
   const [createBoardOpen, setCreateBoardOpen] = useState(false);
@@ -139,22 +122,23 @@ export default function ProfilePage() {
       : []),
   ];
 
-  const moodboards = boards.filter((b) => b.kind === 'moodboard');
-  const collections = boards.filter((b) => b.kind === 'collection');
-  // Section headers only earn their place when both kinds are present.
-  const showBoardSections = moodboards.length > 0 && collections.length > 0;
-
   return (
-    <div className="mx-auto max-w-[1200px]">
-      <ProfileHero
-        user={user}
-        listingCount={listingsLoading ? user.listingCount : listings.length}
-        variant="self"
-        onStatPress={onStatPress}
-      />
+    <div className="mx-auto max-w-300">
+      <div ref={heroRef}>
+        <ProfileHero
+          user={user}
+          listingCount={listingsLoading ? user.listingCount : listings.length}
+          variant="self"
+          onStatPress={onStatPress}
+        />
+      </div>
 
-      <HighlightsRail ownerId={user.id} isOwner />
-
+      {/* Mobile MyProfileScreen order: away state → utility rail → the
+          curated shop window, all between the identity hero and tabs
+          (highlights rail removed per product call). Each rail self-hides
+          when its data is absent. */}
+      <OwnerAwayBanner />
+      <ProfileUtilityRail />
       <ShopRail ownerId={user.id} isOwner listings={listings} />
 
       <div className="mt-5">
@@ -163,6 +147,20 @@ export default function ProfilePage() {
           active={tab}
           onChange={setTab}
           idBase={tabsId}
+          identity={{
+            user,
+            action: (
+              <Button
+                variant="outline"
+                size="sm"
+                icon="edit"
+                onClick={() => router.push('/profile/edit')}
+              >
+                Edit
+              </Button>
+            ),
+          }}
+          identityVisible={scrolledOut}
         />
       </div>
 
@@ -198,51 +196,7 @@ export default function ProfilePage() {
         ) : null}
 
         {tab === 'boards' ? (
-          boards.length === 0 ? (
-            <EmptyState
-              icon="layers"
-              title="No boards yet"
-              subtitle="Collect items into boards to plan outfits and capsules."
-              actionLabel="New board"
-              onAction={() => setCreateBoardOpen(true)}
-              compact
-            />
-          ) : showBoardSections ? (
-            <>
-              <div className="mb-3 flex items-center justify-end gap-2 px-4 sm:px-6">
-                <button
-                  type="button"
-                  onClick={() => setCreateBoardOpen(true)}
-                  className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-caption font-semibold text-text-primary hover:bg-surface-alt"
-                >
-                  <Icon name="plus" size={16} />
-                  New board
-                </button>
-                <BoardSortControl />
-              </div>
-              <ProfileSectionHeader title="Moodboards" count={moodboards.length} />
-              <BoardGrid>{moodboards.map((b) => <ProfileBoardCard key={b.id} board={b} />)}</BoardGrid>
-              <div className="mt-6">
-                <ProfileSectionHeader title="Collections" count={collections.length} />
-                <BoardGrid>{collections.map((b) => <ProfileBoardCard key={b.id} board={b} />)}</BoardGrid>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="mb-3 flex items-center justify-end gap-2 px-4 sm:px-6">
-                <button
-                  type="button"
-                  onClick={() => setCreateBoardOpen(true)}
-                  className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-caption font-semibold text-text-primary hover:bg-surface-alt"
-                >
-                  <Icon name="plus" size={16} />
-                  New board
-                </button>
-                <BoardSortControl />
-              </div>
-              <BoardGrid>{boards.map((b) => <ProfileBoardCard key={b.id} board={b} />)}</BoardGrid>
-            </>
-          )
+          <OwnerBoardsPanel boards={boards} onNewBoard={() => setCreateBoardOpen(true)} />
         ) : null}
 
         {tab === 'saved' ? (
@@ -302,6 +256,14 @@ export default function ProfilePage() {
           )
         ) : null}
       </div>
+
+      {/* Completion nudge sits below the tabbed content — the mobile
+          CompletionGrowthPanel's position, flattened to one quiet row. */}
+      <ProfileCompletionNudge
+        user={user}
+        listingCount={listings.length}
+        listingsLoading={listingsLoading}
+      />
 
       <SaveToBoardSheet
         open={filing !== null}

@@ -1,12 +1,13 @@
 'use client';
 
 /**
- * ProductTile — 1:1 port of ProductCard/ProductDiscoveryTile.
- * Media-first tile: reserved aspect ratio, sold scrim, price-drop badge,
- * sustainability chip, media indicators, save+heart glyph-scrim actions,
- * and the metadata budget: disclosure → brand → title → size·condition →
- * price → seller. Media gets a 3% hover zoom (media-zoom) on desktop.
- * Whole tile navigates via a stretched link; action controls sit above it.
+ * ProductTile — media-first tile: reserved aspect ratio, sold scrim,
+ * on-media status via MediaBadge (Paused / video), always-visible heart
+ * top-right, hover crossfade to the second usable image on desktop
+ * (single-image tiles keep the 3% media-zoom). Metadata budget:
+ * disclosure → brand → title → size·condition → price + was/free
+ * delivery. Seller lives on the PDP. Whole tile navigates via a
+ * stretched link; action controls sit above it.
  * Decomposed into modular domain components (< 400 LOC standard):
  *  - TileVideo
  *  - TileQuickActions
@@ -17,10 +18,8 @@ import Link from 'next/link';
 import { memo } from 'react';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
-import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SoldOverlay } from '@/components/ui/SoldOverlay';
-import { SustainabilityChip } from '@/components/ui/Badge';
-import { formatPrice } from '@/lib/utils/format';
 import {
   getListingCoverUri,
   getPrimaryMedia,
@@ -30,6 +29,7 @@ import {
   isUsableUri,
   getCategoryFocalPoint,
 } from '@/lib/utils/media';
+import { listingTileAlt } from '@/lib/utils/listingAlt';
 import { TileVideo } from './TileVideo';
 import { TileQuickActions } from './TileQuickActions';
 import { TileMetadata } from './TileMetadata';
@@ -64,29 +64,21 @@ function ProductTileImpl({
    *  TileVideo; a non-cover video just earns the play badge. */
   const coverIsVideo = isVideoUri(cover);
   const hasVideo = usableImages.some(isVideoUri);
-  const hasMultiple = usableImages.length > 1;
   const ratio =
     aspectRatio ??
     resolveListingMediaAspectRatio(item) ??
     DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
 
   const isPaused = item.status === 'paused';
-  // Same real-drop contract as components/closet/closetFilters
-  // (listingHasPriceDrop): sold items never carry the signal; the badge
-  // only renders when a genuine previous price exists.
-  const hasPriceDrop =
-    !item.isSold &&
-    item.status !== 'sold' &&
-    typeof item.originalPrice === 'number' &&
-    item.price != null &&
-    item.originalPrice > item.price;
-  const priceDropPercent = hasPriceDrop
-    ? Math.round(((item.originalPrice! - item.price!) / item.originalPrice!) * 100)
-    : 0;
-  const showSustainability =
-    !item.isSold &&
-    !isPaused &&
-    (item.sustainabilityGrade === 'A' || item.sustainabilityGrade === 'B');
+  /** Desktop hover crossfade: a second still image swaps in; video
+   *  covers and single-image tiles keep the plain zoom instead. */
+  const altImage = coverIsVideo
+    ? undefined
+    : usableImages.find((u) => u !== cover && !isVideoUri(u));
+
+  /** Row-generated accessible name (Vinted grammar, lib/utils/listingAlt)
+   *  shared by the media alt, the video label, and the stretched link. */
+  const tileLabel = listingTileAlt(item);
 
   return (
     <article
@@ -94,11 +86,11 @@ function ProductTileImpl({
     >
       <div className="relative overflow-hidden rounded-lg bg-surface-alt">
         {coverIsVideo ? (
-          <TileVideo src={cover} label={item.title} aspectRatio={ratio} />
+          <TileVideo src={cover} label={tileLabel} aspectRatio={ratio} />
         ) : (
           <AppImage
             src={cover}
-            alt={item.title}
+            alt={tileLabel}
             aspectRatio={ratio}
             focalPoint={
               primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)
@@ -106,9 +98,20 @@ function ProductTileImpl({
             blurDataURL={primaryMedia?.lqip ?? null}
             priority={priority}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className="media-zoom"
+            className={altImage ? '' : 'media-zoom'}
           />
         )}
+        {altImage ? (
+          <div aria-hidden className="tile-alt pointer-events-none absolute inset-0">
+            <AppImage
+              src={altImage}
+              alt=""
+              fill
+              focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            />
+          </div>
+        ) : null}
 
         {/* Sold — scrim + centered label. Paused — the same status
             grammar at badge weight: a small on-media chip, no scrim, so
@@ -116,52 +119,30 @@ function ProductTileImpl({
         {item.isSold ? (
           <SoldOverlay />
         ) : isPaused ? (
-          <span className="absolute left-2 top-2 rounded-md bg-overlay px-2 py-1 text-meta font-semibold uppercase tracking-wide text-scrim-text-primary">
-            Paused
-          </span>
+          <MediaBadge className="absolute left-2 top-2">Paused</MediaBadge>
         ) : null}
 
-        {/* Badge cascade — price drop wins over sustainability chip; both
-            stay off paused items (a sale badge on an unpurchasable tile
-            would overstate it). */}
-        {!isPaused && hasPriceDrop ? (
-          <span className="absolute left-2 top-2 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-            -{priceDropPercent}%
-          </span>
-        ) : !item.isSold && showSustainability && item.sustainabilityGrade ? (
-          <span className="absolute left-2 top-2">
-            <SustainabilityChip grade={item.sustainabilityGrade} onMedia />
-          </span>
-        ) : null}
-
-        {/* Media indicator — video play or multi-image, one only.
-            Small on-media pill (bg-overlay grammar), not a chrome circle.
-            Video covers own their badge inside TileVideo — it's suppressed
-            while the clip is actually playing. */}
+        {/* Non-cover video badge — top-left so it never collides with
+            the heart. Video covers own their badge inside TileVideo —
+            it's suppressed while the clip is actually playing. */}
         {!coverIsVideo && hasVideo ? (
-          <span className="absolute right-1.5 top-1.5 inline-flex items-center rounded-md bg-overlay px-1.5 py-1 text-scrim-text-primary">
-            <Icon name="play" filled size={11} />
-          </span>
-        ) : !coverIsVideo && hasMultiple ? (
-          <span className="absolute right-1.5 top-1.5 inline-flex items-center rounded-md bg-overlay px-1.5 py-1 text-scrim-text-primary">
-            <Icon name="images" size={12} />
-          </span>
+          <MediaBadge icon="play" className="absolute left-2 top-2" aria-label="Has video" />
         ) : null}
 
         {/* Quick actions — 44px hit areas, glyph scrim, no chrome circles. */}
         <TileQuickActions item={item} />
       </div>
 
-      {/* Info — metadata budget: disclosure → brand → title → size·condition → price → seller */}
+      {/* Info — metadata budget: disclosure → brand → title → size·condition → price + was/free delivery */}
       {!visualOnly ? <TileMetadata item={item} /> : null}
 
-      {/* Stretched link — the whole tile navigates; actions sit above it */}
+      {/* Stretched link — the whole tile navigates; actions sit above it.
+          Same generated name as the media alt so screen readers announce
+          one consistent label for the tile. */}
       <Link
         href={`/item/${item.id}`}
         className="absolute inset-0 z-[1] rounded-lg"
-        aria-label={`${item.brand ? `${item.brand} — ` : ''}${item.title}${
-          item.price != null ? `, ${formatPrice(item.price)}` : ''
-        }${item.condition ? `, ${item.condition}` : ''}${item.isSold ? ', Sold' : ''}`}
+        aria-label={tileLabel}
       />
     </article>
   );

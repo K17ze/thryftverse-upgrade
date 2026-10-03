@@ -38,6 +38,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const chromeless = CHROMELESS_PREFIXES.some((p) => pathname.startsWith(p));
   const immersive = IMMERSIVE_RE.test(pathname);
+  // Enclosed checkout — Baymard pattern: the payment surface drops
+  // global navigation (footer, tab bar) so nothing competes with the
+  // order bar or steals an accidental tap mid-purchase.
+  const enclosed = pathname.startsWith('/checkout');
+  const chromeNav = !immersive && !enclosed;
 
   // First-visit gate — the persisted flag the /onboarding completion CTA
   // writes. Public routes never redirect: a shared /item/x or /u/name
@@ -112,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         className="flex min-h-dvh items-center justify-center"
       >
         <div role="status" className="flex flex-col items-center gap-3">
-          <span className="select-none text-[22px] font-extrabold tracking-[-0.8px] text-text-primary">
+          <span className="select-none text-wordmark text-text-primary">
             ThryftVerse
           </span>
           <span className="flex items-center gap-2 text-meta text-text-muted">
@@ -130,12 +135,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className={`flex-1 ${immersive ? '' : 'pb-[76px] md:pb-0'}`}
+        className={`flex-1 ${chromeNav ? 'pb-[76px] md:pb-0' : ''}`}
       >
         {children}
       </main>
-      <Footer />
-      {!immersive && <MobileTabBar />}
+      {/* Immersive + enclosed routes are app surfaces — the marketing
+          footer belongs to browsable pages, not under a conversation
+          thread or a payment form. */}
+      {chromeNav && <Footer />}
+      {chromeNav && <MobileTabBar />}
       {/* ⌘K / `/` quick navigation — desktop power-user grammar. */}
       <CommandPalette />
     </div>

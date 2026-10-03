@@ -221,6 +221,11 @@ export function usePlaceCoOwnOrder() {
             { code: 'ORDER_STILL_PROCESSING' },
           );
         } else {
+          // safe_to_retry — the lookup proved no record exists, so the
+          // original ambiguous error is NOT an unknown outcome. Tag it
+          // (same convention as PayoutRequestError.safeToRetry) so the
+          // caller renders a refusal, not a check-status surface.
+          (err as ApiRequestError & { safeToRetry?: boolean }).safeToRetry = true;
           throw err;
         }
       }

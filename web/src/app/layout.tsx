@@ -55,7 +55,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0A0A0A',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
+    { media: '(prefers-color-scheme: dark)', color: '#0A0A0A' },
+  ],
   width: 'device-width',
   initialScale: 1,
 };
@@ -66,6 +69,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Resolve the theme before first paint — SSR always emits dark,
             so without this script every light-OS visitor gets a dark flash.
+            A stored 'thryftverse.theme' key wins; when absent the OS
+            preference applies AND stays subscribed — flipping the system
+            scheme re-resolves until an explicit Light/Dark choice lands.
+            Settings re-syncs through the 'thryftverse:theme-mode' window
+            event, so the mode can change without a reload.
             The same pass restores persisted accessibility prefs (text-size
             zoom, reduce-motion/high-contrast classes) plus the platform
             prefs (density/accent data attrs, locale lang/dir) so they
@@ -73,7 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('thryftverse.theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.dataset.theme=t;var p=(JSON.parse(localStorage.getItem('thryftverse.web.settings-prefs')||'{}').state)||{};var z={small:'0.9',large:'1.125',xlarge:'1.25'}[p.textSize];if(z)document.documentElement.style.zoom=z;var d=document.documentElement.classList;if(p.reduceMotion)d.add('reduce-motion');if(p.highContrast)d.add('high-contrast');var dd=(JSON.parse(localStorage.getItem('thryftverse.web.density')||'{}').state||{}).density;if(dd==='compact'||dd==='editorial')document.documentElement.dataset.density=dd;var ac=(JSON.parse(localStorage.getItem('thryftverse.web.accent')||'{}').state||{}).accent;if(ac&&ac!=='default')document.documentElement.dataset.accent=ac;var lc=(JSON.parse(localStorage.getItem('thryftverse.web.locale')||'{}').state||{}).locale;if(lc){document.documentElement.lang=lc;if(lc==='ar')document.documentElement.dir='rtl'}}catch(e){}",
+              "try{var TK='thryftverse.theme';var mq=window.matchMedia('(prefers-color-scheme: light)');var applyTheme=function(){var t=localStorage.getItem(TK);if(t!=='light'&&t!=='dark'){t=mq.matches?'light':'dark'}document.documentElement.dataset.theme=t};applyTheme();var followOs=function(){var t=localStorage.getItem(TK);if(t!=='light'&&t!=='dark'){document.documentElement.dataset.theme=mq.matches?'light':'dark'}};if(mq.addEventListener){mq.addEventListener('change',followOs)}else if(mq.addListener){mq.addListener(followOs)}window.addEventListener('thryftverse:theme-mode',applyTheme);var p=(JSON.parse(localStorage.getItem('thryftverse.web.settings-prefs')||'{}').state)||{};var z={small:'0.9',large:'1.125',xlarge:'1.25'}[p.textSize];if(z)document.documentElement.style.zoom=z;var d=document.documentElement.classList;if(p.reduceMotion)d.add('reduce-motion');if(p.highContrast)d.add('high-contrast');var dd=(JSON.parse(localStorage.getItem('thryftverse.web.density')||'{}').state||{}).density;if(dd==='compact'||dd==='editorial')document.documentElement.dataset.density=dd;var ac=(JSON.parse(localStorage.getItem('thryftverse.web.accent')||'{}').state||{}).accent;if(ac&&ac!=='default')document.documentElement.dataset.accent=ac;var lc=(JSON.parse(localStorage.getItem('thryftverse.web.locale')||'{}').state||{}).locale;if(lc){document.documentElement.lang=lc;if(lc==='ar')document.documentElement.dir='rtl'}}catch(e){}",
           }}
         />
       </head>

@@ -206,15 +206,9 @@ function AssistantTurn({
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="text-meta text-text-muted">Refine:</span>
             {refinements.map((r) => (
-              <button
-                key={r}
-                type="button"
-                disabled={disabled}
-                onClick={() => onRefine(r)}
-                className="pressable inline-flex h-7 items-center rounded-full border border-border-subtle px-3 text-caption font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
-              >
+              <Chip key={r} disabled={disabled} onClick={() => onRefine(r)}>
                 {r}
-              </button>
+              </Chip>
             ))}
           </div>
         ) : null}
@@ -241,7 +235,7 @@ function AssistantTurn({
           {intent ? (
             <Link
               href={searchHref(intent, results, turn.rawQuery ?? '')}
-              className="pressable mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+              className="pressable relative mt-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
             >
               Open these results
               <Icon name="forward" size={15} />

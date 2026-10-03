@@ -120,8 +120,9 @@ export function CheckoutFormRail({
         </p>
       ) : null}
 
-      <div className="border-t border-border-subtle" />
-
+      {/* No hairline before payment — the tender region carries the
+          page's single encapsulated panel (its own border is the
+          separator; see SelectionList's PaymentPicker). */}
       <PaymentPicker
         methods={paymentMethods}
         selectedId={useOneze ? null : paymentId}

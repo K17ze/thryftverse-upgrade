@@ -71,7 +71,7 @@ export function PosterBottomScrim({
             type="submit"
             disabled={!replyDraft.trim() || sendingReply}
             aria-label="Send reply"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity disabled:opacity-50"
+            className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity disabled:opacity-50"
           >
             <Icon name="send" size={17} />
           </button>

@@ -37,7 +37,9 @@ export function AuctionWatchButton({
 
   const onPress = () => {
     if (!requireAuth('save_item')) return;
-    const on = toggle(auctionId);
+    const on = toggle(auctionId, () =>
+      show("Couldn't sync your watchlist — will retry on next visit", 'error'),
+    );
     show(
       on ? 'Watching — you can find it in your watchlist' : 'Removed from watchlist',
       'info',

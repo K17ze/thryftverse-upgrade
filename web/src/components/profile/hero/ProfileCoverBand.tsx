@@ -1,8 +1,10 @@
 'use client';
 
 import { useMemo } from 'react';
+import Link from 'next/link';
 import type { Listing, User } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
+import { Icon } from '@/components/ui/Icon';
 import {
   ClosetMediaMosaic,
   closetMosaicCells,
@@ -13,12 +15,32 @@ interface ProfileCoverBandProps {
   user: User;
   closetMedia?: Listing[];
   listingCount?: number;
+  /** Owner only — the EditProfilePreview camera affordance deep-linking to
+   *  /profile/edit?focus=cover. Rides over whichever band renders. */
+  editable?: boolean;
 }
 
-export function ProfileCoverBand({ user, closetMedia, listingCount }: ProfileCoverBandProps) {
+export function ProfileCoverBand({
+  user,
+  closetMedia,
+  listingCount,
+  editable = false,
+}: ProfileCoverBandProps) {
   const mosaicCells = useMemo(() => closetMosaicCells(closetMedia ?? []), [closetMedia]);
   const hasCoverMedia = Boolean(user.coverPhoto || user.coverVideo);
   const showMosaic = !hasCoverMedia && mosaicCells.length >= CLOSET_MOSAIC_MIN;
+
+  // 44px invisible-chrome target, scrim glyph over media — anchored to the
+  //  content gutter so it tracks the column on wide viewports too.
+  const coverEdit = editable ? (
+    <Link
+      href="/profile/edit?focus=cover"
+      aria-label="Edit cover photo"
+      className="pressable absolute bottom-2 right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full text-scrim-text-primary drop-scrim hover:bg-black/25 sm:right-6"
+    >
+      <Icon name="camera" size={20} />
+    </Link>
+  ) : null;
 
   if (hasCoverMedia) {
     return (
@@ -62,20 +84,39 @@ export function ProfileCoverBand({ user, closetMedia, listingCount }: ProfileCov
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/10 to-transparent"
         />
+        {coverEdit}
       </div>
     );
   }
 
   if (showMosaic) {
     return (
-      <ClosetMediaMosaic
-        cells={mosaicCells}
-        ownerId={user.id}
-        username={user.username}
-        itemCount={listingCount ?? user.listingCount}
-      />
+      <div className="relative">
+        <ClosetMediaMosaic
+          cells={mosaicCells}
+          ownerId={user.id}
+          username={user.username}
+          itemCount={listingCount ?? user.listingCount}
+        />
+        {coverEdit}
+      </div>
     );
   }
 
-  return null;
+  // No band to ride — the owner's cover affordance still needs a target.
+  // A zero-height anchor floats the same quiet camera over the hero's
+  // top-right gutter (flat canvas → muted glyph, no scrim needed), so a
+  // coverless profile still reaches /profile/edit?focus=cover without a
+  // fabricated empty band.
+  return editable ? (
+    <div className="relative">
+      <Link
+        href="/profile/edit?focus=cover"
+        aria-label="Add a cover photo"
+        className="pressable absolute right-4 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full text-text-muted hover:bg-surface-alt sm:right-6"
+      >
+        <Icon name="camera" size={20} />
+      </Link>
+    </div>
+  ) : null;
 }

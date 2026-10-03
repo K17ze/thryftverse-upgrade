@@ -1,11 +1,14 @@
 'use client';
 
+import { useState } from 'react';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { useTaxonomy } from '@/lib/hooks/sell/useTaxonomy';
 import {
   categoryOptions,
   conditionAllowedFor,
   subcategoryOptions,
+  suggestCategoryFromTitle,
 } from '../taxonomy';
 import {
   isSizelessCategory,
@@ -42,6 +45,40 @@ export function CategoryFields({
   const { taxonomy } = useTaxonomy();
   const categories = categoryOptions(taxonomy.categories);
   const subcategories = subcategoryOptions(taxonomy.categories, draft.category);
+  // The suggestion the seller waved off — keyed by category id so a new
+  // guess can still surface after a dismiss.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+
+  /** Shared apply path — the select and the suggestion chip run the same
+   *  reset: leaf/size clear and a disallowed condition retires. */
+  const applyCategory = (category: string) => {
+    const patch: Partial<SellDraft> = {
+      category,
+      subcategory: '',
+      size: '',
+    };
+    // A condition the new category's policy disallows (e.g.
+    // 'New with tags' on electronics) can't ride forward —
+    // the seller re-picks from the allowed set.
+    if (
+      draft.condition &&
+      !conditionAllowedFor(category, undefined, draft.condition)
+    ) {
+      patch.condition = '';
+    }
+    update(patch);
+    clearError('category');
+  };
+
+  // Title-keyword hint — rendered only while no category is picked. It is
+  // a suggestion, never an auto-apply: one tap accepts, one tap dismisses.
+  const suggested =
+    !draft.category && draft.title.trim().length >= 3
+      ? suggestCategoryFromTitle(draft.title)
+      : null;
+  const suggestedOption = suggested
+    ? categories.find((c) => c.value === suggested)
+    : null;
 
   return (
     <div className="grid gap-6 sm:grid-cols-2">
@@ -56,25 +93,7 @@ export function CategoryFields({
           <select
             id="sell-field-category"
             value={draft.category}
-            onChange={(e) => {
-              const category = e.target.value;
-              const patch: Partial<SellDraft> = {
-                category,
-                subcategory: '',
-                size: '',
-              };
-              // A condition the new category's policy disallows (e.g.
-              // 'New with tags' on electronics) can't ride forward —
-              // the seller re-picks from the allowed set.
-              if (
-                draft.condition &&
-                !conditionAllowedFor(category, undefined, draft.condition)
-              ) {
-                patch.condition = '';
-              }
-              update(patch);
-              clearError('category');
-            }}
+            onChange={(e) => applyCategory(e.target.value)}
             aria-invalid={!!errors.category}
             aria-describedby={
               errors.category ? 'sell-field-category-error' : undefined
@@ -138,6 +157,30 @@ export function CategoryFields({
           <Chevron />
         </div>
       </SellField>
+
+      {/* Title-keyword suggestion — one-tap accept, one-tap dismiss.
+          Never applied silently. */}
+      {suggestedOption && dismissed !== suggestedOption.value ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-2">
+          <span className="text-caption text-text-muted">
+            Suggested from your title:
+          </span>
+          <Chip
+            icon="sparkles"
+            onClick={() => applyCategory(suggestedOption.value)}
+          >
+            {suggestedOption.label}
+          </Chip>
+          <button
+            type="button"
+            onClick={() => setDismissed(suggestedOption.value)}
+            aria-label={`Dismiss ${suggestedOption.label} suggestion`}
+            className="pressable rounded-md px-2 py-1.5 text-caption font-medium text-text-muted transition-colors hover:text-text-primary"
+          >
+            Not this
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

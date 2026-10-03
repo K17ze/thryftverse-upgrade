@@ -1,11 +1,13 @@
 'use client';
 
 /**
- * In-show lot queue — live mode only. The web viewer has no realtime
- * channel, so the lot on the table and the run-of-show queue poll on a
- * short interval while a session is open. Fixture/demo sessions have no
- * lot engine behind them; the dock renders nothing there rather than
- * mock a queue (the honest-absence rule).
+ * In-show lot queue — live mode only. The session-topic SSE channel
+ * (useLiveRealtimeChannel → useChatRealtime) invalidates these keys on
+ * live.bid.placed / live.current_lot.update / lot.* frames; the short
+ * polls stay the baseline for guests, a dropped stream and anything the
+ * event merge doesn't cover. Fixture/demo sessions have no lot engine
+ * behind them; the dock renders nothing there rather than mock a queue
+ * (the honest-absence rule).
  */
 
 import { useQuery } from '@tanstack/react-query';

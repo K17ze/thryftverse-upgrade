@@ -14,6 +14,8 @@ import { updateMyProfile } from '@/lib/api/services/users';
 
 export interface ProfileOverlay {
   username?: string;
+  /** Display name — the mobile EditProfileScreen's Name field. */
+  displayName?: string;
   avatar?: string;
   /** Cover image URI — SessionProvider's overlay merge flows it through
    *  to user.coverPhoto on every self-facing surface. */
@@ -22,6 +24,10 @@ export interface ProfileOverlay {
   location?: string;
   website?: string;
   pronouns?: string;
+  /** Preset or custom gender string (mobile Gender picker). */
+  gender?: string;
+  /** AI-generated-content creator disclosure (fixture-mode mirror). */
+  isAiCreator?: boolean;
 }
 
 /**

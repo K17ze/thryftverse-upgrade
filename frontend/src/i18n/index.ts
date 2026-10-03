@@ -383,7 +383,7 @@ export const EN_TRANSLATIONS = {
   'auction.create.done': 'Done',
   'auction.create.back': 'Back',
   'auction.create.continue': 'Continue',
-  'auction.bidSheet.riskDisclosure': 'Bids are binding. If you win, you must complete payment within 48 hours. No retraction after confirmation.',
+  'auction.bidSheet.riskDisclosure': 'Bids are binding. If you win, you must complete payment within 48 hours. Retraction is only allowed for a genuine reason.',
   'auction.bidSheet.paymentDeadline': 'Payment due within 48 hours of auction close.',
   'coOwn.tradeComposer.riskDisclosure': 'Fractional ownership is irrevocable. Shares are subject to corporate actions and market volatility. Past performance does not guarantee future returns. You may lose some or all of your investment.',
   'coOwn.tradeComposer.noGuarantee': 'No guaranteed returns',

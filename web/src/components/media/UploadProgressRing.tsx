@@ -67,7 +67,7 @@ export function UploadProgressRing({
           width={RING}
           height={RING}
           viewBox={`0 0 ${RING} ${RING}`}
-          className={determinate ? undefined : 'animate-spin'}
+          className={`text-scrim-text-primary${determinate ? '' : ' animate-spin'}`}
           aria-hidden
         >
           <circle
@@ -75,7 +75,8 @@ export function UploadProgressRing({
             cy={RING / 2}
             r={RADIUS}
             fill="none"
-            stroke="rgba(255,255,255,0.45)"
+            stroke="currentColor"
+            strokeOpacity={0.45}
             strokeWidth={STROKE}
           />
           <circle
@@ -83,7 +84,7 @@ export function UploadProgressRing({
             cy={RING / 2}
             r={RADIUS}
             fill="none"
-            stroke="#ffffff"
+            stroke="currentColor"
             strokeWidth={STROKE}
             strokeLinecap="round"
             strokeDasharray={`${arc} ${CIRCUMFERENCE - arc}`}

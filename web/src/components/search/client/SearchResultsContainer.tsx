@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { RefinedResults } from '@/components/search/RefinedResults';
 import { MemberResults } from '../MemberResults';
+import { SearchAuctionRail } from '../SearchAuctionRail';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { savedSearchKey, useSavedSearches } from '@/lib/store/savedSearches';
@@ -63,6 +64,14 @@ export function SearchResultsContainer({
   const toast = useToast();
   const { requireAuth } = useSignupWall();
   const saveSearch = useSavedSearches((s) => s.saveSearch);
+  const searches = useSavedSearches((s) => s.searches);
+  // Reflects the persisted list against the live URL criteria — the
+  // same normalized key the save path dedupes on, so the toolbar chip
+  // and the "Already saved" guard can never disagree.
+  const isCurrentSaved = searches.some(
+    (s) =>
+      savedSearchKey(s.query, s.filters) === savedSearchKey(q, filters),
+  );
 
   return (
     <div className="pt-4">
@@ -81,7 +90,17 @@ export function SearchResultsContainer({
         query={q}
         sort={sort}
         onSortChange={onSortChange}
-        preamble={q ? <MemberResults query={q} /> : undefined}
+        // Auctions rail + member matches sit above the listing grid —
+        // the rail runs on its own non-blocking query, so a slow or
+        // failed auctions read never holds results (and renders nothing).
+        preamble={
+          q ? (
+            <>
+              <SearchAuctionRail query={q} />
+              <MemberResults query={q} />
+            </>
+          ) : undefined
+        }
         notice={
           isRelaxed && suggestion ? (
             <p className="text-caption text-text-muted">
@@ -107,22 +126,15 @@ export function SearchResultsContainer({
           ) : undefined
         }
         heading={(n) => (
-          <h1 className="break-words text-item-title font-semibold text-text-primary">
-            {n === null ? (
-              q ? (
-                <>Results for “{q}”</>
-              ) : (
-                <>Results</>
-              )
-            ) : (
-              <>
-                <span className="tnum">{n.toLocaleString('en-GB')}</span>{' '}
-                result{n === 1 ? '' : 's'}
-                {q ? (
-                  <> for “{isRelaxed && suggestion ? suggestion : q}”</>
-                ) : null}
-              </>
-            )}
+          <h1 className="flex flex-wrap items-baseline gap-x-2">
+            <span className="break-words text-screen-title font-semibold text-text-primary">
+              {q ? `“${isRelaxed && suggestion ? suggestion : q}”` : 'Results'}
+            </span>
+            {n != null ? (
+              <span className="tnum text-body text-text-muted">
+                ({n} {n === 1 ? 'result' : 'results'})
+              </span>
+            ) : null}
           </h1>
         )}
         onSaveSearch={
@@ -140,14 +152,21 @@ export function SearchResultsContainer({
                   toast.show('Already saved — find it under Saved', 'info');
                   return;
                 }
-                saveSearch(q, f);
-                toast.show(
-                  'Search saved — alerts on, find it under Saved',
-                  'success',
-                );
+                if (DATA_MODE === 'live') toast.show('Saving search…', 'info');
+                saveSearch(q, f, {
+                  onSaved: (saved) => toast.show(
+                    DATA_MODE !== 'live'
+                      ? 'Search saved on this device'
+                      : saved.alertsOn
+                        ? 'Search saved — alerts on, find it under Saved'
+                        : 'Search saved — find it under Saved',
+                    'success',
+                  ),
+                });
               }
             : undefined
         }
+        saveSearchSaved={isCurrentSaved}
         emptyContent={recovery}
         emptyTitle={q ? `No results for “${q}”` : 'No matches with these filters'}
         emptySubtitle={
@@ -159,7 +178,7 @@ export function SearchResultsContainer({
         onEmptyAction={() => router.push('/search')}
       />
       {/* Tail sentinel — fetches next page while server has nextCursor */}
-      {hasNextPage && !isRelaxed ? (
+      {hasNextPage ? (
         <>
           <div ref={sentinelRef} className="h-px" aria-hidden />
           <div className="flex flex-col items-center gap-2 px-4 py-8">

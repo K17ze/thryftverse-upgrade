@@ -43,7 +43,7 @@ export function SettingsIdentityRow({
     <div className="mb-8">
       <Link
         href="/profile"
-        className="pressable flex min-h-[64px] w-full items-center gap-3 border-y border-border-subtle px-4 py-3 sm:px-5"
+        className="pressable flex min-h-16 w-full items-center gap-3 border-y border-border-subtle px-4 py-3 sm:px-5"
       >
         <Avatar src={user.avatar} name={user.username} size={44} />
         <span className="min-w-0 flex-1">

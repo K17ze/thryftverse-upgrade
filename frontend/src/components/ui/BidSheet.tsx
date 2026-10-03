@@ -711,10 +711,10 @@ export function BidSheet({
               </View>
             </View>
 
-            {/* P0: Risk disclosure — binding bid, payment deadline, no
-                retraction. Presented above the confirm button, not buried
-                in fine print. The user must acknowledge these terms before
-                committing to an irreversible action. */}
+            {/* P0: Risk disclosure — binding bid, payment deadline,
+                limited retraction. Presented above the confirm button,
+                not buried in fine print. The user must acknowledge these
+                terms before committing to a near-irreversible action. */}
             <View style={styles.commitmentBlock}>
               <View style={styles.commitmentRow}>
                 <AppIcon name="information-circle-outline" size={IconSize.xs} color={themed.textSecondary} />
@@ -731,7 +731,7 @@ export function BidSheet({
               <View style={styles.commitmentRow}>
                 <AppIcon name="lock-closed-outline" size={IconSize.xs} color={themed.textSecondary} />
                 <Text style={styles.commitmentText}>
-                  You cannot cancel a bid after it is submitted.
+                  A bid can only be retracted for a genuine reason.
                 </Text>
               </View>
             </View>

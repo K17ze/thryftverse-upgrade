@@ -2,8 +2,9 @@
 
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
-import { Switch } from './Switch';
 import { settingsSectionId } from './settingsDestinations';
+import type { ThemeMode } from './SettingsView';
+import { Chip } from '@/components/ui/Chip';
 import { getAccentPreset, type AccentPreset } from '@/lib/accent';
 import type { Density } from '@/lib/density';
 
@@ -13,9 +14,15 @@ const DENSITY_LABELS: Record<Density, string> = {
   editorial: 'Editorial',
 };
 
+const THEME_MODES: { value: ThemeMode; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
 interface SettingsExperienceSectionProps {
-  theme: 'dark' | 'light';
-  setThemeMode: (dark: boolean) => void;
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
   hydrated: boolean;
   accent: AccentPreset;
   density: Density;
@@ -25,10 +32,11 @@ interface SettingsExperienceSectionProps {
 
 /**
  * Visual & interaction experience preferences:
- * Theme mode switch, accent palette, layout density, i18n language, and algorithm curation.
+ * Appearance (System/Light/Dark), accent palette, layout density, i18n
+ * language, and algorithm curation.
  */
 export function SettingsExperienceSection({
-  theme,
+  themeMode,
   setThemeMode,
   hydrated,
   accent,
@@ -43,13 +51,23 @@ export function SettingsExperienceSection({
     >
       <SettingsRow
         icon="moon"
-        label="Dark theme"
+        label="Appearance"
         trailing={
-          <Switch
-            checked={theme === 'dark'}
-            onChange={setThemeMode}
-            aria-label="Dark theme"
-          />
+          <div
+            role="group"
+            aria-label="Appearance"
+            className="flex flex-wrap items-center justify-end gap-1.5"
+          >
+            {THEME_MODES.map((m) => (
+              <Chip
+                key={m.value}
+                selected={themeMode === m.value}
+                onClick={() => setThemeMode(m.value)}
+              >
+                {m.label}
+              </Chip>
+            ))}
+          </div>
         }
       />
       <SettingsRow

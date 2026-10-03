@@ -570,6 +570,7 @@ async function readMarketExposure(
         FROM auction_bids ab
         INNER JOIN auctions a ON a.id = ab.auction_id
         WHERE ab.bidder_id = $1
+          AND ab.retracted_at IS NULL
           AND a.ends_at > NOW()
           AND a.status IN ('upcoming', 'live')
       `,

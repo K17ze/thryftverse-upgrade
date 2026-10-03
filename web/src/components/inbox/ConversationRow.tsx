@@ -13,6 +13,7 @@
 
 import Link from 'next/link';
 import type { Conversation } from '@/lib/contracts/domain';
+import { formatPrice } from '@/lib/utils/format';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useReadReceiptsEnabled } from '@/lib/store/chatPrefs';
 import { Avatar } from '@/components/ui/Avatar';
@@ -23,11 +24,13 @@ import { useConversationPrefs } from './useConversationPrefs';
 import {
   conversationTitle,
   deriveDeliveryStatus,
+  deriveInboxCommerceBadge,
   formatInboxTimestamp,
   isGroupConversation,
   lastMessagePreview,
   memberCount,
   mosaicMembers,
+  type CommerceBadgeTone,
   type InboxDeliveryStatus,
 } from './inboxModel';
 
@@ -88,6 +91,16 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
   // reads from the raw record since the shared query suppresses it.
   const unread = rawUnread ? rawUnread.unread : c.unread || (c.unreadCount ?? 0) > 0;
   const unreadCount = rawUnread ? rawUnread.count : c.unread ? (c.unreadCount ?? 0) : 0;
+  // Mobile parity (InboxRow → deriveInboxCommerceBadge): money in flight
+  // surfaces beside the listing title — order > offer > listing terminal.
+  const commerceBadge = deriveInboxCommerceBadge(c);
+  const commerceToneClass: Record<CommerceBadgeTone, string> = {
+    brand: 'text-brand',
+    success: 'text-success-text',
+    warning: 'text-warning-text',
+    danger: 'text-danger-text',
+    neutral: 'text-text-muted',
+  };
 
   return (
     <Link
@@ -99,6 +112,8 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
         group && count ? `group, ${count} members` : null,
         draft ? `Draft: ${draft}` : preview || null,
         formatInboxTimestamp(c.lastMessageTime),
+        c.listing ? `about ${c.listing.title}` : null,
+        commerceBadge ? commerceBadge.label : null,
         unread ? 'unread' : null,
         muted ? 'muted' : null,
       ]
@@ -186,18 +201,51 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
           >
             {preview}
           </span>
-          {unread && !draft ? (
-            <span
-              className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-micro font-semibold ${
-                // Muted keeps the unread marker at a subdued weight —
-                // "unread" is still true, just quiet (mobile parity).
-                muted ? 'bg-surface-alt text-text-muted' : 'bg-brand text-text-inverse'
-              }`}
-              role="img"
-              aria-label={unreadCount > 1 ? `${unreadCount} unread` : 'Unread'}
-            >
-              {unreadCount > 1 ? (unreadCount > 99 ? '99+' : unreadCount) : null}
+          {/* Deal context — the commerce badge slot (mobile parity):
+              a quiet title · state chip so a marketplace thread reads as
+              a deal-in-progress, not chatter. A commerce badge can exist
+              without a listing (an offer negotiated in a generic DM), so
+              the chip renders on either signal; a sold listing's price is
+              stale, so the state replaces it. */}
+          {c.listing || commerceBadge ? (
+            <span className="flex h-[18px] max-w-[8rem] shrink-0 items-center gap-1 rounded-md bg-surface-alt px-1.5 text-meta font-semibold text-text-secondary">
+              {c.listing ? <span className="clamp-1">{c.listing.title}</span> : null}
+              <span
+                className={`tnum shrink-0 ${
+                  commerceBadge ? commerceToneClass[commerceBadge.tone] : 'text-text-muted'
+                }`}
+              >
+                {c.listing ? '· ' : ''}
+                {commerceBadge?.label ??
+                  (c.listing?.isSold ? 'Sold' : formatPrice(c.listing?.price ?? 0))}
+              </span>
             </span>
+          ) : null}
+          {/* Unread marker (charter §35.6): a single unread is a bare dot
+              — the semibold name/preview already carries the weight; two
+              or more earn the 18px full-radius count pill, capped "99+".
+              Muted keeps the marker visible but at a subdued weight —
+              "unread" is still true, just quiet (mobile parity). */}
+          {unread && !draft ? (
+            unreadCount > 1 ? (
+              <span
+                className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-micro font-semibold ${
+                  muted ? 'bg-surface-alt text-text-muted' : 'bg-brand text-text-inverse'
+                }`}
+                role="img"
+                aria-label={`${unreadCount > 99 ? '99+' : unreadCount} unread`}
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            ) : (
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  muted ? 'bg-text-muted' : 'bg-brand'
+                }`}
+                role="img"
+                aria-label="Unread"
+              />
+            )
           ) : null}
         </div>
       </div>

@@ -16,6 +16,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import * as checkoutService from '@/lib/api/services/checkout';
 import { parseApiError } from '@/lib/api/http';
+import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import { intentSettlement, waitForPaymentSettlement } from '@/lib/commerce/payments';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
 
@@ -61,6 +62,10 @@ export function useCheckoutPaymentExecution({
   const [payStage, setPayStage] = useState<CheckoutPayStage | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
+  /** 'unknown' = the request was sent but its response was lost — one or
+   *  more orders may exist server-side. Not a failure; check orders
+   *  before retrying (the idem key replays, never double-charges). */
+  const [payOutcome, setPayOutcome] = useState<'unknown' | null>(null);
   const idemRef = useRef<string | null>(null);
 
   const deliveryChoices = () => {
@@ -81,6 +86,7 @@ export function useCheckoutPaymentExecution({
   const handlePay = async () => {
     if (!canPay) return;
     setPayError(null);
+    setPayOutcome(null);
 
     if (DATA_MODE === 'live') {
       try {
@@ -189,6 +195,9 @@ export function useCheckoutPaymentExecution({
         const settled: string[] = [];
         const pendingOrders: string[] = [];
         const failed: string[] = [];
+        // Order-create responses lost mid-flight — the order may exist
+        // server-side even though the client never saw the ack.
+        const unknownItems: string[] = [];
 
         for (const item of items) {
           try {
@@ -220,17 +229,28 @@ export function useCheckoutPaymentExecution({
                   : null;
             }
             if (!bound) throw new Error('no shipping quote');
-            const { orderId: id } = await checkoutService.createCheckoutOrder({
-              listingId: item.id,
-              buyerId,
-              idempotencyKey: `web-${item.id}-${idemRef.current}`,
-              addressId: orderAddressId,
-              paymentMethodId: numericPaymentId,
-              shippingQuoteId: bound.quoteId,
-              shippingCarrierId: bound.carrierId,
-              paymentGatewayId: useOneze ? 'oneze_internal' : undefined,
-              verificationRequested: verification || undefined,
-            });
+            let id: string;
+            try {
+              ({ orderId: id } = await checkoutService.createCheckoutOrder({
+                listingId: item.id,
+                buyerId,
+                idempotencyKey: `web-${item.id}-${idemRef.current}`,
+                addressId: orderAddressId,
+                paymentMethodId: numericPaymentId,
+                shippingQuoteId: bound.quoteId,
+                shippingCarrierId: bound.carrierId,
+                paymentGatewayId: useOneze ? 'oneze_internal' : undefined,
+                verificationRequested: verification || undefined,
+              }));
+            } catch (orderErr) {
+              // The money write's response may have been lost after the
+              // server committed — ambiguous, never a clean failure.
+              if (isOutcomeAmbiguous(orderErr)) {
+                unknownItems.push(item.title);
+                continue;
+              }
+              throw orderErr;
+            }
             created.push(id);
             if (!itemId) removeFromBag(item.id);
 
@@ -262,6 +282,18 @@ export function useCheckoutPaymentExecution({
           void qc.invalidateQueries({ queryKey: ['listing'] });
           void qc.invalidateQueries({ queryKey: ['listings'] });
         }
+        // Unknown outranks every summary — orders may exist that the
+        // client never confirmed; check them before any retry.
+        if (unknownItems.length > 0) {
+          setPayOutcome('unknown');
+          setPayError(
+            unknownItems.length === 1
+              ? `“${unknownItems[0]}” may have been ordered — the confirmation was lost. Check your orders before trying again; a retry replays safely.`
+              : `${unknownItems.length} items may have been ordered — the confirmations were lost. Check your orders before trying again; a retry replays safely.`,
+          );
+          setPayStage(null);
+          return;
+        }
         if (failed.length === 0 && pendingOrders.length === 0 && settled.length > 0) {
           setOrderId(settled[0]!);
           return;
@@ -288,12 +320,21 @@ export function useCheckoutPaymentExecution({
         setPayStage(null);
         return;
       } catch (error) {
-        setPayError(
-          parseApiError(
-            error,
-            'Payment could not be completed — check your payment method and try again.',
-          ).message,
-        );
+        // A dropped POST or a 5xx leaves the order/payment commit
+        // indistinguishable — the honest state is unknown, not failure.
+        if (isOutcomeAmbiguous(error)) {
+          setPayOutcome('unknown');
+          setPayError(
+            'The payment confirmation was lost — an order may have been placed. Check your orders before trying again; a retry replays safely.',
+          );
+        } else {
+          setPayError(
+            parseApiError(
+              error,
+              'Payment could not be completed — check your payment method and try again.',
+            ).message,
+          );
+        }
         setPayStage(null);
         return;
       }
@@ -320,10 +361,27 @@ export function useCheckoutPaymentExecution({
     setOrderId(orders[0]?.id ?? null);
   };
 
+  /** 'Check status' recovery — re-reads the orders entity the write
+   *  touched (never a blind retry: the idem key makes a replayed
+   *  create a no-op server-side) and lands on the record itself. */
+  const checkOrderStatus = () => {
+    void qc.invalidateQueries({ queryKey: ['orders'] });
+    void qc.invalidateQueries({ queryKey: ['order'] });
+    router.push(boundOrder ? `/orders/${boundOrder.id}` : '/orders');
+  };
+
+  const dismissPayOutcome = () => {
+    setPayOutcome(null);
+    setPayError(null);
+  };
+
   return {
     payStage,
     orderId,
     payError,
+    payOutcome,
+    checkOrderStatus,
+    dismissPayOutcome,
     handlePay,
   };
 }

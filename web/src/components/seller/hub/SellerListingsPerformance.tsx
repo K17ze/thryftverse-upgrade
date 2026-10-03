@@ -45,7 +45,7 @@ export function SellerListingsPerformance({ performance, currency }: SellerListi
               key={k}
               onClick={() => toggleSort(k)}
               aria-pressed={sort.key === k}
-              className={`pressable rounded px-2 py-1 text-meta font-semibold capitalize ${
+              className={`pressable rounded-sm px-2 py-1 text-meta font-semibold capitalize ${
                 sort.key === k ? 'bg-surface-alt text-text-primary' : 'text-text-muted hover:text-text-primary'
               }`}
             >

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { formatDate } from '@/lib/utils/format';
@@ -26,11 +27,12 @@ export function DemandResponseReceipt({ demand }: { demand: SellerVerificationDe
 
         {demand.evidenceUrl ? (
           <div className="mt-6 flex w-full max-w-sm items-center gap-3 rounded-lg border border-border-subtle bg-surface p-3 text-left">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <AppImage
               src={demand.evidenceUrl}
               alt="Submitted evidence"
-              className="h-14 w-14 rounded-md object-cover"
+              aspectRatio={1}
+              sizes="56px"
+              className="h-14 w-14 shrink-0 rounded-md"
             />
             <div className="min-w-0">
               <p className="text-label text-text-muted">Evidence submitted</p>

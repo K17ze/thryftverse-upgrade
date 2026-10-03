@@ -159,6 +159,10 @@ export const Type = {
   meta: { size: 11, lineHeight: 14, weight: 500, letterSpacing: 0.15 },
   label: { size: 11, lineHeight: 14, weight: 600, letterSpacing: 0.5 },
   numericMeta: { size: 13, lineHeight: 18, weight: 600, letterSpacing: 0 },
+  /** Brand wordmark — chrome size (header Logo, gate fallback). */
+  wordmark: { size: 22, lineHeight: 28, weight: 800, letterSpacing: -0.8 },
+  /** Brand wordmark — hero size (auth collage). */
+  wordmarkLg: { size: 26, lineHeight: 32, weight: 800, letterSpacing: -0.8 },
 } as const;
 
 /** Elevation — Elevation in designTokens.ts (as CSS box-shadows). */
@@ -205,6 +209,23 @@ export const AvatarSize = {
   hero: 88,
   xl: 104,
 } as const;
+
+/** Avatar palette — AVATAR_PALETTE in designTokens.ts, ported verbatim.
+ *  Curated 8-fill hue ramp (~45° spread) for deterministic avatar/group
+ *  placeholder fills; every fill carries ≥3:1 against white initials.
+ *  Theme-neutral and identical across platforms — the fill is the
+ *  recognition token, so the same id must hash to the same colour on
+ *  web and native. Not a themed surface colour. */
+export const AVATAR_PALETTE = [
+  '#E5484D', // red
+  '#F5A623', // amber
+  '#46A758', // green
+  '#0EA5E9', // sky
+  '#6366F1', // indigo
+  '#A855F7', // purple
+  '#EC4899', // pink
+  '#14B8A6', // teal
+] as const;
 
 /** Motion presets — duration/easing pairs matching motionTokens.ts intent. */
 export const Motion = {

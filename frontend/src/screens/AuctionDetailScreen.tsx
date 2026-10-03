@@ -108,6 +108,12 @@ export default function AuctionDetailScreen() {
     cancelAuctionConfirmation,
     dismissCancelAuctionConfirmation,
     refreshDetailForTransaction,
+    retractTarget,
+    retractError,
+    isRetractingBid,
+    requestRetractBid,
+    dismissRetractBid,
+    confirmRetractBid,
   } = useAuctionDetail(auctionId, {
     openBidSheet: shouldOpenBidSheet,
     initialBidAmount,
@@ -444,6 +450,12 @@ export default function AuctionDetailScreen() {
         onCloseMediaViewer={() => setMediaViewerVisible(false)}
         cancelAuctionConfirmation={cancelAuctionConfirmation}
         onDismissConfirmation={dismissCancelAuctionConfirmation}
+        onRetractBid={requestRetractBid}
+        retractTarget={retractTarget}
+        retractError={retractError}
+        isRetractingBid={isRetractingBid}
+        onDismissRetract={dismissRetractBid}
+        onConfirmRetract={confirmRetractBid}
       />
     </Reanimated.View>
   );

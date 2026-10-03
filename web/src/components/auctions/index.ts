@@ -11,8 +11,10 @@ export { AuctionAttentionStrip, type AttentionKind } from './AuctionAttentionStr
 export { AuctionResultRow, AuctionScheduleRow } from './AuctionRows';
 export { AuctionRunwayCard, AuctionSupportingTile } from './AuctionRunwayCard';
 export { AuctionWatchButton } from './AuctionWatchButton';
+export { AuctionBidDock } from './AuctionBidDock';
 export { BidPanel } from './BidPanel';
 export { BidHistory } from './BidHistory';
+export { RetractBidSheet } from './RetractBidSheet';
 export { MyBidRow } from './MyBidRow';
 export {
   AuctionBoardSkeleton,

@@ -16,6 +16,7 @@ import {
   rateTimestampLabel,
   RATE_AS_OF,
   type ConvertQuote,
+  type ConvertStep,
 } from './convertViewModel';
 
 interface ConvertReviewSheetProps {
@@ -27,7 +28,7 @@ interface ConvertReviewSheetProps {
   pocketCurrency: string;
   quoteRateLabel: string;
   isLive: boolean;
-  step: 'amount' | 'executing' | 'receipt' | 'error';
+  step: ConvertStep;
   onExecute: () => void;
 }
 

@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { RETURN_REASONS } from '@/lib/data/fixtures-commerce';
 import { formatPrice } from '@/lib/utils/format';
 import {
@@ -161,10 +162,9 @@ export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, o
           ].map((opt) => {
             const selected = (opt.key === 'partial') === partial;
             return (
-              <button
+              <Chip
                 key={opt.key}
-                type="button"
-                aria-pressed={selected}
+                selected={selected}
                 onClick={() => {
                   const next = opt.key === 'partial';
                   setPartial(next);
@@ -172,14 +172,9 @@ export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, o
                     setAmountText(orderTotalGbp.toFixed(2));
                   }
                 }}
-                className={`pressable rounded-full border px-3.5 py-1.5 text-caption font-medium ${
-                  selected
-                    ? 'border-brand bg-brand text-text-inverse'
-                    : 'border-border text-text-secondary hover:border-text-muted'
-                }`}
               >
                 {opt.label}
-              </button>
+              </Chip>
             );
           })}
         </div>

@@ -38,11 +38,18 @@ export function SearchRecovery({
 
   return (
     <div className="px-4 pb-20 pt-14 sm:px-6 lg:pt-20">
-      <h1 className="text-section-title font-semibold text-text-primary">
+      {/* h2 — the results toolbar already carries the page's h1
+          ("query" + count); this is the recovery message under it. */}
+      <h2 className="text-section-title font-semibold text-text-primary">
         No results for “{query}”
-      </h1>
+      </h2>
       <p className="mt-1.5 text-caption text-text-muted">
-        Check the spelling, or try a popular search.
+        {/* Applied facets filter server-side in live mode — a zero-hit
+            set may be their doing, so name them as a suspect instead of
+            conflating it with a pure miss. */}
+        {hasActiveFilters
+          ? 'Check the spelling — or the filters above may be hiding matches.'
+          : 'Check the spelling, or try a popular search.'}
       </p>
 
       {suggestion ? (

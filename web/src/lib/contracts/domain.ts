@@ -305,6 +305,10 @@ export interface User {
   bio?: string;
   website?: string;
   pronouns?: string;
+  /** Free-form or preset gender string (PATCH /users/me `gender`). */
+  gender?: string;
+  /** AI-generated-content creator disclosure flag. */
+  isAiCreator?: boolean;
   identityVerified?: boolean;
   sellerVerified?: boolean;
   trustLevel?: 'none' | 'email' | 'identity' | 'seller';

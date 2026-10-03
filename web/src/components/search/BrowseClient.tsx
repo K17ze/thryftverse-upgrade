@@ -14,6 +14,7 @@ import { useFacetParams } from './useFacetParams';
 import { useSortParam } from './useSortParam';
 import { useCategoryDirectory } from './useCategoryDirectory';
 import { DATA_MODE } from '@/lib/api/client';
+import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { useListings } from '@/lib/hooks/queries';
 
 export function BrowseClient() {
@@ -33,6 +34,23 @@ export function BrowseClient() {
     [category, filters],
   );
 
+  // The rail scope overrides any ?category= facet — without clearing it
+  // here, the dormant param would silently revive the moment the rail
+  // returned to "All" (a filter the user never saw applied).
+  const selectCategory = (slug: string | null) => {
+    setCategory(slug);
+    if (slug !== null && filters.categories.length > 0) {
+      setFilters({ ...filters, categories: [] });
+    }
+  };
+
+  // Live mode debounces facets into the request — a price keystroke
+  // would otherwise mint a fetch per digit (the superseded ones abort,
+  // but still leave the client). URL/chips stay instant; fixture mode
+  // filters client-side so it keeps the live set.
+  const debouncedFilters = useDebouncedValue(effectiveFilters, 250);
+  const queryFilters = DATA_MODE === 'live' ? debouncedFilters : effectiveFilters;
+
   // Facets + sort ride the wire in live mode — the server owns the set,
   // the order and the count.
   const {
@@ -47,7 +65,7 @@ export function BrowseClient() {
   } = useListings(
     category ?? undefined,
     undefined,
-    { filters: effectiveFilters, sort },
+    { filters: queryFilters, sort },
   );
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
@@ -64,14 +82,14 @@ export function BrowseClient() {
         className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-3 sm:px-6"
         aria-label="Categories"
       >
-        <Chip selected={category === null} onClick={() => setCategory(null)}>
+        <Chip selected={category === null} onClick={() => selectCategory(null)}>
           All
         </Chip>
         {categories.map((cat) => (
           <Chip
             key={cat.slug}
             selected={category === cat.slug}
-            onClick={() => setCategory(cat.slug)}
+            onClick={() => selectCategory(cat.slug)}
           >
             {cat.name}
           </Chip>

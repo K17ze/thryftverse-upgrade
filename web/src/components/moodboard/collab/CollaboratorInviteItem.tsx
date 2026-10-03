@@ -46,7 +46,7 @@ export function CollaboratorInviteItem({
               .then(() => show('Invite link copied', 'success'))
               .catch(() => show(url, 'info'));
           }}
-          className="pressable flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
+          className="pressable flex h-11 w-11 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
           aria-label="Copy invite link"
         >
           <Icon name="link" size={16} />
@@ -57,7 +57,7 @@ export function CollaboratorInviteItem({
           type="button"
           disabled={busy}
           onClick={() => onRevoke(inv)}
-          className="pressable flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:text-danger-text disabled:opacity-50"
+          className="pressable flex h-11 w-11 items-center justify-center rounded-md text-text-muted hover:text-danger-text disabled:opacity-50"
           aria-label="Revoke invite"
         >
           <Icon name="trash" size={16} />

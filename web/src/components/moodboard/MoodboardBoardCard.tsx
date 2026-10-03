@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { timeAgo } from '@/lib/utils/format';
 
 /** Resolved board view-model — the caller maps fixture boards and live
@@ -110,10 +111,9 @@ export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
           aria-hidden
         />
         {board.isPrivate ? (
-          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-overlay px-2 py-0.5 text-micro font-semibold text-scrim-text-primary">
-            <Icon name="lock" size={10} />
+          <MediaBadge icon="lock" className="absolute left-2 top-2">
             Private
-          </span>
+          </MediaBadge>
         ) : null}
         <div className="absolute inset-x-0 bottom-0 p-3">
           <h3 className="clamp-1 text-body font-semibold text-scrim-text-primary">

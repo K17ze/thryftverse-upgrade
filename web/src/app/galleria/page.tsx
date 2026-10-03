@@ -24,6 +24,7 @@ import * as galleriaService from '@/lib/api/services/galleria';
 import * as listingsService from '@/lib/api/services/listings';
 import { useSession } from '@/lib/session/SessionProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { GalleriaHero } from '@/components/galleria/GalleriaHero';
 import { GalleriaSectionHeader } from '@/components/galleria/GalleriaSectionHeader';
@@ -116,15 +117,22 @@ export default function GalleriaPage() {
     );
   }
 
+  // The gate resolves error vs unresolved; children stay null because the
+  // hub below dereferences the payload eagerly.
   if (isError || !data) {
     return (
-      <EmptyState
-        icon="image"
-        title="Galleria unavailable"
-        subtitle="The editorial desk couldn't be reached. Try again in a moment."
-        actionLabel="Retry"
-        onAction={() => void refetch()}
-      />
+      <StateGate
+        domain="listings"
+        isLoading={false}
+        isError
+        onRetry={() => void refetch()}
+        copy={{
+          error: 'Galleria unavailable',
+          errorRecovery: "The editorial desk couldn't be reached. Try again in a moment.",
+        }}
+      >
+        {null}
+      </StateGate>
     );
   }
 
@@ -141,20 +149,23 @@ export default function GalleriaPage() {
       ) : null}
 
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6">
-        {/* Featured collections band */}
-        <section aria-label="Featured collections" className="mt-14 md:mt-20">
-          <GalleriaSectionHeader
-            eyebrow="The edit"
-            title="Collections"
-            aside={
-              <span className="flex items-center gap-1.5">
-                <Icon name="layers" size={13} />
-                Curated weekly
-              </span>
-            }
-          />
-          <GalleriaCollectionRail collections={data.collections} onOpen={openCollection} />
-        </section>
+        {/* Featured collections band — self-omits when the desk has no
+            published edits (live), same grammar as the archive below. */}
+        {data.collections.length > 0 ? (
+          <section aria-label="Featured collections" className="mt-14 md:mt-20">
+            <GalleriaSectionHeader
+              eyebrow="The edit"
+              title="Collections"
+              aside={
+                <span className="flex items-center gap-1.5">
+                  <Icon name="layers" size={13} />
+                  Curated weekly
+                </span>
+              }
+            />
+            <GalleriaCollectionRail collections={data.collections} onOpen={openCollection} />
+          </section>
+        ) : null}
 
         {/* Issue table of contents */}
         <section aria-label="In this issue" className="mt-14 md:mt-20">
@@ -175,15 +186,18 @@ export default function GalleriaPage() {
           )}
         </section>
 
-        {/* Featured pieces */}
-        <section aria-label="Featured pieces" className="mt-14 md:mt-20">
-          <GalleriaSectionHeader
-            eyebrow="The objects"
-            title="Featured pieces"
-            aside="Live listings"
-          />
-          <GalleriaFeaturedAssets assets={data.assets} />
-        </section>
+        {/* Featured pieces — only listing-backed pieces resolve live;
+            an empty rail drops the section rather than headlining nothing. */}
+        {data.assets.length > 0 ? (
+          <section aria-label="Featured pieces" className="mt-14 md:mt-20">
+            <GalleriaSectionHeader
+              eyebrow="The objects"
+              title="Featured pieces"
+              aside="Live listings"
+            />
+            <GalleriaFeaturedAssets assets={data.assets} />
+          </section>
+        ) : null}
 
         {/* Back-issue archive — fixture-scope only; live mode has no
             back-issue endpoint, so the section drops rather than show a

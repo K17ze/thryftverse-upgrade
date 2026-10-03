@@ -177,7 +177,7 @@ export function MessagingSettingsView() {
             <Skeleton className="mx-4 h-4 w-28 sm:mx-5" />
             <div className="space-y-px border-y border-border-subtle">
               {[0, 1, 2].map((row) => (
-                <Skeleton key={row} className="h-[52px] w-full rounded-none" />
+                <Skeleton key={row} className="h-13 w-full rounded-none" />
               ))}
             </div>
           </div>
@@ -200,7 +200,7 @@ export function MessagingSettingsView() {
                 role="radio"
                 aria-checked={checked}
                 onClick={() => selectScope(scope.value)}
-                className="pressable flex min-h-[52px] w-full items-center gap-1 px-4 py-2 text-left sm:px-5"
+                className="pressable flex min-h-13 w-full items-center gap-1 px-4 py-2 text-left sm:px-5"
               >
                 <span
                   aria-hidden="true"

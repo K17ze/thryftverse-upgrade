@@ -31,6 +31,29 @@ export interface ConversationMarketplaceMeta {
   /** The context listing's owner — resolves the seller seat without a
    *  second listing fetch (quick-reply role, trust affordances). */
   listingSellerId?: string;
+  /** Context listing lifecycle (backend mapListingStatus) — the commerce
+   *  badge's terminal states ride here, not on the contract listing. */
+  listingStatus?: 'active' | 'sold' | 'paused' | 'deleted' | 'draft' | 'risk_pending';
+  /** Latest listing-offer state on the thread (backend OFFER_STATUS_MAP). */
+  offerStatus?:
+    | 'pending'
+    | 'countered'
+    | 'accepted'
+    | 'rejected'
+    | 'expired'
+    | 'withdrawn';
+  /** Order state on the thread's listing (backend ORDER_STATUS_MAP). */
+  orderStatus?:
+    | 'pending'
+    | 'paid'
+    | 'shipped'
+    | 'delivered'
+    | 'completed'
+    | 'cancelled'
+    | 'refunded'
+    | 'delivery_failed'
+    | 'returned'
+    | 'refunding';
 }
 
 export type ConversationWithMarketplace = Conversation & {
@@ -45,9 +68,22 @@ export function marketplaceMeta(
 }
 
 /** The conversation payload fields beyond the declared contract — read
- *  defensively, absent payloads stay absent. */
+ *  defensively, absent payloads stay absent. Mirrors the backend's
+ *  resolveConversationsContextBatch serialization (routes/chat.ts):
+ *  listing + offer + order + protection ride on `context`. */
 type ApiConversationPayloadFull = ApiConversationPayload & {
-  context?: { listing?: { id?: string; sellerId?: string } | null } | null;
+  context?: {
+    listing?: {
+      id?: string;
+      title?: string;
+      price?: number;
+      imageUrl?: string | null;
+      status?: string;
+      sellerId?: string;
+    } | null;
+    offer?: { status?: string } | null;
+    order?: { status?: string } | null;
+  } | null;
 };
 
 function attachMarketplaceMeta(
@@ -56,18 +92,70 @@ function attachMarketplaceMeta(
 ): Conversation {
   if (!raw) return conversation;
   const full = raw as ApiConversationPayloadFull;
-  const listingId = full.context?.listing?.id;
-  const listingSellerId = full.context?.listing?.sellerId;
+  const ctxListing = full.context?.listing ?? undefined;
+  const listingId = ctxListing?.id;
+  const listingSellerId = ctxListing?.sellerId;
   const itemId = raw.itemId ?? (typeof listingId === 'string' ? listingId : undefined);
   const ownerId = raw.ownerId ?? undefined;
-  if (!itemId && !ownerId && !listingSellerId) return conversation;
-  (conversation as ConversationWithMarketplace).marketplace = {
+  const listingStatus = ctxListing?.status;
+  const offerStatus = full.context?.offer?.status;
+  const orderStatus = full.context?.order?.status;
+
+  // The server projects the full context listing — hydrate the contract
+  // field so the deal chip / thumb / title-search work in live mode
+  // exactly as they do on fixtures. A sold listing's price is stale
+  // upstream, so `isSold` rides the server status verbatim.
+  if (!conversation.listing && typeof listingId === 'string') {
+    conversation.listing = {
+      id: listingId,
+      title: typeof ctxListing?.title === 'string' ? ctxListing.title : '',
+      price: typeof ctxListing?.price === 'number' ? ctxListing.price : 0,
+      image: typeof ctxListing?.imageUrl === 'string' ? ctxListing.imageUrl : undefined,
+      isSold: listingStatus === 'sold',
+      sellerId: typeof listingSellerId === 'string' ? listingSellerId : undefined,
+    };
+  }
+
+  const meta: ConversationMarketplaceMeta = {
     itemId,
     ownerId,
     listingId: typeof listingId === 'string' ? listingId : undefined,
     listingSellerId:
       typeof listingSellerId === 'string' ? listingSellerId : undefined,
+    listingStatus:
+      listingStatus === 'active' ||
+      listingStatus === 'sold' ||
+      listingStatus === 'paused' ||
+      listingStatus === 'deleted' ||
+      listingStatus === 'draft' ||
+      listingStatus === 'risk_pending'
+        ? listingStatus
+        : undefined,
+    offerStatus:
+      offerStatus === 'pending' ||
+      offerStatus === 'countered' ||
+      offerStatus === 'accepted' ||
+      offerStatus === 'rejected' ||
+      offerStatus === 'expired' ||
+      offerStatus === 'withdrawn'
+        ? offerStatus
+        : undefined,
+    orderStatus:
+      orderStatus === 'pending' ||
+      orderStatus === 'paid' ||
+      orderStatus === 'shipped' ||
+      orderStatus === 'delivered' ||
+      orderStatus === 'completed' ||
+      orderStatus === 'cancelled' ||
+      orderStatus === 'refunded' ||
+      orderStatus === 'delivery_failed' ||
+      orderStatus === 'returned' ||
+      orderStatus === 'refunding'
+        ? orderStatus
+        : undefined,
   };
+  if (Object.values(meta).every((v) => v === undefined)) return conversation;
+  (conversation as ConversationWithMarketplace).marketplace = meta;
   return conversation;
 }
 

@@ -38,6 +38,7 @@ export function useExchangePockets({ user, isLive, queryClient }: UseExchangePoc
       return;
     }
     let cancelled = false;
+    let fixtureTimer: number | null = null;
     setIsHydrating(true);
     setBalanceError(false);
 
@@ -53,7 +54,7 @@ export function useExchangePockets({ user, isLive, queryClient }: UseExchangePoc
           return { list: Array.from(merged.values()), fiatCurrency: payload.fiatCurrency };
         })
       : new Promise((resolve) =>
-          window.setTimeout(() => {
+          (fixtureTimer = window.setTimeout(() => {
             const cached = queryClient.getQueryData<WalletData>(walletKeys.all(user.id));
             const gbpMajor = cached?.available ?? WALLET_BALANCE.available;
             resolve({
@@ -63,7 +64,7 @@ export function useExchangePockets({ user, isLive, queryClient }: UseExchangePoc
               ],
               fiatCurrency: 'GBP',
             });
-          }, 320),
+          }, 320)),
         );
 
     hydrate
@@ -97,6 +98,7 @@ export function useExchangePockets({ user, isLive, queryClient }: UseExchangePoc
       });
     return () => {
       cancelled = true;
+      if (fixtureTimer !== null) window.clearTimeout(fixtureTimer);
     };
   }, [isLive, user?.id, balanceNonce, queryClient]);
 

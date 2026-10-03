@@ -15,6 +15,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Sheet } from '@/components/ui/Sheet';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
@@ -91,6 +92,8 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
   const [amountStr, setAmountStr] = useState('50');
   const [method, setMethod] = useState<DepositMethod>('bank_transfer');
   const [step, setStep] = useState<'input' | 'processing' | 'success'>('input');
+  // Handler-created timer — tracked so it can't fire after unmount.
+  const { scheduleTimeout } = useTimeoutRef();
 
   // No top-up endpoint exists — this sheet is a fixture-mode demo surface
   // and must never mount against the live wallet (same guard as
@@ -111,7 +114,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
     if (numericAmount <= 0) return;
     setStep('processing');
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const entry: WalletLedgerEntry = {
         id: `tu-${Date.now().toString(36)}`,
         kind: 'topup',

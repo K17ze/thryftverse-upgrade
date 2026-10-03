@@ -1,6 +1,7 @@
 'use client';
 
 import { SettingsSection } from '../SettingsSection';
+import { SettingsRow } from '../SettingsRow';
 import { Switch } from '../Switch';
 import { formatHour, HOURS } from './notificationsTypes';
 import type { QuietHours } from '@/lib/store/settingsPrefs';
@@ -19,21 +20,21 @@ export function QuietHoursSection({
 
   return (
     <SettingsSection title="Quiet hours">
-      <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-        <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis text-text-primary">Do Not Disturb</p>
-          <p className="text-caption text-text-muted">
-            {quietHours.enabled
-              ? `Push silenced ${formatHour(quietHours.startHour)} – ${formatHour(quietHours.endHour)}`
-              : 'Silence non-urgent push overnight'}
-          </p>
-        </div>
-        <Switch
-          checked={quietHours.enabled}
-          onChange={(v) => onSyncQuietHours({ enabled: v })}
-          aria-label="Do Not Disturb"
-        />
-      </div>
+      <SettingsRow
+        label="Do Not Disturb"
+        subtitle={
+          quietHours.enabled
+            ? `Push silenced ${formatHour(quietHours.startHour)} – ${formatHour(quietHours.endHour)}`
+            : 'Silence non-urgent push overnight'
+        }
+        trailing={
+          <Switch
+            checked={quietHours.enabled}
+            onChange={(v) => onSyncQuietHours({ enabled: v })}
+            aria-label="Do Not Disturb"
+          />
+        }
+      />
       {quietHours.enabled ? (
         <div className="flex items-center gap-3 px-4 pb-4 pt-1 sm:px-5">
           <label className="flex items-center gap-2 text-caption text-text-muted">

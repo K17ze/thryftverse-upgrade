@@ -15,6 +15,7 @@
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { PromotionsSkeleton } from '@/components/seller/promotions/SellerPromotionsPrimitives';
 import { PromotionListRow } from '@/components/seller/promotions/PromotionListRow';
@@ -46,19 +47,17 @@ export default function SellerPromotionsPage() {
       <h1 className="text-screen-title text-text-primary">Promoted listings</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {promotions.isLoading ? (
-        <PromotionsSkeleton />
-      ) : promotions.isError ? (
-        <div className="mt-8">
-          <EmptyState
-            icon="alert"
-            title="Couldn't load promotions"
-            subtitle="We couldn't reach your sponsored listings. Try again in a moment."
-            actionLabel="Retry"
-            onAction={() => void promotions.refetch()}
-          />
-        </div>
-      ) : (
+      <StateGate
+        domain="sellerHub"
+        isLoading={promotions.isLoading}
+        isError={promotions.isError}
+        skeleton={<PromotionsSkeleton />}
+        onRetry={() => void promotions.refetch()}
+        copy={{
+          error: "Couldn't load promotions",
+          errorRecovery: "We couldn't reach your sponsored listings. Try again in a moment.",
+        }}
+      >
         <>
           <p className="mt-5 text-body text-text-secondary">
             Sponsored listings occupy labelled placements in discovery. You pay a flat daily fee
@@ -125,7 +124,7 @@ export default function SellerPromotionsPage() {
             </Button>
           ) : null}
         </>
-      )}
+      </StateGate>
 
       <EndPromotionConfirmSheet
         confirmEnd={confirmEnd}

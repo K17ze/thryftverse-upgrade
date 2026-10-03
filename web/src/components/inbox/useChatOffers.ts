@@ -164,7 +164,18 @@ export function useChatOfferActions(conversationId: string) {
         // card reports success, same contract as the /offers accept.
         void acceptOffer(offer, viewerId)
           .then(({ orderId }) => {
+            // An accepted offer sells the listing — the same coupled
+            // families /offers invalidates: the PDP detail, discovery
+            // lists, feed, the seller's own inventory, and the
+            // standing-offer read on that listing.
             void qc.invalidateQueries({ queryKey: ['orders'] });
+            void qc.invalidateQueries({ queryKey: ['listing', offer.listingId] });
+            void qc.invalidateQueries({ queryKey: ['listings'] });
+            void qc.invalidateQueries({ queryKey: ['feed'] });
+            void qc.invalidateQueries({ queryKey: ['my-listings'] });
+            void qc.invalidateQueries({
+              queryKey: ['listing-offer', offer.listingId],
+            });
             refresh();
             toast.show(`Offer accepted — ${formatPrice(offer.amount)} agreed`, 'success');
             router.push(`/orders/${orderId}`);

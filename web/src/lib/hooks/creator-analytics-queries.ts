@@ -30,6 +30,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import * as creatorAnalyticsService from '@/lib/api/services/creatorAnalytics';
 import type { AnalyticsPeriod } from '@/lib/api/services/creatorAnalytics';
 import { useSession } from '@/lib/session/SessionProvider';
+import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 
 export type { AnalyticsPeriod };
 
@@ -119,6 +120,10 @@ export function useCreatorAnalyticsPayout() {
       void queryClient.invalidateQueries({
         queryKey: creatorAnalyticsKeys.earnings(user?.id),
       });
+      // destination 'wallet' — the payout moves real money: the wallet
+      // snapshot, ledger-backed balances and payout-request rail all
+      // carry the result.
+      invalidateWalletSurfaces(queryClient);
     },
   });
 }

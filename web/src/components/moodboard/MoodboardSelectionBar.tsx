@@ -31,7 +31,7 @@ export function MoodboardSelectionBar({
           type="button"
           onClick={onRemoveSelected}
           disabled={count === 0}
-          className="pressable inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-body font-semibold text-danger-text disabled:pointer-events-none disabled:opacity-40"
+          className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-body font-semibold text-danger-text disabled:pointer-events-none disabled:opacity-40"
         >
           <Icon name="trash" size={15} />
           Remove
@@ -39,7 +39,7 @@ export function MoodboardSelectionBar({
         <button
           type="button"
           onClick={onCancel}
-          className="pressable rounded-full px-2 py-1 text-body font-semibold text-text-primary"
+          className="pressable inline-flex min-h-11 items-center rounded-full px-3 text-body font-semibold text-text-primary"
         >
           Cancel
         </button>

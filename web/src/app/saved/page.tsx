@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
 import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
@@ -196,9 +197,11 @@ export default function SavedPage() {
         {!mounted ? (
           <ClosetGridSkeleton />
         ) : seg === 'favourites' ? (
-          resolved.isLoading ? (
-            <ClosetGridSkeleton />
-          ) : (
+          <StateGate
+            domain="listings"
+            isLoading={resolved.isLoading}
+            skeleton={<ClosetGridSkeleton />}
+          >
             <>
               <UnavailableNote count={resolved.unresolvedCount} />
               <ClosetGrid
@@ -211,11 +214,13 @@ export default function SavedPage() {
                 onAction={() => router.push('/explore')}
               />
             </>
-          )
+          </StateGate>
         ) : seg === 'saved' ? (
-          resolved.isLoading ? (
-            <ClosetGridSkeleton />
-          ) : (
+          <StateGate
+            domain="listings"
+            isLoading={resolved.isLoading}
+            skeleton={<ClosetGridSkeleton />}
+          >
             <>
               <UnavailableNote count={resolved.unresolvedCount} />
               <ClosetGrid
@@ -231,7 +236,7 @@ export default function SavedPage() {
                 onAction={() => router.push('/explore')}
               />
             </>
-          )
+          </StateGate>
         ) : seg === 'searches' ? (
           searches.length === 0 ? (
             <EmptyState

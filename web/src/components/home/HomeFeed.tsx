@@ -4,9 +4,8 @@
  * HomeFeed — the authored home canvas. The discovery feed is rendered as
  * sequential MasonryGrid chunks with full-bleed module bands interleaved
  * between them (shelves are siblings of the grid, never inside columns).
- * The page leads with a single shelf — the "Start here" entry band
- * (app/page.tsx) — so the first viewport reads chrome → one dominant
- * media rail → grid; every other rail lives inside the feed rhythm.
+ * Products lead; the catalogue entry band follows the first chunk and
+ * stories follow the second. Supporting rails never delay the first buyable item.
  * Density alternates on purpose — a product rail, session memory, a
  * denser grid, a quiet editorial/members break, back to the feed
  * (Vinted rhythm; the Looks band ports the mobile HomeLookBreak
@@ -71,10 +70,9 @@ interface HomeFeedProps {
     actionLabel?: string;
     onAction?: () => void;
   };
-  /** Desktop demotion slot — on ≥lg the story rail stops leading the
-   *  page and renders as the break after the first masonry chunk
-   *  (mobile keeps it above the feed; see app/page.tsx). Rendered in
-   *  every state branch so loading/error/empty don't drop the rail. */
+  /** Catalogue shortcuts remain available below an empty/error state. */
+  discoveryBreak?: ReactNode;
+  /** Stories stay in the feed, below the first product selection. */
   storyRail?: ReactNode;
 }
 
@@ -120,6 +118,7 @@ export function HomeFeed({
   loadMoreError,
   onLoadMore,
   empty,
+  discoveryBreak,
   storyRail,
 }: HomeFeedProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -155,8 +154,9 @@ export function HomeFeed({
   if (isLoading) {
     return (
       <div className="flex flex-col">
-        {storyRail}
         <HomeFeedSkeleton columns={columns} />
+        {discoveryBreak}
+        {storyRail}
       </div>
     );
   }
@@ -167,7 +167,6 @@ export function HomeFeed({
     return (
       <div className="flex flex-col">
         <RecentlyViewedRail />
-        {storyRail}
         <EmptyState
           icon="warning"
           title="Couldn’t load the feed"
@@ -176,6 +175,8 @@ export function HomeFeed({
           onAction={onRetry}
           compact
         />
+        {discoveryBreak}
+        {storyRail}
       </div>
     );
   }
@@ -189,7 +190,6 @@ export function HomeFeed({
           <RefreshErrorBanner onRetry={onRefreshRetry} />
         ) : null}
         <RecentlyViewedRail />
-        {storyRail}
         <div className="px-2.5 sm:px-4 lg:px-2">
           <MasonryGrid
             units={[]}
@@ -200,6 +200,8 @@ export function HomeFeed({
             onEmptyAction={empty?.onAction}
           />
         </div>
+        {discoveryBreak}
+        {storyRail}
       </div>
     );
   }
@@ -223,9 +225,9 @@ export function HomeFeed({
                 <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} />
               </div>
             ) : null}
-            {/* ≥lg: the demoted story rail is the break after the first
-                chunk — mid-feed rhythm instead of leading chrome. */}
-            {i === 0 && chunk.length > 0 ? storyRail : null}
+            {i === 0 && chunk.length > 0 ? discoveryBreak : null}
+            {/* Short selections still retain access to stories. */}
+            {(i === 1 || (i === 0 && units.length <= 8)) && chunk.length > 0 ? storyRail : null}
             {showBand ? (
               // Offscreen module bands skip layout/paint; `auto` swaps
               // the estimate for the real height after first render.

@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import {
   SellerAuctionRow,
@@ -27,10 +28,12 @@ import {
 } from '@/components/auctions/seller';
 import { useSellerAuctionBoard } from '@/lib/hooks/auction-queries';
 import { useFulfilmentCounts } from '@/lib/hooks/seller-queries';
+import { useSession } from '@/lib/session/SessionProvider';
 import { sortAuctions } from '@/lib/data/fixtures-auctions';
 
 export default function SellerAuctionsPage() {
   const router = useRouter();
+  const { isGuest } = useSession();
   const counts = useFulfilmentCounts();
   const { auctions, isLoading, isError, refetch } = useSellerAuctionBoard();
   const [tab, setTab] = useState<SellerAuctionBucket>('scheduled');
@@ -43,6 +46,25 @@ export default function SellerAuctionsPage() {
     [auctions, tab],
   );
   const empty = SELLER_EMPTY[tab];
+
+  // Guests have no seller board — the same sign-in gate my-bids runs,
+  // never a zeroed surface that reads like an empty account.
+  if (isGuest) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+        <h1 className="text-screen-title text-text-primary">Auctions</h1>
+        <div className="mt-8">
+          <EmptyState
+            icon="auction"
+            title="Sign in to see your auctions"
+            subtitle="Your scheduled, live and ended auctions settle here once you have an account."
+            actionLabel="Sign in"
+            onAction={() => router.push('/auth')}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
@@ -58,19 +80,21 @@ export default function SellerAuctionsPage() {
       </header>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {isLoading ? (
-        <div className="mt-8">
-          <SellerAuctionSkeleton />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon="alert"
-          title="Couldn't load your auctions"
-          subtitle="We couldn't reach the auction board. Try again in a moment."
-          actionLabel="Retry"
-          onAction={() => void refetch()}
-        />
-      ) : (
+      <StateGate
+        domain="sellerHub"
+        isLoading={isLoading}
+        isError={isError}
+        skeleton={
+          <div className="mt-8">
+            <SellerAuctionSkeleton />
+          </div>
+        }
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load your auctions",
+          errorRecovery: "We couldn't reach the auction board. Try again in a moment.",
+        }}
+      >
         <>
           {stats.total > 0 ? <SellerAuctionSummary stats={stats} /> : null}
 
@@ -129,7 +153,7 @@ export default function SellerAuctionsPage() {
             )}
           </section>
         </>
-      )}
+      </StateGate>
     </div>
   );
 }

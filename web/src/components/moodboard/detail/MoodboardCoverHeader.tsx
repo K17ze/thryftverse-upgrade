@@ -9,6 +9,7 @@ import { forwardRef } from 'react';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { timeAgo } from '@/lib/utils/format';
 
 interface MoodboardCoverHeaderProps {
@@ -88,10 +89,9 @@ export const MoodboardCoverHeader = forwardRef<
                 {title}
               </h1>
               {isPrivate ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-                  <Icon name="lock" size={11} />
+                <MediaBadge icon="lock" className="shrink-0">
                   Private
-                </span>
+                </MediaBadge>
               ) : null}
             </div>
           )}

@@ -20,6 +20,7 @@
 import { useRouter } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { useToast } from '@/components/ui/Toast';
 import { useWithdrawData } from '@/lib/hooks/withdraw/useWithdrawData';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -106,6 +107,20 @@ export function WithdrawView() {
 
   if (workflow.step === 'success' && workflow.result) {
     return <WithdrawSuccessReceipt result={workflow.result} isLive={isLive} />;
+  }
+
+  if (workflow.step === 'unknown') {
+    return (
+      <div className="mx-auto w-full max-w-xl pb-10 lg:max-w-2xl">
+        <UnknownOutcomeState
+          body="The confirmation was lost while submitting — the withdrawal may have been recorded. Check payout activity before trying again; resubmitting replays safely, it can't double-pay."
+          onCheckStatus={() => void workflow.checkPayoutStatus()}
+          checking={workflow.checkingStatus}
+          onDismiss={() => workflow.setStep('form')}
+          dismissLabel="Back to withdraw"
+        />
+      </div>
+    );
   }
 
   if (workflow.step === 'submitting') {

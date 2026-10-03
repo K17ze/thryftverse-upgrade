@@ -266,7 +266,7 @@ export function SearchLanding({
         <section className="mt-9">
           <SectionTitle>Trending this week</SectionTitle>
           <div
-            className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:gap-4"
+            className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:gap-4"
             role="list"
             aria-label="Most-liked items this week"
           >

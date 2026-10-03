@@ -3,6 +3,8 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import { parseApiError } from '@/lib/api/http';
+import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import {
   executeFxQuote,
   formatMinorAmount,
@@ -10,6 +12,7 @@ import {
   majorToMinorUnits,
   minorUnitsToMajor,
   parseServerTimestamp,
+  type FxQuotePayload,
 } from '@/lib/api/services/fx';
 import type { SupportedCurrencyCode } from '@/lib/constants/currencies';
 import type { User } from '@/lib/contracts/domain';
@@ -28,6 +31,26 @@ interface UseExchangeWorkflowOptions {
   user: User | null;
   isLive: boolean;
   isOffline: boolean;
+}
+
+/** Rebuilds the receipt from a quote the server recorded as executed —
+ *  proof the write committed even though this client never saw the
+ *  confirmation. */
+function receiptFromStoredQuote(stored: FxQuotePayload): FxReceipt {
+  const executedMs = parseServerTimestamp(stored.executedAt);
+  return {
+    txId: stored.txId ?? stored.id,
+    sentMinor: stored.sourceAmountMinor,
+    receivedMinor: stored.targetAmountMinor,
+    feeMinor: stored.feeMinor,
+    feeCurrency: stored.feeCurrency,
+    rate: stored.customerRate,
+    sourceCurrency: stored.sourceCurrency,
+    targetCurrency: stored.targetCurrency,
+    timestamp: Number.isFinite(executedMs)
+      ? new Date(executedMs).toISOString()
+      : new Date().toISOString(),
+  };
 }
 
 export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWorkflowOptions) {
@@ -61,11 +84,16 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
   const [step, setStep] = useState<ExchangeStep>('compose');
   const [result, setResult] = useState<FxReceipt | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  // Fixture execute timer is handler-created — tracked so it can't fire
+  // after the surface unmounts.
+  const { scheduleTimeout } = useTimeoutRef();
 
   const {
     quote,
     isFetchingQuote,
     quoteError,
+    quoteErrorKind,
     quoteNonce,
     handleRetryQuote,
     isQuoteExpired,
@@ -139,7 +167,7 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
 
     setStep('executing');
     if (!isLive) {
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         const receipt: FxReceipt = {
           txId: `fx-demo-${Date.now().toString(36)}`,
           sentMinor: activeQuote.sourceAmountMinor,
@@ -211,20 +239,7 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
         try {
           const stored = (await getFxQuote(activeQuote.id)).quote;
           if (stored.status === 'executed') {
-            const executedMs = parseServerTimestamp(stored.executedAt);
-            setResult({
-              txId: stored.txId ?? stored.id,
-              sentMinor: stored.sourceAmountMinor,
-              receivedMinor: stored.targetAmountMinor,
-              feeMinor: stored.feeMinor,
-              feeCurrency: stored.feeCurrency,
-              rate: stored.customerRate,
-              sourceCurrency: stored.sourceCurrency,
-              targetCurrency: stored.targetCurrency,
-              timestamp: Number.isFinite(executedMs)
-                ? new Date(executedMs).toISOString()
-                : new Date().toISOString(),
-            });
+            setResult(receiptFromStoredQuote(stored));
             setBalanceNonce((n) => n + 1);
             void queryClient.invalidateQueries({ queryKey: walletKeys.root });
             setStep('receipt');
@@ -239,6 +254,13 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
         } catch {
           // Fall through
         }
+      }
+      if (isOutcomeAmbiguous(error)) {
+        // The execute POST's response was lost — the exchange may have
+        // committed. Unknown is the honest step; Check status re-reads
+        // the quote record, which carries the execution truth.
+        setStep('unknown');
+        return;
       }
       if (parsed.code === 'FX_QUOTE_EXPIRED') {
         handleRetryQuote();
@@ -260,6 +282,38 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
         );
         setStep('error');
       }
+    }
+  };
+
+  /** 'Check status' on the unknown step — re-reads the quote record the
+   *  execute call touched. `executed` proves the exchange committed and
+   *  rebuilds its real receipt; `open` proves nothing moved and returns
+   *  to review, where re-executing the same quote id is the safe replay. */
+  const checkExchangeStatus = async () => {
+    const activeQuote = quote;
+    if (checkingStatus || !activeQuote) return;
+    setCheckingStatus(true);
+    try {
+      const stored = (await getFxQuote(activeQuote.id)).quote;
+      if (stored.status === 'executed') {
+        setResult(receiptFromStoredQuote(stored));
+        setBalanceNonce((n) => n + 1);
+        void queryClient.invalidateQueries({ queryKey: walletKeys.root });
+        setStep('receipt');
+        return;
+      }
+      if (stored.status === 'expired') {
+        handleRetryQuote();
+        show('Rate expired — we pulled a fresh quote.', 'info');
+        setStep('review');
+        return;
+      }
+      show('No exchange was recorded — review and confirm again when ready.', 'info');
+      setStep('review');
+    } catch {
+      // Stay on unknown — the read itself dropped; nothing is claimed.
+    } finally {
+      setCheckingStatus(false);
     }
   };
 
@@ -305,6 +359,7 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
     quote,
     isFetchingQuote,
     quoteError,
+    quoteErrorKind,
     quoteNonce,
     handleRetryQuote,
     isQuoteExpired,
@@ -315,6 +370,8 @@ export function useExchangeWorkflow({ user, isLive, isOffline }: UseExchangeWork
     setStep,
     result,
     errorMessage,
+    checkingStatus,
+    checkExchangeStatus,
     canReview,
     handleExecute,
     handleBack,

@@ -100,7 +100,12 @@ export function PdpSellerCard({
           Visit shop
         </Link>
       ) : (
-        <FollowButton userId={seller.id} size="sm" className="shrink-0" />
+        <FollowButton
+          userId={seller.id}
+          size="sm"
+          idleVariant="outline"
+          className="shrink-0"
+        />
       )}
     </div>
   );

@@ -1,43 +1,180 @@
 'use client';
 
 /**
- * MyBidRow — one activity row: edge media, honest outcome state derived
- * from the bid ledger, your bid vs top, time anchor. The whole row is a
- * stretched link to the auction; outbid rows carry a separate "Bid again"
- * action that deep-links to the live composer.
+ * MyBidRow — one ledger row: edge media, the viewer's position vs the
+ * top bid, a ticking window (or an honest terminal word), and the single
+ * next action the status earns — outbid rows get "Bid again", provably
+ * unpaid wins get "Pay now". Everything else navigates through the
+ * stretched row link.
+ *
+ * `now` comes from the page's shared clock so every row's countdown
+ * ticks in lockstep rather than drifting a second apart.
  */
 
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { AppImage } from '@/components/ui/AppImage';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type AppIconName } from '@/components/ui/Icon';
 import type { MyBidStatus } from '@/lib/contracts/auction';
-import { auctionOutcome, countdownLabel } from '@/lib/data/fixtures-auctions';
-import type { MyBidRow } from '@/lib/data/fixtures-auctions';
+import {
+  auctionOutcome,
+  formatClock,
+  formatDuration,
+  type AuctionOutcome,
+  type MyBidRow,
+} from '@/lib/data/fixtures-auctions';
+import { listingById } from '@/lib/data/fixtures';
+import { fetchAuctionPaymentStatus } from '@/lib/api/services/auctions';
+import { DATA_MODE } from '@/lib/api/client';
 import { formatPrice } from '@/lib/utils/format';
 
-const STATUS: Record<MyBidStatus, { label: string; icon: 'close' | 'check' | 'trending' | 'auction'; tone: string }> = {
+const STATUS: Record<
+  MyBidStatus,
+  { label: string; icon: AppIconName; tone: string }
+> = {
   outbid: { label: "You're outbid", icon: 'trending', tone: 'text-danger-text' },
   winning: { label: "You're winning", icon: 'check', tone: 'text-success-text' },
   // Wire 'active' — bid placed on a running auction, lead unresolved.
-  // Native MyBidsScreen labels it 'Active'; claiming a win here would lie.
-  active: { label: 'Active', icon: 'auction', tone: 'text-brand' },
+  // Claiming a win here would lie; "Bid placed" states only what the
+  // serve proved.
+  active: { label: 'Bid placed', icon: 'auction', tone: 'text-text-secondary' },
   won: { label: 'Won', icon: 'check', tone: 'text-success-text' },
   lost: { label: 'Lost', icon: 'close', tone: 'text-text-muted' },
 };
 
-/** Why a "lost" row closed that way — reserve-not-met and cancelled runs
- *  aren't losses to another bidder. */
-const ENDED_SUFFIX: Partial<Record<string, string>> = {
-  reserve_not_met: ' · Reserve not met',
-  cancelled: ' · Cancelled',
-  payment_expired: ' · Payment expired',
+/** The terminal word for the time column — a cancelled or reserve-not-met
+ *  run isn't "Ended", it's how it actually resolved. */
+const TERMINAL_WORD: Record<AuctionOutcome, string> = {
+  sold: 'Ended',
+  cancelled: 'Cancelled',
+  reserve_not_met: 'Reserve not met',
+  payment_expired: 'Payment expired',
+  no_bids: 'No bids',
 };
 
-export function MyBidRow({ row }: { row: MyBidRow }) {
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
   const { auction, myBid, status } = row;
   const info = STATUS[status];
   const settled = auction.lifecycle === 'ended';
   const outcome = settled ? auctionOutcome(auction) : null;
+  const liveMode = DATA_MODE === 'live';
+
+  // The my-bids serve carries no payment fields, so a live win polls the
+  // authoritative payment-status route — the only read that can honestly
+  // say the hammer is still unpaid (and the one the detail surface runs).
+  const { data: payment } = useQuery({
+    queryKey: ['auction-payment', auction.id],
+    queryFn: ({ signal }) => fetchAuctionPaymentStatus(auction.id, signal),
+    enabled: liveMode && status === 'won',
+    staleTime: 15_000,
+  });
+
+  // Fixture-mode proof of payment: recordOrder marks the underlying
+  // listing sold, so a sold listing behind a win IS the settled state.
+  const listing = liveMode ? null : listingById(auction.listingId);
+
+  const paid =
+    auction.paidAt != null ||
+    auction.serverLifecycle === 'settled' ||
+    auction.terminalReason === 'settled' ||
+    auction.terminalReason === 'buy_now' ||
+    payment?.paymentStatus === 'paid' ||
+    (!liveMode && listing?.isSold === true);
+  const awaiting =
+    auction.serverLifecycle === 'awaiting_payment' ||
+    auction.serverLifecycle === 'second_chance_offered' ||
+    (auction.paymentDeadlineAt != null &&
+      Date.parse(auction.paymentDeadlineAt) > now);
+  // The pay CTA renders only when the row can prove the hammer is still
+  // unpaid — a server awaiting state, a payment-status read that says so,
+  // or a fixture win on an unsold listing. A possibly-settled win never
+  // gets a guessed button.
+  const unpaid =
+    status === 'won' &&
+    // Only a genuinely sold run is payable — the wire can crown the
+    // viewer on a cancelled auction and that row must not offer payment.
+    outcome === 'sold' &&
+    !paid &&
+    (awaiting ||
+      (payment != null && payment.paymentStatus !== 'paid') ||
+      (!liveMode && listing != null));
+  const deadlineLeftMs =
+    unpaid && auction.paymentDeadlineAt != null
+      ? Date.parse(auction.paymentDeadlineAt) - now
+      : null;
+
+  // The time cell: a real countdown while the window runs, the winner's
+  // payment deadline while it's open, else the honest terminal word.
+  let endText: string;
+  let endTone = 'tnum text-caption text-text-secondary';
+  if (!settled) {
+    if (auction.lifecycle === 'upcoming') {
+      const ms = Date.parse(auction.startsAt) - now;
+      endText = ms > 0 ? `Starts in ${formatDuration(ms)}` : 'Opening soon';
+    } else {
+      const ms = Date.parse(auction.endsAt) - now;
+      if (ms <= 0) {
+        endText = 'Ended';
+      } else if (ms < HOUR) {
+        // Under an hour the digits tick per second — the urgency ramp
+        // mirrors the hub chip (warning under the hour, danger in the
+        // final five minutes).
+        endText = `Ends in ${formatClock(ms)}`;
+        endTone = `tnum text-caption font-semibold ${
+          ms < 5 * MIN ? 'text-danger-text' : 'text-warning-text'
+        }`;
+      } else {
+        endText = `Ends in ${formatDuration(ms)}`;
+      }
+    }
+  } else if (deadlineLeftMs != null && deadlineLeftMs > 0) {
+    endText = `Pay within ${formatClock(deadlineLeftMs)}`;
+    endTone = `tnum text-caption font-semibold ${
+      deadlineLeftMs < HOUR ? 'text-danger-text' : 'text-warning-text'
+    }`;
+  } else {
+    endText = outcome ? TERMINAL_WORD[outcome] : 'Ended';
+    endTone = 'tnum text-caption text-text-muted';
+  }
+
+  // "Your bid £X · Top £Y" — the top only matters once it's not yours.
+  const bidLine =
+    `Your bid ${formatPrice(myBid)}` +
+    (status === 'outbid' || status === 'lost'
+      ? ` · Top ${formatPrice(auction.currentBid)}`
+      : '');
+
+  const action = (() => {
+    if (status === 'outbid' && !settled) {
+      return (
+        <Link
+          href={`/auctions/${auction.id}#bid`}
+          className="pressable relative z-[2] inline-flex h-9 items-center rounded-md border border-border px-3.5 text-caption font-semibold text-text-primary after:absolute after:-inset-y-1 after:content-[''] hover:border-text-muted"
+        >
+          Bid again
+        </Link>
+      );
+    }
+    if (unpaid) {
+      return (
+        <Link
+          href={`/auctions/${auction.id}`}
+          className="pressable relative z-[2] inline-flex h-9 items-center rounded-md bg-brand px-3.5 text-caption font-semibold text-text-inverse after:absolute after:-inset-y-1 after:content-[''] hover:bg-brand-pressed"
+        >
+          Pay now
+        </Link>
+      );
+    }
+    if (status === 'won' && paid) {
+      return (
+        <span className="text-caption font-semibold text-success-text">Paid</span>
+      );
+    }
+    return <Icon name="forward" size={14} className="text-text-muted" />;
+  })();
 
   return (
     <li className="relative">
@@ -61,11 +198,7 @@ export function MyBidRow({ row }: { row: MyBidRow }) {
             {info.label}
           </p>
           <p className="tnum mt-0.5 text-meta text-text-secondary lg:hidden">
-            Your bid {formatPrice(myBid)}
-            {status === 'outbid' || status === 'lost'
-              ? ` · Top ${formatPrice(auction.currentBid)}`
-              : ''}
-            {status === 'lost' && outcome ? (ENDED_SUFFIX[outcome] ?? '') : ''}
+            {bidLine}
           </p>
         </div>
 
@@ -77,27 +210,12 @@ export function MyBidRow({ row }: { row: MyBidRow }) {
 
         {/* Bid column — desktop table cell. */}
         <p className="tnum hidden w-48 shrink-0 text-meta text-text-secondary lg:block">
-          Your bid {formatPrice(myBid)}
-          {status === 'outbid' || status === 'lost'
-            ? ` · Top ${formatPrice(auction.currentBid)}`
-            : ''}
-          {status === 'lost' && outcome ? (ENDED_SUFFIX[outcome] ?? '') : ''}
+          {bidLine}
         </p>
 
         <div className="flex shrink-0 flex-col items-end gap-1.5 lg:w-44">
-          <span className="tnum text-caption text-text-secondary">
-            {settled ? 'Ended' : countdownLabel(auction)}
-          </span>
-          {status === 'outbid' ? (
-            <Link
-              href={`/auctions/${auction.id}#bid`}
-              className="pressable relative z-[2] -mx-1 -my-0.5 rounded px-1 py-0.5 text-caption font-semibold text-brand hover:bg-brand-subtle"
-            >
-              Bid again
-            </Link>
-          ) : (
-            <Icon name="forward" size={14} className="text-text-muted" />
-          )}
+          <span className={endTone}>{endText}</span>
+          {action}
         </div>
       </div>
 

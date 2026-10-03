@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Spinner } from '@/components/ui/Spinner';
@@ -71,11 +72,13 @@ export function EvidenceGrid({
     <div className="flex flex-wrap gap-2">
       {items.map((item, i) => (
         <div key={item.id} className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- object-URL previews cannot go through next/image */}
-          <img
+          <AppImage
             src={item.uri}
             alt={`Evidence photo ${i + 1}`}
-            className={`h-[88px] w-[88px] rounded-md object-cover ${item.uploading ? 'opacity-60' : ''}`}
+            aspectRatio={1}
+            sizes="88px"
+            className="h-[88px] w-[88px] rounded-md"
+            imgClassName={item.uploading ? 'opacity-60' : undefined}
           />
           {item.uploading ? (
             <span className="absolute inset-0 flex items-center justify-center" aria-hidden>

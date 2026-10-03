@@ -78,7 +78,7 @@ function MemoryRow({
       type="button"
       onClick={onPress}
       aria-label={`Memory: ${memory.content}`}
-      className="pressable flex min-h-[52px] w-full flex-col justify-center px-4 py-2.5 text-left sm:px-5"
+      className="pressable flex min-h-13 w-full flex-col justify-center px-4 py-2.5 text-left sm:px-5"
     >
       <span className="block text-body-emphasis text-text-primary">{memory.content}</span>
       <span className="mt-0.5 block text-caption text-text-muted">

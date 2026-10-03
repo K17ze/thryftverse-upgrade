@@ -273,10 +273,6 @@ export function MoodboardClient() {
         units={units}
         columns={columns}
         setBoardItems={setBoardItems}
-        rowIdByListing={rowIdByListing}
-        boardActions={boardActions}
-        trackLive={trackLive}
-        show={show}
       />
 
       <MoodboardSheetsGroup

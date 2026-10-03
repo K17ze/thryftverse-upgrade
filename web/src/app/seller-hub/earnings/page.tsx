@@ -10,7 +10,7 @@
 import Link from 'next/link';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -99,25 +99,28 @@ export default function EarningsPage() {
       <h1 className="text-screen-title text-text-primary">Earnings</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {isLoading ? (
-        <div aria-busy aria-label="Loading earnings">
-          <Skeleton className="mt-8 h-3 w-24" />
-          <Skeleton className="mt-3 h-10 w-40" />
-          <div className="mt-8 space-y-3">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
+      <StateGate
+        domain="wallet"
+        isLoading={isLoading}
+        isError={isError || !data}
+        skeleton={
+          <div aria-busy aria-label="Loading earnings">
+            <Skeleton className="mt-8 h-3 w-24" />
+            <Skeleton className="mt-3 h-10 w-40" />
+            <div className="mt-8 space-y-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
           </div>
-        </div>
-      ) : isError || !data ? (
-        <EmptyState
-          icon="payout"
-          title="Couldn't load earnings"
-          subtitle="We couldn't reach your payout ledger. Try again in a moment."
-          actionLabel="Retry"
-          onAction={() => void refetch()}
-        />
-      ) : (
+        }
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load earnings",
+          errorRecovery: "We couldn't reach your payout ledger. Try again in a moment.",
+        }}
+      >
+        {data ? (
         <>
           {/* At lg the schedule + balances pin to a left rail and the
               ledger (breakdown, monthly) takes the working column —
@@ -283,7 +286,8 @@ export default function EarningsPage() {
           </div>
           </div>
         </>
-      )}
+        ) : null}
+      </StateGate>
     </div>
   );
 }

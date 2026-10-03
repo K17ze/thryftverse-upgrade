@@ -2,12 +2,14 @@
 
 /**
  * Rail — shared horizontal snap-scroll shelf for home module bands.
- * Edge fades are the scroll affordance: the trailing edge stays faded
- * while content is clipped, the leading edge fades in once scrolled.
- * No fade renders when the rail fits — honest affordance, no chrome.
+ * scroll-padding keeps the snapped first card at the page gutter;
+ * desktop (hover-capable) rail hover/focus surfaces prev/next arrows
+ * that page ~one viewport of cards. No autoplay, no fade mask.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { prefersReducedMotion } from '@/lib/motion';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface RailProps {
   label: string;
@@ -15,10 +17,9 @@ interface RailProps {
   className?: string;
 }
 
-const FADE = 44; // px of edge fade — enough to read as "more this way"
-
 export function Rail({ label, children, className = '' }: RailProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const listId = useId();
   const [edges, setEdges] = useState({ left: false, right: false });
 
   useEffect(() => {
@@ -39,24 +40,48 @@ export function Rail({ label, children, className = '' }: RailProps) {
     };
   }, []);
 
-  const mask =
-    edges.left && edges.right
-      ? `linear-gradient(to right, transparent 0, black ${FADE}px, black calc(100% - ${FADE}px), transparent 100%)`
-      : edges.right
-        ? `linear-gradient(to right, black 0, black calc(100% - ${FADE}px), transparent 100%)`
-        : edges.left
-          ? `linear-gradient(to right, transparent 0, black ${FADE}px, black 100%)`
-          : undefined;
+  const page = (dir: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollBy({
+      left: dir * el.clientWidth * 0.85,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  };
 
   return (
-    <div
-      ref={ref}
-      role="list"
-      aria-label={label}
-      className={`no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:px-6 ${className}`}
-      style={mask ? { WebkitMaskImage: mask, maskImage: mask } : undefined}
-    >
-      {children}
+    <div className="group/rail relative">
+      <div
+        ref={ref}
+        id={listId}
+        role="list"
+        aria-label={label}
+        className={`no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6 ${className}`}
+      >
+        {children}
+      </div>
+      {(['left', 'right'] as const).map((side) => (
+        /* Tailwind v4 emits `flex`/`inline-flex` after `hidden`, so
+           display-gating breaks — the arrows must be opacity +
+           pointer-events gated. `[@media(hover:none)]:hidden` is safe
+           (variant sorts after unconditionals). IconButton injects
+           `disabled:opacity-40`, which sorts after `disabled:opacity-0`
+           at equal specificity — the `!`s keep edge arrows at 0 at
+           rest while hover/focus-within (higher-specificity
+           !important) still reveals them. */
+        <IconButton
+          key={side}
+          contained
+          name={side === 'left' ? 'back' : 'forward'}
+          aria-label={side === 'left' ? `Scroll ${label} back` : `Scroll ${label} forward`}
+          aria-controls={listId}
+          disabled={side === 'left' ? !edges.left : !edges.right}
+          onClick={() => page(side === 'left' ? -1 : 1)}
+          className={`absolute top-1/2 -translate-y-1/2 opacity-0 pointer-events-none transition-opacity disabled:opacity-0! [@media(hover:none)]:hidden [@media(hover:hover)]:group-hover/rail:opacity-100! [@media(hover:hover)]:group-hover/rail:pointer-events-auto [@media(hover:hover)]:group-focus-within/rail:opacity-100! [@media(hover:hover)]:group-focus-within/rail:pointer-events-auto ${
+            side === 'left' ? 'left-2' : 'right-2'
+          }`}
+        />
+      ))}
     </div>
   );
 }

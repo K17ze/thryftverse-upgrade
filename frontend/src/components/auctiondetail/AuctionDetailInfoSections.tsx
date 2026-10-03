@@ -86,7 +86,10 @@ export function AuctionDetailInfoSections({
           />
         ) : auction.bidCount > 0 && bidActivity.length > 0 ? (
           (() => {
-            const topBid = formatBidActivityRow(bidActivity[0], 0, formatFromFiat, serverNow);
+            // "Leading bid" means the standing leader — a withdrawn
+            // row can never own it, even while it still heads the list.
+            const leadingBid = bidActivity.find((bid) => bid.retractedAt == null) ?? bidActivity[0];
+            const topBid = formatBidActivityRow(leadingBid, 0, formatFromFiat, serverNow);
             const stacked = fontScale > 1.2 || width < 390 || topBid.amountText.length > 14;
             return (
               <View style={[styles.bidActivityRow, stacked && styles.bidActivityStacked]}>

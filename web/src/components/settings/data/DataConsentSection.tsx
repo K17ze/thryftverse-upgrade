@@ -1,6 +1,7 @@
 'use client';
 
 import { Skeleton } from '@/components/ui/Skeleton';
+import { SettingsRow } from '../SettingsRow';
 import { Switch } from '../Switch';
 import type { DataFlag } from '@/lib/store/settingsPrefs';
 
@@ -43,7 +44,7 @@ export function DataConsentSection({
     return (
       <div aria-busy aria-label="Loading privacy controls">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[52px] w-full rounded-none" />
+          <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}
       </div>
     );
@@ -66,17 +67,18 @@ export function DataConsentSection({
         </div>
       ) : null}
       {DATA_SWITCHES.map((row) => (
-        <div key={row.key} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">{row.label}</p>
-            <p className="clamp-1 text-caption text-text-muted">{row.sub}</p>
-          </div>
-          <Switch
-            checked={flagValues[row.key]}
-            onChange={(v) => onSyncFlag(row.key, v)}
-            aria-label={row.label}
-          />
-        </div>
+        <SettingsRow
+          key={row.key}
+          label={row.label}
+          subtitle={row.sub}
+          trailing={
+            <Switch
+              checked={flagValues[row.key]}
+              onChange={(v) => onSyncFlag(row.key, v)}
+              aria-label={row.label}
+            />
+          }
+        />
       ))}
     </>
   );

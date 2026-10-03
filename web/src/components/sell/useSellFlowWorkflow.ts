@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Listing } from '@/lib/contracts/domain';
 import { CURRENT_USER } from '@/lib/data/fixtures';
@@ -198,6 +198,14 @@ export function useSellFlowWorkflow() {
     setLostPhotos,
   });
 
+  // Last persisted-write time — the lib hook owns the write itself and
+  // only exposes the saved flash, so the timestamp latches on each flash.
+  // Between debounced writes it still reads the true last-saved time.
+  const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (draftSavedVisible) setDraftSavedAt(new Date());
+  }, [draftSavedVisible]);
+
   const saveAndExit = () => {
     flushDraft();
     router.push('/seller-hub/listings');
@@ -259,6 +267,7 @@ export function useSellFlowWorkflow() {
     errors,
     clearError,
     draftSavedVisible,
+    draftSavedAt,
     saveAndExit,
     bannerDraft,
     handleResume,

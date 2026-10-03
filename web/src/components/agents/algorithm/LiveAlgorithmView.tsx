@@ -23,7 +23,7 @@ function LiveTopicRow({
   onRemove: () => void;
 }) {
   return (
-    <li className="flex min-h-[56px] items-center gap-3 px-4 py-2 sm:px-6">
+    <li className="flex min-h-14 items-center gap-3 px-4 py-2 sm:px-6">
       <span className="flex h-8 w-6 shrink-0 items-center text-text-muted">
         <Icon name={topic.removable ? 'heart' : 'lock'} size={15} />
       </span>
@@ -73,7 +73,7 @@ export function LiveAlgorithmView() {
       {w.access === 'loading' || (w.access === 'ok' && w.isLoading) ? (
         <div aria-busy aria-label="Loading your signals" className="mt-8 space-y-px">
           {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-[56px] w-full rounded-none" />
+            <Skeleton key={i} className="h-14 w-full rounded-none" />
           ))}
         </div>
       ) : w.access === 'blocked' ? (
@@ -94,7 +94,7 @@ export function LiveAlgorithmView() {
       ) : (
         <>
           {w.profile.profileMode === 'non_profiled' ? (
-            <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-[720px]">
+            <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-180">
               <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
               <p className="text-meta leading-relaxed text-text-secondary">
                 Personalised recommendations are off on your account — these
@@ -111,7 +111,7 @@ export function LiveAlgorithmView() {
             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
               {/* Add — the inline add row, same grammar as native */}
               <div className="mt-6 px-4 sm:px-6">
-                <div className="flex gap-2 lg:max-w-[440px]">
+                <div className="flex gap-2 lg:max-w-110">
                   <input
                     type="text"
                     value={w.query}

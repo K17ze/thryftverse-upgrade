@@ -33,7 +33,7 @@ export function Switch({ checked, onChange, disabled, 'aria-label': ariaLabel }:
       >
         <span
           className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full transition-[left,background-color] duration-150 ${
-            checked ? 'left-[26px] bg-text-inverse' : 'left-[3px] bg-text-muted'
+            checked ? 'left-6.5 bg-text-inverse' : 'left-0.75 bg-text-muted'
           }`}
         />
       </span>

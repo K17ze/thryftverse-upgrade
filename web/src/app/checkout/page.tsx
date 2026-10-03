@@ -76,6 +76,9 @@ function CheckoutInner() {
     onezeRequired,
     payableTotal,
     payError,
+    payOutcome,
+    checkOrderStatus,
+    dismissPayOutcome,
     dispatchDays,
     handlePay,
     breakdownOpen,
@@ -183,6 +186,9 @@ function CheckoutInner() {
           onezeRequired={onezeRequired}
           payableTotal={payableTotal}
           payError={payError}
+          payOutcome={payOutcome}
+          onCheckOrderStatus={checkOrderStatus}
+          onDismissPayOutcome={dismissPayOutcome}
           dispatchDays={dispatchDays}
           onOpenBreakdown={() => setBreakdownOpen(true)}
           onPay={handlePay}

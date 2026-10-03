@@ -11,6 +11,7 @@ import {
   type MarketAuctionApi,
 } from '../mappers';
 import type {
+  AuctionAntiSnipingPolicy,
   AuctionBid,
   AuctionMarketItem,
   AuctionTerminalReason,
@@ -36,10 +37,27 @@ interface MarketAuctionDetailApi extends MarketAuctionApi {
   /** Server-computed viewer max bid — the detail read carries it so the
    *  client stops re-deriving it from a 50-bid window. */
   viewerHighestBid?: number | null;
+  /** The viewer's armed proxy ceiling — present only while they hold the
+   *  top row of a live run; a dead (outbid/ended) ceiling reads null. */
+  viewerMaxBidGbp?: number | null;
   /** Monotonic per-auction event sequence — realtime gap detection. */
   auctionSequence?: number | null;
   /** Anti-sniping extension count applied so far. */
   extensionCount?: number;
+  /** Watchers on the run — detail serve only; absent on board rows. */
+  watcherCount?: number;
+  /** Seller-configured bid-step floor — the create POST's minIncrementGbp
+   *  echoed back; a relist carries it forward. */
+  minIncrementGbp?: number | null;
+  /** Per-auction close policy — the detail serve emits it (index.ts
+   *  ~39114); the board list doesn't, so rows stay absent there and
+   *  surfaces resolve to the platform default. */
+  antiSniping?: {
+    enabled?: boolean;
+    windowSeconds?: number | null;
+    extensionSeconds?: number | null;
+    maxExtensions?: number | null;
+  } | null;
 }
 
 const TERMINAL_REASONS: ReadonlySet<string> = new Set([
@@ -78,6 +96,11 @@ function mapAuction(a: MarketAuctionDetailApi): AuctionMarketItem {
     winnerBidderId: a.winnerBidderId ?? null,
     paidAt: a.paidAt ?? null,
     viewerHighestBid: typeof a.viewerHighestBid === 'number' ? a.viewerHighestBid : null,
+    viewerMaxBidGbp: typeof a.viewerMaxBidGbp === 'number' ? a.viewerMaxBidGbp : null,
+    antiSniping: a.antiSniping ?? null,
+    extensionCount: typeof a.extensionCount === 'number' ? a.extensionCount : null,
+    watcherCount: typeof a.watcherCount === 'number' ? a.watcherCount : undefined,
+    minIncrement: typeof a.minIncrementGbp === 'number' ? a.minIncrementGbp : undefined,
   };
 }
 
@@ -366,6 +389,10 @@ export async function fetchAuctionBids(
 export class BidError extends Error {
   minimumNextBidGbp?: number;
   buyNowPriceGbp?: number;
+  /** The server's machine code verbatim ('RETRACTION_WINDOW_CLOSED',
+   *  'AUCTION_NOT_LIVE', 'BUY_NOW_PRICE_CHANGED', …) — callers map it to
+   *  honest copy instead of guessing from the message string. */
+  code?: string;
   /** The response was lost and reconciliation could not prove whether the
    *  write committed — the viewer must check My Bids rather than blindly
    *  retry. */
@@ -417,15 +444,18 @@ export function newAuctionCreateAttemptKey(): string {
 /**
  * Bid payload — POST /auctions/:auctionId/bids.
  *
- * The live route schema (backend/api/src/index.ts:37587) is
- * `additionalProperties: false` over `{ amountGbp, idempotencyKey }` —
- * there is no server-side proxy ceiling (the auction_bids insert never
- * writes is_proxy/max_bid_gbp), so `maxBidGbp` is deliberately absent:
- * sending it would fail validation, and pretending the server holds a
- * ceiling would fabricate capability.
+ * The live route schema (backend/api/src/index.ts:37587) accepts
+ * `{ amountGbp, idempotencyKey, maxBidGbp }` — `maxBidGbp` is the
+ * optional proxy ceiling, validated ≥ amountGbp server-side. When
+ * present the bid enters the second-price resolver: the response's
+ * `currentBidGbp` is the POST-RESOLUTION price (auto defence/advance
+ * rows may move it beyond the submitted amount), and the ledger marks
+ * those rows `isAuto`.
  */
 export interface PlaceAuctionBidInput {
   amountGbp: number;
+  /** Optional proxy ceiling — the viewer's automatic-bid maximum. */
+  maxBidGbp?: number;
   idempotencyKey: string;
 }
 
@@ -485,6 +515,7 @@ async function reconcileBidOutcome(
 
 function toBidError(parsed: ReturnType<typeof parseApiError>, fallback: string): BidError {
   const err = new BidError(parsed.message || fallback);
+  if (parsed.code) err.code = parsed.code;
   if (parsed.structuredDetails?.minimumNextBidGbp) {
     err.minimumNextBidGbp = parsed.structuredDetails.minimumNextBidGbp;
   }
@@ -515,6 +546,9 @@ export async function placeAuctionBid(
       body: JSON.stringify({
         amountGbp: input.amountGbp,
         idempotencyKey: input.idempotencyKey,
+        // The proxy ceiling only goes on the wire when the viewer set
+        // one — a null/absent field keeps the bid a plain fixed offer.
+        ...(input.maxBidGbp != null ? { maxBidGbp: input.maxBidGbp } : {}),
       }),
     });
     return;
@@ -532,6 +566,57 @@ export async function placeAuctionBid(
         'We lost the connection while placing your bid — check My Bids before trying again, in case it went through.';
     }
     throw err;
+  }
+}
+
+// ── Bid retraction — POST /auctions/:auctionId/bids/:bidId/retract ────────
+// eBay grammar: the bidder names a reason; the route withdraws ALL of
+// their bids on that auction (not just the named row) and recomputes the
+// standing price. Errors: 403 not yours, 404, 409 {code:'AUCTION_NOT_LIVE'},
+// 400 {code:'RETRACTION_WINDOW_CLOSED'|'REASON_REQUIRED'}.
+
+export type BidRetractionReason =
+  | 'wrong_amount'
+  | 'description_changed'
+  | 'seller_unreachable';
+
+/** The post-retraction auction echo — the price/count after the
+ *  bidder's rows came out, so callers can patch before the refetch. */
+export interface RetractAuctionBidEcho {
+  id: string;
+  currentBidGbp: number;
+  bidCount: number;
+  minimumNextBidGbp?: number | null;
+}
+
+export interface RetractAuctionBidResult {
+  ok: true;
+  auction: RetractAuctionBidEcho | null;
+}
+
+/** Bidder-only retraction. Naturally idempotent server-side — retracting
+ *  an already-retracted bidder is a no-op — so it rides a plain POST with
+ *  no attempt key; a lost response is safe to retry verbatim. Typed
+ *  failures surface through BidError.code: 'RETRACTION_WINDOW_CLOSED'
+ *  (inside the final 12h with a bid over an hour old),
+ *  'AUCTION_NOT_LIVE' and 'REASON_REQUIRED'. */
+export async function retractAuctionBid(
+  auctionId: string,
+  bidId: string,
+  reason: BidRetractionReason,
+): Promise<RetractAuctionBidResult> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; auction?: RetractAuctionBidEcho }>(
+      `/auctions/${encodeURIComponent(auctionId)}/bids/${encodeURIComponent(bidId)}/retract`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      },
+    );
+    return { ok: true, auction: payload.auction ?? null };
+  } catch (e) {
+    throw toBidError(parseApiError(e), 'Your bid could not be retracted');
   }
 }
 
@@ -895,9 +980,8 @@ export async function cancelAuction(
 
 /**
  * POST /auctions payload — mirrors the live route's Zod schema
- * (backend/api/src/index.ts:37308). No `reservePriceGbp`: the schema
- * drops it silently, so it must not be part of this contract — reserve
- * pricing is a fixture-runtime concept on web until the route supports it.
+ * (backend/api/src/index.ts:37407-37414): reservePriceGbp,
+ * minIncrementGbp and antiSniping are all accepted live.
  */
 export interface CreateAuctionServiceInput {
   listingId: string;
@@ -906,19 +990,43 @@ export interface CreateAuctionServiceInput {
   startingBidGbp: number;
   buyNowPriceGbp?: number;
   minIncrementGbp?: number;
+  /** Seller's reserve floor — the hammer must reach it or nothing sells. */
+  reservePriceGbp?: number;
+  /** Per-auction close policy — the live schema accepts it; a relist
+   *  carries the prior run's settings forward verbatim. */
+  antiSniping?: AuctionAntiSnipingPolicy | null;
   /** One stable key per create form session (minted via
    *  newAuctionCreateAttemptKey) — the backend dedupes on
    *  (seller, idempotency_key) and replays the created auction. */
   idempotencyKey?: string;
 }
 
-export async function createAuction(input: CreateAuctionServiceInput): Promise<AuctionMarketItem> {
+/**
+ * The create POST's honest echo — a fresh create returns the full
+ * market row, an idempotent replay answers the reduced {id, status}
+ * shape. Only the identity is contracted either way: the caller
+ * navigates on the id and the detail read (['auction', id]) resolves
+ * the true row, so the reduced replay is never mapped through
+ * mapAuction — that would fabricate the title and seller identity the
+ * echo doesn't carry, and a committed auction would render 'Untitled'
+ * by 'unknown' until the refetch landed.
+ */
+export interface CreateAuctionEcho {
+  id: string;
+  /** Server lifecycle verbatim when the echo carries it ('live',
+   *  'scheduled', …); absent on the reduced replay. */
+  status?: string;
+}
+
+export async function createAuction(
+  input: CreateAuctionServiceInput,
+): Promise<CreateAuctionEcho> {
   const payload = await fetchJson<{
     ok: true;
     idempotent?: boolean;
     /** A fresh create echoes the full market row; an idempotent replay
      *  answers the reduced shape (sellerId not the seller block, status
-     *  not lifecycle, no title/image) — the optional fields normalise it. */
+     *  not lifecycle, no title/image). */
     auction: MarketAuctionDetailApi & {
       seller?: MarketAuctionDetailApi['seller'];
       lifecycle?: string;
@@ -933,18 +1041,7 @@ export async function createAuction(input: CreateAuctionServiceInput): Promise<A
     body: JSON.stringify(input),
   });
   const raw = payload.auction;
-  return mapAuction({
-    ...raw,
-    seller: raw.seller ?? {
-      id: raw.sellerId ?? '',
-      username: 'unknown',
-      displayName: null,
-      avatarUrl: null,
-    },
-    title: raw.title ?? 'Untitled',
-    imageUrl: raw.imageUrl ?? null,
-    lifecycle: raw.lifecycle ?? raw.status ?? 'upcoming',
-  });
+  return { id: raw.id, status: raw.status ?? raw.lifecycle };
 }
 
 export async function fetchAuctionWatchlist(signal?: AbortSignal): Promise<AuctionMarketItem[]> {
@@ -967,6 +1064,10 @@ export interface MyAuctionBidApi {
     currentBidGbp: number;
     bidCount: number;
     lifecycle: string;
+    /** Canonical end reason ('reserve_not_met', 'payment_expired', …) —
+     *  emitted by the wire (index.ts:39511); lets lost rows state the
+     *  real outcome instead of a flat "Ended". */
+    terminalReason?: string | null;
     winnerBidderId: string | null;
     sellerId: string;
     sellerUsername: string;

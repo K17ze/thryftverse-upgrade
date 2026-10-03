@@ -89,7 +89,7 @@ export function AuthShell({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
         <div className="absolute inset-x-0 bottom-0 p-10 xl:p-12">
-          <p className="text-[26px] font-extrabold tracking-[-0.8px] text-scrim-text-primary">
+          <p className="text-wordmark-lg text-scrim-text-primary">
             ThryftVerse
           </p>
           <p className="mt-2 max-w-sm text-body-large text-scrim-text-secondary">

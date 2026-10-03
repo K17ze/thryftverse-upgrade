@@ -1,5 +1,6 @@
 'use client';
 
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import {
   SUSTAINABILITY_TAG_OPTIONS,
@@ -31,11 +32,14 @@ export function SustainabilityField({
         {SUSTAINABILITY_TAG_OPTIONS.map((opt) => {
           const selected = draft.sustainabilityTags.includes(opt.id);
           return (
-            <button
+            // role="switch" + aria-checked wins over Chip's pressed
+            // semantics — aria-pressed is suppressed so the two state
+            // models never collide.
+            <Chip
               key={opt.id}
-              type="button"
               role="switch"
               aria-checked={selected}
+              aria-pressed={undefined}
               aria-label={`${opt.label} — mark this listing ${opt.label.toLowerCase()}`}
               onClick={() =>
                 update({
@@ -44,15 +48,11 @@ export function SustainabilityField({
                     : [...draft.sustainabilityTags, opt.id],
                 })
               }
-              className={`pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""] ${
-                selected
-                  ? 'bg-brand text-text-inverse'
-                  : 'bg-surface-alt text-text-primary hover:bg-surface-raised'
-              }`}
+              selected={selected}
+              icon={opt.icon}
             >
-              <Icon name={opt.icon} filled={selected} size={16} />
               {opt.label}
-            </button>
+            </Chip>
           );
         })}
       </div>

@@ -139,7 +139,7 @@ export const en = {
       "outfitBuilder": "Outfit builder"
     },
     "header": {
-      "searchPlaceholder": "Search items, brands, members",
+      "searchPlaceholder": "Search for anything",
       "notifications": "Notifications",
       "inbox": "Inbox",
       "bag": "Bag",

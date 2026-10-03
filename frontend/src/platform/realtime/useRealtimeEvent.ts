@@ -6,10 +6,10 @@
  *
  * @example
  * ```tsx
- * // Live auction bid updates
- * const lastBid = useRealtimeEvent<{ bidAmount: number; bidderId: string }>(
- *   `auction.${auctionId}`,
- *   'bid_placed',
+ * // Live auction bid updates (topics are lowercase-normalized server-side)
+ * const lastBid = useRealtimeEvent<{ amountGbp: number; bidderId: string }>(
+ *   `auction:${auctionId.toLowerCase()}`,
+ *   'auction.bid.created',
  * );
  *
  * // Live chat messages

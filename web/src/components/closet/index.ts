@@ -1,5 +1,6 @@
 export { ClosetListingsSection } from './ClosetListingsSection';
 export { ClosetBrandRail } from './ClosetBrandRail';
+export { ClosetFilterControls } from './ClosetFilterControls';
 export { ClosetFilterSheet } from './ClosetFilterSheet';
 export { ClosetSortControl } from './ClosetSortControl';
 export {

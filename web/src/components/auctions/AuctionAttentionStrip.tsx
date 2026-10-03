@@ -99,7 +99,7 @@ export function AuctionAttentionStrip({ kind, auction, myBid }: AuctionAttention
       </Link>
       <Link
         href={kind === 'outbid' ? `/auctions/${auction.id}#bid` : `/auctions/${auction.id}`}
-        className="pressable shrink-0 rounded-full bg-brand px-4 py-2 text-caption font-semibold text-text-inverse hover:bg-brand-pressed"
+        className="pressable inline-flex min-h-11 shrink-0 items-center rounded-full bg-brand px-4 text-caption font-semibold text-text-inverse hover:bg-brand-pressed"
       >
         {k.action}
       </Link>

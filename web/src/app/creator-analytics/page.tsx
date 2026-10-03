@@ -16,6 +16,7 @@
 
 import { useId } from 'react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { parseApiError } from '@/lib/api/http';
 import {
@@ -75,6 +76,8 @@ export default function CreatorAnalyticsPage() {
         id={tabPanelId(tabsId, period)}
         aria-labelledby={tabId(tabsId, period)}
       >
+      {/* Loading wins first — needsSignIn reads true while the session is
+          still resolving, so the wall must wait for the skeleton tier. */}
       {sessionLoading || (armed && summaryQuery.isLoading) ? (
         <AnalyticsSkeleton />
       ) : liveUnavailable ? (
@@ -91,21 +94,24 @@ export default function CreatorAnalyticsPage() {
           actionLabel="Sign in"
           onAction={() => router.push('/auth')}
         />
-      ) : summaryQuery.isError && !summary ? (
-        <EmptyState
-          icon="alert"
-          title="Couldn't load analytics"
-          subtitle={parseApiError(summaryQuery.error, 'The aggregates didn’t come through — try again.').message}
-          actionLabel="Retry"
-          onAction={() => void summaryQuery.refetch()}
-        />
-      ) : !summary ? null : isEmpty ? (
-        <EmptyState
-          icon="analytics"
-          title="No analytics data yet"
-          subtitle="Publish content to see insights."
-        />
       ) : (
+      <StateGate
+        domain="analytics"
+        isLoading={false}
+        isError={summaryQuery.isError && !summary}
+        isEmpty={!summary || isEmpty}
+        skeleton={<AnalyticsSkeleton />}
+        onRetry={() => void summaryQuery.refetch()}
+        copy={{
+          error: "Couldn't load analytics",
+          errorRecovery: parseApiError(
+            summaryQuery.error,
+            'The aggregates didn’t come through — try again.',
+          ).message,
+          empty: 'No analytics data yet — publish content to see insights.',
+        }}
+      >
+        {summary ? (
         <>
           <CreatorAnalyticsHero
             summary={summary}
@@ -144,6 +150,8 @@ export default function CreatorAnalyticsPage() {
             })}`}
           </p>
         </>
+        ) : null}
+      </StateGate>
       )}
       </div>
     </div>

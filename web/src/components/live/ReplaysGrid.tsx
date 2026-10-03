@@ -12,6 +12,7 @@ import type { LiveSession } from '@/lib/data/fixtures-media';
 import { liveSellerOf } from './useLiveSessions';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 
 interface ReplaysGridProps {
   sessions: LiveSession[];
@@ -62,9 +63,9 @@ function ReplayCard({
             <Icon name="play" filled size={20} />
           </span>
           {s.durationMinutes != null ? (
-            <span className="tnum absolute bottom-2 right-2 rounded-md bg-overlay px-1.5 py-0.5 text-meta font-semibold text-scrim-text-primary">
+            <MediaBadge className="tnum absolute bottom-2 right-2">
               {s.durationMinutes} min
-            </span>
+            </MediaBadge>
           ) : null}
         </div>
         <div className="px-0.5 pt-2">

@@ -120,6 +120,39 @@
    Tailwind v4 theme mapping
    ============================================================================ */
 
+/* Default-namespace wipe (audit §1.1): the parallel default grammar
+   (rounded-2xl/3xl/4xl, text-xs…9xl, max-w-3xs/2xs/7xl) can no longer
+   emit utilities — only the token scale below exists. Verified clean:
+   no default text-size or 2xl+ radius utility is used anywhere in src. */
+@theme {
+  --radius-*: initial;
+  --text-*: initial;
+  --container-*: initial;
+}
+
+/* Re-declared survivors — keys measured as live grammar with no token
+   equivalent, restored so the wipe silently unstyles nothing:
+   • bare `rounded` (the deprecated default key, ~30 call sites) already
+     rendered 0.25rem = the token sm value; pinned to it explicitly so the
+     legacy utility resolves to our grammar, not a Tailwind default.
+   • the named max-w-* width scale (256 call sites) has no token
+     replacement; only the keys in use are re-declared — 3xs/2xs/7xl stay
+     removed. New width tokens should live in the inline map below. */
+@theme {
+  --radius: 4px;
+
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+  --container-xl: 36rem;
+  --container-2xl: 42rem;
+  --container-3xl: 48rem;
+  --container-4xl: 56rem;
+  --container-5xl: 64rem;
+  --container-6xl: 72rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -177,8 +210,11 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  --radius-rail: 18px;
   --radius-chat: 20px;
   --radius-sheet: 20px;
+  --radius-xxl: 24px;
+  --radius-full: 999px;
 
   /* Type scale — mirrors mobile TypographyV2: size / line-height / weight /
      letter-spacing are all part of the role. Tracking is the perceptual
@@ -261,6 +297,25 @@
   --text-editorial-title--line-height: 28px;
   --text-editorial-title--letter-spacing: -0.2px;
   --text-editorial-title--font-weight: 400;
+  /* Cover-story headline — the single largest editorial role, used once
+     per surface for a full-bleed media cover (Galleria cover story).
+     Sits above the display scale because a 72dvh cover carries it. */
+  --text-editorial-hero: 56px;
+  --text-editorial-hero--line-height: 58px;
+  --text-editorial-hero--letter-spacing: -0.8px;
+  --text-editorial-hero--font-weight: 700;
+  /* Wordmark — the brand mark is a role, not display copy (mirrors the
+     mobile screens' `wordmark` style): Inter extrabold, tighter tracking
+     than any display size. `wordmark` is the chrome size (header, gate
+     fallback); `wordmark-lg` is the hero size (auth collage). */
+  --text-wordmark: 22px;
+  --text-wordmark--line-height: 28px;
+  --text-wordmark--letter-spacing: -0.8px;
+  --text-wordmark--font-weight: 800;
+  --text-wordmark-lg: 26px;
+  --text-wordmark-lg--line-height: 32px;
+  --text-wordmark-lg--letter-spacing: -0.8px;
+  --text-wordmark-lg--font-weight: 800;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-playfair), Georgia, serif;
@@ -398,13 +453,15 @@ body {
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 .text-editorial-display,
-.text-editorial-title {
+.text-editorial-title,
+.text-editorial-hero {
   font-family: var(--font-playfair), Georgia, serif;
 }
 
-/* Drop-shadow scrim for glyphs over media (mirrors mobile actionGlyph) */
+/* Drop-shadow scrim for glyphs over media (mirrors mobile actionGlyph) —
+   tight edge outline + soft lift so glyphs survive white product photos. */
 .drop-scrim {
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
 }
 
 /* Skeleton shimmer — subtle, restrained */
@@ -660,6 +717,28 @@ h2 {
   .group:focus-within .quick-actions {
     opacity: 1;
     pointer-events: auto;
+  }
+}
+
+/* Tile hover swap — second photo crossfades in on hover-capable devices.
+   Touch devices never load-show it (display none keeps it out of paint). */
+@media (hover: hover) {
+  .tile-alt {
+    opacity: 0;
+    transition: opacity 200ms var(--ease-standard);
+  }
+  .group:hover .tile-alt {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .tile-alt {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-alt {
+    transition: none;
   }
 }
 

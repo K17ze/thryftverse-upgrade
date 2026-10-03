@@ -162,7 +162,7 @@ function ReviewRow({
             className="pressable mt-2 inline-flex max-w-full items-center gap-2 text-meta text-text-muted hover:text-text-secondary"
           >
             {review.listing.imageUrl ? (
-              <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded bg-surface-alt">
+              <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-sm bg-surface-alt">
                 <AppImage src={review.listing.imageUrl} alt="" fill sizes="24px" className="h-full w-full" />
               </span>
             ) : null}

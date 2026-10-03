@@ -7,6 +7,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import * as liveService from '@/lib/api/services/live';
 import { parseApiError } from '@/lib/api/http';
 import { useMyListings } from '@/lib/hooks/queries';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated } from '@/lib/store/useStore';
 import { getListingCoverUri } from '@/lib/utils/media';
@@ -66,6 +67,10 @@ export function useCreateStreamWorkflow() {
 
   const fileRef = useRef<HTMLInputElement>(null);
   const committedRef = useRef(new Set<string>());
+  // Handler-scheduled delay (the fixture submit beat) must not outlive
+  // the screen — an unmount mid-delay would fire setState + router.push
+  // on a dead component.
+  const { scheduleTimeout } = useTimeoutRef();
 
   useEffect(() => {
     setMinStart(toLocalInputValue(new Date(Date.now() + 5 * 60_000)));
@@ -166,7 +171,7 @@ export function useCreateStreamWorkflow() {
         .finally(() => setPending(false));
       return;
     }
-    window.setTimeout(() => {
+    scheduleTimeout(() => {
       const scheduledIso =
         schedule === 'later' ? new Date(startAt).toISOString() : undefined;
       const stream = createHostStream({

@@ -21,7 +21,7 @@ import { focusAdjacentGroupControl } from '@/lib/a11y/focus';
 import { useStore } from '@/lib/store/useStore';
 import { formatCount, formatPrice } from '@/lib/utils/format';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
-import { listingHasPriceDrop, priceDropPercent } from '@/components/closet/closetFilters';
+import { listingHasPriceDrop } from '@/components/closet/closetFilters';
 
 export function ClosetTile({ item, priority }: { item: Listing; priority?: boolean }) {
   const cover = getListingCoverUri(item.images);
@@ -42,14 +42,8 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 19vw, 185px"
           className="media-zoom"
         />
-        {/* Price drop — the contract's originalPrice is the only honest
-            signal (mobile ClosetMediaMosaic badge parity). Sold tiles keep
-            the sold treatment instead. */}
-        {hasPriceDrop ? (
-          <span className="tnum absolute left-1.5 top-1.5 z-elevated rounded-md bg-overlay px-1.5 py-0.5 text-meta font-semibold text-scrim-text-primary">
-            −{priceDropPercent(item)}%
-          </span>
-        ) : null}
+        {/* Price drop reads in the meta line as a struck was-price — no
+            permanent image-corner percentage badge (design contract). */}
         {item.isSold ? (
           <SoldOverlay size="sm" />
         ) : (
@@ -71,7 +65,18 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
         )}
       </div>
       <div className="px-0.5 pt-1.5">
-        <p className="tnum text-caption font-bold text-text-primary">{formatPrice(item.price)}</p>
+        <p className="tnum text-caption font-bold text-text-primary">
+          {formatPrice(item.price)}
+          {hasPriceDrop ? (
+            <>
+              {' '}
+              <s className="font-normal text-text-muted line-through">
+                <span className="sr-only">Was </span>
+                {formatPrice(item.originalPrice!)}
+              </s>
+            </>
+          ) : null}
+        </p>
         {item.brand || item.size ? (
           <p className="clamp-1 text-meta text-text-secondary">
             {item.brand ? <span>{item.brand}</span> : null}
@@ -128,8 +133,7 @@ function SavedTile({
     });
   };
 
-  /* top-N is per-button — the file affordance slides below the price-drop
-     chip when a discounted item carries both. */
+  /* top-N is per-button. */
   const cornerAction =
     'pressable absolute flex h-11 w-11 items-center justify-center transition-opacity [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:opacity-0';
 
@@ -141,9 +145,7 @@ function SavedTile({
           type="button"
           onClick={() => onFile(item)}
           aria-label={`File ${item.title} to a board`}
-          /* Drop chip owns the top-left corner on discounted items — the
-             file affordance slides below it rather than overlapping. */
-          className={`${cornerAction} ${listingHasPriceDrop(item) ? 'top-9' : 'top-0'} left-0`}
+          className={`${cornerAction} left-0 top-0`}
         >
           <Icon name="layers" size={18} className="text-scrim-text-primary drop-scrim" />
         </button>

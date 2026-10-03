@@ -57,7 +57,11 @@ export function AuctionPricingFields({
           <p role="alert" className="text-caption text-danger-text">{errors.startingBid}</p>
         ) : (
           <p className="text-meta text-text-muted">
-            Bids step up in 5% increments from your opening number.
+            {/* The 5% ladder is the fixture grammar — the live server
+                steps each bid just above the last. */}
+            {liveMode
+              ? 'Your opening number sets the floor — each new bid must top the last.'
+              : 'Bids step up in 5% increments from your opening number.'}
           </p>
         )}
       </div>
@@ -98,6 +102,11 @@ export function AuctionPricingFields({
         ) : null}
         {errors.buyNow ? (
           <p role="alert" className="text-caption text-danger-text">{errors.buyNow}</p>
+        ) : buyNowOn ? (
+          <p className="text-meta text-text-muted">
+            The first buyer at this price ends the auction — the lot is
+            gone the moment they pay.
+          </p>
         ) : null}
       </div>
 
@@ -107,9 +116,7 @@ export function AuctionPricingFields({
           type="button"
           aria-pressed={reserveOn}
           onClick={onToggleReserve}
-          disabled={liveMode}
-          aria-disabled={liveMode}
-          className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
         >
           <span
             className={`flex h-5 w-5 items-center justify-center rounded-sm border ${
@@ -121,12 +128,6 @@ export function AuctionPricingFields({
           Reserve price
           <span className="text-meta font-normal text-text-muted">optional</span>
         </button>
-        {liveMode ? (
-          <p className="text-meta text-text-muted">
-            Reserve pricing isn&apos;t supported on web yet — the auction sells
-            to the highest bidder.
-          </p>
-        ) : null}
         {reserveOn ? (
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-large text-text-muted">

@@ -10,6 +10,7 @@
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatMinorAmount } from '@/lib/api/services/fx';
 import { useOnlineStatus } from '@/lib/offline/useOnlineStatus';
@@ -66,6 +67,20 @@ export function ExchangeView() {
     );
   }
 
+  if (workflow.step === 'unknown') {
+    return (
+      <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+        <UnknownOutcomeState
+          body="The confirmation was lost while confirming the exchange — it may have completed. Check the quote status before trying again; if it didn't go through nothing moved."
+          onCheckStatus={() => void workflow.checkExchangeStatus()}
+          checking={workflow.checkingStatus}
+          onDismiss={() => workflow.setStep('review')}
+          dismissLabel="Back to review"
+        />
+      </div>
+    );
+  }
+
   if (workflow.step === 'executing') {
     return (
       <ExchangeExecuting
@@ -112,6 +127,7 @@ export function ExchangeView() {
         exceedsBalance={workflow.exceedsBalance}
         isFetchingQuote={workflow.isFetchingQuote}
         quoteError={workflow.quoteError}
+        quoteErrorKind={workflow.quoteErrorKind}
         quote={workflow.quote}
         rateValueLabel={workflow.rateValueLabel}
         rateObservedLabel={workflow.rateObservedLabel}

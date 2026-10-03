@@ -131,7 +131,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
         {/* Info column — BuyPanel's grammar minus the commerce actions. */}
         <div className="flex min-w-0 flex-col">
           {draft.brand.trim() ? (
-            <span className="text-label text-text-secondary">
+            <span className="text-body-emphasis font-semibold text-text-secondary">
               {draft.brand.trim()}
             </span>
           ) : null}
@@ -158,8 +158,8 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
                   <>
                     <s className="tnum text-body text-text-muted">{formatPrice(rrp)}</s>
                     {rrpDiscount != null ? (
-                      <span className="tnum rounded-full bg-success-subtle px-2 py-0.5 text-meta font-semibold text-success-text">
-                        −{rrpDiscount}%
+                      <span className="tnum text-body font-semibold text-commerce-trust">
+                        {rrpDiscount}% off
                       </span>
                     ) : null}
                   </>

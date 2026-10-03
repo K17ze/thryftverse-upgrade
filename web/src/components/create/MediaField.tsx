@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadMediaFile } from '@/lib/api/services/uploads';
 import type { StagedMediaReceipt } from '@/lib/api/services/creator';
 import { parseApiError } from '@/lib/api/http';
+import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { isCameraCaptureSupported } from '@/lib/media/cameraSupport';
 import { CreateCameraSheet } from './CreateCameraSheet';
@@ -176,12 +177,15 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
               controls={!media.uploading}
             />
           ) : (
-            // Local blob/remote preview — plain img so blob: URLs render.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            // Blob preview while local, remote URL once finalized —
+            // AppImage's blob:/data: branch keeps local picks on a plain
+            // img, remote receipts get next/image.
+            <AppImage
               src={media.previewUrl}
               alt="Selected media preview"
-              className="aspect-[4/5] w-full object-cover"
+              aspectRatio={0.8}
+              sizes="(max-width: 640px) 100vw, 560px"
+              className="w-full"
             />
           )}
 
@@ -208,7 +212,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
                 onClick={() => inputRef.current?.click()}
                 disabled={disabled}
                 aria-label="Replace media"
-                className="pressable flex h-9 w-9 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary"
+                className="pressable flex h-11 w-11 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary"
               >
                 <Icon name="camera" size={17} />
               </button>
@@ -217,7 +221,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
                 onClick={onClear}
                 disabled={disabled}
                 aria-label="Remove media"
-                className="pressable flex h-9 w-9 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary"
+                className="pressable flex h-11 w-11 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary"
               >
                 <Icon name="close" size={17} />
               </button>

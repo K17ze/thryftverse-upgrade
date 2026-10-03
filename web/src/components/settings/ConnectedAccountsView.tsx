@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SettingsSection } from './SettingsSection';
+import { SettingsRow } from './SettingsRow';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -91,7 +92,7 @@ export function ConnectedAccountsView() {
     return (
       <div aria-busy aria-label="Loading connected accounts">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[52px] w-full rounded-none" />
+          <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}
       </div>
     );
@@ -146,17 +147,11 @@ export function ConnectedAccountsView() {
       <SettingsSection title="Sign-in methods">
         {/* Email/password status — truthful state, no dead CTA (there is no
             add-password route; change-password requires a current one). */}
-        <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-          <span className="flex h-11 w-9 shrink-0 items-center text-text-secondary">
-            <Icon name="mail" size={18} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">Email and password</p>
-            <p className="clamp-1 mt-0.5 text-caption text-text-muted">
-              {hasPassword ? 'Active' : 'Not set'}
-            </p>
-          </div>
-        </div>
+        <SettingsRow
+          icon="mail"
+          label="Email and password"
+          subtitle={hasPassword ? 'Active' : 'Not set'}
+        />
 
         {isLive && liveAccounts.isError ? (
           <div className="px-4 py-3.5 sm:px-5">
@@ -173,17 +168,11 @@ export function ConnectedAccountsView() {
             </button>
           </div>
         ) : accounts.length === 0 ? (
-          <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-            <span className="flex h-11 w-9 shrink-0 items-center text-text-secondary">
-              <Icon name="link" size={18} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-body-emphasis text-text-primary">No connected accounts</p>
-              <p className="clamp-1 mt-0.5 text-caption text-text-muted">
-                Connect Google, Apple or Facebook from the sign-in screen
-              </p>
-            </div>
-          </div>
+          <SettingsRow
+            icon="link"
+            label="No connected accounts"
+            subtitle="Connect Google, Apple or Facebook from the sign-in screen"
+          />
         ) : (
           <ul className="divide-y divide-border-subtle">
             {accounts.map((account) => {

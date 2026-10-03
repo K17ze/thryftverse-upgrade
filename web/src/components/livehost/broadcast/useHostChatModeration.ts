@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { getApiBaseUrl, getAuthSession, parseApiError } from '@/lib/api/http';
+import { parseApiError } from '@/lib/api/http';
 import * as liveService from '@/lib/api/services/live';
+import { useChatRealtime } from '@/lib/hooks/chat-realtime';
+import { useHydrated } from '@/lib/store/useStore';
 import type { LiveChatMessage } from '@/components/live/useLiveChat';
 import type { LiveRoomEndSummary } from '@/components/live/useLiveRoom';
 import {
@@ -148,184 +150,117 @@ export function useHostChatModeration({
     };
   }, [active, sessionId, isGuest, attempt]);
 
-  // ── SSE session channel ──
-  useEffect(() => {
-    if (!active || !sessionId || isGuest || phase === 'ended') return;
+  // ── SSE session channel — `live.session:{id}` rides the shared
+  //    multiplexed stream useChatRealtime owns (the same grammar the
+  //    viewer's useLiveRealtimeChannel follows): ONE app connection, the
+  //    topic admitted pre-live for the host, per-topic seq watermarks,
+  //    gap-or-reconnect resync through onResync. The sessionIdRef guard
+  //    replaces the pump's `disposed` flag — a resnapshot resolving after
+  //    a session switch must not land on the new console's state. ──
+  const hydrated = useHydrated();
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
+  const currentSession = () => sessionIdRef.current;
 
-    const topic = `live.session:${sessionId}`;
-    let disposed = false;
-    let controller: AbortController | null = null;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let connectAttempt = 0;
-
-    const resnapshot = () => {
-      if (phaseRef.current === 'live') {
-        void liveService
-          .fetchStreamChatMessages(sessionId)
-          .then((rows) => {
-            if (disposed) return;
-            seenIds.current = new Set(rows.map((r) => r.id));
-            const map = chatterMapRef.current;
-            for (const r of rows) {
-              if (!r.isSeller && r.userId) map.set(r.userId, r.userName);
-            }
-            setChatters(
-              [...map.entries()].map(([userId, userName]) => ({
-                userId,
-                userName,
-              })),
-            );
-            setMessages((prev) => [
-              ...prev.filter((m) => m.kind === 'system'),
-              ...rows.map(mapMessage),
-            ]);
-          })
-          .catch(() => {});
-      }
+  const resnapshot = useCallback(() => {
+    const sid = currentSession();
+    if (!sid) return;
+    if (phaseRef.current === 'live') {
       void liveService
-        .fetchMutedStreamViewers(sessionId)
+        .fetchStreamChatMessages(sid)
         .then((rows) => {
-          if (!disposed) setMutedViewers(rows);
+          if (sessionIdRef.current !== sid) return;
+          seenIds.current = new Set(rows.map((r) => r.id));
+          const map = chatterMapRef.current;
+          for (const r of rows) {
+            if (!r.isSeller && r.userId) map.set(r.userId, r.userName);
+          }
+          setChatters(
+            [...map.entries()].map(([userId, userName]) => ({
+              userId,
+              userName,
+            })),
+          );
+          setMessages((prev) => [
+            ...prev.filter((m) => m.kind === 'system'),
+            ...rows.map(mapMessage),
+          ]);
         })
         .catch(() => {});
-      void qc.invalidateQueries({ queryKey: ['live-current-lot', sessionId] });
-      void qc.invalidateQueries({ queryKey: ['live-lots', sessionId] });
-      void qc.invalidateQueries({ queryKey: ['live-sessions'] });
-    };
+    }
+    void liveService
+      .fetchMutedStreamViewers(sid)
+      .then((rows) => {
+        if (sessionIdRef.current === sid) setMutedViewers(rows);
+      })
+      .catch(() => {});
+    void qc.invalidateQueries({ queryKey: ['live-current-lot', sid] });
+    void qc.invalidateQueries({ queryKey: ['live-lots', sid] });
+    void qc.invalidateQueries({ queryKey: ['live-sessions'] });
+  }, [qc, mapMessage]);
 
-    const handleEvent = (event: RealtimeEnvelope) => {
-      const payload = event.payload ?? {};
-      switch (event.type) {
-        case 'live.chat.message': {
-          const message = payload.message as
-            | liveService.StreamChatMessage
-            | undefined;
-          if (message?.id) appendMessage(message);
-          return;
-        }
-        case 'live.viewer_count.update': {
-          if (typeof payload.count === 'number') setViewerCount(payload.count);
-          return;
-        }
-        case 'live.session.ended': {
-          onSessionEnded({
-            totalViewers:
-              typeof payload.totalViewers === 'number' ? payload.totalViewers : 0,
-            lotsSold: typeof payload.lotsSold === 'number' ? payload.lotsSold : 0,
-            totalSales:
-              typeof payload.totalSales === 'number' ? payload.totalSales : 0,
-          });
-          void qc.invalidateQueries({ queryKey: ['live-sessions'] });
-          return;
-        }
-        case 'live.viewer.muted':
-        case 'live.viewer.unmuted': {
-          void liveService
-            .fetchMutedStreamViewers(sessionId)
-            .then((rows) => {
-              if (!disposed) setMutedViewers(rows);
-            })
-            .catch(() => {});
-          return;
-        }
-        case 'live.viewer.kicked': {
-          return;
-        }
-        default: {
-          if (
-            event.type === 'live.bid.placed' ||
-            event.type === 'live.current_lot.update' ||
-            (event.type?.startsWith('lot.') ?? false)
-          ) {
-            void qc.invalidateQueries({
-              queryKey: ['live-current-lot', sessionId],
-            });
-            void qc.invalidateQueries({ queryKey: ['live-lots', sessionId] });
-          }
-        }
+  const handleEvent = (event: RealtimeEnvelope) => {
+    const sid = currentSession();
+    const payload = event.payload ?? {};
+    switch (event.type) {
+      case 'live.chat.message': {
+        const message = payload.message as
+          | liveService.StreamChatMessage
+          | undefined;
+        if (message?.id) appendMessage(message);
+        return;
       }
-    };
-
-    const connect = async () => {
-      controller = new AbortController();
-      try {
-        const auth = await getAuthSession();
-        if (disposed || !auth?.accessToken) return;
-
-        const url = `${getApiBaseUrl()}/realtime/stream?topics=${encodeURIComponent(
-          topic,
-        )}`;
-        const response = await fetch(url, {
-          headers: { Authorization: `Bearer ${auth.accessToken}` },
-          signal: controller.signal,
+      case 'live.viewer_count.update': {
+        if (typeof payload.count === 'number') setViewerCount(payload.count);
+        return;
+      }
+      case 'live.session.ended': {
+        onSessionEnded({
+          totalViewers:
+            typeof payload.totalViewers === 'number' ? payload.totalViewers : 0,
+          lotsSold: typeof payload.lotsSold === 'number' ? payload.lotsSold : 0,
+          totalSales:
+            typeof payload.totalSales === 'number' ? payload.totalSales : 0,
         });
-        if (!response.ok || !response.body) {
-          throw new Error(`stream failed (${response.status})`);
-        }
-
-        connectAttempt = 0;
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let dataLines: string[] = [];
-
-        const flush = () => {
-          if (dataLines.length === 0) return;
-          try {
-            handleEvent(JSON.parse(dataLines.join('\n')) as RealtimeEnvelope);
-          } catch {
-            // Malformed frame — the reconnect resnapshot covers the gap.
-          }
-          dataLines = [];
-        };
-
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done || disposed) break;
-          buffer += decoder.decode(value, { stream: true });
-          let newline: number;
-          while ((newline = buffer.indexOf('\n')) >= 0) {
-            const line = buffer.slice(0, newline).replace(/\r$/, '');
-            buffer = buffer.slice(newline + 1);
-            if (line === '') flush();
-            else if (line.startsWith('data:'))
-              dataLines.push(line.slice(5).trimStart());
-          }
-        }
-      } catch {
-        // Intentional abort or a network drop — reconnect below.
-      } finally {
-        controller = null;
+        void qc.invalidateQueries({ queryKey: ['live-sessions'] });
+        return;
       }
+      case 'live.viewer.muted':
+      case 'live.viewer.unmuted': {
+        if (!sid) return;
+        void liveService
+          .fetchMutedStreamViewers(sid)
+          .then((rows) => {
+            if (sessionIdRef.current === sid) setMutedViewers(rows);
+          })
+          .catch(() => {});
+        return;
+      }
+      case 'live.viewer.kicked': {
+        return;
+      }
+      default: {
+        if (
+          event.type === 'live.bid.placed' ||
+          event.type === 'live.current_lot.update' ||
+          (event.type?.startsWith('lot.') ?? false)
+        ) {
+          void qc.invalidateQueries({
+            queryKey: ['live-current-lot', sessionId],
+          });
+          void qc.invalidateQueries({ queryKey: ['live-lots', sessionId] });
+        }
+      }
+    }
+  };
 
-      if (disposed) return;
-      resnapshot();
-      const delayMs = Math.min(1000 * 2 ** connectAttempt, 15_000);
-      connectAttempt += 1;
-      retryTimer = setTimeout(() => {
-        if (!disposed) void connect();
-      }, delayMs);
-    };
-
-    void connect();
-
-    return () => {
-      disposed = true;
-      controller?.abort();
-      if (retryTimer) clearTimeout(retryTimer);
-    };
-  }, [
-    active,
-    sessionId,
-    isGuest,
-    phase,
-    myId,
-    qc,
-    appendMessage,
-    mapMessage,
-    onSessionEnded,
-  ]);
+  useChatRealtime({
+    topics: [sessionId ? `live.session:${sessionId}` : null],
+    enabled:
+      hydrated && active && Boolean(sessionId) && !isGuest && phase !== 'ended',
+    onEvent: handleEvent,
+    onResync: resnapshot,
+  });
 
   const send =
     active && phase === 'live' && sessionId

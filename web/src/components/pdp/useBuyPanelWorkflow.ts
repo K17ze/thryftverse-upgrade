@@ -12,6 +12,7 @@ import { useCreateConversation } from '@/lib/hooks/queries';
 import { recordSentOffer } from '@/lib/data/fixtures-commerce';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
+import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import * as commerceService from '@/lib/api/services/commerce';
 import * as listingsService from '@/lib/api/services/listings';
 import * as priceAlertsService from '@/lib/api/services/priceAlerts';
@@ -46,6 +47,11 @@ export function useBuyPanelWorkflow(listing: Listing) {
   const [offerOpen, setOfferOpen] = useState(false);
   const [offerSending, setOfferSending] = useState(false);
   const offerKeyRef = useRef<string | null>(null);
+  // 'unknown' — the offer POST's response was lost and the service's
+  // by-key reconciliation couldn't settle it. The key stays armed so a
+  // resend replays the same offer instead of double-sending.
+  const [offerOutcome, setOfferOutcome] = useState<'unknown' | null>(null);
+  const [checkingOfferStatus, setCheckingOfferStatus] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const sizeGuide = resolveSizeGuide(listing);
@@ -139,6 +145,16 @@ export function useBuyPanelWorkflow(listing: Listing) {
           : `${formatCount(listing.likes)} people like this`,
       );
     }
+    // Watcher-analog — the engagement rollup's board saves (live payloads
+    // only; the contract leaves it absent rather than zero). "X watchers"
+    // on eBay's VI page; here it's the same intent made visible.
+    if (typeof listing.collectionSaveCount === 'number' && listing.collectionSaveCount > 0) {
+      demand.push(
+        listing.collectionSaveCount === 1
+          ? 'saved to 1 board'
+          : `saved to ${formatCount(listing.collectionSaveCount)} boards`,
+      );
+    }
     if (soldComps && soldComps.count >= 2) {
       demand.push(`${soldComps.count} similar sold`);
     }
@@ -148,7 +164,7 @@ export function useBuyPanelWorkflow(listing: Listing) {
       );
     }
     return demand.length
-      ? `One only · ${demand.slice(0, 3).join(' · ')}`
+      ? `One only · ${demand.slice(0, 2).join(' · ')}`
       : 'One only — once it’s gone, it’s gone';
   })();
 
@@ -245,12 +261,18 @@ export function useBuyPanelWorkflow(listing: Listing) {
             router.push(`/inbox/${offer.conversationId}`);
           }
         })
-        .catch((error) =>
+        .catch((error) => {
+          if (isOutcomeAmbiguous(error)) {
+            // The keyed write may have committed before its response was
+            // lost — unknown is the honest state, not a failure toast.
+            setOfferOutcome('unknown');
+            return;
+          }
           show(
             parseApiError(error, 'Could not send the offer — try again.').message,
             'error',
-          ),
-        )
+          );
+        })
         .finally(() => setOfferSending(false));
       return;
     }
@@ -258,6 +280,36 @@ export function useBuyPanelWorkflow(listing: Listing) {
     setOfferOpen(false);
     void queryClient.invalidateQueries({ queryKey: ['listing-offer', listing.id] });
     show(`Offer sent — ${formatPrice(amount)}`, 'success');
+  };
+
+  /** 'Check status' on the unknown offer — the same lookup-by-key read
+   *  the write path reconciles with. The returned offer proves the send
+   *  committed and lands on the real success path; null is the server's
+   *  safe_to_retry verdict, so the sheet's resend replays the same key. */
+  const checkOfferStatus = async () => {
+    const key = offerKeyRef.current;
+    if (checkingOfferStatus || !key) return;
+    setCheckingOfferStatus(true);
+    try {
+      const offer = await commerceService.lookupOfferByIdempotencyKey(key);
+      if (offer) {
+        offerKeyRef.current = null;
+        setOfferOutcome(null);
+        setOfferOpen(false);
+        void queryClient.invalidateQueries({ queryKey: ['listing-offer', listing.id] });
+        show(`Offer sent — ${formatPrice(offer.offerPriceGbp)}`, 'success');
+        if (offer.conversationId) {
+          router.push(`/inbox/${offer.conversationId}`);
+        }
+        return;
+      }
+      setOfferOutcome(null);
+      show('No offer was recorded — send it again when you’re ready.', 'info');
+    } catch {
+      // Stay on unknown — the read itself dropped; nothing is claimed.
+    } finally {
+      setCheckingOfferStatus(false);
+    }
   };
 
   return {
@@ -286,6 +338,10 @@ export function useBuyPanelWorkflow(listing: Listing) {
     offerOpen,
     setOfferOpen,
     offerSending,
+    offerOutcome,
+    setOfferOutcome,
+    checkingOfferStatus,
+    checkOfferStatus,
     showPriceAlert,
     priceAlertEnabled,
     priceAlertMutation,

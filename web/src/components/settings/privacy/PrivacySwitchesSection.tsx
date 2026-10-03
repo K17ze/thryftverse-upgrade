@@ -53,7 +53,7 @@ export function PrivacySwitchesSection({
     return (
       <div aria-busy aria-label="Loading privacy settings">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[52px] w-full rounded-none" />
+          <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}
       </div>
     );
@@ -62,17 +62,18 @@ export function PrivacySwitchesSection({
   return (
     <>
       {PRIVACY_SWITCHES.map((row) => (
-        <div key={row.key} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">{row.label}</p>
-            <p className="clamp-1 text-caption text-text-muted">{row.sub}</p>
-          </div>
-          <Switch
-            checked={flagValues[row.key]}
-            onChange={(v) => onSetFlag(row.key, v)}
-            aria-label={row.label}
-          />
-        </div>
+        <SettingsRow
+          key={row.key}
+          label={row.label}
+          subtitle={row.sub}
+          trailing={
+            <Switch
+              checked={flagValues[row.key]}
+              onChange={(v) => onSetFlag(row.key, v)}
+              aria-label={row.label}
+            />
+          }
+        />
       ))}
       {syncs && isError ? (
         <div className="px-4 py-3 sm:px-5">

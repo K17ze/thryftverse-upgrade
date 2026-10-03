@@ -13,6 +13,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import type { AuctionViewModel } from '@/lib/contracts/auction';
@@ -77,16 +78,20 @@ function TextAction({
  * behind it, so the demo never offers the button.
  */
 function SellerRowActions({ auction }: { auction: AuctionViewModel }) {
+  const router = useRouter();
   const actions = sellerLifecycleActions(auction).filter(
     (action) => action !== 'accept_highest_bid' || DATA_MODE === 'live',
   );
-  const [confirming, setConfirming] = useState<SellerLifecycleAction | null>(null);
+  // Only the real writes arm an inline confirm — relist navigates.
+  const [confirming, setConfirming] = useState<
+    Exclude<SellerLifecycleAction, 'relist'> | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const cancel = useCancelAuction(auction.id);
   const acceptHighest = useAcceptHighestBid(auction.id);
   const pending = cancel.isPending || acceptHighest.isPending;
 
-  const commit = (action: SellerLifecycleAction) => {
+  const commit = (action: Exclude<SellerLifecycleAction, 'relist'>) => {
     setError(null);
     const options = {
       onSuccess: () => setConfirming(null),
@@ -117,6 +122,15 @@ function SellerRowActions({ auction }: { auction: AuctionViewModel }) {
           {actions.includes('cancel') ? (
             <TextAction tone="danger" onClick={() => setConfirming('cancel')}>
               Cancel auction
+            </TextAction>
+          ) : null}
+          {actions.includes('relist') ? (
+            <TextAction
+              onClick={() =>
+                router.push(`/auctions/create?relist=${encodeURIComponent(auction.id)}`)
+              }
+            >
+              Relist
             </TextAction>
           ) : null}
         </div>

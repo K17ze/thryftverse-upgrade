@@ -15,6 +15,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
+import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
@@ -153,13 +154,13 @@ export function RelatedLooks({ look }: { look: Look }) {
           />
           {total > shown ? (
             <div className="mt-4 flex justify-center">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
                 onClick={() => setShown((n) => n + PAGE)}
-                className="pressable h-10 rounded-full bg-surface-alt px-5 text-body-emphasis font-medium text-text-primary hover:bg-surface-raised"
               >
                 Show more
-              </button>
+              </Button>
             </div>
           ) : null}
         </>

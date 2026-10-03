@@ -151,6 +151,9 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
           ref={workflow.scrollRef}
           onScroll={workflow.onStreamScroll}
           role="log"
+          // role="log" implies polite already — stated explicitly so the
+          // live-region contract survives a role refactor.
+          aria-live="polite"
           aria-label="Messages"
           className="h-full overflow-y-auto px-3 py-4 md:px-4"
         >

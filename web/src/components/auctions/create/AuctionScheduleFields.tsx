@@ -2,6 +2,7 @@
 
 import {
   DURATIONS,
+  formatScheduledStart,
   onRadioGroupKeyDown,
 } from './CreateAuctionPrimitives';
 
@@ -26,6 +27,12 @@ export function AuctionScheduleFields({
   onDurationChange,
   error,
 }: AuctionScheduleFieldsProps) {
+  const duration = DURATIONS.find((option) => option.hours === durationHours);
+  const startMs = schedule === 'later' ? Date.parse(startAt) : NaN;
+  const closesIso = Number.isFinite(startMs)
+    ? new Date(startMs + durationHours * 3_600_000).toISOString()
+    : null;
+
   return (
     <>
       {/* Schedule */}
@@ -103,7 +110,16 @@ export function AuctionScheduleFields({
           ))}
         </div>
         <p className="text-meta text-text-muted">
-          {DURATIONS.find((option) => option.hours === durationHours)?.hint ?? ''} window
+          {closesIso
+            ? `Closes ${formatScheduledStart(closesIso)}`
+            : `${duration?.hint ?? ''} window — closes ${duration?.label ?? ''} after it opens`}
+        </p>
+        {/* Honest marketplace rule, not a control — anti-sniping is on
+            for every auction (server default and the fixture runtime
+            both apply it), so it reads as a fact rather than a toggle. */}
+        <p className="text-meta text-text-muted">
+          A bid inside the final 2 minutes extends the close — anti-sniping
+          stays on.
         </p>
       </div>
     </>

@@ -16,7 +16,7 @@
  */
 
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import {
   useFulfilmentCounts,
   useSellerStandards,
@@ -37,19 +37,17 @@ export default function SellerSettingsPage() {
       <h1 className="text-screen-title text-text-primary">Shop settings</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {away.isLoading ? (
-        <SellerSettingsSkeleton />
-      ) : away.isError ? (
-        <div className="mt-8">
-          <EmptyState
-            icon="alert"
-            title="Couldn't load shop settings"
-            subtitle="We couldn't reach your preferences. Try again in a moment."
-            actionLabel="Retry"
-            onAction={() => void away.refetch()}
-          />
-        </div>
-      ) : (
+      <StateGate
+        domain="sellerHub"
+        isLoading={away.isLoading}
+        isError={away.isError}
+        skeleton={<SellerSettingsSkeleton />}
+        onRetry={() => void away.refetch()}
+        copy={{
+          error: "Couldn't load shop settings",
+          errorRecovery: "We couldn't reach your preferences. Try again in a moment.",
+        }}
+      >
         <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-16">
           {/* Holiday mode */}
           <HolidayModeSection />
@@ -59,8 +57,8 @@ export default function SellerSettingsPage() {
             <h2 className="text-section-title font-semibold text-text-primary">Seller standards</h2>
             {standards.isLoading ? (
               <div className="mt-3 space-y-2" aria-busy aria-label="Loading seller standards">
-                <div className="h-11 w-full animate-pulse rounded bg-surface-alt" />
-                <div className="h-11 w-full animate-pulse rounded bg-surface-alt" />
+                <div className="h-11 w-full animate-pulse rounded-sm bg-surface-alt" />
+                <div className="h-11 w-full animate-pulse rounded-sm bg-surface-alt" />
               </div>
             ) : standards.isError ? (
               <p className="mt-3 text-body text-text-muted">
@@ -81,7 +79,7 @@ export default function SellerSettingsPage() {
             ) : null}
           </section>
         </div>
-      )}
+      </StateGate>
     </div>
   );
 }

@@ -6,6 +6,7 @@
  * error recovery, SLA dispatch certainty, and statutory disclosures.
  */
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import type { CheckoutTotals } from '@/lib/commerce/postage';
@@ -14,6 +15,7 @@ import { CHECKOUT_STAGE_LABELS, type CheckoutPayStage } from './CheckoutProgress
 import { OrderSummary } from './OrderSummary';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatIze } from '@/components/wallet/convertViewModel';
 import { formatPrice } from '@/lib/utils/format';
@@ -32,6 +34,11 @@ interface CheckoutAsideProps {
   onezeRequired: number;
   payableTotal: number;
   payError: string | null;
+  /** 'unknown' — the pay request's response was lost mid-flight; an
+   *  order may exist. Renders the check-status recovery, not an error. */
+  payOutcome?: 'unknown' | null;
+  onCheckOrderStatus?: () => void;
+  onDismissPayOutcome?: () => void;
   dispatchDays: number;
   onOpenBreakdown: () => void;
   onPay: () => void;
@@ -51,10 +58,34 @@ export function CheckoutAside({
   onezeRequired,
   payableTotal,
   payError,
+  payOutcome = null,
+  onCheckOrderStatus,
+  onDismissPayOutcome,
   dispatchDays,
   onOpenBreakdown,
   onPay,
 }: CheckoutAsideProps) {
+  // Failure recovery (Baymard): on submit failure the alert takes
+  // programmatic focus and scrolls into view — selections are never
+  // cleared, so the user fixes the tender, not the whole form.
+  const payErrorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!payError) return;
+    payErrorRef.current?.scrollIntoView({ block: 'center' });
+    payErrorRef.current?.focus();
+  }, [payError]);
+
+  // One commit label shared by the aside CTA and the small-screen commit
+  // bar — "Place order" leads so the review step never reads as a
+  // confirmation page (Baymard review-step rule).
+  const ctaContent = paying ? (
+    (payStage ? CHECKOUT_STAGE_LABELS[payStage] : 'Processing…')
+  ) : useOneze ? (
+    <>Place order · <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
+  ) : (
+    <>Place order · <span className="tnum">{formatPrice(payableTotal)}</span></>
+  );
+
   return (
     <aside className="lg:sticky lg:top-20 lg:self-start">
       <OrderSummary
@@ -99,19 +130,29 @@ export function CheckoutAside({
         disabled={!canPay}
         onClick={onPay}
       >
-        {paying ? (
-          (payStage ? CHECKOUT_STAGE_LABELS[payStage] : 'Processing…')
-        ) : useOneze ? (
-          <>Pay <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
-        ) : (
-          <>Pay <span className="tnum">{formatPrice(payableTotal)}</span></>
-        )}
+        {ctaContent}
       </Button>
 
-      {/* Pay Error Recovery Alert */}
-      {payError ? (
+      {/* Unknown outcome — the pay response was lost mid-flight. Not an
+          error: the recovery is the orders read, never a blind retry. */}
+      {payOutcome === 'unknown' ? (
+        <div className="mt-3 rounded-lg border border-border-subtle">
+          <UnknownOutcomeState
+            compact
+            body={payError ?? 'The confirmation was lost — check your orders before trying again.'}
+            onCheckStatus={() => onCheckOrderStatus?.()}
+            onDismiss={onDismissPayOutcome}
+            dismissLabel="Back to checkout"
+          />
+        </div>
+      ) : null}
+
+      {/* Pay Error Recovery Alert — focused + scrolled to on failure */}
+      {payError && payOutcome !== 'unknown' ? (
         <div
+          ref={payErrorRef}
           role="alert"
+          tabIndex={-1}
           className="mt-3 flex items-start gap-2 rounded-lg bg-danger-subtle px-3.5 py-3"
         >
           <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-danger-text" />
@@ -169,6 +210,33 @@ export function CheckoutAside({
         </Link>
         .
       </p>
+
+      {/* Sticky commit bar — below lg the summary falls under the rail,
+          so Place order would sit below the fold at review (Baymard).
+          Clears the 68px mobile tab bar (<md); a hairline-topped flat
+          strip, same grammar as the tab bar. */}
+      <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-sticky border-t border-border-subtle bg-surface px-4 py-3 md:bottom-0 lg:hidden">
+        <div className="mx-auto flex max-w-[1000px] items-center gap-3">
+          <p className="shrink-0">
+            <span className="block text-meta text-text-muted">Total</span>
+            <span className="tnum block text-body-emphasis font-semibold text-text-primary">
+              {useOneze ? `${formatIze(onezeRequired)} 1ZE` : formatPrice(payableTotal)}
+            </span>
+          </p>
+          <div className="min-w-0 flex-1">
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              icon="lock"
+              disabled={!canPay}
+              onClick={onPay}
+            >
+              {ctaContent}
+            </Button>
+          </div>
+        </div>
+      </div>
     </aside>
   );
 }

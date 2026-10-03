@@ -11,7 +11,7 @@
  * keeps the sheet/toolbar pattern.
  */
 
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useCategoryDirectory } from './useCategoryDirectory';
 import type { Listing, ListingCondition } from '@/lib/contracts/domain';
@@ -70,6 +70,17 @@ export function RefinementRail({
 }: RefinementRailProps) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expandedOptions, setExpandedOptions] = useState<Record<string, boolean>>({});
+  const railRef = useRef<HTMLDivElement>(null);
+  // Clear-all unmounts its own button the moment the write lands —
+  // remember the intent so focus lands on the first facet group instead
+  // of dropping to <body>.
+  const clearFocusPending = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!clearFocusPending.current || activeCount > 0) return;
+    clearFocusPending.current = false;
+    railRef.current?.querySelector('button')?.focus();
+  }, [activeCount]);
 
   const { categories: directoryCategories } = useCategoryDirectory();
   const categoryNames = useMemo(
@@ -139,15 +150,6 @@ export function RefinementRail({
 
     g.push(
       {
-        key: 'brand',
-        title: 'Brand',
-        options: optionsWithSelected(listings, filters, 'brand'),
-        isSelected: (o) =>
-          filters.brands.some((b) => b.trim().toLowerCase() === o.value),
-        toggle: (o) =>
-          onChange({ ...filters, brands: toggleValue(filters.brands, o.label) }),
-      },
-      {
         key: 'size',
         title: 'Size',
         options: optionsWithSelected(listings, filters, 'size'),
@@ -155,6 +157,15 @@ export function RefinementRail({
           filters.sizes.some((s) => s.trim().toLowerCase() === o.value),
         toggle: (o) =>
           onChange({ ...filters, sizes: toggleValue(filters.sizes, o.label) }),
+      },
+      {
+        key: 'brand',
+        title: 'Brand',
+        options: optionsWithSelected(listings, filters, 'brand'),
+        isSelected: (o) =>
+          filters.brands.some((b) => b.trim().toLowerCase() === o.value),
+        toggle: (o) =>
+          onChange({ ...filters, brands: toggleValue(filters.brands, o.label) }),
       },
       {
         key: 'colour',
@@ -208,21 +219,23 @@ export function RefinementRail({
   );
 
   return (
-    <div className="pb-4">
-      <div className="flex h-9 items-center justify-between">
-        <h2 className="text-label text-text-muted">
-          Refine
-        </h2>
-        {activeCount > 0 ? (
+    <div ref={railRef} className="pb-4">
+      {/* No "Refine" heading — the groups label themselves. The row only
+          exists to host Clear all, and only while facets are applied. */}
+      {activeCount > 0 ? (
+        <div className="flex h-9 items-center justify-end">
           <button
             type="button"
-            onClick={onClearAll}
+            onClick={() => {
+              clearFocusPending.current = true;
+              onClearAll();
+            }}
             className="pressable rounded-md px-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
           >
             Clear all
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <ul className="divide-y divide-border-subtle border-b border-border-subtle">
         {activeGroups.map((group) => {
@@ -243,7 +256,7 @@ export function RefinementRail({
                 }
                 className="pressable flex h-10 w-full items-center justify-between text-left"
               >
-                <span className="text-label text-text-primary">
+                <span className="text-body-emphasis font-semibold text-text-primary">
                   {group.title}
                 </span>
                 <Icon
@@ -291,7 +304,7 @@ export function RefinementRail({
       </ul>
 
       <div className="pt-3">
-        <h3 className="text-label text-text-muted">
+        <h3 className="text-body-emphasis font-semibold text-text-primary">
           Price
         </h3>
         <PriceFacetGroup filters={filters} onChange={onChange} />

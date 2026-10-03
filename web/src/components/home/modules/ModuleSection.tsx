@@ -14,9 +14,9 @@
  * the client is about to hide.
  */
 
-import Link from 'next/link';
 import { useCallback, useRef } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useToast } from '@/components/ui/Toast';
 import { useHydrated } from '@/lib/store/useStore';
 import { moduleSuppressed, useFeedPrefs } from '@/lib/feedPrefs';
@@ -146,41 +146,40 @@ export function ModuleSection({
         if (target.closest('a[href],button')) fatigue.noteEngagement();
       }}
     >
-      <header className="mb-3 flex items-baseline justify-between gap-4 px-4 sm:px-6">
-        <h2 className="text-section-title font-semibold text-text-primary">{title}</h2>
-        <div className="flex shrink-0 items-center gap-0.5">
-          {href ? (
-            <Link
-              href={href}
-              className="pressable flex shrink-0 items-center gap-0.5 text-body font-medium text-text-secondary hover:text-text-primary"
-            >
-              {linkLabel}
-              <Icon name="forward" size={14} />
-            </Link>
-          ) : action ? (
-            <button
-              type="button"
-              onClick={action.onClick}
-              className="pressable shrink-0 text-body font-medium text-text-secondary hover:text-text-primary"
-            >
-              {action.label}
-            </button>
-          ) : null}
-          {moduleId ? (
-            // Dismiss — transparent 44px target, 15px glyph, no chrome.
-            // -my-2 keeps the baseline row at text height; -mr-2 aligns
-            // the glyph edge with the content gutter.
-            <button
-              type="button"
-              data-module-dismiss
-              onClick={() => fatigue.dismiss(title)}
-              aria-label={`Hide ${title}`}
-              className="pressable -my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
-            >
-              <Icon name="close" size={15} />
-            </button>
-          ) : null}
-        </div>
+      <header className="mb-3 flex items-baseline">
+        <SectionHeader
+          title={title}
+          href={href}
+          actionLabel={linkLabel}
+          className="min-w-0 flex-1"
+        />
+        {action || moduleId ? (
+          <div className="flex shrink-0 items-center gap-0.5 pr-4 sm:pr-6">
+            {action ? (
+              <button
+                type="button"
+                onClick={action.onClick}
+                className="pressable shrink-0 text-body font-medium text-text-secondary hover:text-text-primary"
+              >
+                {action.label}
+              </button>
+            ) : null}
+            {moduleId ? (
+              // Dismiss — transparent 44px target, 15px glyph, no chrome.
+              // -my-2 keeps the baseline row at text height; -mr-2 aligns
+              // the glyph edge with the content gutter.
+              <button
+                type="button"
+                data-module-dismiss
+                onClick={() => fatigue.dismiss(title)}
+                aria-label={`Hide ${title}`}
+                className="pressable -my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+              >
+                <Icon name="close" size={15} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </header>
       {children}
     </section>

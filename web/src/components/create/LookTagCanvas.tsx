@@ -220,7 +220,7 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
             className="group absolute"
             style={{ left: `${tag.x * 100}%`, top: `${tag.y * 100}%` }}
           >
-            {/* 40px hit target around a 14px marker — the visible shape is
+            {/* 44px hit target around a 24px marker — the visible shape is
                 the look-book dot, not the touch area. */}
             <button
               type="button"
@@ -250,7 +250,7 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
               }}
               onFocus={() => setSelectedId(tag.id)}
               onKeyDown={nudge}
-              className={`pointer-events-auto flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-none transition-transform focus-visible:ring-2 focus-visible:ring-scrim-text-primary ${
+              className={`pointer-events-auto flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-none transition-transform focus-visible:ring-2 focus-visible:ring-scrim-text-primary ${
                 dragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
@@ -297,7 +297,7 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
                     type="button"
                     aria-label={`Remove tag ${tag.label ?? 'listing'}`}
                     onClick={() => onRemove(tag.id)}
-                    className="pressable flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-scrim-text-secondary transition-colors hover:text-scrim-text-primary"
+                    className="pressable -m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-scrim-text-secondary transition-colors hover:text-scrim-text-primary"
                   >
                     <Icon name="close" size={14} />
                   </button>

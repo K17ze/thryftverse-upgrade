@@ -3,10 +3,12 @@
 /**
  * ReportEvidenceGrid — evidence photo tiles. Rendering is mode-locked like
  * mobile: `editable` carries a per-tile remove action, `submitted` shows
- * only the image + attached badge. Object-URL previews use a plain img —
- * blob URIs can't flow through next/image's optimizer.
+ * only the image + attached badge. Previews route through AppImage — its
+ * blob:/data: branch renders a plain <img> internally since next/image
+ * can't optimize local URIs, while remote evidence gets the optimizer.
  */
 
+import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import type { EvidenceItem } from './reportModel';
 
@@ -23,11 +25,12 @@ export function ReportEvidenceGrid({ items, mode, onRemove }: ReportEvidenceGrid
     >
       {items.map((item, i) => (
         <div key={item.id} className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- object-URL previews cannot go through next/image */}
-          <img
+          <AppImage
             src={item.uri}
             alt={`Evidence photo ${i + 1}`}
-            className="h-[72px] w-[72px] rounded-md object-cover"
+            aspectRatio={1}
+            sizes="72px"
+            className="h-[72px] w-[72px] rounded-md"
           />
           <span className="absolute bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-success">
             <Icon name="check" size={12} className="text-scrim-text-primary" />

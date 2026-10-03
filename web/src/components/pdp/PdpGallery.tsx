@@ -13,6 +13,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SustainabilityChip } from '@/components/ui/Badge';
 import type { Listing } from '@/lib/contracts/domain';
 import { useAuctionBoard } from '@/lib/hooks/auction-queries';
@@ -81,13 +82,21 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   );
 
   // ←/→ page the photos while the gallery owns focus or the pointer rests
-  // on it. Editable targets keep their arrow keys; once the lightbox is
+  // on it; Home/End jump to the ends (same wrap-free grammar the lightbox
+  // rail uses). Editable targets keep their keys; once the lightbox is
   // open it owns the same keys (its own document listener), so the stage
   // never double-steps behind the overlay.
   useEffect(() => {
     if (images.length < 2 || lightbox) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (
+        e.key !== 'ArrowLeft' &&
+        e.key !== 'ArrowRight' &&
+        e.key !== 'Home' &&
+        e.key !== 'End'
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -101,7 +110,9 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
       const focused = galleryRef.current?.contains(target) ?? false;
       if (!focused && !hoverRef.current) return;
       e.preventDefault();
-      step(e.key === 'ArrowRight' ? 1 : -1);
+      if (e.key === 'Home') setActive(0);
+      else if (e.key === 'End') setActive(images.length - 1);
+      else step(e.key === 'ArrowRight' ? 1 : -1);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -194,9 +205,9 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
             </span>
 
             {images.length > 1 ? (
-              <span className="absolute bottom-3 right-3 rounded-md bg-overlay px-2 py-1 tnum text-meta font-medium text-scrim-text-primary">
+              <MediaBadge className="tnum absolute bottom-3 right-3">
                 {current + 1} / {images.length}
-              </span>
+              </MediaBadge>
             ) : null}
           </button>
 
@@ -234,10 +245,19 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
             </>
           ) : null}
 
-          {/* Time-bound urgency — only when a real auction window exists.
-              Never rendered for ordinary listings: no deadline, no chip —
-              and no board fetch or 1s tick for listings without linkage. */}
-          {listing.auctionEndsAt != null || DATA_MODE !== 'live' ? (
+          {/* The urgency slot — one signal, bottom-left, only when a real
+              contract state exists: the same status vocabulary the buy
+              panel reads (reserved / paused take the slot outright — a
+              listing mid-checkout or on hold can't carry a live auction
+              deadline, so the board query stays unmounted for them);
+              otherwise a real auction window earns the countdown. Ordinary
+              listings get nothing — urgency is never fabricated. */}
+          {!listing.isSold &&
+          (listing.status === 'reserved' || listing.status === 'paused') ? (
+            <MediaBadge className="absolute bottom-3 left-3">
+              {listing.status === 'reserved' ? 'Reserved' : 'Paused'}
+            </MediaBadge>
+          ) : listing.auctionEndsAt != null || DATA_MODE !== 'live' ? (
             <AuctionDeadlineChip listing={listing} />
           ) : null}
         </div>
@@ -267,6 +287,15 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
           </div>
         ) : null}
       </div>
+
+      {/* Photo index announcements — arrow/Home/End paging changes what
+          sighted users see; the live region keeps non-visual users in
+          step without repeating the visible counter's chrome. */}
+      {images.length > 1 ? (
+        <span aria-live="polite" className="sr-only">
+          Photo {current + 1} of {images.length}
+        </span>
+      ) : null}
 
       {/* Fullscreen viewer — backdrop click / Escape / arrows / swipe */}
       {lightbox ? (
@@ -328,9 +357,9 @@ function AuctionDeadlineChip({ listing }: { listing: Listing }) {
   const remaining = Number.isFinite(endsAtMs) ? endsAtMs - Date.now() : 0;
   if (remaining <= 0) return null;
   return (
-    <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-overlay px-2.5 py-1.5 text-caption font-semibold text-scrim-text-primary">
+    <MediaBadge className="absolute bottom-3 left-3">
       <Icon name="auction" size={13} />
       <span className="tnum">Ends in {formatDuration(remaining)}</span>
-    </span>
+    </MediaBadge>
   );
 }

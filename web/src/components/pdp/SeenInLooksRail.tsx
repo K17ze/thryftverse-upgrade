@@ -85,7 +85,7 @@ export function SeenInLooksRail({ listing }: SeenInLooksRailProps) {
         Styled by the community
       </p>
       <div
-        className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:px-6"
+        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6"
         role="list"
         aria-label="Looks featuring this item"
       >

@@ -210,7 +210,15 @@ export function useCheckoutWorkflow() {
     liveQuotesReady &&
     (useOneze ? izeSettled >= onezeRequired : DATA_MODE !== 'live' && !!paymentId);
 
-  const { payStage, orderId, payError, handlePay } = useCheckoutPaymentExecution({
+  const {
+    payStage,
+    orderId,
+    payError,
+    payOutcome,
+    checkOrderStatus,
+    dismissPayOutcome,
+    handlePay,
+  } = useCheckoutPaymentExecution({
     canPay,
     items,
     parcels,
@@ -323,6 +331,9 @@ export function useCheckoutWorkflow() {
     onezeRequired,
     payableTotal,
     payError,
+    payOutcome,
+    checkOrderStatus,
+    dismissPayOutcome,
     dispatchDays,
     handlePay,
     breakdownOpen,

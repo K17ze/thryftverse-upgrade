@@ -141,7 +141,7 @@ export function AuctionResultRow({
         {viewerStatus === 'won' ? (
           <Link
             href={`/auctions/${auction.id}`}
-            className="pressable relative z-[2] -mx-1 shrink-0 rounded px-2 py-1 text-caption font-semibold text-brand hover:bg-brand-subtle"
+            className="pressable relative z-[2] -mx-1 shrink-0 rounded-sm px-2 py-1 text-caption font-semibold text-brand after:absolute after:-inset-1.5 after:content-[''] hover:bg-brand-subtle"
           >
             Complete order
           </Link>

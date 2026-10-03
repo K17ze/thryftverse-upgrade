@@ -32,9 +32,19 @@ export default function AuctionsPage() {
     facets,
     liveSort,
     setLiveSort,
+    queryInput,
+    setQueryInput,
+    priceBand,
+    setPriceBand,
+    filtersActive,
+    clearFilters,
     isLoading,
     isError,
     refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    loadMore,
     watchedBoard,
     viewerStatus,
     scoped,
@@ -55,13 +65,13 @@ export default function AuctionsPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/auctions/my-bids"
-            className="pressable inline-flex h-11 items-center gap-1.5 rounded-md px-4 text-body-emphasis font-medium text-text-primary hover:bg-brand-subtle"
+            className="pressable inline-flex h-11 select-none items-center justify-center gap-2 rounded-md bg-transparent px-5 text-body-emphasis font-medium text-text-primary hover:bg-brand-subtle"
           >
             My bids
           </Link>
           <Link
             href="/auctions/create"
-            className="pressable inline-flex h-11 items-center gap-2 rounded-md bg-brand px-5 text-body-emphasis font-semibold text-text-inverse hover:bg-brand-pressed"
+            className="pressable inline-flex h-11 select-none items-center justify-center gap-2 rounded-md bg-brand px-5 text-body-emphasis font-semibold text-text-inverse hover:bg-brand-pressed"
           >
             <Icon name="plus" size={18} />
             Create
@@ -102,12 +112,16 @@ export default function AuctionsPage() {
         id={tabPanelId(tabsId, scope)}
         aria-labelledby={tabId(tabsId, scope)}
       >
-        {/* Category filter & live sort controls */}
+        {/* Search, category & price filters + live sort controls */}
         <AuctionsFilterSortBar
           scope={scope}
           facets={facets}
           selectedCategories={selectedCategories}
           onToggleCategory={toggleCategory}
+          queryInput={queryInput}
+          onQueryChange={setQueryInput}
+          priceBand={priceBand}
+          onSelectPrice={setPriceBand}
           isLoading={isLoading}
           isError={isError}
           scopedLength={scoped.length}
@@ -126,9 +140,14 @@ export default function AuctionsPage() {
           watchedBoard={watchedBoard}
           scoped={scoped}
           viewerStatus={viewerStatus}
+          filtersActive={filtersActive}
+          onClearFilters={clearFilters}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
+          onLoadMore={loadMore}
           onNavigateAuth={() => router.push('/auth')}
-          onNavigateCreate={() => router.push('/auctions/create')}
-          onSwitchLiveScope={() => setScope('live')}
+          onSwitchScope={setScope}
         />
       </div>
     </div>

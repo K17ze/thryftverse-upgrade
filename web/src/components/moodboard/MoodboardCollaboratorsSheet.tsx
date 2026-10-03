@@ -43,6 +43,8 @@ export function MoodboardCollaboratorsSheet({
     setInviteRole,
     busy,
     loading,
+    loadError,
+    retry,
     createInvite,
     changeRole,
     removeMemberRow,
@@ -57,6 +59,17 @@ export function MoodboardCollaboratorsSheet({
           <p className="py-6 text-center text-body text-text-muted" aria-busy>
             Loading collaborators…
           </p>
+        ) : loadError ? (
+          <div className="flex flex-col items-center gap-2 py-6">
+            <p className="text-body text-text-muted">Couldn’t load collaborators.</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="pressable text-body font-semibold text-text-primary"
+            >
+              Try again
+            </button>
+          </div>
         ) : (
           <ul className="divide-y divide-border-subtle" aria-label="Board members">
             {members.map((m) => (

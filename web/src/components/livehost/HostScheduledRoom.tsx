@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { formatScheduled } from '@/components/live/UpcomingRail';
 import { useResolvedListings } from '@/lib/hooks/home-modules';
 import { formatPrice } from '@/lib/utils/format';
@@ -59,9 +60,9 @@ export function HostScheduledRoom({ stream, onGoLive, goingLive }: HostScheduled
               sizes="(max-width: 1024px) 100vw, 760px"
             />
             {stream.session.scheduledAt ? (
-              <span className="absolute left-3 top-3 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
+              <MediaBadge className="absolute left-3 top-3">
                 {formatScheduled(stream.session.scheduledAt)}
-              </span>
+              </MediaBadge>
             ) : null}
           </div>
         </div>

@@ -101,13 +101,20 @@ export function MoodboardEditToolbar({
                   aria-label={`${t.label} theme`}
                   title={t.label}
                   onClick={() => onSelectTheme(t.id)}
-                  className={`pressable h-7 w-7 rounded-full transition-shadow ${
-                    themeId === t.id
-                      ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface'
-                      : 'ring-1 ring-border'
-                  }`}
-                  style={{ backgroundColor: t.backgroundColor }}
-                />
+                  className="pressable flex h-11 w-11 items-center justify-center"
+                >
+                  {/* 44px target around the 28px swatch — hit area is
+                      separate from the visible shape. */}
+                  <span
+                    aria-hidden
+                    className={`h-7 w-7 rounded-full transition-shadow ${
+                      themeId === t.id
+                        ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface'
+                        : 'ring-1 ring-border'
+                    }`}
+                    style={{ backgroundColor: t.backgroundColor }}
+                  />
+                </button>
               ))}
             </div>
           ) : null}

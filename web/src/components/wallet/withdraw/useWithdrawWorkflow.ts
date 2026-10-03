@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { parseApiError } from '@/lib/api/http';
 import * as payoutsService from '@/lib/api/services/payouts';
 import { withdrawKeys } from '@/lib/hooks/withdraw/useWithdrawData';
@@ -74,7 +75,11 @@ export function useWithdrawWorkflow({
   const [setupSheetOpen, setSetupSheetOpen] = useState(false);
   const [stage, setStage] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [result, setResult] = useState<WithdrawSuccessData | null>(null);
+  // Fixture stage timers fire from the execute handler — tracked so an
+  // unmount mid-sequence can't leak a state update.
+  const { scheduleTimeout } = useTimeoutRef();
 
   const available = isLive ? (balances?.availableGbp ?? 0) : (data?.available ?? 0);
   const currency = data?.currency ?? 'GBP';
@@ -221,8 +226,10 @@ export function useWithdrawWorkflow({
       if (err.safeToRetry) {
         idempotencyKeyRef.current = null;
       } else if (err.outcomeUnknown) {
-        show(err.message, 'info');
-        setStep('form');
+        // The lookup stayed inconclusive through its poll budget — the
+        // payout may exist. Unknown-outcome is its own step, not a toast:
+        // Check status re-reads the payout requests entity.
+        setStep('unknown');
         return;
       } else {
         idempotencyKeyRef.current = null;
@@ -247,7 +254,7 @@ export function useWithdrawWorkflow({
       return;
     }
     FIXTURE_STAGES.forEach((_, i) => {
-      window.setTimeout(
+      scheduleTimeout(
         () => {
           if (i === FIXTURE_STAGES.length - 1) commitFixture(destination, label);
           else setStage(i + 1);
@@ -255,6 +262,22 @@ export function useWithdrawWorkflow({
         STAGE_MS * (i + 1),
       );
     });
+  };
+
+  /** 'Check status' on the unknown step — re-reads the payout requests
+   *  list (the entity the write touched), then returns to the form where
+   *  WithdrawRecentRequests shows whatever the read found. A resubmit
+   *  replays the same idempotency key — never a duplicate request. */
+  const checkPayoutStatus = async () => {
+    if (checkingStatus) return;
+    setCheckingStatus(true);
+    try {
+      await refetchPayouts();
+      void queryClient.invalidateQueries({ queryKey: walletKeys.root });
+      setStep('form');
+    } finally {
+      setCheckingStatus(false);
+    }
   };
 
   const openAddFlow = () => (isLive ? setSetupSheetOpen(true) : setAddSheetOpen(true));
@@ -272,6 +295,8 @@ export function useWithdrawWorkflow({
     setSetupSheetOpen,
     stage,
     submitting,
+    checkingStatus,
+    checkPayoutStatus,
     result,
     available,
     currency,

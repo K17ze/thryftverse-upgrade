@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMyListings } from '@/lib/hooks/queries';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { Icon } from '@/components/ui/Icon';
@@ -73,6 +74,9 @@ function FixtureHostConsole({ streamId }: HostConsoleProps) {
   const [stream, setStream] = useState<HostStream | null>(null);
   const [resolved, setResolved] = useState(false);
   const [goingLive, setGoingLive] = useState(false);
+  // Handler-scheduled go-live beat — cleared on unmount so the simulated
+  // flip can never land on a dead console.
+  const { scheduleTimeout } = useTimeoutRef();
 
   // Resolve post-mount — the runtime store only exists client-side.
   useEffect(() => {
@@ -88,7 +92,7 @@ function FixtureHostConsole({ streamId }: HostConsoleProps) {
 
   const handleGoLive = () => {
     setGoingLive(true);
-    window.setTimeout(() => {
+    scheduleTimeout(() => {
       goLiveHostStream(qc, streamId);
       setGoingLive(false);
       refresh();

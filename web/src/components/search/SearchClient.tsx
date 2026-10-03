@@ -50,6 +50,13 @@ export function SearchClient() {
   // params the rail/sheet write through setFilters.
   const [filters, setFilters] = useFacetParams();
   const hasFacets = countActiveFilters(filters) > 0;
+  // The request input trails the facet state by a beat: URL, chips and
+  // facet counts update instantly, but a live fetch keyed on raw filters
+  // would stack one request per price keystroke (each superseded one
+  // aborts, yet still leaves the client). Fixture mode needs no debounce
+  // — its filtering is a local predicate, not a fetch.
+  const debouncedFilters = useDebouncedValue(filters, 250);
+  const queryFilters = DATA_MODE === 'live' ? debouncedFilters : filters;
 
   const [input, setInput] = useState(q);
   useEffect(() => setInput(q), [q]);
@@ -70,7 +77,7 @@ export function SearchClient() {
     fetchNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
-  } = useListings(undefined, rawParam, { limit: 24, filters, sort });
+  } = useListings(undefined, rawParam, { limit: 24, filters: queryFilters, sort });
   const serverResults = useMemo(() => fetched?.items ?? [], [fetched]);
   const match = useMemo(
     () => matchListings(serverResults, q),
@@ -89,13 +96,22 @@ export function SearchClient() {
   // "Did you mean" — the correction query only exists when it could
   // display: live mode, a canonical suggestion, and a zero-hit raw pass.
   const shouldCorrect =
-    DATA_MODE === 'live' && suggestion !== null && surfaceEmpty;
+    DATA_MODE === 'live' && !isLoading && !isError && suggestion !== null && surfaceEmpty;
   const correctionParam = shouldCorrect ? (suggestion ?? undefined) : rawParam;
-  const { data: correctedFetched, isLoading: correctedLoading, refetch: refetchCorrected } =
+  const {
+    data: correctedFetched,
+    isLoading: correctedLoading,
+    isError: correctedError,
+    refetch: refetchCorrected,
+    hasNextPage: correctedHasNextPage,
+    fetchNextPage: fetchCorrectedNextPage,
+    isFetchingNextPage: isFetchingCorrectedNextPage,
+    isFetchNextPageError: isCorrectedNextPageError,
+  } =
     useListings(undefined, correctionParam, {
       enabled: DATA_MODE !== 'live' || shouldCorrect,
       limit: 24,
-      filters,
+      filters: queryFilters,
       sort,
     });
   const relaxedMatch = useMemo(() => {
@@ -118,23 +134,26 @@ export function SearchClient() {
   const surfaceListings = isRelaxed ? relaxed : primaryListings;
   const surfaceScores = isRelaxed ? relaxedMatch.scores : match.scores;
   const surfaceLoading =
-    isLoading || (suggestion !== null && surfaceEmpty && correctedLoading);
+    isLoading || (shouldCorrect && correctedLoading);
+  const surfaceError = isError || (shouldCorrect && correctedError);
+  const surfaceHasNextPage = isRelaxed ? correctedHasNextPage : hasNextPage;
+  const surfaceFetchingNextPage = isRelaxed ? isFetchingCorrectedNextPage : isFetchingNextPage;
+  const surfaceNextPageError = isRelaxed ? isCorrectedNextPageError : isFetchNextPageError;
+  const fetchSurfaceNextPage = isRelaxed ? fetchCorrectedNextPage : fetchNextPage;
   const exhausted =
     q.length > 0 &&
-    !isError &&
-    !isLoading &&
-    !correctedLoading &&
+    !surfaceError &&
+    !surfaceLoading &&
     surfaceEmpty &&
     relaxed.length === 0;
 
   // Infinite scroll — the tail sentinel walks the server's nextCursor
-  const loadMoreResults = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+  const loadMoreResults = useCallback(() => void fetchSurfaceNextPage(), [fetchSurfaceNextPage]);
   const resultsSentinelRef = useLoadMoreSentinel(
     DATA_MODE === 'live' &&
-      !isRelaxed &&
-      hasNextPage === true &&
-      !isFetchingNextPage &&
-      !isFetchNextPageError,
+      surfaceHasNextPage === true &&
+      !surfaceFetchingNextPage &&
+      !surfaceNextPageError,
     loadMoreResults,
   );
 
@@ -211,6 +230,12 @@ export function SearchClient() {
     autocomplete.isError,
   ]);
 
+  // A live response can shorten the options while a keyboard highlight
+  // is active. Keep both aria-activedescendant and Enter in range.
+  useEffect(() => {
+    setActiveSug((index) => Math.min(index, rows.length - 1));
+  }, [rows.length]);
+
   useEffect(() => {
     if (!savedSyncError) return;
     toast.show(
@@ -264,7 +289,7 @@ export function SearchClient() {
     } else if (e.key === 'Enter' && activeSug >= 0) {
       e.preventDefault();
       const row = rows[activeSug];
-      runSearch(row.term, row.category?.slug);
+      if (row) runSearch(row.term, row.category?.slug);
     }
   };
 
@@ -325,7 +350,7 @@ export function SearchClient() {
           query={q}
           listings={surfaceListings}
           isLoading={surfaceLoading}
-          isError={isError}
+          isError={surfaceError}
           filters={filters}
           onFiltersChange={setFilters}
           relevanceScores={surfaceScores}
@@ -355,10 +380,10 @@ export function SearchClient() {
               />
             ) : undefined
           }
-          hasNextPage={hasNextPage}
-          isFetchingNextPage={isFetchingNextPage}
-          isFetchNextPageError={isFetchNextPageError}
-          onFetchNextPage={() => void fetchNextPage()}
+          hasNextPage={surfaceHasNextPage}
+          isFetchingNextPage={surfaceFetchingNextPage}
+          isFetchNextPageError={surfaceNextPageError}
+          onFetchNextPage={loadMoreResults}
           sentinelRef={resultsSentinelRef}
           onRetry={() => {
             void refetch();

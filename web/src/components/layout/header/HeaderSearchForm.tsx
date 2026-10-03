@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import {
   SearchSuggestions,
@@ -11,14 +11,20 @@ import {
 } from '../SearchSuggestions';
 import { aiFeatureOn, useAIPrefs } from '@/lib/store/aiPrefs';
 import { useRecentSearches } from '@/components/search/searchHistory';
-import {
-  RotatingSearchHint,
-  useRotatingSearchHint,
-} from '@/components/search/RotatingSearchHint';
 import { useLocale } from '@/lib/i18n';
 import { isFocusRestore, restoreFocus } from '@/lib/a11y/focus';
 
 const SEARCH_LISTBOX_ID = 'header-search-listbox';
+
+/** Keep query-dependent hydration inside its own boundary so static
+ * pages still render the header and its editable field on the server. */
+function SearchQuerySync({ onChange }: { onChange: (query: string) => void }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const query = pathname === '/search' ? (params.get('q') ?? '').trim() : '';
+  useEffect(() => onChange(query), [query, onChange]);
+  return null;
+}
 
 export function HeaderSearchForm() {
   const pathname = usePathname();
@@ -27,22 +33,14 @@ export function HeaderSearchForm() {
 
   const [q, setQ] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchFocused, setSearchFocused] = useState(false);
   const [activeOption, setActiveOption] = useState(-1);
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { recent, add: addRecent, remove: removeRecent } = useRecentSearches();
 
-  // Idle-empty hint rotation — recent/saved searches and departments cycle
-  // through the field while it rests (visual only; the aria-label stays the
-  // canonical placeholder). Off while focused, typing, panel open, under
-  // reduced motion, or before hydration.
+  // One canonical placeholder — the header field rests quiet; query
+  // shortcuts live in the suggestion layer and on the /search landing.
   const searchPlaceholder = t('chrome.header.searchPlaceholder');
-  const hint = useRotatingSearchHint({
-    base: searchPlaceholder,
-    idle: q === '' && !searchFocused && !searchOpen,
-    containerRef: searchBoxRef,
-  });
 
   // Device AI preference (/settings/recommendations) — off keeps the
   // field a plain search box: no suggestion layer, no autocomplete reads.
@@ -139,7 +137,10 @@ export function HeaderSearchForm() {
   };
 
   return (
-    <form onSubmit={submit} role="search" className="mx-auto hidden w-full min-w-0 max-w-xl flex-1 md:block">
+    <form onSubmit={submit} role="search" className="mx-auto hidden w-full min-w-0 max-w-2xl flex-1 md:block">
+      <Suspense fallback={null}>
+        <SearchQuerySync onChange={setQ} />
+      </Suspense>
       <div
         ref={searchBoxRef}
         className="relative"
@@ -158,9 +159,6 @@ export function HeaderSearchForm() {
         }}
       >
         <label className="relative block">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-            <Icon name="search" size={18} />
-          </span>
           <input
             ref={searchInputRef}
             type="search"
@@ -171,7 +169,6 @@ export function HeaderSearchForm() {
               setActiveOption(-1);
             }}
             onFocus={() => {
-              setSearchFocused(true);
               // A focus restore (overlay Esc handing focus back, or
               // the combobox's own collapse) is not the user
               // re-entering the field — the layer must stay closed.
@@ -179,13 +176,12 @@ export function HeaderSearchForm() {
               setSearchOpen(true);
             }}
             onBlur={(e) => {
-              setSearchFocused(false);
               if (!searchBoxRef.current?.contains(e.relatedTarget as Node)) {
                 closeSuggestions();
               }
             }}
             onKeyDown={onSearchKeyDown}
-            placeholder={hint.active ? '' : searchPlaceholder}
+            placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             role="combobox"
             aria-expanded={suggestionsVisible}
@@ -198,25 +194,16 @@ export function HeaderSearchForm() {
                 : undefined
             }
             autoComplete="off"
-            className="h-10 w-full rounded-full border border-transparent bg-surface-alt pl-10 pr-12 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised focus:outline-none"
+            className="h-11 w-full rounded-full border border-transparent bg-surface-alt pl-4 pr-12 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised focus:outline-none"
           />
-          {/* Rotating idle hint — aligned to the input's text start
-              (pl-10), clipped before the ⌘K affordance (pr-12). */}
-          {hint.active ? (
-            <RotatingSearchHint
-              text={hint.text}
-              className="left-10 right-12 text-body text-text-muted"
-            />
-          ) : null}
-          {/* ⌘K affordance — the shortcut lives in CommandPalette;
-              this is the discoverable hint, not a separate trigger. */}
-          <kbd
-            aria-hidden
-            className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-border px-1.5 py-0.5 text-micro text-text-muted"
-          >
-            ⌘K
-          </kbd>
         </label>
+        <button
+          type="submit"
+          aria-label="Search"
+          className="pressable absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-full text-text-primary hover:text-brand"
+        >
+          <Icon name="search" size={20} />
+        </button>
         {suggestionsVisible ? (
           <SearchSuggestions
             listboxId={SEARCH_LISTBOX_ID}

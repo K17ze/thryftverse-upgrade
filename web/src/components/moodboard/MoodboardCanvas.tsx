@@ -334,7 +334,7 @@ function ToolButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`pressable flex h-9 w-9 items-center justify-center rounded-md ${
+      className={`pressable flex h-11 w-11 items-center justify-center rounded-md ${
         danger ? 'text-danger-text' : 'text-text-secondary hover:text-text-primary'
       }`}
     >

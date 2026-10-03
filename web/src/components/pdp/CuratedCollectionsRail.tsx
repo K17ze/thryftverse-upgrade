@@ -19,6 +19,7 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { PdpSectionTitle } from './PdpSectionTitle';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -89,7 +90,7 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
         </PdpSectionTitle>
       </div>
       <div
-        className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:px-6"
+        className="no-scrollbar mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6"
         role="list"
         aria-label="Collections featuring this item"
       >
@@ -111,9 +112,9 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
                 sizes="104px"
                 fallbackIcon="layers"
               />
-              <span className="tnum absolute bottom-2 left-2 rounded-full bg-overlay px-1.5 py-0.5 text-meta text-scrim-text-primary">
+              <MediaBadge className="tnum absolute bottom-2 left-2">
                 {c.itemCount} {c.itemCount === 1 ? 'piece' : 'pieces'}
-              </span>
+              </MediaBadge>
             </div>
             {/* Copy — kicker, title, subtitle, open affordance */}
             <div className="flex min-w-0 flex-1 items-center gap-3 p-3.5">

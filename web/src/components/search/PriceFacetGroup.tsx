@@ -5,7 +5,7 @@
  * Commits on Enter or blur with sheet-parity live update feel.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ListingFilters } from '@/components/filters/filterTypes';
 
 const FIELD =
@@ -19,10 +19,20 @@ interface PriceFacetGroupProps {
 export function PriceFacetGroup({ filters, onChange }: PriceFacetGroupProps) {
   const [min, setMin] = useState(filters.priceMin?.toString() ?? '');
   const [max, setMax] = useState(filters.priceMax?.toString() ?? '');
+  const minRef = useRef<HTMLInputElement>(null);
+  const maxRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setMin(filters.priceMin?.toString() ?? '');
-    setMax(filters.priceMax?.toString() ?? '');
+    // External writes (chip removal, Back) must land — but a commit from
+    // the sibling field firing while this input is focused would wipe
+    // keystrokes mid-word. The focused field keeps its in-flight text;
+    // blur commits it anyway.
+    if (document.activeElement !== minRef.current) {
+      setMin(filters.priceMin?.toString() ?? '');
+    }
+    if (document.activeElement !== maxRef.current) {
+      setMax(filters.priceMax?.toString() ?? '');
+    }
   }, [filters.priceMin, filters.priceMax]);
 
   const commit = () => {
@@ -47,6 +57,7 @@ export function PriceFacetGroup({ filters, onChange }: PriceFacetGroupProps) {
           £
         </span>
         <input
+          ref={minRef}
           inputMode="decimal"
           value={min}
           onChange={(e) => setMin(e.target.value)}
@@ -68,6 +79,7 @@ export function PriceFacetGroup({ filters, onChange }: PriceFacetGroupProps) {
           £
         </span>
         <input
+          ref={maxRef}
           inputMode="decimal"
           value={max}
           onChange={(e) => setMax(e.target.value)}

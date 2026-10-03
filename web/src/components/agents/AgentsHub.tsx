@@ -15,9 +15,9 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { SettingsRow } from '@/components/settings/SettingsRow';
 import { useToast } from '@/components/ui/Toast';
 import type { AgentBot, AgentCategory } from '@/lib/contracts/agents';
 import { AGENT_CATEGORIES } from '@/lib/contracts/agents';
@@ -65,6 +65,8 @@ function HubSkeleton() {
   );
 }
 
+// Oversight destinations share the settings row grammar — icon, label,
+// detail line, chevron (one row primitive, not a per-surface copy).
 function LinkRow({
   href,
   icon,
@@ -76,21 +78,7 @@ function LinkRow({
   label: string;
   detail: string;
 }) {
-  return (
-    <Link
-      href={href}
-      className="pressable flex min-h-[56px] w-full items-center gap-1 px-4 sm:px-5"
-    >
-      <span className="flex h-11 w-9 shrink-0 items-center text-text-secondary">
-        <Icon name={icon} size={18} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-body-emphasis text-text-primary">{label}</span>
-        <span className="clamp-2 mt-0.5 block text-caption text-text-muted">{detail}</span>
-      </span>
-      <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
-    </Link>
-  );
+  return <SettingsRow icon={icon} label={label} subtitle={detail} href={href} />;
 }
 
 export function AgentsHub() {

@@ -7,8 +7,8 @@
  * Accept / Decline actions — resolved locally against fixture state.
  */
 
-import { Suspense, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
@@ -32,16 +32,38 @@ export type { Tab } from './list/inboxListTypes';
 export { TABS, SECONDARY_TABS, isTab } from './list/inboxListTypes';
 
 /**
- * Deep link — /inbox?tab=muted|archived|requests lands on the matching
- * segment (Settings → Messaging links here). Isolated under Suspense so
- * the search-param read never deopts the pane.
+ * Two-way tab ↔ URL sync. Deep links — /inbox?tab=muted|archived|requests —
+ * land on the matching segment (Settings → Messaging links here), and a
+ * tab change writes the filter back so a shared, reloaded or Back-
+ * restored URL carries the same triage view. `all` is the default and
+ * stays param-free; replace (not push) keeps filter picks out of
+ * history. Isolated under Suspense so the search-param read never
+ * deopts the pane.
  */
-function TabFromUrl({ onTab }: { onTab: (tab: Tab) => void }) {
+function TabUrlSync({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const param = searchParams.get('tab');
+  // The param is authoritative only on the transition where it changed —
+  // a state-driven tab change must write the URL, never be reverted by
+  // the param it's about to replace.
+  const lastParam = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (isTab(param)) onTab(param);
-  }, [param, onTab]);
+    const paramChanged = param !== lastParam.current;
+    lastParam.current = param;
+    if (paramChanged && isTab(param)) {
+      onTab(param);
+      return;
+    }
+    const desired = tab === 'all' ? null : tab;
+    if (param === desired) return;
+    const next = new URLSearchParams(searchParams.toString());
+    if (desired) next.set('tab', desired);
+    else next.delete('tab');
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [param, tab, pathname, router, searchParams, onTab]);
   return null;
 }
 
@@ -249,7 +271,7 @@ export function ConversationListPane({
         onClose={() => setBlockTarget(null)}
       />
       <Suspense fallback={null}>
-        <TabFromUrl onTab={setTab} />
+        <TabUrlSync tab={tab} onTab={setTab} />
       </Suspense>
     </aside>
   );

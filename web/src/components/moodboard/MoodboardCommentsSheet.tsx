@@ -233,6 +233,7 @@ export function MoodboardCommentsSheet({
   };
 
   const loading = LIVE && commentsQuery.isLoading;
+  const loadError = LIVE && commentsQuery.isError;
 
   return (
     <Sheet
@@ -259,6 +260,19 @@ export function MoodboardCommentsSheet({
             <p className="py-8 text-center text-body text-text-muted" aria-busy>
               Loading comments…
             </p>
+          ) : loadError ? (
+            // Error is not absence — a failed fetch gets a retry, never
+            // reads as an empty thread.
+            <div className="flex flex-col items-center gap-2 py-8">
+              <p className="text-body text-text-muted">Couldn’t load comments.</p>
+              <button
+                type="button"
+                onClick={() => void commentsQuery.refetch()}
+                className="pressable text-body font-semibold text-text-primary"
+              >
+                Try again
+              </button>
+            </div>
           ) : rows.length === 0 ? (
             <p className="py-8 text-center text-body text-text-muted">
               {anchorListing

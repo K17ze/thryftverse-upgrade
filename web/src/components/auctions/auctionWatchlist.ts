@@ -14,8 +14,10 @@
  */
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import { fetchAuctionWatchlist, setAuctionWatched } from '@/lib/api/services/auctions';
+import type { AuctionMarketItem } from '@/lib/contracts/auction';
 import { useSession } from '@/lib/session/SessionProvider';
 
 const WATCH_KEY = 'thryftverse.auction.watchlist.v1';
@@ -99,10 +101,15 @@ function ensureWatchlistSeeded(): void {
 
 export function useAuctionWatchlist(): {
   watched: ReadonlySet<string>;
-  /** Flips the flag and persists it; returns the new state for toasts. */
-  toggle: (auctionId: string) => boolean;
+  /** Flips the flag and persists it; returns the new state for toasts.
+   *  `onSyncError` fires when the live server write fails — the local
+   *  flag stays the optimistic truth (a failed write is not rolled
+   *  back: the next board/detail read re-unions the server-known watches
+   *  via mergeEchoedWatches, so divergence heals on the next visit). */
+  toggle: (auctionId: string, onSyncError?: () => void) => boolean;
 } {
   const { isGuest } = useSession();
+  const qc = useQueryClient();
   const watched = useSyncExternalStore(subscribe, readSet, getServerSnapshot);
 
   // Live mode: read-seed the account watchlist once — a no-op in fixture
@@ -112,20 +119,50 @@ export function useAuctionWatchlist(): {
     if (!isGuest) ensureWatchlistSeeded();
   }, [isGuest]);
 
-  const toggle = useCallback((auctionId: string) => {
-    const next = new Set(readSet());
-    const on = !next.has(auctionId);
-    if (on) next.add(auctionId);
-    else next.delete(auctionId);
-    writeSet(next);
+  const toggle = useCallback(
+    (auctionId: string, onSyncError?: () => void) => {
+      const next = new Set(readSet());
+      const on = !next.has(auctionId);
+      if (on) next.add(auctionId);
+      else next.delete(auctionId);
+      writeSet(next);
 
-    if (DATA_MODE === 'live') {
-      // Server-side write — the local flag stays the optimistic truth
-      // since auction rows don't echo a per-viewer watched state.
-      void setAuctionWatched(auctionId, on).catch(() => {});
-    }
-    return on;
-  }, []);
+      if (DATA_MODE === 'live') {
+        // Server-side write — the local flag stays the optimistic truth
+        // since auction rows don't echo a per-viewer watched state. A
+        // failure is signalled, not rolled back: the next watchlist seed
+        // or board read re-unions what the server actually knows.
+        void setAuctionWatched(auctionId, on).catch(() => onSyncError?.());
+        // The server-scoped watched board re-reads so the Watching tab
+        // reflects the toggle's server truth (the optimistic overlay
+        // already shows the row). Cached rows' echoed `isWatched` flag
+        // follows the local write so a stale echo can't contradict the
+        // toggle before that read lands.
+        void qc.invalidateQueries({ queryKey: ['auctions', 'watched'] });
+        const mark = (item: AuctionMarketItem) =>
+          item.id === auctionId ? { ...item, isWatched: on } : item;
+        qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], (old) =>
+          old ? mark(old) : old,
+        );
+        qc.setQueriesData<AuctionMarketItem[] | undefined>(
+          { queryKey: ['auctions'] },
+          (old) => (Array.isArray(old) ? old.map(mark) : old),
+        );
+        qc.setQueriesData<
+          InfiniteData<{ items: AuctionMarketItem[]; nextCursor: string | null }> | undefined
+        >({ queryKey: ['auctions', 'board'] }, (old) =>
+          old
+            ? {
+                ...old,
+                pages: old.pages.map((p) => ({ ...p, items: p.items.map(mark) })),
+              }
+            : old,
+        );
+      }
+      return on;
+    },
+    [qc],
+  );
 
   return { watched, toggle };
 }

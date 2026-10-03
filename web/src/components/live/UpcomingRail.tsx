@@ -10,6 +10,7 @@
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import { liveSellerOf } from './useLiveSessions';
 import { AppImage } from '@/components/ui/AppImage';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { ReminderToggle } from './ReminderToggle';
 
 export function formatScheduled(iso: string): string {
@@ -44,9 +45,9 @@ export function UpcomingRail({ sessions }: UpcomingRailProps) {
                 sizes="220px"
               />
               {s.scheduledAt ? (
-                <span className="absolute left-2 top-2 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
+                <MediaBadge className="absolute left-2 top-2">
                   {formatScheduled(s.scheduledAt)}
-                </span>
+                </MediaBadge>
               ) : null}
             </div>
             <div className="px-0.5 pt-2.5">

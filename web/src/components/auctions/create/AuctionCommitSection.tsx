@@ -4,20 +4,21 @@ import { Button } from '@/components/ui/Button';
 
 interface AuctionCommitSectionProps {
   creating: boolean;
-  canSubmit: boolean;
   schedule: 'now' | 'later';
   liveMode: boolean;
 }
 
 export function AuctionCommitSection({
   creating,
-  canSubmit,
   schedule,
   liveMode,
 }: AuctionCommitSectionProps) {
   return (
     <div className="flex flex-col gap-2 border-t border-border-subtle pt-6">
-      <Button type="submit" size="lg" fullWidth disabled={creating || !canSubmit}>
+      {/* Submit stays armed — a disabled button narrates nothing. The
+          form's own validation says what's missing ("Pick an item to
+          auction"); the only honest gate is the in-flight write. */}
+      <Button type="submit" size="lg" fullWidth disabled={creating}>
         {creating
           ? 'Creating…'
           : schedule === 'later'

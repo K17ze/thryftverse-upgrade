@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import { parseApiError } from '@/lib/api/http';
+import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
+import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import * as payoutsService from '@/lib/api/services/payouts';
 import * as fxService from '@/lib/api/services/fx';
 import { formatPrice } from '@/lib/utils/format';
@@ -17,6 +19,7 @@ import {
   round2,
   type ConversionResult,
   type ConvertQuote,
+  type ConvertStep,
 } from './convertViewModel';
 
 interface UseConvertWorkflowOptions {
@@ -32,9 +35,13 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
   const [direction, setDirection] = useState<'ize_to_gbp' | 'gbp_to_ize'>('ize_to_gbp');
   const [amount, setAmount] = useState('');
   const [reviewing, setReviewing] = useState(false);
-  const [step, setStep] = useState<'amount' | 'executing' | 'receipt' | 'error'>('amount');
+  const [step, setStep] = useState<ConvertStep>('amount');
   const [result, setResult] = useState<ConversionResult | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  // Fixture execute timer is handler-created — tracked so it can't fire
+  // a state update after the sheet unmounts.
+  const { scheduleTimeout } = useTimeoutRef();
 
   const [liveQuote, setLiveQuote] = useState<payoutsService.ConvertQuotePayload | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -295,8 +302,31 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
         'success',
       );
     } catch (e) {
+      if (isOutcomeAmbiguous(e)) {
+        // The keyed POST may have committed before its response was lost.
+        // Unknown is the honest step — Check status re-reads the pockets
+        // balance the conversion mutates; a resubmit replays the key.
+        setStep('unknown');
+        return;
+      }
       setErrorMessage(parseApiError(e, 'Unable to convert right now.').message);
       setStep('error');
+    }
+  };
+
+  /** 'Check status' on the unknown step — re-reads the currency-pocket
+   *  balances (the entity the conversion touches) plus the wallet root,
+   *  then returns to the amount step where the updated 1ZE/fiat figures
+   *  show whatever landed. Idempotency key is preserved for safe replay. */
+  const checkConvertStatus = async () => {
+    if (checkingStatus) return;
+    setCheckingStatus(true);
+    try {
+      await pocketsQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: walletKeys.root });
+      setStep('amount');
+    } finally {
+      setCheckingStatus(false);
     }
   };
 
@@ -308,7 +338,7 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
     }
     setReviewing(false);
     setStep('executing');
-    window.setTimeout(() => {
+    scheduleTimeout(() => {
       const executed = executeQuote(quote);
       applyConversion(executed);
       setResult(executed);
@@ -351,6 +381,8 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
     setStep,
     result,
     errorMessage,
+    checkingStatus,
+    checkConvertStatus,
     quoteNonce,
     setQuoteNonce,
     newIzeBalance,

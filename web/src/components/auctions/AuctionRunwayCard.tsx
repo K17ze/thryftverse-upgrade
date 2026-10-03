@@ -102,10 +102,10 @@ export function AuctionRunwayCard({
             ) : null}
           </div>
         </div>
+        {/* No "Current bid" eyebrow — the hero figure plus the bid count
+            and the media's countdown chip carry the read; the label only
+            restates the number (same ruling as BidPanel's live state). */}
         <div className="shrink-0 text-right">
-          <p className="text-meta font-semibold uppercase tracking-wide text-text-muted">
-            Current bid
-          </p>
           <p className="tnum text-price-hero font-bold text-text-primary">
             {formatPrice(auction.currentBid)}
           </p>

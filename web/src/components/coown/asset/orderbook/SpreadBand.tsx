@@ -10,9 +10,9 @@ interface SpreadBandProps {
 
 /**
  * Spread band — best bid and best ask anchor each edge on their side's
- * tint; the neutral centre carries the spread (with bps) and the last
- * print, coloured by the tick rule (at/above ask → buy lift, at/below
- * bid → sell hit, inside → neutral).
+ * tint; the neutral centre carries the spread (with bps), the midpoint,
+ * and the last print, coloured by the tick rule (at/above ask → buy
+ * lift, at/below bid → sell hit, inside → neutral).
  */
 export function SpreadBand({
   bestBid,
@@ -36,7 +36,7 @@ export function SpreadBand({
       className="my-1.5 grid grid-cols-[1fr_auto_1fr] items-stretch border-y border-border-subtle"
       aria-label={`Best bid ${gbp(bestBid)}, best ask ${gbp(bestAsk)}${
         spread != null ? `, spread ${gbp(spread)}` : ''
-      }`}
+      }${mid != null ? `, mid ${gbp(mid)}` : ''}`}
     >
       <div
         className={`px-1.5 py-2 ${bestBid != null ? 'bg-coown-up-subtle' : ''}`}
@@ -60,22 +60,28 @@ export function SpreadBand({
             {bps != null ? ` · ${bps.toFixed(0)}bps` : ''}
           </span>
         </p>
-        {lastPrice != null ? (
-          <p className="text-meta text-text-muted tnum">
-            Last{' '}
-            <span
-              className={`font-semibold ${
-                lastSide === 'buy'
-                  ? 'text-coown-up'
-                  : lastSide === 'sell'
-                    ? 'text-coown-down'
-                    : 'text-text-secondary'
-              }`}
-            >
-              {gbp(lastPrice)}
-            </span>
-          </p>
-        ) : null}
+        <p className="text-meta text-text-muted tnum">
+          Mid{' '}
+          <span className="font-semibold text-text-secondary">
+            {mid != null ? gbp(mid) : '—'}
+          </span>
+          {lastPrice != null ? (
+            <>
+              {' · Last '}
+              <span
+                className={`font-semibold ${
+                  lastSide === 'buy'
+                    ? 'text-coown-up'
+                    : lastSide === 'sell'
+                      ? 'text-coown-down'
+                      : 'text-text-secondary'
+                }`}
+              >
+                {gbp(lastPrice)}
+              </span>
+            </>
+          ) : null}
+        </p>
       </div>
       <div
         className={`px-1.5 py-2 text-right ${bestAsk != null ? 'bg-coown-down-subtle' : ''}`}

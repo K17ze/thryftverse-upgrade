@@ -6,6 +6,7 @@
  * existing-review block; the back action returns to the order.
  */
 
+import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { RatingStars } from '@/components/profile/RatingStars';
@@ -70,14 +71,14 @@ export function ReviewPublishedView({
       {photoUrls && photoUrls.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {photoUrls.map((uri, i) => (
-            <span key={uri} className="h-16 w-16 shrink-0 overflow-hidden rounded-md">
-              {/* eslint-disable-next-line @next/next/no-img-element -- object-URL previews cannot go through next/image */}
-              <img
-                src={uri}
-                alt={`Review photo ${i + 1}`}
-                className="h-full w-full object-cover"
-              />
-            </span>
+            <AppImage
+              key={uri}
+              src={uri}
+              alt={`Review photo ${i + 1}`}
+              aspectRatio={1}
+              sizes="64px"
+              className="h-16 w-16 shrink-0 rounded-md"
+            />
           ))}
         </div>
       ) : null}

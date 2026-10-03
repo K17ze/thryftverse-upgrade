@@ -9,11 +9,19 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import type {
+  AuctionAntiSnipingPolicy,
   AuctionBid,
   AuctionLifecycle,
   AuctionMarketItem,
+  AuctionTerminalReason,
   CreateAuctionInput,
 } from '@/lib/contracts/auction';
 import {
@@ -37,6 +45,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import * as auctionsService from '@/lib/api/services/auctions';
 import { mergeServerWatches } from '@/components/auctions/auctionWatchlist';
 import { useSession } from '@/lib/session/SessionProvider';
+import { invalidateListingSurfaces, invalidateWalletSurfaces } from '@/lib/queryFamilies';
 
 const tick = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -48,23 +57,58 @@ const runtimeAuctions: AuctionMarketItem[] = [];
 const runtimeBids: AuctionBid[] = [];
 const runtimeBidState = new Map<string, { currentBid: number; bidCount: number }>();
 const runtimeEnds = new Map<string, number>();
+/** Extensions used per auction — mirrors the server-side cap
+ *  (backend default maxExtensions: 10, index.ts:37421) so fixture bids
+ *  inside the final window stop extending at the same honest limit. */
+const runtimeExtCount = new Map<string, number>();
+const FIXTURE_MAX_EXTENSIONS = 10;
 /** Fixture-mode seller cancellations — session-scoped like the rest of
  *  the runtime: the row reads cancelled (terminalReason wins over the
  *  still-future endsAt) and lands in the seller's unsold bucket. */
 const runtimeCancelled = new Set<string>();
 /**
+ * Fixture-mode terminal stamps — a buy-now purchase ends the run the
+ * way the server ends it: the hammer falls now, terminalReason names
+ * the outcome, and the buyer is bound as winner. Wins over every other
+ * overlay — an open anti-sniping extension can't outlive the purchase.
+ */
+const runtimeTerminal = new Map<
+  string,
+  { reason: AuctionTerminalReason; endsAtMs: number; winnerBidderId?: string }
+>();
+/**
  * The viewer's proxy ceiling per auction — the "Set maximum bid" value
- * this session submitted. Session-scoped like the rest of the runtime;
- * in live mode it records what we POSTed (the API doesn't echo it back),
- * in fixture mode it powers the honest "Automatic bidding" state. The
- * fixture runtime has no rival bidders, so the ceiling never auto-fires —
- * it is a user-declared preference, not a simulated outcome.
+ * this session submitted. Session-scoped like the rest of the runtime.
+ * In live mode it is the same-session record until the detail read's
+ * `viewerMaxBidGbp` echoes the armed ceiling back; in fixture mode it
+ * powers the honest "Automatic bidding" state. The fixture runtime has
+ * no rival bidders, so the ceiling never auto-fires — it is a
+ * user-declared preference, not a simulated outcome.
  */
 const runtimeProxyMax = new Map<string, { bidderId: string; maxBid: number }>();
+/**
+ * Fixture-mode bid retractions — session-scoped like the rest of the
+ * runtime. Retracting withdraws every one of the bidder's rows on the
+ * auction (the wire's own grammar): the rows stay in the ledger marked
+ * "Retracted" and the standing price/count recompute off what remains.
+ */
+const runtimeRetracted = new Map<
+  string,
+  { reason: auctionsService.BidRetractionReason; at: string }
+>();
 
-/** The viewer's declared proxy ceiling this session, if any. */
-export function viewerProxyMax(auctionId: string, bidderId: string | undefined): number | null {
+/** The viewer's declared proxy ceiling, if any. `serverMaxBid` is the
+ *  detail read's `viewerMaxBidGbp` — the armed ceiling the server holds —
+ *  and wins whenever it reports one; the runtime map remains the
+ *  same-session fallback until that echo lands (and the whole truth in
+ *  fixture mode, where the field never arrives). */
+export function viewerProxyMax(
+  auctionId: string,
+  bidderId: string | undefined,
+  serverMaxBid?: number | null,
+): number | null {
   if (!bidderId) return null;
+  if (typeof serverMaxBid === 'number') return serverMaxBid;
   const entry = runtimeProxyMax.get(auctionId);
   return entry && entry.bidderId === bidderId ? entry.maxBid : null;
 }
@@ -75,22 +119,76 @@ function allAuctions(): AuctionMarketItem[] {
     const overlay = runtimeBidState.get(auction.id);
     const extendedEnd = runtimeEnds.get(auction.id);
     const cancelled = runtimeCancelled.has(auction.id);
-    if (!overlay && extendedEnd == null && !cancelled) return auction;
+    const terminal = runtimeTerminal.get(auction.id);
+    if (!overlay && extendedEnd == null && !cancelled && !terminal) return auction;
     return {
       ...auction,
       currentBid: overlay?.currentBid ?? auction.currentBid,
       bidCount: overlay?.bidCount ?? auction.bidCount,
       endsAt:
-        extendedEnd != null ? new Date(extendedEnd).toISOString() : auction.endsAt,
-      ...(cancelled ? { terminalReason: 'cancelled' as const } : {}),
+        terminal != null
+          ? new Date(terminal.endsAtMs).toISOString()
+          : extendedEnd != null
+            ? new Date(extendedEnd).toISOString()
+            : auction.endsAt,
+      ...(terminal
+        ? {
+            terminalReason: terminal.reason,
+            ...(terminal.winnerBidderId != null
+              ? { winnerBidderId: terminal.winnerBidderId }
+              : {}),
+          }
+        : cancelled
+          ? { terminalReason: 'cancelled' as const }
+          : {}),
     };
   });
 }
 
 function allBids(): AuctionBid[] {
-  return [...runtimeBids, ...AUCTION_BIDS].sort(
-    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
-  );
+  return [...runtimeBids, ...AUCTION_BIDS]
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .map((bid) => {
+      const mark = runtimeRetracted.get(bid.id);
+      return mark ? { ...bid, retractedAt: mark.at, retractedReason: mark.reason } : bid;
+    });
+}
+
+/**
+ * Fixture buy-now — the purchase ends the run the way the live route
+ * does (POST /buy-now binds the caller as winner and stamps
+ * terminalReason 'buy_now'): the hammer falls at the buy-now figure, a
+ * real bid row lands in the session ledger (the wire commits the same
+ * keyed row — the buy-now lookup reads it), and the buyer is bound as
+ * winner so my-bids and result surfaces resolve 'sold'. The caller runs
+ * refreshAuctionCaches after stamping so every mounted surface reflects
+ * it. Live mode buys through buyAuctionNow — this is fixture-only.
+ */
+export function recordFixtureBuyNow(
+  auctionId: string,
+  price: number,
+  buyer: { id: string; username: string; avatar: string | null },
+): void {
+  const auction = allAuctions().find((item) => item.id === auctionId);
+  if (!auction) return;
+  runtimeTerminal.set(auctionId, {
+    reason: 'buy_now',
+    endsAtMs: Date.now(),
+    winnerBidderId: buyer.id,
+  });
+  runtimeBids.push({
+    id: `rb-buy-${Date.now().toString(36)}`,
+    auctionId,
+    bidderId: buyer.id,
+    bidderName: buyer.username,
+    bidderAvatar: buyer.avatar,
+    amount: price,
+    createdAt: new Date().toISOString(),
+  });
+  runtimeBidState.set(auctionId, {
+    currentBid: price,
+    bidCount: auction.bidCount + 1,
+  });
 }
 
 // ============================================================================
@@ -159,6 +257,36 @@ function auctionPollInterval(item: AuctionMarketItem | null | undefined): number
   return POST_END_POLL_MS.get(item.serverLifecycle ?? '') ?? false;
 }
 
+/** Board-level poll grammar — every loaded row votes for the cadence it
+ *  needs through the detail's own lifecycle grammar and the tightest
+ *  wins: one live row keeps the board at 10s, a board of only upcoming
+ *  lots at 45s, a settled board rests. `emptyFallback` is the
+ *  scope-appropriate cadence for an empty or unresolved board — a live
+ *  scope can gain a lot at any moment, a results scope cannot. */
+function boardPollInterval(
+  items: AuctionMarketItem[] | null | undefined,
+  emptyFallback: number | false,
+): number | false {
+  if (items === null) return false;
+  if (items === undefined || items.length === 0) return emptyFallback;
+  let tightest: number | false = false;
+  for (const item of items) {
+    const per = auctionPollInterval(item);
+    if (per === 10_000) return 10_000;
+    if (per !== false && (tightest === false || per < tightest)) tightest = per;
+  }
+  return tightest;
+}
+
+/** The same grammar for rows that carry only the wire's lifecycle word
+ *  (the my-bids payload): 10s live, 45s scheduled, the post-end sweep
+ *  cadence, nothing once settled. */
+function wireLifecyclePoll(lifecycle: string | undefined): number | false {
+  if (lifecycle === 'live') return 10_000;
+  if (lifecycle === 'scheduled' || lifecycle === 'upcoming') return 45_000;
+  return POST_END_POLL_MS.get(lifecycle ?? '') ?? false;
+}
+
 /** The detail serve carries its own bid ledger (top 20, with usernames).
  *  It seeds the bids cache so the first paint renders instantly; the
  *  standalone /bids route (≤200 rows, usernames included) is the
@@ -169,22 +297,138 @@ const detailBidLedger = new Map<string, AuctionBid[]>();
 // Queries
 // ============================================================================
 
+/** Live wire page size — the route's own bound is 60. */
+const BOARD_PAGE_SIZE = 60;
+/** The board's page shape — one cursor-sliced page of market rows.
+ *  Fixture mode returns the same shape off the session runtime. */
+interface BoardPage {
+  items: AuctionMarketItem[];
+  nextCursor: string | null;
+}
+/** Wire sort grammar — the GET /auctions `sort` enum
+ *  (backend/api/src/index.ts:37067). */
+export type AuctionBoardSort =
+  | 'endingSoon'
+  | 'newest'
+  | 'mostBids'
+  | 'priceLow'
+  | 'priceHigh';
+/** The fixture board is a dozen lots total — a small page keeps the
+ *  load-more path exercised in demo mode instead of dormant. */
+const FIXTURE_BOARD_PAGE_SIZE = 4;
+
+/** The route's board predicates applied to the local set — scope
+ *  (timestamp lifecycle), categories, title/brand query and price bounds
+ *  — so the fixture 'server' filters before it slices the page, matching
+ *  the live wire's semantics one-for-one. */
+function fixtureBoardPredicate(
+  filter: {
+    scope?: AuctionLifecycle;
+    categories?: string;
+    query?: string;
+    priceMin?: number;
+    priceMax?: number;
+  },
+  now: number,
+): (item: AuctionMarketItem) => boolean {
+  const categorySet = new Set(
+    (filter.categories ?? '').split(',').map((c) => c.trim()).filter(Boolean),
+  );
+  const needle = filter.query?.trim().toLowerCase() || undefined;
+  return (item) => {
+    if (filter.scope && toViewModel(item, now).lifecycle !== filter.scope) {
+      return false;
+    }
+    if (
+      categorySet.size > 0 &&
+      !categorySet.has(listingById(item.listingId)?.category ?? '')
+    ) {
+      return false;
+    }
+    if (needle) {
+      const brand = listingById(item.listingId)?.brand ?? '';
+      if (
+        !item.title.toLowerCase().includes(needle) &&
+        !brand.toLowerCase().includes(needle)
+      ) {
+        return false;
+      }
+    }
+    if (filter.priceMin !== undefined && item.currentBid < filter.priceMin) {
+      return false;
+    }
+    if (filter.priceMax !== undefined && item.currentBid > filter.priceMax) {
+      return false;
+    }
+    return true;
+  };
+}
+
+/** Fixture paging — the filtered local set sliced by an offset cursor,
+ *  the same page shape the wire returns ({items, nextCursor}). The
+ *  wire's own orderBy grammar (index.ts:37160-37183) applies before the
+ *  slice — a server-driven sort must hold across pages, not just inside
+ *  the loaded window. 'newest' has no honest fixture counterpart (rows
+ *  carry no createdAt) and keeps the session order: runtime-created
+ *  first, then the seeded board. */
+function fixtureBoardPage(
+  filter: Parameters<typeof fixtureBoardPredicate>[0] & { sort?: string },
+  cursor: string | undefined,
+): BoardPage {
+  const matches = fixtureBoardPredicate(filter, Date.now());
+  const filtered = allAuctions().filter(matches);
+  const byId = (a: AuctionMarketItem, b: AuctionMarketItem) =>
+    b.id.localeCompare(a.id);
+  if (filter.sort === 'mostBids') {
+    filtered.sort((a, b) => b.bidCount - a.bidCount || byId(a, b));
+  } else if (filter.sort === 'priceLow') {
+    filtered.sort((a, b) => a.currentBid - b.currentBid || -byId(a, b));
+  } else if (filter.sort === 'priceHigh') {
+    filtered.sort((a, b) => b.currentBid - a.currentBid || byId(a, b));
+  } else if (filter.sort === 'endingSoon') {
+    filtered.sort(
+      (a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt) || -byId(a, b),
+    );
+  }
+  const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
+  const end = Math.min(start + FIXTURE_BOARD_PAGE_SIZE, filtered.length);
+  return {
+    items: filtered.slice(start, end),
+    nextCursor: end < filtered.length ? String(end) : null,
+  };
+}
+
 /** Hub board — sorted live → upcoming → ended, recomputed on every tick.
  *
- *  Live mode scopes the read server-side: each scope fetches its own
- *  60-row page instead of sharing one 30-row 'all' window (the bare board
- *  sorts ends_at ASC, so the oldest-ended auctions crowd out live
- *  inventory). `scope` maps to the route's status enum; `categories` is
- *  the CSV multi-select filter the route ANDs in. Zero-arg keeps the
- *  legacy unscoped read for non-board consumers. Fixture mode always
- *  returns the session runtime — the caller filters client-side. */
+ *  Scoped calls (the hub) own a 'board' cache key and walk the route's
+ *  keyset cursor via `useInfiniteQuery` — `hasNextPage`/`fetchNextPage`
+ *  drive the hub's load-more. `scope` maps to the route's status enum;
+ *  `categories`, `query` and `priceMin`/`priceMax` are wire filters the
+ *  route ANDs in (the caller debounces query input before it lands
+ *  here). Fixture mode runs the same predicates + page shape over the
+ *  session runtime so both modes exercise identical UI. A zero-arg call
+ *  keeps the legacy unscoped ['auctions'] read for non-board consumers. */
 export function useAuctionBoard(
   scope?: AuctionLifecycle,
-  options: { categories?: string; enabled?: boolean } = {},
+  options: {
+    categories?: string;
+    query?: string;
+    priceMin?: number;
+    priceMax?: number;
+    /** Wire sort override — honoured server-side AND by the fixture
+     *  runtime, so the ordering claim holds across every page (never a
+     *  client sort over the loaded slice). When set, the board
+     *  preserves the wire's order rather than re-sorting by lifecycle. */
+    sort?: AuctionBoardSort;
+    enabled?: boolean;
+  } = {},
 ) {
   const now = useNowTick(1000);
   const enabled = options.enabled ?? true;
   const categories = options.categories?.trim() || undefined;
+  const searchQuery = options.query?.trim() || undefined;
+  const priceMin = options.priceMin;
+  const priceMax = options.priceMax;
   const status =
     scope === 'live'
       ? 'live'
@@ -194,77 +438,189 @@ export function useAuctionBoard(
           ? 'ended'
           : undefined;
   // Results read newest-first — 'endingSoon' would lead with the oldest
-  // ended run. Live/upcoming keep the time-sensitive ordering.
-  const sort = scope === 'ended' ? 'newest' : 'endingSoon';
-  const scopedLive = DATA_MODE === 'live' && (status !== undefined || categories != null);
-  const { data, dataUpdatedAt, isLoading, isError, refetch } = useQuery({
-    queryKey: scopedLive ? ['auctions', 'board', status, sort, categories] : ['auctions'],
-    enabled,
+  // ended run. Live/upcoming keep the time-sensitive ordering. A caller
+  // that names a wire sort (e.g. the hub's "Most bids") overrides both.
+  const sort = options.sort ?? (scope === 'ended' ? 'newest' : 'endingSoon');
+  const scoped = status !== undefined;
+
+  // Legacy unscoped read — shared ['auctions'] cache, no filters, one
+  // page. Non-board consumers (PDP deadline chip) keep this contract.
+  const legacy = useQuery({
+    queryKey: ['auctions'],
+    enabled: enabled && !scoped,
     queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
-        const page = await auctionsService.fetchAuctionBoard(
-          scopedLive ? { status, sort, categories, limit: 60 } : undefined,
-          signal,
-        );
+        const page = await auctionsService.fetchAuctionBoard(undefined, signal);
         mergeEchoedWatches(page.items);
         return page.items;
       }
       await tick();
       return allAuctions();
     },
+    // The board's own rows set the cadence through the detail's
+    // lifecycle grammar — prices and statuses revalidate while anything
+    // is live instead of freezing at mount.
+    refetchInterval: (query) => boardPollInterval(query.state.data, 10_000),
   });
+
+  // Scoped board read — every constraint lands in the key AND the wire
+  // request, so each refined view is server-side and cached on its own.
+  const board = useInfiniteQuery({
+    queryKey: [
+      'auctions',
+      'board',
+      status ?? '',
+      sort,
+      categories ?? '',
+      searchQuery ?? '',
+      priceMin ?? '',
+      priceMax ?? '',
+    ],
+    enabled: enabled && scoped,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      if (DATA_MODE === 'live') {
+        const page = await auctionsService.fetchAuctionBoard(
+          {
+            status,
+            sort,
+            categories,
+            query: searchQuery,
+            priceMin,
+            priceMax,
+            cursor: pageParam,
+            limit: BOARD_PAGE_SIZE,
+          },
+          signal,
+        );
+        mergeEchoedWatches(page.items);
+        return page;
+      }
+      await tick();
+      return fixtureBoardPage(
+        { scope, categories, query: searchQuery, priceMin, priceMax, sort },
+        pageParam,
+      );
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    select: (d) => d.pages.flatMap((p) => p.items),
+    // Same lifecycle grammar, run over every loaded page — the tightest
+    // row cadence wins; an empty live scope keeps the 10s cadence a new
+    // lot needs, a results scope rests.
+    refetchInterval: (query) =>
+      boardPollInterval(
+        query.state.data?.pages.flatMap((page) => page.items),
+        scope === 'live' ? 10_000 : scope === 'upcoming' ? 45_000 : false,
+      ),
+  });
+
+  const data = scoped ? board.data : legacy.data;
+  const dataUpdatedAt = scoped ? board.dataUpdatedAt : legacy.dataUpdatedAt;
   const skew = serverSkewMs(data, dataUpdatedAt);
-  const auctions = useMemo(
-    () => sortAuctions((data ?? []).map((item) => toViewModel(item, now + skew))),
-    [data, now, skew],
-  );
-  return { auctions, isLoading: enabled && isLoading, isError, refetch };
+  const auctions = useMemo(() => {
+    const vms = (data ?? []).map((item) => toViewModel(item, now + skew));
+    // An explicit wire sort IS the ordering claim — the lifecycle
+    // re-sort would silently demote it back to ending-soon.
+    return options.sort != null ? vms : sortAuctions(vms);
+  }, [data, now, skew, options.sort]);
+  return {
+    auctions,
+    isLoading: enabled && (scoped ? board.isLoading : legacy.isLoading),
+    isError: scoped ? board.isError : legacy.isError,
+    refetch: scoped ? board.refetch : legacy.refetch,
+    hasNextPage: scoped && board.hasNextPage === true,
+    isFetchingNextPage: board.isFetchingNextPage,
+    isFetchNextPageError: scoped && board.isFetchNextPageError,
+    fetchNextPage: board.fetchNextPage,
+  };
 }
 
 /**
  * Hub facets — GET /auctions/facets in live mode: scope counts over the
  * whole inventory (not the loaded page), the selectable categories with
- * counts, and the price spectrum. `categories` keeps the counts honest
- * while a filter is active (the route ignores a dimension's own
- * constraint, so category counts don't collapse under selection).
- * Fixture mode derives the same shape from the session runtime — the
- * counts are the real fixture board's, not invented numbers.
+ * counts, and the price spectrum. The active `categories`/`query`/price
+ * bounds are forwarded so the counts stay honest under filtering (the
+ * route ignores a dimension's own constraint, so a facet never collapses
+ * under its own selection). Fixture mode derives the same shape from the
+ * session runtime — the counts are the real fixture board's, not
+ * invented numbers.
  */
-export function useAuctionFacets(options: { categories?: string } = {}) {
+export function useAuctionFacets(
+  options: {
+    categories?: string;
+    query?: string;
+    priceMin?: number;
+    priceMax?: number;
+  } = {},
+) {
   const now = useNowTick(60_000);
   const categories = options.categories?.trim() || undefined;
+  const searchQuery = options.query?.trim() || undefined;
+  const priceMin = options.priceMin;
+  const priceMax = options.priceMax;
   const query = useQuery({
-    queryKey: ['auctions', 'facets', DATA_MODE === 'live' ? (categories ?? '') : 'fixture'],
+    queryKey: [
+      'auctions',
+      'facets',
+      DATA_MODE === 'live'
+        ? `${categories ?? ''}|${searchQuery ?? ''}|${priceMin ?? ''}|${priceMax ?? ''}`
+        : 'fixture',
+    ],
     queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
-        return auctionsService.fetchAuctionFacets({ categories }, signal);
+        return auctionsService.fetchAuctionFacets(
+          { categories, query: searchQuery, priceMin, priceMax },
+          signal,
+        );
       }
       await tick();
       return null;
     },
   });
   const fixture = useMemo<auctionsService.AuctionFacets>(() => {
-    const items = allAuctions().map((item) => toViewModel(item, now));
+    const items = allAuctions();
+    // Mirror the route's faceted-search grammar: a dimension ignores its
+    // own constraint while every other active one still applies — the
+    // category facet sees query+price, the scope counts see everything,
+    // the price spectrum sees query+categories.
+    const matches = (withCategory: boolean, withPrice: boolean) =>
+      fixtureBoardPredicate(
+        {
+          categories: withCategory ? categories : undefined,
+          query: searchQuery,
+          priceMin: withPrice ? priceMin : undefined,
+          priceMax: withPrice ? priceMax : undefined,
+        },
+        now,
+      );
     const statusCounts = { live: 0, upcoming: 0, results: 0, watching: 0 };
     const categoryCounts = new Map<string, number>();
-    let priceMin = Infinity;
-    let priceMax = 0;
-    for (const item of items) {
-      if (item.lifecycle === 'ended') statusCounts.results += 1;
-      else statusCounts[item.lifecycle] += 1;
+    let spectrumMin = Infinity;
+    let spectrumMax = 0;
+    for (const item of items.filter(matches(true, true))) {
+      const lifecycle = toViewModel(item, now).lifecycle;
+      if (lifecycle === 'ended') statusCounts.results += 1;
+      else statusCounts[lifecycle] += 1;
+    }
+    for (const item of items.filter(matches(false, true))) {
       const category = listingById(item.listingId)?.category;
-      if (category) categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
-      priceMin = Math.min(priceMin, item.currentBid);
-      priceMax = Math.max(priceMax, item.currentBid);
+      if (category) {
+        categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
+      }
+    }
+    const pricePool = items.filter(matches(true, false));
+    for (const item of pricePool) {
+      spectrumMin = Math.min(spectrumMin, item.currentBid);
+      spectrumMax = Math.max(spectrumMax, item.currentBid);
     }
     return {
       categories: [...categoryCounts.entries()]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .map(([id, count]) => ({ id, label: id, count })),
-      price: { min: items.length ? priceMin : 0, max: priceMax },
+      price: { min: pricePool.length ? spectrumMin : 0, max: spectrumMax },
       statusCounts,
     };
-  }, [now]);
+  }, [now, categories, searchQuery, priceMin, priceMax]);
   if (DATA_MODE === 'live') {
     return { facets: query.data ?? null, isLoading: query.isLoading };
   }
@@ -298,11 +654,59 @@ export function useAuctionHome() {
   return { home: data ?? null, skew, isLoading, isError };
 }
 
-export function useAuction(id: string, options?: { initialData?: AuctionMarketItem }) {
+/**
+ * /search auction rail — a non-blocking read of the auctions matching
+ * the search term. Live mode reads `status=live` + `endingSoon`: the
+ * wire has no combined live+upcoming scope, and 'all' front-loads ended
+ * runs under that ordering, so live is the only honest biddable rail.
+ * Fixture mode title/brand-matches the session board and keeps
+ * live+upcoming rows. A failed or empty read resolves to an empty list —
+ * the rail renders nothing for either, never a broken block.
+ */
+export function useAuctionSearchRail(query: string) {
+  const now = useNowTick(1000);
+  const q = query.trim();
+  const { data, dataUpdatedAt, isLoading, isError } = useQuery({
+    queryKey: ['auctions', 'search-rail', q],
+    enabled: q.length > 0,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (DATA_MODE === 'live') {
+        const page = await auctionsService.fetchAuctionBoard(
+          { status: 'live', sort: 'endingSoon', query: q, limit: 12 },
+          signal,
+        );
+        mergeEchoedWatches(page.items);
+        return page.items;
+      }
+      await tick();
+      const matches = fixtureBoardPredicate({ query: q }, Date.now());
+      return allAuctions().filter(matches);
+    },
+  });
+  const skew = serverSkewMs(data, dataUpdatedAt);
+  const auctions = useMemo(
+    () =>
+      sortAuctions(
+        (data ?? [])
+          .map((item) => toViewModel(item, now + skew))
+          .filter((vm) => vm.lifecycle !== 'ended'),
+      ),
+    [data, now, skew],
+  );
+  return { auctions, isLoading: q.length > 0 && isLoading, isError };
+}
+
+export function useAuction(
+  id: string,
+  options?: { initialData?: AuctionMarketItem; enabled?: boolean },
+) {
   const qc = useQueryClient();
   const now = useNowTick(1000);
   const { data, dataUpdatedAt, isLoading, isError, refetch } = useQuery({
     queryKey: ['auction', id],
+    enabled: options?.enabled ?? true,
     // Server-shell seed — stamped "now", never epoch 0: the countdown
     // skew math reads serverNow against dataUpdatedAt, so a 0 stamp
     // would misread the clock until the poll's first tick. The default
@@ -376,26 +780,28 @@ export interface MyBidsBoard {
 }
 
 export function useMyBids(viewerId: string) {
-  const now = useNowTick(30_000);
+  // The rows' countdowns tick per second — the status derivation ticks
+  // with them or a 'winning' label can sit lit past the hammer.
+  const now = useNowTick(1000);
   const {
     data: auctions,
     dataUpdatedAt: auctionsUpdatedAt,
-    isLoading,
+    isLoading: auctionsLoading,
     isError: auctionsError,
     refetch: refetchAuctions,
   } = useQuery({
     queryKey: ['auctions'],
-    queryFn: async ({ signal }) => {
-      if (DATA_MODE === 'live') {
-        const page = await auctionsService.fetchAuctionBoard(undefined, signal);
-        mergeEchoedWatches(page.items);
-        return page.items;
-      }
+    // Fixture mode needs the session board to derive my-bids rows. Live
+    // rows resolve entirely from the my-bids payload — the unscoped board
+    // fetch only ever fed skew and the watch-merge here, so it stays off.
+    enabled: DATA_MODE !== 'live',
+    queryFn: async () => {
       await tick();
       return allAuctions();
     },
+    refetchInterval: (query) => boardPollInterval(query.state.data, 10_000),
   });
-  const { data: bids, isError: bidsError, refetch: refetchBids } = useQuery({
+  const { data: bids, isLoading: bidsLoading, isError: bidsError, refetch: refetchBids } = useQuery({
     queryKey: ['auction-bids-all', viewerId],
     // Guests have no ledger — never hit the authed endpoint for them.
     enabled: viewerId !== '' || DATA_MODE !== 'live',
@@ -406,8 +812,29 @@ export function useMyBids(viewerId: string) {
       await tick();
       return allBids();
     },
+    // Live rows poll on the wire lifecycle's own cadence — a live bid
+    // re-reads at 10s so outbid/leading states can't freeze at mount.
+    // Fixture bids are session-local writes that patch the cache on
+    // commit; nothing external mutates them, so they never poll.
+    refetchInterval: (query) => {
+      if (DATA_MODE !== 'live') return false;
+      const rows = query.state.data as auctionsService.MyAuctionBidApi[] | undefined;
+      if (rows === undefined || rows === null) return 10_000;
+      let tightest: number | false = false;
+      for (const row of rows) {
+        const per = wireLifecyclePoll(row.auction.lifecycle);
+        if (per === 10_000) return 10_000;
+        if (per !== false && (tightest === false || per < tightest)) tightest = per;
+      }
+      return tightest;
+    },
   });
 
+  // /users/me/auction-bids stamps no serverNow the service surfaces, so
+  // with the board read gone skew resolves to 0 in live mode — the 30s-
+  // granular row labels tolerate the device clock. (Native made the same
+  // call on its my-bids screen; it used a limit=1 probe — web prefers no
+  // probe at all.)
   const skew = serverSkewMs(auctions, auctionsUpdatedAt);
   const board = useMemo<MyBidsBoard>(() => {
     const correctedNow = now + skew;
@@ -460,6 +887,9 @@ export function useMyBids(viewerId: string) {
               startingBid: b.amountGbp,
               currentBid: b.auction.currentBidGbp,
               bidCount: b.auction.bidCount,
+              serverLifecycle: b.auction.lifecycle,
+              terminalReason: (b.auction.terminalReason ??
+                null) as AuctionMarketItem['terminalReason'],
             };
             return { auction: toViewModel(item, correctedNow), myBid: b.amountGbp, status, placedAt: b.createdAt };
           })
@@ -483,12 +913,16 @@ export function useMyBids(viewerId: string) {
 
   return {
     board,
-    isLoading,
+    // A disabled leg reports not-loading — in live mode only the bids
+    // query runs, in fixture mode both legs resolve the rows.
+    isLoading: auctionsLoading || bidsLoading,
     // The board reads both queries — either leg failing means the ledger
     // is incomplete, so surface it as one retryable error, never as empty.
     isError: auctionsError || bidsError,
     refetch: () => {
-      void refetchAuctions();
+      // The auctions query is disabled in live mode — a manual refetch
+      // there would fire the unscoped board fetch this hook dropped.
+      if (DATA_MODE !== 'live') void refetchAuctions();
       void refetchBids();
     },
   };
@@ -523,6 +957,9 @@ export function useSellerAuctionBoard(_sellerId: string = CURRENT_USER.id) {
       await tick();
       return allAuctions();
     },
+    // Same lifecycle grammar — the seller's own rows move with rival
+    // bids and post-end sweeps too.
+    refetchInterval: (query) => boardPollInterval(query.state.data, 10_000),
   });
   const skew = serverSkewMs(data, dataUpdatedAt);
   const auctions = useMemo(
@@ -549,37 +986,75 @@ export function useWatchedAuctionBoard(
   const { isGuest } = useSession();
   const qc = useQueryClient();
   const now = useNowTick(1000);
+  const live = DATA_MODE === 'live';
   // watchedOnly is authed-only — guests never hit the endpoint.
-  const enabled = (options.enabled ?? true) && (DATA_MODE !== 'live' || !isGuest);
-  const { data, dataUpdatedAt, isLoading, isError, refetch } = useQuery({
-    queryKey: DATA_MODE === 'live' ? ['auctions', 'watched'] : ['auctions'],
-    enabled,
-    queryFn: async ({ signal }) => {
-      if (DATA_MODE === 'live') {
-        const page = await auctionsService.fetchAuctionBoard(
-          { watchedOnly: true, limit: 60 },
-          signal,
-        );
-        mergeEchoedWatches(page.items);
-        return page.items;
-      }
+  const enabled = (options.enabled ?? true) && (!live || !isGuest);
+
+  // Fixture leg — the session board is the whole source; the local
+  // watchlist intersects it client-side below (the same shared
+  // ['auctions'] key the other fixture surfaces overlay).
+  const fixture = useQuery({
+    queryKey: ['auctions'],
+    enabled: enabled && !live,
+    queryFn: async () => {
       await tick();
       return allAuctions();
     },
+    refetchInterval: (query) => boardPollInterval(query.state.data, 10_000),
   });
+
+  // Live leg — the server-side watchedOnly scope walks the route's
+  // keyset cursor exactly like the hub board: a watchlist longer than
+  // one page loads on demand instead of silently truncating at 60.
+  const server = useInfiniteQuery({
+    queryKey: ['auctions', 'watched'],
+    enabled: enabled && live,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await auctionsService.fetchAuctionBoard(
+        { watchedOnly: true, cursor: pageParam, limit: BOARD_PAGE_SIZE },
+        signal,
+      );
+      mergeEchoedWatches(page.items);
+      return page;
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    select: (d) => d.pages.flatMap((p) => p.items),
+    refetchInterval: (query) =>
+      boardPollInterval(
+        query.state.data?.pages.flatMap((p) => p.items),
+        10_000,
+      ),
+  });
+
+  const data = live ? server.data : fixture.data;
+  const dataUpdatedAt = live ? server.dataUpdatedAt : fixture.dataUpdatedAt;
   const skew = serverSkewMs(data, dataUpdatedAt);
   const auctions = useMemo(() => {
     const items = new Map<string, AuctionMarketItem>();
     for (const item of data ?? []) items.set(item.id, item);
     // Optimistic overlay — a watch toggled this session lands in the
-    // local store before the next server read; pull the row from the
-    // detail/board caches it was toggled on.
+    // local store before the next server read; pull the row from
+    // whichever cache the toggle happened on: the detail read, the
+    // legacy board, or a scoped hub board page.
     for (const id of watched) {
       if (items.has(id)) continue;
       const cached =
         qc.getQueryData<AuctionMarketItem | null>(['auction', id]) ??
         qc.getQueryData<AuctionMarketItem[]>(['auctions'])?.find((a) => a.id === id);
-      if (cached) items.set(id, cached);
+      if (cached) {
+        items.set(id, cached);
+        continue;
+      }
+      for (const [, pages] of qc.getQueriesData<InfiniteData<BoardPage>>({
+        queryKey: ['auctions', 'board'],
+      })) {
+        const hit = pages?.pages.flatMap((p) => p.items).find((a) => a.id === id);
+        if (hit) {
+          items.set(id, hit);
+          break;
+        }
+      }
     }
     return sortAuctions(
       [...items.values()]
@@ -587,7 +1062,16 @@ export function useWatchedAuctionBoard(
         .map((item) => toViewModel(item, now + skew)),
     );
   }, [data, watched, now, skew, qc]);
-  return { auctions, isLoading, isError, refetch };
+  return {
+    auctions,
+    isLoading: enabled && (live ? server.isLoading : fixture.isLoading),
+    isError: live ? server.isError : fixture.isError,
+    refetch: live ? server.refetch : fixture.refetch,
+    hasNextPage: live && server.hasNextPage === true,
+    isFetchingNextPage: server.isFetchingNextPage,
+    isFetchNextPageError: live && server.isFetchNextPageError,
+    fetchNextPage: server.fetchNextPage,
+  };
 }
 
 // ============================================================================
@@ -598,48 +1082,105 @@ interface BidSnapshot {
   bidState?: { currentBid: number; bidCount: number };
   bidsLength?: number;
   extendedEnd?: number;
+  extCount?: number;
 }
 
 /** What a bid placement carries: the visible bid, the idempotency key for
  *  this user-initiated attempt (one key per confirm — retries of the same
  *  attempt reuse it so the backend dedupe replays rather than
- *  double-commits), and the optional proxy ceiling. `maxBid` is a
- *  fixture-runtime preference only — the live bids schema
- *  (backend index.ts:37587, `additionalProperties: false`) has no proxy
- *  field, so it is never sent over the wire. */
+ *  double-commits), and the optional proxy ceiling. In live mode `maxBid`
+ *  rides the wire as `maxBidGbp` — the route validates it ≥ amountGbp and
+ *  runs the second-price resolver server-side; in fixture mode it records
+ *  the same honest "Automatic bidding" preference locally. */
 export interface PlaceBidInput {
   amount: number;
   maxBid?: number;
   idempotencyKey?: string;
 }
 
+/** Post-bid-write cache refresh — live re-reads every surface the write
+ *  can move; fixture writes the session runtime back into the query
+ *  caches directly (the runtime IS the fixture server). Exported for the
+ *  other session-runtime writes (fixture buy-now stamps terminal state
+ *  through the same propagation). */
+export function refreshAuctionCaches(
+  qc: ReturnType<typeof useQueryClient>,
+  auctionId: string,
+) {
+  if (DATA_MODE === 'live') {
+    qc.invalidateQueries({ queryKey: ['auctions'] });
+    qc.invalidateQueries({ queryKey: ['auction', auctionId] });
+    qc.invalidateQueries({ queryKey: ['auction-bids', auctionId] });
+    qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
+    return;
+  }
+  qc.setQueryData<AuctionMarketItem[]>(['auctions'], allAuctions());
+  qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], () =>
+    allAuctions().find((a) => a.id === auctionId) ?? null,
+  );
+  qc.setQueryData<AuctionBid[]>(['auction-bids', auctionId], () =>
+    allBids().filter((bid) => bid.auctionId === auctionId),
+  );
+  // The scoped board keys cache {pages:[{items,nextCursor}]} off the
+  // same runtime — every loaded page recomputes under its own key's
+  // filter+sort (cursors replay page-to-page) so a detail-room write
+  // lands on the hub board without a remount.
+  for (const [key, data] of qc.getQueriesData<InfiniteData<BoardPage>>({
+    queryKey: ['auctions', 'board'],
+  })) {
+    if (!data) continue;
+    const status = typeof key[2] === 'string' ? key[2] : '';
+    const scope: AuctionLifecycle | undefined =
+      status === 'live'
+        ? 'live'
+        : status === 'scheduled'
+          ? 'upcoming'
+          : status === 'ended'
+            ? 'ended'
+            : undefined;
+    const boardFilter = {
+      scope,
+      sort: typeof key[3] === 'string' && key[3] !== '' ? key[3] : undefined,
+      categories: typeof key[4] === 'string' && key[4] !== '' ? key[4] : undefined,
+      query: typeof key[5] === 'string' && key[5] !== '' ? key[5] : undefined,
+      priceMin: typeof key[6] === 'number' ? key[6] : undefined,
+      priceMax: typeof key[7] === 'number' ? key[7] : undefined,
+    };
+    let cursor: string | undefined;
+    const pages = data.pages.map(() => {
+      const page = fixtureBoardPage(boardFilter, cursor);
+      cursor = page.nextCursor ?? undefined;
+      return page;
+    });
+    qc.setQueryData(key, { ...data, pages });
+  }
+  // The /search rail caches a filtered slice of the same runtime —
+  // re-derive it off the key's own query term.
+  for (const [key, data] of qc.getQueriesData<AuctionMarketItem[]>({
+    queryKey: ['auctions', 'search-rail'],
+  })) {
+    if (!data) continue;
+    const q = typeof key[2] === 'string' ? key[2] : '';
+    qc.setQueryData(
+      key,
+      allAuctions().filter(fixtureBoardPredicate({ query: q }, Date.now())),
+    );
+  }
+  qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
+}
+
 export function usePlaceBid(auctionId: string) {
   const qc = useQueryClient();
   const { user } = useSession();
 
-  const refresh = () => {
-    if (DATA_MODE === 'live') {
-      qc.invalidateQueries({ queryKey: ['auctions'] });
-      qc.invalidateQueries({ queryKey: ['auction', auctionId] });
-      qc.invalidateQueries({ queryKey: ['auction-bids', auctionId] });
-      qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
-      return;
-    }
-    qc.setQueryData<AuctionMarketItem[]>(['auctions'], allAuctions());
-    qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], () =>
-      allAuctions().find((a) => a.id === auctionId) ?? null,
-    );
-    qc.setQueryData<AuctionBid[]>(['auction-bids', auctionId], () =>
-      allBids().filter((bid) => bid.auctionId === auctionId),
-    );
-    qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
-  };
+  const refresh = () => refreshAuctionCaches(qc, auctionId);
 
   return useMutation({
     mutationFn: async (input: PlaceBidInput) => {
       if (DATA_MODE === 'live') {
         await auctionsService.placeAuctionBid(auctionId, {
           amountGbp: input.amount,
+          ...(input.maxBid != null ? { maxBidGbp: input.maxBid } : {}),
           // The caller supplies one key per attempt; fall back to a fresh
           // one so a bare call can never go out unsigned.
           idempotencyKey: input.idempotencyKey ?? auctionsService.newBidAttemptKey(),
@@ -665,7 +1206,12 @@ export function usePlaceBid(auctionId: string) {
       }
       // The same rejections a server would return — the fixture runtime
       // exercises the real failure path rather than only the happy one.
-      const effectiveEndMs = runtimeEnds.get(auctionId) ?? Date.parse(auction.endsAt);
+      // A terminal stamp wins over any open extension — a bought-out
+      // lot can't keep taking bids on borrowed time.
+      const effectiveEndMs =
+        runtimeTerminal.get(auctionId)?.endsAtMs ??
+        runtimeEnds.get(auctionId) ??
+        Date.parse(auction.endsAt);
       if (Date.parse(auction.startsAt) > Date.now()) {
         throw new Error('Bidding opens when the auction goes live');
       }
@@ -690,6 +1236,7 @@ export function usePlaceBid(auctionId: string) {
         bidState: runtimeBidState.get(auctionId),
         bidsLength: runtimeBids.length,
         extendedEnd: runtimeEnds.get(auctionId),
+        extCount: runtimeExtCount.get(auctionId),
       };
       // Optimistic commit — the bid is visible before the round-trip lands.
       runtimeBidState.set(auctionId, {
@@ -705,9 +1252,15 @@ export function usePlaceBid(auctionId: string) {
         amount,
         createdAt: new Date().toISOString(),
       });
-      // Anti-sniping — a bid inside the final two minutes pushes the end out.
-      if (effectiveEndMs - Date.now() < ANTI_SNIPING_WINDOW_MS) {
+      // Anti-sniping — a bid inside the final two minutes pushes the end
+      // out, up to the server's 10-extension cap (index.ts:37421).
+      const extUsed = runtimeExtCount.get(auctionId) ?? 0;
+      if (
+        effectiveEndMs - Date.now() < ANTI_SNIPING_WINDOW_MS &&
+        extUsed < FIXTURE_MAX_EXTENSIONS
+      ) {
         runtimeEnds.set(auctionId, effectiveEndMs + ANTI_SNIPING_EXTENSION_MS);
+        runtimeExtCount.set(auctionId, extUsed + 1);
       }
       refresh();
       return snapshot;
@@ -721,19 +1274,73 @@ export function usePlaceBid(auctionId: string) {
       if (snapshot) {
         if (snapshot.extendedEnd != null) runtimeEnds.set(auctionId, snapshot.extendedEnd);
         else runtimeEnds.delete(auctionId);
+        if (snapshot.extCount != null) runtimeExtCount.set(auctionId, snapshot.extCount);
+        else runtimeExtCount.delete(auctionId);
       }
       refresh();
     },
     onSuccess: (input) => {
       // Record the viewer's proxy ceiling only once the placement
       // succeeded — a rejected bid leaves no "automatic bidding" state.
-      // Fixture-runtime only: the live bids schema carries no proxy
-      // field, so input.maxBid is never set in live mode.
+      // In live mode this stays the same-session record until the detail
+      // read echoes viewerMaxBidGbp; in fixture mode it IS the state.
       if (input.maxBid != null && user) {
         runtimeProxyMax.set(auctionId, { bidderId: user.id, maxBid: input.maxBid });
       }
       refresh();
     },
+  });
+}
+
+/**
+ * Retract a bid — POST /auctions/:auctionId/bids/:bidId/retract. The wire
+ * withdraws ALL of the bidder's bids on the auction; the fixture runtime
+ * performs the same honest write (rows marked "Retracted", price/count
+ * recomputed off the remainder, the viewer's armed ceiling released).
+ * Naturally idempotent — a retry after a lost response is a safe no-op.
+ */
+export function useRetractBid(auctionId: string) {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  return useMutation({
+    mutationFn: async (input: {
+      bidId: string;
+      reason: auctionsService.BidRetractionReason;
+    }) => {
+      if (DATA_MODE === 'live') {
+        return auctionsService.retractAuctionBid(auctionId, input.bidId, input.reason);
+      }
+      await tick(300);
+      if (user == null) throw new Error('Sign in to retract a bid');
+      const auction = allAuctions().find((a) => a.id === auctionId);
+      if (!auction) throw new Error('This auction is no longer available');
+      if (toViewModel(auction, Date.now()).lifecycle !== 'live') {
+        throw new Error('This auction is no longer live — bids can’t be retracted.');
+      }
+      const mine = allBids().filter(
+        (b) => b.auctionId === auctionId && b.bidderId === user.id && !b.retractedAt,
+      );
+      if (mine.length === 0) throw new Error('You have no bids to retract on this auction');
+      const at = new Date().toISOString();
+      for (const bid of mine) {
+        runtimeRetracted.set(bid.id, { reason: input.reason, at });
+      }
+      // Standing price recompute — the withdrawn rows no longer count;
+      // the auction reverts to the best remaining bid (or its opening).
+      const remaining = allBids().filter(
+        (b) => b.auctionId === auctionId && !b.retractedAt,
+      );
+      runtimeBidState.set(auctionId, {
+        currentBid: remaining.length
+          ? Math.max(...remaining.map((b) => b.amount))
+          : auction.startingBid,
+        bidCount: Math.max(0, auction.bidCount - mine.length),
+      });
+      const proxy = runtimeProxyMax.get(auctionId);
+      if (proxy && proxy.bidderId === user.id) runtimeProxyMax.delete(auctionId);
+      return { ok: true as const, auction: null };
+    },
+    onSuccess: () => refreshAuctionCaches(qc, auctionId),
   });
 }
 
@@ -747,6 +1354,12 @@ export function usePlaceBid(auctionId: string) {
 export interface CreateAuctionSessionInput extends CreateAuctionInput {
   /** ISO — present when the auction is scheduled for later. */
   startsAt?: string;
+  /** Seller's bid-step floor — carried forward on a relist; absent, the
+   *  server's default ladder applies. */
+  minIncrement?: number;
+  /** Prior run's close policy — relist carry-forward; absent the
+   *  platform default applies. */
+  antiSniping?: AuctionAntiSnipingPolicy | null;
   /** One stable key per form session — the caller mints it once and holds
    *  it across retries so a lost response replays the created auction
    *  server-side instead of double-listing. Fixture mode ignores it. */
@@ -760,16 +1373,15 @@ export function useCreateAuction() {
     mutationFn: async (input: CreateAuctionSessionInput) => {
       const startsAtMs = input.startsAt ? Date.parse(input.startsAt) : Date.now();
       if (DATA_MODE === 'live') {
-        // No reservePriceGbp — the live create schema drops it (backend
-        // index.ts:37308). The create page gates the field in live mode
-        // so this is also unreachable, but the contract stays honest at
-        // the source.
         const auction = await auctionsService.createAuction({
           listingId: input.listingId,
           startsAt: new Date(startsAtMs).toISOString(),
           endsAt: new Date(startsAtMs + input.durationHours * 3_600_000).toISOString(),
           startingBidGbp: input.startingBid,
           buyNowPriceGbp: input.buyNowPrice,
+          reservePriceGbp: input.reservePrice,
+          ...(input.minIncrement != null ? { minIncrementGbp: input.minIncrement } : {}),
+          ...(input.antiSniping != null ? { antiSniping: input.antiSniping } : {}),
           // The caller supplies one key per form session; fall back to a
           // fresh one so a bare call can never go out unsigned.
           idempotencyKey:
@@ -796,6 +1408,10 @@ export function useCreateAuction() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['auctions'] });
       qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
+      // The source listing is now auction-bound — its PDP detail, the
+      // browse grids and the seller's inventory all carry the change.
+      invalidateListingSurfaces(qc);
+      qc.invalidateQueries({ queryKey: ['seller'] });
     },
   });
 }
@@ -853,6 +1469,11 @@ export function useAcceptHighestBid(auctionId: string) {
     onSuccess: () => {
       invalidateAuctionSurfaces(qc, auctionId);
       qc.invalidateQueries({ queryKey: ['orders'] });
+      // The hammer mints a sale — the listing's reads (PDP status, grids,
+      // closet) and the seller's wallet/ledger projections are stale.
+      invalidateListingSurfaces(qc);
+      qc.invalidateQueries({ queryKey: ['seller'] });
+      invalidateWalletSurfaces(qc);
     },
   });
 }

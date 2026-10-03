@@ -20,6 +20,7 @@ import {
   SUPPORTED_CURRENCY_CODES,
   type SupportedCurrencyCode,
 } from '@/lib/constants/currencies';
+import type { ExchangeStep } from './exchangeModel';
 
 /** Currency chip row — real buttons, funded pockets first for source */
 function CurrencyChipRow({
@@ -69,13 +70,16 @@ interface ExchangeFormSectionProps {
   exceedsBalance: boolean;
   isFetchingQuote: boolean;
   quoteError: boolean;
+  /** 'unknown' — the quote POST's response was lost mid-flight; the
+   *  keyed write may have committed. Retry replays the same key. */
+  quoteErrorKind?: 'unknown' | 'failed' | null;
   quote: FxQuotePayload | null;
   rateValueLabel: string;
   rateObservedLabel: string;
   quoteExpiryLabel: string;
   isQuoteExpired: boolean;
   canReview: boolean;
-  step: 'compose' | 'review' | 'executing' | 'receipt' | 'error';
+  step: ExchangeStep;
   errorMessage: string;
   isLive: boolean;
   onSelectSource: (code: SupportedCurrencyCode) => void;
@@ -98,6 +102,7 @@ export function ExchangeFormSection({
   exceedsBalance,
   isFetchingQuote,
   quoteError,
+  quoteErrorKind,
   quote,
   rateValueLabel,
   rateObservedLabel,
@@ -217,15 +222,29 @@ export function ExchangeFormSection({
                 </span>
               </div>
             ) : quoteError ? (
-              <div className="flex items-center gap-2 py-1.5">
-                <Icon name="alert" size={14} className="shrink-0 text-danger-text" />
-                <span className="text-body text-danger-text">Quote unavailable</span>
+              <div className="flex items-center gap-2 py-1.5" role={quoteErrorKind === 'unknown' ? 'status' : 'alert'}>
+                <Icon
+                  name={quoteErrorKind === 'unknown' ? 'warning' : 'alert'}
+                  size={14}
+                  className={`shrink-0 ${
+                    quoteErrorKind === 'unknown' ? 'text-warning-text' : 'text-danger-text'
+                  }`}
+                />
+                <span
+                  className={`text-body ${
+                    quoteErrorKind === 'unknown' ? 'text-text-secondary' : 'text-danger-text'
+                  }`}
+                >
+                  {quoteErrorKind === 'unknown'
+                    ? 'We’re not sure the rate locked — check status'
+                    : 'Quote unavailable'}
+                </span>
                 <button
                   type="button"
                   onClick={onRetryQuote}
                   className="pressable text-body font-semibold text-brand hover:text-text-primary"
                 >
-                  Retry
+                  {quoteErrorKind === 'unknown' ? 'Check status' : 'Retry'}
                 </button>
               </div>
             ) : quote ? (

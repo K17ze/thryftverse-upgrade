@@ -134,13 +134,13 @@ function BagLineItem({
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {listing.likes && listing.likes > 15 ? (
-            <span className="inline-flex items-center gap-1 rounded bg-brand-subtle px-1.5 py-0.5 text-meta font-medium text-brand">
+            <span className="inline-flex items-center gap-1 rounded-sm bg-brand-subtle px-1.5 py-0.5 text-meta font-medium text-brand">
               <Icon name="heart" size={11} />
               {listing.likes} saves
             </span>
           ) : null}
           {listing.price >= 150 ? (
-            <span className="inline-flex items-center gap-1 rounded bg-surface-alt px-1.5 py-0.5 text-meta font-medium text-text-muted">
+            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-alt px-1.5 py-0.5 text-meta font-medium text-text-muted">
               <Icon name="verified" size={11} className="text-commerce-trust" />
               Auth included
             </span>
@@ -251,7 +251,7 @@ export function BagSellerGroup({
         ) : DATA_MODE !== 'live' && hasMoreStock ? (
           <Link
             href={hintHref}
-            className="pressable inline-flex items-center gap-1 rounded-full bg-surface-alt px-3 py-1 text-caption font-medium text-text-secondary hover:bg-surface-raised hover:text-text-primary"
+            className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
           >
             Add {missing} more for {pctLabel} off
             <Icon name="forward" size={12} />

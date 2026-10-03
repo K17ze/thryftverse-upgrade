@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import type { SupportTicketCsat } from '@/lib/contracts/support';
 
@@ -52,19 +53,13 @@ export function CsatPrompt({ submitted, onSubmit }: CsatPromptProps) {
             { value: 'unhelpful' as const, label: 'Not helpful' },
           ]
         ).map((opt) => (
-          <button
+          <Chip
             key={opt.value}
-            type="button"
             onClick={() => setRating(opt.value)}
-            aria-pressed={rating === opt.value}
-            className={`pressable inline-flex min-h-11 items-center rounded-full border px-4 text-body font-medium ${
-              rating === opt.value
-                ? 'border-text-primary bg-surface-alt text-text-primary'
-                : 'border-border text-text-secondary'
-            }`}
+            selected={rating === opt.value}
           >
             {opt.label}
-          </button>
+          </Chip>
         ))}
       </div>
       {rating ? (

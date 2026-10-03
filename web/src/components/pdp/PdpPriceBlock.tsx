@@ -1,13 +1,12 @@
 'use client';
 
 /**
- * PdpPriceBlock — brand eyebrow, title, price hero with discount badge,
+ * PdpPriceBlock — brand line, title, price hero with discount text,
  * price-with-protection callout, structured facts grid (Condition, Size, Category),
  * and size guide modal trigger.
  */
 
 import type { Listing } from '@/lib/contracts/domain';
-import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -43,7 +42,7 @@ export function PdpPriceBlock({
         <span className="text-meta font-medium text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
       ) : null}
       {listing.brand ? (
-        <span className="text-label text-text-secondary">
+        <span className="text-body-emphasis font-semibold text-text-secondary">
           {listing.brand}
         </span>
       ) : null}
@@ -57,10 +56,13 @@ export function PdpPriceBlock({
         </span>
         {hasPriceDrop ? (
           <>
-            <span className="tnum text-body-large text-text-muted line-through">
+            <s className="tnum text-body-large text-text-muted line-through">
+              <span className="sr-only">Was </span>
               {formatPrice(listing.originalPrice)}
+            </s>
+            <span className="text-body font-semibold text-commerce-trust">
+              {discountPercent}% off
             </span>
-            <Badge variant="success">-{discountPercent}%</Badge>
           </>
         ) : null}
       </div>

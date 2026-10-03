@@ -20,6 +20,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Spinner } from '@/components/ui/Spinner';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import { formatCount } from '@/lib/utils/format';
@@ -39,9 +40,6 @@ interface HostBroadcastRoomProps {
    *  reuses it for the first connect instead of minting again. */
   hostToken?: liveService.StreamJoinToken | null;
 }
-
-const mediaPill =
-  'tnum inline-flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary';
 
 const captureToggle =
   'pressable inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-caption font-semibold transition-colors';
@@ -154,16 +152,14 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
               <LiveBadge />
               <div className="flex items-center gap-1.5">
                 {viewerCount != null ? (
-                  <span className={mediaPill} aria-label="Viewers">
-                    <Icon name="eye" size={12} />
+                  <MediaBadge icon="eye" className="tnum" aria-label="Viewers">
                     {formatCount(viewerCount)}
-                  </span>
+                  </MediaBadge>
                 ) : null}
                 {startedAtMs != null ? (
-                  <span className={mediaPill} aria-label="Elapsed time">
-                    <Icon name="clock" size={12} />
+                  <MediaBadge icon="clock" className="tnum" aria-label="Elapsed time">
                     <ElapsedClock startedAtMs={startedAtMs} />
-                  </span>
+                  </MediaBadge>
                 ) : null}
               </div>
             </div>

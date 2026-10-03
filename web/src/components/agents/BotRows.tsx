@@ -51,7 +51,7 @@ export function BotRow({ bot, variant, onToggle }: BotRowProps) {
   const toggleable = bot.status === undefined || bot.canToggle === true;
 
   return (
-    <div className="relative flex min-h-[68px] items-center gap-3.5 py-3">
+    <div className="relative flex min-h-17 items-center gap-3.5 py-3">
       <Link
         href={`/agents/${bot.id}`}
         className="pressable flex min-w-0 flex-1 items-center gap-3.5 px-4 sm:px-6"

@@ -96,7 +96,15 @@ export function useAssetDetailWorkflow(id: string) {
 
   const pickLevel = (price: number, side: 'buy' | 'sell') => {
     setPrefill({ price, side, seq: ++seq.current });
-    setComposerOpen(true);
+    // The rail composer is already on screen at md+ (aside md:block) —
+    // reaching for the Sheet there would overlay a duplicate of the
+    // panel the pick just filled. Below md the Sheet IS the composer.
+    if (
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(min-width: 768px)').matches
+    ) {
+      setComposerOpen(true);
+    }
   };
 
   const halted = asset?.marketStatus === 'paused' || asset?.marketStatus === 'closed';

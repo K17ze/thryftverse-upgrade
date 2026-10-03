@@ -176,6 +176,19 @@ export function usePosterWorkflow(id: string) {
     return () => window.removeEventListener('keydown', onKey);
   }, [next, prev, router]);
 
+  // Clear the press-and-hold timer on unmount — a hold interrupted by
+  // navigation (Escape/back mid-press) must never fire setPaused after
+  // the viewer is gone.
+  useEffect(
+    () => () => {
+      if (holdTimer.current) {
+        clearTimeout(holdTimer.current);
+        holdTimer.current = null;
+      }
+    },
+    [],
+  );
+
   const recordedFrames = useRef<Set<string>>(new Set());
   useEffect(() => {
     recordedFrames.current = new Set();

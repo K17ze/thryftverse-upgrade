@@ -10,7 +10,13 @@ import {
 } from '@/lib/constants/currencies';
 import { FEE_BPS, RATE_AS_OF } from '../convertViewModel';
 
-export type ExchangeStep = 'compose' | 'review' | 'executing' | 'receipt' | 'error';
+export type ExchangeStep =
+  | 'compose'
+  | 'review'
+  | 'executing'
+  | 'receipt'
+  | 'error'
+  | 'unknown';
 
 /** Server-side auto-refetch budget for expired quotes (mirrors native). */
 export const MAX_AUTO_REFETCHES = 3;

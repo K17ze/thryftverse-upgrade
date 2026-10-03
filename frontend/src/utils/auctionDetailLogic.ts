@@ -1109,6 +1109,9 @@ export interface BidActivityDisplayRow {
   bidderLabel: string;
   isViewer: boolean;
   isTopBid: boolean;
+  /** Withdrawn ledger row — the bid stays visible, marked "Retracted"
+   *  and muted, but can never hold the top-bid emphasis. */
+  isRetracted: boolean;
   relativeTime: string | null;
 }
 
@@ -1146,6 +1149,7 @@ export function formatBidActivityRow(
     amountGbp: number;
     createdAt: string;
     isViewer: boolean;
+    retractedAt?: string | null;
   },
   index: number,
   formatFromFiat: (amount: number, currency?: any, opts?: any) => string,
@@ -1157,6 +1161,7 @@ export function formatBidActivityRow(
     bidderLabel: anonymizeBidder(bid.bidderUsername, bid.isViewer),
     isViewer: bid.isViewer,
     isTopBid: index === 0,
+    isRetracted: bid.retractedAt != null,
     relativeTime: formatRelativeTime(bid.createdAt, serverNow ?? null),
   };
 }

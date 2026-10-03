@@ -1,4 +1,4 @@
-import { ApiRequestError, fetchJson, fetchWithAuth } from '../lib/apiClient';
+import { ApiRequestError, fetchJson, fetchWithAuth, parseApiError } from '../lib/apiClient';
 import { ENABLE_RUNTIME_MOCKS } from '../constants/runtimeFlags';
 import { warnIfMockSuppressed } from '../utils/mockGate';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
@@ -80,7 +80,15 @@ export interface AuctionBidActivity {
   bidderUsername: string;
   amountGbp: number;
   createdAt: string;
+  /** Server-generated proxy defence/advance row — always emitted. */
+  isAuto: boolean;
   isViewer: boolean;
+  /** Set once the bid is withdrawn (bidder retraction or seller cancel) —
+   *  the row stays in the ledger, marked. NULL while the bid is live. */
+  retractedAt?: string | null;
+  /** Wire retraction reason — private to the bidder and the seller;
+   *  other viewers only read the retracted mark. */
+  retractedReason?: string | null;
 }
 
 export interface AuctionDetail {
@@ -109,7 +117,13 @@ export interface AuctionDetail {
   lifecycle: AuctionLifecycle;
   terminalReason: AuctionTerminalReason;
   viewerState: AuctionViewerState;
+  /** Viewer's armed proxy ceiling — COALESCE(max_bid_gbp, amount_gbp)
+   * of their top bid. Null when the auction is not live or the viewer
+   * has no bid. */
+  viewerMaxBidGbp?: number | null;
   isWatched: boolean;
+  /** Total watchers on this auction — emitted by the detail read. */
+  watcherCount?: number;
   winnerBidderId: string | null;
   settledAt: string | null;
   cancelledAt: string | null;
@@ -214,6 +228,19 @@ export interface MarketAuctionBid {
   bidderId: string;
   amountGbp: number;
   createdAt: string;
+  /** Proxy-armed marker — emitted by POST /auctions/:id/bids and
+   * lookup-by-key; absent on list and buy-now bid rows. */
+  isProxy?: boolean;
+  /** Armed proxy ceiling; null on plain bids. Emitted alongside
+   * isProxy. */
+  maxBidGbp?: number | null;
+  /** Server-generated proxy defence/advance flag — emitted on
+   * GET /auctions/:id/bids rows only. */
+  isAuto?: boolean;
+  /** Set once the bid is withdrawn (bidder retraction or seller
+   *  cancel) — the row stays in the ledger, marked. NULL while live. */
+  retractedAt?: string | null;
+  retractedReason?: string | null;
 }
 
 export interface MarketAuctionBidResult {
@@ -1396,6 +1423,71 @@ export async function listAuctionBids(
   );
 
   return payload.items;
+}
+
+// ── Bid retraction — POST /auctions/:auctionId/bids/:bidId/retract ────
+// eBay grammar: the bidder names a reason; the route withdraws ALL of
+// their bids on that auction (ceiling + auto rows, not just the named
+// row) and recomputes the standing price. Errors: 403 not yours, 404,
+// 409 {code:'AUCTION_NOT_LIVE'}, 400 {code:'RETRACTION_WINDOW_CLOSED'|
+// 'REASON_REQUIRED'}.
+
+export type BidRetractionReason =
+  | 'wrong_amount'
+  | 'description_changed'
+  | 'seller_unreachable';
+
+/** The post-retraction auction echo — the price/count after the
+ *  bidder's rows came out, so callers can patch before the refetch. */
+export interface RetractAuctionBidEcho {
+  id: string;
+  currentBidGbp: number;
+  bidCount: number;
+  minimumNextBidGbp?: number | null;
+}
+
+export interface RetractAuctionBidResult {
+  ok: true;
+  auction: RetractAuctionBidEcho | null;
+}
+
+/** Typed failure for the retract route — `code` carries the wire's
+ *  declared reason: 'RETRACTION_WINDOW_CLOSED' (inside the final 12h
+ *  with a bid over an hour old), 'AUCTION_NOT_LIVE', 'REASON_REQUIRED',
+ *  'BID_NOT_OWNED', 'BID_ALREADY_RETRACTED'. */
+export class RetractBidError extends Error {
+  constructor(
+    message: string,
+    public code: string | null,
+    public status?: number,
+  ) {
+    super(message);
+    this.name = 'RetractBidError';
+  }
+}
+
+/** Bidder-only retraction. Naturally idempotent server-side — retracting
+ *  an already-retracted bidder is a no-op — so it rides a plain POST;
+ *  a lost response is safe to retry verbatim. */
+export async function retractAuctionBid(
+  auctionId: string,
+  bidId: number | string,
+  reason: BidRetractionReason,
+): Promise<RetractAuctionBidResult> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; auction?: RetractAuctionBidEcho }>(
+      `/auctions/${encodeURIComponent(auctionId)}/bids/${encodeURIComponent(bidId)}/retract`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      }
+    );
+    return { ok: true, auction: payload.auction ?? null };
+  } catch (err) {
+    const parsed = parseApiError(err, 'Your bid could not be retracted');
+    throw new RetractBidError(parsed.message, parsed.code, parsed.status);
+  }
 }
 
 // ── Dev mock fallback for Co-Own assets ──

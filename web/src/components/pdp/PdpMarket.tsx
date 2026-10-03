@@ -11,14 +11,16 @@
  * derives the same rows from the bundled dataset. The per-item sold strip
  * is fixture-only — the live endpoint publishes aggregate stats, no card
  * data — so in live mode the range row stands alone. Nothing is invented:
- * a failed or empty live read simply omits its row, and the section
- * self-omits when no row and no comp can render.
+ * failed history reads expose recovery while retaining cached evidence.
+ * The section self-omits only after an empty successful read.
  */
 
 import type { Listing } from '@/lib/contracts/domain';
 import { usePdpMarketEvidence } from '@/lib/hooks/pdp-market-queries';
 import { AppImage } from '@/components/ui/AppImage';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Button } from '@/components/ui/Button';
 import { formatPrice } from '@/lib/utils/format';
 import { PdpSectionTitle } from './PdpSectionTitle';
 
@@ -45,7 +47,10 @@ interface InsightRow {
 }
 
 export function PdpMarket({ listing }: PdpMarketProps) {
-  const { priceEvents, soldComps, isLoading } = usePdpMarketEvidence(listing);
+  const {
+    priceEvents, soldComps, isLoading, priceHistoryStatus,
+    isPriceHistoryFetching, retryPriceHistory,
+  } = usePdpMarketEvidence(listing);
 
   // ── Insight rows — mirror mobile buildItemDetailDerived: only truthful
   //    facts, muted for the secondary evidence. ──
@@ -69,7 +74,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
   const compItems = soldComps?.items ?? [];
   const showDays = daysListed != null && daysListed >= 3;
 
-  if (isLoading) {
+  if (isLoading && !priceEvents.length && !compsRange && !showDays && priceHistoryStatus !== 'error') {
     return (
       <section
         className="border-t border-border-subtle py-6"
@@ -111,7 +116,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
         success: true,
       });
     }
-  } else {
+  } else if (priceHistoryStatus === 'success') {
     rows.push({
       label: 'Price history',
       value: 'No reductions recorded',
@@ -135,13 +140,28 @@ export function PdpMarket({ listing }: PdpMarketProps) {
 
   // No evidence at all → the section self-omits rather than publishing a
   // lone "nothing happened" row (mobile hides the whole block likewise).
-  if (!earliestEvent && !compsRange && !showDays) return null;
+  if (!earliestEvent && !compsRange && !showDays && priceHistoryStatus === 'success') return null;
 
   return (
     <section className="border-t border-border-subtle py-6" aria-labelledby="pdp-market">
       <PdpSectionTitle id="pdp-market" className="mb-3">
         Price history &amp; market
       </PdpSectionTitle>
+
+      {priceHistoryStatus === 'pending' ? (
+        <p role="status" className="py-2.5 text-body text-text-secondary">
+          Loading price history…
+        </p>
+      ) : priceHistoryStatus === 'error' ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1">
+          <p role="status" className="text-body text-text-secondary">
+            {priceEvents.length ? 'Couldn’t refresh price history. Showing the last loaded changes.' : 'Price history is unavailable.'}
+          </p>
+          <Button variant="quiet" onClick={retryPriceHistory} disabled={isPriceHistoryFetching} aria-label="Retry price history">
+            {isPriceHistoryFetching ? 'Retrying…' : 'Try again'}
+          </Button>
+        </div>
+      ) : null}
 
       <dl>
         {rows.map((row) => (
@@ -186,9 +206,9 @@ export function PdpMarket({ listing }: PdpMarketProps) {
                       sizes="150px"
                       className="w-full rounded-lg"
                     />
-                    <span className="absolute left-1.5 top-1.5 rounded bg-overlay px-1.5 py-0.5 text-meta font-semibold uppercase tracking-wide text-scrim-text-primary">
+                    <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-wide">
                       Sold
-                    </span>
+                    </MediaBadge>
                   </div>
                   <p className="clamp-1 mt-1.5 text-caption text-text-secondary">
                     {comp.brand ? `${comp.brand} — ` : ''}

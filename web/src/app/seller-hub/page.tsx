@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import {
   useSellerOverview,
   useSellerListingPerformance,
@@ -45,20 +45,21 @@ export default function SellerHubPage() {
       <h1 className="text-screen-title text-text-primary">Seller hub</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {isLoading ? (
-        <SellerHubSkeleton />
-      ) : isError || !overview.data ? (
-        <EmptyState
-          icon="analytics"
-          title="Couldn't load analytics"
-          subtitle="We couldn't reach your seller data. Try again in a moment."
-          actionLabel="Retry"
-          onAction={() => {
-            void overview.refetch();
-            void performance.refetch();
-          }}
-        />
-      ) : (
+      <StateGate
+        domain="sellerHub"
+        isLoading={isLoading}
+        isError={isError || !overview.data}
+        skeleton={<SellerHubSkeleton />}
+        onRetry={() => {
+          void overview.refetch();
+          void performance.refetch();
+        }}
+        copy={{
+          error: "Couldn't load analytics",
+          errorRecovery: "We couldn't reach your seller data. Try again in a moment.",
+        }}
+      >
+        {overview.data ? (
         <>
           {/* ── Earnings header — the number is the object ── */}
           <SellerEarningsHeader
@@ -100,7 +101,8 @@ export default function SellerHubPage() {
             currency={overview.data.currency}
           />
         </>
-      )}
+        ) : null}
+      </StateGate>
     </div>
   );
 }

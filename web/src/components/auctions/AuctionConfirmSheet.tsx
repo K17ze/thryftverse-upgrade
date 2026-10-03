@@ -9,11 +9,13 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import type { AuctionViewModel } from '@/lib/contracts/auction';
 import {
-  ANTI_SNIPING_EXTENSION_MS,
-  ANTI_SNIPING_WINDOW_MS,
-} from '@/lib/contracts/auction';
+  bidExtendsClose,
+  formatExtensionStep,
+  resolveClosePolicy,
+} from '@/components/auctions/auctionTiming';
 import { formatPrice } from '@/lib/utils/format';
 
 interface AuctionConfirmSheetProps {
@@ -27,6 +29,12 @@ interface AuctionConfirmSheetProps {
   } | null;
   minimum: number;
   pending: boolean;
+  /** 'unknown' — the bid response was lost and by-key reconciliation
+   *  couldn't prove whether it committed. Replaces the commit buttons
+   *  with the check-status recovery; a re-submit replays the same key. */
+  outcome?: 'unknown' | null;
+  checking?: boolean;
+  onCheckStatus?: () => void;
   onConfirm: (confirmed: { amount: number; maxBid?: number; idempotencyKey: string }) => void;
 }
 
@@ -37,6 +45,9 @@ export function AuctionConfirmSheet({
   confirming,
   minimum,
   pending,
+  outcome = null,
+  checking = false,
+  onCheckStatus,
   onConfirm,
 }: AuctionConfirmSheetProps) {
   return (
@@ -87,9 +98,11 @@ export function AuctionConfirmSheet({
 
         <p className="text-caption text-text-secondary">
           {auction.lifecycle === 'live'
-            ? Date.parse(auction.endsAt) - Date.now() < ANTI_SNIPING_WINDOW_MS
-              ? `Inside the final ${Math.round(ANTI_SNIPING_WINDOW_MS / 60_000)} minutes — your bid extends the close by ${Math.round(ANTI_SNIPING_EXTENSION_MS / 60_000)}m.`
-              : confirming?.maxBid != null
+            ? bidExtendsClose(auction, auction.msToEnd)
+              ? `Inside the final window — your bid extends the close by ${formatExtensionStep(resolveClosePolicy(auction).extensionMs)}.`
+              : resolveClosePolicy(auction).mode === 'fixed'
+                ? 'This auction ends exactly on time — your bid can’t extend the close.'
+                : confirming?.maxBid != null
                 ? `We place ${formatPrice(confirming.amount)} now and bid the lowest amount needed to keep you in the lead — up to ${formatPrice(confirming.maxBid)}.`
                 : `You become the top bidder unless someone passes ${formatPrice(confirming?.amount ?? minimum)}.`
             : 'Bidding opens when the auction goes live.'}
@@ -107,27 +120,38 @@ export function AuctionConfirmSheet({
           </li>
           <li className="flex items-start gap-2 text-caption text-text-secondary">
             <Icon name="lock" size={13} className="mt-0.5 shrink-0" />
-            You cannot cancel a bid after it is submitted.
+            Bids are binding — retraction is only possible for a genuine reason.
           </li>
         </ul>
 
-        <div className="flex flex-col gap-2">
-          <Button
-            size="lg"
-            fullWidth
-            disabled={pending || !confirming}
-            onClick={() => confirming != null && onConfirm(confirming)}
-          >
-            {pending
-              ? 'Placing bid…'
-              : confirming?.maxBid != null
-                ? `Place proxy bid · ${formatPrice(confirming.amount)}`
-                : `Place bid · ${formatPrice(confirming?.amount ?? minimum)}`}
-          </Button>
-          <Button variant="quiet" size="md" fullWidth onClick={onClose}>
-            Keep editing
-          </Button>
-        </div>
+        {outcome === 'unknown' ? (
+          <UnknownOutcomeState
+            compact
+            body="The confirmation was lost — your bid may still have been placed. Check My Bids before trying again; confirming again replays the same bid safely, it can't double-place."
+            onCheckStatus={onCheckStatus}
+            checking={checking}
+            onDismiss={onClose}
+            dismissLabel="Back to auction"
+          />
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Button
+              size="lg"
+              fullWidth
+              disabled={pending || !confirming}
+              onClick={() => confirming != null && onConfirm(confirming)}
+            >
+              {pending
+                ? 'Placing bid…'
+                : confirming?.maxBid != null
+                  ? `Place proxy bid · ${formatPrice(confirming.amount)}`
+                  : `Place bid · ${formatPrice(confirming?.amount ?? minimum)}`}
+            </Button>
+            <Button variant="quiet" size="md" fullWidth onClick={onClose}>
+              Keep editing
+            </Button>
+          </div>
+        )}
       </div>
     </Sheet>
   );

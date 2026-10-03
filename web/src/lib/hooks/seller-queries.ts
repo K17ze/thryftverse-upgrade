@@ -62,6 +62,7 @@ import { getListingCoverUri } from '@/lib/utils/media';
 import { useSession } from '@/lib/session/SessionProvider';
 import * as storefrontService from '@/lib/api/services/storefront';
 import { PROFILE_AGGREGATE_ROOT } from '@/lib/hooks/profile-queries';
+import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import {
   MAX_FEATURED,
   featuredIdsFor,
@@ -540,11 +541,14 @@ export function useMarkPosted() {
     onError: (_err, _jobId, ctx) => {
       if (ctx?.previous) qc.setQueryData(['seller', 'fulfilment'], ctx.previous);
     },
-    onSettled: () => {
+    onSettled: (_r, _e, input) => {
       void qc.invalidateQueries({ queryKey: ['seller', 'fulfilment'] });
       void qc.invalidateQueries({ queryKey: ['seller', 'overview'] });
-      // The buyer-visible order ships with the same write — keep the
-      // commerce list honest for fixture-mode dispatch too.
+      // The buyer-visible order ships with the same write — the detail
+      // read (status pill, timeline) and the list both re-read.
+      if (input?.jobId) {
+        void qc.invalidateQueries({ queryKey: ['order', input.jobId] });
+      }
       void qc.invalidateQueries({ queryKey: ['orders'] });
     },
   });
@@ -600,9 +604,12 @@ export function useProposeDispatchExtension() {
       if (!job?.pendingExtension) throw new Error('EXTENSION_UNAVAILABLE');
       return job.pendingExtension;
     },
-    onSettled: () => {
+    onSettled: (_r, _e, input) => {
       void qc.invalidateQueries({ queryKey: ['seller', 'fulfilment'] });
       // The order detail carries the pending extension for both roles.
+      if (input?.jobId) {
+        void qc.invalidateQueries({ queryKey: ['order', input.jobId] });
+      }
       void qc.invalidateQueries({ queryKey: ['orders'] });
     },
   });
@@ -710,6 +717,10 @@ export function useAdjustListingPrice() {
       void qc.invalidateQueries({ queryKey: ['seller', 'listings'] });
       void qc.invalidateQueries({ queryKey: ['seller', 'performance'] });
       void qc.invalidateQueries({ queryKey: ['seller', 'overview'] });
+      // The write mints a durable price event — the PDP price-history
+      // read, the public closet and every grid tile carrying the old
+      // price are all stale until they re-read.
+      invalidateListingSurfaces(qc);
     },
   });
 }
@@ -988,6 +999,12 @@ export function useUpdateShopAway() {
       qc.setQueryData(['seller', 'away', DATA_MODE, user?.id], next);
       void qc.invalidateQueries({ queryKey: ['seller'] });
       void qc.invalidateQueries({ queryKey: ['listing'] });
+      // The away flag also renders through the PDP seller-trust read, the
+      // public closet's seller block and the profile aggregate's away
+      // field — all three carry it independently of the 'listing' key.
+      void qc.invalidateQueries({ queryKey: ['seller-trust'] });
+      void qc.invalidateQueries({ queryKey: ['seller-listings'] });
+      void qc.invalidateQueries({ queryKey: [...PROFILE_AGGREGATE_ROOT] });
     },
   });
 }
@@ -1062,7 +1079,11 @@ export function usePromotionAction() {
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['seller', 'promotions'] });
+      void qc.invalidateQueries({ queryKey: ['seller', 'promotion-stats'] });
       void qc.invalidateQueries({ queryKey: ['my-listings'] });
+      // Placement is a serve input — a paused/ended promotion leaves the
+      // browse grid ranking stale.
+      void qc.invalidateQueries({ queryKey: ['listings'] });
     },
   });
 }
@@ -1093,6 +1114,9 @@ export function useCreatePromotion() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['seller', 'promotions'] });
       void qc.invalidateQueries({ queryKey: ['my-listings'] });
+      // A new promotion puts the listing into paid placement — the
+      // browse/search serve reflects it on the next read.
+      void qc.invalidateQueries({ queryKey: ['listings'] });
     },
   });
 }
@@ -1294,6 +1318,10 @@ export function useListingBatchCommand() {
       qc.setQueryData(['my-listings'], [...MY_LISTINGS]);
       void qc.invalidateQueries({ queryKey: ['my-listings'] });
       void qc.invalidateQueries({ queryKey: ['seller'] });
+      // Pause/resume/delete rewrites public truth too — the search grid,
+      // PDP detail, the member's closet and the id-resolution caches all
+      // carry these rows.
+      invalidateListingSurfaces(qc);
     },
   });
 }
@@ -1342,6 +1370,9 @@ export function useListingBatchEdit() {
       qc.setQueryData(['my-listings'], [...MY_LISTINGS]);
       void qc.invalidateQueries({ queryKey: ['my-listings'] });
       void qc.invalidateQueries({ queryKey: ['seller'] });
+      // Edited fields (price, title, photos) render on every listing
+      // surface, not just the seller's inventory.
+      invalidateListingSurfaces(qc);
     },
   });
 }
@@ -1376,6 +1407,9 @@ export function useListingStatusPatch() {
       void qc.invalidateQueries({ queryKey: ['my-listings'] });
       void qc.invalidateQueries({ queryKey: ['seller'] });
       void qc.invalidateQueries({ queryKey: ['listing'] });
+      // Sold/relist moves the row on the browse grid, the member's closet
+      // and the sold-comps read — not just the seller's own inventory.
+      invalidateListingSurfaces(qc);
     },
   });
 }
@@ -1465,6 +1499,9 @@ export function useSendOfferToLikers() {
     onSettled: (_r, _e, input) => {
       void qc.invalidateQueries({ queryKey: ['seller', 'liker-offer', input?.listingId] });
       void qc.invalidateQueries({ queryKey: ['offers'] });
+      // The send posts an offer message into each liker's thread — the
+      // shared conversations read (rows + badges) re-syncs.
+      void qc.invalidateQueries({ queryKey: ['conversations'] });
     },
   });
 }

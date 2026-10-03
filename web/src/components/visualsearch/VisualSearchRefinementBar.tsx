@@ -8,6 +8,7 @@
  * Removing a chip drops that hard filter and re-matches instantly.
  */
 
+import { Chip } from '@/components/ui/Chip';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import type { DetectedAttribute } from './visualSearchTypes';
 
@@ -59,20 +60,14 @@ export function VisualSearchRefinementBar({
         {attributes.map((attr) => {
           const active = !inactiveKinds.has(attr.kind);
           return (
-            <button
+            <Chip
               key={attr.kind}
-              type="button"
               onClick={() => onToggle(attr.kind)}
-              aria-pressed={active}
+              selected={active}
               aria-label={`${KIND_LABEL[attr.kind]} ${attr.label} — ${
                 active ? 'filtering results, remove' : 'removed, reapply'
               }`}
               title={attr.source === 'results' ? 'Guessed from top colour matches' : undefined}
-              className={`pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-body font-medium ${
-                active
-                  ? 'bg-surface-alt text-text-primary hover:bg-surface-raised'
-                  : 'bg-transparent text-text-muted ring-1 ring-inset ring-border hover:text-text-secondary'
-              }`}
             >
               {attr.kind === 'color' && attr.rgb ? (
                 <span
@@ -83,10 +78,10 @@ export function VisualSearchRefinementBar({
               ) : (
                 <Icon name={KIND_ICON[attr.kind]} size={14} />
               )}
-              <span className="text-caption text-text-muted">{KIND_LABEL[attr.kind]}</span>
+              <span className="text-caption opacity-70">{KIND_LABEL[attr.kind]}</span>
               {attr.label}
-              <Icon name="close" size={13} className={active ? 'text-text-muted' : 'text-text-muted opacity-60'} />
-            </button>
+              <Icon name="close" size={13} className="opacity-60" />
+            </Chip>
           );
         })}
       </div>

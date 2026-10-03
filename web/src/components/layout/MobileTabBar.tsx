@@ -109,8 +109,13 @@ export function MobileTabBar() {
           t('chrome.tabs.inbox'),
           <span className="relative" aria-hidden>
             <Icon name="inbox" filled={isActive('/inbox')} size={24} />
-            {unread > 0 ? (
-              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-md border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary">
+            {/* Unread badge (charter §35.6): a single unread thread is a
+                bare dot — no numeral chrome; multiple unread is the
+                18px full-radius count pill capped at "99+". */}
+            {unread === 1 ? (
+              <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full border border-surface bg-danger" />
+            ) : unread > 1 ? (
+              <span className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary">
                 {unread > 99 ? '99+' : unread}
               </span>
             ) : null}

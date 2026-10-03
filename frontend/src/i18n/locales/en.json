@@ -1356,7 +1356,7 @@
       "minNextBid": "Minimum next bid",
       "cancel": "Cancel",
       "close": "Close",
-      "riskDisclosure": "Bids are binding. If you win, you must complete payment within 48 hours. No retraction after confirmation.",
+      "riskDisclosure": "Bids are binding. If you win, you must complete payment within 48 hours. Retraction is only allowed for a genuine reason.",
       "paymentDeadline": "Payment due within 48 hours of auction close."
     },
     "unknown": {

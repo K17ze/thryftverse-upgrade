@@ -88,7 +88,17 @@ export function OffersListContent({
   }
 
   return (
-    <ul className="divide-y divide-border-subtle border-y border-border-subtle">
+    // The standing set mutates under the reader (accept / decline /
+    // counter / expire) — polite announcements keep the negotiation's
+    // state honest without a focus steal.
+    <ul
+      className="divide-y divide-border-subtle border-y border-border-subtle"
+      role="list"
+      aria-label={tab === 'received' ? 'Received offers' : 'Sent offers'}
+      aria-live="polite"
+      aria-atomic="false"
+      aria-relevant="additions removals"
+    >
       {visible.map((offer) => (
         <OfferRow
           key={offer.id}

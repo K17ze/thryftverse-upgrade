@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import { useMyListings } from '@/lib/hooks/queries';
+import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import * as issuance from '@/lib/api/services/coownIssuance';
 import type { Listing } from '@/lib/contracts/domain';
 
@@ -67,9 +68,11 @@ export function useCreateCoOwnAsset() {
     onSuccess: (asset) => {
       void qc.invalidateQueries({ queryKey: ['coown', 'assets'] });
       void qc.invalidateQueries({ queryKey: ['coown', 'positions'] });
-      void qc.invalidateQueries({ queryKey: ['my-listings'] });
+      // Issuance pauses the source listing in the same transaction — the
+      // browse grids, PDP detail, closet and inventory reads all carry it.
+      invalidateListingSurfaces(qc);
+      void qc.invalidateQueries({ queryKey: ['seller'] });
       if (asset.listingId) {
-        void qc.invalidateQueries({ queryKey: ['listing', asset.listingId] });
         void qc.invalidateQueries({ queryKey: ['coown', 'asset-by-listing', asset.listingId] });
       }
     },

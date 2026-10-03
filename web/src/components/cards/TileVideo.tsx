@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { useReducedMotion } from '@/lib/motion';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 
 interface TileVideoProps {
   src: string;
@@ -20,20 +21,22 @@ interface TileVideoProps {
  */
 export function TileVideo({ src, label, aspectRatio }: TileVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  /** False until mounted + permitted — SSR never claims autoplay. */
-  const [autoplayAllowed, setAutoplayAllowed] = useState(false);
+  /** OS reduced-motion + the app's own reduce-motion a11y pref — the
+   *  useReducedMotion snapshot covers both; a bare matchMedia misses
+   *  the in-app toggle. */
+  const reduced = useReducedMotion();
+  /** Save-Data hint — client-only capability, detected post-mount so
+   *  SSR never claims autoplay. */
+  const [saveData, setSaveData] = useState(false);
   const [playing, setPlaying] = useState(false);
 
+  const autoplayAllowed = !reduced && !saveData;
+
   useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const connection = (
       navigator as Navigator & { connection?: { saveData?: boolean } }
     ).connection;
-    const update = () =>
-      setAutoplayAllowed(!motion.matches && connection?.saveData !== true);
-    update();
-    motion.addEventListener('change', update);
-    return () => motion.removeEventListener('change', update);
+    setSaveData(connection?.saveData === true);
   }, []);
 
   useEffect(() => {
@@ -94,13 +97,13 @@ export function TileVideo({ src, label, aspectRatio }: TileVideoProps) {
           if (video.paused) void video.play().catch(() => undefined);
           else video.pause();
         }}
-        className={`absolute right-1.5 top-1.5 z-elevated inline-flex items-center rounded-md bg-overlay px-1.5 py-1 text-scrim-text-primary transition-opacity ${
+        className={`absolute left-2 top-2 z-elevated transition-opacity after:absolute after:-inset-2.5 after:content-[''] ${
           playing
             ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
             : ''
         }`}
       >
-        <Icon name={playing ? 'pause' : 'play'} filled size={11} />
+        <MediaBadge icon={playing ? 'pause' : 'play'} />
       </button>
     </div>
   );

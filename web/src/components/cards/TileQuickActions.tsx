@@ -13,9 +13,11 @@ interface TileQuickActionsProps {
 
 /**
  * Quick actions — 44px hit areas, glyph scrim, no chrome circles.
- * quick-actions reveals on hover/focus-within where hover exists;
- * touch viewports keep the cluster always visible. Sold tiles
- * suppress save/wishlist/share while preserving feed item tuning.
+ * The wishlist heart leaves the hover cluster and sits top-right,
+ * always visible on every device. Share/save stay in the bottom
+ * quick-actions cluster, which reveals on hover/focus-within where
+ * hover exists and is hidden on touch. Sold tiles suppress
+ * save/wishlist/share while preserving feed item tuning.
  */
 export function TileQuickActions({ item }: TileQuickActionsProps) {
   const { show } = useToast();
@@ -85,61 +87,61 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
   };
 
   return (
-    <div className="quick-actions absolute bottom-0 right-0 z-elevated flex items-center transition-opacity">
-      {/* Feed controls — renders only inside a feed surface (FeedControlsProvider); null everywhere else. */}
-      <FeedItemMenu item={item} />
+    <>
       {item.isSold ? null : (
-        <>
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="Share listing"
-            className="pressable flex h-11 w-11 items-center justify-center"
-          >
-            <Icon
-              name="share"
-              size={19}
-              className="text-scrim-text-primary drop-scrim"
-            />
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            aria-label={isSaved ? 'Remove from saved' : 'Save item'}
-            aria-pressed={isSaved}
-            className="pressable flex h-11 w-11 items-center justify-center"
-          >
-            <Icon
-              name="bookmark"
-              filled={isSaved}
-              size={20}
-              className={
-                isSaved
-                  ? 'text-brand drop-scrim'
-                  : 'text-scrim-text-primary drop-scrim'
-              }
-            />
-          </button>
-          <button
-            type="button"
-            onClick={handleHeart}
-            aria-label={isFav ? 'Remove from wishlist' : 'Add to wishlist'}
-            aria-pressed={isFav}
-            className="pressable flex h-11 w-11 items-center justify-center"
-          >
-            <Icon
-              name="heart"
-              filled={isFav}
-              size={21}
-              className={
-                isFav
-                  ? 'text-danger-text drop-scrim'
-                  : 'text-scrim-text-primary drop-scrim'
-              }
-            />
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={handleHeart}
+          aria-label={isFav ? 'Remove from wishlist' : 'Add to wishlist'}
+          aria-pressed={isFav}
+          className="pressable absolute right-0 top-0 z-elevated flex h-11 w-11 items-center justify-center"
+        >
+          <Icon
+            name="heart"
+            filled={isFav}
+            size={22}
+            className={isFav ? 'text-danger-text drop-scrim' : 'text-scrim-text-primary drop-scrim'}
+          />
+        </button>
       )}
-    </div>
+      <div className="quick-actions absolute bottom-0 right-0 z-elevated flex items-center transition-opacity">
+        {/* Feed controls — renders only inside a feed surface (FeedControlsProvider); null everywhere else. */}
+        <FeedItemMenu item={item} />
+        {item.isSold ? null : (
+          <div className="flex items-center [@media(hover:none)]:hidden">
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Share listing"
+              className="pressable flex h-11 w-11 items-center justify-center"
+            >
+              <Icon
+                name="share"
+                size={19}
+                className="text-scrim-text-primary drop-scrim"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              aria-label={isSaved ? 'Remove from saved' : 'Save item'}
+              aria-pressed={isSaved}
+              className="pressable flex h-11 w-11 items-center justify-center"
+            >
+              <Icon
+                name="bookmark"
+                filled={isSaved}
+                size={20}
+                className={
+                  isSaved
+                    ? 'text-brand drop-scrim'
+                    : 'text-scrim-text-primary drop-scrim'
+                }
+              />
+            </button>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

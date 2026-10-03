@@ -16,6 +16,7 @@ import { useMemo } from 'react';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { DATA_MODE } from '@/lib/api/client';
 import type { Listing } from '@/lib/contracts/domain';
@@ -78,9 +79,18 @@ export default function StorefrontEditorPage() {
       <h1 className="text-screen-title text-text-primary">Storefront</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {sessionLoading || storefront.isLoading ? (
-        <StorefrontSkeleton />
-      ) : isGuest ? (
+      <StateGate
+        domain="sellerHub"
+        isLoading={sessionLoading || storefront.isLoading}
+        isError={!isGuest && (storefront.isError || !sf)}
+        skeleton={<StorefrontSkeleton />}
+        onRetry={() => void storefront.refetch()}
+        copy={{
+          error: "Couldn't load your storefront",
+          errorRecovery: "We couldn't reach your shop details. Try again in a moment.",
+        }}
+      >
+        {isGuest ? (
         <div className="mt-8">
           <EmptyState
             icon="bag"
@@ -90,17 +100,7 @@ export default function StorefrontEditorPage() {
             onAction={() => router.push('/auth')}
           />
         </div>
-      ) : storefront.isError || !sf ? (
-        <div className="mt-8">
-          <EmptyState
-            icon="alert"
-            title="Couldn't load your storefront"
-            subtitle="We couldn't reach your shop details. Try again in a moment."
-            actionLabel="Retry"
-            onAction={() => void storefront.refetch()}
-          />
-        </div>
-      ) : (
+        ) : sf ? (
         <>
         {/* Editor + live preview — at lg the form column stays fluid and
             the preview pins to a 360px sticky aside (the sell flow's
@@ -184,7 +184,8 @@ export default function StorefrontEditorPage() {
         />
         </div>
         </>
-      )}
+        ) : null}
+      </StateGate>
 
       <StorefrontRollbackSheet
         open={confirmRollback}

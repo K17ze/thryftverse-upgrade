@@ -394,3 +394,121 @@ export function canonicalCondition(
     ? (value as ListingCondition)
     : '';
 }
+
+// ============================================================================
+// TITLE-KEYWORD SUGGESTION — a heuristic hint only. The composer offers a
+// one-tap "looks like X" chip when the title's vocabulary leans toward a
+// root category and none is picked yet. It never auto-applies and never
+// blocks publish; a wrong guess costs the seller one dismiss. Cars and
+// yachts carry no safe generic keywords ("car" collides with toys and
+// parts) so they stay silent rather than guess.
+// ============================================================================
+
+/**
+ * Keyword → root category, ordered so the more specific audience wins
+ * ties (a "girls party dress" is Kids before it is Women). Matching is
+ * whole-word — 'men' cannot fire inside 'women', 'girls', or 'garment'.
+ */
+const TITLE_KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  [
+    'kids',
+    [
+      'kids', "kid's", 'children', 'child', 'baby', 'toddler', 'infant',
+      'boys', "boy's", 'boy', 'girls', "girl's", 'girl', 'junior',
+    ],
+  ],
+  [
+    'men',
+    ['men', "men's", 'mens', 'menswear', 'gentleman', 'gents', "man's", 'him'],
+  ],
+  [
+    'women',
+    [
+      'women', "women's", 'womens', 'ladies', "lady's", 'lady',
+      'dress', 'skirt', 'blouse', 'heels', 'handbag', 'clutch',
+    ],
+  ],
+  [
+    'designer',
+    [
+      'designer', 'gucci', 'prada', 'chanel', 'dior', 'balenciaga',
+      'versace', 'burberry', 'fendi', 'hermes', 'hermès', 'valentino',
+      'givenchy', 'louis vuitton', 'ysl', 'armani', 'ralph lauren',
+    ],
+  ],
+  [
+    'electronics',
+    [
+      'iphone', 'ipad', 'samsung', 'laptop', 'macbook', 'headphones',
+      'airpods', 'earbuds', 'console', 'playstation', 'ps5', 'ps4',
+      'xbox', 'nintendo', 'camera', 'speaker', 'monitor', 'keyboard',
+      'charger', 'smartwatch', 'tablet', 'kindle', 'drone',
+    ],
+  ],
+  [
+    'home',
+    [
+      'mug', 'lamp', 'vase', 'cushion', 'duvet', 'bedding', 'pillow',
+      'tableware', 'cookware', 'candle', 'rug', 'kitchen', 'plant pot',
+      'table', 'chair', 'shelf', 'mirror', 'frame', 'blender', 'toaster',
+    ],
+  ],
+  [
+    'entertainment',
+    [
+      'book', 'novel', 'paperback', 'hardback', 'vinyl', 'record',
+      'cd', 'dvd', 'blu-ray', 'magazine', 'comic', 'manga',
+    ],
+  ],
+  [
+    'hobbies',
+    [
+      'pokemon', 'pokémon', 'trading card', 'board game', 'puzzle',
+      'lego', 'coin', 'banknote', 'stamp', 'postcard', 'memorabilia',
+      'collectable', 'collectible', 'figurine', 'warhammer', 'guitar',
+    ],
+  ],
+  [
+    'sports',
+    [
+      'bike', 'bicycle', 'cycling', 'dumbbell', 'kettlebell', 'yoga',
+      'treadmill', 'racket', 'racquet', 'golf', 'skateboard', 'boxing',
+      'surfboard', 'gym', 'football', 'trainers',
+    ],
+  ],
+];
+
+function titleHasKeyword(title: string, keyword: string): boolean {
+  // Multi-word phrases match verbatim; single words need boundaries so
+  // 'cd' never fires inside 'acid wash' and 'coin' not inside 'join'.
+  if (keyword.includes(' ')) return title.includes(keyword);
+  return new RegExp(`\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(
+    title,
+  );
+}
+
+/**
+ * Root-category suggestion from the draft title — null when the title is
+ * too short, hits nothing, or ties. Returns a taxonomy node id so the
+ * caller can resolve the display label against the live collection.
+ */
+export function suggestCategoryFromTitle(
+  title: string | null | undefined,
+): string | null {
+  const normalized = title?.trim().toLowerCase() ?? '';
+  if (normalized.length < 3) return null;
+  let best: string | null = null;
+  let bestScore = 0;
+  for (const [rootId, keywords] of TITLE_KEYWORDS) {
+    if (!isKnownCategoryId(rootId)) continue;
+    let score = 0;
+    for (const keyword of keywords) {
+      if (titleHasKeyword(normalized, keyword)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = rootId;
+    }
+  }
+  return best;
+}

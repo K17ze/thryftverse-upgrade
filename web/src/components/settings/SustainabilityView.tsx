@@ -25,6 +25,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SettingsSection } from './SettingsSection';
+import { SettingsRow } from './SettingsRow';
 import { Switch } from './Switch';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
@@ -249,7 +250,7 @@ export function SustainabilityView() {
         ) : (
           <div aria-busy aria-label="Loading sustainability goals">
             {[0, 1].map((i) => (
-              <Skeleton key={i} className="h-[72px] w-full rounded-none" />
+              <Skeleton key={i} className="h-18 w-full rounded-none" />
             ))}
           </div>
         )}
@@ -259,26 +260,24 @@ export function SustainabilityView() {
         <SettingsSection key={group.section} title={group.section}>
           {ready ? (
             group.rows.map((row) => (
-              <div
+              <SettingsRow
                 key={row.key}
-                className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5"
-              >
-                <Icon name={row.icon} size={18} className="shrink-0 text-text-secondary" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-body-emphasis text-text-primary">{row.label}</p>
-                  <p className="clamp-1 text-caption text-text-muted">{row.sub}</p>
-                </div>
-                <Switch
-                  checked={sustainability[row.key]}
-                  onChange={(v) => set({ [row.key]: v })}
-                  aria-label={row.label}
-                />
-              </div>
+                icon={row.icon}
+                label={row.label}
+                subtitle={row.sub}
+                trailing={
+                  <Switch
+                    checked={sustainability[row.key]}
+                    onChange={(v) => set({ [row.key]: v })}
+                    aria-label={row.label}
+                  />
+                }
+              />
             ))
           ) : (
             <div aria-busy aria-label={`Loading ${group.section.toLowerCase()}`}>
               {group.rows.map((row) => (
-                <Skeleton key={row.key} className="h-[52px] w-full rounded-none" />
+                <Skeleton key={row.key} className="h-13 w-full rounded-none" />
               ))}
             </div>
           )}

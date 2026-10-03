@@ -16,6 +16,7 @@ import { DispatchSheet } from '@/components/orders/DispatchSheet';
 import { DispatchExtensionSheet } from '@/components/seller/DispatchExtensionSheet';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { ApiRequestError, isRecord } from '@/lib/api/http';
@@ -172,29 +173,32 @@ export default function FulfilmentPage() {
         id={tabPanelId(tabsId, tab)}
         aria-labelledby={tabId(tabsId, tab)}
       >
-        {isLoading ? (
-          <ul className="divide-y divide-border-subtle border-y border-border-subtle" aria-busy aria-label="Loading dispatch queue">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="flex items-center gap-3.5 py-3.5">
-                <Skeleton className="h-14 w-14 rounded-md" />
-                <div className="min-w-0 flex-1">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="mt-1.5 h-3 w-28" />
-                </div>
-                <Skeleton className="hidden h-4 w-32 sm:block" />
-                <Skeleton className="h-8 w-24" />
-              </li>
-            ))}
-          </ul>
-        ) : isError ? (
-          <EmptyState
-            icon="alert"
-            title="Couldn't load the queue"
-            subtitle="We couldn't reach your dispatch jobs. Try again in a moment."
-            actionLabel="Retry"
-            onAction={() => void refetch()}
-          />
-        ) : visible.length === 0 ? (
+        <StateGate
+          domain="orders"
+          isLoading={isLoading}
+          isError={isError}
+          skeleton={
+            <ul className="divide-y divide-border-subtle border-y border-border-subtle" aria-busy aria-label="Loading dispatch queue">
+              {[0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-3.5 py-3.5">
+                  <Skeleton className="h-14 w-14 rounded-md" />
+                  <div className="min-w-0 flex-1">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="mt-1.5 h-3 w-28" />
+                  </div>
+                  <Skeleton className="hidden h-4 w-32 sm:block" />
+                  <Skeleton className="h-8 w-24" />
+                </li>
+              ))}
+            </ul>
+          }
+          onRetry={() => void refetch()}
+          copy={{
+            error: "Couldn't load the queue",
+            errorRecovery: "We couldn't reach your dispatch jobs. Try again in a moment.",
+          }}
+        >
+        {visible.length === 0 ? (
           <EmptyState
             icon={tab === 'to-post' ? 'box' : tab === 'posted' ? 'send' : 'check'}
             title={EMPTY_COPY[tab].title}
@@ -246,6 +250,7 @@ export default function FulfilmentPage() {
           </ul>
           </>
         )}
+        </StateGate>
       </div>
 
       {/* Tracking collection — the same DispatchSheet the order detail

@@ -126,13 +126,20 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
                 aria-label={t.label}
                 title={t.label}
                 onClick={() => setThemeId(t.id)}
-                className={`pressable h-9 w-9 rounded-full transition-shadow ${
-                  themeId === t.id
-                    ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface'
-                    : 'ring-1 ring-border'
-                }`}
-                style={{ backgroundColor: t.backgroundColor }}
-              />
+                className="pressable flex h-11 w-11 items-center justify-center"
+              >
+                {/* 44px target around the 36px swatch — hit area is
+                    separate from the visible shape. */}
+                <span
+                  aria-hidden
+                  className={`h-9 w-9 rounded-full transition-shadow ${
+                    themeId === t.id
+                      ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface'
+                      : 'ring-1 ring-border'
+                  }`}
+                  style={{ backgroundColor: t.backgroundColor }}
+                />
+              </button>
             ))}
           </div>
           <p className="mt-2 text-meta text-text-muted">

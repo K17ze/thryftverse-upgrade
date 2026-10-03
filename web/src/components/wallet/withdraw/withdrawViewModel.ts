@@ -20,7 +20,7 @@ import { round2 } from '../convertViewModel';
 
 // ── Flow ──────────────────────────────────────────────────────────────
 
-export type WithdrawStep = 'form' | 'confirm' | 'submitting' | 'success';
+export type WithdrawStep = 'form' | 'confirm' | 'submitting' | 'success' | 'unknown';
 
 export interface WithdrawSuccessData {
   reference: string;

@@ -134,7 +134,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             </p>
             {listing.shippingPayer === 'seller' ||
             (typeof listing.shippingPrice === 'number' && listing.shippingPrice === 0) ? (
-              <span className="text-[11px] font-medium text-commerce-trust">
+              <span className="text-meta text-commerce-trust">
                 Free delivery
               </span>
             ) : null}
@@ -145,7 +145,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             </p>
           ) : null}
           {listing.authenticity?.status === 'verified' ? (
-            <span className="flex items-center gap-1 text-[11px] font-medium text-commerce-trust">
+            <span className="flex items-center gap-1 text-meta text-commerce-trust">
               <Icon name="verified" size={11} />
               <span>Authentic</span>
             </span>

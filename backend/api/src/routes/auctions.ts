@@ -588,10 +588,13 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
     is_proxy: boolean;
     max_bid_gbp: number | string | null;
     idempotency_key: string | null;
+    retracted_at: string | null;
+    retracted_reason: string | null;
     created_at: string;
   }>(
     `SELECT id, auction_id, bidder_id, amount_gbp,
-            is_proxy, max_bid_gbp, idempotency_key, created_at
+            is_proxy, max_bid_gbp, idempotency_key, created_at,
+            retracted_at, retracted_reason
      FROM auction_bids
      WHERE bidder_id = $1 AND idempotency_key = $2
      LIMIT 1`,
@@ -613,6 +616,8 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
       amountGbp: Number(row.amount_gbp),
       isProxy: row.is_proxy,
       maxBidGbp: row.max_bid_gbp !== null ? Number(row.max_bid_gbp) : null,
+      retractedAt: row.retracted_at,
+      retractedReason: row.retracted_reason,
       createdAt: row.created_at,
     },
   };
@@ -701,9 +706,10 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
       [auction.listing_id],
     );
 
-    // Notify all bidders
+    // Notify all live bidders — a retracted participation is no longer a
+    // stakeholder in the cancellation.
     const bidders = await client.query<{ bidder_id: string }>(
-      `SELECT DISTINCT bidder_id FROM auction_bids WHERE auction_id = $1`,
+      `SELECT DISTINCT bidder_id FROM auction_bids WHERE auction_id = $1 AND retracted_at IS NULL`,
       [auctionId],
     );
 
@@ -1956,8 +1962,11 @@ app.post('/auctions/:auctionId/accept-highest-bid', async (request, reply) => {
       bidder_id: string;
       amount_gbp: string;
     }>(
+      // Tie rule: equal amounts resolve to the NEWEST row (id DESC) — the
+      // same ordering the live bid route and settlement sweep use.
+      // Retracted rows are dead ledger — never acceptable as highest bid.
       `SELECT id, bidder_id, amount_gbp::text FROM auction_bids
-       WHERE auction_id = $1 ORDER BY amount_gbp DESC, created_at ASC, id ASC LIMIT 1`,
+       WHERE auction_id = $1 AND retracted_at IS NULL ORDER BY amount_gbp DESC, id DESC LIMIT 1`,
       [auctionId],
     );
 

@@ -113,8 +113,19 @@ export function OfferConfirmSheet({
               {listingTitle ?? 'This item'}
             </p>
             <p className="mt-2 text-body text-text-secondary">{copy.body}</p>
+            {/* Busy state is a state change a non-sighted reader needs —
+                the sheet also refuses to close while the write flies. */}
+            <p className="sr-only" role="status">
+              {busy ? 'Working — please wait.' : ''}
+            </p>
             <div className="mt-6 flex justify-end gap-2">
-              <Button variant="quiet" size="md" onClick={onClose} disabled={busy}>
+              <Button
+                variant="quiet"
+                size="md"
+                onClick={onClose}
+                disabled={busy}
+                aria-label="Cancel and close"
+              >
                 Cancel
               </Button>
               <Button
@@ -123,6 +134,7 @@ export function OfferConfirmSheet({
                 onClick={onConfirm}
                 disabled={busy}
                 aria-busy={busy}
+                aria-label={`${copy.action} · ${formatPrice(confirm.offer.amount)} on ${listingTitle ?? 'this item'}`}
               >
                 {copy.action}
               </Button>

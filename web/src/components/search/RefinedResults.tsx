@@ -16,7 +16,7 @@
  * coverage: skeleton, filtered-empty, empty, populated.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { StateGate } from '@/components/flagship/StateGate';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
@@ -92,6 +92,10 @@ interface RefinedResultsProps {
   /** Content above the grid inside the results column (e.g. member matches). */
   preamble?: React.ReactNode;
   onSaveSearch?: (filters: ListingFilters) => void;
+  /** True when the current query+facets are already saved — the toolbar
+   *  affordance renders its filled/"Saved" state; re-pressing still runs
+   *  onSaveSearch (the host's duplicate check owns the response). */
+  saveSearchSaved?: boolean;
   /** Full empty surface — when the result set is empty this renders in
    *  place of both EmptyState branches, keeping the rail, toolbar and
    *  chips intact around it (eBay: a zero-hit query keeps the facets).
@@ -127,6 +131,7 @@ export function RefinedResults({
   notice,
   preamble,
   onSaveSearch,
+  saveSearchSaved = false,
   emptyContent,
   emptyTitle = 'Nothing here yet',
   emptySubtitle = 'Check back soon — new items arrive daily.',
@@ -135,11 +140,11 @@ export function RefinedResults({
 }: RefinedResultsProps) {
   const baseColumns = useResultColumns();
   const [dense, setDense] = useState(false);
-  // Compact adds a column at every breakpoint — the standard cap (5) is
-  // a readability ceiling, not a toggle ceiling: at xl the base is
-  // already 5, so dense is allowed one more before tiles read as a
+  // Compact adds a column at every breakpoint — the standard cap (6) is
+  // a readability ceiling, not a toggle ceiling: at 1440+ the base is
+  // already 6, so dense is allowed one more before tiles read as a
   // spreadsheet (≈175px tiles inside the railed column).
-  const columns = dense ? Math.min(6, baseColumns + 1) : baseColumns;
+  const columns = dense ? Math.min(7, baseColumns + 1) : baseColumns;
   const sentinelRef = useLoadMoreSentinel(
     hasMore && !isLoadingMore && !loadMoreError && !!onLoadMore,
     onLoadMore,
@@ -148,6 +153,9 @@ export function RefinedResults({
   // One facet surface per viewport — the lg rail owns desktop; the sheet
   // only exists below lg (and auto-dismisses across a resize crossing).
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  // Focus landing when the last applied-filter chip unmounts — the
+  // toolbar is the stable chrome the chips live inside.
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   const filtered = useMemo(() => {
     const narrowed = applyListingFilters(listings, filters);
@@ -218,12 +226,40 @@ export function RefinedResults({
       <div className="min-w-0">
         {/* Sticky results toolbar — count left, sort + filters right.
             Sits directly under the header (56px below md, 64px at md+). */}
-        <div className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm md:top-16">
+        <div
+          ref={toolbarRef}
+          tabIndex={-1}
+          className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm focus:outline-none md:top-16"
+        >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-2.5 pt-2 sm:px-6">
-            <div className="min-w-0 flex-1">
+            {/* Live region — a chip removal or facet toggle re-announces
+                the query + count so keyboard/AT users hear the change. */}
+            <div className="min-w-0 flex-1" aria-live="polite">
               {heading(isLoading ? null : displayCount)}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              {/* Save-search entry — desktop only: below lg the same
+                  action lives inside FilterSheet (one surface per
+                  viewport, same rule as the rail/sheet split). */}
+              {onSaveSearch ? (
+                <button
+                  type="button"
+                  onClick={() => onSaveSearch(filters)}
+                  aria-label={
+                    saveSearchSaved
+                      ? 'This search is saved'
+                      : 'Save this search'
+                  }
+                  className={`pressable hidden h-8 items-center gap-1.5 rounded-md px-2 text-caption font-semibold lg:inline-flex ${
+                    saveSearchSaved
+                      ? 'text-text-primary'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <Icon name="bookmark" size={14} filled={saveSearchSaved} />
+                  <span>{saveSearchSaved ? 'Saved' : 'Save search'}</span>
+                </button>
+              ) : null}
               <SortDropdown value={sort} onChange={onSortChange} />
               <button
                 type="button"
@@ -244,6 +280,8 @@ export function RefinedResults({
                 variant="secondary"
                 size="sm"
                 icon="filter"
+                aria-haspopup="dialog"
+                aria-expanded={sheetOpen}
                 onClick={() => setSheetOpen(true)}
                 className="lg:hidden"
               >
@@ -255,6 +293,7 @@ export function RefinedResults({
           <ActiveFilterChips
             chips={chips}
             onClearAll={() => onFiltersChange(EMPTY_FILTERS)}
+            onChipsEmptied={() => toolbarRef.current?.focus()}
           />
         </div>
 
@@ -267,11 +306,17 @@ export function RefinedResults({
           <StateGate
             domain={stateDomain}
             isLoading={false}
-            isError={isError === true && !isLoading}
+            isError={isError === true && !isLoading && listings.length === 0}
+            stale={isError === true && listings.length > 0}
             onRetry={onRetry}
           >
             {isLoading || units.length > 0 ? (
-              <MasonryGrid units={units} columns={columns} isLoading={isLoading} />
+              <MasonryGrid
+                units={units}
+                columns={columns}
+                isLoading={isLoading}
+                uniformRatio={0.75}
+              />
             ) : emptyContent ? (
               emptyContent
             ) : activeCount > 0 ? (
@@ -331,7 +376,7 @@ export function RefinedResults({
                   <Link
                     key={term.toLowerCase()}
                     href={`/search?q=${encodeURIComponent(term)}`}
-                    className="pressable inline-flex h-9 items-center rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+                    className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
                   >
                     {term}
                   </Link>

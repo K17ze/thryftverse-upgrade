@@ -5,9 +5,11 @@
  * first name + initial ("Marie F.") — the ledger proves activity without
  * doxxing participants, so no avatars here either (a face unmasks the bid).
  * Newest first (a fresh bid lands on top), viewer's own rows marked "You",
- * top bid carries the emphasis. The contract carries no proxy/auto-bid
- * flags, so none are shown — nothing fabricated. Fixtures are authored
- * ascending; the surface renders them descending.
+ * top bid carries the emphasis. Server-flagged proxy rows (isAuto — the
+ * resolver's automatic defence/advance) take a quiet "Automatic" marker
+ * after the masked bidder name — meta tone, honest disclosure, not a
+ * badge. Fixtures are authored ascending; the surface renders them
+ * descending.
  */
 
 import type { AuctionBid } from '@/lib/contracts/auction';
@@ -38,17 +40,40 @@ function cap(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
+/** Wire retraction reasons → the quiet label the bidder (and seller)
+ *  sees on their own withdrawn rows. Never rendered to other viewers —
+ *  they get the bare "Retracted". */
+const RETRACTION_REASON_LABEL: Record<string, string> = {
+  wrong_amount: 'wrong amount',
+  description_changed: 'description changed',
+  seller_unreachable: 'couldn’t reach the seller',
+};
+
 interface BidHistoryProps {
   bids: AuctionBid[];
   /** null for guests — no row may claim "You" without a real identity. */
   viewerId: string | null | undefined;
+  /** The viewer owns this auction — they read retraction reasons too. */
+  viewerIsSeller?: boolean;
+  /** The auction is still live — the bidder's own rows can retract. */
+  canRetract?: boolean;
+  onRetract?: (bid: AuctionBid) => void;
   isLoading?: boolean;
   /** Ledger fetch failed — an errored ledger is not an empty one. */
   isError?: boolean;
   onRetry?: () => void;
 }
 
-export function BidHistory({ bids, viewerId, isLoading, isError, onRetry }: BidHistoryProps) {
+export function BidHistory({
+  bids,
+  viewerId,
+  viewerIsSeller = false,
+  canRetract = false,
+  onRetract,
+  isLoading,
+  isError,
+  onRetry,
+}: BidHistoryProps) {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-3" aria-busy aria-label="Loading bid history">
@@ -92,8 +117,19 @@ export function BidHistory({ bids, viewerId, isLoading, isError, onRetry }: BidH
   }
 
   const ordered = [...bids].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  // "Top bid" means the standing leader — a withdrawn row can't hold it.
+  const topIndex = ordered.findIndex((bid) => !bid.retractedAt);
+  const topBid = topIndex >= 0 ? ordered[topIndex] : null;
 
   return (
+    <>
+      {/* aria-live on a <tr> is unreliable — a visually-hidden status
+          region carries the standing top bid for assistive tech instead;
+          a fresh bid changes the text and gets announced while the rows
+          stay purely visual. */}
+      <p className="sr-only" role="status">
+        {topBid != null ? `Top bid ${formatPrice(topBid.amount)}` : 'No active bids'}
+      </p>
     <table className="w-full border-collapse text-left">
       <thead>
         <tr className="border-b border-border-subtle">
@@ -106,11 +142,21 @@ export function BidHistory({ bids, viewerId, isLoading, isError, onRetry }: BidH
           <th scope="col" className="py-2 text-right text-label text-text-muted">
             Time
           </th>
+          {canRetract ? (
+            <th scope="col" className="py-2 pl-2 text-right">
+              <span className="sr-only">Bid actions</span>
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
         {ordered.map((bid, index) => {
-          const mine = viewerId != null && bid.bidderId === viewerId;
+          // Server-declared ownership (isViewer) wins — the bare
+          // bidderId comparison stays the fallback where the wire
+          // doesn't project it.
+          const mine =
+            bid.isViewer === true || (viewerId != null && bid.bidderId === viewerId);
+          const retracted = bid.retractedAt != null;
           // The wire's bidderName is the identity truth — fixture
           // enrichment only for fixture ids (a live-id collision would
           // attribute the bid to the wrong member).
@@ -128,11 +174,23 @@ export function BidHistory({ bids, viewerId, isLoading, isError, onRetry }: BidH
             <tr
               key={bid.id}
               className="border-b border-border-subtle last:border-b-0"
-              aria-live={index === 0 ? 'polite' : undefined}
             >
               <td className="py-2.5 pr-3 text-body font-medium text-text-primary">
                 {mine ? 'You' : maskBidder(username)}
-                {index === 0 ? (
+                {bid.isAuto === true ? (
+                  <span className="text-meta font-normal text-text-muted"> · Automatic</span>
+                ) : null}
+                {retracted ? (
+                  <span className="text-meta font-normal text-text-muted">
+                    {' '}
+                    · Retracted
+                    {/* The reason is private to the bidder (and the
+                        seller) — other viewers read the bare mark. */}
+                    {(mine || viewerIsSeller) && bid.retractedReason
+                      ? ` (${RETRACTION_REASON_LABEL[bid.retractedReason] ?? 'bid withdrawn'})`
+                      : ''}
+                  </span>
+                ) : index === topIndex ? (
                   <span className="ml-2 text-meta font-semibold uppercase tracking-wide text-success-text">
                     Top bid
                   </span>
@@ -140,7 +198,11 @@ export function BidHistory({ bids, viewerId, isLoading, isError, onRetry }: BidH
               </td>
               <td
                 className={`tnum py-2.5 pr-3 text-right text-body-emphasis font-bold ${
-                  index === 0 ? 'text-text-primary' : 'text-text-secondary'
+                  retracted
+                    ? 'text-text-muted line-through decoration-1'
+                    : index === topIndex
+                      ? 'text-text-primary'
+                      : 'text-text-secondary'
                 }`}
               >
                 {formatPrice(bid.amount)}
@@ -151,10 +213,24 @@ export function BidHistory({ bids, viewerId, isLoading, isError, onRetry }: BidH
               >
                 <time dateTime={bid.createdAt}>{timeAgo(bid.createdAt)}</time>
               </td>
+              {canRetract ? (
+                <td className="py-2.5 pl-2 text-right align-middle">
+                  {mine && !retracted && onRetract ? (
+                    <button
+                      type="button"
+                      onClick={() => onRetract(bid)}
+                      className="pressable -my-1.5 inline-flex min-h-11 items-center rounded-sm px-1 text-caption font-semibold text-text-muted hover:text-text-primary"
+                    >
+                      Retract
+                    </button>
+                  ) : null}
+                </td>
+              ) : null}
             </tr>
           );
         })}
       </tbody>
     </table>
+    </>
   );
 }

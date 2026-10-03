@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Spinner } from '@/components/ui/Spinner';
 import { DATA_MODE } from '@/lib/api/client';
 import {
@@ -106,23 +107,17 @@ export function EnhanceControls({
         <>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Enhancement tools">
             {capability.operations.map((op) => (
-              <button
+              <Chip
                 key={op.id}
-                type="button"
-                aria-pressed={selectedOpId === op.id}
+                selected={selectedOpId === op.id}
                 title={op.description}
                 onClick={() => {
                   setSelectedOpId(selectedOpId === op.id ? null : op.id);
                   setSelectedPresetId(null);
                 }}
-                className={`pressable h-9 rounded-full border px-4 text-body font-medium ${
-                  selectedOpId === op.id
-                    ? 'border-brand bg-brand text-text-inverse'
-                    : 'border-border-subtle text-text-primary hover:border-text-muted'
-                }`}
               >
                 {op.label}
-              </button>
+              </Chip>
             ))}
           </div>
 
@@ -131,23 +126,17 @@ export function EnhanceControls({
               <p className="mb-2 text-caption text-text-muted">Presets</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Enhancement presets">
                 {presets.map((p) => (
-                  <button
+                  <Chip
                     key={p.id}
-                    type="button"
-                    aria-pressed={selectedPresetId === p.id}
+                    selected={selectedPresetId === p.id}
                     title={p.description}
                     onClick={() => {
                       setSelectedPresetId(selectedPresetId === p.id ? null : p.id);
                       setSelectedOpId(null);
                     }}
-                    className={`pressable h-9 rounded-full border px-4 text-body font-medium ${
-                      selectedPresetId === p.id
-                        ? 'border-brand bg-brand-subtle text-text-primary'
-                        : 'border-border-subtle text-text-secondary hover:border-text-muted'
-                    }`}
                   >
                     {p.label}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -158,21 +147,15 @@ export function EnhanceControls({
               <p className="mb-2 text-caption text-text-muted">Background</p>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Background scenes">
                 {scenes.map((s) => (
-                  <button
+                  <Chip
                     key={s.id}
-                    type="button"
-                    aria-pressed={selectedSceneId === s.id}
+                    selected={selectedSceneId === s.id}
                     onClick={() =>
                       setSelectedSceneId(selectedSceneId === s.id ? null : s.id)
                     }
-                    className={`pressable h-9 rounded-full border px-4 text-body font-medium ${
-                      selectedSceneId === s.id
-                        ? 'border-brand bg-brand text-text-inverse'
-                        : 'border-border-subtle text-text-primary hover:border-text-muted'
-                    }`}
                   >
                     {s.label}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>

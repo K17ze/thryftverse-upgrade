@@ -18,7 +18,7 @@ import { CachedImage } from '../components/CachedImage';
 import { Meta, Body, BodyEmphasis } from '../components/ui/Text';
 import { Space, Radius, Typography, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { getMyAuctionBids, getWatchlist, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
+import { getMyAuctionBids, getWatchlist, listAuctions, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
 import { useBucketedServerClock } from '../hooks/useServerClock';
 import { useCurrencyContext } from '../context/CurrencyContext';
@@ -73,6 +73,37 @@ function marketAuctionToActivity(a: MarketAuction): ActivityItem {
     terminalReason: a.terminalReason };
 }
 
+// /users/me/auction-bids returns one row per LEDGER ROW — a proxy bid
+// that auto-advances writes extra rows for the same bidder, so the raw
+// list can name one auction twice with contradictory bidStates (an
+// outbid £60 row beside a leading £101 row). Keep the highest-bid row
+// per auction, tie → latest createdAt — the same collapse the web
+// my-bids hook applies in auction-queries.ts before bucketing.
+function isNewerTopBidRow<T extends { amountGbp: number; createdAt: string }>(
+  candidate: T,
+  existing: T,
+): boolean {
+  return (
+    candidate.amountGbp > existing.amountGbp ||
+    (candidate.amountGbp === existing.amountGbp && candidate.createdAt > existing.createdAt)
+  );
+}
+
+function collapseToOneRowPerAuction<T extends { amountGbp: number; createdAt: string }>(
+  rows: T[],
+  auctionKey: (row: T) => string,
+): T[] {
+  const perAuction = new Map<string, T>();
+  for (const row of rows) {
+    const key = auctionKey(row);
+    const existing = perAuction.get(key);
+    if (!existing || isNewerTopBidRow(row, existing)) {
+      perAuction.set(key, row);
+    }
+  }
+  return [...perAuction.values()];
+}
+
 function bidToActivity(b: MyAuctionBid): ActivityItem {
   return {
     id: String(b.id),
@@ -123,7 +154,14 @@ export default function MyBidsScreen() {
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode } = useCurrencyContext();
   const { isOffline } = useConnectivity();
-  const { minuteClock } = useBucketedServerClock(null);
+  // Server-offset clock for the "Xh left" labels — same resync path as the
+  // auction detail clock. Neither /users/me/auction-bids nor
+  // /auctions/watchlist stamps `serverNow`; the board (GET /auctions) does,
+  // so a single low-limit board probe per first-page fetch supplies the
+  // offset. Until it lands the clock runs on device time.
+  const serverNowRef = React.useRef<string | null>(null);
+  const { minuteClock, resync, needsResync, markResyncFailed, clearResyncFailed } =
+    useBucketedServerClock(serverNowRef.current);
 
   const [filter, setFilter] = React.useState<BidFilter>('active');
   const [endingSoonest, setEndingSoonest] = React.useState(false);
@@ -134,8 +172,24 @@ export default function MyBidsScreen() {
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
 
+  // See the clock comment above: this is the only `serverNow` stamp the
+  // screen can reach, so each first-page fetch refreshes the offset.
+  const syncServerClock = React.useCallback(async () => {
+    try {
+      const board = await listAuctions({ status: 'live', limit: 1 });
+      if (board.serverNow) {
+        serverNowRef.current = board.serverNow;
+        resync(board.serverNow);
+        clearResyncFailed();
+      }
+    } catch {
+      markResyncFailed();
+    }
+  }, [resync, clearResyncFailed, markResyncFailed]);
+
   const fetchItems = React.useCallback(async (status: BidFilter, cursor?: string) => {
     try {
+      if (!cursor) void syncServerClock();
       if (status === 'watching') {
         const result = await getWatchlist(cursor);
         const mapped = result.items.map(marketAuctionToActivity);
@@ -145,28 +199,18 @@ export default function MyBidsScreen() {
           setItems(mapped);
         }
         setNextCursor(result.nextCursor);
-      } else if (status === 'active') {
-        // "Active" = leading + outbid, fetched in parallel
-        const [leadingResult, outbidResult] = await Promise.all([
-          getMyAuctionBids('leading', cursor),
-          getMyAuctionBids('outbid', cursor),
-        ]);
-        const mapped = [
-          ...leadingResult.items.map(bidToActivity),
-          ...outbidResult.items.map(bidToActivity),
-        ];
-        if (cursor) {
-          setItems((prev) => [...prev, ...mapped]);
-        } else {
-          setItems(mapped);
-        }
-        setNextCursor(leadingResult.nextCursor ?? outbidResult.nextCursor ?? null);
       } else {
-        const apiStatus = status === 'all' ? 'all' : status;
-        const result = await getMyAuctionBids(apiStatus as 'leading' | 'outbid' | 'won' | 'lost' | 'all', cursor);
-        const mapped = result.items.map(bidToActivity);
+        // Every non-watch filter maps to a single server-side status —
+        // 'active' is filtered to leading + outbid by the backend and each
+        // row carries its own `bidState`, so one fetch keeps one cursor.
+        // The previous parallel leading+outbid fetch replayed leading's
+        // cursor against both queries, silently skipping/duplicating pages.
+        const result = await getMyAuctionBids(status, cursor);
+        // Collapse the ledger-row duplicates before mapping — and again
+        // on merge, since a row's sibling can arrive on a later page.
+        const mapped = collapseToOneRowPerAuction(result.items, (b) => b.auction.id).map(bidToActivity);
         if (cursor) {
-          setItems((prev) => [...prev, ...mapped]);
+          setItems((prev) => collapseToOneRowPerAuction([...prev, ...mapped], (i) => i.auctionId));
         } else {
           setItems(mapped);
         }
@@ -180,7 +224,7 @@ export default function MyBidsScreen() {
       setRefreshing(false);
       setIsLoadingMore(false);
     }
-  }, []);
+  }, [syncServerClock]);
 
   // Sort items by ending soonest when the toggle is active
   const sortedItems = React.useMemo(() => {
@@ -196,6 +240,12 @@ export default function MyBidsScreen() {
     setLoading(true);
     void fetchItems(filter);
   }, [filter, fetchItems]);
+
+  // The clock flags a resync when the app foregrounds >30s after the last
+  // server stamp — re-probe the board for a fresh offset.
+  React.useEffect(() => {
+    if (needsResync) void syncServerClock();
+  }, [needsResync, syncServerClock]);
 
   // Refetch on focus so bids placed, auctions ending, or watchlist changes
   // made on other screens (auction detail, live streams) are reflected on

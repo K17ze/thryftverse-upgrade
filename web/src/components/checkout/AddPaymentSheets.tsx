@@ -47,6 +47,9 @@ export function AddAddressSheet({
   const [makeDefault, setMakeDefault] = useState(false);
   const [errors, setErrors] = useState<Partial<AddressForm>>({});
   const [saving, setSaving] = useState(false);
+  /** Async (live) save failure — surfaced INSIDE the open sheet; the
+   *  page's rail copy sits behind the overlay where no one reads it. */
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -63,6 +66,7 @@ export function AddAddressSheet({
       setMakeDefault(initial?.isDefault ?? false);
       setErrors({});
       setSaving(false);
+      setSaveError(null);
     }
   }, [open, initial]);
 
@@ -83,7 +87,18 @@ export function AddAddressSheet({
     if (!/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(form.postcode.trim()))
       next.postcode = 'Enter a valid UK postcode';
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    // Baymard failure recovery — focus the first failing field so the
+    // fix starts where the error is; entered values are preserved.
+    const firstInvalid = (['name', 'street', 'city', 'postcode'] as const).find(
+      (k) => next[k],
+    );
+    if (firstInvalid) {
+      requestAnimationFrame(() =>
+        document.getElementById(`addr-${firstInvalid}`)?.focus(),
+      );
+      return;
+    }
+    setSaveError(null);
     const saved = onSave(
       {
         name: form.name.trim(),
@@ -99,7 +114,11 @@ export function AddAddressSheet({
       setSaving(true);
       saved
         .then(() => onClose())
-        .catch(() => {})
+        .catch(() =>
+          setSaveError(
+            'Address couldn’t be saved — check your connection and try again.',
+          ),
+        )
         .finally(() => setSaving(false));
       return;
     }
@@ -115,17 +134,17 @@ export function AddAddressSheet({
       <div className="flex flex-col gap-4">
         <SellField id="addr-name" label="Label" error={errors.name} hint='e.g. "Home" or "Work"'>
           {/* The label is a nickname, not an address field — no autocomplete token. */}
-          <input id="addr-name" className={`${INPUT_CLASS} ${errors.name ? INPUT_ERROR_CLASS : ''}`} value={form.name} onChange={set('name')} placeholder="Home" autoComplete="off" />
+          <input id="addr-name" className={`${INPUT_CLASS} ${errors.name ? INPUT_ERROR_CLASS : ''}`} value={form.name} onChange={set('name')} placeholder="Home" autoComplete="off" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'addr-name-error' : undefined} />
         </SellField>
         <SellField id="addr-street" label="Street address" error={errors.street}>
-          <input id="addr-street" className={`${INPUT_CLASS} ${errors.street ? INPUT_ERROR_CLASS : ''}`} value={form.street} onChange={set('street')} placeholder="14 Redchurch Street" autoComplete="shipping street-address" />
+          <input id="addr-street" className={`${INPUT_CLASS} ${errors.street ? INPUT_ERROR_CLASS : ''}`} value={form.street} onChange={set('street')} placeholder="14 Redchurch Street" autoComplete="shipping street-address" aria-invalid={!!errors.street} aria-describedby={errors.street ? 'addr-street-error' : undefined} />
         </SellField>
         <div className="grid grid-cols-2 gap-3">
           <SellField id="addr-city" label="Town / city" error={errors.city}>
-            <input id="addr-city" className={`${INPUT_CLASS} ${errors.city ? INPUT_ERROR_CLASS : ''}`} value={form.city} onChange={set('city')} placeholder="London" autoComplete="shipping address-level2" />
+            <input id="addr-city" className={`${INPUT_CLASS} ${errors.city ? INPUT_ERROR_CLASS : ''}`} value={form.city} onChange={set('city')} placeholder="London" autoComplete="shipping address-level2" aria-invalid={!!errors.city} aria-describedby={errors.city ? 'addr-city-error' : undefined} />
           </SellField>
           <SellField id="addr-postcode" label="Postcode" error={errors.postcode}>
-            <input id="addr-postcode" className={`${INPUT_CLASS} ${errors.postcode ? INPUT_ERROR_CLASS : ''}`} value={form.postcode} onChange={set('postcode')} placeholder="E2 7DD" autoComplete="shipping postal-code" />
+            <input id="addr-postcode" className={`${INPUT_CLASS} ${errors.postcode ? INPUT_ERROR_CLASS : ''}`} value={form.postcode} onChange={set('postcode')} placeholder="E2 7DD" autoComplete="shipping postal-code" aria-invalid={!!errors.postcode} aria-describedby={errors.postcode ? 'addr-postcode-error' : undefined} />
           </SellField>
         </div>
         {postcodeSuggestion ? (
@@ -155,6 +174,12 @@ export function AddAddressSheet({
               aria-label="Set as default delivery address"
             />
           </div>
+        ) : null}
+        {saveError ? (
+          <p role="alert" className="flex items-center gap-1.5 text-caption text-danger-text">
+            <Icon name="alert" size={14} className="shrink-0" />
+            {saveError}
+          </p>
         ) : null}
         <Button variant="primary" size="lg" fullWidth className="mt-1" onClick={submit} disabled={saving}>
           {saving ? 'Saving…' : initial ? 'Save changes' : 'Save address'}
@@ -238,7 +263,17 @@ export function AddCardSheet({
     }
     if (!/^\d{3,4}$/.test(digits(form.cvc))) next.cvc = '3–4 digits';
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    // Baymard failure recovery — focus the first failing field so the
+    // fix starts where the error is; entered values are preserved.
+    const firstInvalid = (['holder', 'number', 'expiry', 'cvc'] as const).find(
+      (k) => next[k],
+    );
+    if (firstInvalid) {
+      requestAnimationFrame(() =>
+        document.getElementById(`card-${firstInvalid}`)?.focus(),
+      );
+      return;
+    }
     onSave({
       type: 'card',
       last4: num.slice(-4),
@@ -282,17 +317,17 @@ export function AddCardSheet({
     <Sheet open={open} onClose={onClose} title="Add payment card">
       <div className="flex flex-col gap-4">
         <SellField id="card-holder" label="Name on card" error={errors.holder}>
-          <input id="card-holder" className={`${INPUT_CLASS} ${errors.holder ? INPUT_ERROR_CLASS : ''}`} value={form.holder} onChange={(e) => setForm((f) => ({ ...f, holder: e.target.value }))} autoComplete="cc-name" />
+          <input id="card-holder" className={`${INPUT_CLASS} ${errors.holder ? INPUT_ERROR_CLASS : ''}`} value={form.holder} onChange={(e) => setForm((f) => ({ ...f, holder: e.target.value }))} autoComplete="cc-name" aria-invalid={!!errors.holder} aria-describedby={errors.holder ? 'card-holder-error' : undefined} />
         </SellField>
         <SellField id="card-number" label="Card number" error={errors.number}>
-          <input id="card-number" inputMode="numeric" className={`${INPUT_CLASS} ${errors.number ? INPUT_ERROR_CLASS : ''}`} value={form.number} onChange={(e) => setForm((f) => ({ ...f, number: formatCardInput(e.target.value) }))} placeholder="1234 5678 9012 3456" autoComplete="cc-number" />
+          <input id="card-number" inputMode="numeric" className={`${INPUT_CLASS} ${errors.number ? INPUT_ERROR_CLASS : ''}`} value={form.number} onChange={(e) => setForm((f) => ({ ...f, number: formatCardInput(e.target.value) }))} placeholder="1234 5678 9012 3456" autoComplete="cc-number" aria-invalid={!!errors.number} aria-describedby={errors.number ? 'card-number-error' : undefined} />
         </SellField>
         <div className="grid grid-cols-2 gap-3">
           <SellField id="card-expiry" label="Expiry" error={errors.expiry}>
-            <input id="card-expiry" inputMode="numeric" className={`${INPUT_CLASS} ${errors.expiry ? INPUT_ERROR_CLASS : ''}`} value={form.expiry} onChange={(e) => setForm((f) => ({ ...f, expiry: formatExpiryInput(e.target.value) }))} placeholder="MM/YY" autoComplete="cc-exp" />
+            <input id="card-expiry" inputMode="numeric" className={`${INPUT_CLASS} ${errors.expiry ? INPUT_ERROR_CLASS : ''}`} value={form.expiry} onChange={(e) => setForm((f) => ({ ...f, expiry: formatExpiryInput(e.target.value) }))} placeholder="MM/YY" autoComplete="cc-exp" aria-invalid={!!errors.expiry} aria-describedby={errors.expiry ? 'card-expiry-error' : undefined} />
           </SellField>
           <SellField id="card-cvc" label="CVC" error={errors.cvc}>
-            <input id="card-cvc" inputMode="numeric" className={`${INPUT_CLASS} ${errors.cvc ? INPUT_ERROR_CLASS : ''}`} value={form.cvc} onChange={(e) => setForm((f) => ({ ...f, cvc: digits(e.target.value).slice(0, 4) }))} placeholder="123" autoComplete="cc-csc" />
+            <input id="card-cvc" inputMode="numeric" className={`${INPUT_CLASS} ${errors.cvc ? INPUT_ERROR_CLASS : ''}`} value={form.cvc} onChange={(e) => setForm((f) => ({ ...f, cvc: digits(e.target.value).slice(0, 4) }))} placeholder="123" autoComplete="cc-csc" aria-invalid={!!errors.cvc} aria-describedby={errors.cvc ? 'card-cvc-error' : undefined} />
           </SellField>
         </div>
         <p className="text-caption text-text-muted">

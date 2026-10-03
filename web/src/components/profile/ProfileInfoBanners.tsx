@@ -2,8 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
-import { HighlightsRail } from '@/components/profile/HighlightsRail';
 import { ShopRail } from '@/components/profile/ShopRail';
+import { BUNDLE_MIN_ITEMS } from '@/components/bundle/bundleRules';
 import { formatDate } from '@/lib/utils/format';
 import type { User } from '@/lib/contracts/domain';
 import type { PublicProfile } from '@/lib/api/services/users';
@@ -15,6 +15,7 @@ export function ProfileInfoBanners({
   aggregate,
   closetVisible,
   closetItemCount,
+  forSaleCount,
   closetThumbs,
   showMosaic,
 }: {
@@ -24,12 +25,18 @@ export function ProfileInfoBanners({
   /** Real closet total (server stats / countable fixture closet) — the
    *  paged grid's loaded length is a window, never the claim. */
   closetItemCount: number;
+  /** Active (for-sale) total from the same server stats — the bundle row
+   *  only earns its place when the member can actually fill a parcel. */
+  forSaleCount?: number;
   closetThumbs: string[];
   showMosaic: boolean;
 }) {
   const away = aggregate?.away ?? null;
   const trader = aggregate?.trader ?? null;
   const storefront = aggregate?.storefront ?? null;
+  const bundleVisible = (forSaleCount ?? 0) >= BUNDLE_MIN_ITEMS;
+  const closetBannerVisible =
+    closetVisible && closetItemCount >= CLOSET_BANNER_MIN && !showMosaic;
 
   return (
     <>
@@ -96,39 +103,58 @@ export function ProfileInfoBanners({
         </div>
       ) : null}
 
-      {/* Story highlights — public per-member list, independent of the
-          closet's visibility/depth. */}
-      <HighlightsRail ownerId={user.id} />
-
       {closetVisible ? <ShopRail ownerId={user.id} /> : null}
 
-      {/* Closet banner — only when the closet is deep enough to browse and
-          the mosaic hero isn't already serving the same destination. */}
-      {closetVisible && closetItemCount >= CLOSET_BANNER_MIN && !showMosaic ? (
-        <Link
-          href={`/collection/closet-${user.id}`}
-          className="pressable mx-4 mt-4 flex items-center justify-between gap-3 border-y border-border-subtle py-3 sm:mx-6"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="flex shrink-0 -space-x-2">
-              {closetThumbs.map((src, i) => (
-                <span
-                  key={i}
-                  className="relative h-7 w-7 overflow-hidden rounded-md ring-2 ring-background"
-                >
-                  <AppImage src={src} alt="" fill sizes="28px" className="h-full w-full" />
+      {/* Shop link rows — one hairline column, no card-boxing. The bundle
+          row only appears when the member's for-sale count can fill a
+          parcel; the closet row only when the closet is deep enough to
+          browse and the mosaic hero isn't already serving that route. */}
+      {closetVisible && (bundleVisible || closetBannerVisible) ? (
+        <div className="mx-4 mt-4 divide-y divide-border-subtle border-y border-border-subtle sm:mx-6">
+          {bundleVisible ? (
+            <Link
+              href={`/u/${user.username}/bundle`}
+              className="pressable flex items-center justify-between gap-3 py-3"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Icon name="layers" size={18} className="shrink-0 text-text-muted" />
+                <span className="clamp-1 text-body text-text-secondary">
+                  Build a bundle —{' '}
+                  <span className="text-text-muted">
+                    {BUNDLE_MIN_ITEMS}+ items ship as one parcel
+                  </span>
                 </span>
-              ))}
-            </span>
-            <span className="clamp-1 text-body text-text-secondary">
-              Browse the full closet —{' '}
-              <span className="tnum font-semibold text-text-primary">
-                {closetItemCount} items
               </span>
-            </span>
-          </span>
-          <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
-        </Link>
+              <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
+            </Link>
+          ) : null}
+          {closetBannerVisible ? (
+            <Link
+              href={`/collection/closet-${user.id}`}
+              className="pressable flex items-center justify-between gap-3 py-3"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex shrink-0 -space-x-2">
+                  {closetThumbs.map((src, i) => (
+                    <span
+                      key={i}
+                      className="relative h-7 w-7 overflow-hidden rounded-md ring-2 ring-background"
+                    >
+                      <AppImage src={src} alt="" fill sizes="28px" className="h-full w-full" />
+                    </span>
+                  ))}
+                </span>
+                <span className="clamp-1 text-body text-text-secondary">
+                  Browse the full closet —{' '}
+                  <span className="tnum font-semibold text-text-primary">
+                    {closetItemCount} items
+                  </span>
+                </span>
+              </span>
+              <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

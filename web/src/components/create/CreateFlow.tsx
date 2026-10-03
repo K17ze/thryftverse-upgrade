@@ -23,6 +23,7 @@ import { dropDraftReceipt } from '@/lib/creator/draftReceipts';
 import { parseApiError } from '@/lib/api/http';
 import { timeAgo } from '@/lib/utils/format';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
+import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { isCameraCaptureSupported } from '@/lib/media/cameraSupport';
@@ -244,8 +245,8 @@ export function CreateFlow() {
               <div key={i} className="flex items-center gap-3">
                 <div className="skeleton h-14 w-11 rounded-md" />
                 <div className="flex-1">
-                  <div className="skeleton h-3.5 w-24 rounded" />
-                  <div className="skeleton mt-1.5 h-3 w-40 rounded" />
+                  <div className="skeleton h-3.5 w-24 rounded-sm" />
+                  <div className="skeleton mt-1.5 h-3 w-40 rounded-sm" />
                 </div>
               </div>
             ))}
@@ -283,11 +284,12 @@ export function CreateFlow() {
                       <Icon name="play" size={18} />
                     </span>
                   ) : (
-                    // eslint-disable-next-line @next/next/no-img-element -- remote draft media, any upload host
-                    <img
+                    <AppImage
                       src={draft.mediaUrl}
                       alt=""
-                      className="h-14 w-11 shrink-0 rounded-md bg-surface-alt object-cover"
+                      aspectRatio={11 / 14}
+                      sizes="44px"
+                      className="h-14 w-11 shrink-0 rounded-md"
                     />
                   )}
                   <span className="min-w-0">

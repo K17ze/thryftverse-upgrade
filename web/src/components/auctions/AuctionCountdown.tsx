@@ -1,35 +1,23 @@
 'use client';
 
 /**
- * Auction countdown lockups — a chip for cards, a prominent ticking clock
- * for the detail rail. Tabular figures everywhere; the polite live region
- * updates at minute granularity so screen readers are not announced every
- * second alongside the visible clock.
+ * Auction countdown lockups — a chip for cards, a two-line clock for the
+ * detail rail. Tabular figures everywhere; the polite live region
+ * updates at minute granularity so screen readers are not announced
+ * every second alongside the visible clock.
  */
 
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import type { AuctionLifecycle, CountdownUrgency } from '@/lib/contracts/auction';
-
-/** Sentence grammar — "2d 5h" / "2h 14m" / "12m 08s" — the web port of
- *  the native formatCountdownSentence
- *  (frontend/src/utils/auctionDetailLogic.ts:1203). Zero-padded seconds
- *  keep the per-second tick from shifting layout. */
-function formatCountdownSentence(ms: number): string {
-  if (ms <= 0) return 'Ended';
-  const totalSeconds = Math.floor(ms / 1000);
-  const days = Math.floor(totalSeconds / 86_400);
-  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
-  const minutes = Math.floor((totalSeconds % 3_600) / 60);
-  const seconds = totalSeconds % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
-}
 
 /** Under an hour to the hammer — the native countdown bar's danger
  *  threshold (AuctionCountdownBar.tsx:26). Hub tiles reuse it as the
  *  per-second escalation window. */
 export const URGENT_MS = 60 * 60_000;
+/** Final-five escalation — matches countdownUrgency's 'final' window in
+ *  fixtures-auctions.ts so the rail and the board read the same heat. */
+const FINAL_MS = 5 * 60_000;
 
 const CHIP_TONE: Record<CountdownUrgency, string> = {
   normal: 'text-scrim-text-primary',
@@ -49,45 +37,96 @@ export function AuctionCountdownChip({
   urgency: CountdownUrgency;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-overlay px-2.5 py-1 text-meta font-semibold">
+    <MediaBadge>
       <Icon name="clock" size={12} className="text-scrim-text-primary drop-scrim" />
       <span className={`tnum drop-scrim ${CHIP_TONE[urgency]}`}>{label}</span>
-    </span>
+    </MediaBadge>
   );
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Colon-separated digits appropriate to the horizon — eBay grammar:
+ *  a day-plus horizon states d/h (a per-second tick that far out is
+ *  noise, not urgency); inside 24h the clock ticks h:mm:ss; inside the
+ *  final hour it compresses to m:ss like the card chip. */
+function colonCountdown(ms: number): string {
+  if (ms <= 0) return '0:00';
+  const totalSeconds = Math.floor(ms / 1000);
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const seconds = totalSeconds % 60;
+  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`;
+  return `${minutes}:${pad(seconds)}`;
+}
+
+/** "Sun 9 Nov · 21:14" — the honest wall-clock anchor under the ticking
+ *  line; buyers trust an auction they can put a real time on. */
+function absoluteLabel(iso: string | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const date = d.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${date} · ${time}`;
+}
+
 /**
- * Detail clock — sentence grammar ("Ends in 2h 14m" / "12m 08s"), matching
- * the native countdown bar. A live clock under an hour turns danger-red;
- * the visible digits are aria-hidden while the sr-only live region
- * re-renders only when the whole-minute value changes.
+ * Detail clock — a two-line lockup in the transaction rail: the ticking
+ * line plus the quiet absolute end ("Ends Sun 9 Nov · 21:14"). Escalation
+ * is honest — plain ink while the run has room, warning under the hour,
+ * danger only inside the final five minutes. The visible digits are
+ * aria-hidden while the sr-only live region re-renders at whole-minute
+ * granularity.
  */
 export function AuctionCountdownClock({
   ms,
   lifecycle,
+  endsAt,
+  startsAt,
 }: {
   ms: number;
   lifecycle: AuctionLifecycle;
+  /** Wall-clock anchors for the secondary line. Live reads endsAt,
+   *  upcoming reads startsAt, ended restates the close. */
+  endsAt?: string;
+  startsAt?: string;
 }) {
   const ended = lifecycle === 'ended';
+  const live = lifecycle === 'live';
+  const final = live && ms > 0 && ms < FINAL_MS;
+  const soon = live && !final && ms < URGENT_MS;
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  const urgent = lifecycle === 'live' && !ended && ms > 0 && ms < URGENT_MS;
+
+  const at = absoluteLabel(lifecycle === 'upcoming' ? startsAt : endsAt);
+
+  const tone = ended
+    ? 'text-body-emphasis font-semibold text-text-muted'
+    : final
+      ? 'tnum text-price-list font-bold text-danger-text'
+      : soon
+        ? 'tnum text-body-emphasis font-semibold text-warning-text'
+        : 'tnum text-body-emphasis font-semibold text-text-primary';
 
   return (
-    <div className="flex items-baseline gap-2" role="timer">
+    <div className="flex flex-col gap-0.5" role="timer">
       <span className="sr-only" aria-live="polite">
-        {ended ? 'Auction ended' : `${lifecycle === 'live' ? 'Ends' : 'Starts'} in ${minutes}m`}
+        {ended ? 'Auction ended' : `${live ? 'Ends' : 'Starts'} in ${minutes}m`}
       </span>
-      <span
-        aria-hidden
-        className={`tnum text-price-hero font-bold leading-none ${
-          ended ? 'text-text-muted' : urgent ? 'text-danger-text' : 'text-text-primary'
-        }`}
-      >
-        {ended
-          ? 'Ended'
-          : `${lifecycle === 'live' ? 'Ends in' : 'Starts in'} ${formatCountdownSentence(ms)}`}
+      <span aria-hidden className={tone}>
+        {ended ? 'Ended' : `${live ? 'Ends in' : 'Starts in'} ${colonCountdown(ms)}`}
       </span>
+      {at != null ? (
+        <span aria-hidden className="tnum text-meta text-text-muted">
+          {ended ? at : `${live ? 'Ends' : 'Starts'} ${at}`}
+        </span>
+      ) : null}
     </div>
   );
 }

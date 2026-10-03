@@ -125,6 +125,13 @@ interface ProxyBidResolutionResult {
   isNewBidderLeading: boolean;
 }
 
+// Mirrors lib/auctionProxyBidding.ts (the resolver the live bid route now
+// delegates to). Semantics per the 2026-10-02 flagship plan + fix1: the
+// winner's committed price is floored at their submitted amount (the
+// entered bid is the visible commitment), and the incumbent's
+// auto-defence covers the challenger's ARMED ceiling + one increment —
+// the loser's proxy fights until its max dies (eBay second-price); only
+// the CURRENT top bidder's ceiling is armed.
 function resolveProxyBid(input: ProxyBidResolutionInput): ProxyBidResolutionResult {
   const { existingTop, newBidderId, submittedAmountGbp, maxBidGbp, minIncrementGbp } = input;
   const isProxy = maxBidGbp !== null && maxBidGbp >= submittedAmountGbp;
@@ -144,7 +151,7 @@ function resolveProxyBid(input: ProxyBidResolutionInput): ProxyBidResolutionResu
 
   if (newMax > existingMax) {
     return {
-      committedAmountGbp: roundTo(Math.min(newMax, existingMax + minIncrementGbp), 2),
+      committedAmountGbp: roundTo(Math.min(newMax, Math.max(submittedAmountGbp, existingMax + minIncrementGbp)), 2),
       leadingBidderId: newBidderId,
       isNewBidderLeading: true,
     };
@@ -446,7 +453,7 @@ test('Proxy bidding: new proxy bid exceeds existing top proxy max → new bidder
   assert.equal(result.committedAmountGbp, 61);
 });
 
-test('Proxy bidding: new proxy bid below existing top proxy max → existing bidder stays leading at min(existingMax, newMax + minIncrement)', () => {
+test('Proxy bidding: new proxy bid below existing top proxy max → existing bidder stays leading at min(existingMax, challengerMax + minIncrement)', () => {
   const result = resolveProxyBid({
     existingTop: { bidderId: 'bidder_a', amountGbp: 55, maxBidGbp: 100, isProxy: true },
     newBidderId: 'bidder_b',
@@ -456,7 +463,9 @@ test('Proxy bidding: new proxy bid below existing top proxy max → existing bid
   });
   assert.equal(result.isNewBidderLeading, false);
   assert.equal(result.leadingBidderId, 'bidder_a');
-  // newMax=70, existingMax=100, committed = min(100, 70+1) = 71
+  // newMax=70, existingMax=100 — the challenger's proxy fights to its
+  // ceiling: the incumbent defends at min(100, 70+1) = 71 (second-price,
+  // not submitted+inc).
   assert.equal(result.committedAmountGbp, 71);
 });
 
@@ -483,7 +492,9 @@ test('Proxy bidding: new proxy bid exactly equal to existing max → existing bi
   });
   assert.equal(result.isNewBidderLeading, false);
   assert.equal(result.leadingBidderId, 'bidder_a');
-  // newMax=80, existingMax=80, not strictly greater so existing wins at min(80, 80+1)=80
+  // newMax=80, existingMax=80, not strictly greater so existing wins the
+  // tie — defence at min(80, 80+1) = 80, i.e. the incumbent pays their
+  // full armed ceiling on an exact tie.
   assert.equal(result.committedAmountGbp, 80);
 });
 
@@ -515,7 +526,7 @@ test('Proxy bidding: existing top is a non-proxy bid — existingMax falls back 
   assert.equal(result.committedAmountGbp, 51);
 });
 
-test('Proxy bidding: non-proxy new bid below existing proxy max → existing bidder leads at min(existingMax, newMax + minIncrement)', () => {
+test('Proxy bidding: non-proxy new bid below existing proxy max → existing bidder leads at min(existingMax, submitted + minIncrement)', () => {
   const result = resolveProxyBid({
     existingTop: { bidderId: 'bidder_a', amountGbp: 55, maxBidGbp: 100, isProxy: true },
     newBidderId: 'bidder_b',
@@ -529,7 +540,7 @@ test('Proxy bidding: non-proxy new bid below existing proxy max → existing bid
   assert.equal(result.committedAmountGbp, 61);
 });
 
-test('Proxy bidding: non-proxy new bid above existing non-proxy amount → new bidder leads at existingMax + minIncrement', () => {
+test('Proxy bidding: non-proxy new bid above existing non-proxy amount → new bidder leads at their submitted amount', () => {
   const result = resolveProxyBid({
     existingTop: { bidderId: 'bidder_a', amountGbp: 50, maxBidGbp: null, isProxy: false },
     newBidderId: 'bidder_b',
@@ -539,8 +550,9 @@ test('Proxy bidding: non-proxy new bid above existing non-proxy amount → new b
   });
   assert.equal(result.isNewBidderLeading, true);
   assert.equal(result.leadingBidderId, 'bidder_b');
-  // existingMax=50, newMax=60, committed = min(60, 50+1) = 51
-  assert.equal(result.committedAmountGbp, 51);
+  // existingMax=50, newMax=60 — committed is floored at the submitted
+  // amount: min(60, max(60, 50+1)) = 60
+  assert.equal(result.committedAmountGbp, 60);
 });
 
 test('Proxy bidding: rounding — committed amount rounded to 2 decimals', () => {
@@ -551,8 +563,9 @@ test('Proxy bidding: rounding — committed amount rounded to 2 decimals', () =>
     maxBidGbp: 100,
     minIncrementGbp: 0.01,
   });
-  // existingMax = 50.005, newMax=100, committed = min(100, 50.005+0.01) = 50.015 → rounds to 50.02
-  assert.equal(result.committedAmountGbp, 50.02);
+  // existingMax = 50.005, newMax=100 — the submitted amount (51) already
+  // clears existingMax + increment (50.015), so the bidder commits at 51.
+  assert.equal(result.committedAmountGbp, 51);
 });
 
 // ═══════════════════════════════════════════════════════════════

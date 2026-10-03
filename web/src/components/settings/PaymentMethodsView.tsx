@@ -19,6 +19,7 @@
 
 import { useState } from 'react';
 import { SettingsSection } from './SettingsSection';
+import { SettingsRow } from './SettingsRow';
 import { Switch } from './Switch';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -112,7 +113,7 @@ export function PaymentMethodsView() {
     return (
       <div aria-busy aria-label="Loading payment methods" className="mt-2 space-y-px">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[64px] w-full rounded-none" />
+          <Skeleton key={i} className="h-16 w-full rounded-none" />
         ))}
       </div>
     );
@@ -219,19 +220,17 @@ export function PaymentMethodsView() {
       )}
 
       <SettingsSection title="Preferences">
-        <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">Use wallet balance first</p>
-            <p className="text-caption text-text-muted">
-              Apply your ThryftVerse balance before charging a card
-            </p>
-          </div>
-          <Switch
-            checked={useBalanceFirst}
-            onChange={setUseBalanceFirst}
-            aria-label="Use wallet balance first"
-          />
-        </div>
+        <SettingsRow
+          label="Use wallet balance first"
+          subtitle="Apply your ThryftVerse balance before charging a card"
+          trailing={
+            <Switch
+              checked={useBalanceFirst}
+              onChange={setUseBalanceFirst}
+              aria-label="Use wallet balance first"
+            />
+          }
+        />
       </SettingsSection>
 
       <AddCardSheet

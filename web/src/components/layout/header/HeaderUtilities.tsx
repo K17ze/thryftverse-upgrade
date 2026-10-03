@@ -69,7 +69,7 @@ export function HeaderUtilities({
         {hydrated ? <CountBadge count={bagTotal} tone="neutral" /> : null}
       </span>
 
-      {/* Creator entry — desktop counterpart of the tab bar's centre
+      {/* Creator entry — mobile-only counterpart of the tab bar's centre
           create button; lands on the /create picker (look | poster). */}
       <IconButton
         name="create"
@@ -77,13 +77,13 @@ export function HeaderUtilities({
         onClick={() => {
           if (requireAuth('create_content')) router.push('/create');
         }}
-        className="ml-1 max-sm:hidden"
+        className="ml-1 md:hidden"
       />
       <Button
         variant="primary"
-        size="sm"
+        size="md"
         icon="plus"
-        className="ml-2 h-11 rounded-full max-md:hidden"
+        className="ml-2 max-md:hidden"
         onClick={() => {
           if (requireAuth('create_listing')) router.push('/sell');
         }}
@@ -94,8 +94,8 @@ export function HeaderUtilities({
       {isGuest ? (
         <Button
           variant="secondary"
-          size="sm"
-          className="ml-2 h-11 rounded-full"
+          size="md"
+          className="ml-2"
           onClick={() => router.push('/auth')}
         >
           {t('chrome.tabs.signIn')}

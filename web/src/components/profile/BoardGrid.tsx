@@ -9,6 +9,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 
 interface BoardCardProps {
   href: string;
@@ -59,9 +60,7 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
             fallbackIcon="layers"
           />
         )}
-        <span className="tnum absolute right-2 top-2 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-          {count}
-        </span>
+        <MediaBadge className="tnum absolute right-2 top-2">{count}</MediaBadge>
       </div>
       <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">{title}</h3>
       {isPrivate ? (

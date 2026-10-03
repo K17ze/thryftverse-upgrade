@@ -5,7 +5,7 @@ import { ProfileHeroSkeleton } from '@/components/profile/ProfileSkeleton';
  *  /u/[username] boundary: hero skeleton, hairline seam, closet grid. */
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-300">
       <ProfileHeroSkeleton />
       <div className="mt-5 border-b border-border-subtle" />
       <div className="py-4">

@@ -496,6 +496,9 @@ export interface PublicProfileAggregateApi {
     coverPhoto: string | null;
     coverVideo?: string | null;
     pronouns?: string | null;
+    /** Creator-disclosure flag — the public payload emits it
+     *  (backend toPublicProfilePayload). */
+    isAiCreator?: boolean | null;
     emailVerified: boolean;
     identityVerified?: boolean;
     sellerVerified?: boolean;
@@ -559,6 +562,9 @@ export interface ProfileUserApi {
   displayName: string | null;
   bio: string | null;
   pronouns?: string | null;
+  /** Owner-only fields — /users/me emits them (gender stays private). */
+  gender?: string | null;
+  isAiCreator?: boolean | null;
   location: string | null;
   website: string | null;
   avatar: string | null;
@@ -606,6 +612,7 @@ export function mapPublicProfileToUser(agg: PublicProfileAggregateApi): User {
     bio: u.bio ?? undefined,
     website: u.website ?? undefined,
     pronouns: u.pronouns ?? undefined,
+    isAiCreator: u.isAiCreator === true ? true : undefined,
     identityVerified: u.identityVerified,
     sellerVerified: u.sellerVerified,
     trustLevel: deriveTrustLevel(u),
@@ -616,6 +623,9 @@ export function mapProfileUserToUser(u: ProfileUserApi): User {
   return {
     id: u.id,
     username: u.username,
+    displayName: u.displayName ?? undefined,
+    gender: u.gender ?? undefined,
+    isAiCreator: u.isAiCreator === true ? true : undefined,
     avatar: u.avatar ?? '',
     coverPhoto: u.coverPhoto ?? undefined,
     rating: 0,
@@ -1477,6 +1487,12 @@ export interface AuctionBidActivityApi {
   amountGbp: number;
   createdAt: string;
   isViewer?: boolean;
+  /** Server-flagged proxy row — the resolver's auto defence/advance. */
+  isAuto?: boolean;
+  /** Set once the bidder retracted — the row stays, withdrawn. */
+  retractedAt?: string | null;
+  /** Bidder-declared reason — projected only to the bidder/seller. */
+  retractedReason?: string | null;
 }
 
 export function mapMarketAuctionToItem(a: MarketAuctionApi): AuctionMarketItem {
@@ -1515,6 +1531,10 @@ export function mapAuctionBidActivity(b: AuctionBidActivityApi, auctionId: strin
     bidderAvatar: b.bidderAvatar ?? null,
     amount: b.amountGbp,
     createdAt: b.createdAt,
+    isAuto: b.isAuto === true,
+    isViewer: b.isViewer === true,
+    retractedAt: b.retractedAt ?? null,
+    retractedReason: b.retractedReason ?? null,
   };
 }
 

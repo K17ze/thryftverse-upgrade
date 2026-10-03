@@ -12,7 +12,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -311,42 +311,24 @@ export default function MoodboardsPage() {
         <h2 className="text-body-emphasis font-semibold text-text-primary">
           Discover
         </h2>
-        {LIVE && publicBoardsQuery.isLoading ? (
-          <DiscoverSkeleton columns={discoveryColumns} />
-        ) : LIVE && publicBoardsQuery.isError ? (
-          <EmptyState
-            icon="warning"
-            title="Couldn't load boards"
-            subtitle={
-              isOffline
-                ? 'You’re offline — boards will load when you reconnect.'
-                : 'Check your connection and try again.'
-            }
-            actionLabel="Try again"
-            onAction={() => void publicBoardsQuery.refetch()}
-            compact
-          />
-        ) : publicBoards.length === 0 ? (
-          q ? (
-            <EmptyState
-              icon="search"
-              title={`No boards match “${query.trim()}”`}
-              subtitle="Try a different search, or start your own board."
-              actionLabel="New moodboard"
-              onAction={() => setCreateOpen(true)}
-              compact
-            />
-          ) : (
-            <EmptyState
-              icon="layers"
-              title="No public boards yet"
-              subtitle="Start your own board — share it when it's ready."
-              actionLabel="New moodboard"
-              onAction={() => setCreateOpen(true)}
-              compact
-            />
-          )
-        ) : (
+        <StateGate
+          domain="search"
+          isLoading={LIVE && publicBoardsQuery.isLoading}
+          isError={LIVE && publicBoardsQuery.isError}
+          isEmpty={publicBoards.length === 0}
+          filtered={Boolean(q)}
+          skeleton={<DiscoverSkeleton columns={discoveryColumns} />}
+          onRetry={() => void publicBoardsQuery.refetch()}
+          emptyAction={{ label: 'New moodboard', onClick: () => setCreateOpen(true) }}
+          copy={{
+            error: "Couldn't load boards",
+            errorRecovery: 'Check your connection and try again.',
+            offline: 'Boards will load when you reconnect.',
+            empty: 'No public boards yet — start your own and share it when it’s ready.',
+            emptyFiltered: `No boards match “${query.trim()}”`,
+          }}
+          compact
+        >
           <div
             className="mt-3 grid items-start gap-3"
             style={{ gridTemplateColumns: `repeat(${discoveryColumns}, minmax(0,1fr))` }}
@@ -359,7 +341,7 @@ export default function MoodboardsPage() {
               </div>
             ))}
           </div>
-        )}
+        </StateGate>
       </section>
 
       <CreateMoodboardSheet

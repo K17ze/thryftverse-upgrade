@@ -12,6 +12,7 @@ import { useSessionPins } from './livePins';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { LiveBadge } from './LiveBadge';
 import { DATA_MODE } from '@/lib/api/client';
 import { listingById } from '@/lib/data/fixtures';
@@ -67,10 +68,9 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
           <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:p-4">
             <LiveBadge />
             {session.viewers != null ? (
-              <span className="tnum inline-flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-                <Icon name="eye" size={12} />
+              <MediaBadge icon="eye" className="tnum">
                 {formatCount(session.viewers)}
-              </span>
+              </MediaBadge>
             ) : null}
           </div>
 

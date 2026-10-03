@@ -217,6 +217,7 @@ export function MoodboardVersionsSheet({
   };
 
   const loading = LIVE && versionsQuery.isLoading;
+  const loadError = LIVE && versionsQuery.isError;
 
   return (
     <Sheet open={open} onClose={onClose} title="Version history" maxWidth={480}>
@@ -246,6 +247,19 @@ export function MoodboardVersionsSheet({
           <p className="py-8 text-center text-body text-text-muted" aria-busy>
             Loading versions…
           </p>
+        ) : loadError ? (
+          // Error is not absence — a failed fetch gets a retry, never
+          // reads as an empty history.
+          <div className="flex flex-col items-center gap-2 py-8">
+            <p className="text-body text-text-muted">Couldn’t load versions.</p>
+            <button
+              type="button"
+              onClick={() => void versionsQuery.refetch()}
+              className="pressable text-body font-semibold text-text-primary"
+            >
+              Try again
+            </button>
+          </div>
         ) : versions.length === 0 ? (
           <p className="py-8 text-center text-body text-text-muted">
             No versions yet — save one before a big rearrange.
@@ -287,7 +301,7 @@ export function MoodboardVersionsSheet({
                     onClick={() => void togglePinned(v)}
                     aria-pressed={v.isPinned}
                     aria-label={v.isPinned ? 'Unpin version' : 'Pin version'}
-                    className={`pressable flex h-9 w-9 items-center justify-center rounded-md disabled:opacity-50 ${
+                    className={`pressable flex h-11 w-11 items-center justify-center rounded-md disabled:opacity-50 ${
                       v.isPinned
                         ? 'text-warning-text'
                         : 'text-text-muted hover:text-text-primary'
@@ -303,7 +317,7 @@ export function MoodboardVersionsSheet({
                       type="button"
                       onClick={() => onCompare(v.raw!)}
                       aria-label={`Preview version ${v.revision} against current board`}
-                      className="pressable flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
+                      className="pressable flex h-11 w-11 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
                     >
                       <Icon name="images" size={16} />
                     </button>
@@ -313,7 +327,7 @@ export function MoodboardVersionsSheet({
                     disabled={busy}
                     onClick={() => void restore(v)}
                     aria-label={`Restore version ${v.revision}`}
-                    className="pressable flex h-9 items-center rounded-md px-2 text-meta font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+                    className="pressable flex h-11 items-center rounded-md px-2 text-meta font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
                   >
                     Restore
                   </button>

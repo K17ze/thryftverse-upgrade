@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+// Real second-price proxy resolver the POST /auctions/:auctionId/bids route
+// delegates to inside its locked transaction — imported directly (it lives
+// in lib/ precisely so it is unit-testable without booting index.ts).
+import { resolveProxyBidPlan } from '../lib/auctionProxyBidding.js';
+
 // ── Canonical lifecycle resolver (mirrors resolveCanonicalLifecycle from index.ts) ──
 // Kept local to avoid importing index.ts which pulls in config.ts (requires env vars)
 
@@ -81,6 +86,8 @@ interface BidDecisionInput {
   auction: AuctionRow;
   bidderId: string;
   amountGbp: number;
+  /** Optional proxy (maximum) ceiling — the bidder's true commitment. */
+  maxBidGbp?: number;
   now: Date;
 }
 
@@ -93,7 +100,11 @@ interface BidDecisionResult {
 }
 
 function evaluateBidDecision(input: BidDecisionResult | BidDecisionInput): BidDecisionResult {
-  const { auction, bidderId, amountGbp, now } = input as BidDecisionInput;
+  const { auction, bidderId, amountGbp, maxBidGbp, now } = input as BidDecisionInput;
+  // The bidder's true commitment — the proxy ceiling when supplied —
+  // bounds the Buy Now check so auto-resolution can never push
+  // current_bid into Buy Now territory (mirrors the route's committedGbp).
+  const committedGbp = maxBidGbp ?? amountGbp;
 
   // Seller restriction
   if (auction.seller_id === bidderId) {
@@ -134,8 +145,8 @@ function evaluateBidDecision(input: BidDecisionResult | BidDecisionInput): BidDe
     return { allowed: false, httpStatus: 409, code: 'AUCTION_ENDED', error: 'This auction has ended. Bidding is no longer available.' };
   }
 
-  // Buy Now threshold check — reject bids >= buy_now_price_gbp
-  if (auction.buy_now_price_gbp !== null && amountGbp >= Number(auction.buy_now_price_gbp)) {
+  // Buy Now threshold check — reject bids whose committed ceiling >= buy_now_price_gbp
+  if (auction.buy_now_price_gbp !== null && committedGbp >= Number(auction.buy_now_price_gbp)) {
     return {
       allowed: false,
       httpStatus: 409,
@@ -754,6 +765,399 @@ test('Bid exactly at Buy Now price is rejected', () => {
     auction: makeLiveAuction({ buy_now_price_gbp: 100, current_bid_gbp: 98, min_increment_gbp: 1 }),
     bidderId: 'bidder_1',
     amountGbp: 100,
+    now: NOW,
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, 'BUY_NOW_REVIEW_REQUIRED');
+});
+
+// ═══════════════════════════════════════════════════════════════
+// PROXY (MAX) BIDDING — T1 / gap G1
+// ═══════════════════════════════════════════════════════════════
+// These exercise the REAL resolver the bid route delegates to inside its
+// locked transaction — not a mirror. Semantics (eBay-faithful second-price):
+//   - only the current top bidder's ceiling is armed; losers' maxes are dead
+//   - a winning bidder pays one increment over the beaten ceiling, never
+//     their full max
+//   - a defended challenger still fights to their armed ceiling: the
+//     incumbent auto-defends at min(topMax, challengerCeiling + increment)
+//     with an is_auto ledger row that counts toward bid_count
+//   - an instantly-outbid challenger is the displaced party
+//   - the leader re-arming: an explicit maxBidGbp is honoured verbatim
+//     (the only disarm path); omitting it keeps max(prevCeiling, amount)
+
+test('proxy: bidder with higher ceiling wins below their max — defence row then auto-advance', () => {
+  // Incumbent leads at 50 shown with a hidden ceiling of 100. Challenger
+  // enters 60 with a max of 150.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 150,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  // Ledger: the human bid, the incumbent's auto-defence at a+inc, then the
+  // challenger's proxy advancing to the winning increment (topMax + inc).
+  assert.equal(plan.rows.length, 3);
+  assert.deepEqual(
+    plan.rows.map((r) => ({ bidderId: r.bidderId, amountGbp: r.amountGbp, isAuto: r.isAuto })),
+    [
+      { bidderId: 'challenger', amountGbp: 60, isAuto: false },
+      { bidderId: 'incumbent', amountGbp: 61, isAuto: true },
+      { bidderId: 'challenger', amountGbp: 101, isAuto: true },
+    ],
+  );
+  // Second-price: the winner pays one increment over the beaten ceiling —
+  // never their full 150 max.
+  assert.equal(plan.currentBidGbp, 101);
+  assert.equal(plan.leadingBidderId, 'challenger');
+  assert.equal(plan.defenceFired, true);
+  assert.equal(plan.outbidUserId, 'incumbent');
+  // The challenger's own row carries their ceiling and proxy flag.
+  assert.equal(plan.rows[0].isProxy, true);
+  assert.equal(plan.rows[0].maxBidGbp, 150);
+  // The advance row re-arms the winner's ceiling for the next bid.
+  assert.equal(plan.rows[2].maxBidGbp, 150);
+  assert.equal(plan.rows[2].isProxy, true);
+});
+
+test('proxy: takeover with no defence when the submitted amount already clears the ceiling', () => {
+  // Incumbent's ceiling is 50; challenger enters 60 with max 150 — the
+  // incumbent cannot even reach 60, so no defence row is written.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 150,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 50,
+  });
+
+  assert.equal(plan.rows.length, 1);
+  assert.equal(plan.rows[0].amountGbp, 60);
+  assert.equal(plan.rows[0].isAuto, false);
+  assert.equal(plan.currentBidGbp, 60);
+  assert.equal(plan.leadingBidderId, 'challenger');
+  assert.equal(plan.defenceFired, false);
+  assert.equal(plan.outbidUserId, 'incumbent');
+});
+
+test('proxy: ceiling squeezed between amount and topMax+inc lands at the ceiling', () => {
+  // topMax=59.50, challenger a=60 with max=100 → lead at topMax+inc=60.50
+  // even though the entered amount alone (60) would have led.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 100,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 59.5,
+  });
+
+  assert.equal(plan.rows.length, 2);
+  assert.equal(plan.rows[1].amountGbp, 60.5);
+  assert.equal(plan.rows[1].isAuto, true);
+  assert.equal(plan.currentBidGbp, 60.5);
+  assert.equal(plan.leadingBidderId, 'challenger');
+});
+
+test('proxy: incoming bid at-or-below the armed ceiling is instantly outbid — defence pays challenger ceiling + inc', () => {
+  // Challenger max 70 vs incumbent ceiling 100 — eBay second-price: the
+  // challenger's proxy fights until its ceiling dies, so the incumbent
+  // auto-defends at min(topCeiling, challengerCeiling + inc) = 71, not
+  // merely submitted+inc. The challenger is the displaced party.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 70,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows.length, 2);
+  assert.deepEqual(
+    plan.rows.map((r) => ({ bidderId: r.bidderId, amountGbp: r.amountGbp, isAuto: r.isAuto })),
+    [
+      { bidderId: 'challenger', amountGbp: 60, isAuto: false },
+      { bidderId: 'incumbent', amountGbp: 71, isAuto: true },
+    ],
+  );
+  assert.equal(plan.currentBidGbp, 71);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+  assert.equal(plan.defenceFired, true);
+  // The INCOMING bidder must be notified — not the still-leading incumbent.
+  assert.equal(plan.outbidUserId, 'challenger');
+});
+
+test('proxy: defence climbs the full challenger ceiling (review I1 concrete case)', () => {
+  // Incumbent ceiling £100, challenger bids £60 max £90 — eBay settles
+  // the incumbent's defence at £91, not £61. The seller is paid the
+  // challenger's true willingness + one increment.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 90,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows[1].amountGbp, 91);
+  assert.equal(plan.currentBidGbp, 91);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+  assert.equal(plan.rows[1].maxBidGbp, 100);
+  assert.equal(plan.outbidUserId, 'challenger');
+});
+
+test('proxy: defence caps at the incumbent ceiling when challenger ceiling + inc exceeds it', () => {
+  // Challenger ceiling 99.50 vs incumbent 100: 99.50 + 1 > 100, so the
+  // defence lands at the incumbent's full ceiling — the loser pushed the
+  // winner to their absolute limit.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 99.5,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows[1].amountGbp, 100);
+  assert.equal(plan.currentBidGbp, 100);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+});
+
+test('proxy: exact ceiling tie goes to the incumbent (earlier armed ceiling wins)', () => {
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 51,
+    maxBidGbp: 51,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 51,
+  });
+
+  // Defence lands at the tied amount — the incumbent's row is newer, so
+  // they remain top at the same price.
+  assert.equal(plan.currentBidGbp, 51);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+  assert.equal(plan.outbidUserId, 'challenger');
+  assert.equal(plan.rows[1].isAuto, true);
+});
+
+test('proxy: non-proxy challenger against an armed incumbent is instantly outbid', () => {
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: null,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows[0].isProxy, false);
+  assert.equal(plan.rows[0].maxBidGbp, null);
+  assert.equal(plan.currentBidGbp, 61);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+  assert.equal(plan.outbidUserId, 'challenger');
+});
+
+test('proxy: current top bidder re-bidding records the amount and re-arms the ceiling', () => {
+  const plan = resolveProxyBidPlan({
+    bidderId: 'incumbent',
+    amountGbp: 61,
+    maxBidGbp: 200,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows.length, 1);
+  assert.equal(plan.rows[0].amountGbp, 61);
+  assert.equal(plan.rows[0].maxBidGbp, 200);
+  assert.equal(plan.rows[0].isProxy, true);
+  assert.equal(plan.rows[0].isAuto, false);
+  assert.equal(plan.currentBidGbp, 61);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+  assert.equal(plan.defenceFired, false);
+  // Nobody is displaced — the bidder was already leading.
+  assert.equal(plan.outbidUserId, null);
+});
+
+test('proxy: leader plain re-bid PRESERVES the armed ceiling (omission never disarms)', () => {
+  // Review I2: a leader re-bidding without maxBidGbp must not collapse
+  // their armed ceiling to the new amount. New ceiling =
+  // max(previousCeiling, amount) = 100, carried on the new top row so the
+  // next challenger still has to beat it.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'incumbent',
+    amountGbp: 61,
+    maxBidGbp: null,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows.length, 1);
+  assert.equal(plan.rows[0].amountGbp, 61);
+  assert.equal(plan.rows[0].maxBidGbp, 100);
+  assert.equal(plan.rows[0].isProxy, true);
+  assert.equal(plan.rows[0].isAuto, false);
+  assert.equal(plan.currentBidGbp, 61);
+  assert.equal(plan.outbidUserId, null);
+});
+
+test('proxy: leader explicit lower maxBidGbp is honoured — the only disarm path', () => {
+  // Explicit user intent wins: passing maxBidGbp 80 while armed at 100
+  // lowers the ceiling to 80 (still >= amount, so the CHECK holds).
+  const plan = resolveProxyBidPlan({
+    bidderId: 'incumbent',
+    amountGbp: 61,
+    maxBidGbp: 80,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+
+  assert.equal(plan.rows[0].maxBidGbp, 80);
+  assert.equal(plan.rows[0].isProxy, true);
+  assert.equal(plan.currentBidGbp, 61);
+  assert.equal(plan.leadingBidderId, 'incumbent');
+});
+
+test('proxy: leader re-bid with no prior armed ceiling stays a plain bid', () => {
+  // topCeiling = 50 was a plain row; re-bidding 61 plain carries no
+  // phantom ceiling — max(previousCeiling, amount) = amount.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'incumbent',
+    amountGbp: 61,
+    maxBidGbp: null,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 50,
+  });
+
+  assert.deepEqual(plan.rows[0], {
+    bidderId: 'incumbent',
+    amountGbp: 61,
+    maxBidGbp: null,
+    isProxy: false,
+    isAuto: false,
+  });
+  assert.equal(plan.currentBidGbp, 61);
+  assert.equal(plan.outbidUserId, null);
+});
+
+test('proxy: first bid on a fresh auction leads at the submitted amount', () => {
+  const plan = resolveProxyBidPlan({
+    bidderId: 'bidder_1',
+    amountGbp: 10,
+    maxBidGbp: 80,
+    incrementGbp: 1,
+    topBidderId: null,
+    topCeilingGbp: null,
+  });
+
+  assert.equal(plan.rows.length, 1);
+  assert.equal(plan.currentBidGbp, 10);
+  assert.equal(plan.leadingBidderId, 'bidder_1');
+  assert.equal(plan.outbidUserId, null);
+});
+
+test('proxy: non-proxy bid against a non-proxy incumbent is a single plain row (unchanged semantics)', () => {
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 51,
+    maxBidGbp: null,
+    incrementGbp: 1,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 50,
+  });
+
+  assert.equal(plan.rows.length, 1);
+  assert.deepEqual(plan.rows[0], {
+    bidderId: 'challenger',
+    amountGbp: 51,
+    maxBidGbp: null,
+    isProxy: false,
+    isAuto: false,
+  });
+  assert.equal(plan.currentBidGbp, 51);
+  assert.equal(plan.leadingBidderId, 'challenger');
+  assert.equal(plan.defenceFired, false);
+  assert.equal(plan.outbidUserId, 'incumbent');
+});
+
+test('proxy: every generated row satisfies the is_proxy CHECK constraint (max >= amount)', () => {
+  const scenarios = [
+    { bidderId: 'b2', amountGbp: 60, maxBidGbp: 150, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 100 },
+    { bidderId: 'b2', amountGbp: 60, maxBidGbp: 70, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 100 },
+    { bidderId: 'b2', amountGbp: 60, maxBidGbp: 100, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 59.5 },
+    { bidderId: 'b2', amountGbp: 51, maxBidGbp: 51, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 51 },
+    { bidderId: 'b1', amountGbp: 61, maxBidGbp: 200, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 100 },
+    // Leader re-bid with ceiling carry-over (omission) and explicit disarm.
+    { bidderId: 'b1', amountGbp: 61, maxBidGbp: null, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 100 },
+    { bidderId: 'b1', amountGbp: 61, maxBidGbp: 80, incrementGbp: 1, topBidderId: 'b1', topCeilingGbp: 100 },
+  ];
+
+  for (const scenario of scenarios) {
+    const plan = resolveProxyBidPlan(scenario);
+    for (const row of plan.rows) {
+      if (row.isProxy) {
+        assert.ok(
+          row.maxBidGbp !== null && row.maxBidGbp >= row.amountGbp,
+          `is_proxy row must carry max_bid_gbp >= amount_gbp (constraint auction_bids_proxy_max_check): ${JSON.stringify(row)}`,
+        );
+      }
+    }
+    // The resolved price never regresses below the entered amount, and the
+    // incoming bidder's own lead never exceeds their ceiling.
+    assert.ok(plan.currentBidGbp >= scenario.amountGbp);
+    assert.ok(
+      plan.currentBidGbp <= (scenario.maxBidGbp ?? scenario.amountGbp)
+        || plan.leadingBidderId !== scenario.bidderId,
+    );
+  }
+});
+
+test('proxy: the defender increment honours max(min_increment, 0.01)', () => {
+  // A zero configured increment still steps the defence by one penny over
+  // the challenger's armed ceiling: min(100, 70 + 0.01) = 70.01.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 60,
+    maxBidGbp: 70,
+    incrementGbp: 0,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 100,
+  });
+  assert.equal(plan.rows[1].amountGbp, 70.01);
+  assert.equal(plan.currentBidGbp, 70.01);
+});
+
+test('proxy: minimum-bid validation still gates the entered amount (mirror)', () => {
+  // The route rejects amountGbp < currentBid + minIncrement BEFORE proxy
+  // resolution — a hidden ceiling never rescues a too-low entered bid.
+  const result = evaluateBidDecision({
+    auction: makeLiveAuction({ current_bid_gbp: 50, min_increment_gbp: 1, buy_now_price_gbp: null }),
+    bidderId: 'bidder_1',
+    amountGbp: 50.5,
+    maxBidGbp: 500,
+    now: NOW,
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.httpStatus, 400);
+});
+
+test('proxy: a ceiling at or above Buy Now price is rejected (mirror of committedGbp check)', () => {
+  const result = evaluateBidDecision({
+    auction: makeLiveAuction({ buy_now_price_gbp: 100, current_bid_gbp: 50, min_increment_gbp: 1 }),
+    bidderId: 'bidder_1',
+    amountGbp: 60,
+    maxBidGbp: 150,
     now: NOW,
   });
   assert.equal(result.allowed, false);

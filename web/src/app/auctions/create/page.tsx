@@ -9,16 +9,25 @@
  *  - AuctionScheduleFields
  *  - AuctionCommitSection
  *  - useCreateAuctionWorkflow
+ *
+ * ?relist=<auctionId> prefills the form from a prior unsold run — the
+ * item binds to that auction's listing and its pricing/duration carry
+ * over; the window starts fresh from now.
  */
 
+import { Suspense } from 'react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
+import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
+import { AppImage } from '@/components/ui/AppImage';
+import { Icon } from '@/components/ui/Icon';
 import { useCreateAuctionWorkflow } from '@/components/auctions/create/useCreateAuctionWorkflow';
 import { AuctionItemPicker } from '@/components/auctions/create/AuctionItemPicker';
 import { AuctionPricingFields } from '@/components/auctions/create/AuctionPricingFields';
 import { AuctionScheduleFields } from '@/components/auctions/create/AuctionScheduleFields';
 import { AuctionCommitSection } from '@/components/auctions/create/AuctionCommitSection';
 
-export default function CreateAuctionPage() {
+function CreateAuctionPageInner() {
   const workflow = useCreateAuctionWorkflow();
 
   const {
@@ -29,7 +38,9 @@ export default function CreateAuctionPage() {
     refetch,
     available,
     listingId,
-    selected,
+    relist,
+    relistBound,
+    relistPending,
     startingBid,
     setStartingBid,
     durationHours,
@@ -51,36 +62,42 @@ export default function CreateAuctionPage() {
     setErrors,
     creating,
     liveMode,
+    createOutcome,
+    setCreateOutcome,
+    checkingStatus,
+    checkCreateStatus,
     pick,
     submit,
   } = workflow;
 
-  if (isLoading) {
+  if (isLoading || relistPending || isError) {
     return (
-      <div className="mx-auto w-full max-w-[720px] px-4 pt-6 sm:px-6">
-        <div className="flex flex-col gap-4" aria-busy aria-label="Loading your listings">
-          <div className="skeleton h-7 w-56 rounded-md" />
-          <div className="flex gap-3">
-            <div className="skeleton h-24 w-24 rounded-lg" />
-            <div className="flex flex-1 flex-col gap-2 pt-2">
-              <div className="skeleton h-4 w-2/3 rounded" />
-              <div className="skeleton h-3 w-24 rounded" />
+      <StateGate
+        domain="inventory"
+        isLoading={isLoading || relistPending}
+        isError={isError}
+        skeleton={
+          <div className="mx-auto w-full max-w-[720px] px-4 pt-6 sm:px-6">
+            <div className="flex flex-col gap-4" aria-busy aria-label="Loading your listings">
+              <div className="skeleton h-7 w-56 rounded-md" />
+              <div className="flex gap-3">
+                <div className="skeleton h-24 w-24 rounded-lg" />
+                <div className="flex flex-1 flex-col gap-2 pt-2">
+                  <div className="skeleton h-4 w-2/3 rounded-sm" />
+                  <div className="skeleton h-3 w-24 rounded-sm" />
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <EmptyState
-        icon="alert"
-        title="Couldn't load your listings"
-        subtitle="Check your connection and try again."
-        actionLabel="Try again"
-        onAction={() => void refetch()}
-      />
+        }
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load your listings",
+          errorRecovery: 'Check your connection and try again.',
+        }}
+      >
+        {null}
+      </StateGate>
     );
   }
 
@@ -96,7 +113,21 @@ export default function CreateAuctionPage() {
     );
   }
 
-  if (available.length === 0) {
+  if (createOutcome === 'unknown') {
+    return (
+      <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
+        <UnknownOutcomeState
+          body="The confirmation was lost — the auction may have been created. Check your auctions before submitting again; resubmitting replays the same request and can't double-list it."
+          onCheckStatus={() => void checkCreateStatus()}
+          checking={checkingStatus}
+          onDismiss={() => setCreateOutcome(null)}
+          dismissLabel="Back to form"
+        />
+      </div>
+    );
+  }
+
+  if (available.length === 0 && !relistBound) {
     return (
       <EmptyState
         icon="inventory"
@@ -110,18 +141,62 @@ export default function CreateAuctionPage() {
 
   return (
     <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
-      <h1 className="text-screen-title text-text-primary">Create auction</h1>
+      <h1 className="text-screen-title text-text-primary">
+        {relist != null ? 'Relist item' : 'Create auction'}
+      </h1>
       <p className="mt-1 text-body text-text-secondary">
-        Pick an item, set the opening bid, choose the window.
+        {relist != null
+          ? 'Same item, fresh window — the prior run’s settings carried over.'
+          : 'Pick an item, set the opening bid, choose the window.'}
       </p>
 
+      {relist != null ? (
+        <p className="mt-4 rounded-md bg-surface-alt px-3 py-2.5 text-caption text-text-secondary">
+          Relisting{' '}
+          <span className="font-semibold text-text-primary">{relist.title}</span>
+        </p>
+      ) : null}
+
       <form onSubmit={submit} className="mt-6 flex flex-col gap-6">
-        <AuctionItemPicker
-          available={available}
-          listingId={listingId}
-          error={errors.item}
-          onPick={pick}
-        />
+        {relist != null ? (
+          /* The item is bound on a relist — the ended run's listing goes
+             again, so the picker gives way to the bound row. */
+          <div>
+            <span className="text-label text-text-secondary">Item</span>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-surface-alt">
+                {relist.image ? (
+                  <AppImage
+                    src={relist.image}
+                    alt={relist.title}
+                    fill
+                    sizes="64px"
+                    className="h-full w-full"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center">
+                    <Icon name="image" size={20} className="text-text-muted" />
+                  </span>
+                )}
+              </div>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="clamp-1 text-body-emphasis font-medium text-text-primary">
+                  {relist.title}
+                </span>
+                <span className="text-meta text-text-muted">
+                  Same item as the ended auction
+                </span>
+              </span>
+            </div>
+          </div>
+        ) : (
+          <AuctionItemPicker
+            available={available}
+            listingId={listingId}
+            error={errors.item}
+            onPick={pick}
+          />
+        )}
 
         <div className="flex flex-col gap-5 border-t border-border-subtle pt-6">
           <AuctionPricingFields
@@ -165,11 +240,21 @@ export default function CreateAuctionPage() {
 
         <AuctionCommitSection
           creating={creating}
-          canSubmit={!!selected}
           schedule={schedule}
           liveMode={liveMode}
         />
       </form>
     </div>
+  );
+}
+
+export default function CreateAuctionPage() {
+  // useCreateAuctionWorkflow reads ?relist= via useSearchParams — the
+  // boundary is required under static rendering (same grammar as
+  // /sell's ?edit= and /offers' ?listing=).
+  return (
+    <Suspense fallback={null}>
+      <CreateAuctionPageInner />
+    </Suspense>
   );
 }

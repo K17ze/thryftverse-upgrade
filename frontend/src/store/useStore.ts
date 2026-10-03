@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Poster } from '../data/posters';
-import type { AuctionMarketItem, AuctionViewModel, CoOwnAsset } from '../data/tradeHub';
+import type { AuctionMarketItem, CoOwnAsset } from '../data/tradeHub';
 import type { ChatBot, Conversation, Message as ConversationMessage, ConversationBotDeployment } from '../domain';
 import type { ListingCondition } from '../contracts/taxonomy';
 import { MOCK_CHAT_BOTS, MOCK_CONVERSATIONS } from '../data/mockData';
@@ -308,23 +308,6 @@ interface PersonalisationPreferences {
   membersPref: string;
 }
 
-interface AuctionRuntimeState {
-  currentBid: number;
-  bidCount: number;
-  lastBidderId?: string;
-  winnerUserId?: string;
-  closedAtMs?: number;
-  closedReason?: 'buy-now' | 'expired';
-  settled?: boolean;
-  /**
-   * Anti-sniping: when a bid is placed within the extension window (last 5
-   * minutes), the auction end is extended. This stores the extended end
-   * timestamp (ms since epoch) so the countdown logic can use it instead of
-   * the original `endsAt`. Null/undefined means no extension has been applied.
-   */
-  extendedEndMs?: number;
-}
-
 interface CoOwnRuntimeState {
   availableUnits: number;
   holders: number;
@@ -356,13 +339,6 @@ const makeLedgerEntry = (
   id: makeStableId('ml'),
   timestamp: new Date().toISOString(),
 });
-
-// Anti-sniping (pop-bidding) constants — when a bid is placed within the
-// extension window of the auction end, the end time is extended to give
-// other bidders a fair chance to respond. This is standard practice on
-// flagship auction platforms.
-const ANTI_SNIPE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes before end
-const ANTI_SNIPE_EXTENSION_MS = 5 * 60 * 1000; // extend by 5 minutes
 
 // P0.12: Derive the per-user conversation state arrays (muted / archived /
 // pending message requests) from the hydrated conversation objects. The
@@ -507,10 +483,6 @@ interface StoreState {
   removePoster: (posterId: string) => void;
   customAuctions: AuctionMarketItem[];
   addAuction: (auction: AuctionMarketItem) => void;
-  auctionRuntime: Record<string, AuctionRuntimeState>;
-  placeAuctionBid: (auction: AuctionViewModel, bidderId: string, amount: number) => TradeActionResult;
-  buyNowAuction: (auction: AuctionViewModel, buyerId: string) => TradeActionResult;
-  settleExpiredAuctions: (auctions: AuctionViewModel[]) => void;
   customCoOwns: CoOwnAsset[];
   addCoOwn: (asset: CoOwnAsset) => void;
   coOwnRuntime: Record<string, CoOwnRuntimeState>;
@@ -1139,155 +1111,6 @@ export const useStore = create<StoreState>()(
     set((state) => ({
       customAuctions: [auction, ...state.customAuctions],
     })),
-  auctionRuntime: {},
-  placeAuctionBid: (auction, bidderId, amount) => {
-    if (auction.lifecycle !== 'live' || auction.msToEnd <= 0) {
-      return { ok: false, message: 'Auction is not live' };
-    }
-
-    const state = get();
-    const runtime = state.auctionRuntime[auction.id];
-
-    if (runtime?.closedAtMs) {
-      return { ok: false, message: 'Auction already closed' };
-    }
-
-    const currentBid = runtime?.currentBid ?? auction.currentBid;
-    if (amount <= currentBid) {
-      return { ok: false, message: 'Bid must be above current bid' };
-    }
-
-    // Anti-sniping: if the bid is placed within the extension window of the
-    // auction end, extend the end time so other bidders can respond. The
-    // effective end time accounts for any previous extensions.
-    const now = Date.now();
-    const originalEndMs = new Date(auction.endsAt).getTime();
-    const effectiveEndMs = runtime?.extendedEndMs ?? originalEndMs;
-    const msToEnd = effectiveEndMs - now;
-    let extendedEndMs = runtime?.extendedEndMs;
-    if (msToEnd <= ANTI_SNIPE_WINDOW_MS) {
-      extendedEndMs = Math.max(effectiveEndMs, now) + ANTI_SNIPE_EXTENSION_MS;
-    }
-
-    const nextRuntime: AuctionRuntimeState = {
-      currentBid: amount,
-      bidCount: (runtime?.bidCount ?? auction.bidCount) + 1,
-      lastBidderId: bidderId,
-      winnerUserId: runtime?.winnerUserId,
-      settled: false,
-      extendedEndMs,
-    };
-
-    set({
-      auctionRuntime: {
-        ...state.auctionRuntime,
-        [auction.id]: nextRuntime,
-      },
-      marketLedger: [
-        makeLedgerEntry({
-          channel: 'auction',
-          action: 'bid',
-          referenceId: auction.id,
-          amountGBP: amount,
-          note: `Bid placed by ${bidderId}`,
-        }),
-        ...state.marketLedger,
-      ],
-    });
-
-    return { ok: true, message: 'Bid placed' };
-  },
-  buyNowAuction: (auction, buyerId) => {
-    if (!auction.buyNowPrice) {
-      return { ok: false, message: 'Buy now not available' };
-    }
-
-    const state = get();
-    const runtime = state.auctionRuntime[auction.id];
-
-    if (runtime?.closedAtMs || auction.lifecycle === 'ended') {
-      return { ok: false, message: 'Auction already closed' };
-    }
-
-    const closeTs = Date.now();
-    const nextRuntime: AuctionRuntimeState = {
-      currentBid: auction.buyNowPrice,
-      bidCount: runtime?.bidCount ?? auction.bidCount,
-      lastBidderId: buyerId,
-      winnerUserId: buyerId,
-      closedAtMs: closeTs,
-      closedReason: 'buy-now',
-      settled: true,
-    };
-
-    set({
-      auctionRuntime: {
-        ...state.auctionRuntime,
-        [auction.id]: nextRuntime,
-      },
-      marketLedger: [
-        makeLedgerEntry({
-          channel: 'auction',
-          action: 'win',
-          referenceId: auction.id,
-          amountGBP: auction.buyNowPrice,
-          note: `Buy now by ${buyerId}`,
-        }),
-        ...state.marketLedger,
-      ],
-    });
-
-    return { ok: true, message: 'Buy now completed' };
-  },
-  settleExpiredAuctions: (auctions) =>
-    set((state) => {
-      let changed = false;
-      const nextRuntime = { ...state.auctionRuntime };
-      const nextLedger = [...state.marketLedger];
-
-      for (const auction of auctions) {
-        if (auction.lifecycle !== 'ended') {
-          continue;
-        }
-
-        const runtime = nextRuntime[auction.id];
-        if (!runtime || runtime.settled) {
-          continue;
-        }
-
-        changed = true;
-        const winnerUserId = runtime.winnerUserId ?? runtime.lastBidderId;
-
-        nextRuntime[auction.id] = {
-          ...runtime,
-          winnerUserId,
-          closedAtMs: runtime.closedAtMs ?? Date.now(),
-          closedReason: runtime.closedReason ?? 'expired',
-          settled: true,
-        };
-
-        if (winnerUserId) {
-          nextLedger.unshift(
-            makeLedgerEntry({
-              channel: 'auction',
-              action: 'win',
-              referenceId: auction.id,
-              amountGBP: runtime.currentBid,
-              note: `Auction settled for ${winnerUserId}`,
-            })
-          );
-        }
-      }
-
-      if (!changed) {
-        return state;
-      }
-
-      return {
-        auctionRuntime: nextRuntime,
-        marketLedger: nextLedger,
-      };
-    }),
   customCoOwns: [],
   addCoOwn: (asset) =>
     set((state) => ({

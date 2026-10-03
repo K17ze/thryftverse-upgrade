@@ -13,9 +13,11 @@ import { useHydrated } from '@/lib/store/useStore';
 import { DATA_MODE } from '@/lib/api/client';
 import { listingById } from '@/lib/data/fixtures';
 import { toViewModel, type MyBidRow } from '@/lib/data/fixtures-auctions';
+import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import type { AuctionViewModel, MyBidStatus } from '@/lib/contracts/auction';
 import type { AttentionKind } from '@/components/auctions';
 import {
+  type AuctionPriceBand,
   type AuctionScope,
   ATTENTION_REASON_KIND,
 } from './AuctionsHubPrimitives';
@@ -28,16 +30,39 @@ export function useAuctionsHubWorkflow() {
   const [selectedCategories, setSelectedCategories] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  // Board search — the input is immediate, the wire term trails typing by
+  // 400ms so each pause re-keys the query once, not per keystroke.
+  const [queryInput, setQueryInput] = useState('');
+  const boardQuery = useDebouncedValue(queryInput, 400).trim();
+  // Single-select price band — tap the active chip again to clear.
+  const [priceBand, setPriceBand] = useState<AuctionPriceBand | null>(null);
 
   const categoriesCsv = useMemo(
     () => (selectedCategories.size ? [...selectedCategories].join(',') : undefined),
     [selectedCategories],
   );
+  const [liveSort, setLiveSort] = useState<'ending' | 'bids'>('ending');
 
-  const { auctions, isLoading, isError, refetch } = useAuctionBoard(
+  const {
+    auctions,
+    isLoading,
+    isError,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useAuctionBoard(
     scope === 'watching' ? 'live' : scope,
     {
       categories: categoriesCsv,
+      query: boardQuery,
+      priceMin: priceBand?.priceMin,
+      priceMax: priceBand?.priceMax,
+      // "Most bids" rides the wire's own sort grammar — the route
+      // keyset-paginates it, so the ordering claim holds across every
+      // page, not just the slice already loaded.
+      sort: scope === 'live' && liveSort === 'bids' ? 'mostBids' : undefined,
       enabled: scope !== 'watching' || DATA_MODE !== 'live',
     },
   );
@@ -45,9 +70,15 @@ export function useAuctionsHubWorkflow() {
   const { watched } = useAuctionWatchlist();
   const { board } = useMyBids(user?.id ?? '');
   const watchedBoard = useWatchedAuctionBoard(watched, { enabled: scope === 'watching' });
-  const { facets } = useAuctionFacets({ categories: categoriesCsv });
+  // The same constraints go to facets so scope counts and the price
+  // spectrum stay honest while a filter is active.
+  const { facets } = useAuctionFacets({
+    categories: categoriesCsv,
+    query: boardQuery,
+    priceMin: priceBand?.priceMin,
+    priceMax: priceBand?.priceMax,
+  });
   const { home, skew: homeSkew } = useAuctionHome();
-  const [liveSort, setLiveSort] = useState<'ending' | 'bids'>('ending');
 
   const boardRowsById = useMemo(() => {
     const map = new Map<string, MyBidRow>();
@@ -67,27 +98,61 @@ export function useAuctionsHubWorkflow() {
     if (scope === 'watching') {
       return hydrated ? watchedBoard.auctions : [];
     }
+    // The board read already applies scope/categories/query/price (on the
+    // wire in live mode, over the session runtime in fixture) — the
+    // lifecycle pass still stands so a lot that crosses its hammer
+    // between fetch and render drops out of the live view honestly.
     let rows = auctions.filter((a) => a.lifecycle === scope);
     if (DATA_MODE !== 'live' && selectedCategories.size > 0) {
       rows = rows.filter((a) =>
         selectedCategories.has(listingById(a.listingId)?.category ?? ''),
       );
     }
-    if (scope === 'live' && liveSort === 'bids') {
-      rows = [...rows].sort(
-        (a, b) => b.bidCount - a.bidCount || a.msToEnd - b.msToEnd,
-      );
-    }
     return rows;
-  }, [auctions, scope, watchedBoard.auctions, hydrated, liveSort, selectedCategories]);
+  }, [auctions, scope, watchedBoard.auctions, hydrated, selectedCategories]);
+
+  /** A constraint that can empty the board — drives the filtered-empty
+   *  copy (never the create CTA under an active filter). Watching has no
+   *  filter controls, so it never claims a filtered empty. */
+  const filtersActive =
+    scope !== 'watching' &&
+    (boardQuery !== '' || priceBand !== null || selectedCategories.size > 0);
+
+  const clearFilters = () => {
+    setQueryInput('');
+    setPriceBand(null);
+    setSelectedCategories(() => new Set());
+  };
+
+  const loadMore = () => {
+    // The watching tab walks its own cursor — the shared board query is
+    // disabled there (live) or isn't the tab's source (fixture).
+    if (scope === 'watching') {
+      if (watchedBoard.isFetchingNextPage) return;
+      void watchedBoard.fetchNextPage();
+      return;
+    }
+    if (isFetchingNextPage) return;
+    void fetchNextPage();
+  };
 
   const counts = useMemo(() => {
-    if (DATA_MODE === 'live' && facets) {
+    // Facet totals are the honest counts — they cover the whole filtered
+    // inventory, not the loaded page. The fixture facet derives the same
+    // shape locally, so both modes read the same source.
+    if (facets) {
       return {
         live: facets.statusCounts.live,
         upcoming: facets.statusCounts.upcoming,
         ended: facets.statusCounts.results,
-        watching: facets.statusCounts.watching,
+        // Fixture facets can't see the watchlist store — the local set
+        // stays the count source there.
+        watching:
+          DATA_MODE === 'live'
+            ? facets.statusCounts.watching
+            : hydrated
+              ? watched.size
+              : 0,
       };
     }
     const c = { live: 0, upcoming: 0, ended: 0, watching: 0 };
@@ -151,9 +216,23 @@ export function useAuctionsHubWorkflow() {
     facets,
     liveSort,
     setLiveSort,
+    queryInput,
+    setQueryInput,
+    priceBand,
+    setPriceBand,
+    filtersActive,
+    clearFilters,
     isLoading,
     isError,
     refetch,
+    // Scope-aware pagination handles — the watching tab reads its own
+    // cursor, every other scope reads the shared board's.
+    hasNextPage: scope === 'watching' ? watchedBoard.hasNextPage : hasNextPage,
+    isFetchingNextPage:
+      scope === 'watching' ? watchedBoard.isFetchingNextPage : isFetchingNextPage,
+    isFetchNextPageError:
+      scope === 'watching' ? watchedBoard.isFetchNextPageError : isFetchNextPageError,
+    loadMore,
     watchedBoard,
     viewerStatus,
     scoped,

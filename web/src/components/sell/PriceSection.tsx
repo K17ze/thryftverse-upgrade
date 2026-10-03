@@ -32,10 +32,12 @@ interface PriceSectionProps {
 export function PriceSection({ draft, errors, update, clearError }: PriceSectionProps) {
   const price = parsePriceInput(draft.price);
   const originalPrice = parsePriceInput(draft.originalPrice);
-  const comps = priceCompsFor(draft.category);
+  const brand = draft.brand.trim();
+  const comps = priceCompsFor(draft.category, brand || null);
   const { taxonomy } = useTaxonomy();
   const categoryName = categoryNodeName(taxonomy.categories, draft.category);
-  const position = price != null ? pricePosition(price, draft.category) : null;
+  const position =
+    price != null ? pricePosition(price, draft.category, brand || null) : null;
   const fee = price != null ? protectionFeeGbp(price) : 0;
   const buyerPays = price != null ? price + fee : null;
   // Discount read-out — mirrors mobile computeDiscount: only a genuine
@@ -126,8 +128,12 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
           <span className="tnum">
             {formatPrice(comps.min)}–{formatPrice(comps.max)}
           </span>{' '}
-          · <span className="tnum">{comps.count}</span> similar live listings
-          {categoryName ? ` in ${categoryName.toLowerCase()}` : ''}
+          · <span className="tnum">{comps.count}</span>{' '}
+          {comps.branded
+            ? `${brand} listings`
+            : `similar live listings${
+                categoryName ? ` in ${categoryName.toLowerCase()}` : ''
+              }`}
         </p>
       ) : null}
 

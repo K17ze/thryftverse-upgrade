@@ -5,6 +5,7 @@ import type { LiveSession } from '@/lib/data/fixtures-media';
 import { liveSellerOf } from '@/components/live/useLiveSessions';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 
 /** Slim rail card — same poster grammar as ReplaysGrid, horizontal-cadence
  *  sizing for the watch rail. Deep-links to the next replay. */
@@ -30,9 +31,9 @@ export function ReplayRailCard({ session }: { session: LiveSession }) {
           <Icon name="play" filled size={20} />
         </span>
         {session.durationMinutes != null ? (
-          <span className="tnum absolute bottom-2 right-2 rounded-md bg-overlay px-1.5 py-0.5 text-meta font-semibold text-scrim-text-primary">
+          <MediaBadge className="tnum absolute bottom-2 right-2">
             {session.durationMinutes} min
-          </span>
+          </MediaBadge>
         ) : null}
       </div>
       <div className="px-0.5 pt-2">

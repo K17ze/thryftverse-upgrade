@@ -1,28 +1,12 @@
 'use client';
 
-/**
- * Home — port of HomeScreen, in the mobile module order: the sticky
- * control bar leads (For you / Following tabs + signal chip rail + the
- * refresh affordance), then the poster story rail, then the "Start here"
- * entry band — the single lead shelf, so the first viewport is chrome →
- * one dominant media rail → grid — then the authored feed where every
- * other shelf (fresh drops, recently viewed, looks, member edits,
- * sellers, Galleria) interleaves between masonry chunks. On ≥lg the
- * story rail demotes into the feed (the break after the first masonry
- * chunk) — an IG-story strip heading a desktop page reads as stretched
- * mobile chrome.
- *
- * Serve truth: signed-in live mode calls GET /recommendations/:userId
- * (server-ranked, reason codes + serve attribution); guests and fixture
- * mode render the baseline feed. Signal chips derive from real signals —
- * serve facets, intent topics, wishlist affinity — with the curated
- * baseline only where it matches feed content.
- */
+/** Discovery starts with shoppable content. Stories and catalogue entry
+ * points punctuate the feed on every viewport, after the first products. */
 
 import { useId } from 'react';
+import Link from 'next/link';
 import { StoryRail } from '@/components/feed/StoryRail';
 import { FeedControlsProvider } from '@/components/feed/FeedControls';
-import { useMediaQuery } from '@/components/filters/useMediaQuery';
 import { HomeFeed } from '@/components/home/HomeFeed';
 import { EntryBand } from '@/components/home/modules/EntryBand';
 import { HomeControlBar } from '@/components/home/HomeControlBar';
@@ -57,16 +41,20 @@ export default function HomePage() {
     emptyConfig,
   } = useHomeFeedWorkflow();
 
-  // ≥lg composition — the rail moves inside the feed (HomeFeed owns the
-  // slot). useSyncExternalStore-backed, so the desktop order corrects
-  // during the hydration commit — no post-paint shuffle, and the DOM
-  // order always matches the visual order (tab/SR sequence stays honest).
-  const desktopRail = useMediaQuery('(min-width: 1024px)');
   // Tab↔panel pairing base — the feed-mode tabs own the feed below.
   const tabsId = useId();
 
   return (
     <div className="mx-auto max-w-[1440px]">
+      <div className="flex items-center justify-between gap-4 px-4 pb-1 pt-5 sm:px-6 sm:pt-7">
+        <h1 className="text-h1 text-text-primary">Discover</h1>
+        <Link
+          href="/browse"
+          className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 text-body font-medium text-text-secondary hover:text-text-primary"
+        >
+          Shop all <span aria-hidden>→</span>
+        </Link>
+      </div>
       <HomeControlBar
         mode={mode}
         onSelectMode={setMode}
@@ -87,16 +75,13 @@ export default function HomePage() {
         onDismiss={() => setNewDrops(0)}
       />
 
-      {desktopRail ? null : <StoryRail />}
-
-      <EntryBand />
-
       {/* The feed is the mode tablist's panel — For you / Following swap
           the whole region. */}
       <div
         role="tabpanel"
         id={tabPanelId(tabsId, mode)}
         aria-labelledby={tabId(tabsId, mode)}
+        className="pt-4 sm:pt-5"
       >
       <FeedControlsProvider
         source={feedSource}
@@ -119,7 +104,8 @@ export default function HomePage() {
           loadMoreError={loadMoreError}
           onLoadMore={loadMore}
           empty={emptyConfig}
-          storyRail={desktopRail ? <StoryRail /> : undefined}
+          discoveryBreak={<EntryBand />}
+          storyRail={<StoryRail />}
         />
       </FeedControlsProvider>
       </div>

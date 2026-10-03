@@ -19,6 +19,15 @@ import {
 } from '../../utils/auctionDetailLogic';
 import type { AuctionBidActivity } from '../../services/marketApi';
 
+/** Wire retraction reasons → the quiet label the bidder reads back on
+ *  their own withdrawn rows. Never rendered to other viewers — they
+ *  get the bare "Retracted". */
+const RETRACTION_REASON_LABEL: Record<string, string> = {
+  wrong_amount: 'wrong amount',
+  description_changed: 'description changed',
+  seller_unreachable: 'couldn’t reach the seller',
+};
+
 interface Props {
   visible: boolean;
   onDismiss: () => void;
@@ -28,6 +37,9 @@ interface Props {
   serverNow: string | null;
   formatFromFiat: (amount: number, currency?: any, opts?: any) => string;
   onRetry: () => void;
+  /** The auction is still live — the bidder's own rows can retract. */
+  isLive?: boolean;
+  onRetractBid?: (bid: AuctionBidActivity) => void;
 }
 
 /**
@@ -44,8 +56,13 @@ export function AuctionBidHistorySheet({
   serverNow,
   formatFromFiat,
   onRetry,
+  isLive = false,
+  onRetractBid,
 }: Props) {
   const { colors } = useAppTheme();
+
+  // "Top bid" means the standing leader — a withdrawn row can't hold it.
+  const topIndex = bidActivity.findIndex((bid) => bid.retractedAt == null);
 
   return (
     <BottomSheet
@@ -83,10 +100,12 @@ export function AuctionBidHistorySheet({
           <View style={styles.bidList}>
             {bidActivity.map((bid, index) => {
               const row: BidActivityDisplayRow = formatBidActivityRow(bid, index, formatFromFiat, serverNow);
+              const isTopBid = !row.isRetracted && index === topIndex;
+              const canRetract = isLive && row.isViewer && !row.isRetracted && !!onRetractBid;
               return (
                 <View
                   key={bid.id}
-                  style={[styles.bidRow, { borderBottomColor: colors.border }, row.isTopBid && { backgroundColor: colors.successSubtle }]}
+                  style={[styles.bidRow, { borderBottomColor: colors.border }, isTopBid && { backgroundColor: colors.successSubtle }]}
                 >
                   <View style={styles.bidRowLeft}>
                     {row.isViewer && (
@@ -97,9 +116,16 @@ export function AuctionBidHistorySheet({
                     <View style={styles.bidRowInfo}>
                       <View style={styles.bidRowNameLine}>
                         <Text style={[styles.bidderName, { color: colors.textSecondary }]}>{row.bidderLabel}</Text>
-                        {row.isTopBid && (
+                        {row.isRetracted ? (
+                          <Text style={[styles.retractedLabel, { color: colors.textMuted }]}>
+                            Retracted
+                            {row.isViewer && bid.retractedReason
+                              ? ` (${RETRACTION_REASON_LABEL[bid.retractedReason] ?? 'bid withdrawn'})`
+                              : ''}
+                          </Text>
+                        ) : isTopBid ? (
                           <Text style={[styles.topBidLabel, { color: colors.successText }]}>Top bid</Text>
-                        )}
+                        ) : null}
                       </View>
                       {row.relativeTime && (
                         <Text style={[styles.bidRelativeTime, { color: colors.textMuted }]}>{row.relativeTime}</Text>
@@ -107,7 +133,26 @@ export function AuctionBidHistorySheet({
                     </View>
                   </View>
                   <View style={styles.bidRowRight}>
-                    <Text style={[styles.bidAmount, { color: colors.textPrimary }]}>{row.amountText}</Text>
+                    <Text
+                      style={[
+                        styles.bidAmount,
+                        { color: row.isRetracted ? colors.textMuted : colors.textPrimary },
+                        row.isRetracted && styles.retractedAmount,
+                      ]}
+                    >
+                      {row.amountText}
+                    </Text>
+                    {canRetract && (
+                      <Pressable
+                        onPress={() => onRetractBid?.(bid)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        style={({ pressed }) => pressed && { opacity: 0.5 }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Retract your bid"
+                      >
+                        <Text style={[styles.retractLabel, { color: colors.textSecondary }]}>Retract</Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
               );
@@ -183,15 +228,29 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   bidRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs + 2,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: Space.xs,
   },
   bidAmount: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: FontFamily.bold,
     fontVariant: ['tabular-nums'],
+  },
+  retractLabel: {
+    fontSize: TypographyV2.label.size,
+    lineHeight: TypographyV2.label.lineHeight,
+    fontFamily: FontFamily.semibold,
+  },
+  retractedLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+  },
+  retractedAmount: {
+    textDecorationLine: 'line-through',
   },
   topBidLabel: {
     fontSize: TypographyV2.meta.size,

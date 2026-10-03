@@ -45,6 +45,10 @@ import {
 import { SUPPORTED_CURRENCY_CODES } from '@/lib/constants/currencies';
 import { useOnlineStatus } from '@/lib/offline/useOnlineStatus';
 import { useSession } from '@/lib/session/SessionProvider';
+import {
+  isOutcomeAmbiguous,
+  UnknownOutcomeState,
+} from '@/components/flagship/UnknownOutcomeState';
 import { walletKeys } from '../walletKeys';
 import { BeneficiariesSection } from './BeneficiariesSection';
 import { SendComposer } from './SendComposer';
@@ -53,7 +57,7 @@ import { TransfersSection } from './TransfersSection';
 import { newAttemptKey } from './sendModel';
 import { useSendQuote } from './useSendQuote';
 
-type SendStep = 'compose' | 'review' | 'sending' | 'receipt' | 'error';
+type SendStep = 'compose' | 'review' | 'sending' | 'receipt' | 'error' | 'unknown';
 
 interface MergedPockets {
   fiatCurrency: string;
@@ -163,6 +167,7 @@ export function SendMoneyView() {
     quote,
     isFetchingQuote,
     quoteError,
+    quoteErrorKind,
     isQuoteExpired,
     quoteExpiryLabel,
     retry: retryQuote,
@@ -245,16 +250,47 @@ export function SendMoneyView() {
         setStep('compose');
         return;
       }
-      const isNetworkError =
-        isOffline ||
-        parsed.isNetworkError ||
-        (error instanceof Error && /network|fetch|timeout/i.test(error.message));
-      setErrorMessage(
-        isNetworkError
-          ? 'The connection dropped while confirming — check Recent transfers before trying again; retrying with unchanged details replays the same transfer safely.'
-          : parsed.message,
-      );
+      if (isOutcomeAmbiguous(error)) {
+        // The POST may have committed before the response was lost —
+        // unknown is the honest step, not an error. Check status re-reads
+        // the transfers list; a resend replays the same idempotency key.
+        setStep('unknown');
+        return;
+      }
+      setErrorMessage(parsed.message);
       setStep('error');
+    }
+  };
+
+  // 'Check status' on the unknown step — re-reads the transfer feed the
+  // write touched. A transfer recorded under this attempt's idempotency
+  // key proves the send committed and lands on its real receipt.
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const checkSendStatus = async () => {
+    if (checkingStatus) return;
+    setCheckingStatus(true);
+    try {
+      const res = await transfersQuery.refetch();
+      const key = transferKeyRef.current;
+      const committed = key
+        ? res.data?.find((t) => t.idempotencyKey === key)
+        : undefined;
+      if (committed) {
+        setResult(committed);
+        setResultName(beneficiary?.displayName ?? '');
+        void queryClient.invalidateQueries({ queryKey: walletKeys.root });
+        setStep('receipt');
+        return;
+      }
+      // Nothing recorded under this key — the write provably did not
+      // land; resending replays it safely.
+      show(
+        'No transfer was recorded — review and send again when you’re ready.',
+        'info',
+      );
+      setStep('review');
+    } finally {
+      setCheckingStatus(false);
     }
   };
 
@@ -299,6 +335,20 @@ export function SendMoneyView() {
         targetCurrency={targetCurrency}
         sameCurrency={sameCurrency}
       />
+    );
+  }
+
+  if (step === 'unknown') {
+    return (
+      <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+        <UnknownOutcomeState
+          body="The confirmation never arrived — the transfer may still have been recorded. Check Recent transfers before sending again; resending with unchanged details replays the same transfer safely."
+          onCheckStatus={() => void checkSendStatus()}
+          checking={checkingStatus}
+          onDismiss={() => setStep('review')}
+          dismissLabel="Back to review"
+        />
+      </div>
     );
   }
 
@@ -367,6 +417,7 @@ export function SendMoneyView() {
         quote={quote}
         isFetchingQuote={isFetchingQuote}
         quoteError={quoteError}
+        quoteErrorKind={quoteErrorKind}
         isQuoteExpired={isQuoteExpired}
         quoteExpiryLabel={quoteExpiryLabel}
         onRetryQuote={retryQuote}

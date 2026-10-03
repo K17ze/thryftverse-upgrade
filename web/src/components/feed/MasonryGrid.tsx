@@ -16,6 +16,7 @@ import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import { MasonrySkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
+import { ProductTile } from '@/components/cards/ProductTile';
 import { Band, RenderUnit } from './masonry/MasonryBand';
 import type { MasonryGridProps } from './masonry/MasonryTypes';
 
@@ -33,6 +34,7 @@ export function MasonryGrid({
   emptyActionLabel,
   onEmptyAction,
   prioritizeFirst,
+  uniformRatio,
 }: MasonryGridProps) {
   // Segment the feed into bands split by full-width units
   const bands = useMemo(() => {
@@ -73,6 +75,29 @@ export function MasonryGrid({
         onAction={onEmptyAction}
         compact
       />
+    );
+  }
+
+  if (uniformRatio) {
+    return (
+      <ul
+        className="grid gap-x-2 gap-y-5 px-1.5 sm:gap-x-4 sm:gap-y-6 sm:px-2 lg:px-4"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {units.map((unit, i) => (
+          <li key={unit.id} className="min-w-0">
+            {unit.type === 'listing' ? (
+              <ProductTile
+                item={unit.listing}
+                aspectRatio={uniformRatio}
+                priority={prioritizeFirst === true && i < columns}
+              />
+            ) : (
+              <RenderUnit unit={unit} />
+            )}
+          </li>
+        ))}
+      </ul>
     );
   }
 

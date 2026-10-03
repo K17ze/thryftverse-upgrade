@@ -64,9 +64,11 @@ belong to deterministic code, policy rules, and accountable human review.
 - **Authority:** `routes/auctions.ts`,
   `workers/handlers/auctionSweepHandler.ts`
 - **Boundary:** Auction winner determination is deterministic:
-  `ORDER BY amount_gbp DESC, created_at ASC, id ASC`. The highest bid
-  wins; ties are broken by earliest bid timestamp, then by sequential
-  row id. No ML model reorders, scores, or overrides auction results.
+  `ORDER BY amount_gbp DESC, id DESC`. The highest bid wins; ties are
+  broken by newest row id — equal-amount rows are proxy defence/advance
+  inserts sharing a `created_at`, so the newest row is the
+  armed-ceiling holder. No ML model reorders, scores, or overrides
+  auction results.
 - **Enforcement:** Auction settlement is a single database transaction
   with `FOR UPDATE SKIP LOCKED` on the auction row. Ledger entries are
   posted deterministically from the winning bid amount and a fixed
@@ -266,7 +268,7 @@ To confirm a boundary is real, not decorative:
 | Payments | `index.ts` (`/payments/*`) | provider webhook verification, idempotency |
 | Payouts | `index.ts` (`/ops/payouts/*`) | `ensureSecurityAdminAccess`, `settlePayoutRequest` |
 | KYC/AML | `lib/kycProviders.ts` | provider-determined status only |
-| Auction ordering | `workers/handlers/auctionSweepHandler.ts` | `ORDER BY amount_gbp DESC, created_at ASC, id ASC` |
+| Auction ordering | `workers/handlers/auctionSweepHandler.ts` | `ORDER BY amount_gbp DESC, id DESC` |
 | Settlement | `lib/reconciliation.ts` | idempotency keys, request hash comparison |
 | Account restriction | `lib/fraudDetection.ts` | `checkFraudNonBlocking` — advisory only, no account mutation |
 | 1ze pricing | `lib/pricingEngine.ts` | `validatePricingProfileInput()` bounds, deterministic calc |

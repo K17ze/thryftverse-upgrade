@@ -15,6 +15,7 @@ import { RefinedResults } from './RefinedResults';
 import { useFacetParams } from './useFacetParams';
 import { useSortParam } from './useSortParam';
 import { DATA_MODE } from '@/lib/api/client';
+import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { useListings } from '@/lib/hooks/queries';
 import { useCategoryDirectory } from './useCategoryDirectory';
 
@@ -49,6 +50,13 @@ export function CategoryClient({ slug }: { slug: string }) {
     [filters],
   );
 
+  // Live mode debounces facets into the request — a price keystroke
+  // would otherwise mint a fetch per digit (the superseded ones abort,
+  // but still leave the client). URL/chips stay instant; fixture mode
+  // filters client-side so it keeps the live set.
+  const debouncedFilters = useDebouncedValue(effectiveFilters, 250);
+  const queryFilters = DATA_MODE === 'live' ? debouncedFilters : effectiveFilters;
+
   // Sub-scope, facets and sort ride the wire in live mode — the server
   // owns the set, the order and the count.
   const {
@@ -64,7 +72,7 @@ export function CategoryClient({ slug }: { slug: string }) {
     category ? slug : undefined,
     undefined,
     {
-      filters: effectiveFilters,
+      filters: queryFilters,
       sort,
       // A sub param that isn't a direct child (a grandchild node id like
       // 'women-knitwear', or a display name from an old link) still goes

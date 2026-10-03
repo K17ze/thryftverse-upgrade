@@ -159,7 +159,7 @@ export function SessionsSection() {
     return (
       <div aria-busy aria-label="Loading sessions">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[52px] w-full rounded-none" />
+          <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}
       </div>
     );

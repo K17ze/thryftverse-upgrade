@@ -15,6 +15,8 @@
 import { useId } from 'react';
 import { ProfileHero } from '@/components/profile/ProfileHero';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
+import { FollowButton } from '@/components/profile/FollowButton';
+import { useHeroScrolledOut } from '@/components/profile/useHeroScrolledOut';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
 import { usePublicProfileWorkflow } from '@/components/profile/usePublicProfileWorkflow';
 import { ProfileGates } from '@/components/profile/ProfileGates';
@@ -59,6 +61,9 @@ export function ProfileClient() {
     handleUnblock,
   } = usePublicProfileWorkflow();
   const tabsId = useId();
+  // Collapsed-header signal (mobile parity): once the hero scrolls fully
+  // under the site header, the tab rail re-surfaces identity + Follow.
+  const { heroRef, scrolledOut } = useHeroScrolledOut();
 
   return (
     <ProfileGates
@@ -73,23 +78,26 @@ export function ProfileClient() {
       onUnblock={handleUnblock}
     >
       {user ? (
-        <div className="mx-auto max-w-[1200px]">
-          <ProfileHero
-            user={user}
-            listingCount={closetTotal}
-            forSaleCount={forSaleTotal}
-            soldCount={soldTotal}
-            variant="public"
-            onStatPress={onStatPress}
-            closetMedia={closetMediaPool}
-            viewer={aggregate ?? undefined}
-          />
+        <div className="mx-auto max-w-300">
+          <div ref={heroRef}>
+            <ProfileHero
+              user={user}
+              listingCount={closetTotal}
+              forSaleCount={forSaleTotal}
+              soldCount={soldTotal}
+              variant="public"
+              onStatPress={onStatPress}
+              closetMedia={closetMediaPool}
+              viewer={aggregate ?? undefined}
+            />
+          </div>
 
           <ProfileInfoBanners
             user={user}
             aggregate={aggregate}
             closetVisible={closetVisible}
             closetItemCount={closetTotal}
+            forSaleCount={forSaleTotal}
             closetThumbs={closetThumbs}
             showMosaic={showMosaic}
           />
@@ -100,6 +108,11 @@ export function ProfileClient() {
               active={activeTab}
               onChange={setTab}
               idBase={tabsId}
+              identity={{
+                user,
+                action: <FollowButton userId={user.id} size="sm" />,
+              }}
+              identityVisible={scrolledOut}
             />
           </div>
 

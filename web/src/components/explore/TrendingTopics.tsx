@@ -21,7 +21,7 @@ export function TrendingTopics() {
   return (
     <ModuleSection title="Explore themes" href="/search">
       <div
-        className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:grid-cols-6"
+        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 sm:grid sm:grid-cols-3 sm:overflow-visible sm:scroll-px-6 sm:px-6 lg:grid-cols-6"
         role="list"
         aria-label="Explore themes"
       >

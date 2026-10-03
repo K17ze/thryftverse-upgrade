@@ -13,6 +13,7 @@
 import { useRef, useState } from 'react';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { UploadProgressRing, type MediaUploadStatus } from './UploadProgressRing';
 
 export interface StripPhoto {
@@ -200,9 +201,9 @@ export function SortablePhotoStrip({
                 />
               )}
               {isCover ? (
-                <span className="absolute left-1.5 top-1.5 rounded-md bg-overlay px-1.5 py-0.5 text-micro font-semibold uppercase tracking-[0.08em] text-scrim-text-primary">
+                <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-[0.08em]">
                   Cover
-                </span>
+                </MediaBadge>
               ) : null}
 
               {status ? (

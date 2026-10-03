@@ -54,7 +54,7 @@ export function SellFlow() {
     update,
     errors,
     clearError,
-    draftSavedVisible,
+    draftSavedAt,
     saveAndExit,
     bannerDraft,
     handleResume,
@@ -138,7 +138,7 @@ export function SellFlow() {
     <div className="mx-auto w-full max-w-[720px] px-4 pb-24 sm:px-6 lg:max-w-[1200px]">
       <SellHeader
         editing={editing}
-        draftSavedVisible={draftSavedVisible}
+        draftSavedAt={draftSavedAt}
         canSaveDraftToShelf={Boolean(user)}
         onSaveAndExit={saveAndExit}
       />

@@ -1,0 +1,4118 @@
+diff --git a/web/src/app/item/[id]/ItemClient.tsx b/web/src/app/item/[id]/ItemClient.tsx
+index 11a44e1f..5e3811e5 100644
+--- a/web/src/app/item/[id]/ItemClient.tsx
++++ b/web/src/app/item/[id]/ItemClient.tsx
+@@ -40,6 +40,7 @@ import { PdpSkeleton } from '@/components/pdp/PdpSkeleton';
+ import { PdpBuyDock } from '@/components/pdp/PdpBuyDock';
+ import { EmptyState } from '@/components/ui/EmptyState';
+ import { IconButton } from '@/components/ui/IconButton';
++import { Button } from '@/components/ui/Button';
+ import { useRecordListingView } from '@/lib/store/recentlyViewed';
+ import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
+ 
+@@ -54,13 +55,13 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
+   // whose signature lives outside this route's reach). Stamped stale so
+   // the mount revalidation still re-reads it in the background; a cached
+   // row (earlier visit, session write) is never clobbered by the seed.
+-  if (id && initialListing && queryClient.getQueryData(['listing', id]) == null) {
++  if (id && initialListing && queryClient.getQueryData(['listing', id]) === undefined) {
+     queryClient.setQueryData<Listing | null>(['listing', id], initialListing, {
+       updatedAt: 0,
+     });
+   }
+ 
+-  const { data: listing, isLoading, isError, refetch } = useListing(id);
++  const { data: listing, isLoading, isError, isFetching, refetch } = useListing(id);
+   const {
+     data: sellerListings,
+     isLoading: sellerLoading,
+@@ -87,7 +88,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
+   }
+ 
+   // A failed fetch is not a removed listing — retry, don't misreport.
+-  if (isError) {
++  if (isError && !listing) {
+     return (
+       <EmptyState
+         icon="alert"
+@@ -108,6 +109,16 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
+   return (
+     <div className="mx-auto max-w-[1280px] xl:max-w-[1440px]">
+       <PdpBreadcrumb listing={listing} />
++      {isError ? (
++        <div className="mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-subtle py-2 sm:mx-6">
++          <p role="status" className="text-body text-text-secondary">
++            Couldn’t refresh this item. Price and availability may have changed.
++          </p>
++          <Button variant="quiet" onClick={() => void refetch()} disabled={isFetching} aria-label="Retry loading this item">
++            {isFetching ? 'Retrying…' : 'Try again'}
++          </Button>
++        </div>
++      ) : null}
+ 
+       {/* One grid: media + evidence left, buy panel right. The aside spans
+           both rows so lg:sticky pins it from the gallery through the last
+diff --git a/web/src/components/bundle/BundleBuilder.tsx b/web/src/components/bundle/BundleBuilder.tsx
+index 8778e3e6..b12af6f6 100644
+--- a/web/src/components/bundle/BundleBuilder.tsx
++++ b/web/src/components/bundle/BundleBuilder.tsx
+@@ -41,6 +41,14 @@ import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
+ import { checkoutTotals } from '@/lib/commerce/postage';
+ import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
+ import { formatCount, formatPrice } from '@/lib/utils/format';
++import { ClosetFilterControls } from '@/components/closet/ClosetFilterControls';
++import {
++  applyClosetFilters,
++  EMPTY_CLOSET_FILTERS,
++  sortClosetListings,
++  type ClosetFilters,
++  type ClosetSortKey,
++} from '@/components/closet/closetFilters';
+ import { BundleItemCard } from './BundleItemCard';
+ import { BundleTray } from './BundleTray';
+ import { BUNDLE_MIN_ITEMS } from './bundleRules';
+@@ -112,6 +120,15 @@ export function BundleBuilder({ username }: { username: string }) {
+   const [picked, setPicked] = useState<Set<string>>(new Set());
+   const preselectDone = useRef(false);
+ 
++  // Picker filtering — the same closet facet grammar the seller's shop
++  // page uses (search + brand + size + condition + category + price
++  // drops + sort), so a buyer can find "blue dress, size S, good
++  // condition" inside a deep inventory. Filtering narrows what the grid
++  // shows; it never touches the selection — a filtered-out pick stays in
++  // the parcel and stays visible in the tray.
++  const [filters, setFilters] = useState<ClosetFilters>(EMPTY_CLOSET_FILTERS);
++  const [sort, setSort] = useState<ClosetSortKey>('newest');
++
+   // Your own closet isn't bundleable — route to the owner surface, the
+   // same redirect /u/[username] performs.
+   useEffect(() => {
+@@ -129,6 +146,14 @@ export function BundleBuilder({ username }: { username: string }) {
+   );
+   const excludedCount = (sellerListings?.length ?? 0) - eligible.length;
+ 
++  // The pickable window — facets derive from `eligible`, never the raw
++  // seller list, so counts only ever promise items that can actually
++  // enter a parcel.
++  const visible = useMemo(
++    () => sortClosetListings(applyClosetFilters(eligible, filters), sort),
++    [eligible, filters, sort],
++  );
++
+   // ?item=<id> — the PDP deep link pre-stages the listing you came from.
+   const preselectId = searchParams.get('item');
+   useEffect(() => {
+@@ -333,21 +358,48 @@ export function BundleBuilder({ username }: { username: string }) {
+                 {BUNDLE_MIN_ITEMS}.
+               </p>
+             ) : null}
+-            <div
+-              role="list"
+-              aria-label={`Items available from @${user.username}`}
+-              className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+-            >
+-              {eligible.map((l) => (
+-                <BundleItemCard
+-                  key={l.id}
+-                  listing={l}
+-                  selected={selected.has(l.id)}
+-                  inBag={baggedIds.has(l.id)}
+-                  onToggle={() => toggleItem(l)}
+-                />
+-              ))}
+-            </div>
++            {/* Closet-grade filtering once the inventory exceeds a glance
++                — at BUNDLE_MIN_ITEMS or fewer the whole parcel is already
++                on screen and the chrome would be noise. */}
++            {eligible.length > BUNDLE_MIN_ITEMS ? (
++              <ClosetFilterControls
++                items={eligible}
++                filters={filters}
++                onFiltersChange={setFilters}
++                sort={sort}
++                onSortChange={setSort}
++                filteredCount={visible.length}
++                searchPlaceholder="Search this seller's items"
++                padded={false}
++                sticky="header"
++              />
++            ) : null}
++            {visible.length === 0 ? (
++              <EmptyState
++                icon="filter"
++                title="No items match"
++                subtitle="Nothing in this seller's stock fits those filters — try removing one."
++                actionLabel="Clear filters"
++                onAction={() => setFilters(EMPTY_CLOSET_FILTERS)}
++                compact
++              />
++            ) : (
++              <div
++                role="list"
++                aria-label={`Items available from @${user.username}`}
++                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
++              >
++                {visible.map((l) => (
++                  <BundleItemCard
++                    key={l.id}
++                    listing={l}
++                    selected={selected.has(l.id)}
++                    inBag={baggedIds.has(l.id)}
++                    onToggle={() => toggleItem(l)}
++                  />
++                ))}
++              </div>
++            )}
+             {excludedCount > 0 ? (
+               <p className="mt-3 text-meta text-text-muted">
+                 {excludedCount} {excludedCount === 1 ? 'item' : 'items'} sold or
+diff --git a/web/src/components/bundle/BundleItemCard.tsx b/web/src/components/bundle/BundleItemCard.tsx
+index 5a3c5fbd..80738227 100644
+--- a/web/src/components/bundle/BundleItemCard.tsx
++++ b/web/src/components/bundle/BundleItemCard.tsx
+@@ -13,6 +13,7 @@ import Link from 'next/link';
+ import type { Listing } from '@/lib/contracts/domain';
+ import { AppImage } from '@/components/ui/AppImage';
+ import { Icon } from '@/components/ui/Icon';
++import { MediaBadge } from '@/components/ui/MediaBadge';
+ import { formatPrice } from '@/lib/utils/format';
+ import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
+ 
+@@ -65,9 +66,7 @@ export function BundleItemCard({ listing, selected, inBag, onToggle }: BundleIte
+           <Icon name={selected ? 'check' : 'plus'} filled={selected} size={16} />
+         </span>
+         {inBag ? (
+-          <span className="absolute bottom-2 left-2 rounded-full bg-overlay px-2 py-0.5 text-meta font-medium text-scrim-text-primary">
+-            In bag
+-          </span>
++          <MediaBadge className="absolute bottom-2 left-2">In bag</MediaBadge>
+         ) : null}
+       </button>
+       <div className="mt-2 flex items-baseline justify-between gap-2">
+diff --git a/web/src/components/checkout/AddPaymentSheets.tsx b/web/src/components/checkout/AddPaymentSheets.tsx
+index 0fec552f..67772ac6 100644
+--- a/web/src/components/checkout/AddPaymentSheets.tsx
++++ b/web/src/components/checkout/AddPaymentSheets.tsx
+@@ -47,6 +47,9 @@ export function AddAddressSheet({
+   const [makeDefault, setMakeDefault] = useState(false);
+   const [errors, setErrors] = useState<Partial<AddressForm>>({});
+   const [saving, setSaving] = useState(false);
++  /** Async (live) save failure — surfaced INSIDE the open sheet; the
++   *  page's rail copy sits behind the overlay where no one reads it. */
++  const [saveError, setSaveError] = useState<string | null>(null);
+ 
+   useEffect(() => {
+     if (open) {
+@@ -63,6 +66,7 @@ export function AddAddressSheet({
+       setMakeDefault(initial?.isDefault ?? false);
+       setErrors({});
+       setSaving(false);
++      setSaveError(null);
+     }
+   }, [open, initial]);
+ 
+@@ -83,7 +87,18 @@ export function AddAddressSheet({
+     if (!/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(form.postcode.trim()))
+       next.postcode = 'Enter a valid UK postcode';
+     setErrors(next);
+-    if (Object.keys(next).length > 0) return;
++    // Baymard failure recovery — focus the first failing field so the
++    // fix starts where the error is; entered values are preserved.
++    const firstInvalid = (['name', 'street', 'city', 'postcode'] as const).find(
++      (k) => next[k],
++    );
++    if (firstInvalid) {
++      requestAnimationFrame(() =>
++        document.getElementById(`addr-${firstInvalid}`)?.focus(),
++      );
++      return;
++    }
++    setSaveError(null);
+     const saved = onSave(
+       {
+         name: form.name.trim(),
+@@ -99,7 +114,11 @@ export function AddAddressSheet({
+       setSaving(true);
+       saved
+         .then(() => onClose())
+-        .catch(() => {})
++        .catch(() =>
++          setSaveError(
++            'Address couldn’t be saved — check your connection and try again.',
++          ),
++        )
+         .finally(() => setSaving(false));
+       return;
+     }
+@@ -115,17 +134,17 @@ export function AddAddressSheet({
+       <div className="flex flex-col gap-4">
+         <SellField id="addr-name" label="Label" error={errors.name} hint='e.g. "Home" or "Work"'>
+           {/* The label is a nickname, not an address field — no autocomplete token. */}
+-          <input id="addr-name" className={`${INPUT_CLASS} ${errors.name ? INPUT_ERROR_CLASS : ''}`} value={form.name} onChange={set('name')} placeholder="Home" autoComplete="off" />
++          <input id="addr-name" className={`${INPUT_CLASS} ${errors.name ? INPUT_ERROR_CLASS : ''}`} value={form.name} onChange={set('name')} placeholder="Home" autoComplete="off" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'addr-name-error' : undefined} />
+         </SellField>
+         <SellField id="addr-street" label="Street address" error={errors.street}>
+-          <input id="addr-street" className={`${INPUT_CLASS} ${errors.street ? INPUT_ERROR_CLASS : ''}`} value={form.street} onChange={set('street')} placeholder="14 Redchurch Street" autoComplete="shipping street-address" />
++          <input id="addr-street" className={`${INPUT_CLASS} ${errors.street ? INPUT_ERROR_CLASS : ''}`} value={form.street} onChange={set('street')} placeholder="14 Redchurch Street" autoComplete="shipping street-address" aria-invalid={!!errors.street} aria-describedby={errors.street ? 'addr-street-error' : undefined} />
+         </SellField>
+         <div className="grid grid-cols-2 gap-3">
+           <SellField id="addr-city" label="Town / city" error={errors.city}>
+-            <input id="addr-city" className={`${INPUT_CLASS} ${errors.city ? INPUT_ERROR_CLASS : ''}`} value={form.city} onChange={set('city')} placeholder="London" autoComplete="shipping address-level2" />
++            <input id="addr-city" className={`${INPUT_CLASS} ${errors.city ? INPUT_ERROR_CLASS : ''}`} value={form.city} onChange={set('city')} placeholder="London" autoComplete="shipping address-level2" aria-invalid={!!errors.city} aria-describedby={errors.city ? 'addr-city-error' : undefined} />
+           </SellField>
+           <SellField id="addr-postcode" label="Postcode" error={errors.postcode}>
+-            <input id="addr-postcode" className={`${INPUT_CLASS} ${errors.postcode ? INPUT_ERROR_CLASS : ''}`} value={form.postcode} onChange={set('postcode')} placeholder="E2 7DD" autoComplete="shipping postal-code" />
++            <input id="addr-postcode" className={`${INPUT_CLASS} ${errors.postcode ? INPUT_ERROR_CLASS : ''}`} value={form.postcode} onChange={set('postcode')} placeholder="E2 7DD" autoComplete="shipping postal-code" aria-invalid={!!errors.postcode} aria-describedby={errors.postcode ? 'addr-postcode-error' : undefined} />
+           </SellField>
+         </div>
+         {postcodeSuggestion ? (
+@@ -156,6 +175,12 @@ export function AddAddressSheet({
+             />
+           </div>
+         ) : null}
++        {saveError ? (
++          <p role="alert" className="flex items-center gap-1.5 text-caption text-danger-text">
++            <Icon name="alert" size={14} className="shrink-0" />
++            {saveError}
++          </p>
++        ) : null}
+         <Button variant="primary" size="lg" fullWidth className="mt-1" onClick={submit} disabled={saving}>
+           {saving ? 'Saving…' : initial ? 'Save changes' : 'Save address'}
+         </Button>
+@@ -238,7 +263,17 @@ export function AddCardSheet({
+     }
+     if (!/^\d{3,4}$/.test(digits(form.cvc))) next.cvc = '3–4 digits';
+     setErrors(next);
+-    if (Object.keys(next).length > 0) return;
++    // Baymard failure recovery — focus the first failing field so the
++    // fix starts where the error is; entered values are preserved.
++    const firstInvalid = (['holder', 'number', 'expiry', 'cvc'] as const).find(
++      (k) => next[k],
++    );
++    if (firstInvalid) {
++      requestAnimationFrame(() =>
++        document.getElementById(`card-${firstInvalid}`)?.focus(),
++      );
++      return;
++    }
+     onSave({
+       type: 'card',
+       last4: num.slice(-4),
+@@ -282,17 +317,17 @@ export function AddCardSheet({
+     <Sheet open={open} onClose={onClose} title="Add payment card">
+       <div className="flex flex-col gap-4">
+         <SellField id="card-holder" label="Name on card" error={errors.holder}>
+-          <input id="card-holder" className={`${INPUT_CLASS} ${errors.holder ? INPUT_ERROR_CLASS : ''}`} value={form.holder} onChange={(e) => setForm((f) => ({ ...f, holder: e.target.value }))} autoComplete="cc-name" />
++          <input id="card-holder" className={`${INPUT_CLASS} ${errors.holder ? INPUT_ERROR_CLASS : ''}`} value={form.holder} onChange={(e) => setForm((f) => ({ ...f, holder: e.target.value }))} autoComplete="cc-name" aria-invalid={!!errors.holder} aria-describedby={errors.holder ? 'card-holder-error' : undefined} />
+         </SellField>
+         <SellField id="card-number" label="Card number" error={errors.number}>
+-          <input id="card-number" inputMode="numeric" className={`${INPUT_CLASS} ${errors.number ? INPUT_ERROR_CLASS : ''}`} value={form.number} onChange={(e) => setForm((f) => ({ ...f, number: formatCardInput(e.target.value) }))} placeholder="1234 5678 9012 3456" autoComplete="cc-number" />
++          <input id="card-number" inputMode="numeric" className={`${INPUT_CLASS} ${errors.number ? INPUT_ERROR_CLASS : ''}`} value={form.number} onChange={(e) => setForm((f) => ({ ...f, number: formatCardInput(e.target.value) }))} placeholder="1234 5678 9012 3456" autoComplete="cc-number" aria-invalid={!!errors.number} aria-describedby={errors.number ? 'card-number-error' : undefined} />
+         </SellField>
+         <div className="grid grid-cols-2 gap-3">
+           <SellField id="card-expiry" label="Expiry" error={errors.expiry}>
+-            <input id="card-expiry" inputMode="numeric" className={`${INPUT_CLASS} ${errors.expiry ? INPUT_ERROR_CLASS : ''}`} value={form.expiry} onChange={(e) => setForm((f) => ({ ...f, expiry: formatExpiryInput(e.target.value) }))} placeholder="MM/YY" autoComplete="cc-exp" />
++            <input id="card-expiry" inputMode="numeric" className={`${INPUT_CLASS} ${errors.expiry ? INPUT_ERROR_CLASS : ''}`} value={form.expiry} onChange={(e) => setForm((f) => ({ ...f, expiry: formatExpiryInput(e.target.value) }))} placeholder="MM/YY" autoComplete="cc-exp" aria-invalid={!!errors.expiry} aria-describedby={errors.expiry ? 'card-expiry-error' : undefined} />
+           </SellField>
+           <SellField id="card-cvc" label="CVC" error={errors.cvc}>
+-            <input id="card-cvc" inputMode="numeric" className={`${INPUT_CLASS} ${errors.cvc ? INPUT_ERROR_CLASS : ''}`} value={form.cvc} onChange={(e) => setForm((f) => ({ ...f, cvc: digits(e.target.value).slice(0, 4) }))} placeholder="123" autoComplete="cc-csc" />
++            <input id="card-cvc" inputMode="numeric" className={`${INPUT_CLASS} ${errors.cvc ? INPUT_ERROR_CLASS : ''}`} value={form.cvc} onChange={(e) => setForm((f) => ({ ...f, cvc: digits(e.target.value).slice(0, 4) }))} placeholder="123" autoComplete="cc-csc" aria-invalid={!!errors.cvc} aria-describedby={errors.cvc ? 'card-cvc-error' : undefined} />
+           </SellField>
+         </div>
+         <p className="text-caption text-text-muted">
+diff --git a/web/src/components/checkout/CheckoutAside.tsx b/web/src/components/checkout/CheckoutAside.tsx
+index 01a8e20e..84db5f73 100644
+--- a/web/src/components/checkout/CheckoutAside.tsx
++++ b/web/src/components/checkout/CheckoutAside.tsx
+@@ -6,6 +6,7 @@
+  * error recovery, SLA dispatch certainty, and statutory disclosures.
+  */
+ 
++import { useEffect, useRef } from 'react';
+ import Link from 'next/link';
+ import type { Listing } from '@/lib/contracts/domain';
+ import type { CheckoutTotals } from '@/lib/commerce/postage';
+@@ -55,6 +56,27 @@ export function CheckoutAside({
+   onOpenBreakdown,
+   onPay,
+ }: CheckoutAsideProps) {
++  // Failure recovery (Baymard): on submit failure the alert takes
++  // programmatic focus and scrolls into view — selections are never
++  // cleared, so the user fixes the tender, not the whole form.
++  const payErrorRef = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    if (!payError) return;
++    payErrorRef.current?.scrollIntoView({ block: 'center' });
++    payErrorRef.current?.focus();
++  }, [payError]);
++
++  // One commit label shared by the aside CTA and the small-screen commit
++  // bar — "Place order" leads so the review step never reads as a
++  // confirmation page (Baymard review-step rule).
++  const ctaContent = paying ? (
++    (payStage ? CHECKOUT_STAGE_LABELS[payStage] : 'Processing…')
++  ) : useOneze ? (
++    <>Place order · <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
++  ) : (
++    <>Place order · <span className="tnum">{formatPrice(payableTotal)}</span></>
++  );
++
+   return (
+     <aside className="lg:sticky lg:top-20 lg:self-start">
+       <OrderSummary
+@@ -99,19 +121,15 @@ export function CheckoutAside({
+         disabled={!canPay}
+         onClick={onPay}
+       >
+-        {paying ? (
+-          (payStage ? CHECKOUT_STAGE_LABELS[payStage] : 'Processing…')
+-        ) : useOneze ? (
+-          <>Pay <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
+-        ) : (
+-          <>Pay <span className="tnum">{formatPrice(payableTotal)}</span></>
+-        )}
++        {ctaContent}
+       </Button>
+ 
+-      {/* Pay Error Recovery Alert */}
++      {/* Pay Error Recovery Alert — focused + scrolled to on failure */}
+       {payError ? (
+         <div
++          ref={payErrorRef}
+           role="alert"
++          tabIndex={-1}
+           className="mt-3 flex items-start gap-2 rounded-lg bg-danger-subtle px-3.5 py-3"
+         >
+           <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-danger-text" />
+@@ -169,6 +187,33 @@ export function CheckoutAside({
+         </Link>
+         .
+       </p>
++
++      {/* Sticky commit bar — below lg the summary falls under the rail,
++          so Place order would sit below the fold at review (Baymard).
++          Clears the 68px mobile tab bar (<md); a hairline-topped flat
++          strip, same grammar as the tab bar. */}
++      <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-sticky border-t border-border-subtle bg-surface px-4 py-3 md:bottom-0 lg:hidden">
++        <div className="mx-auto flex max-w-[1000px] items-center gap-3">
++          <p className="shrink-0">
++            <span className="block text-meta text-text-muted">Total</span>
++            <span className="tnum block text-body-emphasis font-semibold text-text-primary">
++              {formatPrice(payableTotal)}
++            </span>
++          </p>
++          <div className="min-w-0 flex-1">
++            <Button
++              variant="primary"
++              size="lg"
++              fullWidth
++              icon="lock"
++              disabled={!canPay}
++              onClick={onPay}
++            >
++              {ctaContent}
++            </Button>
++          </div>
++        </div>
++      </div>
+     </aside>
+   );
+ }
+diff --git a/web/src/components/checkout/CheckoutFormRail.tsx b/web/src/components/checkout/CheckoutFormRail.tsx
+index 23ac4716..fcb02dee 100644
+--- a/web/src/components/checkout/CheckoutFormRail.tsx
++++ b/web/src/components/checkout/CheckoutFormRail.tsx
+@@ -120,8 +120,9 @@ export function CheckoutFormRail({
+         </p>
+       ) : null}
+ 
+-      <div className="border-t border-border-subtle" />
+-
++      {/* No hairline before payment — the tender region carries the
++          page's single encapsulated panel (its own border is the
++          separator; see SelectionList's PaymentPicker). */}
+       <PaymentPicker
+         methods={paymentMethods}
+         selectedId={useOneze ? null : paymentId}
+diff --git a/web/src/components/checkout/OrderSummary.tsx b/web/src/components/checkout/OrderSummary.tsx
+index 06768888..667519b4 100644
+--- a/web/src/components/checkout/OrderSummary.tsx
++++ b/web/src/components/checkout/OrderSummary.tsx
+@@ -168,7 +168,9 @@ export function OrderSummary({
+ 
+   return (
+     <div>
+-      <h2 className="text-section-title font-semibold text-text-primary">Order summary</h2>
++      {/* "Review order", not "Order confirmed" — this is pre-submit; the
++          summary must never read as a receipt (Baymard review-step rule). */}
++      <h2 className="text-section-title font-semibold text-text-primary">Review order</h2>
+ 
+       <div className="mt-3 flex flex-col gap-5 border-b border-border-subtle pb-4">
+         {groups.map((group, i) => {
+diff --git a/web/src/components/checkout/SelectionList.tsx b/web/src/components/checkout/SelectionList.tsx
+index 07bf3de0..478a68e8 100644
+--- a/web/src/components/checkout/SelectionList.tsx
++++ b/web/src/components/checkout/SelectionList.tsx
+@@ -7,12 +7,18 @@
+  * the real management routes (/settings/addresses, /settings/payments) the
+  * same way eBay's checkout hands off to account settings — one place owns
+  * address/card entry.
++ *
++ * Review-state grammar (Baymard: completed sections must summarise, not
++ * force back-navigation): once a section has a selection it collapses to
++ * a pressable summary of the ENTERED VALUES with an inline "Edit" — the
++ * picker expands in place and collapses via "Done", keeping the pick.
+  */
+ 
++import { useEffect, useRef, useState } from 'react';
+ import Link from 'next/link';
+ import type { Address, PaymentMethod } from '@/lib/contracts/domain';
+ import { Badge } from '@/components/ui/Badge';
+-import { Icon } from '@/components/ui/Icon';
++import { Icon, type AppIconName } from '@/components/ui/Icon';
+ 
+ /**
+  * Radio-group keyboard grammar — roving tabindex (only the selected, or
+@@ -88,10 +94,83 @@ function SelectableRow({
+   );
+ }
+ 
++/** The 40px option-glyph chip shared by selection rows and their
++ *  collapsed summaries. */
++function OptionChip({ icon }: { icon: AppIconName }) {
++  return (
++    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
++      <Icon name={icon} size={18} />
++    </span>
++  );
++}
++
++/**
++ * Collapsed-section grammar (mobile CheckoutSelectionRow parity): a
++ * completed section shows its ENTERED VALUES as one pressable summary
++ * row whose action is "Edit" — expanding the picker in place, never
++ * navigating backward through the flow (Baymard review-state rule).
++ */
++function SelectionSummary({
++  label,
++  onEdit,
++  ref,
++  children,
++}: {
++  /** Accessible name — the section's entered values, read to AT. */
++  label: string;
++  onEdit: () => void;
++  ref?: React.Ref<HTMLButtonElement>;
++  children: React.ReactNode;
++}) {
++  return (
++    <button
++      ref={ref}
++      type="button"
++      onClick={onEdit}
++      aria-label={`${label} — edit`}
++      aria-expanded={false}
++      className="pressable mt-1 flex w-full items-center gap-3.5 rounded-lg px-3 py-3 text-left hover:bg-surface-alt/60"
++    >
++      {children}
++      <span className="flex shrink-0 items-center gap-1 text-caption font-semibold text-text-secondary">
++        Edit
++        <Icon name="forward" size={14} className="text-text-muted" />
++      </span>
++    </button>
++  );
++}
++
++/**
++ * Focus follows the in-place expand/collapse so keyboard users aren't
++ * dropped to the page top when a picker swaps with its summary. Driven
++ * by the user's `editing` toggle only — a seeded selection collapsing on
++ * load must never steal focus.
++ */
++function useEditFocus(
++  editing: boolean,
++  summaryRef: React.RefObject<HTMLButtonElement | null>,
++  listRef: React.RefObject<HTMLDivElement | null>,
++) {
++  const prev = useRef(editing);
++  useEffect(() => {
++    if (prev.current === editing) return;
++    prev.current = editing;
++    if (editing) {
++      listRef.current
++        ?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')
++        ?.focus();
++    } else {
++      summaryRef.current?.focus();
++    }
++  }, [editing, summaryRef, listRef]);
++}
++
+ function SectionHeader({
+   title,
+   addHref,
+   onAdd,
++  showAdd = true,
++  onDone,
+ }: {
+   title: string;
+   addHref: string;
+@@ -99,32 +178,71 @@ function SectionHeader({
+    *  checkout for the management route (mobile-parity: AddCard/
+    *  AddressForm sheets open inside the flow). */
+   onAdd?: () => void;
++  /** Collapsed summaries hide "Add new" — adding is one Edit away inside
++   *  the expanded picker, so the review state stays a clean summary. */
++  showAdd?: boolean;
++  /** Expanded-with-selection renders "Done": collapse back to the
++   *  entered-values summary while keeping the current pick. */
++  onDone?: () => void;
+ }) {
+   return (
+-    <div className="flex items-center justify-between">
++    <div className="flex items-center justify-between gap-3">
+       <h2 className="text-section-title font-semibold text-text-primary">{title}</h2>
+-      {onAdd ? (
+-        <button
+-          type="button"
+-          onClick={onAdd}
+-          className="pressable flex items-center gap-1 rounded-md px-2 py-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
+-        >
+-          <Icon name="plus" size={14} />
+-          Add new
+-        </button>
+-      ) : (
+-        <Link
+-          href={addHref}
+-          className="pressable flex items-center gap-1 rounded-md px-2 py-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
+-        >
+-          <Icon name="plus" size={14} />
+-          Add new
+-        </Link>
+-      )}
++      <div className="flex items-center gap-1">
++        {onDone ? (
++          <button
++            type="button"
++            onClick={onDone}
++            aria-expanded="true"
++            className="pressable rounded-md px-2 py-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
++          >
++            Done
++          </button>
++        ) : null}
++        {showAdd ? (
++          onAdd ? (
++            <button
++              type="button"
++              onClick={onAdd}
++              className="pressable flex items-center gap-1 rounded-md px-2 py-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
++            >
++              <Icon name="plus" size={14} />
++              Add new
++            </button>
++          ) : (
++            <Link
++              href={addHref}
++              className="pressable flex items-center gap-1 rounded-md px-2 py-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
++            >
++              <Icon name="plus" size={14} />
++              Add new
++            </Link>
++          )
++        ) : null}
++      </div>
+     </div>
+   );
+ }
+ 
++/** Address row body — shared verbatim between the radio rows and the
++ *  collapsed summary so a section's summary IS the entered value. */
++function AddressRowBody({ a }: { a: Address }) {
++  return (
++    <>
++      <OptionChip icon="location" />
++      <span className="min-w-0 flex-1">
++        <span className="flex items-center gap-2 text-body font-medium text-text-primary">
++          {a.name}
++          {a.isDefault ? <Badge variant="neutral">Default</Badge> : null}
++        </span>
++        <span className="clamp-1 text-caption text-text-secondary">
++          {a.street}, {a.city} {a.postcode}
++        </span>
++      </span>
++    </>
++  );
++}
++
+ export function AddressPicker({
+   addresses,
+   selectedId,
+@@ -136,38 +254,54 @@ export function AddressPicker({
+   onSelect: (id: string) => void;
+   onAdd?: () => void;
+ }) {
++  const [editing, setEditing] = useState(false);
++  const summaryRef = useRef<HTMLButtonElement>(null);
++  const listRef = useRef<HTMLDivElement>(null);
++  useEditFocus(editing, summaryRef, listRef);
++
++  const selected = addresses.find((a) => a.id === selectedId) ?? null;
++  // Completed sections collapse to an entered-values summary; an
++  // unselected section stays expanded — there is nothing to summarise.
++  const collapsed = !!selected && !editing;
++
+   return (
+     <section>
+-      <SectionHeader title="Delivery address" addHref="/settings/addresses" onAdd={onAdd} />
+-      <div
+-        className="mt-1 divide-y divide-border-subtle"
+-        role="radiogroup"
+-        aria-label="Delivery address"
+-        onKeyDown={onRadioGroupKeyDown}
+-      >
+-        {addresses.map((a) => (
+-          <SelectableRow
+-            key={a.id}
+-            selected={a.id === selectedId}
+-            onSelect={() => onSelect(a.id)}
+-            label={`${a.name}, ${a.street}, ${a.city} ${a.postcode}`}
+-            tabIndex={a.id === (selectedId ?? addresses[0]?.id) ? 0 : -1}
+-          >
+-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
+-              <Icon name="location" size={18} />
+-            </span>
+-            <span className="min-w-0 flex-1">
+-              <span className="flex items-center gap-2 text-body font-medium text-text-primary">
+-                {a.name}
+-                {a.isDefault ? <Badge variant="neutral">Default</Badge> : null}
+-              </span>
+-              <span className="clamp-1 text-caption text-text-secondary">
+-                {a.street}, {a.city} {a.postcode}
+-              </span>
+-            </span>
+-          </SelectableRow>
+-        ))}
+-      </div>
++      <SectionHeader
++        title="Delivery address"
++        addHref="/settings/addresses"
++        onAdd={onAdd}
++        showAdd={!collapsed}
++        onDone={!collapsed && selected ? () => setEditing(false) : undefined}
++      />
++      {collapsed && selected ? (
++        <SelectionSummary
++          ref={summaryRef}
++          label={`Delivery address: ${selected.name}, ${selected.street}, ${selected.city} ${selected.postcode}`}
++          onEdit={() => setEditing(true)}
++        >
++          <AddressRowBody a={selected} />
++        </SelectionSummary>
++      ) : (
++        <div
++          ref={listRef}
++          className="mt-1 divide-y divide-border-subtle"
++          role="radiogroup"
++          aria-label="Delivery address"
++          onKeyDown={onRadioGroupKeyDown}
++        >
++          {addresses.map((a) => (
++            <SelectableRow
++              key={a.id}
++              selected={a.id === selectedId}
++              onSelect={() => onSelect(a.id)}
++              label={`${a.name}, ${a.street}, ${a.city} ${a.postcode}`}
++              tabIndex={a.id === (selectedId ?? addresses[0]?.id) ? 0 : -1}
++            >
++              <AddressRowBody a={a} />
++            </SelectableRow>
++          ))}
++        </div>
++      )}
+       {addresses.length === 0 ? (
+         <p className="py-3 text-caption text-text-muted">
+           No saved addresses yet — add one to continue.
+@@ -200,6 +334,68 @@ export function paymentMethodExpired(pm: PaymentMethod, now = new Date()): boole
+   return new Date(year, month, 1) <= now;
+ }
+ 
++/** 1ZE wallet tender descriptor — a funding switch, not a stored method. */
++interface WalletTenderOption {
++  /** Settled 1ZE pocket balance. */
++  available: number;
++  /** 1ZE the order needs (GBP total at the wallet's GBP rate). */
++  needed: number;
++  selected: boolean;
++  onSelect: () => void;
++}
++
++/** Saved-method row body — shared verbatim between the radio rows and
++ *  the collapsed summary so a section's summary IS the entered value. */
++function PaymentRowBody({ pm }: { pm: PaymentMethod }) {
++  const expired = paymentMethodExpired(pm);
++  return (
++    <>
++      <OptionChip icon={pm.type === 'card' ? 'card' : 'wallet'} />
++      <span className="min-w-0 flex-1">
++        <span className="flex items-center gap-2 text-body font-medium text-text-primary">
++          {cardBrandLabel(pm)}
++          {expired ? (
++            <Badge variant="warning">Expired</Badge>
++          ) : pm.isDefault ? (
++            <Badge variant="neutral">Default</Badge>
++          ) : null}
++        </span>
++        <span className="tnum text-caption text-text-secondary">
++          {expired
++            ? `Expired ${pm.expiry} — add a new card below`
++            : pm.expiry
++              ? `Expires ${pm.expiry}`
++              : null}
++        </span>
++      </span>
++    </>
++  );
++}
++
++/** 1ZE wallet row body — "N 1ZE · M 1ZE needed" (mobile
++ *  CheckoutOnezeOption grammar), shared by the radio row and summary. */
++function WalletRowBody({ option }: { option: WalletTenderOption }) {
++  return (
++    <>
++      <OptionChip icon="wallet" />
++      <span className="min-w-0 flex-1">
++        <span className="flex items-center gap-2 text-body font-medium text-text-primary">
++          1ZE Wallet
++        </span>
++        <span className="tnum text-caption text-text-secondary">
++          {Math.ceil(option.available).toLocaleString()} 1ZE ·{' '}
++          {Math.ceil(option.needed).toLocaleString()} 1ZE needed
++        </span>
++        {option.selected && option.available < option.needed ? (
++          <span className="block text-caption text-warning-text">
++            Not enough 1ZE — convert GBP in your wallet to cover this order
++          </span>
++        ) : null}
++      </span>
++    </>
++  );
++}
++
+ export function PaymentPicker({
+   methods,
+   selectedId,
+@@ -216,103 +412,100 @@ export function PaymentPicker({
+    *  (mobile CheckoutOnezeOption grammar: "N 1ZE · M 1ZE needed").
+    *  Selecting it is a funding switch, not a stored method: the page
+    *  passes selectedId=null while the wallet holds selection. */
+-  walletOption?: {
+-    /** Settled 1ZE pocket balance. */
+-    available: number;
+-    /** 1ZE the order needs (GBP total at the wallet's GBP rate). */
+-    needed: number;
+-    selected: boolean;
+-    onSelect: () => void;
+-  };
++  walletOption?: WalletTenderOption;
+   /** When set, every saved-card row renders disabled with this quiet
+    *  reason line — live mode uses it because card payment intents can
+    *  only be confirmed on the native surface (the confirm route is
+    *  admin-gated and the web has no Stripe.js rail). */
+   cardTenderReason?: string;
+ }) {
++  const [editing, setEditing] = useState(false);
++  const summaryRef = useRef<HTMLButtonElement>(null);
++  const listRef = useRef<HTMLDivElement>(null);
++  useEditFocus(editing, summaryRef, listRef);
++
+   const cardsDisabled = !!cardTenderReason;
++  const selectedMethod = methods.find((m) => m.id === selectedId) ?? null;
++  const hasSelection = !!selectedMethod || !!walletOption?.selected;
+   // The tabbable radio is the selected one when it's chargeable, else the
+   // first chargeable row — an expired or disabled selection can never
+   // hold the group's single tab stop.
+   const selectedChargeable = methods.some(
+     (m) => m.id === selectedId && !paymentMethodExpired(m) && !cardsDisabled,
+   );
++  // Only a CHARGEABLE pick completes the section — an expired card or an
++  // underfunded wallet stays expanded where its badge/warning is
++  // actionable, so the collapsed rail stays review-true (Baymard).
++  const walletComplete =
++    !!walletOption?.selected && walletOption.available >= walletOption.needed;
++  const collapsed = (selectedChargeable || walletComplete) && !editing;
+   const rovingId = walletOption?.selected
+     ? null
+     : selectedChargeable
+       ? selectedId
+       : (methods.find((m) => !paymentMethodExpired(m) && !cardsDisabled)?.id ?? null);
++  const summaryLabel = walletOption?.selected
++    ? `Payment method: 1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString()} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString()} 1ZE needed`
++    : `Payment method: ${selectedMethod ? cardBrandLabel(selectedMethod) : 'none'}`;
+   return (
+-    <section>
+-      <SectionHeader title="Payment method" addHref="/settings/payments" onAdd={onAdd} />
+-      <div
+-        className="mt-1 divide-y divide-border-subtle"
+-        role="radiogroup"
+-        aria-label="Payment method"
+-        onKeyDown={onRadioGroupKeyDown}
+-      >
+-        {methods.map((pm) => {
+-          const expired = paymentMethodExpired(pm);
+-          const unavailable = expired || cardsDisabled;
+-          return (
++    // Payment encapsulation (Baymard: perceived security is visual) —
++    // the tender region gets the page's ONLY filled+bordered panel.
++    <section className="rounded-lg border border-border bg-surface p-4">
++      <SectionHeader
++        title="Payment method"
++        addHref="/settings/payments"
++        onAdd={onAdd}
++        showAdd={!collapsed}
++        onDone={!collapsed && hasSelection ? () => setEditing(false) : undefined}
++      />
++      {collapsed ? (
++        <SelectionSummary
++          ref={summaryRef}
++          label={summaryLabel}
++          onEdit={() => setEditing(true)}
++        >
++          {walletOption?.selected ? (
++            <WalletRowBody option={walletOption} />
++          ) : selectedMethod ? (
++            <PaymentRowBody pm={selectedMethod} />
++          ) : null}
++        </SelectionSummary>
++      ) : (
++        <div
++          ref={listRef}
++          className="mt-1 divide-y divide-border-subtle"
++          role="radiogroup"
++          aria-label="Payment method"
++          onKeyDown={onRadioGroupKeyDown}
++        >
++          {methods.map((pm) => {
++            const expired = paymentMethodExpired(pm);
++            const unavailable = expired || cardsDisabled;
++            return (
++              <SelectableRow
++                key={pm.id}
++                selected={pm.id === selectedId}
++                onSelect={() => onSelect(pm.id)}
++                label={`${cardBrandLabel(pm)}${expired ? ' (expired)' : ''}${cardsDisabled && cardTenderReason ? ` — ${cardTenderReason}` : ''}`}
++                disabled={unavailable}
++                tabIndex={!unavailable && pm.id === rovingId ? 0 : -1}
++              >
++                <PaymentRowBody pm={pm} />
++              </SelectableRow>
++            );
++          })}
++          {walletOption ? (
+             <SelectableRow
+-              key={pm.id}
+-              selected={pm.id === selectedId}
+-              onSelect={() => onSelect(pm.id)}
+-              label={`${cardBrandLabel(pm)}${expired ? ' (expired)' : ''}${cardsDisabled && cardTenderReason ? ` — ${cardTenderReason}` : ''}`}
+-              disabled={unavailable}
+-              tabIndex={!unavailable && pm.id === rovingId ? 0 : -1}
++              selected={walletOption.selected}
++              onSelect={walletOption.onSelect}
++              label={`1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString()} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString()} 1ZE needed`}
++              tabIndex={walletOption.selected || rovingId === null ? 0 : -1}
+             >
+-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
+-                <Icon name={pm.type === 'card' ? 'card' : 'wallet'} size={18} />
+-              </span>
+-              <span className="min-w-0 flex-1">
+-                <span className="flex items-center gap-2 text-body font-medium text-text-primary">
+-                  {cardBrandLabel(pm)}
+-                  {expired ? (
+-                    <Badge variant="warning">Expired</Badge>
+-                  ) : pm.isDefault ? (
+-                    <Badge variant="neutral">Default</Badge>
+-                  ) : null}
+-                </span>
+-                <span className="tnum text-caption text-text-secondary">
+-                  {expired
+-                    ? `Expired ${pm.expiry} — add a new card below`
+-                    : pm.expiry
+-                      ? `Expires ${pm.expiry}`
+-                      : null}
+-                </span>
+-              </span>
++              <WalletRowBody option={walletOption} />
+             </SelectableRow>
+-          );
+-        })}
+-        {walletOption ? (
+-          <SelectableRow
+-            selected={walletOption.selected}
+-            onSelect={walletOption.onSelect}
+-            label={`1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString()} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString()} 1ZE needed`}
+-            tabIndex={walletOption.selected || rovingId === null ? 0 : -1}
+-          >
+-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
+-              <Icon name="wallet" size={18} />
+-            </span>
+-            <span className="min-w-0 flex-1">
+-              <span className="flex items-center gap-2 text-body font-medium text-text-primary">
+-                1ZE Wallet
+-              </span>
+-              <span className="tnum text-caption text-text-secondary">
+-                {Math.ceil(walletOption.available).toLocaleString()} 1ZE ·{' '}
+-                {Math.ceil(walletOption.needed).toLocaleString()} 1ZE needed
+-              </span>
+-              {walletOption.selected && walletOption.available < walletOption.needed ? (
+-                <span className="block text-caption text-warning-text">
+-                  Not enough 1ZE — convert GBP in your wallet to cover this order
+-                </span>
+-              ) : null}
+-            </span>
+-          </SelectableRow>
+-        ) : null}
+-      </div>
++          ) : null}
++        </div>
++      )}
+       {methods.length > 0 && cardTenderReason ? (
+         <p className="mt-1.5 flex items-center gap-1.5 px-3 text-caption text-text-muted">
+           <Icon name="info" size={13} className="shrink-0" />
+@@ -324,6 +517,12 @@ export function PaymentPicker({
+           No saved cards yet — add one to pay.
+         </p>
+       ) : null}
++      {/* Honest reassurance — card capture only ever keeps last4 (the
++          live build tokenises the rest at the payment provider). */}
++      <p className="mt-2.5 flex items-center gap-1.5 px-3 text-meta text-text-muted">
++        <Icon name="lock" size={13} className="shrink-0" />
++        Secure payment — we never store full card details
++      </p>
+     </section>
+   );
+ }
+diff --git a/web/src/components/closet/ClosetBrandRail.tsx b/web/src/components/closet/ClosetBrandRail.tsx
+index 0b194c6a..dba1bc53 100644
+--- a/web/src/components/closet/ClosetBrandRail.tsx
++++ b/web/src/components/closet/ClosetBrandRail.tsx
+@@ -1,11 +1,12 @@
+ 'use client';
+ 
+ /**
+- * ClosetBrandRail — horizontal brand chips derived from the seller's own
+- * listings (port of ClosetBrandFilterRow): "All" + the brands they stock.
+- * Labels only — mobile parity carries no per-brand count, and a rail of
+- * "Brand 1" suffixes is noise, not information. The count stays in the
+- * chip's aria-label where it's still true and useful.
++ * ClosetBrandRail — horizontal quick-filter chips for the closet: "Price
++ * drops" leads when the closet carries discounted items (mobile
++ * ClosetPriceDropChip parity), then "All" + the brands they stock (port of
++ * ClosetBrandFilterRow). Labels only — mobile parity carries no per-brand
++ * count, and a rail of "Brand 1" suffixes is noise, not information. The
++ * count stays in the chip's aria-label where it's still true and useful.
+  */
+ 
+ import { Chip } from '@/components/ui/Chip';
+@@ -16,27 +17,56 @@ interface ClosetBrandRailProps {
+   active: string | null;
+   /** `null` selects the "All" chip; tapping the active brand deselects it. */
+   onSelect: (brand: string | null) => void;
++  /** Discounted items in the closet — 0/undefined hides the chip. */
++  priceDrops?: number;
++  priceDropsSelected?: boolean;
++  onTogglePriceDrops?: () => void;
++  /** Page gutters — false when the caller's container already pads
++   *  (e.g. the bundle builder's two-column grid). */
++  padded?: boolean;
+ }
+ 
+-export function ClosetBrandRail({ brands, active, onSelect }: ClosetBrandRailProps) {
++export function ClosetBrandRail({
++  brands,
++  active,
++  onSelect,
++  priceDrops = 0,
++  priceDropsSelected = false,
++  onTogglePriceDrops,
++  padded = true,
++}: ClosetBrandRailProps) {
+   return (
+     <nav
+-      className="no-scrollbar flex gap-1.5 overflow-x-auto whitespace-nowrap px-4 pb-3 sm:px-6"
+-      aria-label="Filter by brand"
++      className={`no-scrollbar flex gap-1.5 overflow-x-auto whitespace-nowrap pb-3 ${padded ? 'px-4 sm:px-6' : ''}`}
++      aria-label="Filter this closet"
+     >
+-      <Chip selected={active === null} onClick={() => onSelect(null)}>
+-        All
+-      </Chip>
+-      {brands.map((b) => (
++      {priceDrops > 0 ? (
+         <Chip
+-          key={b.value}
+-          selected={active === b.value}
+-          aria-label={`Filter by ${b.label}, ${b.count} items`}
+-          onClick={() => onSelect(active === b.value ? null : b.value)}
++          selected={priceDropsSelected}
++          icon="pricetag"
++          aria-label={`Show price drops only — ${priceDrops} item${priceDrops === 1 ? '' : 's'} discounted`}
++          onClick={onTogglePriceDrops}
+         >
+-          {b.label}
++          Price drops
+         </Chip>
+-      ))}
++      ) : null}
++      {brands.length > 0 ? (
++        <>
++          <Chip selected={active === null} onClick={() => onSelect(null)}>
++            All
++          </Chip>
++          {brands.map((b) => (
++            <Chip
++              key={b.value}
++              selected={active === b.value}
++              aria-label={`Filter by ${b.label}, ${b.count} items`}
++              onClick={() => onSelect(active === b.value ? null : b.value)}
++            >
++              {b.label}
++            </Chip>
++          ))}
++        </>
++      ) : null}
+     </nav>
+   );
+ }
+diff --git a/web/src/components/closet/ClosetListingsSection.tsx b/web/src/components/closet/ClosetListingsSection.tsx
+index db2eaee5..c6cb2e11 100644
+--- a/web/src/components/closet/ClosetListingsSection.tsx
++++ b/web/src/components/closet/ClosetListingsSection.tsx
+@@ -3,8 +3,8 @@
+ /**
+  * ClosetListingsSection — the filterable listings body shared by the public
+  * closet (/u/[username]) and the owner closet (/profile). Owns filter + sort
+- * state and renders, in order: search + sort + filters toolbar, the brand
+- * chip rail, the active-filter chips, then the ClosetGrid — with a scoped
++ * state and renders the shared ClosetFilterControls chrome (toolbar → chip
++ * rail → applied chips), then the ClosetGrid — with a scoped
+  * empty state when filters eliminate everything.
+  *
+  * Facets are derived from the items handed in (the For sale / Sold segment
+@@ -15,24 +15,14 @@
+ 
+ import { useMemo, useState } from 'react';
+ import type { Listing } from '@/lib/contracts/domain';
+-import { Button } from '@/components/ui/Button';
+-import { Chip } from '@/components/ui/Chip';
+ import { EmptyState } from '@/components/ui/EmptyState';
+-import { Icon, type AppIconName } from '@/components/ui/Icon';
++import type { AppIconName } from '@/components/ui/Icon';
+ import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
+ import { EditableClosetTile } from './EditableClosetTile';
+-import { ClosetBrandRail } from './ClosetBrandRail';
+-import { ClosetFilterSheet } from './ClosetFilterSheet';
+-import { ClosetSortControl } from './ClosetSortControl';
++import { ClosetFilterControls } from './ClosetFilterControls';
+ import {
+   applyClosetFilters,
+-  categoryLabel,
+-  countActiveClosetFilters,
+-  countClosetFacetFilters,
+   EMPTY_CLOSET_FILTERS,
+-  extractClosetFacets,
+-  facetHasChoice,
+-  priceDropCount,
+   sortClosetListings,
+   type ClosetFilters,
+   type ClosetSortKey,
+@@ -54,29 +44,6 @@ interface ClosetListingsSectionProps {
+   stickyToolbar?: boolean;
+ }
+ 
+-/** Applied-filter pill — subtle brand fill + trailing remove affordance. */
+-function RemovableChip({
+-  label,
+-  removeLabel,
+-  onRemove,
+-}: {
+-  label: string;
+-  removeLabel?: string;
+-  onRemove: () => void;
+-}) {
+-  return (
+-    <button
+-      type="button"
+-      onClick={onRemove}
+-      aria-label={removeLabel ?? `Remove ${label} filter`}
+-      className="pressable inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-brand-border bg-brand-subtle px-3 text-caption font-medium text-text-primary"
+-    >
+-      {label}
+-      <Icon name="close" size={13} />
+-    </button>
+-  );
+-}
+-
+ export function ClosetListingsSection({
+   items,
+   isLoading,
+@@ -90,33 +57,13 @@ export function ClosetListingsSection({
+ }: ClosetListingsSectionProps) {
+   const [filters, setFilters] = useState<ClosetFilters>(EMPTY_CLOSET_FILTERS);
+   const [sort, setSort] = useState<ClosetSortKey>('newest');
+-  const [sheetOpen, setSheetOpen] = useState(false);
+ 
+-  const facets = useMemo(() => extractClosetFacets(items), [items]);
+-  const priceDrops = useMemo(() => priceDropCount(items), [items]);
+   const filtered = useMemo(
+     () => sortClosetListings(applyClosetFilters(items, filters), sort),
+     [items, filters, sort],
+   );
+ 
+-  const facetCount = countClosetFacetFilters(filters);
+-  const activeCount = countActiveClosetFilters(filters);
+-  const showFiltersButton =
+-    facetHasChoice(facets.brands) ||
+-    facetHasChoice(facets.sizes) ||
+-    facetHasChoice(facets.conditions) ||
+-    facetHasChoice(facets.categories);
+-
+-  const set = (patch: Partial<ClosetFilters>) =>
+-    setFilters((f) => ({ ...f, ...patch }));
+   const clearAll = () => setFilters(EMPTY_CLOSET_FILTERS);
+-  const removeSize = (size: string) =>
+-    setFilters((f) => ({ ...f, sizes: f.sizes.filter((s) => s !== size) }));
+-  const removeCondition = (c: (typeof filters.conditions)[number]) =>
+-    setFilters((f) => ({
+-      ...f,
+-      conditions: f.conditions.filter((x) => x !== c),
+-    }));
+ 
+   if (isLoading) return <ClosetGridSkeleton />;
+ 
+@@ -134,141 +81,17 @@ export function ClosetListingsSection({
+     );
+   }
+ 
+-  const query = filters.query.trim();
+-
+   return (
+     <div>
+-      {/* Toolbar — search first (mobile ClosetToolbar), then sort + filters.
+-          On narrow rows the controls can't shrink (both are shrink-0), so
+-          the row wraps and search takes its own full-width line — the
+-          field must stay wide enough to render its placeholder whole.
+-          Sticky variant pins flush beneath the tab rail: 56px header +
+-          48px rail = 104 on mobile, 64 + 48 = 112 from md. */}
+-      <div
+-        className={`flex flex-wrap items-center gap-1.5 px-4 pb-2.5 sm:px-6 ${
+-          stickyToolbar ? 'sticky top-[104px] z-elevated bg-background pt-2.5 md:top-28' : ''
+-        }`}
+-      >
+-        <div className="relative min-w-full flex-1 sm:min-w-0">
+-          <Icon
+-            name="search"
+-            size={16}
+-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+-          />
+-          <input
+-            value={filters.query}
+-            onChange={(e) => set({ query: e.target.value })}
+-            placeholder="Search this closet"
+-            aria-label="Search this closet"
+-            autoComplete="off"
+-            className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border focus:outline-none"
+-          />
+-          {filters.query.length > 0 ? (
+-            <button
+-              type="button"
+-              onClick={() => set({ query: '' })}
+-              aria-label="Clear search"
+-              className="pressable absolute right-1 top-1/2 flex h-11 w-9 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+-            >
+-              <Icon name="close" size={14} />
+-            </button>
+-          ) : null}
+-        </div>
+-        <ClosetSortControl value={sort} onChange={setSort} />
+-        {showFiltersButton ? (
+-          <Button
+-            variant="secondary"
+-            size="sm"
+-            icon="filter"
+-            onClick={() => setSheetOpen(true)}
+-          >
+-            Filters{facetCount > 0 ? ` · ${facetCount}` : ''}
+-          </Button>
+-        ) : null}
+-      </div>
+-
+-      {/* Price-drop quick filter — mobile's ClosetPriceDropChip parity:
+-          a single compact chip under the toolbar, only when the closet
+-          actually carries discounted items. */}
+-      {priceDrops > 0 ? (
+-        <div className="px-4 pb-3 sm:px-6">
+-          <Chip
+-            selected={filters.priceDropsOnly}
+-            icon="pricetag"
+-            aria-label={`Show price drops only — ${priceDrops} item${priceDrops === 1 ? '' : 's'} discounted`}
+-            onClick={() => set({ priceDropsOnly: !filters.priceDropsOnly })}
+-          >
+-            Price drops
+-          </Chip>
+-        </div>
+-      ) : null}
+-
+-      {facets.brands.length > 1 ? (
+-        <ClosetBrandRail
+-          brands={facets.brands}
+-          active={filters.brand}
+-          onSelect={(brand) => set({ brand })}
+-        />
+-      ) : null}
+-
+-      {activeCount > 0 ? (
+-        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 sm:px-6">
+-          {query ? (
+-            <RemovableChip
+-              label={`“${query}”`}
+-              removeLabel="Remove search filter"
+-              onRemove={() => set({ query: '' })}
+-            />
+-          ) : null}
+-          {filters.brand ? (
+-            <RemovableChip
+-              label={filters.brand}
+-              removeLabel={`Remove brand filter ${filters.brand}`}
+-              onRemove={() => set({ brand: null })}
+-            />
+-          ) : null}
+-          {filters.sizes.map((s) => (
+-            <RemovableChip
+-              key={s}
+-              label={`Size ${s}`}
+-              removeLabel={`Remove size filter ${s}`}
+-              onRemove={() => removeSize(s)}
+-            />
+-          ))}
+-          {filters.conditions.map((c) => (
+-            <RemovableChip
+-              key={c}
+-              label={c}
+-              removeLabel={`Remove condition filter ${c}`}
+-              onRemove={() => removeCondition(c)}
+-            />
+-          ))}
+-          {filters.priceDropsOnly ? (
+-            <RemovableChip
+-              label="Price drops"
+-              removeLabel="Remove price-drops filter"
+-              onRemove={() => set({ priceDropsOnly: false })}
+-            />
+-          ) : null}
+-          {filters.category ? (
+-            <RemovableChip
+-              label={categoryLabel(filters.category)}
+-              removeLabel={`Remove category filter ${categoryLabel(filters.category)}`}
+-              onRemove={() => set({ category: null })}
+-            />
+-          ) : null}
+-          <button
+-            type="button"
+-            onClick={clearAll}
+-            className="pressable ml-1 text-caption font-medium text-text-secondary hover:text-text-primary"
+-          >
+-            Clear all
+-          </button>
+-          <span className="tnum ml-auto text-meta text-text-muted">
+-            {filtered.length} of {items.length}
+-          </span>
+-        </div>
+-      ) : null}
++      <ClosetFilterControls
++        items={items}
++        filters={filters}
++        onFiltersChange={setFilters}
++        sort={sort}
++        onSortChange={setSort}
++        filteredCount={filtered.length}
++        sticky={stickyToolbar ? 'tabs' : undefined}
++      />
+ 
+       {filtered.length === 0 ? (
+         <EmptyState
+@@ -288,15 +111,6 @@ export function ClosetListingsSection({
+       ) : (
+         <ClosetGrid items={filtered} />
+       )}
+-
+-      <ClosetFilterSheet
+-        open={sheetOpen}
+-        onClose={() => setSheetOpen(false)}
+-        filters={filters}
+-        onChange={setFilters}
+-        facets={facets}
+-        resultCount={filtered.length}
+-      />
+     </div>
+   );
+ }
+diff --git a/web/src/components/closet/index.ts b/web/src/components/closet/index.ts
+index 56be1a63..9449c684 100644
+--- a/web/src/components/closet/index.ts
++++ b/web/src/components/closet/index.ts
+@@ -1,5 +1,6 @@
+ export { ClosetListingsSection } from './ClosetListingsSection';
+ export { ClosetBrandRail } from './ClosetBrandRail';
++export { ClosetFilterControls } from './ClosetFilterControls';
+ export { ClosetFilterSheet } from './ClosetFilterSheet';
+ export { ClosetSortControl } from './ClosetSortControl';
+ export {
+diff --git a/web/src/components/coown/asset/orderbook/BookSide.tsx b/web/src/components/coown/asset/orderbook/BookSide.tsx
+index b94d515d..fe0c4297 100644
+--- a/web/src/components/coown/asset/orderbook/BookSide.tsx
++++ b/web/src/components/coown/asset/orderbook/BookSide.tsx
+@@ -1,5 +1,7 @@
+ 'use client';
+ 
++import { useEffect, useRef, useState } from 'react';
++import { MOTION, useReducedMotion } from '@/lib/motion';
+ import type { OrderBookLevel } from '@/lib/contracts/coown';
+ import { gbp } from '../../format';
+ 
+@@ -20,6 +22,9 @@ interface LevelRowProps {
+   /** Cumulative units at this level — the depth-bar fill. */
+   cum: number;
+   maxCum: number;
++  /** Reduced-motion flag — hoisted to BookSide so twelve rows share one
++   *  matchMedia subscription instead of carrying their own. */
++  reduced: boolean;
+   onSelect: (price: number, side: 'buy' | 'sell') => void;
+ }
+ 
+@@ -28,9 +33,24 @@ export function LevelRow({
+   side,
+   cum,
+   maxCum,
++  reduced,
+   onSelect,
+ }: LevelRowProps) {
+   const bid = side === 'bid';
++  // Size-change flash: prevUnits is seeded from the first render, so the
++  // initial snapshot never flashes — only a level whose size actually
++  // moved on a streamed (or polled) update does. Instant on, slow fade.
++  const prevUnits = useRef(level.units);
++  const [flash, setFlash] = useState(false);
++  useEffect(() => {
++    if (prevUnits.current === level.units) return;
++    prevUnits.current = level.units;
++    if (reduced) return;
++    setFlash(true);
++    const hold = window.setTimeout(() => setFlash(false), MOTION.duration.normal);
++    return () => window.clearTimeout(hold);
++  }, [level.units, reduced]);
++
+   return (
+     <li>
+       <button
+@@ -46,6 +66,17 @@ export function LevelRow({
+           }`}
+           style={{ width: `${Math.min(100, (cum / maxCum) * 100)}%` }}
+         />
++        <span
++          aria-hidden="true"
++          className={`pointer-events-none absolute inset-0 ${
++            bid ? 'bg-coown-up/20' : 'bg-coown-down/20'
++          } ${flash ? 'opacity-100' : 'opacity-0 transition-opacity'}`}
++          style={
++            flash
++              ? undefined
++              : { transitionDuration: `${MOTION.duration.slower}ms` }
++          }
++        />
+         <span
+           className={`relative text-body font-medium tnum ${
+             bid ? 'text-coown-up' : 'text-coown-down'
+@@ -82,6 +113,7 @@ export function BookSide({
+   onSelect,
+ }: BookSideProps) {
+   const bid = side === 'bid';
++  const reduced = useReducedMotion();
+   return (
+     <div>
+       <p
+@@ -104,6 +136,7 @@ export function BookSide({
+               side={side}
+               cum={cums[i] ?? level.units}
+               maxCum={maxCum}
++              reduced={reduced}
+               onSelect={onSelect}
+             />
+           ))}
+diff --git a/web/src/components/coown/asset/orderbook/SpreadBand.tsx b/web/src/components/coown/asset/orderbook/SpreadBand.tsx
+index 160382f3..f009d43c 100644
+--- a/web/src/components/coown/asset/orderbook/SpreadBand.tsx
++++ b/web/src/components/coown/asset/orderbook/SpreadBand.tsx
+@@ -10,9 +10,9 @@ interface SpreadBandProps {
+ 
+ /**
+  * Spread band — best bid and best ask anchor each edge on their side's
+- * tint; the neutral centre carries the spread (with bps) and the last
+- * print, coloured by the tick rule (at/above ask → buy lift, at/below
+- * bid → sell hit, inside → neutral).
++ * tint; the neutral centre carries the spread (with bps), the midpoint,
++ * and the last print, coloured by the tick rule (at/above ask → buy
++ * lift, at/below bid → sell hit, inside → neutral).
+  */
+ export function SpreadBand({
+   bestBid,
+@@ -36,7 +36,7 @@ export function SpreadBand({
+       className="my-1.5 grid grid-cols-[1fr_auto_1fr] items-stretch border-y border-border-subtle"
+       aria-label={`Best bid ${gbp(bestBid)}, best ask ${gbp(bestAsk)}${
+         spread != null ? `, spread ${gbp(spread)}` : ''
+-      }`}
++      }${mid != null ? `, mid ${gbp(mid)}` : ''}`}
+     >
+       <div
+         className={`px-1.5 py-2 ${bestBid != null ? 'bg-coown-up-subtle' : ''}`}
+@@ -60,22 +60,28 @@ export function SpreadBand({
+             {bps != null ? ` · ${bps.toFixed(0)}bps` : ''}
+           </span>
+         </p>
+-        {lastPrice != null ? (
+-          <p className="text-meta text-text-muted tnum">
+-            Last{' '}
+-            <span
+-              className={`font-semibold ${
+-                lastSide === 'buy'
+-                  ? 'text-coown-up'
+-                  : lastSide === 'sell'
+-                    ? 'text-coown-down'
+-                    : 'text-text-secondary'
+-              }`}
+-            >
+-              {gbp(lastPrice)}
+-            </span>
+-          </p>
+-        ) : null}
++        <p className="text-meta text-text-muted tnum">
++          Mid{' '}
++          <span className="font-semibold text-text-secondary">
++            {mid != null ? gbp(mid) : '—'}
++          </span>
++          {lastPrice != null ? (
++            <>
++              {' · Last '}
++              <span
++                className={`font-semibold ${
++                  lastSide === 'buy'
++                    ? 'text-coown-up'
++                    : lastSide === 'sell'
++                      ? 'text-coown-down'
++                      : 'text-text-secondary'
++                }`}
++              >
++                {gbp(lastPrice)}
++              </span>
++            </>
++          ) : null}
++        </p>
+       </div>
+       <div
+         className={`px-1.5 py-2 text-right ${bestAsk != null ? 'bg-coown-down-subtle' : ''}`}
+diff --git a/web/src/components/coown/asset/useAssetDetailWorkflow.ts b/web/src/components/coown/asset/useAssetDetailWorkflow.ts
+index f7eeb5f5..7665d907 100644
+--- a/web/src/components/coown/asset/useAssetDetailWorkflow.ts
++++ b/web/src/components/coown/asset/useAssetDetailWorkflow.ts
+@@ -96,7 +96,15 @@ export function useAssetDetailWorkflow(id: string) {
+ 
+   const pickLevel = (price: number, side: 'buy' | 'sell') => {
+     setPrefill({ price, side, seq: ++seq.current });
+-    setComposerOpen(true);
++    // The rail composer is already on screen at md+ (aside md:block) —
++    // reaching for the Sheet there would overlay a duplicate of the
++    // panel the pick just filled. Below md the Sheet IS the composer.
++    if (
++      typeof window !== 'undefined' &&
++      !window.matchMedia('(min-width: 768px)').matches
++    ) {
++      setComposerOpen(true);
++    }
+   };
+ 
+   const halted = asset?.marketStatus === 'paused' || asset?.marketStatus === 'closed';
+diff --git a/web/src/components/inbox/ConversationList.tsx b/web/src/components/inbox/ConversationList.tsx
+index 93119c6e..cb39bb0e 100644
+--- a/web/src/components/inbox/ConversationList.tsx
++++ b/web/src/components/inbox/ConversationList.tsx
+@@ -7,8 +7,8 @@
+  * Accept / Decline actions — resolved locally against fixture state.
+  */
+ 
+-import { Suspense, useEffect } from 'react';
+-import { useSearchParams } from 'next/navigation';
++import { Suspense, useEffect, useRef } from 'react';
++import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+ import { EmptyState } from '@/components/ui/EmptyState';
+ import { StateGate } from '@/components/flagship/StateGate';
+ import { tabId, tabPanelId } from '@/components/ui/Tabs';
+@@ -32,16 +32,38 @@ export type { Tab } from './list/inboxListTypes';
+ export { TABS, SECONDARY_TABS, isTab } from './list/inboxListTypes';
+ 
+ /**
+- * Deep link — /inbox?tab=muted|archived|requests lands on the matching
+- * segment (Settings → Messaging links here). Isolated under Suspense so
+- * the search-param read never deopts the pane.
++ * Two-way tab ↔ URL sync. Deep links — /inbox?tab=muted|archived|requests —
++ * land on the matching segment (Settings → Messaging links here), and a
++ * tab change writes the filter back so a shared, reloaded or Back-
++ * restored URL carries the same triage view. `all` is the default and
++ * stays param-free; replace (not push) keeps filter picks out of
++ * history. Isolated under Suspense so the search-param read never
++ * deopts the pane.
+  */
+-function TabFromUrl({ onTab }: { onTab: (tab: Tab) => void }) {
++function TabUrlSync({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
++  const router = useRouter();
++  const pathname = usePathname();
+   const searchParams = useSearchParams();
+   const param = searchParams.get('tab');
++  // The param is authoritative only on the transition where it changed —
++  // a state-driven tab change must write the URL, never be reverted by
++  // the param it's about to replace.
++  const lastParam = useRef<string | null | undefined>(undefined);
+   useEffect(() => {
+-    if (isTab(param)) onTab(param);
+-  }, [param, onTab]);
++    const paramChanged = param !== lastParam.current;
++    lastParam.current = param;
++    if (paramChanged && isTab(param)) {
++      onTab(param);
++      return;
++    }
++    const desired = tab === 'all' ? null : tab;
++    if (param === desired) return;
++    const next = new URLSearchParams(searchParams.toString());
++    if (desired) next.set('tab', desired);
++    else next.delete('tab');
++    const qs = next.toString();
++    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
++  }, [param, tab, pathname, router, searchParams, onTab]);
+   return null;
+ }
+ 
+@@ -249,7 +271,7 @@ export function ConversationListPane({
+         onClose={() => setBlockTarget(null)}
+       />
+       <Suspense fallback={null}>
+-        <TabFromUrl onTab={setTab} />
++        <TabUrlSync tab={tab} onTab={setTab} />
+       </Suspense>
+     </aside>
+   );
+diff --git a/web/src/components/inbox/ConversationRow.tsx b/web/src/components/inbox/ConversationRow.tsx
+index fefb61d5..b4daf4b0 100644
+--- a/web/src/components/inbox/ConversationRow.tsx
++++ b/web/src/components/inbox/ConversationRow.tsx
+@@ -13,6 +13,7 @@
+ 
+ import Link from 'next/link';
+ import type { Conversation } from '@/lib/contracts/domain';
++import { formatPrice } from '@/lib/utils/format';
+ import { useSession } from '@/lib/session/SessionProvider';
+ import { useReadReceiptsEnabled } from '@/lib/store/chatPrefs';
+ import { Avatar } from '@/components/ui/Avatar';
+@@ -23,11 +24,13 @@ import { useConversationPrefs } from './useConversationPrefs';
+ import {
+   conversationTitle,
+   deriveDeliveryStatus,
++  deriveInboxCommerceBadge,
+   formatInboxTimestamp,
+   isGroupConversation,
+   lastMessagePreview,
+   memberCount,
+   mosaicMembers,
++  type CommerceBadgeTone,
+   type InboxDeliveryStatus,
+ } from './inboxModel';
+ 
+@@ -88,6 +91,16 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
+   // reads from the raw record since the shared query suppresses it.
+   const unread = rawUnread ? rawUnread.unread : c.unread || (c.unreadCount ?? 0) > 0;
+   const unreadCount = rawUnread ? rawUnread.count : c.unread ? (c.unreadCount ?? 0) : 0;
++  // Mobile parity (InboxRow → deriveInboxCommerceBadge): money in flight
++  // surfaces beside the listing title — order > offer > listing terminal.
++  const commerceBadge = deriveInboxCommerceBadge(c);
++  const commerceToneClass: Record<CommerceBadgeTone, string> = {
++    brand: 'text-brand',
++    success: 'text-success-text',
++    warning: 'text-warning-text',
++    danger: 'text-danger-text',
++    neutral: 'text-text-muted',
++  };
+ 
+   return (
+     <Link
+@@ -99,6 +112,8 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
+         group && count ? `group, ${count} members` : null,
+         draft ? `Draft: ${draft}` : preview || null,
+         formatInboxTimestamp(c.lastMessageTime),
++        c.listing ? `about ${c.listing.title}` : null,
++        commerceBadge ? commerceBadge.label : null,
+         unread ? 'unread' : null,
+         muted ? 'muted' : null,
+       ]
+@@ -186,6 +201,23 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
+           >
+             {preview}
+           </span>
++          {/* Deal context — the commerce badge slot (mobile parity):
++              a quiet title · price chip so a marketplace thread reads as
++              a deal-in-progress, not chatter. Contract-only: absent when
++              the thread carries no listing context. A sold listing's
++              price is stale, so the state replaces it. */}
++          {c.listing ? (
++            <span className="flex h-[18px] max-w-[8rem] shrink-0 items-center gap-1 rounded-md bg-surface-alt px-1.5 text-meta font-semibold text-text-secondary">
++              <span className="clamp-1">{c.listing.title}</span>
++              <span
++                className={`tnum shrink-0 ${
++                  commerceBadge ? commerceToneClass[commerceBadge.tone] : 'text-text-muted'
++                }`}
++              >
++                · {commerceBadge ? commerceBadge.label : c.listing.isSold ? 'Sold' : formatPrice(c.listing.price)}
++              </span>
++            </span>
++          ) : null}
+           {unread && !draft ? (
+             <span
+               className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-micro font-semibold ${
+diff --git a/web/src/components/inbox/inboxModel.ts b/web/src/components/inbox/inboxModel.ts
+index 3de992dc..ecddb608 100644
+--- a/web/src/components/inbox/inboxModel.ts
++++ b/web/src/components/inbox/inboxModel.ts
+@@ -120,6 +120,56 @@ export function conversationRole(
+   return isSelling ? 'selling' : 'buying';
+ }
+ 
++// ── Commerce badge ───────────────────────────────────────────────────────
++
++export type CommerceBadgeTone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral';
++
++/**
++ * Compact commerce-status label for inbox rows — a direct port of mobile's
++ * deriveInboxCommerceBadge (frontend/src/utils/conversationClassification.ts):
++ * order beats offer beats listing terminal state, same priority as the
++ * thread's context bar. Reads only the server-projected statuses the
++ * marketplace meta bag carries — returns null when it has nothing
++ * truthful to say, so a quiet thread never claims money in flight.
++ */
++export function deriveInboxCommerceBadge(
++  c: Conversation,
++): { label: string; tone: CommerceBadgeTone } | null {
++  const meta = marketplaceMeta(c);
++  if (meta.orderStatus) {
++    const map: Record<string, { label: string; tone: CommerceBadgeTone }> = {
++      pending: { label: 'Order placed', tone: 'brand' },
++      paid: { label: 'Paid', tone: 'brand' },
++      shipped: { label: 'Shipped', tone: 'brand' },
++      delivered: { label: 'Delivered', tone: 'success' },
++      completed: { label: 'Completed', tone: 'success' },
++      cancelled: { label: 'Cancelled', tone: 'danger' },
++      refunded: { label: 'Refunded', tone: 'danger' },
++    };
++    return map[meta.orderStatus] ?? null;
++  }
++  if (meta.offerStatus) {
++    const map: Record<string, { label: string; tone: CommerceBadgeTone }> = {
++      pending: { label: 'Offer pending', tone: 'warning' },
++      countered: { label: 'Countered', tone: 'warning' },
++      accepted: { label: 'Offer accepted', tone: 'success' },
++      rejected: { label: 'Offer declined', tone: 'danger' },
++      expired: { label: 'Offer expired', tone: 'neutral' },
++      withdrawn: { label: 'Offer withdrawn', tone: 'neutral' },
++    };
++    return map[meta.offerStatus] ?? null;
++  }
++  if (meta.listingStatus && meta.listingStatus !== 'active') {
++    const map: Record<string, { label: string; tone: CommerceBadgeTone }> = {
++      sold: { label: 'Sold', tone: 'neutral' },
++      paused: { label: 'Paused', tone: 'neutral' },
++      deleted: { label: 'Removed', tone: 'neutral' },
++    };
++    return map[meta.listingStatus] ?? null;
++  }
++  return null;
++}
++
+ // ── Last-message preview grammar ─────────────────────────────────────────
+ 
+ export type InboxDeliveryStatus = 'sending' | 'sent' | 'delivered' | 'read';
+diff --git a/web/src/components/pdp/BuyPanel.tsx b/web/src/components/pdp/BuyPanel.tsx
+index a5b80189..b74ba2a8 100644
+--- a/web/src/components/pdp/BuyPanel.tsx
++++ b/web/src/components/pdp/BuyPanel.tsx
+@@ -20,6 +20,7 @@ import { formatCount, timeAgo } from '@/lib/utils/format';
+ import { PdpPriceBlock } from './PdpPriceBlock';
+ import { PdpSellerCard } from './PdpSellerCard';
+ import { PdpActions } from './PdpActions';
++import { PdpSignalRow } from './PdpSignalRow';
+ import { PdpShippingInfo } from './PdpShippingInfo';
+ import { SizeGuideSheet } from './SizeGuideSheet';
+ import { BundleUpsellRow } from '@/components/bundle/BundleUpsellRow';
+@@ -114,9 +115,15 @@ export function BuyPanel({ listing }: BuyPanelProps) {
+         showToast={show}
+       />
+ 
++      {/* Conversational placement (eBay VI): the demand line plus the
++          fulfilment-trust row sit directly under the CTAs — the evidence
++          that closes the purchase reads at the decision point, not lower
++          in the disclosure block. Owners never see a benefits pitch for
++          their own listing. */}
+       {signalLine ? (
+         <p className="tnum mt-2.5 text-caption text-text-secondary">{signalLine}</p>
+       ) : null}
++      {!isOwner ? <PdpSignalRow listing={listing} /> : null}
+ 
+       {/* Quiet action row — Favourite affordance, count metrics, and overflow */}
+       <div className="mt-3 flex items-center border-b border-border-subtle pb-4">
+diff --git a/web/src/components/pdp/CuratedCollectionsRail.tsx b/web/src/components/pdp/CuratedCollectionsRail.tsx
+index 645b941c..79516613 100644
+--- a/web/src/components/pdp/CuratedCollectionsRail.tsx
++++ b/web/src/components/pdp/CuratedCollectionsRail.tsx
+@@ -19,6 +19,7 @@ import { useSession } from '@/lib/session/SessionProvider';
+ import { PdpSectionTitle } from './PdpSectionTitle';
+ import { AppImage } from '@/components/ui/AppImage';
+ import { Icon } from '@/components/ui/Icon';
++import { MediaBadge } from '@/components/ui/MediaBadge';
+ 
+ const LIVE = DATA_MODE === 'live';
+ 
+@@ -89,7 +90,7 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
+         </PdpSectionTitle>
+       </div>
+       <div
+-        className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:px-6"
++        className="no-scrollbar mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6"
+         role="list"
+         aria-label="Collections featuring this item"
+       >
+@@ -111,9 +112,9 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
+                 sizes="104px"
+                 fallbackIcon="layers"
+               />
+-              <span className="tnum absolute bottom-2 left-2 rounded-full bg-overlay px-1.5 py-0.5 text-meta text-scrim-text-primary">
++              <MediaBadge className="tnum absolute bottom-2 left-2">
+                 {c.itemCount} {c.itemCount === 1 ? 'piece' : 'pieces'}
+-              </span>
++              </MediaBadge>
+             </div>
+             {/* Copy — kicker, title, subtitle, open affordance */}
+             <div className="flex min-w-0 flex-1 items-center gap-3 p-3.5">
+diff --git a/web/src/components/pdp/PdpGallery.tsx b/web/src/components/pdp/PdpGallery.tsx
+index 690691ef..f4e6d92c 100644
+--- a/web/src/components/pdp/PdpGallery.tsx
++++ b/web/src/components/pdp/PdpGallery.tsx
+@@ -13,6 +13,7 @@ import Link from 'next/link';
+ import dynamic from 'next/dynamic';
+ import { AppImage } from '@/components/ui/AppImage';
+ import { Icon } from '@/components/ui/Icon';
++import { MediaBadge } from '@/components/ui/MediaBadge';
+ import { SustainabilityChip } from '@/components/ui/Badge';
+ import type { Listing } from '@/lib/contracts/domain';
+ import { useAuctionBoard } from '@/lib/hooks/auction-queries';
+@@ -81,13 +82,21 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
+   );
+ 
+   // ←/→ page the photos while the gallery owns focus or the pointer rests
+-  // on it. Editable targets keep their arrow keys; once the lightbox is
++  // on it; Home/End jump to the ends (same wrap-free grammar the lightbox
++  // rail uses). Editable targets keep their keys; once the lightbox is
+   // open it owns the same keys (its own document listener), so the stage
+   // never double-steps behind the overlay.
+   useEffect(() => {
+     if (images.length < 2 || lightbox) return;
+     const onKey = (e: KeyboardEvent) => {
+-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
++      if (
++        e.key !== 'ArrowLeft' &&
++        e.key !== 'ArrowRight' &&
++        e.key !== 'Home' &&
++        e.key !== 'End'
++      ) {
++        return;
++      }
+       const target = e.target as HTMLElement | null;
+       if (
+         target &&
+@@ -101,7 +110,9 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
+       const focused = galleryRef.current?.contains(target) ?? false;
+       if (!focused && !hoverRef.current) return;
+       e.preventDefault();
+-      step(e.key === 'ArrowRight' ? 1 : -1);
++      if (e.key === 'Home') setActive(0);
++      else if (e.key === 'End') setActive(images.length - 1);
++      else step(e.key === 'ArrowRight' ? 1 : -1);
+     };
+     document.addEventListener('keydown', onKey);
+     return () => document.removeEventListener('keydown', onKey);
+@@ -194,9 +205,9 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
+             </span>
+ 
+             {images.length > 1 ? (
+-              <span className="absolute bottom-3 right-3 rounded-md bg-overlay px-2 py-1 tnum text-meta font-medium text-scrim-text-primary">
++              <MediaBadge className="tnum absolute bottom-3 right-3">
+                 {current + 1} / {images.length}
+-              </span>
++              </MediaBadge>
+             ) : null}
+           </button>
+ 
+@@ -234,10 +245,19 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
+             </>
+           ) : null}
+ 
+-          {/* Time-bound urgency — only when a real auction window exists.
+-              Never rendered for ordinary listings: no deadline, no chip —
+-              and no board fetch or 1s tick for listings without linkage. */}
+-          {listing.auctionEndsAt != null || DATA_MODE !== 'live' ? (
++          {/* The urgency slot — one signal, bottom-left, only when a real
++              contract state exists: the same status vocabulary the buy
++              panel reads (reserved / paused take the slot outright — a
++              listing mid-checkout or on hold can't carry a live auction
++              deadline, so the board query stays unmounted for them);
++              otherwise a real auction window earns the countdown. Ordinary
++              listings get nothing — urgency is never fabricated. */}
++          {!listing.isSold &&
++          (listing.status === 'reserved' || listing.status === 'paused') ? (
++            <MediaBadge className="absolute bottom-3 left-3">
++              {listing.status === 'reserved' ? 'Reserved' : 'Paused'}
++            </MediaBadge>
++          ) : listing.auctionEndsAt != null || DATA_MODE !== 'live' ? (
+             <AuctionDeadlineChip listing={listing} />
+           ) : null}
+         </div>
+@@ -268,6 +288,15 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
+         ) : null}
+       </div>
+ 
++      {/* Photo index announcements — arrow/Home/End paging changes what
++          sighted users see; the live region keeps non-visual users in
++          step without repeating the visible counter's chrome. */}
++      {images.length > 1 ? (
++        <span aria-live="polite" className="sr-only">
++          Photo {current + 1} of {images.length}
++        </span>
++      ) : null}
++
+       {/* Fullscreen viewer — backdrop click / Escape / arrows / swipe */}
+       {lightbox ? (
+         <PdpLightbox
+@@ -328,9 +357,9 @@ function AuctionDeadlineChip({ listing }: { listing: Listing }) {
+   const remaining = Number.isFinite(endsAtMs) ? endsAtMs - Date.now() : 0;
+   if (remaining <= 0) return null;
+   return (
+-    <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-overlay px-2.5 py-1.5 text-caption font-semibold text-scrim-text-primary">
++    <MediaBadge className="absolute bottom-3 left-3">
+       <Icon name="auction" size={13} />
+       <span className="tnum">Ends in {formatDuration(remaining)}</span>
+-    </span>
++    </MediaBadge>
+   );
+ }
+diff --git a/web/src/components/pdp/PdpMarket.tsx b/web/src/components/pdp/PdpMarket.tsx
+index 1e0eb31a..a62839fd 100644
+--- a/web/src/components/pdp/PdpMarket.tsx
++++ b/web/src/components/pdp/PdpMarket.tsx
+@@ -11,14 +11,16 @@
+  * derives the same rows from the bundled dataset. The per-item sold strip
+  * is fixture-only — the live endpoint publishes aggregate stats, no card
+  * data — so in live mode the range row stands alone. Nothing is invented:
+- * a failed or empty live read simply omits its row, and the section
+- * self-omits when no row and no comp can render.
++ * failed history reads expose recovery while retaining cached evidence.
++ * The section self-omits only after an empty successful read.
+  */
+ 
+ import type { Listing } from '@/lib/contracts/domain';
+ import { usePdpMarketEvidence } from '@/lib/hooks/pdp-market-queries';
+ import { AppImage } from '@/components/ui/AppImage';
++import { MediaBadge } from '@/components/ui/MediaBadge';
+ import { Skeleton } from '@/components/ui/Skeleton';
++import { Button } from '@/components/ui/Button';
+ import { formatPrice } from '@/lib/utils/format';
+ import { PdpSectionTitle } from './PdpSectionTitle';
+ 
+@@ -45,7 +47,10 @@ interface InsightRow {
+ }
+ 
+ export function PdpMarket({ listing }: PdpMarketProps) {
+-  const { priceEvents, soldComps, isLoading } = usePdpMarketEvidence(listing);
++  const {
++    priceEvents, soldComps, isLoading, priceHistoryStatus,
++    isPriceHistoryFetching, retryPriceHistory,
++  } = usePdpMarketEvidence(listing);
+ 
+   // ── Insight rows — mirror mobile buildItemDetailDerived: only truthful
+   //    facts, muted for the secondary evidence. ──
+@@ -69,7 +74,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
+   const compItems = soldComps?.items ?? [];
+   const showDays = daysListed != null && daysListed >= 3;
+ 
+-  if (isLoading) {
++  if (isLoading && !priceEvents.length && !compsRange && !showDays && priceHistoryStatus !== 'error') {
+     return (
+       <section
+         className="border-t border-border-subtle py-6"
+@@ -111,7 +116,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
+         success: true,
+       });
+     }
+-  } else {
++  } else if (priceHistoryStatus === 'success') {
+     rows.push({
+       label: 'Price history',
+       value: 'No reductions recorded',
+@@ -135,7 +140,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
+ 
+   // No evidence at all → the section self-omits rather than publishing a
+   // lone "nothing happened" row (mobile hides the whole block likewise).
+-  if (!earliestEvent && !compsRange && !showDays) return null;
++  if (!earliestEvent && !compsRange && !showDays && priceHistoryStatus === 'success') return null;
+ 
+   return (
+     <section className="border-t border-border-subtle py-6" aria-labelledby="pdp-market">
+@@ -143,6 +148,21 @@ export function PdpMarket({ listing }: PdpMarketProps) {
+         Price history &amp; market
+       </PdpSectionTitle>
+ 
++      {priceHistoryStatus === 'pending' ? (
++        <p role="status" className="py-2.5 text-body text-text-secondary">
++          Loading price history…
++        </p>
++      ) : priceHistoryStatus === 'error' ? (
++        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1">
++          <p role="status" className="text-body text-text-secondary">
++            {priceEvents.length ? 'Couldn’t refresh price history. Showing the last loaded changes.' : 'Price history is unavailable.'}
++          </p>
++          <Button variant="quiet" onClick={retryPriceHistory} disabled={isPriceHistoryFetching} aria-label="Retry price history">
++            {isPriceHistoryFetching ? 'Retrying…' : 'Try again'}
++          </Button>
++        </div>
++      ) : null}
++
+       <dl>
+         {rows.map((row) => (
+           <div
+@@ -186,9 +206,9 @@ export function PdpMarket({ listing }: PdpMarketProps) {
+                       sizes="150px"
+                       className="w-full rounded-lg"
+                     />
+-                    <span className="absolute left-1.5 top-1.5 rounded bg-overlay px-1.5 py-0.5 text-meta font-semibold uppercase tracking-wide text-scrim-text-primary">
++                    <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-wide">
+                       Sold
+-                    </span>
++                    </MediaBadge>
+                   </div>
+                   <p className="clamp-1 mt-1.5 text-caption text-text-secondary">
+                     {comp.brand ? `${comp.brand} — ` : ''}
+diff --git a/web/src/components/pdp/PdpPriceBlock.tsx b/web/src/components/pdp/PdpPriceBlock.tsx
+index cd2b0a1c..25ec3ec4 100644
+--- a/web/src/components/pdp/PdpPriceBlock.tsx
++++ b/web/src/components/pdp/PdpPriceBlock.tsx
+@@ -1,13 +1,12 @@
+ 'use client';
+ 
+ /**
+- * PdpPriceBlock — brand eyebrow, title, price hero with discount badge,
++ * PdpPriceBlock — brand line, title, price hero with discount text,
+  * price-with-protection callout, structured facts grid (Condition, Size, Category),
+  * and size guide modal trigger.
+  */
+ 
+ import type { Listing } from '@/lib/contracts/domain';
+-import { Badge } from '@/components/ui/Badge';
+ import { Icon } from '@/components/ui/Icon';
+ import { formatPrice } from '@/lib/utils/format';
+ 
+@@ -43,7 +42,7 @@ export function PdpPriceBlock({
+         <span className="text-meta font-medium text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
+       ) : null}
+       {listing.brand ? (
+-        <span className="text-label text-text-secondary">
++        <span className="text-body-emphasis font-semibold text-text-secondary">
+           {listing.brand}
+         </span>
+       ) : null}
+@@ -57,10 +56,13 @@ export function PdpPriceBlock({
+         </span>
+         {hasPriceDrop ? (
+           <>
+-            <span className="tnum text-body-large text-text-muted line-through">
++            <s className="tnum text-body-large text-text-muted line-through">
++              <span className="sr-only">Was </span>
+               {formatPrice(listing.originalPrice)}
++            </s>
++            <span className="text-body font-semibold text-commerce-trust">
++              {discountPercent}% off
+             </span>
+-            <Badge variant="success">-{discountPercent}%</Badge>
+           </>
+         ) : null}
+       </div>
+diff --git a/web/src/components/pdp/PdpRailScroller.tsx b/web/src/components/pdp/PdpRailScroller.tsx
+index c6fd46d4..5361100c 100644
+--- a/web/src/components/pdp/PdpRailScroller.tsx
++++ b/web/src/components/pdp/PdpRailScroller.tsx
+@@ -54,7 +54,7 @@ export function PdpRailScroller({ children, className = '' }: PdpRailScrollerPro
+     <div
+       ref={ref}
+       role="list"
+-      className={`no-scrollbar flex gap-2 overflow-x-auto px-4 sm:px-6 ${className}`}
++      className={`no-scrollbar flex gap-2 overflow-x-auto px-4 sm:px-6 [&_.group:hover_h3]:underline [&_.group:hover_h3]:underline-offset-2 ${className}`}
+       style={mask ? { WebkitMaskImage: mask, maskImage: mask } : undefined}
+     >
+       {children}
+diff --git a/web/src/components/pdp/PdpRails.tsx b/web/src/components/pdp/PdpRails.tsx
+index f6453a36..d719984e 100644
+--- a/web/src/components/pdp/PdpRails.tsx
++++ b/web/src/components/pdp/PdpRails.tsx
+@@ -21,6 +21,8 @@ import { Icon } from '@/components/ui/Icon';
+ import { Skeleton } from '@/components/ui/Skeleton';
+ import { PdpSectionTitle } from './PdpSectionTitle';
+ import { PdpRailScroller } from './PdpRailScroller';
++import { useHydrated } from '@/lib/store/useStore';
++import { useRecentlyViewed } from '@/lib/store/recentlyViewed';
+ import { formatCount } from '@/lib/utils/format';
+ 
+ interface PdpRailsProps {
+@@ -50,6 +52,19 @@ export function PdpRails({
+   const seller = listing.seller;
+   const sellerUsername = seller?.username ?? null;
+ 
++  // Visited treatment — the session's own viewed trail (persisted store,
++  // hydration-gated like every persisted read) gives the rails' titles a
++  // real "seen" state, the equivalent of :visited for tile links. The
++  // recently-viewed rail itself stays undimmed — being seen is its
++  // premise, not a signal.
++  const hydrated = useHydrated();
++  const viewedIds = useRecentlyViewed((s) => s.listingIds);
++  const seen = useMemo(() => new Set(viewedIds), [viewedIds]);
++  const tileClass = (id: string) =>
++    `w-[150px] shrink-0 sm:w-[180px]${
++      hydrated && seen.has(id) ? ' [&_h3_span]:text-text-secondary' : ''
++    }`;
++
+   /**
+    * Match basis for the similar rail — the source (live: the
+    * /listings/:id/related category+brand match; fixture: the brand,
+@@ -153,7 +168,7 @@ export function PdpRails({
+           )}
+           <PdpRailScroller>
+             {sellerItems.map((item) => (
+-              <div key={item.id} role="listitem" className="w-[150px] shrink-0 sm:w-[180px]">
++              <div key={item.id} role="listitem" className={tileClass(item.id)}>
+                 <ProductTile item={mapListingToDiscoverySummary(item)} />
+               </div>
+             ))}
+@@ -171,7 +186,7 @@ export function PdpRails({
+           </div>
+           <PdpRailScroller>
+             {similarItems.map((item) => (
+-              <div key={item.id} role="listitem" className="w-[150px] shrink-0 sm:w-[180px]">
++              <div key={item.id} role="listitem" className={tileClass(item.id)}>
+                 <ProductTile item={mapListingToDiscoverySummary(item)} />
+               </div>
+             ))}
+diff --git a/web/src/components/pdp/PdpSellerCard.tsx b/web/src/components/pdp/PdpSellerCard.tsx
+index 25dfd7c3..da59f2c9 100644
+--- a/web/src/components/pdp/PdpSellerCard.tsx
++++ b/web/src/components/pdp/PdpSellerCard.tsx
+@@ -100,7 +100,12 @@ export function PdpSellerCard({
+           Visit shop
+         </Link>
+       ) : (
+-        <FollowButton userId={seller.id} size="sm" className="shrink-0" />
++        <FollowButton
++          userId={seller.id}
++          size="sm"
++          idleVariant="outline"
++          className="shrink-0"
++        />
+       )}
+     </div>
+   );
+diff --git a/web/src/components/pdp/SeenInLooksRail.tsx b/web/src/components/pdp/SeenInLooksRail.tsx
+index a6fd2609..766d0a96 100644
+--- a/web/src/components/pdp/SeenInLooksRail.tsx
++++ b/web/src/components/pdp/SeenInLooksRail.tsx
+@@ -85,7 +85,7 @@ export function SeenInLooksRail({ listing }: SeenInLooksRailProps) {
+         Styled by the community
+       </p>
+       <div
+-        className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:px-6"
++        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6"
+         role="list"
+         aria-label="Looks featuring this item"
+       >
+diff --git a/web/src/components/pdp/useBuyPanelWorkflow.ts b/web/src/components/pdp/useBuyPanelWorkflow.ts
+index 4276e660..375f5972 100644
+--- a/web/src/components/pdp/useBuyPanelWorkflow.ts
++++ b/web/src/components/pdp/useBuyPanelWorkflow.ts
+@@ -139,6 +139,16 @@ export function useBuyPanelWorkflow(listing: Listing) {
+           : `${formatCount(listing.likes)} people like this`,
+       );
+     }
++    // Watcher-analog — the engagement rollup's board saves (live payloads
++    // only; the contract leaves it absent rather than zero). "X watchers"
++    // on eBay's VI page; here it's the same intent made visible.
++    if (typeof listing.collectionSaveCount === 'number' && listing.collectionSaveCount > 0) {
++      demand.push(
++        listing.collectionSaveCount === 1
++          ? 'saved to 1 board'
++          : `saved to ${formatCount(listing.collectionSaveCount)} boards`,
++      );
++    }
+     if (soldComps && soldComps.count >= 2) {
+       demand.push(`${soldComps.count} similar sold`);
+     }
+diff --git a/web/src/components/search/ActiveFilterChips.tsx b/web/src/components/search/ActiveFilterChips.tsx
+index 4f1591eb..005d35fd 100644
+--- a/web/src/components/search/ActiveFilterChips.tsx
++++ b/web/src/components/search/ActiveFilterChips.tsx
+@@ -1,10 +1,24 @@
+ 'use client';
+ 
+ /**
+- * ActiveFilterChips — scrollable horizontal chip rail for applied search/browse filters.
+- * Features Depop/Vinted-style instant dismiss pill tags with swatches and 'Clear all'.
++ * ActiveFilterChips — the applied-filters overview: a horizontally
++ * scrollable row of removable chips, one per user-applied constraint,
++ * in fixed facet-group order (see useResultsChips — group position
++ * never reshuffles when a neighbour is removed). Behavioural contract:
++ *
++ * - Each chip removes exactly one constraint; the write goes through
++ *   the URL-owned filter set, so the facet control that set it unticks
++ *   in the same render.
++ * - "Clear all" is a separate control pinned at the row's end — a
++ *   sibling of the chip list, never an item in its reading order.
++ * - Keyboard removal keeps focus in the surface: the removed chip's
++ *   slot hands focus to the chip that slid into it; the last chip (or
++ *   Clear all) hands it to the host's fallback via onChipsEmptied.
++ * - The row collapses on a grid-rows transition instead of unmounting,
++ *   so the results below ease up rather than jump when it empties.
+  */
+ 
++import { useLayoutEffect, useRef } from 'react';
+ import { Icon } from '@/components/ui/Icon';
+ 
+ export interface ResultsChip {
+@@ -12,51 +26,99 @@ export interface ResultsChip {
+   label: string;
+   /** Colour chips carry the vocabulary swatch. */
+   swatch?: string;
++  /** Group-aware accessible name — e.g. "Remove size filter: M". */
++  ariaLabel?: string;
+   onRemove: () => void;
+ }
+ 
+ interface ActiveFilterChipsProps {
+   chips: ResultsChip[];
+   onClearAll: () => void;
++  /** Focus landing when the last chip unmounts — the host points this at
++   *  a stable nearby region (the results toolbar). */
++  onChipsEmptied?: () => void;
+ }
+ 
+-export function ActiveFilterChips({ chips, onClearAll }: ActiveFilterChipsProps) {
+-  if (chips.length === 0) return null;
++export function ActiveFilterChips({
++  chips,
++  onClearAll,
++  onChipsEmptied,
++}: ActiveFilterChipsProps) {
++  const listRef = useRef<HTMLDivElement>(null);
++  // Index of the control that asked for removal — after the URL write
++  // lands and the chips re-derive, the layout effect hands focus to
++  // whatever slid into that slot, so a keyboard user never drops to
++  // <body> mid-refinement.
++  const pendingFocus = useRef<number | null>(null);
++
++  useLayoutEffect(() => {
++    if (pendingFocus.current === null) return;
++    const index = pendingFocus.current;
++    pendingFocus.current = null;
++    const buttons = listRef.current?.querySelectorAll('button');
++    if (buttons && buttons.length > 0) {
++      buttons[Math.min(index, buttons.length - 1)].focus();
++    } else {
++      onChipsEmptied?.();
++    }
++  }, [chips, onChipsEmptied]);
++
++  const open = chips.length > 0;
+ 
+   return (
+     <div
+-      className="no-scrollbar -mt-0.5 flex items-center gap-1.5 overflow-x-auto px-4 pb-2.5 sm:px-6"
+-      role="list"
+-      aria-label="Active filters"
++      className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
++        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
++      }`}
+     >
+-      {chips.map((chip) => (
+-        <div key={chip.key} role="listitem" className="shrink-0">
+-          <button
+-            type="button"
+-            onClick={chip.onRemove}
+-            aria-label={`Remove filter: ${chip.label}`}
+-            className="pressable inline-flex h-8 items-center gap-1 rounded-full bg-surface-alt pl-3 pr-2 text-caption font-semibold text-text-primary hover:bg-surface-raised"
+-          >
+-            {chip.swatch ? (
+-              <span
+-                aria-hidden
+-                className="h-3 w-3 shrink-0 rounded-full border border-border-subtle"
+-                style={{ backgroundColor: chip.swatch }}
+-              />
+-            ) : null}
+-            <span className="max-w-44 truncate">{chip.label}</span>
+-            <Icon name="close" size={13} className="shrink-0 text-text-muted" />
+-          </button>
+-        </div>
+-      ))}
+-      <div role="listitem" className="shrink-0">
+-        <button
+-          type="button"
+-          onClick={onClearAll}
+-          className="pressable h-8 px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
+-        >
+-          Clear all
+-        </button>
++      <div className="min-h-0 overflow-hidden">
++        {open ? (
++          <div className="-mt-0.5 flex items-center gap-1.5 px-4 pb-2.5 sm:px-6">
++            <div
++              ref={listRef}
++              role="list"
++              aria-label="Active filters"
++              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto"
++            >
++              {chips.map((chip, i) => (
++                <div key={chip.key} role="listitem" className="shrink-0">
++                  <button
++                    type="button"
++                    onClick={() => {
++                      pendingFocus.current = i;
++                      chip.onRemove();
++                    }}
++                    aria-label={chip.ariaLabel ?? `Remove filter: ${chip.label}`}
++                    className="pressable inline-flex h-8 items-center gap-1 rounded-full bg-surface-alt pl-3 pr-2 text-caption font-semibold text-text-primary hover:bg-surface-raised"
++                  >
++                    {chip.swatch ? (
++                      <span
++                        aria-hidden
++                        className="h-3 w-3 shrink-0 rounded-full border border-border-subtle"
++                        style={{ backgroundColor: chip.swatch }}
++                      />
++                    ) : null}
++                    <span className="max-w-44 truncate">{chip.label}</span>
++                    <Icon name="close" size={13} className="shrink-0 text-text-muted" />
++                  </button>
++                </div>
++              ))}
++            </div>
++            {/* Outside the list's reading order — a distinct bulk action,
++                not another removable constraint. Stays pinned while the
++                chips scroll on narrow viewports. */}
++            <button
++              type="button"
++              onClick={() => {
++                pendingFocus.current = chips.length;
++                onClearAll();
++              }}
++              className="pressable h-8 shrink-0 px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
++            >
++              Clear all
++            </button>
++          </div>
++        ) : null}
+       </div>
+     </div>
+   );
+diff --git a/web/src/components/search/BrowseClient.tsx b/web/src/components/search/BrowseClient.tsx
+index 554ecaa9..842115f8 100644
+--- a/web/src/components/search/BrowseClient.tsx
++++ b/web/src/components/search/BrowseClient.tsx
+@@ -14,6 +14,7 @@ import { useFacetParams } from './useFacetParams';
+ import { useSortParam } from './useSortParam';
+ import { useCategoryDirectory } from './useCategoryDirectory';
+ import { DATA_MODE } from '@/lib/api/client';
++import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
+ import { useListings } from '@/lib/hooks/queries';
+ 
+ export function BrowseClient() {
+@@ -33,6 +34,23 @@ export function BrowseClient() {
+     [category, filters],
+   );
+ 
++  // The rail scope overrides any ?category= facet — without clearing it
++  // here, the dormant param would silently revive the moment the rail
++  // returned to "All" (a filter the user never saw applied).
++  const selectCategory = (slug: string | null) => {
++    setCategory(slug);
++    if (slug !== null && filters.categories.length > 0) {
++      setFilters({ ...filters, categories: [] });
++    }
++  };
++
++  // Live mode debounces facets into the request — a price keystroke
++  // would otherwise mint a fetch per digit (the superseded ones abort,
++  // but still leave the client). URL/chips stay instant; fixture mode
++  // filters client-side so it keeps the live set.
++  const debouncedFilters = useDebouncedValue(effectiveFilters, 250);
++  const queryFilters = DATA_MODE === 'live' ? debouncedFilters : effectiveFilters;
++
+   // Facets + sort ride the wire in live mode — the server owns the set,
+   // the order and the count.
+   const {
+@@ -47,7 +65,7 @@ export function BrowseClient() {
+   } = useListings(
+     category ?? undefined,
+     undefined,
+-    { filters: effectiveFilters, sort },
++    { filters: queryFilters, sort },
+   );
+   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+ 
+@@ -64,14 +82,14 @@ export function BrowseClient() {
+         className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-3 sm:px-6"
+         aria-label="Categories"
+       >
+-        <Chip selected={category === null} onClick={() => setCategory(null)}>
++        <Chip selected={category === null} onClick={() => selectCategory(null)}>
+           All
+         </Chip>
+         {categories.map((cat) => (
+           <Chip
+             key={cat.slug}
+             selected={category === cat.slug}
+-            onClick={() => setCategory(cat.slug)}
++            onClick={() => selectCategory(cat.slug)}
+           >
+             {cat.name}
+           </Chip>
+diff --git a/web/src/components/search/CategoryClient.tsx b/web/src/components/search/CategoryClient.tsx
+index 7c6283be..38884382 100644
+--- a/web/src/components/search/CategoryClient.tsx
++++ b/web/src/components/search/CategoryClient.tsx
+@@ -15,6 +15,7 @@ import { RefinedResults } from './RefinedResults';
+ import { useFacetParams } from './useFacetParams';
+ import { useSortParam } from './useSortParam';
+ import { DATA_MODE } from '@/lib/api/client';
++import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
+ import { useListings } from '@/lib/hooks/queries';
+ import { useCategoryDirectory } from './useCategoryDirectory';
+ 
+@@ -49,6 +50,13 @@ export function CategoryClient({ slug }: { slug: string }) {
+     [filters],
+   );
+ 
++  // Live mode debounces facets into the request — a price keystroke
++  // would otherwise mint a fetch per digit (the superseded ones abort,
++  // but still leave the client). URL/chips stay instant; fixture mode
++  // filters client-side so it keeps the live set.
++  const debouncedFilters = useDebouncedValue(effectiveFilters, 250);
++  const queryFilters = DATA_MODE === 'live' ? debouncedFilters : effectiveFilters;
++
+   // Sub-scope, facets and sort ride the wire in live mode — the server
+   // owns the set, the order and the count.
+   const {
+@@ -64,7 +72,7 @@ export function CategoryClient({ slug }: { slug: string }) {
+     category ? slug : undefined,
+     undefined,
+     {
+-      filters: effectiveFilters,
++      filters: queryFilters,
+       sort,
+       // A sub param that isn't a direct child (a grandchild node id like
+       // 'women-knitwear', or a display name from an old link) still goes
+diff --git a/web/src/components/search/PriceFacetGroup.tsx b/web/src/components/search/PriceFacetGroup.tsx
+index d80c0793..31809373 100644
+--- a/web/src/components/search/PriceFacetGroup.tsx
++++ b/web/src/components/search/PriceFacetGroup.tsx
+@@ -5,7 +5,7 @@
+  * Commits on Enter or blur with sheet-parity live update feel.
+  */
+ 
+-import { useEffect, useState } from 'react';
++import { useEffect, useRef, useState } from 'react';
+ import type { ListingFilters } from '@/components/filters/filterTypes';
+ 
+ const FIELD =
+@@ -19,10 +19,20 @@ interface PriceFacetGroupProps {
+ export function PriceFacetGroup({ filters, onChange }: PriceFacetGroupProps) {
+   const [min, setMin] = useState(filters.priceMin?.toString() ?? '');
+   const [max, setMax] = useState(filters.priceMax?.toString() ?? '');
++  const minRef = useRef<HTMLInputElement>(null);
++  const maxRef = useRef<HTMLInputElement>(null);
+ 
+   useEffect(() => {
+-    setMin(filters.priceMin?.toString() ?? '');
+-    setMax(filters.priceMax?.toString() ?? '');
++    // External writes (chip removal, Back) must land — but a commit from
++    // the sibling field firing while this input is focused would wipe
++    // keystrokes mid-word. The focused field keeps its in-flight text;
++    // blur commits it anyway.
++    if (document.activeElement !== minRef.current) {
++      setMin(filters.priceMin?.toString() ?? '');
++    }
++    if (document.activeElement !== maxRef.current) {
++      setMax(filters.priceMax?.toString() ?? '');
++    }
+   }, [filters.priceMin, filters.priceMax]);
+ 
+   const commit = () => {
+@@ -47,6 +57,7 @@ export function PriceFacetGroup({ filters, onChange }: PriceFacetGroupProps) {
+           £
+         </span>
+         <input
++          ref={minRef}
+           inputMode="decimal"
+           value={min}
+           onChange={(e) => setMin(e.target.value)}
+@@ -68,6 +79,7 @@ export function PriceFacetGroup({ filters, onChange }: PriceFacetGroupProps) {
+           £
+         </span>
+         <input
++          ref={maxRef}
+           inputMode="decimal"
+           value={max}
+           onChange={(e) => setMax(e.target.value)}
+diff --git a/web/src/components/search/RefinedResults.tsx b/web/src/components/search/RefinedResults.tsx
+index 7a4b3ff8..4a0fcd46 100644
+--- a/web/src/components/search/RefinedResults.tsx
++++ b/web/src/components/search/RefinedResults.tsx
+@@ -16,7 +16,7 @@
+  * coverage: skeleton, filtered-empty, empty, populated.
+  */
+ 
+-import { useCallback, useMemo, useState } from 'react';
++import { useCallback, useMemo, useRef, useState } from 'react';
+ import Link from 'next/link';
+ import { StateGate } from '@/components/flagship/StateGate';
+ import { MasonryGrid } from '@/components/feed/MasonryGrid';
+@@ -92,6 +92,10 @@ interface RefinedResultsProps {
+   /** Content above the grid inside the results column (e.g. member matches). */
+   preamble?: React.ReactNode;
+   onSaveSearch?: (filters: ListingFilters) => void;
++  /** True when the current query+facets are already saved — the toolbar
++   *  affordance renders its filled/"Saved" state; re-pressing still runs
++   *  onSaveSearch (the host's duplicate check owns the response). */
++  saveSearchSaved?: boolean;
+   /** Full empty surface — when the result set is empty this renders in
+    *  place of both EmptyState branches, keeping the rail, toolbar and
+    *  chips intact around it (eBay: a zero-hit query keeps the facets).
+@@ -127,6 +131,7 @@ export function RefinedResults({
+   notice,
+   preamble,
+   onSaveSearch,
++  saveSearchSaved = false,
+   emptyContent,
+   emptyTitle = 'Nothing here yet',
+   emptySubtitle = 'Check back soon — new items arrive daily.',
+@@ -135,11 +140,11 @@ export function RefinedResults({
+ }: RefinedResultsProps) {
+   const baseColumns = useResultColumns();
+   const [dense, setDense] = useState(false);
+-  // Compact adds a column at every breakpoint — the standard cap (5) is
+-  // a readability ceiling, not a toggle ceiling: at xl the base is
+-  // already 5, so dense is allowed one more before tiles read as a
++  // Compact adds a column at every breakpoint — the standard cap (6) is
++  // a readability ceiling, not a toggle ceiling: at 1440+ the base is
++  // already 6, so dense is allowed one more before tiles read as a
+   // spreadsheet (≈175px tiles inside the railed column).
+-  const columns = dense ? Math.min(6, baseColumns + 1) : baseColumns;
++  const columns = dense ? Math.min(7, baseColumns + 1) : baseColumns;
+   const sentinelRef = useLoadMoreSentinel(
+     hasMore && !isLoadingMore && !loadMoreError && !!onLoadMore,
+     onLoadMore,
+@@ -148,6 +153,9 @@ export function RefinedResults({
+   // One facet surface per viewport — the lg rail owns desktop; the sheet
+   // only exists below lg (and auto-dismisses across a resize crossing).
+   const isDesktop = useMediaQuery('(min-width: 1024px)');
++  // Focus landing when the last applied-filter chip unmounts — the
++  // toolbar is the stable chrome the chips live inside.
++  const toolbarRef = useRef<HTMLDivElement>(null);
+ 
+   const filtered = useMemo(() => {
+     const narrowed = applyListingFilters(listings, filters);
+@@ -218,12 +226,40 @@ export function RefinedResults({
+       <div className="min-w-0">
+         {/* Sticky results toolbar — count left, sort + filters right.
+             Sits directly under the header (56px below md, 64px at md+). */}
+-        <div className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm md:top-16">
++        <div
++          ref={toolbarRef}
++          tabIndex={-1}
++          className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm focus:outline-none md:top-16"
++        >
+           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-2.5 pt-2 sm:px-6">
+-            <div className="min-w-0 flex-1">
++            {/* Live region — a chip removal or facet toggle re-announces
++                the query + count so keyboard/AT users hear the change. */}
++            <div className="min-w-0 flex-1" aria-live="polite">
+               {heading(isLoading ? null : displayCount)}
+             </div>
+             <div className="flex shrink-0 items-center gap-1.5">
++              {/* Save-search entry — desktop only: below lg the same
++                  action lives inside FilterSheet (one surface per
++                  viewport, same rule as the rail/sheet split). */}
++              {onSaveSearch ? (
++                <button
++                  type="button"
++                  onClick={() => onSaveSearch(filters)}
++                  aria-label={
++                    saveSearchSaved
++                      ? 'This search is saved'
++                      : 'Save this search'
++                  }
++                  className={`pressable hidden h-8 items-center gap-1.5 rounded-md px-2 text-caption font-semibold lg:inline-flex ${
++                    saveSearchSaved
++                      ? 'text-text-primary'
++                      : 'text-text-secondary hover:text-text-primary'
++                  }`}
++                >
++                  <Icon name="bookmark" size={14} filled={saveSearchSaved} />
++                  <span>{saveSearchSaved ? 'Saved' : 'Save search'}</span>
++                </button>
++              ) : null}
+               <SortDropdown value={sort} onChange={onSortChange} />
+               <button
+                 type="button"
+@@ -244,6 +280,8 @@ export function RefinedResults({
+                 variant="secondary"
+                 size="sm"
+                 icon="filter"
++                aria-haspopup="dialog"
++                aria-expanded={sheetOpen}
+                 onClick={() => setSheetOpen(true)}
+                 className="lg:hidden"
+               >
+@@ -255,6 +293,7 @@ export function RefinedResults({
+           <ActiveFilterChips
+             chips={chips}
+             onClearAll={() => onFiltersChange(EMPTY_FILTERS)}
++            onChipsEmptied={() => toolbarRef.current?.focus()}
+           />
+         </div>
+ 
+@@ -267,11 +306,17 @@ export function RefinedResults({
+           <StateGate
+             domain={stateDomain}
+             isLoading={false}
+-            isError={isError === true && !isLoading}
++            isError={isError === true && !isLoading && listings.length === 0}
++            stale={isError === true && listings.length > 0}
+             onRetry={onRetry}
+           >
+             {isLoading || units.length > 0 ? (
+-              <MasonryGrid units={units} columns={columns} isLoading={isLoading} />
++              <MasonryGrid
++                units={units}
++                columns={columns}
++                isLoading={isLoading}
++                uniformRatio={0.75}
++              />
+             ) : emptyContent ? (
+               emptyContent
+             ) : activeCount > 0 ? (
+@@ -331,7 +376,7 @@ export function RefinedResults({
+                   <Link
+                     key={term.toLowerCase()}
+                     href={`/search?q=${encodeURIComponent(term)}`}
+-                    className="pressable inline-flex h-9 items-center rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
++                    className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+                   >
+                     {term}
+                   </Link>
+diff --git a/web/src/components/search/RefinementRail.tsx b/web/src/components/search/RefinementRail.tsx
+index a11b9015..f653a40a 100644
+--- a/web/src/components/search/RefinementRail.tsx
++++ b/web/src/components/search/RefinementRail.tsx
+@@ -11,7 +11,7 @@
+  * keeps the sheet/toolbar pattern.
+  */
+ 
+-import { useMemo, useState } from 'react';
++import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+ import { Icon } from '@/components/ui/Icon';
+ import { useCategoryDirectory } from './useCategoryDirectory';
+ import type { Listing, ListingCondition } from '@/lib/contracts/domain';
+@@ -70,6 +70,17 @@ export function RefinementRail({
+ }: RefinementRailProps) {
+   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+   const [expandedOptions, setExpandedOptions] = useState<Record<string, boolean>>({});
++  const railRef = useRef<HTMLDivElement>(null);
++  // Clear-all unmounts its own button the moment the write lands —
++  // remember the intent so focus lands on the first facet group instead
++  // of dropping to <body>.
++  const clearFocusPending = useRef(false);
++
++  useLayoutEffect(() => {
++    if (!clearFocusPending.current || activeCount > 0) return;
++    clearFocusPending.current = false;
++    railRef.current?.querySelector('button')?.focus();
++  }, [activeCount]);
+ 
+   const { categories: directoryCategories } = useCategoryDirectory();
+   const categoryNames = useMemo(
+@@ -138,15 +149,6 @@ export function RefinementRail({
+     }
+ 
+     g.push(
+-      {
+-        key: 'brand',
+-        title: 'Brand',
+-        options: optionsWithSelected(listings, filters, 'brand'),
+-        isSelected: (o) =>
+-          filters.brands.some((b) => b.trim().toLowerCase() === o.value),
+-        toggle: (o) =>
+-          onChange({ ...filters, brands: toggleValue(filters.brands, o.label) }),
+-      },
+       {
+         key: 'size',
+         title: 'Size',
+@@ -156,6 +158,15 @@ export function RefinementRail({
+         toggle: (o) =>
+           onChange({ ...filters, sizes: toggleValue(filters.sizes, o.label) }),
+       },
++      {
++        key: 'brand',
++        title: 'Brand',
++        options: optionsWithSelected(listings, filters, 'brand'),
++        isSelected: (o) =>
++          filters.brands.some((b) => b.trim().toLowerCase() === o.value),
++        toggle: (o) =>
++          onChange({ ...filters, brands: toggleValue(filters.brands, o.label) }),
++      },
+       {
+         key: 'colour',
+         title: 'Colour',
+@@ -208,21 +219,23 @@ export function RefinementRail({
+   );
+ 
+   return (
+-    <div className="pb-4">
+-      <div className="flex h-9 items-center justify-between">
+-        <h2 className="text-label text-text-muted">
+-          Refine
+-        </h2>
+-        {activeCount > 0 ? (
++    <div ref={railRef} className="pb-4">
++      {/* No "Refine" heading — the groups label themselves. The row only
++          exists to host Clear all, and only while facets are applied. */}
++      {activeCount > 0 ? (
++        <div className="flex h-9 items-center justify-end">
+           <button
+             type="button"
+-            onClick={onClearAll}
++            onClick={() => {
++              clearFocusPending.current = true;
++              onClearAll();
++            }}
+             className="pressable rounded-md px-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+           >
+             Clear all
+           </button>
+-        ) : null}
+-      </div>
++        </div>
++      ) : null}
+ 
+       <ul className="divide-y divide-border-subtle border-b border-border-subtle">
+         {activeGroups.map((group) => {
+@@ -243,7 +256,7 @@ export function RefinementRail({
+                 }
+                 className="pressable flex h-10 w-full items-center justify-between text-left"
+               >
+-                <span className="text-label text-text-primary">
++                <span className="text-body-emphasis font-semibold text-text-primary">
+                   {group.title}
+                 </span>
+                 <Icon
+@@ -291,7 +304,7 @@ export function RefinementRail({
+       </ul>
+ 
+       <div className="pt-3">
+-        <h3 className="text-label text-text-muted">
++        <h3 className="text-body-emphasis font-semibold text-text-primary">
+           Price
+         </h3>
+         <PriceFacetGroup filters={filters} onChange={onChange} />
+diff --git a/web/src/components/search/SearchClient.tsx b/web/src/components/search/SearchClient.tsx
+index 923d6999..fe643706 100644
+--- a/web/src/components/search/SearchClient.tsx
++++ b/web/src/components/search/SearchClient.tsx
+@@ -50,6 +50,13 @@ export function SearchClient() {
+   // params the rail/sheet write through setFilters.
+   const [filters, setFilters] = useFacetParams();
+   const hasFacets = countActiveFilters(filters) > 0;
++  // The request input trails the facet state by a beat: URL, chips and
++  // facet counts update instantly, but a live fetch keyed on raw filters
++  // would stack one request per price keystroke (each superseded one
++  // aborts, yet still leaves the client). Fixture mode needs no debounce
++  // — its filtering is a local predicate, not a fetch.
++  const debouncedFilters = useDebouncedValue(filters, 250);
++  const queryFilters = DATA_MODE === 'live' ? debouncedFilters : filters;
+ 
+   const [input, setInput] = useState(q);
+   useEffect(() => setInput(q), [q]);
+@@ -70,7 +77,7 @@ export function SearchClient() {
+     fetchNextPage,
+     isFetchingNextPage,
+     isFetchNextPageError,
+-  } = useListings(undefined, rawParam, { limit: 24, filters, sort });
++  } = useListings(undefined, rawParam, { limit: 24, filters: queryFilters, sort });
+   const serverResults = useMemo(() => fetched?.items ?? [], [fetched]);
+   const match = useMemo(
+     () => matchListings(serverResults, q),
+@@ -89,13 +96,22 @@ export function SearchClient() {
+   // "Did you mean" — the correction query only exists when it could
+   // display: live mode, a canonical suggestion, and a zero-hit raw pass.
+   const shouldCorrect =
+-    DATA_MODE === 'live' && suggestion !== null && surfaceEmpty;
++    DATA_MODE === 'live' && !isLoading && !isError && suggestion !== null && surfaceEmpty;
+   const correctionParam = shouldCorrect ? (suggestion ?? undefined) : rawParam;
+-  const { data: correctedFetched, isLoading: correctedLoading, refetch: refetchCorrected } =
++  const {
++    data: correctedFetched,
++    isLoading: correctedLoading,
++    isError: correctedError,
++    refetch: refetchCorrected,
++    hasNextPage: correctedHasNextPage,
++    fetchNextPage: fetchCorrectedNextPage,
++    isFetchingNextPage: isFetchingCorrectedNextPage,
++    isFetchNextPageError: isCorrectedNextPageError,
++  } =
+     useListings(undefined, correctionParam, {
+       enabled: DATA_MODE !== 'live' || shouldCorrect,
+       limit: 24,
+-      filters,
++      filters: queryFilters,
+       sort,
+     });
+   const relaxedMatch = useMemo(() => {
+@@ -118,23 +134,26 @@ export function SearchClient() {
+   const surfaceListings = isRelaxed ? relaxed : primaryListings;
+   const surfaceScores = isRelaxed ? relaxedMatch.scores : match.scores;
+   const surfaceLoading =
+-    isLoading || (suggestion !== null && surfaceEmpty && correctedLoading);
++    isLoading || (shouldCorrect && correctedLoading);
++  const surfaceError = isError || (shouldCorrect && correctedError);
++  const surfaceHasNextPage = isRelaxed ? correctedHasNextPage : hasNextPage;
++  const surfaceFetchingNextPage = isRelaxed ? isFetchingCorrectedNextPage : isFetchingNextPage;
++  const surfaceNextPageError = isRelaxed ? isCorrectedNextPageError : isFetchNextPageError;
++  const fetchSurfaceNextPage = isRelaxed ? fetchCorrectedNextPage : fetchNextPage;
+   const exhausted =
+     q.length > 0 &&
+-    !isError &&
+-    !isLoading &&
+-    !correctedLoading &&
++    !surfaceError &&
++    !surfaceLoading &&
+     surfaceEmpty &&
+     relaxed.length === 0;
+ 
+   // Infinite scroll — the tail sentinel walks the server's nextCursor
+-  const loadMoreResults = useCallback(() => void fetchNextPage(), [fetchNextPage]);
++  const loadMoreResults = useCallback(() => void fetchSurfaceNextPage(), [fetchSurfaceNextPage]);
+   const resultsSentinelRef = useLoadMoreSentinel(
+     DATA_MODE === 'live' &&
+-      !isRelaxed &&
+-      hasNextPage === true &&
+-      !isFetchingNextPage &&
+-      !isFetchNextPageError,
++      surfaceHasNextPage === true &&
++      !surfaceFetchingNextPage &&
++      !surfaceNextPageError,
+     loadMoreResults,
+   );
+ 
+@@ -211,6 +230,12 @@ export function SearchClient() {
+     autocomplete.isError,
+   ]);
+ 
++  // A live response can shorten the options while a keyboard highlight
++  // is active. Keep both aria-activedescendant and Enter in range.
++  useEffect(() => {
++    setActiveSug((index) => Math.min(index, rows.length - 1));
++  }, [rows.length]);
++
+   useEffect(() => {
+     if (!savedSyncError) return;
+     toast.show(
+@@ -264,7 +289,7 @@ export function SearchClient() {
+     } else if (e.key === 'Enter' && activeSug >= 0) {
+       e.preventDefault();
+       const row = rows[activeSug];
+-      runSearch(row.term, row.category?.slug);
++      if (row) runSearch(row.term, row.category?.slug);
+     }
+   };
+ 
+@@ -325,7 +350,7 @@ export function SearchClient() {
+           query={q}
+           listings={surfaceListings}
+           isLoading={surfaceLoading}
+-          isError={isError}
++          isError={surfaceError}
+           filters={filters}
+           onFiltersChange={setFilters}
+           relevanceScores={surfaceScores}
+@@ -355,10 +380,10 @@ export function SearchClient() {
+               />
+             ) : undefined
+           }
+-          hasNextPage={hasNextPage}
+-          isFetchingNextPage={isFetchingNextPage}
+-          isFetchNextPageError={isFetchNextPageError}
+-          onFetchNextPage={() => void fetchNextPage()}
++          hasNextPage={surfaceHasNextPage}
++          isFetchingNextPage={surfaceFetchingNextPage}
++          isFetchNextPageError={surfaceNextPageError}
++          onFetchNextPage={loadMoreResults}
+           sentinelRef={resultsSentinelRef}
+           onRetry={() => {
+             void refetch();
+diff --git a/web/src/components/search/SearchLanding.tsx b/web/src/components/search/SearchLanding.tsx
+index 916d5252..362cf1ed 100644
+--- a/web/src/components/search/SearchLanding.tsx
++++ b/web/src/components/search/SearchLanding.tsx
+@@ -266,7 +266,7 @@ export function SearchLanding({
+         <section className="mt-9">
+           <SectionTitle>Trending this week</SectionTitle>
+           <div
+-            className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:gap-4"
++            className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:gap-4"
+             role="list"
+             aria-label="Most-liked items this week"
+           >
+diff --git a/web/src/components/search/SearchRecovery.tsx b/web/src/components/search/SearchRecovery.tsx
+index 9acaf1e2..595ac714 100644
+--- a/web/src/components/search/SearchRecovery.tsx
++++ b/web/src/components/search/SearchRecovery.tsx
+@@ -38,11 +38,18 @@ export function SearchRecovery({
+ 
+   return (
+     <div className="px-4 pb-20 pt-14 sm:px-6 lg:pt-20">
+-      <h1 className="text-section-title font-semibold text-text-primary">
++      {/* h2 — the results toolbar already carries the page's h1
++          ("query" + count); this is the recovery message under it. */}
++      <h2 className="text-section-title font-semibold text-text-primary">
+         No results for “{query}”
+-      </h1>
++      </h2>
+       <p className="mt-1.5 text-caption text-text-muted">
+-        Check the spelling, or try a popular search.
++        {/* Applied facets filter server-side in live mode — a zero-hit
++            set may be their doing, so name them as a suspect instead of
++            conflating it with a pure miss. */}
++        {hasActiveFilters
++          ? 'Check the spelling — or the filters above may be hiding matches.'
++          : 'Check the spelling, or try a popular search.'}
+       </p>
+ 
+       {suggestion ? (
+diff --git a/web/src/components/search/TrendingShortcuts.tsx b/web/src/components/search/TrendingShortcuts.tsx
+index 5ad2980b..0e7993e4 100644
+--- a/web/src/components/search/TrendingShortcuts.tsx
++++ b/web/src/components/search/TrendingShortcuts.tsx
+@@ -11,6 +11,7 @@
+ 
+ import { Fragment } from 'react';
+ import { Chip } from '@/components/ui/Chip';
++import { SectionHeader } from '@/components/ui/SectionHeader';
+ 
+ interface TrendingShortcutsProps {
+   terms: string[];
+@@ -28,7 +29,9 @@ export function TrendingShortcuts({
+   if (terms.length === 0 && brands.length === 0) return null;
+   return (
+     <section className={className}>
+-      <h2 className="text-label text-text-muted">Trending</h2>
++      {/* Hosts pad their own gutter (px-4/sm:px-6) — the negative margin
++          lets SectionHeader's built-in padding land the title on it. */}
++      <SectionHeader title="Trending" className="-mx-4 sm:-mx-6" />
+       {terms.length > 0 ? (
+         <div className="mt-2 flex flex-wrap gap-1.5">
+           {terms.map((term) => (
+@@ -44,7 +47,7 @@ export function TrendingShortcuts({
+             terms.length > 0 ? 'mt-3.5 pt-2' : 'mt-2'
+           }`}
+         >
+-          <span className="shrink-0 py-1.5 pr-2 text-caption font-medium text-text-muted">
++          <span className="shrink-0 py-1.5 pr-2 text-body font-medium text-text-muted">
+             Popular brands
+           </span>
+           {/* Scrollable single line — every brand stays reachable on
+diff --git a/web/src/components/search/client/SearchResultsContainer.tsx b/web/src/components/search/client/SearchResultsContainer.tsx
+index f95dbbdc..1237103a 100644
+--- a/web/src/components/search/client/SearchResultsContainer.tsx
++++ b/web/src/components/search/client/SearchResultsContainer.tsx
+@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
+ import { Icon } from '@/components/ui/Icon';
+ import { RefinedResults } from '@/components/search/RefinedResults';
+ import { MemberResults } from '../MemberResults';
++import { SearchAuctionRail } from '../SearchAuctionRail';
+ import { useToast } from '@/components/ui/Toast';
+ import { useSignupWall } from '@/components/auth/SignupWall';
+ import { savedSearchKey, useSavedSearches } from '@/lib/store/savedSearches';
+@@ -81,7 +82,17 @@ export function SearchResultsContainer({
+         query={q}
+         sort={sort}
+         onSortChange={onSortChange}
+-        preamble={q ? <MemberResults query={q} /> : undefined}
++        // Auctions rail + member matches sit above the listing grid —
++        // the rail runs on its own non-blocking query, so a slow or
++        // failed auctions read never holds results (and renders nothing).
++        preamble={
++          q ? (
++            <>
++              <SearchAuctionRail query={q} />
++              <MemberResults query={q} />
++            </>
++          ) : undefined
++        }
+         notice={
+           isRelaxed && suggestion ? (
+             <p className="text-caption text-text-muted">
+@@ -107,22 +118,15 @@ export function SearchResultsContainer({
+           ) : undefined
+         }
+         heading={(n) => (
+-          <h1 className="break-words text-item-title font-semibold text-text-primary">
+-            {n === null ? (
+-              q ? (
+-                <>Results for “{q}”</>
+-              ) : (
+-                <>Results</>
+-              )
+-            ) : (
+-              <>
+-                <span className="tnum">{n.toLocaleString('en-GB')}</span>{' '}
+-                result{n === 1 ? '' : 's'}
+-                {q ? (
+-                  <> for “{isRelaxed && suggestion ? suggestion : q}”</>
+-                ) : null}
+-              </>
+-            )}
++          <h1 className="flex flex-wrap items-baseline gap-x-2">
++            <span className="break-words text-screen-title font-semibold text-text-primary">
++              {q ? `“${isRelaxed && suggestion ? suggestion : q}”` : 'Results'}
++            </span>
++            {n != null ? (
++              <span className="tnum text-body text-text-muted">
++                ({n} {n === 1 ? 'result' : 'results'})
++              </span>
++            ) : null}
+           </h1>
+         )}
+         onSaveSearch={
+@@ -140,11 +144,17 @@ export function SearchResultsContainer({
+                   toast.show('Already saved — find it under Saved', 'info');
+                   return;
+                 }
+-                saveSearch(q, f);
+-                toast.show(
+-                  'Search saved — alerts on, find it under Saved',
+-                  'success',
+-                );
++                if (DATA_MODE === 'live') toast.show('Saving search…', 'info');
++                saveSearch(q, f, {
++                  onSaved: (saved) => toast.show(
++                    DATA_MODE !== 'live'
++                      ? 'Search saved on this device'
++                      : saved.alertsOn
++                        ? 'Search saved — alerts on, find it under Saved'
++                        : 'Search saved — find it under Saved',
++                    'success',
++                  ),
++                });
+               }
+             : undefined
+         }
+@@ -159,7 +169,7 @@ export function SearchResultsContainer({
+         onEmptyAction={() => router.push('/search')}
+       />
+       {/* Tail sentinel — fetches next page while server has nextCursor */}
+-      {hasNextPage && !isRelaxed ? (
++      {hasNextPage ? (
+         <>
+           <div ref={sentinelRef} className="h-px" aria-hidden />
+           <div className="flex flex-col items-center gap-2 px-4 py-8">
+diff --git a/web/src/components/search/useResultsChips.ts b/web/src/components/search/useResultsChips.ts
+index d3722e6c..387150fc 100644
+--- a/web/src/components/search/useResultsChips.ts
++++ b/web/src/components/search/useResultsChips.ts
+@@ -33,9 +33,12 @@ export function useResultsChips({
+     const dropValue = (list: string[], v: string) =>
+       list.filter((x) => x.toLowerCase() !== v.toLowerCase());
+ 
++    // Group-aware accessible names — "Remove size filter: M" names what
++    // the button does, not just the glyph it carries.
+     const out: ResultsChip[] = filters.conditions.map((c) => ({
+       key: `condition:${c}`,
+       label: c,
++      ariaLabel: `Remove condition filter: ${c}`,
+       onRemove: () =>
+         set({ conditions: filters.conditions.filter((x) => x !== c) }),
+     }));
+@@ -50,14 +53,17 @@ export function useResultsChips({
+       out.push({
+         key: 'price',
+         label,
++        ariaLabel: `Remove price filter: ${label}`,
+         onRemove: () => set({ priceMin: null, priceMax: null }),
+       });
+     }
+ 
+     for (const slug of filters.categories) {
++      const name = categoryName(slug);
+       out.push({
+         key: `category:${slug}`,
+-        label: categoryName(slug),
++        label: name,
++        ariaLabel: `Remove category filter: ${name}`,
+         onRemove: () => set({ categories: dropValue(filters.categories, slug) }),
+       });
+     }
+@@ -67,6 +73,7 @@ export function useResultsChips({
+       out.push({
+         key: `size:${s.toLowerCase()}`,
+         label: `Size ${s.trim()}`,
++        ariaLabel: `Remove size filter: ${s.trim()}`,
+         onRemove: () => set({ sizes: dropValue(filters.sizes, s) }),
+       });
+     }
+@@ -76,6 +83,7 @@ export function useResultsChips({
+       out.push({
+         key: `brand:${b.toLowerCase()}`,
+         label: b.trim(),
++        ariaLabel: `Remove brand filter: ${b.trim()}`,
+         onRemove: () => set({ brands: dropValue(filters.brands, b) }),
+       });
+     }
+@@ -85,6 +93,7 @@ export function useResultsChips({
+         key: `colour:${c.toLowerCase()}`,
+         label: c,
+         swatch: COLOUR_SWATCHES.get(c) ?? undefined,
++        ariaLabel: `Remove colour filter: ${c}`,
+         onRemove: () => set({ colours: dropValue(filters.colours, c) }),
+       });
+     }
+@@ -93,6 +102,7 @@ export function useResultsChips({
+       out.push({
+         key: 'sold',
+         label: 'Sold items',
++        ariaLabel: 'Remove sold items filter',
+         onRemove: () => set({ includeSold: false }),
+       });
+     }
+diff --git a/web/src/components/sell/PhotosSection.tsx b/web/src/components/sell/PhotosSection.tsx
+index 89fb9bbf..eb671179 100644
+--- a/web/src/components/sell/PhotosSection.tsx
++++ b/web/src/components/sell/PhotosSection.tsx
+@@ -9,12 +9,18 @@
+  * honestly supports it.
+  */
+ 
+-import { useRef, useState } from 'react';
++import { useEffect, useRef, useState } from 'react';
+ import {
+   SortablePhotoStrip,
+   type StripPhoto,
+ } from '@/components/media/SortablePhotoStrip';
+-import { isLocalMediaUri, isVideoUri } from '@/lib/utils/media';
++import {
++  isLocalMediaUri,
++  isVideoUri,
++  probeImageDimensions,
++  type MediaProbe,
++} from '@/lib/utils/media';
++import { Icon } from '@/components/ui/Icon';
+ import { MAX_PHOTOS } from './constants';
+ import { SellSection } from './SellSection';
+ import {
+@@ -37,6 +43,12 @@ export interface PhotoMediaState {
+   kind?: 'image' | 'video';
+   /** Poster still preview for video slots (blob: uri or remote url). */
+   poster?: string | null;
++  /** Publish-resolved media record — carries verified pixel dims in live
++   *  mode; absent for fixture-mode and not-yet-resolved entries. */
++  resolved?: {
++    width?: number | null;
++    height?: number | null;
++  } | null;
+ }
+ 
+ interface PhotosSectionProps {
+@@ -56,6 +68,33 @@ interface PhotosSectionProps {
+   onTakePhoto?: () => void;
+ }
+ 
++/**
++ * Count-driven shot list — the only honest signal the composer has is how
++ * many photos exist, never what they show. Each count suggests the next
++ * angle a buyer looks for; from four shots the set can cover everything
++ * and the hint steps back. Mirrors eBay/Etsy guidance that 3+ photos lift
++ * conversion — advice at upload time, not a post-publish scolding.
++ */
++function shotGuidance(count: number): string | null {
++  switch (count) {
++    case 0:
++      return 'Cover the essentials: front, back, label, and any flaws — honest photos sell faster and prevent disputes.';
++    case 1:
++      return 'Add a back view next — then the label and any flaws.';
++    case 2:
++      return 'One or two more angles help — a close-up of the label and any flaws.';
++    case 3:
++      return 'A label or flaw close-up still helps — buyers check both before asking.';
++    default:
++      return null;
++  }
++}
++
++/** Longest-edge floor for a detail-worthy listing photo — eBay's 500px
++ *  minimum plus headroom. Only measured dims trigger the hint; photos the
++ *  client can't inspect stay silent rather than guess. */
++const LOW_RES_LONG_EDGE = 800;
++
+ export function PhotosSection({
+   photos,
+   media,
+@@ -71,6 +110,37 @@ export function PhotosSection({
+ }: PhotosSectionProps) {
+   const inputRef = useRef<HTMLInputElement>(null);
+   const [draggingFiles, setDraggingFiles] = useState(false);
++  // Measured dims for locally staged images — probed once per URL, never
++  // guessed. Live-mode entries skip the probe: the upload pipeline already
++  // records verified dims on `resolved`.
++  const [probed, setProbed] = useState<Record<string, MediaProbe | null>>({});
++  const probingRef = useRef(new Set<string>());
++
++  useEffect(() => {
++    let cancelled = false;
++    for (const src of photos) {
++      const m = media?.[src];
++      const kind = m?.kind ?? (isVideoUri(src) ? 'video' : 'image');
++      if (kind === 'video') continue;
++      if (m?.resolved?.width && m.resolved.height) continue;
++      if (!isLocalMediaUri(src)) continue;
++      if (src in probed || probingRef.current.has(src)) continue;
++      probingRef.current.add(src);
++      void fetch(src)
++        .then((res) => res.blob())
++        .then((blob) => probeImageDimensions(blob))
++        .then((dims) => {
++          if (!cancelled) setProbed((p) => ({ ...p, [src]: dims }));
++        })
++        .catch(() => {
++          if (!cancelled) setProbed((p) => ({ ...p, [src]: null }));
++        })
++        .finally(() => probingRef.current.delete(src));
++    }
++    return () => {
++      cancelled = true;
++    };
++  }, [photos, media, probed]);
+ 
+   const pick = () => inputRef.current?.click();
+ 
+@@ -90,6 +160,28 @@ export function PhotosSection({
+   const hasPhotos = photos.length > 0;
+   const canAdd = photos.length < MAX_PHOTOS;
+ 
++  const dimsOf = (src: string): MediaProbe | null => {
++    const resolved = media?.[src]?.resolved;
++    if (resolved?.width && resolved.height) {
++      return { width: resolved.width, height: resolved.height };
++    }
++    return probed[src] ?? null;
++  };
++
++  // Indexes of staged photos measured below the detail floor — videos and
++  // unmeasurable sources never appear here.
++  const lowResIndexes = photos.flatMap((src, i) => {
++    const m = media?.[src];
++    const kind = m?.kind ?? (isVideoUri(src) ? 'video' : 'image');
++    if (kind === 'video') return [];
++    const dims = dimsOf(src);
++    return dims && Math.max(dims.width, dims.height) < LOW_RES_LONG_EDGE
++      ? [i]
++      : [];
++  });
++
++  const guidance = shotGuidance(photos.length);
++
+   const items: StripPhoto[] = photos.map((src) => {
+     const m = media?.[src];
+     return {
+@@ -116,14 +208,11 @@ export function PhotosSection({
+           : `Add up to ${MAX_PHOTOS} photos or a video — the first photo is your cover.`
+       }
+     >
+-      {/* Shot list — mirrors the mobile photo-tips guidance */}
+-      <p className="mb-3 text-caption text-text-muted">
+-        Cover the essentials: <span className="font-medium text-text-secondary">front</span>,{' '}
+-        <span className="font-medium text-text-secondary">back</span>,{' '}
+-        <span className="font-medium text-text-secondary">label</span>, and{' '}
+-        <span className="font-medium text-text-secondary">any flaws</span> — honest photos sell
+-        faster and prevent disputes.
+-      </p>
++      {/* Shot list — count-driven; quiets down once the set can cover
++          the essentials (mirrors the mobile photo-tips guidance). */}
++      {guidance ? (
++        <p className="mb-3 text-caption text-text-muted">{guidance}</p>
++      ) : null}
+       <input
+         ref={inputRef}
+         type="file"
+@@ -176,6 +265,16 @@ export function PhotosSection({
+         )}
+       </div>
+ 
++      {/* Resolution hint — only for photos whose real dims are known low. */}
++      {lowResIndexes.length ? (
++        <p className="mt-2.5 flex items-center gap-1.5 text-caption text-text-muted">
++          <Icon name="warning" size={14} className="shrink-0 text-warning-text" />
++          {lowResIndexes.length === 1
++            ? `Photo ${lowResIndexes[0] + 1} is low resolution — retake it for sharper detail.`
++            : `Photos ${lowResIndexes.map((i) => i + 1).join(', ')} are low resolution — retake them for sharper detail.`}
++        </p>
++      ) : null}
++
+       {error ? (
+         <p id="sell-photos-error" role="alert" className="mt-1.5 text-caption text-danger-text">
+           {error}
+diff --git a/web/src/components/sell/PriceSection.tsx b/web/src/components/sell/PriceSection.tsx
+index 5be5a088..0fa6ed01 100644
+--- a/web/src/components/sell/PriceSection.tsx
++++ b/web/src/components/sell/PriceSection.tsx
+@@ -32,10 +32,12 @@ interface PriceSectionProps {
+ export function PriceSection({ draft, errors, update, clearError }: PriceSectionProps) {
+   const price = parsePriceInput(draft.price);
+   const originalPrice = parsePriceInput(draft.originalPrice);
+-  const comps = priceCompsFor(draft.category);
++  const brand = draft.brand.trim();
++  const comps = priceCompsFor(draft.category, brand || null);
+   const { taxonomy } = useTaxonomy();
+   const categoryName = categoryNodeName(taxonomy.categories, draft.category);
+-  const position = price != null ? pricePosition(price, draft.category) : null;
++  const position =
++    price != null ? pricePosition(price, draft.category, brand || null) : null;
+   const fee = price != null ? protectionFeeGbp(price) : 0;
+   const buyerPays = price != null ? price + fee : null;
+   // Discount read-out — mirrors mobile computeDiscount: only a genuine
+@@ -126,8 +128,12 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
+           <span className="tnum">
+             {formatPrice(comps.min)}–{formatPrice(comps.max)}
+           </span>{' '}
+-          · <span className="tnum">{comps.count}</span> similar live listings
+-          {categoryName ? ` in ${categoryName.toLowerCase()}` : ''}
++          · <span className="tnum">{comps.count}</span>{' '}
++          {comps.branded
++            ? `${brand} listings`
++            : `similar live listings${
++                categoryName ? ` in ${categoryName.toLowerCase()}` : ''
++              }`}
+         </p>
+       ) : null}
+ 
+diff --git a/web/src/components/sell/SellFlow.tsx b/web/src/components/sell/SellFlow.tsx
+index 31c790a8..173bb0ed 100644
+--- a/web/src/components/sell/SellFlow.tsx
++++ b/web/src/components/sell/SellFlow.tsx
+@@ -54,7 +54,7 @@ export function SellFlow() {
+     update,
+     errors,
+     clearError,
+-    draftSavedVisible,
++    draftSavedAt,
+     saveAndExit,
+     bannerDraft,
+     handleResume,
+@@ -138,7 +138,7 @@ export function SellFlow() {
+     <div className="mx-auto w-full max-w-[720px] px-4 pb-24 sm:px-6 lg:max-w-[1200px]">
+       <SellHeader
+         editing={editing}
+-        draftSavedVisible={draftSavedVisible}
++        draftSavedAt={draftSavedAt}
+         canSaveDraftToShelf={Boolean(user)}
+         onSaveAndExit={saveAndExit}
+       />
+diff --git a/web/src/components/sell/SellHeader.tsx b/web/src/components/sell/SellHeader.tsx
+index 83acd776..f1ecd6be 100644
+--- a/web/src/components/sell/SellHeader.tsx
++++ b/web/src/components/sell/SellHeader.tsx
+@@ -11,14 +11,16 @@ import { Icon } from '@/components/ui/Icon';
+ 
+ interface SellHeaderProps {
+   editing: Listing | null;
+-  draftSavedVisible: boolean;
++  /** Last autosave write — persisted quietly ("Draft saved · 14:32"), never
++   *  a fake timer: it only exists once a real localStorage write landed. */
++  draftSavedAt: Date | null;
+   canSaveDraftToShelf: boolean;
+   onSaveAndExit: () => void;
+ }
+ 
+ export function SellHeader({
+   editing,
+-  draftSavedVisible,
++  draftSavedAt,
+   canSaveDraftToShelf,
+   onSaveAndExit,
+ }: SellHeaderProps) {
+@@ -37,10 +39,17 @@ export function SellHeader({
+         ) : null}
+       </div>
+       <div className="flex shrink-0 items-center gap-3 pt-1.5">
+-        {draftSavedVisible ? (
+-          <span className="flex items-center gap-1 text-caption text-text-muted">
++        {draftSavedAt ? (
++          <span
++            className="flex items-center gap-1 text-caption text-text-muted"
++            aria-live="polite"
++          >
+             <Icon name="check" size={12} />
+-            Draft saved
++            Draft saved ·{' '}
++            {draftSavedAt.toLocaleTimeString('en-GB', {
++              hour: '2-digit',
++              minute: '2-digit',
++            })}
+           </span>
+         ) : null}
+         {editing ? (
+diff --git a/web/src/components/sell/SellPreview.tsx b/web/src/components/sell/SellPreview.tsx
+index fbaeda81..48425774 100644
+--- a/web/src/components/sell/SellPreview.tsx
++++ b/web/src/components/sell/SellPreview.tsx
+@@ -131,7 +131,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
+         {/* Info column — BuyPanel's grammar minus the commerce actions. */}
+         <div className="flex min-w-0 flex-col">
+           {draft.brand.trim() ? (
+-            <span className="text-label text-text-secondary">
++            <span className="text-body-emphasis font-semibold text-text-secondary">
+               {draft.brand.trim()}
+             </span>
+           ) : null}
+@@ -158,8 +158,8 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
+                   <>
+                     <s className="tnum text-body text-text-muted">{formatPrice(rrp)}</s>
+                     {rrpDiscount != null ? (
+-                      <span className="tnum rounded-full bg-success-subtle px-2 py-0.5 text-meta font-semibold text-success-text">
+-                        −{rrpDiscount}%
++                      <span className="tnum text-body font-semibold text-commerce-trust">
++                        {rrpDiscount}% off
+                       </span>
+                     ) : null}
+                   </>
+diff --git a/web/src/components/sell/SellPreviewCard.tsx b/web/src/components/sell/SellPreviewCard.tsx
+index 10715d2e..1e0391fd 100644
+--- a/web/src/components/sell/SellPreviewCard.tsx
++++ b/web/src/components/sell/SellPreviewCard.tsx
+@@ -2,15 +2,17 @@
+ 
+ /**
+  * SellPreviewCard — the listing as it will appear in the feed.
+- * ProductTile's visual grammar (media → brand → title → price → seller)
+- * as a non-interactive preview.
++ * Renders the real TileMetadata on the draft's preview projection so the
++ * mock can never drift from the shipped tile grammar. The seller row
++ * belongs to the PDP, not the tile — the preview stays honest about that.
+  */
+ 
+ import type { User } from '@/lib/contracts/domain';
++import { mapListingToDiscoverySummary } from '@/lib/contracts/domain';
+ import { AppImage } from '@/components/ui/AppImage';
+-import { Avatar } from '@/components/ui/Avatar';
+ import { Icon } from '@/components/ui/Icon';
+-import { formatPrice } from '@/lib/utils/format';
++import { TileMetadata } from '@/components/cards/TileMetadata';
++import { draftToPreviewListing } from './model/sellDraftTransform';
+ import { parsePriceInput, type SellDraft } from './constants';
+ 
+ interface SellPreviewCardProps {
+@@ -21,63 +23,33 @@ interface SellPreviewCardProps {
+ }
+ 
+ export function SellPreviewCard({ draft, seller, mediaOf }: SellPreviewCardProps) {
+-  const price = parsePriceInput(draft.price);
+-  // Cover = the first image-kind slot (the publish contract's rule — a
+-  // leading video never serves as the still cover); an all-video draft
+-  // falls back to the first video's poster still, never a raw video uri
+-  // into an <img>.
+-  const coverSrc = (() => {
+-    let firstPoster: string | null = null;
+-    for (const src of draft.photos) {
+-      const m = mediaOf?.(src);
+-      if (m?.kind === 'video') {
+-        firstPoster = firstPoster ?? m.poster ?? null;
+-        continue;
+-      }
+-      return src;
+-    }
+-    return firstPoster ?? draft.photos[0] ?? null;
+-  })();
++  const summary = mapListingToDiscoverySummary(
++    draftToPreviewListing(draft, seller, mediaOf),
++  );
++  // The PDP projection fills a £0 placeholder so the buy panel has a
++  // number — the tile must not (a zero price reads as a real ask).
++  if (parsePriceInput(draft.price) == null) summary.price = null;
+ 
+   return (
+     <article className="w-full max-w-[300px]">
+       <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+         <AppImage
+-          src={coverSrc}
+-          alt={draft.title.trim() || 'Listing photo'}
+-          aspectRatio={0.8}
++          src={summary.images[0] ?? null}
++          alt={summary.title}
++          aspectRatio={0.75}
+           sizes="300px"
+           fallbackIcon="image"
+         />
+-        {draft.photos.length > 1 ? (
+-          <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-overlay text-scrim-text-primary">
+-            <Icon name="images" size={14} />
+-          </span>
+-        ) : null}
+-      </div>
+-
+-      <div className="flex flex-col gap-1 px-1 pt-2">
+-        {draft.brand.trim() ? (
+-          <span className="clamp-1 text-label text-text-secondary">
+-            {draft.brand.trim()}
+-          </span>
+-        ) : null}
+-        <h3 className="clamp-2 text-body text-text-primary">
+-          {draft.title.trim() || 'Untitled listing'}
+-        </h3>
+-        {price != null ? (
+-          <span className="tnum text-body-large font-bold text-text-primary">
+-            {formatPrice(price)}
+-          </span>
+-        ) : null}
+-        <span className="mt-0.5 flex items-center gap-1.5 text-text-secondary">
+-          <Avatar src={seller.avatar} name={seller.username} size={20} />
+-          <span className="clamp-1 text-meta font-medium">@{seller.username}</span>
+-          {seller.isVerified ? (
+-            <Icon name="verified" size={11} className="text-commerce-trust" />
+-          ) : null}
++        {/* Static heart — marks where the save control sits on the real
++            tile; decorative here, so it's hidden from assistive tech. */}
++        <span
++          aria-hidden
++          className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"
++        >
++          <Icon name="heart" size={20} className="text-scrim-text-primary drop-scrim" />
+         </span>
+       </div>
++      <TileMetadata item={summary} />
+     </article>
+   );
+ }
+diff --git a/web/src/components/sell/details/CategoryFields.tsx b/web/src/components/sell/details/CategoryFields.tsx
+index e0d952bd..2404b394 100644
+--- a/web/src/components/sell/details/CategoryFields.tsx
++++ b/web/src/components/sell/details/CategoryFields.tsx
+@@ -1,11 +1,14 @@
+ 'use client';
+ 
++import { useState } from 'react';
++import { Chip } from '@/components/ui/Chip';
+ import { Icon } from '@/components/ui/Icon';
+ import { useTaxonomy } from '@/lib/hooks/sell/useTaxonomy';
+ import {
+   categoryOptions,
+   conditionAllowedFor,
+   subcategoryOptions,
++  suggestCategoryFromTitle,
+ } from '../taxonomy';
+ import {
+   isSizelessCategory,
+@@ -42,6 +45,40 @@ export function CategoryFields({
+   const { taxonomy } = useTaxonomy();
+   const categories = categoryOptions(taxonomy.categories);
+   const subcategories = subcategoryOptions(taxonomy.categories, draft.category);
++  // The suggestion the seller waved off — keyed by category id so a new
++  // guess can still surface after a dismiss.
++  const [dismissed, setDismissed] = useState<string | null>(null);
++
++  /** Shared apply path — the select and the suggestion chip run the same
++   *  reset: leaf/size clear and a disallowed condition retires. */
++  const applyCategory = (category: string) => {
++    const patch: Partial<SellDraft> = {
++      category,
++      subcategory: '',
++      size: '',
++    };
++    // A condition the new category's policy disallows (e.g.
++    // 'New with tags' on electronics) can't ride forward —
++    // the seller re-picks from the allowed set.
++    if (
++      draft.condition &&
++      !conditionAllowedFor(category, undefined, draft.condition)
++    ) {
++      patch.condition = '';
++    }
++    update(patch);
++    clearError('category');
++  };
++
++  // Title-keyword hint — rendered only while no category is picked. It is
++  // a suggestion, never an auto-apply: one tap accepts, one tap dismisses.
++  const suggested =
++    !draft.category && draft.title.trim().length >= 3
++      ? suggestCategoryFromTitle(draft.title)
++      : null;
++  const suggestedOption = suggested
++    ? categories.find((c) => c.value === suggested)
++    : null;
+ 
+   return (
+     <div className="grid gap-6 sm:grid-cols-2">
+@@ -56,25 +93,7 @@ export function CategoryFields({
+           <select
+             id="sell-field-category"
+             value={draft.category}
+-            onChange={(e) => {
+-              const category = e.target.value;
+-              const patch: Partial<SellDraft> = {
+-                category,
+-                subcategory: '',
+-                size: '',
+-              };
+-              // A condition the new category's policy disallows (e.g.
+-              // 'New with tags' on electronics) can't ride forward —
+-              // the seller re-picks from the allowed set.
+-              if (
+-                draft.condition &&
+-                !conditionAllowedFor(category, undefined, draft.condition)
+-              ) {
+-                patch.condition = '';
+-              }
+-              update(patch);
+-              clearError('category');
+-            }}
++            onChange={(e) => applyCategory(e.target.value)}
+             aria-invalid={!!errors.category}
+             aria-describedby={
+               errors.category ? 'sell-field-category-error' : undefined
+@@ -138,6 +157,30 @@ export function CategoryFields({
+           <Chevron />
+         </div>
+       </SellField>
++
++      {/* Title-keyword suggestion — one-tap accept, one-tap dismiss.
++          Never applied silently. */}
++      {suggestedOption && dismissed !== suggestedOption.value ? (
++        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-2">
++          <span className="text-caption text-text-muted">
++            Suggested from your title:
++          </span>
++          <Chip
++            icon="sparkles"
++            onClick={() => applyCategory(suggestedOption.value)}
++          >
++            {suggestedOption.label}
++          </Chip>
++          <button
++            type="button"
++            onClick={() => setDismissed(suggestedOption.value)}
++            aria-label={`Dismiss ${suggestedOption.label} suggestion`}
++            className="pressable rounded-md px-2 py-1.5 text-caption font-medium text-text-muted transition-colors hover:text-text-primary"
++          >
++            Not this
++          </button>
++        </div>
++      ) : null}
+     </div>
+   );
+ }
+diff --git a/web/src/components/sell/details/SustainabilityField.tsx b/web/src/components/sell/details/SustainabilityField.tsx
+index 125cd074..3db301fb 100644
+--- a/web/src/components/sell/details/SustainabilityField.tsx
++++ b/web/src/components/sell/details/SustainabilityField.tsx
+@@ -1,5 +1,6 @@
+ 'use client';
+ 
++import { Chip } from '@/components/ui/Chip';
+ import { Icon } from '@/components/ui/Icon';
+ import {
+   SUSTAINABILITY_TAG_OPTIONS,
+@@ -31,11 +32,14 @@ export function SustainabilityField({
+         {SUSTAINABILITY_TAG_OPTIONS.map((opt) => {
+           const selected = draft.sustainabilityTags.includes(opt.id);
+           return (
+-            <button
++            // role="switch" + aria-checked wins over Chip's pressed
++            // semantics — aria-pressed is suppressed so the two state
++            // models never collide.
++            <Chip
+               key={opt.id}
+-              type="button"
+               role="switch"
+               aria-checked={selected}
++              aria-pressed={undefined}
+               aria-label={`${opt.label} — mark this listing ${opt.label.toLowerCase()}`}
+               onClick={() =>
+                 update({
+@@ -44,15 +48,11 @@ export function SustainabilityField({
+                     : [...draft.sustainabilityTags, opt.id],
+                 })
+               }
+-              className={`pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""] ${
+-                selected
+-                  ? 'bg-brand text-text-inverse'
+-                  : 'bg-surface-alt text-text-primary hover:bg-surface-raised'
+-              }`}
++              selected={selected}
++              icon={opt.icon}
+             >
+-              <Icon name={opt.icon} filled={selected} size={16} />
+               {opt.label}
+-            </button>
++            </Chip>
+           );
+         })}
+       </div>
+diff --git a/web/src/components/sell/model/sellPricing.ts b/web/src/components/sell/model/sellPricing.ts
+index 8d139da3..996c3c08 100644
+--- a/web/src/components/sell/model/sellPricing.ts
++++ b/web/src/components/sell/model/sellPricing.ts
+@@ -34,15 +34,36 @@ export function suggestedPriceFor(category: string): number | null {
+   return priceCompsFor(category)?.median ?? null;
+ }
+ 
++export interface PriceComps {
++  min: number;
++  max: number;
++  median: number;
++  count: number;
++  /** True when the pool narrowed to same-brand listings — the caller
++   *  labels the range accordingly so it never overstates its evidence. */
++  branded: boolean;
++}
++
+ /**
+  * Comparable set for a category — live listings only (this fixture pool has
+  * no sold records, so nothing here claims sold-price evidence). Used for
+  * the suggestion chip, the range line and the market-position read.
++ *
++ * When the draft carries a brand and at least two same-brand listings exist
++ * in the category, the pool narrows to them — a two-listing range is still
++ * a truthful range. Below that the whole category pool stands.
+  */
+ export function priceCompsFor(
+   category: string,
+-): { min: number; max: number; median: number; count: number } | null {
+-  const prices = LISTINGS.filter((l) => l.category === category)
++  brand?: string | null,
++): PriceComps | null {
++  const pool = LISTINGS.filter((l) => l.category === category);
++  const wanted = brand?.trim().toLowerCase();
++  const sameBrand = wanted
++    ? pool.filter((l) => l.brand?.trim().toLowerCase() === wanted)
++    : [];
++  const branded = sameBrand.length >= 2;
++  const prices = (branded ? sameBrand : pool)
+     .map((l) => l.price)
+     .filter((p) => Number.isFinite(p) && p > 0)
+     .sort((a, b) => a - b);
+@@ -52,18 +73,24 @@ export function priceCompsFor(
+     max: prices[prices.length - 1] ?? 0,
+     median: Math.round(prices[Math.floor(prices.length / 2)] ?? 0),
+     count: prices.length,
++    branded,
+   };
+ }
+ 
+ /**
+  * Market position vs the comparable range — mirrors mobile's 20% band:
+  * comfortably inside the range is "within", beyond ±20% of the range edges
+- * is above/below, anything else is near an edge.
++ * is above/below, anything else is near an edge. Compares against the same
++ * pool the hint displays, brand-narrowed included.
+  */
+ export type PricePosition = 'below' | 'within' | 'above' | 'near-low' | 'near-high';
+ 
+-export function pricePosition(price: number, category: string): PricePosition | null {
+-  const comps = priceCompsFor(category);
++export function pricePosition(
++  price: number,
++  category: string,
++  brand?: string | null,
++): PricePosition | null {
++  const comps = priceCompsFor(category, brand);
+   if (!comps || comps.count < 3 || !(price > 0)) return null;
+   if (price < comps.min * 0.8) return 'below';
+   if (price > comps.max * 1.2) return 'above';
+diff --git a/web/src/components/sell/taxonomy.ts b/web/src/components/sell/taxonomy.ts
+index 758f22d1..21dd12f8 100644
+--- a/web/src/components/sell/taxonomy.ts
++++ b/web/src/components/sell/taxonomy.ts
+@@ -394,3 +394,121 @@ export function canonicalCondition(
+     ? (value as ListingCondition)
+     : '';
+ }
++
++// ============================================================================
++// TITLE-KEYWORD SUGGESTION — a heuristic hint only. The composer offers a
++// one-tap "looks like X" chip when the title's vocabulary leans toward a
++// root category and none is picked yet. It never auto-applies and never
++// blocks publish; a wrong guess costs the seller one dismiss. Cars and
++// yachts carry no safe generic keywords ("car" collides with toys and
++// parts) so they stay silent rather than guess.
++// ============================================================================
++
++/**
++ * Keyword → root category, ordered so the more specific audience wins
++ * ties (a "girls party dress" is Kids before it is Women). Matching is
++ * whole-word — 'men' cannot fire inside 'women', 'girls', or 'garment'.
++ */
++const TITLE_KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
++  [
++    'kids',
++    [
++      'kids', "kid's", 'children', 'child', 'baby', 'toddler', 'infant',
++      'boys', "boy's", 'boy', 'girls', "girl's", 'girl', 'junior',
++    ],
++  ],
++  [
++    'men',
++    ['men', "men's", 'mens', 'menswear', 'gentleman', 'gents', "man's", 'him'],
++  ],
++  [
++    'women',
++    [
++      'women', "women's", 'womens', 'ladies', "lady's", 'lady',
++      'dress', 'skirt', 'blouse', 'heels', 'handbag', 'clutch',
++    ],
++  ],
++  [
++    'designer',
++    [
++      'designer', 'gucci', 'prada', 'chanel', 'dior', 'balenciaga',
++      'versace', 'burberry', 'fendi', 'hermes', 'hermès', 'valentino',
++      'givenchy', 'louis vuitton', 'ysl', 'armani', 'ralph lauren',
++    ],
++  ],
++  [
++    'electronics',
++    [
++      'iphone', 'ipad', 'samsung', 'laptop', 'macbook', 'headphones',
++      'airpods', 'earbuds', 'console', 'playstation', 'ps5', 'ps4',
++      'xbox', 'nintendo', 'camera', 'speaker', 'monitor', 'keyboard',
++      'charger', 'smartwatch', 'tablet', 'kindle', 'drone',
++    ],
++  ],
++  [
++    'home',
++    [
++      'mug', 'lamp', 'vase', 'cushion', 'duvet', 'bedding', 'pillow',
++      'tableware', 'cookware', 'candle', 'rug', 'kitchen', 'plant pot',
++      'table', 'chair', 'shelf', 'mirror', 'frame', 'blender', 'toaster',
++    ],
++  ],
++  [
++    'entertainment',
++    [
++      'book', 'novel', 'paperback', 'hardback', 'vinyl', 'record',
++      'cd', 'dvd', 'blu-ray', 'magazine', 'comic', 'manga',
++    ],
++  ],
++  [
++    'hobbies',
++    [
++      'pokemon', 'pokémon', 'trading card', 'board game', 'puzzle',
++      'lego', 'coin', 'banknote', 'stamp', 'postcard', 'memorabilia',
++      'collectable', 'collectible', 'figurine', 'warhammer', 'guitar',
++    ],
++  ],
++  [
++    'sports',
++    [
++      'bike', 'bicycle', 'cycling', 'dumbbell', 'kettlebell', 'yoga',
++      'treadmill', 'racket', 'racquet', 'golf', 'skateboard', 'boxing',
++      'surfboard', 'gym', 'football', 'trainers',
++    ],
++  ],
++];
++
++function titleHasKeyword(title: string, keyword: string): boolean {
++  // Multi-word phrases match verbatim; single words need boundaries so
++  // 'cd' never fires inside 'acid wash' and 'coin' not inside 'join'.
++  if (keyword.includes(' ')) return title.includes(keyword);
++  return new RegExp(`\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(
++    title,
++  );
++}
++
++/**
++ * Root-category suggestion from the draft title — null when the title is
++ * too short, hits nothing, or ties. Returns a taxonomy node id so the
++ * caller can resolve the display label against the live collection.
++ */
++export function suggestCategoryFromTitle(
++  title: string | null | undefined,
++): string | null {
++  const normalized = title?.trim().toLowerCase() ?? '';
++  if (normalized.length < 3) return null;
++  let best: string | null = null;
++  let bestScore = 0;
++  for (const [rootId, keywords] of TITLE_KEYWORDS) {
++    if (!isKnownCategoryId(rootId)) continue;
++    let score = 0;
++    for (const keyword of keywords) {
++      if (titleHasKeyword(normalized, keyword)) score += 1;
++    }
++    if (score > bestScore) {
++      bestScore = score;
++      best = rootId;
++    }
++  }
++  return best;
++}
+diff --git a/web/src/components/sell/useSellFlowWorkflow.ts b/web/src/components/sell/useSellFlowWorkflow.ts
+index 2d124037..a8e7a67e 100644
+--- a/web/src/components/sell/useSellFlowWorkflow.ts
++++ b/web/src/components/sell/useSellFlowWorkflow.ts
+@@ -1,6 +1,6 @@
+ 'use client';
+ 
+-import { useCallback, useState } from 'react';
++import { useCallback, useEffect, useState } from 'react';
+ import { useRouter, useSearchParams } from 'next/navigation';
+ import type { Listing } from '@/lib/contracts/domain';
+ import { CURRENT_USER } from '@/lib/data/fixtures';
+@@ -198,6 +198,14 @@ export function useSellFlowWorkflow() {
+     setLostPhotos,
+   });
+ 
++  // Last persisted-write time — the lib hook owns the write itself and
++  // only exposes the saved flash, so the timestamp latches on each flash.
++  // Between debounced writes it still reads the true last-saved time.
++  const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
++  useEffect(() => {
++    if (draftSavedVisible) setDraftSavedAt(new Date());
++  }, [draftSavedVisible]);
++
+   const saveAndExit = () => {
+     flushDraft();
+     router.push('/seller-hub/listings');
+@@ -259,6 +267,7 @@ export function useSellFlowWorkflow() {
+     errors,
+     clearError,
+     draftSavedVisible,
++    draftSavedAt,
+     saveAndExit,
+     bannerDraft,
+     handleResume,
+diff --git a/web/src/lib/api/services/chat.ts b/web/src/lib/api/services/chat.ts
+index 8ef94cf4..ea1aba33 100644
+--- a/web/src/lib/api/services/chat.ts
++++ b/web/src/lib/api/services/chat.ts
+@@ -31,6 +31,26 @@ export interface ConversationMarketplaceMeta {
+   /** The context listing's owner — resolves the seller seat without a
+    *  second listing fetch (quick-reply role, trust affordances). */
+   listingSellerId?: string;
++  /** Context listing lifecycle (backend mapListingStatus) — the commerce
++   *  badge's terminal states ride here, not on the contract listing. */
++  listingStatus?: 'active' | 'sold' | 'paused' | 'deleted';
++  /** Latest listing-offer state on the thread (backend OFFER_STATUS_MAP). */
++  offerStatus?:
++    | 'pending'
++    | 'countered'
++    | 'accepted'
++    | 'rejected'
++    | 'expired'
++    | 'withdrawn';
++  /** Order state on the thread's listing (backend ORDER_STATUS_MAP). */
++  orderStatus?:
++    | 'pending'
++    | 'paid'
++    | 'shipped'
++    | 'delivered'
++    | 'completed'
++    | 'cancelled'
++    | 'refunded';
+ }
+ 
+ export type ConversationWithMarketplace = Conversation & {
+@@ -45,9 +65,22 @@ export function marketplaceMeta(
+ }
+ 
+ /** The conversation payload fields beyond the declared contract — read
+- *  defensively, absent payloads stay absent. */
++ *  defensively, absent payloads stay absent. Mirrors the backend's
++ *  resolveConversationsContextBatch serialization (routes/chat.ts):
++ *  listing + offer + order + protection ride on `context`. */
+ type ApiConversationPayloadFull = ApiConversationPayload & {
+-  context?: { listing?: { id?: string; sellerId?: string } | null } | null;
++  context?: {
++    listing?: {
++      id?: string;
++      title?: string;
++      price?: number;
++      imageUrl?: string | null;
++      status?: string;
++      sellerId?: string;
++    } | null;
++    offer?: { status?: string } | null;
++    order?: { status?: string } | null;
++  } | null;
+ };
+ 
+ function attachMarketplaceMeta(
+@@ -56,18 +89,65 @@ function attachMarketplaceMeta(
+ ): Conversation {
+   if (!raw) return conversation;
+   const full = raw as ApiConversationPayloadFull;
+-  const listingId = full.context?.listing?.id;
+-  const listingSellerId = full.context?.listing?.sellerId;
++  const ctxListing = full.context?.listing ?? undefined;
++  const listingId = ctxListing?.id;
++  const listingSellerId = ctxListing?.sellerId;
+   const itemId = raw.itemId ?? (typeof listingId === 'string' ? listingId : undefined);
+   const ownerId = raw.ownerId ?? undefined;
+-  if (!itemId && !ownerId && !listingSellerId) return conversation;
+-  (conversation as ConversationWithMarketplace).marketplace = {
++  const listingStatus = ctxListing?.status;
++  const offerStatus = full.context?.offer?.status;
++  const orderStatus = full.context?.order?.status;
++
++  // The server projects the full context listing — hydrate the contract
++  // field so the deal chip / thumb / title-search work in live mode
++  // exactly as they do on fixtures. A sold listing's price is stale
++  // upstream, so `isSold` rides the server status verbatim.
++  if (!conversation.listing && typeof listingId === 'string') {
++    conversation.listing = {
++      id: listingId,
++      title: typeof ctxListing?.title === 'string' ? ctxListing.title : '',
++      price: typeof ctxListing?.price === 'number' ? ctxListing.price : 0,
++      image: typeof ctxListing?.imageUrl === 'string' ? ctxListing.imageUrl : undefined,
++      isSold: listingStatus === 'sold',
++      sellerId: typeof listingSellerId === 'string' ? listingSellerId : undefined,
++    };
++  }
++
++  const meta: ConversationMarketplaceMeta = {
+     itemId,
+     ownerId,
+     listingId: typeof listingId === 'string' ? listingId : undefined,
+     listingSellerId:
+       typeof listingSellerId === 'string' ? listingSellerId : undefined,
++    listingStatus:
++      listingStatus === 'active' ||
++      listingStatus === 'sold' ||
++      listingStatus === 'paused' ||
++      listingStatus === 'deleted'
++        ? listingStatus
++        : undefined,
++    offerStatus:
++      offerStatus === 'pending' ||
++      offerStatus === 'countered' ||
++      offerStatus === 'accepted' ||
++      offerStatus === 'rejected' ||
++      offerStatus === 'expired' ||
++      offerStatus === 'withdrawn'
++        ? offerStatus
++        : undefined,
++    orderStatus:
++      orderStatus === 'pending' ||
++      orderStatus === 'paid' ||
++      orderStatus === 'shipped' ||
++      orderStatus === 'delivered' ||
++      orderStatus === 'completed' ||
++      orderStatus === 'cancelled' ||
++      orderStatus === 'refunded'
++        ? orderStatus
++        : undefined,
+   };
++  if (Object.values(meta).every((v) => v === undefined)) return conversation;
++  (conversation as ConversationWithMarketplace).marketplace = meta;
+   return conversation;
+ }
+ 
+diff --git a/web/src/lib/store/savedSearches.ts b/web/src/lib/store/savedSearches.ts
+index b8be35fc..980cffe1 100644
+--- a/web/src/lib/store/savedSearches.ts
++++ b/web/src/lib/store/savedSearches.ts
+@@ -61,6 +61,8 @@ export interface SaveSearchOptions {
+   /** Override the alert default — visual saves start off because only
+    *  text/facets persist; the image itself is not a durable matcher. */
+   alertsOn?: boolean;
++  /** Called after persistence succeeds, with the authoritative alert state. */
++  onSaved?: (search: SavedSearch) => void;
+ }
+ 
+ interface SavedSearchesState {
+@@ -218,6 +220,10 @@ export const useSavedSearches = create<SavedSearchesState>()(
+         };
+         set((s) => ({ searches: [search, ...s.searches] }));
+         if (LIVE) {
++          const userId = sessionUserId();
++          const epoch = sessionEpoch();
++          const stillCurrent = () =>
++            !!userId && sessionIdentityIsCurrent(userId, epoch);
+           void savedService
+             .createSavedSearch({
+               query,
+@@ -225,6 +231,13 @@ export const useSavedSearches = create<SavedSearchesState>()(
+               alertsEnabled: search.alertsOn,
+             })
+             .then((remote) => {
++              if (!stillCurrent()) return;
++              const confirmed = {
++                ...mapRemoteSearch(remote),
++                kind: search.kind,
++                queryId: search.queryId,
++                resultCount: search.resultCount,
++              };
+               // Adopt the canonical server row — the backend dedupes on
+               // (user, normalized query+filters), so the returned id can
+               // differ from the optimistic local one.
+@@ -232,18 +245,14 @@ export const useSavedSearches = create<SavedSearchesState>()(
+                 syncError: null,
+                 searches: s.searches.map((x) =>
+                   x.id === search.id
+-                    ? {
+-                        ...mapRemoteSearch(remote),
+-                        // Local-only context the server doesn't store.
+-                        kind: search.kind,
+-                        queryId: search.queryId,
+-                        resultCount: search.resultCount,
+-                      }
++                    ? confirmed
+                     : x,
+                 ),
+               }));
++              opts?.onSaved?.(confirmed);
+             })
+             .catch(() => {
++              if (!stillCurrent()) return;
+               // Rollback — a failed save drops the optimistic row and
+               // flags the failure instead of pretending it persisted.
+               set((s) => ({
+@@ -251,6 +260,8 @@ export const useSavedSearches = create<SavedSearchesState>()(
+                 syncError: 'save',
+               }));
+             });
++        } else {
++          opts?.onSaved?.(search);
+         }
+         return search;
+       },

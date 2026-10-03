@@ -401,6 +401,16 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     aggregationTemplate: auctionAggregation,
     objectExtractor: getAuctionObject,
   },
+  // A bid left the ledger: bidder retraction (seller sees the board move)
+  // or seller bid-cancel (the cancelled bidder is told). The same event
+  // also reaches a newly-exposed leader — informational, no action owed.
+  auction_bid_retracted: {
+    semanticRole: "auction",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: getAuctionObject,
+  },
 
   // Offer lifecycle — emitted by the domain outbox drain. The recipient of
   // offer_created / offer_countered must respond, so they require action.

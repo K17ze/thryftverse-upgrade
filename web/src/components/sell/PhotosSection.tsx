@@ -9,12 +9,18 @@
  * honestly supports it.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   SortablePhotoStrip,
   type StripPhoto,
 } from '@/components/media/SortablePhotoStrip';
-import { isLocalMediaUri, isVideoUri } from '@/lib/utils/media';
+import {
+  isLocalMediaUri,
+  isVideoUri,
+  probeImageDimensions,
+  type MediaProbe,
+} from '@/lib/utils/media';
+import { Icon } from '@/components/ui/Icon';
 import { MAX_PHOTOS } from './constants';
 import { SellSection } from './SellSection';
 import {
@@ -37,6 +43,12 @@ export interface PhotoMediaState {
   kind?: 'image' | 'video';
   /** Poster still preview for video slots (blob: uri or remote url). */
   poster?: string | null;
+  /** Publish-resolved media record — carries verified pixel dims in live
+   *  mode; absent for fixture-mode and not-yet-resolved entries. */
+  resolved?: {
+    width?: number | null;
+    height?: number | null;
+  } | null;
 }
 
 interface PhotosSectionProps {
@@ -56,6 +68,33 @@ interface PhotosSectionProps {
   onTakePhoto?: () => void;
 }
 
+/**
+ * Count-driven shot list — the only honest signal the composer has is how
+ * many photos exist, never what they show. Each count suggests the next
+ * angle a buyer looks for; from four shots the set can cover everything
+ * and the hint steps back. Mirrors eBay/Etsy guidance that 3+ photos lift
+ * conversion — advice at upload time, not a post-publish scolding.
+ */
+function shotGuidance(count: number): string | null {
+  switch (count) {
+    case 0:
+      return 'Cover the essentials: front, back, label, and any flaws — honest photos sell faster and prevent disputes.';
+    case 1:
+      return 'Add a back view next — then the label and any flaws.';
+    case 2:
+      return 'One or two more angles help — a close-up of the label and any flaws.';
+    case 3:
+      return 'A label or flaw close-up still helps — buyers check both before asking.';
+    default:
+      return null;
+  }
+}
+
+/** Longest-edge floor for a detail-worthy listing photo — eBay's 500px
+ *  minimum plus headroom. Only measured dims trigger the hint; photos the
+ *  client can't inspect stay silent rather than guess. */
+const LOW_RES_LONG_EDGE = 800;
+
 export function PhotosSection({
   photos,
   media,
@@ -71,6 +110,37 @@ export function PhotosSection({
 }: PhotosSectionProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [draggingFiles, setDraggingFiles] = useState(false);
+  // Measured dims for locally staged images — probed once per URL, never
+  // guessed. Live-mode entries skip the probe: the upload pipeline already
+  // records verified dims on `resolved`.
+  const [probed, setProbed] = useState<Record<string, MediaProbe | null>>({});
+  const probingRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    let cancelled = false;
+    for (const src of photos) {
+      const m = media?.[src];
+      const kind = m?.kind ?? (isVideoUri(src) ? 'video' : 'image');
+      if (kind === 'video') continue;
+      if (m?.resolved?.width && m.resolved.height) continue;
+      if (!isLocalMediaUri(src)) continue;
+      if (src in probed || probingRef.current.has(src)) continue;
+      probingRef.current.add(src);
+      void fetch(src)
+        .then((res) => res.blob())
+        .then((blob) => probeImageDimensions(blob))
+        .then((dims) => {
+          if (!cancelled) setProbed((p) => ({ ...p, [src]: dims }));
+        })
+        .catch(() => {
+          if (!cancelled) setProbed((p) => ({ ...p, [src]: null }));
+        })
+        .finally(() => probingRef.current.delete(src));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [photos, media, probed]);
 
   const pick = () => inputRef.current?.click();
 
@@ -89,6 +159,28 @@ export function PhotosSection({
 
   const hasPhotos = photos.length > 0;
   const canAdd = photos.length < MAX_PHOTOS;
+
+  const dimsOf = (src: string): MediaProbe | null => {
+    const resolved = media?.[src]?.resolved;
+    if (resolved?.width && resolved.height) {
+      return { width: resolved.width, height: resolved.height };
+    }
+    return probed[src] ?? null;
+  };
+
+  // Indexes of staged photos measured below the detail floor — videos and
+  // unmeasurable sources never appear here.
+  const lowResIndexes = photos.flatMap((src, i) => {
+    const m = media?.[src];
+    const kind = m?.kind ?? (isVideoUri(src) ? 'video' : 'image');
+    if (kind === 'video') return [];
+    const dims = dimsOf(src);
+    return dims && Math.max(dims.width, dims.height) < LOW_RES_LONG_EDGE
+      ? [i]
+      : [];
+  });
+
+  const guidance = shotGuidance(photos.length);
 
   const items: StripPhoto[] = photos.map((src) => {
     const m = media?.[src];
@@ -116,14 +208,11 @@ export function PhotosSection({
           : `Add up to ${MAX_PHOTOS} photos or a video — the first photo is your cover.`
       }
     >
-      {/* Shot list — mirrors the mobile photo-tips guidance */}
-      <p className="mb-3 text-caption text-text-muted">
-        Cover the essentials: <span className="font-medium text-text-secondary">front</span>,{' '}
-        <span className="font-medium text-text-secondary">back</span>,{' '}
-        <span className="font-medium text-text-secondary">label</span>, and{' '}
-        <span className="font-medium text-text-secondary">any flaws</span> — honest photos sell
-        faster and prevent disputes.
-      </p>
+      {/* Shot list — count-driven; quiets down once the set can cover
+          the essentials (mirrors the mobile photo-tips guidance). */}
+      {guidance ? (
+        <p className="mb-3 text-caption text-text-muted">{guidance}</p>
+      ) : null}
       <input
         ref={inputRef}
         type="file"
@@ -175,6 +264,16 @@ export function PhotosSection({
           </>
         )}
       </div>
+
+      {/* Resolution hint — only for photos whose real dims are known low. */}
+      {lowResIndexes.length ? (
+        <p className="mt-2.5 flex items-center gap-1.5 text-caption text-text-muted">
+          <Icon name="warning" size={14} className="shrink-0 text-warning-text" />
+          {lowResIndexes.length === 1
+            ? `Photo ${lowResIndexes[0] + 1} is low resolution — retake it for sharper detail.`
+            : `Photos ${lowResIndexes.map((i) => i + 1).join(', ')} are low resolution — retake them for sharper detail.`}
+        </p>
+      ) : null}
 
       {error ? (
         <p id="sell-photos-error" role="alert" className="mt-1.5 text-caption text-danger-text">

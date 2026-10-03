@@ -125,7 +125,6 @@ export default function PulseTab() {
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const formatPrice = React.useCallback((n: number) => formatFromFiat(n, 'GBP', { displayMode: 'fiat' }), [formatFromFiat, currencyCode]);
   const customAuctions = useStore((state) => state.customAuctions);
-  const auctionRuntime = useStore((state) => state.auctionRuntime);
 
   // Trending state
   const [trending, setTrending] = React.useState<TrendingListing[]>([]);
@@ -221,7 +220,7 @@ export default function PulseTab() {
     });
 
     return items.slice(0, 14);
-  }, [customAuctions, auctionRuntime, listings, now, formatPrice]);
+  }, [customAuctions, listings, now, formatPrice]);
 
   const handleActivityPress = (item: ActivityItem) => {
     haptic.light();

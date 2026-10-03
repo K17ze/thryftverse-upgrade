@@ -7,8 +7,10 @@
  * Experience → Connected services → Help & legal) with the destructive
  * account actions separated at the bottom.
  *
- * Theme toggle writes localStorage 'thryftverse.theme' +
- * document.documentElement.dataset.theme — same contract as providers.tsx.
+ * Appearance control writes localStorage 'thryftverse.theme' +
+ * document.documentElement.dataset.theme — same contract as the pre-paint
+ * resolver in layout.tsx, which follows the OS while no key is stored and
+ * re-resolves on the 'thryftverse:theme-mode' window event.
  * Decomposed into modular domain components (< 400 LOC standard):
  *  - SettingsSearch
  *  - SettingsIdentityRow
@@ -36,6 +38,10 @@ import { useAccent } from '@/lib/accent';
 import { useLocale } from '@/lib/i18n/useLocale';
 
 const THEME_KEY = 'thryftverse.theme';
+/** 'system' = no stored key — the layout resolver follows the OS. */
+export type ThemeMode = 'system' | 'light' | 'dark';
+const THEME_MODE_EVENT = 'thryftverse:theme-mode';
+const SYSTEM_THEME_QUERY = '(prefers-color-scheme: light)';
 type SheetId = SettingsSheetId | null;
 
 export function SettingsView() {
@@ -44,6 +50,10 @@ export function SettingsView() {
   const { user, signOut, isGuest } = useSession();
   const { show } = useToast();
   const [sheet, setSheet] = useState<SheetId>(null);
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+  // Resolved theme ('light'|'dark') — feeds the accent swatch preview and
+  // the search-destination toggle. Tracked separately from the mode so a
+  // 'system' choice still knows which theme is actually applied.
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const { locale, locales } = useLocale();
   const language = locales.find((l) => l.code === locale)?.label ?? 'English';
@@ -58,10 +68,24 @@ export function SettingsView() {
   const { density, setDensity } = useDensity();
   const { accent, setAccent } = useAccent();
 
-  // Hydrate from the document — providers.tsx resolves stored/system theme.
+  // Hydrate from the document + stored key — the pre-paint resolver in
+  // layout.tsx already applied stored/system theme, then keep this view
+  // in step when the OS flips (system mode) or another surface re-syncs.
   useEffect(() => {
-    const current = document.documentElement.dataset.theme;
-    if (current === 'light' || current === 'dark') setTheme(current);
+    const stored = window.localStorage.getItem(THEME_KEY);
+    setThemeModeState(stored === 'light' || stored === 'dark' ? stored : 'system');
+    const sync = () => {
+      const current = document.documentElement.dataset.theme;
+      if (current === 'light' || current === 'dark') setTheme(current);
+    };
+    sync();
+    const mq = window.matchMedia(SYSTEM_THEME_QUERY);
+    mq.addEventListener('change', sync);
+    window.addEventListener(THEME_MODE_EVENT, sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      window.removeEventListener(THEME_MODE_EVENT, sync);
+    };
   }, []);
 
   // Desktop-rail deep links — sheet-backed destinations (language, accent,
@@ -79,11 +103,25 @@ export function SettingsView() {
     if (sheetParam) router.replace('/settings', { scroll: false });
   };
 
-  const setThemeMode = (dark: boolean) => {
-    const next = dark ? 'dark' : 'light';
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    window.localStorage.setItem(THEME_KEY, next);
+  /** 'system' clears the stored key so the resolver follows the OS again;
+   *  explicit modes write key + dataset. The event re-runs the layout
+   *  resolver so its OS-follow subscription re-evaluates without reload. */
+  const setThemeMode = (mode: ThemeMode) => {
+    const resolved: 'light' | 'dark' =
+      mode === 'system'
+        ? window.matchMedia(SYSTEM_THEME_QUERY).matches
+          ? 'light'
+          : 'dark'
+        : mode;
+    if (mode === 'system') {
+      window.localStorage.removeItem(THEME_KEY);
+    } else {
+      window.localStorage.setItem(THEME_KEY, mode);
+    }
+    document.documentElement.dataset.theme = resolved;
+    setTheme(resolved);
+    setThemeModeState(mode);
+    window.dispatchEvent(new Event(THEME_MODE_EVENT));
   };
 
   const handleSignOut = () => {
@@ -102,9 +140,14 @@ export function SettingsView() {
       case 'sheet':
         setSheet(d.target.sheet);
         return;
-      case 'theme':
-        setThemeMode(theme !== 'dark');
+      case 'theme': {
+        // Search-hit toggle — picks the explicit opposite of the theme
+        // currently resolved on the document (works from 'system' too).
+        const resolved =
+          document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+        setThemeMode(resolved === 'light' ? 'dark' : 'light');
         return;
+      }
     }
   };
 
@@ -233,7 +276,7 @@ export function SettingsView() {
           </SettingsSection>
 
           <SettingsExperienceSection
-            theme={theme}
+            themeMode={themeMode}
             setThemeMode={setThemeMode}
             hydrated={hydrated}
             accent={accent}

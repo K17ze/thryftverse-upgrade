@@ -9,7 +9,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -66,21 +66,22 @@ export default function OutfitsPage() {
       </div>
 
       <div className="py-4">
-        {!hydrated ? (
-          <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-[0.72] rounded-xl" />
-            ))}
-          </div>
-        ) : sorted.length === 0 ? (
-          <EmptyState
-            icon="layers"
-            title="No outfits yet"
-            subtitle="Build outfits from items you've saved."
-            actionLabel="New outfit"
-            onAction={requestCreate}
-          />
-        ) : (
+        <StateGate
+          domain="inventory"
+          isLoading={!hydrated}
+          isEmpty={sorted.length === 0}
+          skeleton={
+            <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="aspect-[0.72] rounded-xl" />
+              ))}
+            </div>
+          }
+          copy={{
+            empty: "No outfits yet — build them from items you've saved.",
+          }}
+          emptyAction={{ label: 'New outfit', onClick: requestCreate }}
+        >
           <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
             {sorted.map((outfit) => (
               <OutfitCard
@@ -90,7 +91,7 @@ export default function OutfitsPage() {
               />
             ))}
           </div>
-        )}
+        </StateGate>
       </div>
 
       {/* Destructive confirm — mirrors the mobile ConfirmationSheet. */}

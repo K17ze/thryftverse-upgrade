@@ -46,6 +46,9 @@ export interface SendComposerProps {
   quote: FxQuotePayload | null;
   isFetchingQuote: boolean;
   quoteError: boolean;
+  /** 'unknown' — the quote POST's response was lost mid-flight; the
+   *  keyed write may have committed. Retry replays the same key. */
+  quoteErrorKind?: 'unknown' | 'failed' | null;
   isQuoteExpired: boolean;
   quoteExpiryLabel: string;
   onRetryQuote: () => void;
@@ -115,6 +118,7 @@ export function SendComposer(props: SendComposerProps) {
     quote,
     isFetchingQuote,
     quoteError,
+    quoteErrorKind,
     isQuoteExpired,
     quoteExpiryLabel,
     onRetryQuote,
@@ -209,15 +213,29 @@ export function SendComposer(props: SendComposerProps) {
                   <span className="text-body text-text-muted">Fetching live quote…</span>
                 </div>
               ) : quoteError ? (
-                <div className="flex items-center gap-2 py-1.5">
-                  <Icon name="alert" size={14} className="shrink-0 text-danger-text" />
-                  <span className="text-body text-danger-text">Quote unavailable</span>
+                <div className="flex items-center gap-2 py-1.5" role={quoteErrorKind === 'unknown' ? 'status' : 'alert'}>
+                  <Icon
+                    name={quoteErrorKind === 'unknown' ? 'warning' : 'alert'}
+                    size={14}
+                    className={`shrink-0 ${
+                      quoteErrorKind === 'unknown' ? 'text-warning-text' : 'text-danger-text'
+                    }`}
+                  />
+                  <span
+                    className={`text-body ${
+                      quoteErrorKind === 'unknown' ? 'text-text-secondary' : 'text-danger-text'
+                    }`}
+                  >
+                    {quoteErrorKind === 'unknown'
+                      ? 'We’re not sure the rate locked — check status'
+                      : 'Quote unavailable'}
+                  </span>
                   <button
                     type="button"
                     onClick={onRetryQuote}
                     className="pressable text-body font-semibold text-brand hover:text-text-primary"
                   >
-                    Retry
+                    {quoteErrorKind === 'unknown' ? 'Check status' : 'Retry'}
                   </button>
                 </div>
               ) : quote ? (

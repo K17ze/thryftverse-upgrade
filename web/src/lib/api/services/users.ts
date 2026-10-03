@@ -225,11 +225,23 @@ export interface UpdateMyProfileInput {
   location?: string;
   website?: string;
   pronouns?: string;
+  gender?: string;
+  /** AI-generated-content creator flag (PATCH /users/me, backend
+   *  users.ts:165). */
+  isAiCreator?: boolean;
   /** Contact phone — editable from settings → Personal info. */
   phone?: string;
+  /** Legacy URL path — the backend only accepts a URL that resolves to
+   *  the caller's own upload_finalizations row (else 422 MEDIA_NOT_OWNED).
+   *  Null clears the field. New uploads should go through
+   *  avatarAssetId/coverAssetId below. */
   avatar?: string | null;
-  /** Profile cover image — URL or finalized upload URL (PATCH /users/me). */
   coverPhoto?: string | null;
+  /** Verified-asset path (preferred, backend users.ts:177-178): the
+   *  mediaAssets id returned by uploads.finalize — the server resolves
+   *  the canonical URL after checking ownership + publishable state. */
+  avatarAssetId?: string;
+  coverAssetId?: string;
 }
 
 export async function updateMyProfile(input: UpdateMyProfileInput): Promise<void> {
@@ -238,6 +250,21 @@ export async function updateMyProfile(input: UpdateMyProfileInput): Promise<void
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
+}
+
+/** GET /users/me/username-availability — the edit form's live availability
+ *  check (backend users.ts:135). Callers debounce and gate on a sane
+ *  username first; the route 400s on an invalid handle. */
+export async function checkUsernameAvailability(
+  username: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const payload = await fetchJson<{ ok: boolean; available?: boolean }>(
+    `/users/me/username-availability?username=${encodeURIComponent(username)}`,
+    undefined,
+    { signal },
+  );
+  return payload.available === true;
 }
 
 // ── Follow / mute / block (accountApi.ts) ────────────────────────────────────

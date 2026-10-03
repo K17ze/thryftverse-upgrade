@@ -23,6 +23,7 @@ import { BulkEditSheet } from '@/components/seller/BulkEditSheet';
 import { InventorySearchField } from '@/components/seller/InventorySearchField';
 import { InventorySummaryStrip } from '@/components/seller/InventorySummaryStrip';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import {
   ListingsSkeleton,
   EMPTY_COPY,
@@ -90,27 +91,25 @@ export default function SellerListingsPage() {
       </div>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
-      {isLoading ? (
-        <div className="mt-6">
-          <ListingsSkeleton />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon="alert"
-          title="Couldn't load your listings"
-          subtitle="We couldn't reach your closet data. Try again in a moment."
-          actionLabel="Retry"
-          onAction={() => void refetch()}
-        />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon="inventory"
-          title="Nothing listed yet"
-          subtitle="Photograph a piece, set a price — your first listing takes minutes."
-          actionLabel="List an item"
-          onAction={() => router.push('/sell')}
-        />
-      ) : (
+      <StateGate
+        domain="inventory"
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={rows.length === 0}
+        skeleton={
+          <div className="mt-6">
+            <ListingsSkeleton />
+          </div>
+        }
+        onRetry={() => void refetch()}
+        copy={{
+          error: "Couldn't load your listings",
+          errorRecovery: "We couldn't reach your closet data. Try again in a moment.",
+          empty:
+            'Nothing listed yet — photograph a piece, set a price, and your first listing takes minutes.',
+        }}
+        emptyAction={{ label: 'List an item', onClick: () => router.push('/sell') }}
+      >
         <>
           <div className="mt-6">
             <InventorySummaryStrip rows={rows} />
@@ -181,7 +180,7 @@ export default function SellerListingsPage() {
               : 'Bump resurfaces a listing — one per item every 24 hours. Demo mode: bumps, pauses and deletes apply on this device only.'}
           </p>
         </>
-      )}
+      </StateGate>
 
       <ListingStatsSheet row={statsRow} onClose={() => setStatsRow(null)} />
       <BulkEditSheet

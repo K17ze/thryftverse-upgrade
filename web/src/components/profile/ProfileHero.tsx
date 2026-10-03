@@ -94,10 +94,15 @@ export function ProfileHero({
         user={user}
         closetMedia={closetMedia}
         listingCount={listingCount}
+        editable={variant === 'self'}
       />
 
       <div className="px-4 sm:px-6">
-        <ProfileHeroIdentity user={user} hasCoverBand={hasCoverBand}>
+        <ProfileHeroIdentity
+          user={user}
+          hasCoverBand={hasCoverBand}
+          editable={variant === 'self'}
+        >
           <ProfileStatsStrip
             user={user}
             listingCount={listingCount}

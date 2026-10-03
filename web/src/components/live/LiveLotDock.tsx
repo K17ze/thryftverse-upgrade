@@ -30,9 +30,25 @@ function nextBid(lot: liveService.LiveLot): number {
   return Math.max(lot.startPrice, lot.minIncrement);
 }
 
+/** The lot engine's fixed anti-snipe policy
+ *  (backend/api/src/routes/liveLotEngine.ts:126–128 — not per-show
+ *  configurable, so stating it is honest, not assumed): a bid inside the
+ *  final 30s pushes closes_at out by 30s, at most 5 times. */
+const LOT_SNIPE_WINDOW_MS = 30_000;
+const LOT_SNIPE_STEP_S = 30;
+const LOT_MAX_EXTENSIONS = 5;
+
 /** Honest close countdown — only rendered while the server has set an
- *  auto-close deadline. A host-closed lot shows no clock. */
-function LotCountdown({ closesAt }: { closesAt: string }) {
+ *  auto-close deadline. A host-closed lot shows no clock. The extension
+ *  count is the lot engine's own number: once it lands, the clock admits
+ *  the close already moved; at the cap it stops promising more time. */
+function LotCountdown({
+  closesAt,
+  extensionCount,
+}: {
+  closesAt: string;
+  extensionCount: number;
+}) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -43,14 +59,33 @@ function LotCountdown({ closesAt }: { closesAt: string }) {
   const total = Math.floor(leftMs / 1000);
   const mm = Math.floor(total / 60);
   const ss = String(total % 60).padStart(2, '0');
+  const capReached = extensionCount >= LOT_MAX_EXTENSIONS;
   return (
     <span
+      role="timer"
+      aria-label={`Closes in ${mm}:${ss}. ${
+        capReached
+          ? 'The extension limit is reached — the lot ends on time.'
+          : `Bids in the last ${LOT_SNIPE_WINDOW_MS / 1000} seconds extend the close by ${LOT_SNIPE_STEP_S} seconds.`
+      }`}
       className={`tnum inline-flex items-center gap-1 text-meta font-semibold ${
-        leftMs < 30_000 ? 'text-danger-text' : 'text-scrim-text-secondary'
+        leftMs < LOT_SNIPE_WINDOW_MS
+          ? 'text-danger-text'
+          : 'text-scrim-text-secondary'
       }`}
     >
       <Icon name="clock" size={11} />
       {mm}:{ss}
+      {extensionCount > 0 ? (
+        <span
+          aria-hidden
+          className={`font-medium ${
+            capReached ? 'text-danger-text' : 'text-scrim-text-secondary'
+          }`}
+        >
+          · {capReached ? 'final' : `ext ${extensionCount}×`}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -87,6 +122,12 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
         return;
       }
       show(`Bid placed — ${formatPrice(amount)}`, 'success');
+      // The response lot carries the post-resolution state — including
+      // the closesAt a snipe bid just pushed out — so the countdown
+      // re-syncs this frame instead of waiting on the 2.5s poll.
+      if (result.lot) {
+        qc.setQueryData(['live-current-lot', session.id], result.lot);
+      }
       void qc.invalidateQueries({ queryKey: ['live-current-lot', session.id] });
       void qc.invalidateQueries({ queryKey: ['live-lots', session.id] });
     } finally {
@@ -119,7 +160,10 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
                     {currentLot.status === 'closing' ? 'Closing' : 'On the table'}
                   </span>
                   {currentLot.closesAt != null ? (
-                    <LotCountdown closesAt={currentLot.closesAt} />
+                    <LotCountdown
+                      closesAt={currentLot.closesAt}
+                      extensionCount={currentLot.extensionCount}
+                    />
                   ) : null}
                 </>
               ) : null}
@@ -160,7 +204,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
               disabled={bidding}
               onClick={() => void bid(currentLot)}
               aria-label={`Bid ${formatPrice(nextBid(currentLot))} on lot ${currentLot.lotNumber}`}
-              className="pressable h-9 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-black disabled:opacity-50"
+              className="pressable h-11 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-black disabled:opacity-50"
             >
               {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
             </button>

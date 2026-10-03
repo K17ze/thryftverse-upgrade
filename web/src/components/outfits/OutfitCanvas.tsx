@@ -12,6 +12,7 @@ import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { getListingCoverUri } from '@/lib/utils/media';
 import type { OutfitSlot } from '@/lib/store/outfits';
 import { SLOT_LABEL } from './outfitItems';
@@ -47,9 +48,7 @@ const CANVAS_ORDER: OutfitSlot[] = [
 
 function SlotChip({ label }: { label: string }) {
   return (
-    <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-overlay px-1.5 py-0.5 text-micro font-medium text-scrim-text-primary">
-      {label}
-    </span>
+    <MediaBadge className="absolute bottom-1.5 left-1.5">{label}</MediaBadge>
   );
 }
 

@@ -120,6 +120,61 @@ export function conversationRole(
   return isSelling ? 'selling' : 'buying';
 }
 
+// ── Commerce badge ───────────────────────────────────────────────────────
+
+export type CommerceBadgeTone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral';
+
+/**
+ * Compact commerce-status label for inbox rows — a direct port of mobile's
+ * deriveInboxCommerceBadge (frontend/src/utils/conversationClassification.ts):
+ * order beats offer beats listing terminal state, same priority as the
+ * thread's context bar. Reads only the server-projected statuses the
+ * marketplace meta bag carries — returns null when it has nothing
+ * truthful to say, so a quiet thread never claims money in flight.
+ */
+export function deriveInboxCommerceBadge(
+  c: Conversation,
+): { label: string; tone: CommerceBadgeTone } | null {
+  const meta = marketplaceMeta(c);
+  if (meta.orderStatus) {
+    const map: Record<string, { label: string; tone: CommerceBadgeTone }> = {
+      pending: { label: 'Order placed', tone: 'brand' },
+      paid: { label: 'Paid', tone: 'brand' },
+      shipped: { label: 'Shipped', tone: 'brand' },
+      delivered: { label: 'Delivered', tone: 'success' },
+      completed: { label: 'Completed', tone: 'success' },
+      cancelled: { label: 'Cancelled', tone: 'danger' },
+      refunded: { label: 'Refunded', tone: 'danger' },
+      delivery_failed: { label: 'Delivery issue', tone: 'danger' },
+      returned: { label: 'Returned', tone: 'danger' },
+      refunding: { label: 'Refunding', tone: 'warning' },
+    };
+    return map[meta.orderStatus] ?? null;
+  }
+  if (meta.offerStatus) {
+    const map: Record<string, { label: string; tone: CommerceBadgeTone }> = {
+      pending: { label: 'Offer pending', tone: 'warning' },
+      countered: { label: 'Countered', tone: 'warning' },
+      accepted: { label: 'Offer accepted', tone: 'success' },
+      rejected: { label: 'Offer declined', tone: 'danger' },
+      expired: { label: 'Offer expired', tone: 'neutral' },
+      withdrawn: { label: 'Offer withdrawn', tone: 'neutral' },
+    };
+    return map[meta.offerStatus] ?? null;
+  }
+  if (meta.listingStatus && meta.listingStatus !== 'active') {
+    const map: Record<string, { label: string; tone: CommerceBadgeTone }> = {
+      sold: { label: 'Sold', tone: 'neutral' },
+      paused: { label: 'Paused', tone: 'neutral' },
+      deleted: { label: 'Removed', tone: 'neutral' },
+      draft: { label: 'Unavailable', tone: 'neutral' },
+      risk_pending: { label: 'Under review', tone: 'neutral' },
+    };
+    return map[meta.listingStatus] ?? null;
+  }
+  return null;
+}
+
 // ── Last-message preview grammar ─────────────────────────────────────────
 
 export type InboxDeliveryStatus = 'sending' | 'sent' | 'delivered' | 'read';

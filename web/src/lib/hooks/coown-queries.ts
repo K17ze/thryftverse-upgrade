@@ -5,6 +5,7 @@
 
 import { useMemo } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 import type {
   CandlePoint,
   CoOwnAsset,
@@ -585,6 +586,13 @@ export function useBuyoutActions() {
           .then((result) => {
             void queryClient.invalidateQueries({ queryKey: buyoutKey(assetId) });
             void queryClient.invalidateQueries({ queryKey: ['coown', 'positions'] });
+            // Units and cash moved — the asset header (free float /
+            // price), the activity tape, the order book and the wallet
+            // ledger all read stale values until re-fetched.
+            void queryClient.invalidateQueries({ queryKey: ['coown', 'asset', assetId] });
+            void queryClient.invalidateQueries({ queryKey: ['coown', 'activity'] });
+            void queryClient.invalidateQueries({ queryKey: ['coown', 'book', assetId] });
+            invalidateWalletSurfaces(queryClient);
             return result;
           });
       }

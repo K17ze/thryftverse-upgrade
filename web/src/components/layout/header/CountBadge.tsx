@@ -20,7 +20,7 @@ export function CountBadge({
       }`}
       aria-hidden
     >
-      {count > 9 ? '9+' : count}
+      {count > 99 ? '99+' : count}
     </span>
   );
 }

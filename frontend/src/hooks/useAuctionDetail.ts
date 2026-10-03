@@ -21,9 +21,12 @@ import {
   addToWatchlist,
   removeFromWatchlist,
   listAuctions,
+  retractAuctionBid,
+  RetractBidError,
   type AuctionDetail,
   type AuctionBidActivity,
   type AuctionDetailResponse,
+  type BidRetractionReason,
   type BuyNowResult,
   type MarketAuction,
 } from '../services/marketApi';
@@ -55,6 +58,51 @@ export interface AuctionConfirmationRequest {
   cancelLabel: string;
   variant: 'default' | 'danger';
   onConfirm: () => void | Promise<void>;
+}
+
+/**
+ * Payload of `auction.bid.created` on the `auction:{auctionId}` topic
+ * (publish site: backend/api index.ts, POST /auctions/:auctionId/bids).
+ * `amountGbp` is the challenger's raw submission — `currentBidGbp` is
+ * the post-resolution top bid and can sit above it whenever proxy
+ * defence/advance rows fired in the same transaction, so patches
+ * prefer `currentBidGbp`. `auctionSequence`/`bidId` are emitted by the
+ * proxy-bidding backend; envelopes from before that change omit them,
+ * so all three stay optional.
+ */
+interface AuctionBidCreatedPayload {
+  auctionId: string;
+  bidderId: string;
+  amountGbp: number;
+  /** Post-resolution top bid — falls back to `amountGbp` on envelopes
+   *  that predate the proxy-bidding publish. */
+  currentBidGbp?: number;
+  bidCount: number;
+  isBuyNow: boolean;
+  endsAt: string;
+  extended: boolean;
+  /** Per-auction LEDGER-ROW sequence — a single bid event can write
+   *  several rows (auto-defence + advance), so it is not contiguous
+   *  per event and must not feed gap detection; the envelope `seq` is
+   *  the per-topic event counter. Still useful for reconciling
+   *  `AuctionDetail.auctionSequence` on the patched object. */
+  auctionSequence?: number;
+  bidId?: number;
+}
+
+/**
+ * Payload of `auction.bid.retracted` on the `auction:{auctionId}` topic
+ * (publish site: backend/api index.ts, the shared bid-withdrawal route
+ * behind POST …/retract and the seller's …/cancel). The echo carries the
+ * post-withdrawal standing price — the retracted bidder's whole ledger
+ * (ceiling + auto rows) is already out of it.
+ */
+interface AuctionBidRetractedPayload {
+  auctionId: string;
+  bidderId: string;
+  bidCount: number;
+  currentBidGbp: number;
+  minimumNextBidGbp?: number | null;
 }
 
 export interface UseAuctionDetailResult {
@@ -112,6 +160,18 @@ export interface UseAuctionDetailResult {
   cancelAuctionConfirmation: AuctionConfirmationRequest | null;
   dismissCancelAuctionConfirmation: () => void;
   refreshDetailForTransaction: () => Promise<AuctionDetailResponse | null>;
+
+  // ── Bid retraction (eBay grammar — withdraws ALL of the bidder's
+  // rows on the auction, not just the tapped row) ──
+  /** The bid row the retract sheet is open against; null closes it. */
+  retractTarget: AuctionBidActivity | null;
+  /** Server-declared failure mapped to honest copy — stays in the
+   *  sheet until the next attempt or dismissal. */
+  retractError: string | null;
+  isRetractingBid: boolean;
+  requestRetractBid: (bid: AuctionBidActivity) => void;
+  dismissRetractBid: () => void;
+  confirmRetractBid: (reason: BidRetractionReason) => Promise<void>;
 }
 
 export function useAuctionDetail(
@@ -156,6 +216,12 @@ export function useAuctionDetail(
   const [isAcceptSecondChanceLoading, setIsAcceptSecondChanceLoading] = React.useState(false);
   const [isDeclineSecondChanceLoading, setIsDeclineSecondChanceLoading] = React.useState(false);
   const [isAcceptHighestBidLoading, setIsAcceptHighestBidLoading] = React.useState(false);
+  // Bidder retract — the reason sheet commits the wire's withdraw-all
+  // write; a refused retraction keeps its error in the sheet so the
+  // real code reads back, not a toast that assumes it can still run.
+  const [retractTarget, setRetractTarget] = React.useState<AuctionBidActivity | null>(null);
+  const [retractError, setRetractError] = React.useState<string | null>(null);
+  const [isRetractingBid, setIsRetractingBid] = React.useState(false);
 
   const serverNowRef = React.useRef<string | null>(null);
   const { secondClock, minuteClock, resync, needsResync, resyncFailed, markResyncFailed, clearResyncFailed } =
@@ -164,13 +230,24 @@ export function useAuctionDetail(
   const prevLifecycleRef = React.useRef<AuctionEffectiveState | null>(null);
 
   // ── Realtime bid events ──
-  // Subscribe to the auction topic so bid events can trigger an
-  // immediate resync if the monotonic sequence gaps. This is a
-  // client-side safety net on top of the existing polling path.
-  const lastAuctionSequenceRef = React.useRef<number | null>(null);
-  const bidEvent = useRealtimeEvent<{ auctionSequence?: number }>(
-    auctionId ? `auction.${auctionId}` : '',
-    'bid.created',
+  // Subscribe to the auction topic so every bid event updates the detail
+  // state instantly, with a full resync behind it for the fields the
+  // payload does not carry. The topic id is lowercased to mirror the
+  // server's normalizeTopic() — envelope topics arrive normalized, so a
+  // mixed-case id would never match the client-side dispatch key.
+  // Watermark for realtime gap detection — envelope seq only, keyed by
+  // topic so a remount onto a different auction can never compare
+  // across counters.
+  const lastBidEventSeqRef = React.useRef<{ topic: string; seq: number } | null>(null);
+  const bidEvent = useRealtimeEvent<AuctionBidCreatedPayload>(
+    auctionId ? `auction:${auctionId.trim().toLowerCase()}` : '',
+    'auction.bid.created',
+  );
+  // Same topic, withdrawal side — a retracted participation repaints
+  // the standing price and drops the bidder's ledger rows.
+  const retractEvent = useRealtimeEvent<AuctionBidRetractedPayload>(
+    auctionId ? `auction:${auctionId.trim().toLowerCase()}` : '',
+    'auction.bid.retracted',
   );
 
   // Guard against async state updates after the component unmounts.
@@ -190,6 +267,19 @@ export function useAuctionDetail(
   // fetchDetail() calls cause UI flickering, state thrashing, and
   // excessive API load — the root cause of the "worse" auction experience.
   const isFetchingRef = React.useRef(false);
+  // Set when a bid event lands while a fetch is in flight — that
+  // in-flight response may predate the bid's commit and would stomp
+  // the event's instant patch when it resolves. fetchDetail clears the
+  // flag in `finally` and runs one trailing pass; each fetch ends the
+  // flag, so a dirty window costs exactly one extra request.
+  const bidEventPendingRef = React.useRef(false);
+  // Latest-closure ref for the trailing refetch — fetchDetail cannot
+  // reference itself inside its own useCallback deps, and the ref
+  // guarantees the follow-up hits the current auctionId even if the
+  // callback's identity changed mid-flight.
+  const fetchDetailRef = React.useRef<() => Promise<AuctionDetailResponse | null>>(
+    () => Promise.resolve(null),
+  );
 
   const fetchDetail = React.useCallback(async (): Promise<AuctionDetailResponse | null> => {
     // Block concurrent calls — the most recent caller will get null.
@@ -220,21 +310,122 @@ export function useAuctionDetail(
         setLoading(false);
         setRefreshing(false);
       }
+      // A bid event during this fetch marked the snapshot dirty — run
+      // one trailing pass so the patch reconciles with ledger truth
+      // instead of the stale response standing. The flag clears before
+      // the call, so a further event re-arms it rather than chaining.
+      if (bidEventPendingRef.current) {
+        bidEventPendingRef.current = false;
+        void fetchDetailRef.current();
+      }
     }
   }, [auctionId, resync, clearResyncFailed, markResyncFailed]);
+  fetchDetailRef.current = fetchDetail;
 
-  // ── Realtime gap recovery ──
-  // Compare the monotonic auction sequence in each incoming bid event
-  // with the last known sequence. A gap forces a fresh detail fetch.
+  // ── Realtime bid handling ──
+  // Every `auction.bid.created` applies its payload to the local auction
+  // immediately — a contiguous rival bid must repaint the price and
+  // countdown, not wait on the next poll — and then schedules a full
+  // fetchDetail for the fields the event does not carry (ledger rows,
+  // viewer state, resolved minimum next bid). Gap detection rides the
+  // envelope's per-topic event seq — payload.auctionSequence is a
+  // per-ledger-row counter that one bid event can advance by more than
+  // one (defence + advance rows), so it produced phantom gaps exactly
+  // when proxy wars made the instant patch matter. A gap skips the
+  // patch and resyncs wholesale through the same fetchDetail; a fetch
+  // already in flight is marked dirty so its stale response cannot
+  // stomp the patch.
   React.useEffect(() => {
-    if (!bidEvent?.payload?.auctionSequence) return;
-    const seq = bidEvent.payload.auctionSequence;
-    const last = lastAuctionSequenceRef.current;
-    if (last != null && seq > last + 1) {
-      void fetchDetail();
+    const payload = bidEvent?.payload;
+    if (!payload) return;
+    // The topic is already auction-scoped — a frame naming another
+    // auction can only be malformed; drop it rather than patch wrongly.
+    if (
+      typeof payload.auctionId === 'string' &&
+      payload.auctionId.toLowerCase() !== auctionId.trim().toLowerCase()
+    ) {
+      return;
     }
-    lastAuctionSequenceRef.current = seq;
-  }, [bidEvent, fetchDetail]);
+
+    // The first event on the topic just records the watermark — there
+    // is no baseline to compare against until then.
+    const seq = bidEvent?.seq ?? null;
+    const last = lastBidEventSeqRef.current;
+    const missedEvents =
+      seq != null &&
+      last != null &&
+      last.topic === bidEvent?.topic &&
+      seq > last.seq + 1;
+    if (seq != null && bidEvent) {
+      lastBidEventSeqRef.current = { topic: bidEvent.topic, seq };
+    }
+
+    if (!missedEvents) {
+      setAuction((prev) => {
+        if (!prev) return prev;
+        if (
+          typeof payload.auctionId === 'string' &&
+          prev.id.toLowerCase() !== payload.auctionId.toLowerCase()
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          // currentBidGbp is the post-resolution price — proxy
+          // defence/advance rows can push it past the raw amountGbp.
+          currentBidGbp: payload.currentBidGbp ?? payload.amountGbp,
+          bidCount: payload.bidCount,
+          endsAt: payload.endsAt,
+          auctionSequence: payload.auctionSequence ?? prev.auctionSequence,
+        };
+      });
+    }
+
+    if (isFetchingRef.current) {
+      bidEventPendingRef.current = true;
+    }
+    void fetchDetail();
+  }, [bidEvent, auctionId, fetchDetail]);
+
+  // ── Realtime retraction handling ──
+  // `auction.bid.retracted` fires for bidder retractions AND seller
+  // bid-cancels (same withdrawal route). The echo carries the standing
+  // price after the bidder's rows came out — patch it instantly, then
+  // resync wholesale: the marked ledger rows, the recomputed viewer
+  // state and the released proxy ceiling only exist on the detail read.
+  React.useEffect(() => {
+    const payload = retractEvent?.payload;
+    if (!payload) return;
+    // The topic is already auction-scoped — a frame naming another
+    // auction can only be malformed; drop it rather than patch wrongly.
+    if (
+      typeof payload.auctionId === 'string' &&
+      payload.auctionId.toLowerCase() !== auctionId.trim().toLowerCase()
+    ) {
+      return;
+    }
+
+    setAuction((prev) => {
+      if (!prev) return prev;
+      if (
+        typeof payload.auctionId === 'string' &&
+        prev.id.toLowerCase() !== payload.auctionId.toLowerCase()
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        currentBidGbp: payload.currentBidGbp,
+        bidCount: payload.bidCount,
+        minimumNextBidGbp: payload.minimumNextBidGbp ?? prev.minimumNextBidGbp,
+      };
+    });
+
+    if (isFetchingRef.current) {
+      bidEventPendingRef.current = true;
+    }
+    void fetchDetail();
+  }, [retractEvent, auctionId, fetchDetail]);
 
   React.useEffect(() => {
     void fetchDetail();
@@ -304,14 +495,6 @@ export function useAuctionDetail(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options.openBidSheet, auction, loading]);
-
-  // Keep the last known monotonic sequence in sync with the canonical
-  // detail so realtime gap detection has a stable baseline.
-  React.useEffect(() => {
-    if (auction?.auctionSequence != null) {
-      lastAuctionSequenceRef.current = auction.auctionSequence;
-    }
-  }, [auction?.auctionSequence]);
 
   // ── Real-time polling for live auctions ──────────────────────────
   // During a live auction, poll the backend every 10s so competing bids,
@@ -665,6 +848,52 @@ export function useAuctionDetail(
     setCancelAuctionConfirmation(null);
   }, []);
 
+  // ── Bid retraction ──
+  // The bidder names one of three legitimate reasons before the wire
+  // write commits; the route withdraws their whole participation, so
+  // any of their live rows can open the same sheet.
+
+  const requestRetractBid = React.useCallback((bid: AuctionBidActivity) => {
+    setRetractError(null);
+    setRetractTarget(bid);
+  }, []);
+
+  const dismissRetractBid = React.useCallback(() => {
+    if (isRetractingBid) return;
+    setRetractTarget(null);
+    setRetractError(null);
+  }, [isRetractingBid]);
+
+  /** POST /auctions/:id/bids/:bidId/retract — withdraws ALL of the
+   *  bidder's bids server-side; success re-reads the detail so the
+   *  standing price and the marked rows reconcile together. A refused
+   *  retraction keeps its error inside the sheet (window closed, no
+   *  longer live) so the reason reads back verbatim. */
+  const confirmRetractBid = React.useCallback(async (reason: BidRetractionReason) => {
+    const target = retractTarget;
+    if (!auction || !target || isRetractingBid) return;
+    setIsRetractingBid(true);
+    setRetractError(null);
+    try {
+      await retractAuctionBid(auction.id, target.id, reason);
+      setRetractTarget(null);
+      show('Your bids were retracted', 'success');
+      await fetchDetail();
+    } catch (err) {
+      const parsed = parseApiError(err, 'Your bid could not be retracted — try again.');
+      const code = err instanceof RetractBidError ? err.code : parsed.code;
+      setRetractError(
+        code === 'RETRACTION_WINDOW_CLOSED'
+          ? 'Bids can’t be retracted now — under 12h left and this bid is over an hour old.'
+          : code === 'AUCTION_NOT_LIVE'
+            ? 'This auction is no longer live — bids can’t be retracted now.'
+            : parsed.message,
+      );
+    } finally {
+      setIsRetractingBid(false);
+    }
+  }, [auction, retractTarget, isRetractingBid, show, fetchDetail]);
+
   return {
     auction,
     bidActivity,
@@ -713,5 +942,11 @@ export function useAuctionDetail(
     cancelAuctionConfirmation,
     dismissCancelAuctionConfirmation,
     refreshDetailForTransaction,
+    retractTarget,
+    retractError,
+    isRetractingBid,
+    requestRetractBid,
+    dismissRetractBid,
+    confirmRetractBid,
   };
 }

@@ -13,6 +13,7 @@ import type {
 import { coOwnMarkGbp } from '@/lib/contracts/coown';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
+import { ApiRequestError } from '@/lib/api/http';
 import { useOnlineStatus } from '@/lib/offline';
 import {
   useCoOwnEligibility,
@@ -21,10 +22,21 @@ import {
 } from '@/lib/hooks/coown-queries';
 import * as coownService from '@/lib/api/services/coown';
 import { useWalletData } from '@/components/wallet/useWalletData';
+import { walletKeys } from '@/components/wallet/walletKeys';
 import {
   GBP_PER_USD,
   round2,
 } from '@/components/wallet/convertViewModel';
+import {
+  ACTIVITY_KEY,
+  ASSETS_KEY,
+  assetKey,
+  BOOK_KEY,
+  LEDGER_KEY,
+  ORDERS_KEY,
+  POSITIONS_KEY,
+  TAPE_KEY,
+} from '@/components/trading/tradingModel';
 import {
   planExecution,
   type ExecutionPlan,
@@ -105,6 +117,11 @@ export function useTradeWorkflow({
   const [riskAccepted, setRiskAccepted] = useState(false);
   const appliedSeq = useRef(-1);
   const attemptKey = useRef<string | null>(null);
+  // 'unknown' — the order POST's response was lost mid-flight and the
+  // by-key reconciliation stayed inconclusive. Honest state, not a
+  // refusal: Check status re-reads the order record by idempotency key.
+  const [orderOutcome, setOrderOutcome] = useState<'unknown' | null>(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
 
   const bestAsk = asks[0]?.unitPriceGbp ?? null;
   const bestBid = bids[0]?.unitPriceGbp ?? null;
@@ -307,6 +324,32 @@ export function useTradeWorkflow({
         preparedRef.current = null;
         setPrepared(null);
       }
+      const code =
+        err instanceof ApiRequestError
+          ? (err.details as { code?: string } | undefined)?.code
+          : undefined;
+      // Pre-commit refusals (reservation missing/stale, no bound price)
+      // fire before the POST leaves — they can never be an unknown
+      // outcome. A rethrown refusal the lookup proved safe_to_retry is
+      // tagged by the write path and likewise isn't unknown.
+      const preCommit =
+        code === 'RESERVATION_REQUIRED' ||
+        code === 'RESERVATION_MISMATCH' ||
+        code === 'NO_BOUND_PRICE';
+      const stillSettling =
+        code === 'ORDER_STILL_PROCESSING' ||
+        (err instanceof ApiRequestError && err.status === 202);
+      const responseLost =
+        err instanceof ApiRequestError &&
+        !stillSettling &&
+        !preCommit &&
+        (err as ApiRequestError & { safeToRetry?: boolean }).safeToRetry !== true &&
+        (err.status === undefined || err.status >= 500);
+      if (stillSettling || responseLost) {
+        setReviewing(false);
+        setOrderOutcome('unknown');
+        return;
+      }
       show(
         err instanceof Error
           ? err.message
@@ -317,6 +360,50 @@ export function useTradeWorkflow({
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  /** 'Check status' on the unknown outcome — the same by-key read the
+   *  write path reconciles with. `acknowledged` proves the order placed
+   *  and lands on its real receipt; `safe_to_retry` proves nothing was
+   *  recorded and returns to the composer; `processing` stays unknown. */
+  const checkOrderStatus = async () => {
+    const key = attemptKey.current;
+    if (checkingStatus || !key) return;
+    setCheckingStatus(true);
+    try {
+      const lookup = await coownService.lookupCoOwnOrderByKey(asset.id, key);
+      if (lookup.status === 'acknowledged') {
+        for (const k of [
+          ORDERS_KEY,
+          POSITIONS_KEY,
+          BOOK_KEY(asset.id),
+          LEDGER_KEY(asset.id),
+          TAPE_KEY,
+          assetKey(asset.id),
+          ASSETS_KEY,
+          ACTIVITY_KEY(asset.id),
+          walletKeys.root,
+        ]) {
+          void queryClient.invalidateQueries({ queryKey: [...k] });
+        }
+        preparedRef.current = null;
+        setPrepared(null);
+        setReceipt({ order: lookup.order, plan: null, aml: lookup.aml });
+        setOrderOutcome(null);
+        return;
+      }
+      if (lookup.status === 'safe_to_retry') {
+        attemptKey.current = null;
+        setOrderOutcome(null);
+        show('No order was recorded — review and place it again when ready.', 'info');
+        return;
+      }
+      show('The order is still settling — check open orders in a moment.', 'info');
+    } catch {
+      // Stay on unknown — the read itself dropped; nothing is claimed.
+    } finally {
+      setCheckingStatus(false);
     }
   };
 
@@ -383,6 +470,10 @@ export function useTradeWorkflow({
     releasePrepared,
     openReview,
     confirm,
+    orderOutcome,
+    setOrderOutcome,
+    checkingStatus,
+    checkOrderStatus,
     onReservationExpired,
     marketMoved,
     liveBestPrice,

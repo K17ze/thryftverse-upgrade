@@ -100,7 +100,7 @@ export function MemberManager({ kind, ids, onAdd, onRemove, emptyText }: MemberM
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`${verb} a member — search username`}
           aria-label={`Search members to ${verb.toLowerCase()}`}
-          className="h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none lg:max-w-[440px]"
+          className="h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none lg:max-w-110"
         />
       </div>
 

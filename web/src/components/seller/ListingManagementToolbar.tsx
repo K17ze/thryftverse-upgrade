@@ -64,7 +64,7 @@ export function ListingManagementToolbar({
             type="button"
             onClick={() => onSort(s.key)}
             aria-pressed={sort === s.key}
-            className={`pressable rounded px-2 py-1 text-meta font-semibold ${
+            className={`pressable rounded-sm px-2 py-1 text-meta font-semibold ${
               sort === s.key
                 ? 'bg-surface-alt text-text-primary'
                 : 'text-text-muted hover:text-text-primary'

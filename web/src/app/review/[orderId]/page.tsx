@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import {
@@ -102,12 +103,10 @@ export default function ReviewPage() {
     );
   }
 
-  if (isLoading) {
-    return <ReviewSkeleton />;
-  }
-
   // Error is not absence — a failed fetch gets a retry, not a gravestone.
-  if (isError) {
+  // The gate resolves loading / error / not-found; children stay null
+  // because the composer below dereferences the resolved order eagerly.
+  if (isLoading || isError || !order) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
         <IconButton
@@ -116,33 +115,22 @@ export default function ReviewPage() {
           onClick={() => router.back()}
           className="-ml-2"
         />
-        <EmptyState
-          icon="warning"
-          title="Couldn't load this order"
-          subtitle="Check your connection and try again — the order is safe."
-          actionLabel="Try again"
-          onAction={() => void refetch()}
-        />
-      </div>
-    );
-  }
-
-  if (!order) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-        <IconButton
-          name="back"
-          aria-label="Back"
-          onClick={() => router.back()}
-          className="-ml-2"
-        />
-        <EmptyState
-          icon="receipt"
-          title="Order not found"
-          subtitle="This order may have been removed, or the link is incomplete."
-          actionLabel="View all orders"
-          onAction={() => router.push('/orders')}
-        />
+        <StateGate
+          domain="orders"
+          isLoading={isLoading}
+          isError={isError}
+          isEmpty={!order}
+          skeleton={<ReviewSkeleton />}
+          onRetry={() => void refetch()}
+          copy={{
+            error: "Couldn't load this order",
+            errorRecovery: 'Check your connection and try again — the order is safe.',
+            empty: 'Order not found — it may have been removed, or the link is incomplete.',
+          }}
+          emptyAction={{ label: 'View all orders', onClick: () => router.push('/orders') }}
+        >
+          {null}
+        </StateGate>
       </div>
     );
   }

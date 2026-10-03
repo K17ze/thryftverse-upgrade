@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { ConnectionsSkeleton, ConnectionsView } from '@/components/profile/ConnectionsView';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { useUserByUsername } from '@/lib/hooks/queries';
 import { useSession } from '@/lib/session/SessionProvider';
 
@@ -15,27 +15,21 @@ export default function FollowingPage() {
   // merged user is the truth there.
   const user = data ?? (me?.username === username ? me : undefined);
 
-  if (isLoading) return <ConnectionsSkeleton />;
-  if (isError) {
-    return (
-      <div className="pt-16">
-        <EmptyState
-          icon="warning"
-          title="Couldn't load this profile"
-          subtitle="Check your connection and try again."
-          actionLabel="Retry"
-          onAction={() => refetch()}
-        />
-      </div>
-    );
-  }
-  if (isFetched && !user) {
-    return (
-      <div className="pt-16">
-        <EmptyState icon="search" title="Profile not found" subtitle="This account may have been removed." />
-      </div>
-    );
-  }
-  if (!user) return <ConnectionsSkeleton />;
-  return <ConnectionsView user={user} kind="following" />;
+  return (
+    <StateGate
+      domain="profile"
+      isLoading={isLoading || (!isFetched && !user)}
+      isError={isError}
+      isEmpty={isFetched && !user}
+      skeleton={<ConnectionsSkeleton />}
+      onRetry={() => void refetch()}
+      copy={{
+        error: "Couldn't load this profile",
+        errorRecovery: 'Check your connection and try again.',
+        empty: 'Profile not found — this account may have been removed.',
+      }}
+    >
+      {user ? <ConnectionsView user={user} kind="following" /> : null}
+    </StateGate>
+  );
 }

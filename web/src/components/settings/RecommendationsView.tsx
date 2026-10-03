@@ -141,55 +141,46 @@ export function RecommendationsView() {
           the recorded mix rather than reviving everything. */}
       <SettingsSection title="Master control">
         {hydrated ? (
-          <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5">
-            <Icon name="zap" size={18} className="shrink-0 text-text-secondary" />
-            <div className="min-w-0 flex-1">
-              <p className="text-body-emphasis text-text-primary">Enable suggestions</p>
-              <p className="clamp-1 text-caption text-text-muted">
-                Turn all assisted features on or off
-              </p>
-            </div>
-            <Switch
-              checked={prefs.masterEnabled}
-              onChange={prefs.setMasterEnabled}
-              aria-label="Enable suggestions"
-            />
-          </div>
+          <SettingsRow
+            icon="zap"
+            label="Enable suggestions"
+            subtitle="Turn all assisted features on or off"
+            trailing={
+              <Switch
+                checked={prefs.masterEnabled}
+                onChange={prefs.setMasterEnabled}
+                aria-label="Enable suggestions"
+              />
+            }
+          />
         ) : (
-          <Skeleton className="h-[52px] w-full rounded-none" />
+          <Skeleton className="h-13 w-full rounded-none" />
         )}
       </SettingsSection>
 
       <SettingsSection title="Features">
         {hydrated ? (
           FEATURE_ROWS.map((row) => (
-            <div
+            <SettingsRow
               key={row.key}
-              className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 sm:px-5"
-            >
-              <div
-                className={`flex min-w-0 flex-1 items-center gap-3 ${
-                  prefs.masterEnabled ? '' : 'opacity-50'
-                }`}
-              >
-                <Icon name={row.icon} size={18} className="shrink-0 text-text-secondary" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-body-emphasis text-text-primary">{row.label}</p>
-                  <p className="clamp-1 text-caption text-text-muted">{row.sub}</p>
-                </div>
-              </div>
-              <Switch
-                checked={prefs[row.key]}
-                onChange={(v) => prefs.setFeature(row.key, v)}
-                aria-label={row.label}
-                disabled={!prefs.masterEnabled}
-              />
-            </div>
+              icon={row.icon}
+              label={row.label}
+              subtitle={row.sub}
+              disabled={!prefs.masterEnabled}
+              trailing={
+                <Switch
+                  checked={prefs[row.key]}
+                  onChange={(v) => prefs.setFeature(row.key, v)}
+                  aria-label={row.label}
+                  disabled={!prefs.masterEnabled}
+                />
+              }
+            />
           ))
         ) : (
           <div aria-busy aria-label="Loading feature preferences">
             {FEATURE_ROWS.map((row) => (
-              <Skeleton key={row.key} className="h-[52px] w-full rounded-none" />
+              <Skeleton key={row.key} className="h-13 w-full rounded-none" />
             ))}
           </div>
         )}

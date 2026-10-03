@@ -11,6 +11,7 @@ import Link from 'next/link';
 import type { SavedOutfit } from '@/lib/store/outfits';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { timeAgo } from '@/lib/utils/format';
 import { outfitItemsList, outfitThumbs, useOutfitListings } from './outfitItems';
 
@@ -63,9 +64,7 @@ export function OutfitCard({ outfit, onDelete }: OutfitCardProps) {
               fallbackIcon="layers"
             />
           )}
-          <span className="tnum absolute right-2 top-2 rounded-md bg-overlay px-2 py-1 text-meta font-semibold text-scrim-text-primary">
-            {count}
-          </span>
+          <MediaBadge className="tnum absolute right-2 top-2">{count}</MediaBadge>
         </div>
         <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">
           {outfit.name}

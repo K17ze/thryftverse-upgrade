@@ -168,7 +168,9 @@ export function OrderSummary({
 
   return (
     <div>
-      <h2 className="text-section-title font-semibold text-text-primary">Order summary</h2>
+      {/* "Review order", not "Order confirmed" — this is pre-submit; the
+          summary must never read as a receipt (Baymard review-step rule). */}
+      <h2 className="text-section-title font-semibold text-text-primary">Review order</h2>
 
       <div className="mt-3 flex flex-col gap-5 border-b border-border-subtle pb-4">
         {groups.map((group, i) => {

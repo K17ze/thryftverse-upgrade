@@ -137,7 +137,10 @@ export async function batchLoadTopBidsByAuction(
           b.auction_id, b.id, b.bidder_id, b.amount_gbp::text
         FROM auction_bids b
         WHERE b.auction_id = ANY($1::text[])
-        ORDER BY b.auction_id, b.amount_gbp DESC, b.created_at ASC, b.id ASC
+          AND b.retracted_at IS NULL
+        -- Tie rule: equal amounts resolve to the NEWEST row (id DESC),
+        -- matching the live bid route's leader read.
+        ORDER BY b.auction_id, b.amount_gbp DESC, b.id DESC
       `,
       [uniqueIds],
     );

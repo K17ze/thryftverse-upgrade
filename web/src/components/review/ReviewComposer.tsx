@@ -142,11 +142,12 @@ export function ReviewComposer({
           <div className="mb-2.5 flex flex-wrap gap-2">
             {photoUrls.map((uri, index) => (
               <div key={uri} className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element -- object-URL previews cannot go through next/image */}
-                <img
+                <AppImage
                   src={uri}
                   alt={`Review photo ${index + 1}`}
-                  className="h-[72px] w-[72px] rounded-md object-cover"
+                  aspectRatio={1}
+                  sizes="72px"
+                  className="h-[72px] w-[72px] rounded-md"
                 />
                 <button
                   type="button"

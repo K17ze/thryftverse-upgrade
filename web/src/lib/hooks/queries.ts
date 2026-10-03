@@ -2,7 +2,7 @@
 
 /** Query hooks — the only path from screens to data. */
 
-import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { data, DATA_MODE } from '@/lib/api/client';
 import type { Conversation, Message, NewConversationInput, User } from '@/lib/contracts/domain';
@@ -21,6 +21,7 @@ import type { ListingFilters, SortKey } from '@/components/filters/filterTypes';
 import { useHydrated } from '@/lib/store/useStore';
 import { useInboxPrefs } from '@/lib/store/inboxPrefs';
 import { useNotificationCursor } from '@/lib/store/notificationCursor';
+import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 
 /**
  * Listing retrieval — `useInfiniteQuery` on the service's cursor
@@ -62,6 +63,10 @@ export function useListings(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: opts?.enabled ?? true,
+    // Facet/sort key changes reuse the previous page set while the new
+    // request lands — the grid keeps real tiles instead of flashing
+    // skeletons on every refinement (Baymard: filtering must feel instant).
+    placeholderData: keepPreviousData,
     select: (d) => ({
       items: d.pages.flatMap((p) => p.items),
       total: d.pages[0]?.total ?? null,
@@ -442,7 +447,19 @@ function orderEnrichmentReturnCase(orderId: string): ReturnCase | null {
 export function useOrderActions(orderId: string) {
   const qc = useQueryClient();
   const invalidate = () => {
-    void qc.invalidateQueries({ queryKey: ['order', orderId, 'return-case'] });
+    // ['order', orderId] is the prefix of every detail read — the page
+    // itself plus return-case/review/parcel-events/authentication/
+    // instrument-refs subkeys. Keying the invalidation on the subkey
+    // alone left the detail read stale after ship/confirm/cancel.
+    void qc.invalidateQueries({ queryKey: ['order', orderId] });
+    // The order's state feeds the seller-side surfaces too: the
+    // fulfilment queue job, the hub overview + todos, and (on receipt/
+    // return remedies) the earnings projection and wallet ledger.
+    void qc.invalidateQueries({ queryKey: ['seller', 'fulfilment'] });
+    void qc.invalidateQueries({ queryKey: ['seller', 'overview'] });
+    void qc.invalidateQueries({ queryKey: ['seller', 'todos'] });
+    void qc.invalidateQueries({ queryKey: ['seller', 'earnings'] });
+    invalidateWalletSurfaces(qc);
     return qc.invalidateQueries({ queryKey: ['orders'] });
   };
   return {

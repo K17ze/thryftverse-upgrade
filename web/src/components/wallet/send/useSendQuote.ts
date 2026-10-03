@@ -20,6 +20,7 @@ import {
   parseServerTimestamp,
   type FxQuotePayload,
 } from '@/lib/api/services/fx';
+import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import { newAttemptKey } from './sendModel';
 
 /** Server-side auto-refetch budget for expired quotes (mirrors exchange). */
@@ -29,6 +30,10 @@ export interface SendQuoteState {
   quote: FxQuotePayload | null;
   isFetchingQuote: boolean;
   quoteError: boolean;
+  /** 'unknown' when the quote POST's response was lost mid-flight — the
+   *  quote may exist server-side. The idempotency key makes `retry` a
+   *  safe replay, so checking the status IS re-requesting the quote. */
+  quoteErrorKind: 'unknown' | 'failed' | null;
   isQuoteExpired: boolean;
   /** 'm:ss' remaining on the server TTL, '' when expired/unknown. */
   quoteExpiryLabel: string;
@@ -64,6 +69,7 @@ export function useSendQuote(input: {
   const [quote, setQuote] = useState<FxQuotePayload | null>(null);
   const [isFetchingQuote, setIsFetchingQuote] = useState(false);
   const [quoteError, setQuoteError] = useState(false);
+  const [quoteErrorKind, setQuoteErrorKind] = useState<'unknown' | 'failed' | null>(null);
   const [quoteNonce, setQuoteNonce] = useState(0);
 
   const quoteKeyRef = useRef<string | null>(null);
@@ -80,6 +86,7 @@ export function useSendQuote(input: {
     if (!needsQuote || amountMajor <= 0 || exceedsBalance || !userId || !sourceCurrency || !targetCurrency) {
       setQuote(null);
       setQuoteError(false);
+      setQuoteErrorKind(null);
       setIsFetchingQuote(false);
       return;
     }
@@ -90,6 +97,7 @@ export function useSendQuote(input: {
     const debounce = window.setTimeout(() => {
       setIsFetchingQuote(true);
       setQuoteError(false);
+      setQuoteErrorKind(null);
       if (!quoteKeyRef.current) quoteKeyRef.current = newAttemptKey();
       createFxQuote(
         {
@@ -110,10 +118,13 @@ export function useSendQuote(input: {
           }
           setQuote(res.quote);
         })
-        .catch(() => {
+        .catch((err) => {
           if (!cancelled) {
             setQuote(null);
             setQuoteError(true);
+            // A dropped response is ambiguous — the keyed write may have
+            // committed. 'unknown' is the honest branch, not "unavailable".
+            setQuoteErrorKind(isOutcomeAmbiguous(err) ? 'unknown' : 'failed');
           }
         })
         .finally(() => {
@@ -169,6 +180,7 @@ export function useSendQuote(input: {
     quote,
     isFetchingQuote,
     quoteError,
+    quoteErrorKind,
     isQuoteExpired,
     quoteExpiryLabel,
     retry,

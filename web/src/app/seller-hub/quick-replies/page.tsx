@@ -10,7 +10,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { IconButton } from '@/components/ui/IconButton';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -47,29 +47,26 @@ export default function QuickRepliesPage() {
           </Button>
         </div>
 
-        {isLoading ? (
-          <div className="mt-6 space-y-3" aria-busy aria-label="Loading quick replies">
-            {[0, 1].map((i) => (
-              <Skeleton key={i} className="h-14 w-full" />
-            ))}
-          </div>
-        ) : isError ? (
-          <EmptyState
-            icon="alert"
-            title="Couldn't load quick replies"
-            subtitle="Your saved replies didn't come through — check your connection and try again."
-            actionLabel="Retry"
-            onAction={refetch}
-          />
-        ) : replies.length === 0 ? (
-          <EmptyState
-            icon="zap"
-            title="No quick replies"
-            subtitle="Save the answers you type most — dispatch times, firm pricing, measurement requests."
-            actionLabel="New reply"
-            onAction={() => setEditor({ id: null })}
-          />
-        ) : (
+        <StateGate
+          domain="conversations"
+          isLoading={isLoading}
+          isError={isError}
+          isEmpty={replies.length === 0}
+          skeleton={
+            <div className="mt-6 space-y-3" aria-busy aria-label="Loading quick replies">
+              {[0, 1].map((i) => (
+                <Skeleton key={i} className="h-14 w-full" />
+              ))}
+            </div>
+          }
+          onRetry={() => void refetch()}
+          copy={{
+            error: "Couldn't load quick replies",
+            errorRecovery: "Your saved replies didn't come through — check your connection and try again.",
+            empty: 'No quick replies — save the answers you type most, like dispatch times, firm pricing, measurement requests.',
+          }}
+          emptyAction={{ label: 'New reply', onClick: () => setEditor({ id: null }) }}
+        >
           <ul className="mt-6 divide-y divide-border-subtle">
             {replies.map((r) => (
               <li key={r.id} className="flex items-start gap-2 py-3.5">
@@ -92,7 +89,7 @@ export default function QuickRepliesPage() {
               </li>
             ))}
           </ul>
-        )}
+        </StateGate>
 
         <p className="mt-6 text-meta text-text-muted">
           {serverBacked

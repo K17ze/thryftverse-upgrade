@@ -21,7 +21,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -81,25 +81,31 @@ function LabelSheet() {
     jobsLoading ||
     (DATA_MODE === 'live' && !!jobId && (job != null ? liveLabel.isLoading : false));
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6" aria-busy aria-label="Loading label">
-        <Skeleton className="h-8 w-32" />
-        <Skeleton className="mt-6 h-64 w-full rounded-lg" />
-      </div>
-    );
-  }
-
-  if (!label) {
+  // The gate renders loading/empty; children stay null because the label
+  // document below dereferences the resolved label eagerly.
+  if (loading || !label) {
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6">
-        <EmptyState
-          icon="box"
-          title="No label for this order"
-          subtitle="Labels are generated for orders in your dispatch queue. This one may have been completed already."
-          actionLabel="Back to fulfilment"
-          onAction={() => router.push('/seller-hub/fulfilment')}
-        />
+        <StateGate
+          domain="orders"
+          isLoading={loading}
+          isEmpty={!label}
+          skeleton={
+            <div className="py-8" aria-busy aria-label="Loading label">
+              <Skeleton className="h-8 w-32" />
+              <Skeleton className="mt-6 h-64 w-full rounded-lg" />
+            </div>
+          }
+          copy={{
+            empty: 'No label for this order — labels are generated for orders in your dispatch queue, and this one may have been completed already.',
+          }}
+          emptyAction={{
+            label: 'Back to fulfilment',
+            onClick: () => router.push('/seller-hub/fulfilment'),
+          }}
+        >
+          {null}
+        </StateGate>
       </div>
     );
   }

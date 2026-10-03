@@ -126,7 +126,7 @@ export function PasskeysSection() {
     });
 
   if (isLive ? livePasskeys.isLoading : !hydrated) {
-    return <Skeleton className="h-[52px] w-full rounded-none" />;
+    return <Skeleton className="h-13 w-full rounded-none" />;
   }
 
   if (!webAuthnAvailable) {

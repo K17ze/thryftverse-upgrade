@@ -11,7 +11,7 @@ export function HeaderDepartmentRail() {
 
   return (
     <nav
-      className="no-scrollbar hidden items-center gap-1 overflow-x-auto border-t border-border-subtle px-3 md:flex lg:hidden"
+      className="no-scrollbar hidden items-center gap-1 overflow-x-auto px-3 md:flex lg:hidden"
       aria-label={t('chrome.header.departments')}
     >
       {NAV.map((item) => {
