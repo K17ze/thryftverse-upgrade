@@ -107,7 +107,7 @@ export const LIGHT_COLORS = {
   mediaOverlayText: '#FFFFFF',
   mediaOverlayTextMuted: 'rgba(255,255,255,0.7)',
   mediaOverlayScrim: 'rgba(0,0,0,0.6)',
-  overlay: 'rgba(0,0,0,0.44)',
+  overlay: 'rgba(0,0,0,0.6)',
   input: '#FFFFFF',
   inputText: '#000000',
   row: '#F5F5F5',
@@ -126,6 +126,26 @@ export const Space = {
   lg: 24,
   xl: 32,
   xxl: 48,
+} as const;
+
+/** Container grammar — the max-w-* column caps by role (globals.css
+ *  `--container-*`). Values were measured from the live web surfaces;
+ *  names describe the role the cap plays, not a t-shirt size. */
+export const Container = {
+  bubble: 320,
+  copy: 384,
+  dialog: 448,
+  sheet: 520,
+  compact: 576,
+  column: 672,
+  narrow: 720,
+  page: 768,
+  board: 1024,
+  measure: 1100,
+  replay: 1152,
+  content: 1200,
+  wide: 1280,
+  shell: 1440,
 } as const;
 
 /** Border radius grammar — Radius in designTokens.ts. */
