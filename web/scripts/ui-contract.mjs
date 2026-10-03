@@ -69,12 +69,16 @@ const effectiveOpacity = (el) => {
     record('grid-uniform-3x4', ok, JSON.stringify(ratios));
   }
   if (want('tile-heart-visible-desktop')) {
-    const op = await page
-      .locator('article button[aria-label="Add to wishlist"], article button[aria-label="Remove from wishlist"]')
-      .first()
-      .evaluate(effectiveOpacity)
-      .catch(() => 0);
-    record('tile-heart-visible-desktop', op > 0.9, `opacity ${op}`);
+    // Vinted reveal grammar — the heart is hover/focus-revealed on
+    // unsaved tiles, always visible on wishlisted ones. The contract:
+    // hovering a tile must reveal its heart.
+    const heart = page.locator(
+      'article button[aria-label="Add to wishlist"], article button[aria-label="Remove from wishlist"]',
+    ).first();
+    await page.locator('article').first().hover();
+    await page.waitForTimeout(350);
+    const op = await heart.evaluate(effectiveOpacity).catch(() => 0);
+    record('tile-heart-visible-desktop', op > 0.9, `opacity ${op} after hover`);
   }
   if (want('tile-no-seller-row')) {
     const n = await page.$$eval('article a[href^="/u/"]', (els) => els.length);
