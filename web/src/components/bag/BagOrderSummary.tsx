@@ -21,6 +21,10 @@ interface BagOrderSummaryProps {
   totals: BagTotals;
   bundleDiscount: number;
   promoDiscount: number;
+  /** Live mode — payable parcels exist but no delivery address is chosen
+   *  yet, so postage shows "Calculated at checkout" instead of the flat
+   *  fixture fee (native BundleBagScreen grammar). */
+  postageDeferred?: boolean;
   payableTotal: number;
   appliedPromo: { code: string; discountPct: number } | null;
   onApplyPromo: (code: string, discountPct: number) => void;
@@ -37,6 +41,7 @@ export function BagOrderSummary({
   totals,
   bundleDiscount,
   promoDiscount,
+  postageDeferred = false,
   payableTotal,
   appliedPromo,
   onApplyPromo,
@@ -57,7 +62,9 @@ export function BagOrderSummary({
           <dt>
             Postage{totals.parcels > 1 ? ` · ${totals.parcels} parcels` : ''}
           </dt>
-          <dd className="tnum text-text-primary">{formatPrice(totals.shippingFee)}</dd>
+          <dd className={postageDeferred ? 'text-text-muted' : 'tnum text-text-primary'}>
+            {postageDeferred ? 'Calculated at checkout' : formatPrice(totals.shippingFee)}
+          </dd>
         </div>
         <div className="flex justify-between text-body text-text-secondary">
           <dt>Buyer Protection fee</dt>

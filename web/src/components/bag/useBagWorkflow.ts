@@ -58,10 +58,21 @@ export function useBagWorkflow() {
     [appliedPromo, totals.items],
   );
 
+  // Live honesty: postage can't be quoted without a delivery address
+  // (POST /shipping/quote binds one), so a payable parcel's postage is
+  // deferred to checkout — the bag total is items + protection only,
+  // mirroring the native "Calculated at checkout" grammar. Seller-covered
+  // parcels contribute 0 either way.
+  const postageDeferred = DATA_MODE === 'live' && totals.shippingFee > 0;
+
   const payableTotal = Math.max(
     0,
     Math.round(
-      (totals.total - (DATA_MODE === 'live' ? 0 : bundleDiscount) - promoDiscount) * 100,
+      ((postageDeferred
+        ? totals.items + totals.protectionFee
+        : totals.total) -
+        (DATA_MODE === 'live' ? 0 : bundleDiscount) -
+        promoDiscount) * 100,
     ) / 100,
   );
 
@@ -142,6 +153,7 @@ export function useBagWorkflow() {
     totals,
     bundleDiscount,
     promoDiscount,
+    postageDeferred,
     payableTotal,
     appliedPromo,
     handleRemoveItem,

@@ -118,6 +118,7 @@ export default function BagPage() {
           totals={workflow.totals}
           bundleDiscount={workflow.bundleDiscount}
           promoDiscount={workflow.promoDiscount}
+          postageDeferred={workflow.postageDeferred}
           payableTotal={workflow.payableTotal}
           appliedPromo={workflow.appliedPromo}
           onApplyPromo={workflow.handleApplyPromo}

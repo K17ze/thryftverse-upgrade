@@ -179,7 +179,13 @@ export function OrderSummary({
             <SellerParcel
               key={group.sellerId}
               group={group}
-              postageLabel={quote ? formatPrice(quote.priceFromGbp) : 'Free — seller pays'}
+              postageLabel={
+                quote
+                  ? quote.live
+                    ? formatPrice(quote.priceFromGbp)
+                    : `Est. ${formatPrice(quote.priceFromGbp)}`
+                  : 'Free — seller pays'
+              }
               serviceLabel={quote ? `${quote.carrierId} ${quote.serviceName}` : null}
               index={i + 1}
               count={groups.length}
