@@ -330,6 +330,51 @@ test("POST /users/me/saved-searches rejects an empty query", async () => {
   }
 });
 
+test("POST /users/me/saved-searches accepts a filter-only save", async () => {
+  // Web category-scope saves carry query:'' — the category rides the
+  // filters. A query-less save WITH a matchable filter is a real
+  // subscription; a query-less save with nothing is rejected above.
+  const db = fakeDb((text) => {
+    if (/INSERT INTO saved_searches/i.test(text)) {
+      return { rows: [SEARCH_ROW], rowCount: 1 } as QueryResult;
+    }
+    return undefined;
+  });
+  const app = await buildApp(db);
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: "/users/me/saved-searches",
+      headers: { ...auth, "content-type": "application/json" },
+      payload: JSON.stringify({
+        query: "",
+        filters: { categories: ["women"] },
+      }),
+    });
+    assert.equal(res.statusCode, 201);
+  } finally {
+    await app.close();
+  }
+});
+
+test("POST /users/me/saved-searches rejects a sort-only scope", async () => {
+  // `sort` is ordering, not a match constraint — a save whose only
+  // "filter" is a sort would alert on every new listing.
+  const db = fakeDb(() => undefined);
+  const app = await buildApp(db);
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: "/users/me/saved-searches",
+      headers: { ...auth, "content-type": "application/json" },
+      payload: JSON.stringify({ query: "", filters: { sort: "newest" } }),
+    });
+    assert.equal(res.statusCode, 400);
+  } finally {
+    await app.close();
+  }
+});
+
 // ── PATCH /users/me/saved-searches/:id ───────────────────────────────
 
 test("PATCH toggles alerts_enabled and returns the row", async () => {
@@ -476,6 +521,40 @@ test("matcher: honours brand/size/condition/category/price filters", () => {
     listingMatchesSavedSearch(LISTING, { ...base, filters: { maxPrice: 50 } }),
     false,
   );
+});
+
+test("matcher: honours the web multi-select vocabulary", () => {
+  // Web POSTs ListingFilters verbatim — plural categories/conditions and
+  // priceMin/priceMax. The matcher must evaluate them, not drop them
+  // into an everything-subscription.
+  const base = { query: "", filters: {} as Record<string, unknown> };
+  assert.equal(
+    listingMatchesSavedSearch(LISTING, { ...base, filters: { categories: ["sneakers", "heels"] } }),
+    true,
+  );
+  assert.equal(
+    listingMatchesSavedSearch(LISTING, { ...base, filters: { categories: ["dresses"] } }),
+    false,
+  );
+  assert.equal(
+    listingMatchesSavedSearch(LISTING, { ...base, filters: { conditions: ["Used - Excellent", "New"] } }),
+    true,
+  );
+  assert.equal(
+    listingMatchesSavedSearch(LISTING, { ...base, filters: { conditions: ["New"] } }),
+    false,
+  );
+  assert.equal(
+    listingMatchesSavedSearch(LISTING, { ...base, filters: { priceMin: 50, priceMax: 100 } }),
+    true,
+  );
+  assert.equal(
+    listingMatchesSavedSearch(LISTING, { ...base, filters: { priceMax: 50 } }),
+    false,
+  );
+  // An empty query skips the text clause entirely — the filter alone
+  // decides the match (category-scope saves).
+  assert.equal(listingMatchesSavedSearch(LISTING, { query: "", filters: null }), true);
 });
 
 test("matcher: size filter is an exact normalized match, not a substring", () => {
