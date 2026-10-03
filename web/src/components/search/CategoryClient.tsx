@@ -18,6 +18,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { useListings } from '@/lib/hooks/queries';
 import { useCategoryDirectory } from './useCategoryDirectory';
+import { useSaveSearch } from './useSaveSearch';
 
 export function CategoryClient({ slug }: { slug: string }) {
   const router = useRouter();
@@ -81,6 +82,17 @@ export function CategoryClient({ slug }: { slug: string }) {
     },
   );
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+
+  // Save-search (native BrowseScreen parity) — the category is the saved
+  // scope, carried as a canonical category facet slug so the saved row
+  // replays to /search?category=… with the identical result set. Gated
+  // while a sub is active: the saved-search model can't represent
+  // sub-scope, so offering it there would silently widen the replay.
+  const { save: saveSearch, isSaved } = useSaveSearch('');
+  const savedScope = (f: typeof effectiveFilters) => ({
+    ...f,
+    categories: [slug],
+  });
 
   const listings = useMemo(() => {
     const all = data?.items ?? [];
@@ -167,6 +179,10 @@ export function CategoryClient({ slug }: { slug: string }) {
         loadMoreError={isFetchNextPageError}
         sort={sort}
         onSortChange={setSort}
+        onSaveSearch={
+          activeSub === null ? (f) => saveSearch(savedScope(f)) : undefined
+        }
+        saveSearchSaved={activeSub === null && isSaved(savedScope(effectiveFilters))}
         heading={(n) =>
           n === null ? (
             <span className="skeleton block h-6 w-32 rounded-md" />

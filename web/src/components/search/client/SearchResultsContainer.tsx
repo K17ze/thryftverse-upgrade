@@ -6,9 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { RefinedResults } from '@/components/search/RefinedResults';
 import { MemberResults } from '../MemberResults';
 import { SearchAuctionRail } from '../SearchAuctionRail';
-import { useToast } from '@/components/ui/Toast';
-import { useSignupWall } from '@/components/auth/SignupWall';
-import { savedSearchKey, useSavedSearches } from '@/lib/store/savedSearches';
+import { useSaveSearch } from '../useSaveSearch';
 import { DATA_MODE } from '@/lib/api/client';
 import type { Listing } from '@/lib/contracts/domain';
 import type { ListingFilters, SortKey } from '@/components/filters/filterTypes';
@@ -61,17 +59,8 @@ export function SearchResultsContainer({
   onRetry,
 }: SearchResultsContainerProps) {
   const router = useRouter();
-  const toast = useToast();
-  const { requireAuth } = useSignupWall();
-  const saveSearch = useSavedSearches((s) => s.saveSearch);
-  const searches = useSavedSearches((s) => s.searches);
-  // Reflects the persisted list against the live URL criteria — the
-  // same normalized key the save path dedupes on, so the toolbar chip
-  // and the "Already saved" guard can never disagree.
-  const isCurrentSaved = searches.some(
-    (s) =>
-      savedSearchKey(s.query, s.filters) === savedSearchKey(q, filters),
-  );
+  const { save: saveSearchFor, isSaved } = useSaveSearch(q);
+  const isCurrentSaved = isSaved(filters);
 
   return (
     <div className="pt-4">
@@ -137,35 +126,7 @@ export function SearchResultsContainer({
             ) : null}
           </h1>
         )}
-        onSaveSearch={
-          q.trim().length >= 2
-            ? (f) => {
-                if (!requireAuth('save_item')) return;
-                const duplicate = useSavedSearches
-                  .getState()
-                  .searches.find(
-                    (s) =>
-                      savedSearchKey(s.query, s.filters) ===
-                      savedSearchKey(q, f),
-                  );
-                if (duplicate) {
-                  toast.show('Already saved — find it under Saved', 'info');
-                  return;
-                }
-                if (DATA_MODE === 'live') toast.show('Saving search…', 'info');
-                saveSearch(q, f, {
-                  onSaved: (saved) => toast.show(
-                    DATA_MODE !== 'live'
-                      ? 'Search saved on this device'
-                      : saved.alertsOn
-                        ? 'Search saved — alerts on, find it under Saved'
-                        : 'Search saved — find it under Saved',
-                    'success',
-                  ),
-                });
-              }
-            : undefined
-        }
+        onSaveSearch={q.trim().length >= 2 ? saveSearchFor : undefined}
         saveSearchSaved={isCurrentSaved}
         emptyContent={recovery}
         emptyTitle={q ? `No results for “${q}”` : 'No matches with these filters'}

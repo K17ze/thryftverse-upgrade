@@ -13,6 +13,8 @@ import { RefinedResults } from './RefinedResults';
 import { useFacetParams } from './useFacetParams';
 import { useSortParam } from './useSortParam';
 import { useCategoryDirectory } from './useCategoryDirectory';
+import { useSaveSearch } from './useSaveSearch';
+import { countActiveFilters } from '@/components/filters/filterTypes';
 import { DATA_MODE } from '@/lib/api/client';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { useListings } from '@/lib/hooks/queries';
@@ -69,6 +71,16 @@ export function BrowseClient() {
   );
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
+  // Save-search (native BrowseScreen parity) — the chip-rail category is
+  // the saved scope, carried as a canonical facet slug so the saved row
+  // replays to /search?category=… identically. A scope of pure facets is
+  // saveable too; a completely unscoped "all items" save is not offered
+  // (nothing distinguishes it — the alert would fire on every listing).
+  const { save: saveSearch, isSaved } = useSaveSearch('');
+  const savedScope = (f: typeof effectiveFilters) =>
+    category ? { ...f, categories: [category] } : f;
+  const saveable = category !== null || countActiveFilters(effectiveFilters) > 0;
+
   return (
     <div className="mx-auto max-w-shell">
       <div className="px-4 pt-6 sm:px-6">
@@ -118,6 +130,8 @@ export function BrowseClient() {
         // The chip rail already scopes the set — a category facet derived
         // from it would offer one meaningless option.
         hideCategoryFilter={category !== null}
+        onSaveSearch={saveable ? (f) => saveSearch(savedScope(f)) : undefined}
+        saveSearchSaved={saveable && isSaved(savedScope(effectiveFilters))}
         heading={(n) =>
           n === null ? (
             <span className="skeleton block h-6 w-32 rounded-md" />
