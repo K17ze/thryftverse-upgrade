@@ -1,7 +1,6 @@
 /**
  * Notifications view-model — pure derivations for the /notifications feed.
- * Normalises the legacy AppNotification rows and the richer
- * NotificationEntry feed into one row model, resolves deep links, and
+ * Normalises the NotificationEntry feed into one row model and
  * buckets entries into the mobile section grammar: day sections
  * (Today / Yesterday / Earlier) for small sets, Instagram-style type
  * sections (Follows / Orders / Offers / Activity) past six rows.

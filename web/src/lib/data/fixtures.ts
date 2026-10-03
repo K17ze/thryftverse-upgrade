@@ -5,7 +5,6 @@
  */
 
 import type {
-  AppNotification,
   Category,
   Conversation,
   ConversationParticipant,
@@ -938,15 +937,6 @@ export const CONVERSATIONS: Conversation[] = [
 // ============================================================================
 // NOTIFICATIONS
 // ============================================================================
-
-export const NOTIFICATIONS: AppNotification[] = [
-  { id: 'n1', itemImage: img('photo-1595341888016-a392ef81b7de', 200), text: 'dankdunksuk sent you a counter-offer on Nike Air Jordan 1', time: '2m', type: 'offer' },
-  { id: 'n2', itemImage: img('photo-1595777457583-95e059d581b8', 200), text: 'Your order of Silk Slip Dress has been shipped', time: '1h', type: 'order' },
-  { id: 'n3', itemImage: img('photo-1548036328-c9fa89d128fa', 200), text: 'mariefullery favourited your Quilted Leather Shoulder Bag', time: '4h', type: 'favourite' },
-  { id: 'n4', itemImage: USERS[4].avatar, text: 'archive.thread started following you', time: '6h', type: 'follow' },
-  { id: 'n5', itemImage: img('photo-1539533018447-63fcce2678e3', 200), text: 'Price drop: Oversized Wool Coat is now £320', time: '1d', type: 'new_item' },
-  { id: 'n6', itemImage: img('photo-1523170335258-f5ed11844a49', 200), text: 'New items in Accessories match your saved search', time: '2d', type: 'system' },
-];
 
 /**
  * Extended activity feed — covers the full per-kind grammar (likes, offers,

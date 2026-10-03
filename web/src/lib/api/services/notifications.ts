@@ -6,11 +6,10 @@
 
 import { fetchJson } from '../http';
 import {
-  mapNotificationEventToAppNotification,
   mapNotificationEventToEntry,
   type NotificationEventApi,
 } from '../mappers';
-import type { AppNotification, NotificationEntry } from '@/lib/contracts/domain';
+import type { NotificationEntry } from '@/lib/contracts/domain';
 
 interface NotificationListResponse {
   ok: boolean;
@@ -128,7 +127,6 @@ function withNotificationAction(
 
 export interface NotificationPage {
   entries: NotificationEntryWithAction[];
-  items: AppNotification[];
   nextCursor: string | null;
   unreadCount: number;
   /** Whole-set per-filter totals — present on every live response. */
@@ -165,7 +163,6 @@ export async function fetchNotificationEvents(
   const items = payload.items ?? [];
   return {
     entries: items.map((e) => withNotificationAction(mapNotificationEventToEntry(e), e)),
-    items: items.map(mapNotificationEventToAppNotification),
     nextCursor: payload.nextCursor ?? null,
     unreadCount: payload.unreadCount ?? 0,
     filterCounts: payload.filterCounts,

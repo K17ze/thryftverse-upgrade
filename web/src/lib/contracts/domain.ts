@@ -478,14 +478,6 @@ export interface Conversation {
 // NOTIFICATIONS
 // ============================================================================
 
-export interface AppNotification {
-  id: string;
-  itemImage: string;
-  text: string;
-  time: string;
-  type: 'new_item' | 'favourite' | 'system' | 'offer' | 'order' | 'follow';
-}
-
 /**
  * Richer notification contract — mirrors the mobile NotificationCard:
  * per-kind grammar, actor-aware leading visual, deep-link route and an

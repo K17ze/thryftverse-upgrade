@@ -12,7 +12,6 @@
  */
 
 import type {
-  AppNotification,
   CommerceOrder,
   Conversation,
   ConversationParticipant,
@@ -1279,32 +1278,6 @@ export function mapNotificationEventToEntry(event: NotificationEventApi): Notifi
       typeof event.payload?.savedSearchId === 'string'
         ? event.payload.savedSearchId
         : undefined,
-  };
-}
-
-/** Legacy AppNotification shape — kept for surfaces still on the base row. */
-export function mapNotificationEventToAppNotification(
-  event: NotificationEventApi,
-): AppNotification {
-  const kind = eventKind(event.eventType);
-  const type: AppNotification['type'] =
-    kind === 'offer'
-      ? 'offer'
-      : kind === 'order'
-        ? 'order'
-        : kind === 'follow'
-          ? 'follow'
-          : kind === 'like'
-            ? 'favourite'
-            : kind === 'new_item' || kind === 'saved_search_match'
-              ? 'new_item'
-              : 'system';
-  return {
-    id: event.id,
-    itemImage: event.imageUrl ?? event.actorAvatar ?? '',
-    text: event.body || event.title,
-    time: event.createdAt,
-    type,
   };
 }
 
