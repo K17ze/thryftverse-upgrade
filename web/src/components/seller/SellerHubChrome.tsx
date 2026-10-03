@@ -107,7 +107,7 @@ export function SellerHubChrome({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
   return (
-    <div className="lg:mx-auto lg:w-full lg:max-w-[1440px] lg:px-6">
+    <div className="lg:mx-auto lg:w-full lg:max-w-shell lg:px-6">
       <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-10 xl:gap-14">
         <SellerHubRail />
         <div className="min-w-0">{children}</div>

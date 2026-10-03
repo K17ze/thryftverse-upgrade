@@ -15,7 +15,7 @@ export default function SellPage() {
     // bailout paints structure, not blank.
     <Suspense
       fallback={
-        <div className="mx-auto max-w-[860px] px-4 pb-16 pt-6 sm:px-6" aria-busy aria-label="Loading sell flow">
+        <div className="mx-auto max-w-215 px-4 pb-16 pt-6 sm:px-6" aria-busy aria-label="Loading sell flow">
           <Skeleton className="h-8 w-56" />
           <Skeleton className="mt-5 aspect-[4/3] w-full rounded-xl" />
           <div className="mt-6 space-y-4">

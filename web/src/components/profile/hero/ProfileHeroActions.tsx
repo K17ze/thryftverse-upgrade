@@ -90,7 +90,7 @@ export function ProfileHeroActions({
             userId={user.id}
             size="sm"
             idleVariant="secondary"
-            className="mr-1 min-w-[104px]"
+            className="mr-1 min-w-26"
           />
           <IconButton name="share" aria-label="Share profile" onClick={onShareProfile} />
           <ProfileOptionsMenu user={user} viewer={viewer} onShareProfile={onShareProfile} />

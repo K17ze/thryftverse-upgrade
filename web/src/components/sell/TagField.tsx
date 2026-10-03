@@ -137,7 +137,7 @@ export function TagField({ tags, onChange }: TagFieldProps) {
               onKeyDown={onKeyDown}
               placeholder={tags.length === 0 ? 'vintage, y2k, oversized…' : 'Add tag'}
               maxLength={40}
-              className="h-7 min-w-[120px] flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted focus:outline-none"
+              className="h-7 min-w-30 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted focus:outline-none"
             />
           ) : null}
         </div>

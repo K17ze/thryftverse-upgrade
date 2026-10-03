@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
  *  grid's own tile rhythm. */
 export default function Loading() {
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-wide px-4 pb-16 pt-6 sm:px-6">
       <Skeleton className="h-8 w-40" />
       <Skeleton className="mt-2 h-4 w-72" />
       <div className="mt-6">

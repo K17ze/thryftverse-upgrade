@@ -59,7 +59,7 @@ export default function PosterStoryActivityPage() {
   if (!story || !stats) return null;
 
   return (
-    <div className="mx-auto max-w-[720px] pb-16 lg:max-w-[1200px]">
+    <div className="mx-auto max-w-narrow pb-16 lg:max-w-content">
       <BackBar />
 
       {/* Desktop two-pane — the summary/histogram rail stays pinned while

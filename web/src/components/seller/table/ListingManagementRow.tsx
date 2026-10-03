@@ -172,7 +172,7 @@ export function ListingManagementRow({
         {listing.price > 0 ? formatPrice(listing.price) : '—'}
       </span>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 lg:w-[280px]">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 lg:w-70">
         {row.status === 'active' && onBump ? (
           <Button
             variant="secondary"

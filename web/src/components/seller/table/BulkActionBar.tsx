@@ -118,7 +118,7 @@ export function BulkActionBar({
         <span className="w-24 shrink-0 text-right text-label text-text-muted">
           Price
         </span>
-        <span className="w-[280px] shrink-0 text-right text-label text-text-muted">
+        <span className="w-70 shrink-0 text-right text-label text-text-muted">
           Actions
         </span>
       </div>

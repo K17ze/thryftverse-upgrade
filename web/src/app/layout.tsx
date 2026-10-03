@@ -91,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             so the link stays in the focus order without layout churn). */}
         <a
           href="#main-content"
-          className="absolute -left-[9999px] top-3 z-toast rounded-md border border-border bg-surface-elevated px-4 py-3 text-body font-semibold text-text-primary shadow-floating focus:left-4"
+          className="absolute -left-2499.75 top-3 z-toast rounded-md border border-border bg-surface-elevated px-4 py-3 text-body font-semibold text-text-primary shadow-floating focus:left-4"
         >
           Skip to content
         </a>

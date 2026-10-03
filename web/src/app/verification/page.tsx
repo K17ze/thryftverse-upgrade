@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function VerificationPage() {
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-24 sm:px-6">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-24 sm:px-6">
       <VerificationFlow />
     </div>
   );

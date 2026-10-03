@@ -56,7 +56,7 @@ export function ProfileTabs<T extends string>({
   // from layout, the a11y tree and the tab order while the hero is up —
   // visibility transitions discretely with the width/opacity fade.
   const hiddenCls = 'invisible max-w-0 pl-0 opacity-0 sm:pl-0';
-  const shownCls = 'visible max-w-[220px] pl-4 opacity-100 sm:pl-6';
+  const shownCls = 'visible max-w-55 pl-4 opacity-100 sm:pl-6';
 
   return (
     <div className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm md:top-16">
@@ -103,7 +103,7 @@ export function ProfileTabs<T extends string>({
             aria-hidden={!identityVisible}
             className={`flex shrink-0 items-center overflow-hidden transition-[max-width,opacity,visibility] duration-200 ${
               identityVisible
-                ? 'visible max-w-[200px] pr-4 opacity-100 sm:pr-6'
+                ? 'visible max-w-50 pr-4 opacity-100 sm:pr-6'
                 : 'invisible max-w-0 pr-0 opacity-0 sm:pr-0'
             }`}
           >

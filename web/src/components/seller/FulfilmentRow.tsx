@@ -119,7 +119,7 @@ export function FulfilmentRow({
         ) : null}
       </span>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 lg:w-[240px]">
+      <div className="flex shrink-0 items-center justify-end gap-2 lg:w-60">
         {job.stage === 'to-post' ? (
           <span className="flex flex-col items-end gap-1.5">
             <span className="flex items-center gap-2">

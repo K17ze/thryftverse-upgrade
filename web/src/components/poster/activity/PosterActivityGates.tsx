@@ -31,7 +31,7 @@ export function PosterActivityGates({
   if (isLoading || (isLive && sessionLoading)) {
     return (
       <div
-        className="mx-auto max-w-[720px] pb-16 lg:max-w-[1200px]"
+        className="mx-auto max-w-narrow pb-16 lg:max-w-content"
         aria-busy
         aria-label="Loading story activity"
       >
@@ -41,7 +41,7 @@ export function PosterActivityGates({
           <Skeleton className="mt-2 h-8 w-56" />
           <Skeleton className="mt-2 h-4 w-40" />
         </div>
-        <div className="mt-5 grid grid-cols-4 gap-2 px-4 sm:px-6 lg:max-w-[400px] lg:grid-cols-2 lg:px-0">
+        <div className="mt-5 grid grid-cols-4 gap-2 px-4 sm:px-6 lg:max-w-100 lg:grid-cols-2 lg:px-0">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-14 w-full" />
           ))}
@@ -49,7 +49,7 @@ export function PosterActivityGates({
         <div className="mt-8 space-y-3 px-4 sm:px-6 lg:px-0">
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-center gap-3">
-              <Skeleton className="h-[38px] w-[38px] rounded-full" />
+              <Skeleton className="h-9.5 w-9.5 rounded-full" />
               <Skeleton className="h-4 flex-1" />
             </div>
           ))}
@@ -60,7 +60,7 @@ export function PosterActivityGates({
 
   if (isError) {
     return (
-      <div className="mx-auto max-w-[720px]">
+      <div className="mx-auto max-w-narrow">
         <BackBar />
         <EmptyState
           icon="warning"
@@ -75,7 +75,7 @@ export function PosterActivityGates({
 
   if (isLive && isGuest) {
     return (
-      <div className="mx-auto max-w-[720px]">
+      <div className="mx-auto max-w-narrow">
         <BackBar />
         <EmptyState
           icon="lock"
@@ -90,7 +90,7 @@ export function PosterActivityGates({
 
   if (!story) {
     return (
-      <div className="mx-auto max-w-[720px]">
+      <div className="mx-auto max-w-narrow">
         <BackBar />
         <EmptyState
           icon="analytics"
@@ -105,7 +105,7 @@ export function PosterActivityGates({
 
   if (forbidden || story.creatorId !== (user?.id ?? 'me')) {
     return (
-      <div className="mx-auto max-w-[720px]">
+      <div className="mx-auto max-w-narrow">
         <BackBar />
         <EmptyState
           icon="lock"

@@ -47,7 +47,7 @@ export function MemberRow({
         onClick={onPress}
         disabled={disabled || !onPress}
         aria-label={`${isYou ? `${name}, you` : name}${badgeLabel ? `, ${badgeLabel}` : ''}`}
-        className="pressable flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-row-pressed"
+        className="pressable flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-row-pressed"
       >
         <Avatar src={avatarUrl} name={name} size={40} />
         <span className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export function MemberRow({
               <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
             ) : null}
             {badgeLabel ? (
-              <span className="rounded-sm border border-brand px-[5px] py-px text-micro font-semibold uppercase tracking-[0.08em] text-brand">
+              <span className="rounded-sm border border-brand px-1.25 py-px text-micro font-semibold uppercase tracking-label text-brand">
                 {badgeLabel}
               </span>
             ) : null}
@@ -75,7 +75,7 @@ export function MemberRow({
           <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
         ) : null}
       </button>
-      {!isLast ? <div className="ml-[68px] border-b border-border-subtle" /> : null}
+      {!isLast ? <div className="ml-17 border-b border-border-subtle" /> : null}
     </>
   );
 }

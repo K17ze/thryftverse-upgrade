@@ -61,7 +61,7 @@ export function ReviewSection({ draft, editing, onPreview }: ReviewSectionProps)
 
   return (
     <SellSection id="sell-review" step={5} title="Review" subtitle="One last check, then see it as buyers do.">
-      <div className="max-w-[560px]">
+      <div className="max-w-compact">
         {specs.length ? (
           <dl>
             {specs.map(([label, value]) => (
@@ -94,7 +94,7 @@ export function ReviewSection({ draft, editing, onPreview }: ReviewSectionProps)
             fullWidth
             icon="eye"
             onClick={onPreview}
-            className="sm:max-w-[280px]"
+            className="sm:max-w-70"
           >
             {editing ? 'Preview changes' : 'Preview listing'}
           </Button>

@@ -119,7 +119,7 @@ export default function MyBidsPage() {
 
   if (isGuest) {
     return (
-      <div className="mx-auto w-full max-w-[820px] px-4 pb-16 pt-6 sm:px-6 lg:max-w-[1280px]">
+      <div className="mx-auto w-full max-w-205 px-4 pb-16 pt-6 sm:px-6 lg:max-w-wide">
         <h1 className="text-screen-title text-text-primary">My bids</h1>
         <div className="mt-8">
           <EmptyState
@@ -135,7 +135,7 @@ export default function MyBidsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[820px] px-4 pb-16 pt-6 sm:px-6 lg:max-w-[1280px]">
+    <div className="mx-auto w-full max-w-205 px-4 pb-16 pt-6 sm:px-6 lg:max-w-wide">
       <h1 className="text-screen-title text-text-primary">My bids</h1>
       <Tabs<Tab>
         className="-mx-4 mt-4 sm:-mx-6"

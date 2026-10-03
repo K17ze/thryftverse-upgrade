@@ -59,7 +59,7 @@ function JoinGroupView({ token }: { token: string }) {
 
   if (!hydrated || (!isGuest && !failed)) {
     return (
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[520px] flex-col items-center justify-center gap-3 px-6">
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-sheet flex-col items-center justify-center gap-3 px-6">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-4 w-64" />
         <p className="sr-only" role="status">
@@ -75,7 +75,7 @@ function JoinGroupView({ token }: { token: string }) {
     // no re-clicking the original link.
     const back = `/inbox/join?token=${encodeURIComponent(token)}`;
     return (
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[520px] items-center justify-center px-6">
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-sheet items-center justify-center px-6">
         <EmptyState
           icon="people"
           title="Sign in to join this group"
@@ -88,7 +88,7 @@ function JoinGroupView({ token }: { token: string }) {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[520px] items-center justify-center px-6">
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-sheet items-center justify-center px-6">
       <EmptyState
         icon="link"
         title="Couldn't join the group"
@@ -106,7 +106,7 @@ function JoinGroupInner() {
 
   if (DATA_MODE !== 'live') {
     return (
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[520px] items-center justify-center px-6">
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-sheet items-center justify-center px-6">
         <EmptyState
           icon="link"
           title="Invite links need the live backend"
@@ -120,7 +120,7 @@ function JoinGroupInner() {
 
   if (!token) {
     return (
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[520px] items-center justify-center px-6">
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-sheet items-center justify-center px-6">
         <EmptyState
           icon="link"
           title="This invite link is invalid"
@@ -140,7 +140,7 @@ export default function JoinGroupPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[520px] items-center justify-center px-6">
+        <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-sheet items-center justify-center px-6">
           <Skeleton className="h-8 w-40" />
         </div>
       }

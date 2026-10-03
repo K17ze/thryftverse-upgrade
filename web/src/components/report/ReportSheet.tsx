@@ -179,7 +179,7 @@ export function ReportSheet({ open, onClose, target }: ReportSheetProps) {
             <h3 className="text-section-title font-semibold text-text-primary">
               What happened?
             </h3>
-            <p className="mt-1 max-w-[340px] text-caption leading-relaxed text-text-muted">
+            <p className="mt-1 max-w-bubble text-caption leading-relaxed text-text-muted">
               Choose the reason that best describes the issue. Do not include
               passwords, payment details or other sensitive information.
             </p>

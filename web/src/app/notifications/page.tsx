@@ -193,7 +193,7 @@ export default function NotificationsPage() {
     // Centered feed column — widened at lg so rows can carry real
     // columns (icon | copy | entity thumb | time/actions) instead of
     // staying a phone-width strip.
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:max-w-[760px]">
+    <div className="mx-auto w-full max-w-column px-4 py-8 sm:px-6 lg:max-w-page">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h1 className="text-screen-title text-text-primary">
           Notifications

@@ -300,7 +300,7 @@ export function FeedExplanationSheet({
               >
                 <p className="text-body text-text-primary">{reason.topic}</p>
                 <p className="mt-0.5 text-meta text-text-muted">{reason.source} signal</p>
-                <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-border">
+                <div className="mt-2 h-0.75 overflow-hidden rounded-full bg-border">
                   <div
                     className="h-full rounded-full bg-text-primary"
                     style={{ width: `${Math.round(reason.weight * 100)}%` }}

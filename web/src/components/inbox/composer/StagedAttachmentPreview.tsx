@@ -57,7 +57,7 @@ export function StagedAttachmentPreview({
         <div className="flex min-w-0 items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2">
           <Icon name="document" size={20} className="shrink-0 text-brand" />
           <span className="min-w-0">
-            <span className="clamp-1 block max-w-[220px] text-body font-medium text-text-primary">
+            <span className="clamp-1 block max-w-55 text-body font-medium text-text-primary">
               {staged.name}
             </span>
             <span className="clamp-1 block text-meta text-text-muted">
@@ -80,7 +80,7 @@ export function StagedAttachmentPreview({
             src={staged.uri}
             controls
             preload="metadata"
-            className="h-9 max-w-[200px]"
+            className="h-9 max-w-50"
           />
         </div>
       )}

@@ -192,7 +192,7 @@ export function FeedItemMenu({ item }: { item: DiscoveryListingSummary }) {
               id={menuId}
               role="menu"
               aria-label="Item options"
-              className="fade-in fixed z-modal min-w-[224px] rounded-lg border border-border bg-surface-elevated py-1 shadow-modal"
+              className="fade-in fixed z-modal min-w-56 rounded-lg border border-border bg-surface-elevated py-1 shadow-modal"
               style={{ top: coords.top, left: coords.left }}
               onKeyDown={(e) => {
                 if (e.key === 'Tab') {

@@ -103,7 +103,7 @@ export function Dac7Section() {
           type="button"
           onClick={openForm}
           aria-expanded={open}
-          className="pressable flex min-h-[64px] w-full items-center gap-3.5 py-3 text-left"
+          className="pressable flex min-h-16 w-full items-center gap-3.5 py-3 text-left"
         >
           <Icon
             name="document"

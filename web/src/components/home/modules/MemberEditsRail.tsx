@@ -50,7 +50,7 @@ export function MemberEditsRail() {
             <div
               key={board.id}
               role="listitem"
-              className="w-[160px] shrink-0 snap-start sm:w-[180px]"
+              className="w-40 shrink-0 snap-start sm:w-45"
             >
               <BoardCard
                 href={`/moodboard/${board.id}`}
@@ -82,7 +82,7 @@ export function MemberEditsRail() {
             <div
               key={board.id}
               role="listitem"
-              className="w-[160px] shrink-0 snap-start sm:w-[180px]"
+              className="w-40 shrink-0 snap-start sm:w-45"
             >
               <BoardCard
                 href={`/collection/${board.id}`}

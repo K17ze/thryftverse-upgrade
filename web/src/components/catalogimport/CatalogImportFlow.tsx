@@ -132,7 +132,7 @@ export function CatalogImportFlow() {
   const pipelineAt = pipelineIndex(step);
 
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-24 sm:px-6 lg:max-w-[1100px]">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-24 sm:px-6 lg:max-w-measure">
       <div className="flex items-center pb-2 pt-2">
         {onBack ? (
           <IconButton name="back" aria-label="Back" onClick={onBack} className="-ml-3" />

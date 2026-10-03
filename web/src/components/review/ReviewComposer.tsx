@@ -147,7 +147,7 @@ export function ReviewComposer({
                   alt={`Review photo ${index + 1}`}
                   aspectRatio={1}
                   sizes="72px"
-                  className="h-[72px] w-[72px] rounded-md"
+                  className="h-18 w-18 rounded-md"
                 />
                 <button
                   type="button"

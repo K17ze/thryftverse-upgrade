@@ -50,7 +50,7 @@ export function AuctionRunwayCard({
 
   return (
     <article className="group relative flex h-full flex-col">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-alt sm:aspect-[16/10] lg:aspect-auto lg:min-h-[320px] lg:flex-1">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-alt sm:aspect-[16/10] lg:aspect-auto lg:min-h-80 lg:flex-1">
         <AppImage
           src={auction.image}
           alt={auction.title}

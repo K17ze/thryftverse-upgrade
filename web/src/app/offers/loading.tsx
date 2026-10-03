@@ -6,7 +6,7 @@ import { RowSkeleton } from '@/components/orders/RowSkeleton';
 export default function Loading() {
   return (
     <div
-      className="mx-auto max-w-[820px] px-4 py-8 sm:px-6 lg:max-w-[1280px]"
+      className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-wide"
       aria-busy
       aria-label="Loading offers"
     >

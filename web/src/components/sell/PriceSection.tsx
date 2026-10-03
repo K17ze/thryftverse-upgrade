@@ -56,7 +56,7 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
         done={price != null}
         error={errors.price}
       >
-        <div className="relative max-w-[220px]">
+        <div className="relative max-w-55">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
             £
           </span>
@@ -98,7 +98,7 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
                   : 'The “was” price only shows when it’s higher than your price.'
           }
         >
-          <div className="relative max-w-[220px]">
+          <div className="relative max-w-55">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
               £
             </span>

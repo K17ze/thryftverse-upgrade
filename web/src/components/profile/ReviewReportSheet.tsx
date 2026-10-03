@@ -132,7 +132,7 @@ export function ReviewReportSheet({ open, onClose, reviewId }: ReviewReportSheet
             <h3 className="text-section-title font-semibold text-text-primary">
               What&apos;s wrong with this review?
             </h3>
-            <p className="mt-1 max-w-[340px] text-caption leading-relaxed text-text-muted">
+            <p className="mt-1 max-w-bubble text-caption leading-relaxed text-text-muted">
               Choose the reason that best describes the issue. The review&apos;s
               author won&apos;t see who reported it.
             </p>

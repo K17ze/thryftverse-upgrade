@@ -41,7 +41,7 @@ export function CreateStreamCoverPicker({
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="pressable flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-text-muted transition-colors hover:border-text-muted hover:text-text-secondary"
+          className="pressable flex h-18 w-18 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-text-muted transition-colors hover:border-text-muted hover:text-text-secondary"
           aria-label="Upload a cover photo"
         >
           <Icon name="camera" size={20} />
@@ -68,7 +68,7 @@ export function CreateStreamCoverPicker({
                 aria-checked={selected}
                 aria-label={option.key === 'upload' ? 'Uploaded cover' : 'Listing cover'}
                 onClick={() => onSelectCoverKey(option.key)}
-                className={`pressable relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-md border ${
+                className={`pressable relative h-18 w-18 shrink-0 overflow-hidden rounded-md border ${
                   selected ? 'border-text-primary' : 'border-border'
                 }`}
               >

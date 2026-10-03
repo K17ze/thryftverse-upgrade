@@ -25,7 +25,7 @@ function LiveDockRow({
         aria-label={`Watch ${seller?.username ?? 'seller'} live — ${session.title}`}
         className="pressable -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-surface-alt"
       >
-        <span className="relative h-14 w-[84px] shrink-0 overflow-hidden rounded-md bg-surface-alt">
+        <span className="relative h-14 w-21 shrink-0 overflow-hidden rounded-md bg-surface-alt">
           <AppImage
             src={session.coverUri}
             alt=""
@@ -67,7 +67,7 @@ function UpNextDockRow({ session }: { session: LiveSession }) {
     .join(' · ');
   return (
     <li className="flex items-center gap-3 py-2.5">
-      <span className="relative h-14 w-[84px] shrink-0 overflow-hidden rounded-md bg-surface-alt">
+      <span className="relative h-14 w-21 shrink-0 overflow-hidden rounded-md bg-surface-alt">
         <AppImage
           src={session.coverUri}
           alt=""

@@ -91,7 +91,7 @@ export function InboxSplitView({ activeId }: { activeId?: string }) {
   useInboxRealtime(openId);
   return (
     <div
-      className={`mx-auto w-full max-w-[1440px] md:flex md:h-[calc(100dvh-4rem)] ${
+      className={`mx-auto w-full max-w-shell md:flex md:h-[calc(100dvh-4rem)] ${
         activeId ? 'flex h-[calc(100dvh-4rem)]' : ''
       }`}
     >

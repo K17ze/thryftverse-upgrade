@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 export function BagSkeleton() {
   return (
     <div
-      className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6"
+      className="mx-auto max-w-measure px-4 py-8 sm:px-6"
       aria-busy
       aria-label="Loading bag"
     >

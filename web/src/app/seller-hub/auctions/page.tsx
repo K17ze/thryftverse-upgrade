@@ -51,7 +51,7 @@ export default function SellerAuctionsPage() {
   // never a zeroed surface that reads like an empty account.
   if (isGuest) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+      <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
         <h1 className="text-screen-title text-text-primary">Auctions</h1>
         <div className="mt-8">
           <EmptyState
@@ -67,7 +67,7 @@ export default function SellerAuctionsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <header className="flex items-end justify-between gap-3">
         <h1 className="text-screen-title text-text-primary">Auctions</h1>
         <Link

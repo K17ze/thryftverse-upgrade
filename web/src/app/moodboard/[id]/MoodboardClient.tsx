@@ -112,7 +112,7 @@ export function MoodboardClient() {
   if (!board) {
     if (!hydrated) {
       return (
-        <div className="mx-auto max-w-[1200px]" aria-busy>
+        <div className="mx-auto max-w-content" aria-busy>
           <BackBar />
         </div>
       );
@@ -125,7 +125,7 @@ export function MoodboardClient() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <BackBar
         actions={
           <>

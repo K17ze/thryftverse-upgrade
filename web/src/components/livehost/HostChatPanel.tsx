@@ -122,7 +122,7 @@ export function HostChatPanel({ sessionId, active }: HostChatPanelProps) {
 
       <div
         ref={listRef}
-        className="max-h-[42vh] min-h-[220px] flex-1 overflow-y-auto lg:max-h-none"
+        className="max-h-[42vh] min-h-55 flex-1 overflow-y-auto lg:max-h-none"
         role="log"
         aria-label="Viewer messages"
       >

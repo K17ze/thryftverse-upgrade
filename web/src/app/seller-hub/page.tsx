@@ -41,7 +41,7 @@ export default function SellerHubPage() {
   const isError = overview.isError || performance.isError;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <h1 className="text-screen-title text-text-primary">Seller hub</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 

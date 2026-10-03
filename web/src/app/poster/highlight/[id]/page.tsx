@@ -175,7 +175,7 @@ export default function PosterHighlightPage({
             aria-busy
             aria-label="Loading highlight"
           >
-            <Skeleton className="h-full w-full max-w-[560px] lg:max-w-[640px]" />
+            <Skeleton className="h-full w-full max-w-compact lg:max-w-160" />
           </div>
         }
         onRetry={() => void refetch()}
@@ -221,7 +221,7 @@ export default function PosterHighlightPage({
           <Icon name="forward" size={20} />
         </button>
       ) : null}
-      <div className="relative h-full w-full max-w-[560px] lg:max-w-[640px]">
+      <div className="relative h-full w-full max-w-compact lg:max-w-160">
         <AppImage
           key={active.frameId}
           src={active.mediaUrl}
@@ -292,7 +292,7 @@ export default function PosterHighlightPage({
               {frames.map((f, i) => (
                 <span
                   key={f.frameId}
-                  className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30"
+                  className="h-0.75 flex-1 overflow-hidden rounded-full bg-white/30"
                 >
                   <span
                     className="block h-full rounded-full bg-white"

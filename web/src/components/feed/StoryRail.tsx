@@ -37,7 +37,7 @@ export function StoryRail() {
     return (
       <div className="flex gap-2 overflow-hidden px-4 py-3 sm:px-6">
         {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-[135px] w-[76px] shrink-0 rounded-lg lg:h-[168px] lg:w-[94px]" />
+          <Skeleton key={i} className="h-33.75 w-19 shrink-0 rounded-lg lg:h-42 lg:w-23.5" />
         ))}
       </div>
     );
@@ -94,7 +94,7 @@ export function StoryRail() {
             {/* Ring state — solid brand while unwatched, hairline once
                 seen (mobile posterTileRing/posterTileSeen). */}
             <div
-              className={`h-[135px] w-[76px] rounded-lg p-[2px] lg:h-[168px] lg:w-[94px] ${
+              className={`h-33.75 w-19 rounded-lg p-0.5 lg:h-42 lg:w-23.5 ${
                 isUnwatched ? 'bg-brand' : 'bg-border-subtle'
               }`}
             >
@@ -120,7 +120,7 @@ export function StoryRail() {
                   ) : (
                     <span
                       aria-hidden
-                      className={`h-[7px] w-[7px] shrink-0 rounded-full ${
+                      className={`h-1.75 w-1.75 shrink-0 rounded-full ${
                         isUnwatched ? 'bg-brand' : 'bg-scrim-text-tertiary'
                       }`}
                     />

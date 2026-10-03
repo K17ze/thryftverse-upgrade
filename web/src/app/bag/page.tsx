@@ -57,7 +57,7 @@ export default function BagPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-measure px-4 py-8 sm:px-6">
       <h1 className="text-screen-title text-text-primary">
         Bag <span className="tnum text-text-muted">· {workflow.items.length}</span>
       </h1>

@@ -28,7 +28,7 @@ function CollectionCard({
     <article
       role="listitem"
       aria-roledescription="slide"
-      className="w-[72vw] min-w-[240px] max-w-[320px] shrink-0 snap-start sm:w-[320px] lg:w-[380px] lg:max-w-[380px]"
+      className="w-[72vw] min-w-60 max-w-80 shrink-0 snap-start sm:w-80 lg:w-95 lg:max-w-95"
     >
       <button
         type="button"

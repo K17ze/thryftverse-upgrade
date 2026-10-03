@@ -208,7 +208,7 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
               the chip renders on either signal; a sold listing's price is
               stale, so the state replaces it. */}
           {c.listing || commerceBadge ? (
-            <span className="flex h-[18px] max-w-[8rem] shrink-0 items-center gap-1 rounded-md bg-surface-alt px-1.5 text-meta font-semibold text-text-secondary">
+            <span className="flex h-4.5 max-w-32 shrink-0 items-center gap-1 rounded-md bg-surface-alt px-1.5 text-meta font-semibold text-text-secondary">
               {c.listing ? <span className="clamp-1">{c.listing.title}</span> : null}
               <span
                 className={`tnum shrink-0 ${
@@ -229,7 +229,7 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
           {unread && !draft ? (
             unreadCount > 1 ? (
               <span
-                className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-micro font-semibold ${
+                className={`flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1 text-micro font-semibold ${
                   muted ? 'bg-surface-alt text-text-muted' : 'bg-brand text-text-inverse'
                 }`}
                 role="img"

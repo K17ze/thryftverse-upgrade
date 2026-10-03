@@ -100,7 +100,7 @@ export function AddMembersSheet({
                 className="pressable flex shrink-0 items-center gap-1.5 rounded-full bg-surface-alt py-1 pl-1 pr-2.5"
               >
                 <Avatar src={u.avatar} name={u.username} size={22} />
-                <span className="max-w-[96px] truncate text-meta text-text-primary">
+                <span className="max-w-24 truncate text-meta text-text-primary">
                   {u.username}
                 </span>
                 <Icon name="close" size={12} className="text-text-muted" />

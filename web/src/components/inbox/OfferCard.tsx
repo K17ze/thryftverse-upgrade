@@ -111,7 +111,7 @@ export function OfferCard({
         mine ? 'justify-end' : 'justify-start'
       }`}
     >
-      <div className="relative w-full max-w-[300px]">
+      <div className="relative w-full max-w-75">
         <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface">
           {itemImage || itemTitle ? (
             <div className="flex items-center gap-2.5 border-b border-border-subtle p-3">

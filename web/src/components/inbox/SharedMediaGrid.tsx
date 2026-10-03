@@ -97,7 +97,7 @@ export function SharedMediaGrid({
             <button
               type="button"
               onClick={() => setSelecting(true)}
-              className="pressable min-h-[44px] px-2 text-meta font-semibold text-brand"
+              className="pressable min-h-11 px-2 text-meta font-semibold text-brand"
             >
               Select
             </button>
@@ -148,14 +148,14 @@ export function SharedMediaGrid({
                 />
               )}
               {item.isVideo && !selecting ? (
-                <span className="absolute bottom-1 right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary">
+                <span className="absolute bottom-1 right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary">
                   <Icon name="play" size={10} filled />
                 </span>
               ) : null}
               {selecting ? (
                 <span
                   aria-hidden="true"
-                  className={`absolute right-1 top-1 flex h-[20px] w-[20px] items-center justify-center rounded-full border ${
+                  className={`absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full border ${
                     selected
                       ? 'border-brand bg-brand text-text-inverse'
                       : 'border-scrim-text-primary bg-media-overlay-scrim text-transparent'

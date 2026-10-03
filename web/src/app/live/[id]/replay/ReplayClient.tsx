@@ -101,7 +101,7 @@ export function ReplayClient({
     .join(' · ');
 
   return (
-    <div className="mx-auto w-full max-w-[1152px] px-4 pt-5 sm:px-6 md:pt-7">
+    <div className="mx-auto w-full max-w-replay px-4 pt-5 sm:px-6 md:pt-7">
       {/* Back row — a shared deep link has no stack under it, so the exit
           is the hub, not history. */}
       <Link

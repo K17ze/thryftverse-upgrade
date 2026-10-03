@@ -34,7 +34,7 @@ export function PriceChart({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (data.length < 2) {
-    return <div className="h-[260px] rounded-lg bg-surface-alt" aria-hidden="true" />;
+    return <div className="h-65 rounded-lg bg-surface-alt" aria-hidden="true" />;
   }
 
   const min = Math.min(...data.map((d) => d.l));

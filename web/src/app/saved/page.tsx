@@ -167,7 +167,7 @@ export default function SavedPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <div className="px-4 pt-5 sm:px-6">
         <h1 className="text-screen-title text-text-primary">Saved</h1>
       </div>

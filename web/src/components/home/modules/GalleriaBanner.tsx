@@ -46,7 +46,7 @@ export function GalleriaBanner() {
           href="/galleria"
           className="group relative block overflow-hidden rounded-xl"
         >
-        <div className="relative h-[168px] sm:h-[220px]">
+        <div className="relative h-42 sm:h-55">
           <AppImage
             src={mediaUri}
             alt={headline.replace('\n', ' ')}

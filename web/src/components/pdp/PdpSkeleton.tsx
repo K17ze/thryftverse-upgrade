@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function PdpSkeleton() {
   return (
-    <div className="mx-auto max-w-[1280px] xl:max-w-[1440px]" aria-busy aria-label="Loading item">
+    <div className="mx-auto max-w-wide xl:max-w-shell" aria-busy aria-label="Loading item">
       {/* Breadcrumb — desktop only, like the populated state */}
       <div className="hidden px-4 pt-4 sm:px-6 lg:block">
         <Skeleton className="h-3 w-48" />
@@ -19,7 +19,7 @@ export function PdpSkeleton() {
       <div className="grid grid-cols-1 gap-6 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-10 lg:gap-y-8">
         {/* Media stage */}
         <div className="flex gap-3 lg:col-start-1 lg:row-start-1">
-          <div className="hidden w-[72px] shrink-0 flex-col gap-2 lg:flex">
+          <div className="hidden w-18 shrink-0 flex-col gap-2 lg:flex">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="aspect-[0.8] w-full rounded-md" />
             ))}
@@ -47,7 +47,7 @@ export function PdpSkeleton() {
               <Skeleton className="mt-1.5 h-3 w-24" />
             </div>
           </div>
-          <Skeleton className="h-[52px] rounded-md" />
+          <Skeleton className="h-13 rounded-md" />
           <Skeleton className="h-11 rounded-md" />
           {/* Shipping + protection, matching the buy column */}
           <div className="flex flex-col gap-2 border-t border-border-subtle pt-4">

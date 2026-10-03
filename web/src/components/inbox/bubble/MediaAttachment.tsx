@@ -35,7 +35,7 @@ export function MediaAttachment({
               src={m.mediaUri}
               poster={m.posterUri}
               preload="metadata"
-              className="pointer-events-none mb-1 max-h-72 w-full max-w-[320px] rounded-xl bg-black"
+              className="pointer-events-none mb-1 max-h-72 w-full max-w-bubble rounded-xl bg-black"
             />
             <span
               aria-hidden="true"
@@ -68,7 +68,7 @@ export function MediaAttachment({
         poster={m.posterUri}
         controls
         preload="metadata"
-        className="mb-1 max-h-72 w-full max-w-[320px] rounded-xl bg-black"
+        className="mb-1 max-h-72 w-full max-w-bubble rounded-xl bg-black"
       />
     );
   }

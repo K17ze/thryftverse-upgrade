@@ -173,7 +173,7 @@ export function DemandList() {
   const history = all.filter((d) => d.status !== 'pending');
 
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-16 sm:px-6 lg:max-w-[1024px]">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-16 sm:px-6 lg:max-w-board">
       <div className="flex items-center pt-2 md:pt-6">
         <IconButton
           name="back"

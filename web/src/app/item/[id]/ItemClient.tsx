@@ -107,7 +107,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] xl:max-w-[1440px]">
+    <div className="mx-auto max-w-wide xl:max-w-shell">
       <PdpBreadcrumb listing={listing} />
       {isError ? (
         <div className="mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-subtle py-2 sm:mx-6">
@@ -179,7 +179,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
       {/* Mobile purchase dock — price + buy pinned over the tab bar on
           <lg, where the aside scrolls away. The spacer keeps the last
           rails clear of the dock + tab-bar overlay. */}
-      <div className="h-[84px] lg:hidden" aria-hidden />
+      <div className="h-21 lg:hidden" aria-hidden />
       <PdpBuyDock listing={listing} />
     </div>
   );

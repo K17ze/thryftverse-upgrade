@@ -254,7 +254,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] pb-16">
+    <div className="mx-auto w-full max-w-wide pb-16">
       {/* Media → title/seller → transaction rail → evidence → history.
           On lg the rail claims column 2 across both rows and its panel
           pins sticky; on mobile the DOM order puts the bid surface ahead
@@ -441,7 +441,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
           </h2>
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 sm:px-6" role="list">
             {similar.map((item) => (
-              <div key={item.id} role="listitem" className="w-[150px] shrink-0 sm:w-[180px]">
+              <div key={item.id} role="listitem" className="w-37.5 shrink-0 sm:w-45">
                 <ProductTile item={mapListingToDiscoverySummary(item)} />
               </div>
             ))}

@@ -97,7 +97,7 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
         mine ? 'justify-end' : 'justify-start'
       }`}
     >
-      <div className="relative w-full max-w-[300px]">
+      <div className="relative w-full max-w-75">
         {!mine && senderLabel ? (
           <p className="mb-0.5 ml-2 text-meta font-semibold text-text-secondary">
             {senderLabel}

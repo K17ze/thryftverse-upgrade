@@ -65,7 +65,7 @@ function OutfitDetailBody({ outfit }: { outfit: SavedOutfit }) {
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] pb-16">
+    <div className="mx-auto max-w-content pb-16">
       <BackBar
         actions={
           <>
@@ -103,7 +103,7 @@ function OutfitDetailBody({ outfit }: { outfit: SavedOutfit }) {
           shoppable item grid fills beside it; on mobile this stays the
           stacked canvas-then-items column. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:gap-10 lg:px-6">
-        <div className="mx-auto mt-5 w-full max-w-[520px] px-4 sm:px-6 lg:sticky lg:top-20 lg:mx-0 lg:mt-8 lg:max-w-none lg:self-start lg:px-0">
+        <div className="mx-auto mt-5 w-full max-w-sheet px-4 sm:px-6 lg:sticky lg:top-20 lg:mx-0 lg:mt-8 lg:max-w-none lg:self-start lg:px-0">
           {/* Canvas — each placed item links to its PDP */}
           <OutfitCanvas items={items} linkToItems />
         </div>
@@ -205,13 +205,13 @@ export default function OutfitDetailPage() {
 
   if (!hydrated) {
     return (
-      <div className="mx-auto max-w-[1200px]" aria-busy aria-label="Loading outfit">
+      <div className="mx-auto max-w-content" aria-busy aria-label="Loading outfit">
         <BackBar />
         <div className="px-4 pt-2 sm:px-6">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="mt-2 h-4 w-32" />
           <div className="lg:grid lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:gap-10">
-            <Skeleton className="mt-5 aspect-[4/5] w-full max-w-[520px] rounded-xl lg:mt-8 lg:max-w-none" />
+            <Skeleton className="mt-5 aspect-[4/5] w-full max-w-sheet rounded-xl lg:mt-8 lg:max-w-none" />
             <div className="hidden lg:mt-8 lg:grid lg:grid-cols-2 lg:content-start lg:gap-4 xl:grid-cols-3">
               {Array.from({ length: 3 }).map((_, i) => (
                 <Skeleton key={i} className="aspect-[3/4] rounded-lg" />

@@ -315,7 +315,7 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
             {visibleItems.map((item) => {
             const selected = selectedIds.has(item.id);
             return (
-              <div key={item.id} role="listitem" aria-roledescription="slide" className="w-[76px] shrink-0">
+              <div key={item.id} role="listitem" aria-roledescription="slide" className="w-19 shrink-0">
                 <button
                   type="button"
                   onClick={() => toggleItem(item)}

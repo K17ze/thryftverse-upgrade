@@ -45,7 +45,7 @@ function CurrencyChipRow({
             onClick={() => onSelect(code)}
             aria-pressed={isSelected}
             aria-label={`Select ${code}`}
-            className={`pressable h-9 min-w-[52px] rounded-md border px-3 text-caption font-semibold tracking-wide transition-colors ${
+            className={`pressable h-9 min-w-13 rounded-md border px-3 text-caption font-semibold tracking-wide transition-colors ${
               isSelected
                 ? 'border-text-primary bg-text-primary text-surface'
                 : 'border-border bg-transparent text-text-primary hover:border-text-muted'

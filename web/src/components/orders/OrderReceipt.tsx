@@ -128,7 +128,7 @@ export function OrderReceipt({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[640px] px-4 pb-16 pt-8 sm:px-6 lg:max-w-[1100px]">
+    <div className="mx-auto w-full max-w-160 px-4 pb-16 pt-8 sm:px-6 lg:max-w-measure">
       {/* Scoped print sheet — hides global chrome and flattens the
           document to ink-on-paper (same grammar as the shipping label). */}
       <style>{`

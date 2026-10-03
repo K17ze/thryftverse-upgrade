@@ -63,7 +63,7 @@ export function LooksRail() {
           return (
             /* listitem wraps the link — the role on the anchor itself
                would strip its implicit link role (see EntryBand). */
-            <div key={look.id} role="listitem" className="w-[128px] shrink-0 snap-start sm:w-[160px]">
+            <div key={look.id} role="listitem" className="w-32 shrink-0 snap-start sm:w-40">
             <Link
               href={`/look/${look.id}`}
               aria-label={`Open look${look.title ? ` ${look.title}` : ''} by @${username ?? 'member'}, ${taggedCount} tagged items`}

@@ -79,7 +79,7 @@ export function BagBundleSuggestions({
                 key={s.id}
                 role="listitem"
                 aria-roledescription="slide"
-                className="group relative w-[140px] shrink-0"
+                className="group relative w-35 shrink-0"
               >
                 <Link
                   href={`/item/${s.id}`}

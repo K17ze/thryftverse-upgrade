@@ -12,7 +12,7 @@ import { Skeleton, MasonrySkeleton } from '@/components/ui/Skeleton';
 
 export function CollectionSkeleton({ columns }: { columns: number }) {
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <BackBar />
       <div className="space-y-2 px-4 pb-4 pt-2 sm:px-6" aria-busy>
         <Skeleton className="h-8 w-64" />
@@ -29,7 +29,7 @@ export function CollectionClosetErrorState({
   onRetry: () => void;
 }) {
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <BackBar />
       <EmptyState
         icon="warning"
@@ -48,7 +48,7 @@ export function CollectionLiveErrorState({
   onRetry: () => void;
 }) {
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <BackBar />
       <EmptyState
         icon="warning"
@@ -64,7 +64,7 @@ export function CollectionLiveErrorState({
 export function CollectionPrivateWallState() {
   const router = useRouter();
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <BackBar />
       <EmptyState
         icon="lock"

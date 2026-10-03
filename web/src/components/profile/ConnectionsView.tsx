@@ -53,7 +53,7 @@ function pool(user: User, kind: ConnectionKind, followingIds: string[]): User[] 
  *  skeleton, which belongs to profile surfaces). */
 export function ConnectionsSkeleton({ count = 7 }: { count?: number }) {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pt-5 sm:px-0 lg:max-w-[720px]" aria-busy aria-label="Loading connections">
+    <div className="mx-auto w-full max-w-compact px-4 pt-5 sm:px-0 lg:max-w-narrow" aria-busy aria-label="Loading connections">
       <Skeleton className="h-6 w-40" />
       <Skeleton className="mt-5 h-10 w-full rounded-none" />
       <div className="mt-2">
@@ -176,7 +176,7 @@ export function ConnectionsView({ user, kind }: { user: User; kind: ConnectionKi
     : rows;
 
   return (
-    <div className="mx-auto w-full max-w-xl lg:max-w-[720px]">
+    <div className="mx-auto w-full max-w-compact lg:max-w-narrow">
       <BackBar />
       {/* Context header — the tabs carry the mode, so the title is the
           member, not a repeat of the active tab label. */}

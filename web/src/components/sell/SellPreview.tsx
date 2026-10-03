@@ -104,7 +104,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-4 pb-16 sm:px-6">
+    <div className="mx-auto w-full max-w-measure px-4 pb-16 sm:px-6">
       <header className="flex items-center justify-between gap-4 pb-6 pt-8">
         <div className="flex min-w-0 items-center gap-3">
           <IconButton name="back" aria-label="Back to editing" onClick={onBack} className="-ml-2" />
@@ -304,7 +304,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
         <p className="mt-0.5 text-caption text-text-muted">
           How it sits in discovery, next to everything else.
         </p>
-        <div className="mt-4 max-w-[220px]">
+        <div className="mt-4 max-w-55">
           <SellPreviewCard draft={draft} seller={seller} mediaOf={mediaOf} />
         </div>
       </section>

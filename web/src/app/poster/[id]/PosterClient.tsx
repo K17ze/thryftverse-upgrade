@@ -37,7 +37,7 @@ export function PosterClient() {
         aria-busy
         aria-label="Loading poster"
       >
-        <Skeleton className="h-full w-full max-w-[560px] lg:max-w-[640px]" />
+        <Skeleton className="h-full w-full max-w-compact lg:max-w-160" />
       </div>
     );
   }
@@ -78,7 +78,7 @@ export function PosterClient() {
         </button>
       ) : null}
 
-      <div className="relative h-full w-full max-w-[560px] lg:max-w-[640px]">
+      <div className="relative h-full w-full max-w-compact lg:max-w-160">
         {/* Stage */}
         <AppImage
           key={w.slides[w.frame]}

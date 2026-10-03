@@ -163,7 +163,7 @@ export function AddAddressSheet({
           </button>
         ) : null}
         {showDefaultToggle ? (
-          <div className="flex min-h-[44px] items-center gap-3">
+          <div className="flex min-h-11 items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-body-emphasis text-text-primary">Set as default</p>
               <p className="text-caption text-text-muted">Selected automatically at checkout</p>

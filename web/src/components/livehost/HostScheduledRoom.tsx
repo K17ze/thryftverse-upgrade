@@ -29,7 +29,7 @@ export function HostScheduledRoom({ stream, onGoLive, goingLive }: HostScheduled
   const { items: pinned } = useResolvedListings(stream.pinIds);
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-4 pb-16 pt-4 sm:px-6 lg:max-w-[1200px]">
+    <div className="mx-auto w-full max-w-compact px-4 pb-16 pt-4 sm:px-6 lg:max-w-content">
       <div className="flex items-center gap-2">
         <Link
           href="/live"

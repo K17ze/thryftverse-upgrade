@@ -134,7 +134,7 @@ export function OfferToLikersSheet({
                 </Chip>
               ))}
             </div>
-            <div className="relative mt-3 max-w-[180px]">
+            <div className="relative mt-3 max-w-45">
               <span className="tnum pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-body text-text-muted">
                 £
               </span>
@@ -197,7 +197,7 @@ export function OfferToLikersSheet({
               >
                 <span
                   className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface transition-transform ${
-                    freeShipping ? 'translate-x-[22px]' : 'translate-x-0.5'
+                    freeShipping ? 'translate-x-5.5' : 'translate-x-0.5'
                   }`}
                 />
               </span>

@@ -16,7 +16,7 @@ export default function CategoriesPage() {
   const liveItems = categories.reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pb-10 pt-6 sm:px-6">
+    <div className="mx-auto max-w-shell px-4 pb-10 pt-6 sm:px-6">
       <h1 className="text-screen-title text-text-primary">
         Categories
       </h1>

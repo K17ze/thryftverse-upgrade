@@ -89,7 +89,7 @@ export function InfoRow({
   const chevron = showChevron ?? Boolean(href || onPress);
 
   const body = (
-    <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+    <div className="flex min-h-13 items-center gap-3 px-4 py-2.5">
       <span className={`flex w-8 shrink-0 items-center justify-center ${iconTint}`} aria-hidden>
         <Icon name={icon} size={20} />
       </span>
@@ -137,7 +137,7 @@ export function InfoRow({
       ) : (
         <div className={disabled ? 'opacity-55' : undefined}>{body}</div>
       )}
-      {!isLast ? <div className="ml-[60px] border-b border-border-subtle" /> : null}
+      {!isLast ? <div className="ml-15 border-b border-border-subtle" /> : null}
     </>
   );
 }

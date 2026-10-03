@@ -40,7 +40,7 @@ export function ReportReasonList<K extends string = ReportReason>({
             role="radio"
             aria-checked={isSelected}
             onClick={() => onSelect(reason.key)}
-            className={`pressable flex min-h-[64px] w-full items-center gap-3 py-3 text-left ${
+            className={`pressable flex min-h-16 w-full items-center gap-3 py-3 text-left ${
               index < options.length - 1 ? 'border-b border-border-subtle' : ''
             }`}
           >

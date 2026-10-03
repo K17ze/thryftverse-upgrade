@@ -20,7 +20,7 @@ export function HostBroadcastEnded({ session, endSummary, startedAtMs }: HostBro
     startedAtMs != null ? Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[440px] flex-col items-center px-4 py-20 text-center sm:px-6">
+    <div className="mx-auto flex w-full max-w-dialog flex-col items-center px-4 py-20 text-center sm:px-6">
       <Icon name="check" filled size={32} className="text-success-text" />
       <h1 className="mt-5 text-screen-title text-text-primary">Stream ended</h1>
       <p className="mt-1.5 text-meta text-text-muted">

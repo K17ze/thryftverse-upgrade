@@ -24,7 +24,7 @@ export function NewDropsPill({
           behavior: prefersReducedMotion() ? 'auto' : 'smooth',
         });
       }}
-      className="pressable sticky top-[104px] z-elevated mx-auto mt-2 flex w-fit min-h-9 items-center gap-1.5 rounded-full bg-surface-elevated px-4 text-caption font-semibold text-text-primary shadow-modal border border-border"
+      className="pressable sticky top-26 z-elevated mx-auto mt-2 flex w-fit min-h-9 items-center gap-1.5 rounded-full bg-surface-elevated px-4 text-caption font-semibold text-text-primary shadow-modal border border-border"
     >
       {newDrops} new {newDrops === 1 ? 'drop' : 'drops'}
     </button>

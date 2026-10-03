@@ -180,7 +180,7 @@ export function LookComposer({ draft, initialFile, onDraftSaved, onBack }: LookC
   );
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-4 pb-24 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-compact px-4 pb-24 pt-6 sm:px-6">
       <header className="flex items-center justify-between gap-3">
         <button
           type="button"

@@ -100,7 +100,7 @@ export function EvidencePhotoField({ label, hint, items, onChange }: EvidencePho
                 alt={`Evidence photo ${i + 1}`}
                 aspectRatio={1}
                 sizes="72px"
-                className="h-[72px] w-[72px] rounded-md"
+                className="h-18 w-18 rounded-md"
               />
               {item.state === 'uploading' ? (
                 <span className="absolute inset-0 flex items-center justify-center rounded-md bg-media-overlay-scrim">

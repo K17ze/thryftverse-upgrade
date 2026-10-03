@@ -199,7 +199,7 @@ export function VisualSearchCamera({
               onClick={capture}
               disabled={capturing}
               aria-label="Capture photo"
-              className="pressable flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-text-primary disabled:opacity-50"
+              className="pressable flex h-16 w-16 items-center justify-center rounded-full border-3 border-text-primary disabled:opacity-50"
             >
               <span className="h-12 w-12 rounded-full bg-text-primary" />
             </button>

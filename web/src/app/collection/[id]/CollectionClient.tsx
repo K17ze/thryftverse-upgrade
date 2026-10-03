@@ -69,7 +69,7 @@ export function CollectionClient() {
   }
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <BackBar
         actions={
           <>

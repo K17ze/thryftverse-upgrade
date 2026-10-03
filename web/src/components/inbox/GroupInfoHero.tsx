@@ -55,7 +55,7 @@ export function GroupInfoHero({
           aria-label="Change group photo"
           className="pressable absolute -bottom-1.5 -right-1.5 flex h-11 w-11 items-center justify-center"
         >
-          <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-[2.5px] border-background bg-brand text-text-inverse">
+          <span className="flex h-7.5 w-7.5 items-center justify-center rounded-full border-2.5 border-background bg-brand text-text-inverse">
             <Icon name="camera" size={14} filled />
           </span>
         </button>

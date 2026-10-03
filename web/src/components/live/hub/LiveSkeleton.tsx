@@ -17,11 +17,11 @@ export function LiveSkeleton() {
       <div>
         <Skeleton className="mb-3 h-6 w-28" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,8fr)_minmax(0,5fr)] lg:gap-8">
-          <Skeleton className="aspect-[4/3] w-full rounded-xl sm:aspect-[16/9] lg:max-h-[560px]" />
+          <Skeleton className="aspect-[4/3] w-full rounded-xl sm:aspect-[16/9] lg:max-h-140" />
           <div className="hidden lg:block">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3 py-2.5">
-                <Skeleton className="h-14 w-[84px] shrink-0 rounded-md" />
+                <Skeleton className="h-14 w-21 shrink-0 rounded-md" />
                 <div className="min-w-0 flex-1">
                   <Skeleton className="h-4 w-4/5" />
                   <Skeleton className="mt-2 h-3 w-2/5" />

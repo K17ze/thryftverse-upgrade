@@ -6,7 +6,7 @@ export const INPUT =
 
 export function CreateStreamSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pt-6 sm:px-6" aria-busy aria-label="Loading go live">
+    <div className="mx-auto w-full max-w-narrow px-4 pt-6 sm:px-6" aria-busy aria-label="Loading go live">
       <div className="skeleton h-7 w-40 rounded-md" />
       <div className="skeleton mt-6 aspect-[16/10] w-full rounded-lg" />
       <div className="skeleton mt-6 h-12 w-full rounded-lg" />

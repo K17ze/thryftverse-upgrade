@@ -44,7 +44,7 @@ export function ComposerBanners({
       {activeEdit ? (
         <div className="flex items-stretch gap-2 px-3 pt-2.5 md:px-4">
           <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border-subtle bg-surface">
-            <span className="w-[3px] self-stretch rounded-sm bg-brand" aria-hidden />
+            <span className="w-0.75 self-stretch rounded-sm bg-brand" aria-hidden />
             <span className="min-w-0 flex-1 px-2.5 py-2">
               <span className="block text-meta font-semibold text-brand">
                 Edit message
@@ -70,7 +70,7 @@ export function ComposerBanners({
       {!activeEdit && replyTo ? (
         <div className="flex items-stretch gap-2 px-3 pt-2.5 md:px-4">
           <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border-subtle bg-surface">
-            <span className="w-[3px] self-stretch rounded-sm bg-brand" aria-hidden />
+            <span className="w-0.75 self-stretch rounded-sm bg-brand" aria-hidden />
             <span className="min-w-0 flex-1 px-2.5 py-2">
               <span className="block text-meta font-semibold text-brand">
                 {replyTo.senderName}

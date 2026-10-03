@@ -86,14 +86,14 @@ export function SearchField({
           aria-label={placeholder}
           autoFocus={autoFocus}
           enterKeyHint="search"
-          className="h-12 w-full rounded-xl border border-border bg-surface pl-12 pr-[88px] text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 w-full rounded-xl border border-border bg-surface pl-12 pr-22 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {/* Rotating idle hint — aligned to the input's text start (pl-12),
-            clipped before the clear/submit affordances (pr-[88px]). */}
+            clipped before the clear/submit affordances (pr-22). */}
         {hint.active ? (
           <RotatingSearchHint
             text={hint.text}
-            className="left-12 right-[88px] text-body-emphasis text-text-muted"
+            className="left-12 right-22 text-body-emphasis text-text-muted"
           />
         ) : null}
         {value ? (

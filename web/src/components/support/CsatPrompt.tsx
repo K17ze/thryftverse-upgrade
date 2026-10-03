@@ -70,7 +70,7 @@ export function CsatPrompt({ submitted, onSubmit }: CsatPromptProps) {
             rows={2}
             placeholder="Anything to add? (optional)"
             aria-label="Feedback note"
-            className="mt-3 min-h-[64px] w-full resize-y rounded-lg border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className="mt-3 min-h-16 w-full resize-y rounded-lg border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
           />
           <Button
             variant="primary"

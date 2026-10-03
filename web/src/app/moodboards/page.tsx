@@ -219,7 +219,7 @@ export default function MoodboardsPage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1200px] pb-16">
+    <div className="mx-auto max-w-content pb-16">
       {/* Header — title + quiet search, mirroring the mobile home header */}
       <header className="flex items-center gap-3 px-4 pb-2 pt-3 sm:px-6">
         <h1 className="text-screen-title text-text-primary">

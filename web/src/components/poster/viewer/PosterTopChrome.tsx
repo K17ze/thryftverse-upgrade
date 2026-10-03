@@ -70,7 +70,7 @@ export function PosterTopChrome({
           aria-label={`Frame ${frame + 1} of ${frameCount}`}
         >
           {slides.map((_, i) => (
-            <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
+            <span key={i} className="h-0.75 flex-1 overflow-hidden rounded-full bg-white/30">
               <span
                 className="block h-full rounded-full bg-white"
                 style={{

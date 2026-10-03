@@ -26,7 +26,7 @@ export function BagEmptyRecovery() {
   if (savedSummaries.length === 0 && recentSummaries.length === 0) return null;
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 sm:px-6">
+    <div className="mx-auto w-full max-w-measure px-4 pb-16 sm:px-6">
       {savedSummaries.length > 0 ? (
         <ModuleSection
           title="Saved for later"

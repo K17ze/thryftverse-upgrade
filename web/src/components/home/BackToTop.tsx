@@ -31,7 +31,7 @@ export function BackToTop() {
       onClick={() =>
         window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
       }
-      className="fade-in pressable fixed bottom-[88px] right-4 z-sticky flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-elevated text-text-primary shadow-floating md:bottom-6 md:right-6"
+      className="fade-in pressable fixed bottom-22 right-4 z-sticky flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-elevated text-text-primary shadow-floating md:bottom-6 md:right-6"
     >
       <Icon name="arrowUp" size={20} />
     </button>

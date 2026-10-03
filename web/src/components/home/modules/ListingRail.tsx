@@ -23,7 +23,7 @@ export function ListingRail({ items, label }: ListingRailProps) {
         <div
           key={item.id}
           role="listitem"
-          className="w-[180px] shrink-0 snap-start sm:w-[220px]"
+          className="w-45 shrink-0 snap-start sm:w-55"
         >
           <ProductTile item={item} />
         </div>

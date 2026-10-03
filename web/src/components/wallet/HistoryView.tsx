@@ -49,7 +49,7 @@ function currentMonthKey(): string {
 
 function HistorySkeleton() {
   return (
-    <div aria-busy aria-label="Loading activity" className="mx-auto w-full max-w-3xl lg:max-w-[1440px]">
+    <div aria-busy aria-label="Loading activity" className="mx-auto w-full max-w-page lg:max-w-shell">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-7 w-28" />
@@ -284,7 +284,7 @@ export function HistoryView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl pb-16 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-224 pb-16 lg:max-w-shell">
       {/* Navigation header */}
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4 lg:px-6">
         <IconButton

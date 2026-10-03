@@ -104,7 +104,7 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
           <div
             key={l.id}
             role="listitem"
-            className="flex w-[240px] shrink-0 items-center gap-2.5 rounded-lg bg-overlay/90 p-2 sm:w-[252px]"
+            className="flex w-60 shrink-0 items-center gap-2.5 rounded-lg bg-overlay/90 p-2 sm:w-63"
           >
             <Link
               href={`/item/${l.id}`}

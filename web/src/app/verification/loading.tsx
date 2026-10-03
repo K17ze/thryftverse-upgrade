@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 export default function Loading() {
   return (
     <div
-      className="mx-auto w-full max-w-[720px] px-4 pb-24 pt-8 sm:px-6"
+      className="mx-auto w-full max-w-narrow px-4 pb-24 pt-8 sm:px-6"
       aria-busy
       aria-label="Loading verification"
     >

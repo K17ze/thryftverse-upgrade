@@ -21,7 +21,7 @@ import type { useWatchedAuctionBoard } from '@/lib/hooks/auction-queries';
  *  at ≥1440px (the dense-catalogue amendment: Depop packs ~6 at 1440).
  *  Hairline gutters, flat canvas, no card wrapping. */
 const BOARD_GRID =
-  'grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 min-[1440px]:grid-cols-6';
+  'grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 min-360:grid-cols-6';
 
 /** Board skeleton — mirrors the tile's anatomy (3:4 media, status line,
  *  title, price line) on the content grid's own rhythm, so hydration

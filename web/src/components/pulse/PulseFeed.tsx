@@ -145,7 +145,7 @@ export function PulseFeed({ cards }: { cards: PulseCardModel[] }) {
             className="flex h-full snap-start snap-always items-center justify-center"
           >
             <div
-              className={`h-full w-full max-w-[430px] transition-[opacity,transform] duration-500 ease-standard md:py-3 ${
+              className={`h-full w-full max-w-107.5 transition-[opacity,transform] duration-500 ease-standard md:py-3 ${
                 i === active ? '' : 'md:scale-[0.97] md:opacity-55'
               }`}
             >
@@ -171,7 +171,7 @@ export function PulseFeed({ cards }: { cards: PulseCardModel[] }) {
           aria-setsize={cards.length + 1}
           className="flex h-full snap-start items-center justify-center px-6"
         >
-          <div className="flex w-full max-w-[340px] flex-col items-center rounded-xl bg-surface px-8 py-10 text-center">
+          <div className="flex w-full max-w-85 flex-col items-center rounded-xl bg-surface px-8 py-10 text-center">
             <Icon name="check" size={28} filled className="text-text-muted" />
             <h2 className="mt-3 text-section-title font-semibold text-text-primary">
               You&apos;re all caught up

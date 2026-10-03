@@ -285,7 +285,7 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
             >
               <div className="flex items-center gap-2 rounded-md bg-media-overlay-scrim px-2.5 py-1.5">
                 <span className="min-w-0">
-                  <span className="block max-w-[180px] truncate text-caption font-medium text-scrim-text-primary">
+                  <span className="block max-w-45 truncate text-caption font-medium text-scrim-text-primary">
                     {tag.label ?? 'Listing'}
                   </span>
                   {price ? (

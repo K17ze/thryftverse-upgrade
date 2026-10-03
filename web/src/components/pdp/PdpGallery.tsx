@@ -133,7 +133,7 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
       {images.length > 1 ? (
         <div
           ref={desktopRailRef}
-          className="no-scrollbar hidden w-[72px] shrink-0 flex-col gap-2 lg:flex lg:max-h-[75vh] lg:overflow-y-auto xl:w-[84px]"
+          className="no-scrollbar hidden w-18 shrink-0 flex-col gap-2 lg:flex lg:max-h-[75vh] lg:overflow-y-auto xl:w-21"
           role="group"
           aria-label="Item photos"
         >

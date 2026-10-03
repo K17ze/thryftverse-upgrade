@@ -124,7 +124,7 @@ export default function CollectionsPage() {
   // both need the resolved member before either renders honestly.
   if (sessionLoading || (user && isLoading)) {
     return (
-      <div className="mx-auto max-w-[1440px] pb-16">
+      <div className="mx-auto max-w-shell pb-16">
         <CollectionsPageSkeleton />
       </div>
     );
@@ -132,7 +132,7 @@ export default function CollectionsPage() {
 
   if (isError) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <StateGate
           domain="inventory"
           isLoading={false}
@@ -153,7 +153,7 @@ export default function CollectionsPage() {
   // the fixture demo account's collections.
   if (isGuest || !user) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <EmptyState
           icon="folder"
           title="Your collections live here"
@@ -169,7 +169,7 @@ export default function CollectionsPage() {
   const nothingToShow = boards.length === 0 && closetCount === 0;
 
   return (
-    <div className="mx-auto max-w-[1440px] pb-16">
+    <div className="mx-auto max-w-shell pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6">
         <h1 className="text-screen-title text-text-primary">Collections</h1>
         <div className="flex items-center gap-1">

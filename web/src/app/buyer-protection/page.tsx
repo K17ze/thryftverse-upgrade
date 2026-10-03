@@ -39,7 +39,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function BuyerProtectionPage() {
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-20 pt-10 sm:px-6 md:pt-14">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
       <h1 className="text-display font-bold tracking-tight text-text-primary">
         Buyer Protection
       </h1>

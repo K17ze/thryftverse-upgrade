@@ -32,7 +32,7 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
   /* listitem wraps the link — the role on the anchor itself would
      strip its implicit link role (see EntryBand). */
   return (
-    <div role="listitem" className="w-[150px] shrink-0 snap-start sm:w-[170px]">
+    <div role="listitem" className="w-37.5 shrink-0 snap-start sm:w-42.5">
     <Link
       href={`/look/${look.id}`}
       aria-label={look.title ? `Look: ${look.title}` : 'Look'}

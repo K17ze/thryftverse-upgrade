@@ -49,7 +49,7 @@ export default function OutfitsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <div className="flex items-center justify-between gap-3 px-4 pt-5 sm:px-6">
         <h1 className="text-screen-title text-text-primary">
           Your outfits

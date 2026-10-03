@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
 export default function SupportPage() {
   return (
-    <div className="mx-auto w-full max-w-2xl pb-16 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-column pb-16 lg:max-w-shell">
       <SupportHub />
     </div>
   );

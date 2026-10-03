@@ -44,7 +44,7 @@ export function ReportSuccessView({
           {isDsa ? 'Notice' : 'Report'} #{reportId}
         </p>
       ) : null}
-      <p className="mt-1.5 max-w-[330px] text-body leading-relaxed text-text-secondary">
+      <p className="mt-1.5 max-w-bubble text-body leading-relaxed text-text-secondary">
         {isDsa
           ? caseHref
             ? 'We assess every notice under the Digital Services Act and confirm receipt by email. Updates appear on your case.'
@@ -62,7 +62,7 @@ export function ReportSuccessView({
         </div>
       ) : null}
       {reportId ? (
-        <p className="mt-1.5 max-w-[300px] text-meta leading-relaxed text-text-muted">
+        <p className="mt-1.5 max-w-bubble text-meta leading-relaxed text-text-muted">
           Reference this number if you contact support.
         </p>
       ) : null}
@@ -77,7 +77,7 @@ export function ReportSuccessView({
       <Button
         variant="primary"
         size="md"
-        className="mt-4 min-w-[150px]"
+        className="mt-4 min-w-37.5"
         onClick={onDone}
       >
         Done

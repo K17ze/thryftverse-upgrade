@@ -149,7 +149,7 @@ export default function FulfilmentPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <h1 className="text-screen-title text-text-primary">Fulfilment</h1>
       <SellerSectionNav toPost={counts['to-post']} posted={counts.posted} />
 
@@ -223,7 +223,7 @@ export default function FulfilmentPage() {
             <span className="w-24 shrink-0 text-label text-text-muted">
               Status
             </span>
-            <span className="w-[240px] shrink-0 text-right text-label text-text-muted">
+            <span className="w-60 shrink-0 text-right text-label text-text-muted">
               {tab === 'to-post' ? 'Actions' : 'Tracking'}
             </span>
           </div>

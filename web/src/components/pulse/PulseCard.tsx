@@ -373,7 +373,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               <Link
                 key={item.id}
                 href={`/item/${item.id}`}
-                className="pressable flex min-w-0 max-w-[220px] shrink-0 items-center gap-2 rounded-full bg-overlay py-1 pl-1 pr-3"
+                className="pressable flex min-w-0 max-w-55 shrink-0 items-center gap-2 rounded-full bg-overlay py-1 pl-1 pr-3"
                 aria-label={`View ${item.title} — ${formatPrice(item.price)}`}
               >
                 {item.image ? (

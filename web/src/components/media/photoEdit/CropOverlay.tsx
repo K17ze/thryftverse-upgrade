@@ -168,7 +168,7 @@ export function CropOverlay({ rect, aspect, frameWidth, frameHeight, onChange }:
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        className="absolute cursor-move touch-none rounded-[2px] border-2 border-white/80 outline-none focus-visible:border-white"
+        className="absolute cursor-move touch-none rounded-0.5 border-2 border-white/80 outline-none focus-visible:border-white"
         style={{
           left: `${rect.x * 100}%`,
           top: `${rect.y * 100}%`,

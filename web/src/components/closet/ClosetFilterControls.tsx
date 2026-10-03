@@ -111,7 +111,7 @@ export function ClosetFilterControls({
   const gutter = padded ? 'px-4 sm:px-6' : '';
   const stickyClass =
     sticky === 'tabs'
-      ? 'sticky top-[104px] z-elevated bg-background pt-2.5 md:top-28'
+      ? 'sticky top-26 z-elevated bg-background pt-2.5 md:top-28'
       : sticky === 'header'
         ? 'sticky top-14 z-elevated bg-background pt-2.5 md:top-16'
         : '';

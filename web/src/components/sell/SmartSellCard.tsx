@@ -99,7 +99,7 @@ export function SmartSellCard({ listingId, listingPrice }: SmartSellCardProps) {
       ) : stateQuery.isLoading ? (
         <div className="mt-4" aria-busy aria-label="Loading Smart Sell settings">
           <Skeleton className="h-4 w-40" />
-          <Skeleton className="mt-2 h-11 w-full max-w-[220px] rounded-md" />
+          <Skeleton className="mt-2 h-11 w-full max-w-55 rounded-md" />
         </div>
       ) : stateQuery.isError ? (
         <div className="mt-4">
@@ -133,7 +133,7 @@ export function SmartSellCard({ listingId, listingPrice }: SmartSellCardProps) {
               >
                 Minimum payout
               </label>
-              <div className="relative mt-1.5 max-w-[220px]">
+              <div className="relative mt-1.5 max-w-55">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
                   £
                 </span>
@@ -161,7 +161,7 @@ export function SmartSellCard({ listingId, listingPrice }: SmartSellCardProps) {
 
               {/* Net proceeds breakdown at the floor */}
               {quote ? (
-                <dl className="mt-4 max-w-[280px] text-body">
+                <dl className="mt-4 max-w-70 text-body">
                   <div className="flex items-center justify-between py-1.5">
                     <dt className="text-text-secondary">Offer at floor</dt>
                     <dd className="tnum text-text-primary">{formatPrice(quote.gross)}</dd>

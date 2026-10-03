@@ -183,7 +183,7 @@ export function TicketThreadMessagePane({
               rows={2}
               placeholder="Add information to the case…"
               aria-label="Reply to support"
-              className="min-h-[52px] flex-1 resize-none rounded-chat border border-border bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+              className="min-h-13 flex-1 resize-none rounded-chat border border-border bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
             />
             <IconButton
               name="send"

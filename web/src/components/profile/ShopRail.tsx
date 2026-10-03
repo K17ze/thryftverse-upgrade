@@ -165,7 +165,7 @@ function ShopRailCard({ item }: { item: ShopRailItem }) {
   return (
     <Link
       href={`/item/${item.id}`}
-      className="pressable group block w-[132px] shrink-0 lg:w-[168px]"
+      className="pressable group block w-33 shrink-0 lg:w-42"
       aria-label={`${item.title}, ${formatPrice(item.price)}${item.isSold ? ', sold' : ''}`}
     >
       <div className="relative block aspect-[3/4] overflow-hidden rounded-lg bg-surface-alt">

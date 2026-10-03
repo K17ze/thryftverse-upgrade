@@ -113,7 +113,7 @@ export function ConversationListPane({
   if (isGuest) {
     return (
       <aside
-        className={`flex w-full flex-col md:h-full md:w-[340px] md:shrink-0 md:border-r md:border-border-subtle lg:w-[380px] ${className}`}
+        className={`flex w-full flex-col md:h-full md:w-85 md:shrink-0 md:border-r md:border-border-subtle lg:w-95 ${className}`}
         aria-label="Conversations"
       >
         <EmptyState
@@ -130,7 +130,7 @@ export function ConversationListPane({
 
   return (
     <aside
-      className={`flex w-full flex-col md:h-full md:w-[340px] md:shrink-0 md:border-r md:border-border-subtle lg:w-[380px] ${className}`}
+      className={`flex w-full flex-col md:h-full md:w-85 md:shrink-0 md:border-r md:border-border-subtle lg:w-95 ${className}`}
       aria-label="Conversations"
     >
       <div className="shrink-0 px-4 pb-3 pt-5">

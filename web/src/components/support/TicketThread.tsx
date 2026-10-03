@@ -27,7 +27,7 @@ export function TicketThread({ ticketId }: { ticketId: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-[720px] px-4 py-8 sm:px-6 lg:max-w-[1440px]">
+    <div className="mx-auto max-w-narrow px-4 py-8 sm:px-6 lg:max-w-shell">
       {/* Case identity header */}
       <div className="flex items-center gap-2">
         <IconButton

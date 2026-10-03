@@ -14,7 +14,7 @@ interface DocumentAttachmentProps {
 }
 
 export function DocumentAttachment({ m, mine }: DocumentAttachmentProps) {
-  const cls = `flex min-w-[170px] items-center gap-2.5 rounded-lg border px-2.5 py-2 ${
+  const cls = `flex min-w-42.5 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${
     mine ? 'border-text-inverse/40' : 'border-border-subtle'
   }`;
 

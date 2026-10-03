@@ -228,9 +228,9 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
       {/* Bottom chrome — chat column (desktop), title, product rail, and
           the right action column: chat toggle (mobile) + heart reactions. */}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-4 pt-28 sm:px-6 sm:pb-5">
-        <div className="mx-auto max-w-[1440px]">
+        <div className="mx-auto max-w-shell">
           <div className="flex items-end gap-4">
-            <div className="hidden w-[300px] shrink-0 self-end md:block lg:w-[340px]">
+            <div className="hidden w-75 shrink-0 self-end md:block lg:w-85">
               <LiveChatRail
                 messages={messages}
                 onSend={sendGuarded}

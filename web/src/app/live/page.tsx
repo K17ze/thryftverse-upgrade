@@ -8,7 +8,7 @@ import { useSession } from '@/lib/session/SessionProvider';
 export default function LivePage() {
   const { isGuest } = useSession();
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-6 md:pt-7">
+    <div className="mx-auto w-full max-w-shell px-4 pt-5 sm:px-6 md:pt-7">
       <h1 className="sr-only">Live shopping</h1>
       {!isGuest ? (
         <div className="mb-4 flex justify-end">

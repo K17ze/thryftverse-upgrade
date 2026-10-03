@@ -45,7 +45,7 @@ interface SellerCardData {
 
 function SellerCell({ seller }: { seller: SellerCardData }) {
   return (
-    <div role="listitem" className="w-[172px] shrink-0 snap-start">
+    <div role="listitem" className="w-43 shrink-0 snap-start">
       <Link
         href={`/u/${seller.username}`}
         aria-label={`View @${seller.username}'s shop`}

@@ -166,7 +166,7 @@ export default function ManageListingPage({
   const likerCount = listing?.likes ?? 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <div className="flex items-center gap-3">
         <Link
           href="/seller-hub/listings"

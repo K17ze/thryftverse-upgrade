@@ -98,7 +98,7 @@ export function VoiceAttachment({
   };
 
   return (
-    <span className="block min-w-[150px] py-0.5">
+    <span className="block min-w-37.5 py-0.5">
       <span className="flex items-center gap-2">
         {playable ? (
           <>
@@ -146,13 +146,13 @@ export function VoiceAttachment({
         )}
         {bars.length > 0 ? (
           <span
-            className="flex h-7 min-w-0 flex-1 items-center gap-[2px]"
+            className="flex h-7 min-w-0 flex-1 items-center gap-0.5"
             aria-hidden
           >
             {bars.map((v, i) => (
               <span
                 key={i}
-                className={`w-[2px] shrink-0 rounded-full ${
+                className={`w-0.5 shrink-0 rounded-full ${
                   mine ? 'bg-text-inverse/60' : 'bg-text-muted'
                 }`}
                 style={{

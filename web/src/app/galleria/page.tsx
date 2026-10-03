@@ -148,7 +148,7 @@ export default function GalleriaPage() {
         <GalleriaHero editorial={data.cover} onOpen={openEditorial} />
       ) : null}
 
-      <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-shell px-4 sm:px-6">
         {/* Featured collections band — self-omits when the desk has no
             published edits (live), same grammar as the archive below. */}
         {data.collections.length > 0 ? (

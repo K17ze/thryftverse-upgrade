@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function MoodboardSkeleton() {
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <BackBar />
       <div className="mx-4 mt-1 sm:mx-6" aria-busy>
         <Skeleton className="h-60 w-full rounded-xl sm:h-80" />
@@ -27,7 +27,7 @@ export function MoodboardSkeleton() {
 
 export function MoodboardErrorState({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <BackBar />
       <EmptyState
         icon="warning"
@@ -43,7 +43,7 @@ export function MoodboardErrorState({ onRetry }: { onRetry: () => void }) {
 export function MoodboardNotFoundState() {
   const router = useRouter();
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <BackBar />
       <EmptyState
         icon="layers"
@@ -59,7 +59,7 @@ export function MoodboardNotFoundState() {
 export function MoodboardPrivateWallState() {
   const router = useRouter();
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className="mx-auto max-w-content">
       <BackBar />
       <EmptyState
         icon="lock"

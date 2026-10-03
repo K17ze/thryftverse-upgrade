@@ -59,7 +59,7 @@ export function PosterActivitySummary({
           Peak times
         </h2>
         <div
-          className="mt-3 flex h-16 items-end gap-[3px]"
+          className="mt-3 flex h-16 items-end gap-0.75"
           role="img"
           aria-label={`Engagement by hour — busiest around ${hourLabel(peakHour)}`}
         >

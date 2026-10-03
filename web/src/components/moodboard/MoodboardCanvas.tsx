@@ -264,7 +264,7 @@ export function MoodboardCanvas({
           role="toolbar"
           aria-label={`Editing ${selected.listing.title}`}
         >
-          <span className="clamp-1 mr-2 max-w-[200px] text-meta font-medium text-text-secondary">
+          <span className="clamp-1 mr-2 max-w-50 text-meta font-medium text-text-secondary">
             {selected.listing.title}
           </span>
           <ToolButton

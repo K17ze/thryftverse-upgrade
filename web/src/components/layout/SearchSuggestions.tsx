@@ -77,6 +77,10 @@ export function SearchSuggestions({
     id: suggestionOptionId(listboxId, index),
     role: 'option' as const,
     'aria-selected': index === activeIndex,
+    // Options never enter the tab order — combobox grammar keeps focus
+    // in the field and highlights via aria-activedescendant (the brand
+    // Chips render real <button>s, so this has to be explicit).
+    tabIndex: -1,
     onMouseDown: (e: React.MouseEvent) => {
       // Select before the input blurs; keep focus in the field.
       e.preventDefault();
@@ -113,7 +117,7 @@ export function SearchSuggestions({
         id={listboxId}
         role="listbox"
         aria-label={t('chrome.search.suggestions')}
-        className="max-h-[420px] overflow-y-auto py-1.5"
+        className="max-h-105 overflow-y-auto py-1.5"
       >
         {searchRows.map(({ option, index }) =>
           textRow(

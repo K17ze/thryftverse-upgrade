@@ -60,7 +60,7 @@ export function EconomicsStep({
           width={36}
           height={45}
           sizes="36px"
-          className="h-[45px] w-9 shrink-0 rounded-md"
+          className="h-11.25 w-9 shrink-0 rounded-md"
         />
         <div className="min-w-0 flex-1">
           <p className="clamp-1 text-body text-text-primary">{listing.title}</p>

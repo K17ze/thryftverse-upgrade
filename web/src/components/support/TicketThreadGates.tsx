@@ -7,7 +7,7 @@ import type { TicketThreadWorkflow } from './useTicketThreadWorkflow';
 
 export function ThreadSkeleton() {
   return (
-    <div className="mx-auto max-w-[720px] px-4 py-8 sm:px-6 lg:max-w-[1440px]" aria-busy aria-label="Loading case">
+    <div className="mx-auto max-w-narrow px-4 py-8 sm:px-6 lg:max-w-shell" aria-busy aria-label="Loading case">
       <Skeleton className="h-6 w-44" />
       <Skeleton className="mt-2 h-8 w-56" />
       <div className="mt-6 flex flex-col gap-4 border-y border-border-subtle py-5">

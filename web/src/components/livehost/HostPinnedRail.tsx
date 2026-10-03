@@ -55,7 +55,7 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
           <div
             key={listing.id}
             role="listitem"
-            className="flex w-[232px] shrink-0 items-center gap-2.5 rounded-lg border border-border bg-surface p-2"
+            className="flex w-58 shrink-0 items-center gap-2.5 rounded-lg border border-border bg-surface p-2"
           >
             <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
               <AppImage
@@ -97,7 +97,7 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="pressable flex w-[104px] shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-text-muted transition-colors hover:border-text-muted hover:text-text-secondary"
+            className="pressable flex w-26 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-text-muted transition-colors hover:border-text-muted hover:text-text-secondary"
           >
             <Icon name="plus" size={18} />
             <span className="text-caption font-medium">Add</span>

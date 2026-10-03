@@ -63,13 +63,13 @@ function useLook(id: string, initialData?: LookWithCounts) {
 export function LookSkeleton() {
   return (
     <div
-      className="mx-auto w-full max-w-3xl px-4 pt-4 sm:px-6 lg:max-w-[1100px]"
+      className="mx-auto w-full max-w-page px-4 pt-4 sm:px-6 lg:max-w-measure"
       aria-busy
       aria-label="Loading look"
     >
       {/* Mirrors the lg two-pane: media left, identity/actions right. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:items-start lg:gap-10">
-        <Skeleton className="aspect-[3/4] max-h-[75dvh] w-full rounded-xl lg:max-w-[560px]" />
+        <Skeleton className="aspect-[3/4] max-h-[75dvh] w-full rounded-xl lg:max-w-compact" />
         <div className="mt-4 lg:mt-0">
           <div className="flex items-center gap-3">
             <Skeleton className="h-10 w-10 rounded-full" />
@@ -216,13 +216,13 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
     share({ title: look.title ?? 'Look on ThryftVerse' });
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-4 sm:px-6 md:pt-6 lg:max-w-[1100px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-4 sm:px-6 md:pt-6 lg:max-w-measure">
       {/* IG post-detail grammar at lg: media anchors the left pane; the
           creator/caption/action/item rail composes beside it. Related
           looks take the full canvas beneath both panes. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:items-start lg:gap-10">
         {/* Hero media */}
-        <div className="relative mx-auto w-full max-w-[560px] overflow-hidden rounded-xl bg-surface-alt lg:mx-0">
+        <div className="relative mx-auto w-full max-w-compact overflow-hidden rounded-xl bg-surface-alt lg:mx-0">
           <AppImage
             src={look.coverImageUri}
             alt={look.title ?? `Look by @${creatorName ?? 'creator'}`}

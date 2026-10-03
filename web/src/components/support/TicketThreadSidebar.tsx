@@ -120,7 +120,7 @@ export function TicketThreadSidebar({
                     src={item.uri}
                     alt={`Evidence photo ${i + 1}`}
                     sizes="72px"
-                    className="h-[72px] w-[72px] rounded-md"
+                    className="h-18 w-18 rounded-md"
                   />
                 </a>
               </li>

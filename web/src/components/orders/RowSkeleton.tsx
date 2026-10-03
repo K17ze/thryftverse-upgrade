@@ -17,7 +17,7 @@ export function RowSkeleton({ count = 5 }: { count?: number }) {
     >
       {Array.from({ length: count }).map((_, i) => (
         <li key={i} className="flex items-center gap-3 py-[calc(var(--density-row-py)+4px)] sm:gap-4">
-          <Skeleton className="h-[70px] w-14 shrink-0 rounded-md" />
+          <Skeleton className="h-17.5 w-14 shrink-0 rounded-md" />
           <div className="min-w-0 flex-1">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="mt-2 h-3 w-1/3" />

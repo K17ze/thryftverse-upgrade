@@ -70,7 +70,7 @@ export function BrowseClient() {
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <div className="px-4 pt-6 sm:px-6">
         <h1 className="text-screen-title text-text-primary">
           Browse

@@ -27,7 +27,7 @@ export function RowCheckbox({
       className="pressable relative -ml-2 flex h-11 w-9 shrink-0 items-center justify-center after:absolute after:-inset-x-1 after:content-['']"
     >
       <span
-        className={`flex h-[18px] w-[18px] items-center justify-center rounded-sm border transition-colors ${
+        className={`flex h-4.5 w-4.5 items-center justify-center rounded-sm border transition-colors ${
           checked || mixed
             ? 'border-brand bg-brand text-text-inverse'
             : 'border-border bg-surface hover:border-text-muted'

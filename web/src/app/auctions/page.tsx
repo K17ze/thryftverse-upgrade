@@ -54,7 +54,7 @@ export default function AuctionsPage() {
   const tabsId = useId();
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-wide px-4 pb-16 pt-6 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-screen-title text-text-primary">Auctions</h1>

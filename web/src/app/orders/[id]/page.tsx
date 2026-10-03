@@ -145,7 +145,7 @@ export default function OrderDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[720px] px-4 py-8 sm:px-6 lg:max-w-[1100px]">
+    <div className="mx-auto max-w-narrow px-4 py-8 sm:px-6 lg:max-w-measure">
       <div className="flex items-center gap-2">
         <IconButton name="back" aria-label="Back to orders" onClick={() => router.push('/orders')} className="-ml-2" />
         <p className="text-caption text-text-muted">

@@ -17,7 +17,7 @@ export function CreateStreamConfirmedView({
   const router = useRouter();
 
   return (
-    <div className="mx-auto flex w-full max-w-[440px] flex-col items-center px-4 py-24 text-center sm:px-6">
+    <div className="mx-auto flex w-full max-w-dialog flex-col items-center px-4 py-24 text-center sm:px-6">
       <Icon name="check" filled size={32} className="text-success-text" />
       <h1 className="mt-5 text-screen-title text-text-primary">Show scheduled</h1>
       <p className="mt-2 text-body text-text-secondary">

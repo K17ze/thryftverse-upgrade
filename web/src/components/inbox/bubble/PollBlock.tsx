@@ -51,7 +51,7 @@ export function PollBlock({
   };
 
   return (
-    <div className="min-w-[220px]">
+    <div className="min-w-55">
       <p
         className={`text-body font-semibold ${
           mine ? 'text-text-inverse' : 'text-text-primary'

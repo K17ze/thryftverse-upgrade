@@ -105,7 +105,7 @@ export function CategoryClient({ slug }: { slug: string }) {
 
   if (!category) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <EmptyState
           icon="folder"
           title="Category not found"
@@ -118,7 +118,7 @@ export function CategoryClient({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <header className="px-4 pb-1 pt-6 sm:px-6">
         <h1 className="text-screen-title text-text-primary">
           {category.name}

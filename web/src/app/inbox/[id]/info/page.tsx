@@ -16,14 +16,14 @@ export default function ConversationInfoPage() {
   const { id } = useParams<{ id: string }>();
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-[1440px]">
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-shell">
       <div className="hidden h-full md:block">
         <ConversationListPane activeId={id} />
       </div>
       <div className="hidden h-full min-w-0 flex-1 md:block">
         <ChatPanel conversationId={id} />
       </div>
-      <div className="h-full min-w-0 flex-1 md:w-[380px] md:flex-none md:border-l md:border-border-subtle lg:w-[420px]">
+      <div className="h-full min-w-0 flex-1 md:w-95 md:flex-none md:border-l md:border-border-subtle lg:w-105">
         <ConversationInfoPanel conversationId={id} />
       </div>
     </div>

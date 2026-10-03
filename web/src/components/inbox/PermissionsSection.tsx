@@ -72,7 +72,7 @@ export function PermissionsSection({
                 onClick={() => setExpandedKey(expanded ? null : permission.key)}
                 aria-expanded={expanded}
                 aria-label={`${permission.title}, ${scope === 'everyone' ? 'Everyone' : 'Admins only'}`}
-                className="pressable flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left"
+                className="pressable flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-body font-medium text-text-primary">
@@ -110,7 +110,7 @@ export function PermissionsSection({
                           aria-checked={selected}
                           disabled={disabled}
                           onClick={() => onChange(permission.key, option)}
-                          className={`flex min-h-[44px] w-full items-center justify-between px-2 py-2 text-left ${
+                          className={`flex min-h-11 w-full items-center justify-between px-2 py-2 text-left ${
                             selected ? 'bg-surface-alt' : ''
                           } ${disabled ? 'opacity-55' : 'pressable'}`}
                         >

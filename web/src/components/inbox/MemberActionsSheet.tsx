@@ -36,7 +36,7 @@ function SheetAction({
       type="button"
       onClick={onPress}
       aria-label={label}
-      className={`pressable flex min-h-[48px] w-full items-center gap-3 py-2 text-left ${tint}`}
+      className={`pressable flex min-h-12 w-full items-center gap-3 py-2 text-left ${tint}`}
     >
       <Icon name={icon} size={20} />
       <span className="text-body font-medium">{label}</span>

@@ -40,7 +40,7 @@ export function PdpRecentlyViewed({ listing }: { listing: Listing }) {
       </PdpSectionTitle>
       <PdpRailScroller>
         {items.slice(0, RAIL_CAP).map((item) => (
-          <div key={item.id} role="listitem" className="w-[150px] shrink-0 sm:w-[180px]">
+          <div key={item.id} role="listitem" className="w-37.5 shrink-0 sm:w-45">
             <ProductTile item={mapListingToDiscoverySummary(item)} />
           </div>
         ))}

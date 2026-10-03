@@ -77,7 +77,7 @@ function CreateAuctionPageInner() {
         isLoading={isLoading || relistPending}
         isError={isError}
         skeleton={
-          <div className="mx-auto w-full max-w-[720px] px-4 pt-6 sm:px-6">
+          <div className="mx-auto w-full max-w-narrow px-4 pt-6 sm:px-6">
             <div className="flex flex-col gap-4" aria-busy aria-label="Loading your listings">
               <div className="skeleton h-7 w-56 rounded-md" />
               <div className="flex gap-3">
@@ -115,7 +115,7 @@ function CreateAuctionPageInner() {
 
   if (createOutcome === 'unknown') {
     return (
-      <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
+      <div className="mx-auto w-full max-w-narrow px-4 pb-16 pt-6 sm:px-6">
         <UnknownOutcomeState
           body="The confirmation was lost — the auction may have been created. Check your auctions before submitting again; resubmitting replays the same request and can't double-list it."
           onCheckStatus={() => void checkCreateStatus()}
@@ -140,7 +140,7 @@ function CreateAuctionPageInner() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-16 pt-6 sm:px-6">
       <h1 className="text-screen-title text-text-primary">
         {relist != null ? 'Relist item' : 'Create auction'}
       </h1>

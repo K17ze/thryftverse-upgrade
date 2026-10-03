@@ -59,7 +59,7 @@ function FaqRow({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: ()
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="pressable flex min-h-[56px] w-full items-center gap-3 py-3.5 text-left"
+        className="pressable flex min-h-14 w-full items-center gap-3 py-3.5 text-left"
       >
         <span className="flex-1 text-body-emphasis font-medium text-text-primary">{faq.q}</span>
         <Icon
@@ -89,7 +89,7 @@ export default function HelpPage() {
   }, [query]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-column px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <h1 className="text-screen-title text-text-primary">Help centre</h1>
       <p className="mt-2 text-body-large text-text-secondary">
         Answers to the things people ask most.
@@ -148,7 +148,7 @@ export default function HelpPage() {
           <button
             type="button"
             onClick={() => setDsaOpen(true)}
-            className="pressable flex min-h-[56px] w-full items-center gap-3.5 py-3 text-left"
+            className="pressable flex min-h-14 w-full items-center gap-3.5 py-3 text-left"
           >
             <Icon name="flag" size={20} className="shrink-0 text-text-secondary" />
             <span className="min-w-0 flex-1">

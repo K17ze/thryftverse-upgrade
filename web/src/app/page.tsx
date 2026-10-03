@@ -45,7 +45,7 @@ export default function HomePage() {
   const tabsId = useId();
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <div className="flex items-center justify-between gap-4 px-4 pb-1 pt-5 sm:px-6 sm:pt-7">
         <h1 className="text-h1 text-text-primary">Discover</h1>
         <Link

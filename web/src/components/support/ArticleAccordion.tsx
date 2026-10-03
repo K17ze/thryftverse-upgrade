@@ -27,7 +27,7 @@ export function ArticleAccordion({ articles }: ArticleAccordionProps) {
               type="button"
               onClick={() => setOpenId(open ? null : article.id)}
               aria-expanded={open}
-              className="pressable flex min-h-[56px] w-full items-center gap-3 py-3.5 text-left"
+              className="pressable flex min-h-14 w-full items-center gap-3 py-3.5 text-left"
             >
               <span className="flex-1 text-body-emphasis font-medium text-text-primary">
                 {article.q}

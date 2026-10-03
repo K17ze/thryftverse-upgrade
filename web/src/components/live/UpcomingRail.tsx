@@ -35,7 +35,7 @@ export function UpcomingRail({ sessions }: UpcomingRailProps) {
       {sessions.map((s) => {
         const seller = liveSellerOf(s);
         return (
-          <article key={s.id} className="w-[200px] shrink-0 sm:w-[220px]">
+          <article key={s.id} className="w-50 shrink-0 sm:w-55">
             <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-surface-alt">
               <AppImage
                 src={s.coverUri}

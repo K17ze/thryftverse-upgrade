@@ -35,7 +35,7 @@ const cardClass =
   'pressable group relative block h-full overflow-hidden rounded-lg';
 /* listitem geometry lives on the wrapper — the role on the anchor
    itself would strip its implicit link role (see EntryBand). */
-const itemClass = 'w-[220px] shrink-0 snap-start sm:w-auto';
+const itemClass = 'w-55 shrink-0 snap-start sm:w-auto';
 
 const scrimClass =
   'absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent';

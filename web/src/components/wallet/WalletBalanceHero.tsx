@@ -160,7 +160,7 @@ export function WalletBalanceHero({
       <nav aria-label="Wallet tools" className="mt-6 border-t border-border-subtle">
         <Link
           href="/wallet/payouts"
-          className="pressable flex min-h-[50px] items-center gap-3 text-left transition-colors hover:text-text-primary"
+          className="pressable flex min-h-12.5 items-center gap-3 text-left transition-colors hover:text-text-primary"
         >
           <span className="flex h-10 w-9 shrink-0 items-center text-text-secondary">
             <Icon name="store" size={18} />
@@ -172,7 +172,7 @@ export function WalletBalanceHero({
         </Link>
         <Link
           href="/wallet/history"
-          className="pressable flex min-h-[50px] items-center gap-3 border-t border-border-subtle text-left transition-colors hover:text-text-primary"
+          className="pressable flex min-h-12.5 items-center gap-3 border-t border-border-subtle text-left transition-colors hover:text-text-primary"
         >
           <span className="flex h-10 w-9 shrink-0 items-center text-text-secondary">
             <Icon name="receipt" size={18} />

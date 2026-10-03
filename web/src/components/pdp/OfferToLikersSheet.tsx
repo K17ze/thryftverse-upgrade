@@ -166,7 +166,7 @@ export function OfferToLikersSheet({
         {/* Custom price — the row swaps to an input once activated so no
             interactive element ever nests inside the button. */}
         {useCustomPrice ? (
-          <div className="flex min-h-[48px] items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5">
+          <div className="flex min-h-12 items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5">
             <span className="flex items-center gap-2 text-body text-text-primary">
               <Icon name="edit" size={16} className="text-text-secondary" />
               Custom price
@@ -192,7 +192,7 @@ export function OfferToLikersSheet({
           <button
             type="button"
             onClick={handleCustomPriceFocus}
-            className="pressable flex min-h-[48px] items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5 text-left"
+            className="pressable flex min-h-12 items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5 text-left"
           >
             <span className="flex items-center gap-2 text-body text-text-primary">
               <Icon name="edit" size={16} className="text-text-secondary" />
@@ -202,7 +202,7 @@ export function OfferToLikersSheet({
         )}
 
         {/* Free shipping toggle */}
-        <div className="flex min-h-[48px] items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5">
+        <div className="flex min-h-12 items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5">
           <div className="flex items-center gap-2.5">
             <Icon
               name="box"

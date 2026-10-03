@@ -96,7 +96,7 @@ export function ProfileHeroIdentity({
       {/* Avatar pair + edit badge share one wrapper — the badge positions
           off whichever size is visible (the hidden sibling carries no
           layout). */}
-      <div className={`relative shrink-0 ${hasCoverBand ? 'lg:-mt-[75px]' : ''}`}>
+      <div className={`relative shrink-0 ${hasCoverBand ? 'lg:-mt-18.75' : ''}`}>
         <Avatar
           src={user.avatar}
           name={user.username}

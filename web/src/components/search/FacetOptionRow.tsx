@@ -25,7 +25,7 @@ export function FacetOptionRow({ option, selected, onToggle }: FacetOptionRowPro
         className="pressable flex h-11 w-full items-center gap-2.5 text-left"
       >
         <span
-          className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-sm border ${
+          className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-sm border ${
             selected
               ? 'border-brand bg-brand text-text-inverse'
               : 'border-border bg-surface'

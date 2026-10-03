@@ -216,7 +216,7 @@ export function CheckoutAside({
           Clears the 68px mobile tab bar (<md); a hairline-topped flat
           strip, same grammar as the tab bar. */}
       <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-sticky border-t border-border-subtle bg-surface px-4 py-3 md:bottom-0 lg:hidden">
-        <div className="mx-auto flex max-w-[1000px] items-center gap-3">
+        <div className="mx-auto flex max-w-board items-center gap-3">
           <p className="shrink-0">
             <span className="block text-meta text-text-muted">Total</span>
             <span className="tnum block text-body-emphasis font-semibold text-text-primary">

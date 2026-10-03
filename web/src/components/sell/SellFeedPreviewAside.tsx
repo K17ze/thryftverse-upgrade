@@ -31,13 +31,13 @@ export function SellFeedPreviewAside({
       <div className="mt-3">
         <SellPreviewCard draft={draft} seller={seller} mediaOf={mediaOf} />
       </div>
-      <p className="mt-3 max-w-[300px] text-caption leading-relaxed text-text-muted">
+      <p className="mt-3 max-w-bubble text-caption leading-relaxed text-text-muted">
         Updates as you edit — this is the tile buyers see in discovery.
       </p>
       <Button
         variant="secondary"
         size="md"
-        className="mt-4 w-full max-w-[300px]"
+        className="mt-4 w-full max-w-75"
         onClick={onPreview}
       >
         Preview the full listing

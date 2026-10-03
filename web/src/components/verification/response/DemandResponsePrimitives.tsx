@@ -44,7 +44,7 @@ export function DemandShell({
 }) {
   const router = useRouter();
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-16 sm:px-6 lg:max-w-[1100px]">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-16 sm:px-6 lg:max-w-measure">
       <div className="flex items-center pt-2 md:pt-6">
         <IconButton
           name="back"
@@ -77,7 +77,7 @@ export function EvidenceGrid({
             alt={`Evidence photo ${i + 1}`}
             aspectRatio={1}
             sizes="88px"
-            className="h-[88px] w-[88px] rounded-md"
+            className="h-22 w-22 rounded-md"
             imgClassName={item.uploading ? 'opacity-60' : undefined}
           />
           {item.uploading ? (

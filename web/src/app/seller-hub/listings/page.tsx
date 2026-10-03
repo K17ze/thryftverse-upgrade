@@ -71,7 +71,7 @@ export default function SellerListingsPage() {
   } = workflow;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-screen-title text-text-primary">Listings</h1>
         <div className="flex items-center gap-1">

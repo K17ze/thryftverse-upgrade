@@ -23,7 +23,7 @@ export function TicketListRow({ ticket }: { ticket: SupportTicket }) {
   return (
     <Link
       href={`/support/${ticket.id}`}
-      className="pressable flex min-h-[64px] items-center gap-3.5 px-4 py-3.5 sm:px-6"
+      className="pressable flex min-h-16 items-center gap-3.5 px-4 py-3.5 sm:px-6"
       aria-label={`${ticket.topicLabel} case ${meta.label}`}
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center">

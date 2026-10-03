@@ -13,7 +13,7 @@ export function PulseFeedSkeleton() {
       aria-busy
       aria-label="Loading Pulse feed"
     >
-      <div className="mx-auto h-full max-w-[430px] md:py-3">
+      <div className="mx-auto h-full max-w-107.5 md:py-3">
         <div className="relative h-full w-full overflow-hidden bg-surface-alt md:rounded-xl">
           <Skeleton className="absolute inset-0 rounded-none" />
 

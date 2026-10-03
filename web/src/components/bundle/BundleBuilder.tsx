@@ -58,7 +58,7 @@ const pctLabel = `${Math.round(BUNDLE_RULE.discountPct * 100)}%`;
 export function BundleBuilderSkeleton() {
   return (
     <div
-      className="mx-auto max-w-[1100px] px-4 pt-6 sm:px-6"
+      className="mx-auto max-w-measure px-4 pt-6 sm:px-6"
       aria-busy
       aria-label="Loading bundle builder"
     >
@@ -93,7 +93,7 @@ export function BundleBuilderSkeleton() {
               </div>
             ))}
           </div>
-          <Skeleton className="mt-4 h-[52px] rounded-md" />
+          <Skeleton className="mt-4 h-13 rounded-md" />
         </div>
       </div>
     </div>
@@ -198,7 +198,7 @@ export function BundleBuilder({ username }: { username: string }) {
   if (isLoading) return <BundleBuilderSkeleton />;
   if (isError) {
     return (
-      <div className="mx-auto max-w-[1100px]">
+      <div className="mx-auto max-w-measure">
         <EmptyState
           icon="warning"
           title="Couldn't load this seller"
@@ -211,7 +211,7 @@ export function BundleBuilder({ username }: { username: string }) {
   }
   if (isFetched && !user) {
     return (
-      <div className="mx-auto max-w-[1100px]">
+      <div className="mx-auto max-w-measure">
         <EmptyState
           icon="profile"
           title="Member not found"
@@ -265,7 +265,7 @@ export function BundleBuilder({ username }: { username: string }) {
   };
 
   return (
-    <div className="mx-auto max-w-[1100px]">
+    <div className="mx-auto max-w-measure">
       <div className="px-4 pt-6 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-screen-title text-text-primary">Build a bundle</h1>

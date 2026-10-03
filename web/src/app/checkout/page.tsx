@@ -119,7 +119,7 @@ function CheckoutInner() {
   }
 
   return (
-    <div className="mx-auto max-w-[1000px] px-4 pb-24 pt-8 sm:px-6">
+    <div className="mx-auto max-w-board px-4 pb-24 pt-8 sm:px-6">
       <div className="flex items-center gap-2">
         <IconButton
           name="back"

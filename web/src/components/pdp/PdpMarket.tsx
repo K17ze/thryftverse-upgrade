@@ -197,7 +197,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
             {compItems.map((comp) => {
               const date = soldDate(comp.soldAt);
               return (
-                <div key={comp.id} role="listitem" className="w-[130px] shrink-0 sm:w-[150px]">
+                <div key={comp.id} role="listitem" className="w-32.5 shrink-0 sm:w-37.5">
                   <div className="relative">
                     <AppImage
                       src={comp.image}

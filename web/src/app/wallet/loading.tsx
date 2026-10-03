@@ -4,7 +4,7 @@ import { WalletSkeleton } from '@/components/wallet/hub/WalletSkeleton';
  *  activity ledger right, matching the hub's own loading frame. */
 export default function Loading() {
   return (
-    <div className="mx-auto w-full max-w-3xl pb-16 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page pb-16 lg:max-w-shell">
       <WalletSkeleton />
     </div>
   );

@@ -113,7 +113,7 @@ export function CreateFlow() {
   // ── Session resolving — skeleton mirrors the entry geometry ────────
   if (sessionLoading) {
     return (
-      <div className="mx-auto w-full max-w-[560px] px-4 pb-24 pt-6 sm:px-6" aria-busy aria-label="Loading create">
+      <div className="mx-auto w-full max-w-compact px-4 pb-24 pt-6 sm:px-6" aria-busy aria-label="Loading create">
         <div className="skeleton h-8 w-32 rounded-md" />
         <div className="mt-8 space-y-px">
           <div className="skeleton h-20 w-full rounded-md" />
@@ -126,7 +126,7 @@ export function CreateFlow() {
   // ── Guest gate — creation is account-bound; route to sign-in ───────
   if (isGuest || !user) {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col items-center px-4 py-24 text-center sm:px-6">
+      <div className="mx-auto flex w-full max-w-dialog flex-col items-center px-4 py-24 text-center sm:px-6">
         <Icon name="create" size={36} className="text-text-muted" />
         <h1 className="mt-5 text-screen-title text-text-primary">Create on ThryftVerse</h1>
         <p className="mt-2 text-body text-text-secondary">
@@ -170,7 +170,7 @@ export function CreateFlow() {
   const drafts = draftsQuery.data ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-4 pb-24 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-compact px-4 pb-24 pt-6 sm:px-6">
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-screen-title text-text-primary">Create</h1>

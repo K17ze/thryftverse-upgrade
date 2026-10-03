@@ -38,3 +38,23 @@ Parallel session's in-flight layout/ProductTile/orders work left uncommitted by 
 - Home first-viewport aggregates ("N items this week") — backend blocker (fixture-fed counts would be fabrication).
 - cacheComponents/PPR — Next 16; pinned 15.5.26.
 - Vitals ingestion endpoint — dev-console only.
+
+## Wave 18 adversarial repair pass (commit 1aaaf336)
+
+Fresh-context review found one P1 (interactive links carrying
+role="listitem" suppressed their link semantics) and one P2 (filter
+chips inside a <nav> landmark), plus P3 grammar issues.
+
+- Repo-wide DOM sweep found the defect in 9 components, not the 4 the
+  reviewer listed — all repaired with the EntryBand wrapper pattern
+  (non-interactive `<div role="listitem" aria-roledescription="slide">`
+  carrying snap geometry; links/buttons keep implicit roles).
+- ClosetBrandRail <nav> -> role="group"; SharedMediaGrid role="list"
+  -> role="group" (button cells keep button semantics).
+- Singular count grammar everywhere; inner list label de-duplicated;
+  skeleton children no longer mint a fake item count during load;
+  heading grammar normalized in SearchAuctionRail/BagBundleSuggestions;
+  BeneficiariesSection now uses aria-labelledby on its visible heading.
+- Verification: Playwright DOM probe — 0 suppressed interactive roles
+  across 11 production routes; tsc/eslint clean; build 112 routes.
+- Report: .flagship/wave18/adversarial-review.md

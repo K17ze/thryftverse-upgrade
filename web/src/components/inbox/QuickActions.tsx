@@ -36,7 +36,7 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
             disabled={disabled}
             aria-label={action['aria-label'] ?? action.label}
             aria-pressed={action.active || undefined}
-            className={`pressable flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 ${
+            className={`pressable flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 ${
               action.active ? 'text-brand' : 'text-text-primary'
             } ${disabled ? 'opacity-55' : ''}`}
           >

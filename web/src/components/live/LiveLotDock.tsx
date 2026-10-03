@@ -139,7 +139,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
       {/* Flat grammar — solid scrim backing + hairline, no blur chrome. */}
       {currentLot != null ? (
-        <div className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-media-overlay-scrim p-2.5 sm:max-w-[360px]">
+        <div className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-media-overlay-scrim p-2.5 sm:max-w-90">
           {currentLot.imageUrl ? (
             <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-white/10">
               <AppImage
@@ -213,7 +213,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
       ) : null}
 
       {upNext != null ? (
-        <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-media-overlay-scrim px-2.5 py-2 sm:max-w-[280px]">
+        <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-media-overlay-scrim px-2.5 py-2 sm:max-w-70">
           {upNext.imageUrl ? (
             <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-white/10">
               <AppImage

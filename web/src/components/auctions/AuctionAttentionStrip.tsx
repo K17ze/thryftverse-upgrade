@@ -65,7 +65,7 @@ export function AuctionAttentionStrip({ kind, auction, myBid }: AuctionAttention
   return (
     <div
       role="status"
-      className={`flex items-center gap-3 rounded-md border border-border-subtle border-l-[3px] ${k.accent} bg-surface p-3`}
+      className={`flex items-center gap-3 rounded-md border border-border-subtle border-l-3 ${k.accent} bg-surface p-3`}
     >
       <Link
         href={`/auctions/${auction.id}`}

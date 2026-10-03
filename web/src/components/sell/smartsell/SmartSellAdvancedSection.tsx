@@ -76,7 +76,7 @@ export function SmartSellAdvancedSection({
           >
             {isLive ? 'Floor price (gross)' : 'Auto-accept at (gross)'}
           </label>
-          <div className="relative mt-1.5 max-w-[220px]">
+          <div className="relative mt-1.5 max-w-55">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
               £
             </span>
@@ -161,7 +161,7 @@ export function SmartSellAdvancedSection({
                   onKeyDown={commitOnEnter}
                   placeholder="3"
                   disabled={busy}
-                  className={`tnum mt-1.5 ${INPUT_CLASS} max-w-[90px]`}
+                  className={`tnum mt-1.5 ${INPUT_CLASS} max-w-22.5`}
                 />
               </div>
             </>
@@ -193,7 +193,7 @@ export function SmartSellAdvancedSection({
                   >
                     Decline below (gross)
                   </label>
-                  <div className="relative mt-1.5 max-w-[220px]">
+                  <div className="relative mt-1.5 max-w-55">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
                       £
                     </span>

@@ -60,7 +60,7 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
       role="region"
       aria-label="Bid"
     >
-      <div className="mx-auto flex max-w-[720px] items-center gap-3">
+      <div className="mx-auto flex max-w-narrow items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="tnum text-price-list font-bold text-text-primary">
             {formatPrice(auction.currentBid)}
@@ -83,7 +83,7 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
           <Button
             variant={isWatched ? 'secondary' : 'primary'}
             size="lg"
-            className="min-w-[130px]"
+            className="min-w-32.5"
             aria-pressed={isWatched}
             onClick={watch}
           >
@@ -93,7 +93,7 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
           <Button
             variant="primary"
             size="lg"
-            className="min-w-[130px]"
+            className="min-w-32.5"
             onClick={() =>
               document.getElementById('bid')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             }

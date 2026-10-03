@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 export function ReplaySkeleton() {
   return (
     <div
-      className="mx-auto w-full max-w-[1152px] px-4 pt-5 sm:px-6 md:pt-7"
+      className="mx-auto w-full max-w-replay px-4 pt-5 sm:px-6 md:pt-7"
       aria-busy
       aria-label="Loading replay"
     >
@@ -36,7 +36,7 @@ export function ReplaySkeleton() {
 
 export function ReplayErrorState({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="mx-auto w-full max-w-[1152px] px-4 sm:px-6">
+    <div className="mx-auto w-full max-w-replay px-4 sm:px-6">
       <EmptyState
         icon="alert"
         title="Couldn’t load this replay"
@@ -56,7 +56,7 @@ export function ReplayLiveNowState({
   router: AppRouterInstance;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1152px] px-4 sm:px-6">
+    <div className="mx-auto w-full max-w-replay px-4 sm:px-6">
       <EmptyState
         icon="videocam"
         title="This show is live right now"
@@ -78,7 +78,7 @@ export function ReplayUpcomingState({
   router: AppRouterInstance;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1152px] px-4 sm:px-6">
+    <div className="mx-auto w-full max-w-replay px-4 sm:px-6">
       <EmptyState
         icon="clock"
         title="This show hasn’t aired yet"
@@ -96,7 +96,7 @@ export function ReplayUpcomingState({
 
 export function ReplayNotRecordedState({ router }: { router: AppRouterInstance }) {
   return (
-    <div className="mx-auto w-full max-w-[1152px] px-4 sm:px-6">
+    <div className="mx-auto w-full max-w-replay px-4 sm:px-6">
       <EmptyState
         icon="eyeOff"
         title="This show wasn’t recorded"
@@ -110,7 +110,7 @@ export function ReplayNotRecordedState({ router }: { router: AppRouterInstance }
 
 export function ReplayPreparingState({ onRefetch }: { onRefetch: () => void }) {
   return (
-    <div className="mx-auto w-full max-w-[1152px] px-4 sm:px-6">
+    <div className="mx-auto w-full max-w-replay px-4 sm:px-6">
       <EmptyState
         icon="clock"
         title="Replay is being prepared"

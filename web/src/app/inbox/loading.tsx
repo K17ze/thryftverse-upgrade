@@ -4,8 +4,8 @@ import { ConversationListSkeleton } from '@/components/inbox/list/ConversationLi
  *  conversation rail on the left, the (empty) detail pane beside it. */
 export default function Loading() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] md:flex md:h-[calc(100dvh-4rem)]">
-      <div className="w-full md:h-full md:w-[340px] md:shrink-0 md:border-r md:border-border-subtle lg:w-[380px]">
+    <div className="mx-auto w-full max-w-shell md:flex md:h-[calc(100dvh-4rem)]">
+      <div className="w-full md:h-full md:w-85 md:shrink-0 md:border-r md:border-border-subtle lg:w-95">
         <ConversationListSkeleton />
       </div>
       <div className="hidden min-w-0 flex-1 md:block" aria-hidden />

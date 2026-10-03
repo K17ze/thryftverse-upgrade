@@ -213,7 +213,7 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
           rows={4}
           placeholder="What happened? Include what you'd like us to do."
           aria-label="Describe your issue"
-          className={`mt-1.5 min-h-[96px] resize-y py-3 ${FIELD_CLASS}`}
+          className={`mt-1.5 min-h-24 resize-y py-3 ${FIELD_CLASS}`}
         />
         {touched && message.trim().length < 10 ? (
           <p className="mt-1.5 text-caption text-danger-text">

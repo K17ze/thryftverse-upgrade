@@ -31,7 +31,7 @@ export function SellPreviewCard({ draft, seller, mediaOf }: SellPreviewCardProps
   if (parsePriceInput(draft.price) == null) summary.price = null;
 
   return (
-    <article className="w-full max-w-[300px]">
+    <article className="w-full max-w-75">
       <div className="relative overflow-hidden rounded-lg bg-surface-alt">
         <AppImage
           src={summary.images[0] ?? null}

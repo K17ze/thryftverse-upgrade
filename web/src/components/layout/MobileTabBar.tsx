@@ -76,7 +76,7 @@ export function MobileTabBar() {
       aria-label={t('chrome.aria.primaryNav')}
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <div className="flex h-[68px] items-stretch">
+      <div className="flex h-17 items-stretch">
         {TABS.map((tab) =>
           item(
             tab.href,
@@ -96,7 +96,7 @@ export function MobileTabBar() {
             onClick={() => {
               if (requireAuth('create_content')) router.push('/create');
             }}
-            className="pressable flex h-[52px] w-[52px] items-center justify-center"
+            className="pressable flex h-13 w-13 items-center justify-center"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-text-inverse">
               <Icon name="plus" size={24} />
@@ -115,7 +115,7 @@ export function MobileTabBar() {
             {unread === 1 ? (
               <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full border border-surface bg-danger" />
             ) : unread > 1 ? (
-              <span className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary">
+              <span className="absolute -right-2 -top-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary">
                 {unread > 99 ? '99+' : unread}
               </span>
             ) : null}

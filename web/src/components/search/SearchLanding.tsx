@@ -84,7 +84,7 @@ function GalleriaBanner() {
     <Link
       href="/galleria"
       aria-label={label}
-      className="pressable group mt-8 flex h-28 items-stretch overflow-hidden rounded-xl border border-border-subtle sm:h-[120px]"
+      className="pressable group mt-8 flex h-28 items-stretch overflow-hidden rounded-xl border border-border-subtle sm:h-30"
     >
       <div className="relative h-full w-28 shrink-0 sm:w-44">
         <AppImage
@@ -274,7 +274,7 @@ export function SearchLanding({
             <div
               key={item.id}
               role="listitem"
-              className="w-[150px] shrink-0 snap-start sm:w-[180px] lg:w-[200px]"
+              className="w-37.5 shrink-0 snap-start sm:w-45 lg:w-50"
             >
               <ProductTile item={item} priority={i < 2} />
             </div>

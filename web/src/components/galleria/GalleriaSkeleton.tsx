@@ -19,15 +19,15 @@ export function GalleriaSkeleton() {
   return (
     <div aria-busy aria-label="Loading Galleria" className="pb-20">
       {/* Hero */}
-      <Skeleton className="h-[72dvh] min-h-[440px] w-full rounded-none" />
+      <Skeleton className="h-[72dvh] min-h-110 w-full rounded-none" />
 
-      <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-shell px-4 sm:px-6">
         {/* Featured collections rail */}
         <div className="mt-14 md:mt-20">
           <SectionHeaderSkeleton />
           <div className="no-scrollbar mt-8 flex gap-4 overflow-hidden">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="w-[72vw] min-w-[240px] max-w-[320px] shrink-0 sm:w-[320px] lg:w-[380px] lg:max-w-[380px]">
+              <div key={i} className="w-[72vw] min-w-60 max-w-80 shrink-0 sm:w-80 lg:w-95 lg:max-w-95">
                 <Skeleton className="aspect-[4/5] w-full rounded-lg" />
                 <div className="mt-2.5 flex items-center gap-2 px-0.5">
                   <Skeleton className="h-5 w-5 rounded-full" />

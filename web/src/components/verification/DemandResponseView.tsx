@@ -57,11 +57,11 @@ export function DemandResponseView({ demandId }: { demandId: number }) {
           <Skeleton className="h-24 w-full rounded-lg" />
           <Skeleton className="mt-6 h-4 w-40" />
           <div className="mt-3 flex gap-2">
-            <Skeleton className="h-[88px] w-[88px] rounded-md" />
-            <Skeleton className="h-[88px] w-[88px] rounded-md" />
+            <Skeleton className="h-22 w-22 rounded-md" />
+            <Skeleton className="h-22 w-22 rounded-md" />
           </div>
           <Skeleton className="mt-6 h-24 w-full rounded-md" />
-          <Skeleton className="mt-6 h-[52px] w-full rounded-md" />
+          <Skeleton className="mt-6 h-13 w-full rounded-md" />
         </div>
       </DemandShell>
     );
