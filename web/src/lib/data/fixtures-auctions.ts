@@ -476,8 +476,19 @@ export function myBidRows(
   const mine = new Map<string, { amount: number; placedAt: string }>();
   for (const row of bids) {
     if (row.bidderId !== viewerId) continue;
+    // Retracted rows are dead bids — the wire filters them out
+    // (`ab.retracted_at IS NULL`); keeping them would resurrect a bid the
+    // viewer withdrew.
+    if (row.retractedAt) continue;
     const existing = mine.get(row.auctionId);
-    if (!existing || new Date(row.createdAt) > new Date(existing.placedAt)) {
+    // Highest standing bid wins the row — the live collapse keeps max
+    // amount, not latest row, so both modes agree after a re-bid.
+    if (
+      !existing ||
+      row.amount > existing.amount ||
+      (row.amount === existing.amount &&
+        new Date(row.createdAt) > new Date(existing.placedAt))
+    ) {
       mine.set(row.auctionId, { amount: row.amount, placedAt: row.createdAt });
     }
   }

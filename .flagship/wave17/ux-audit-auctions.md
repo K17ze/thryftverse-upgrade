@@ -49,4 +49,4 @@ Scope: `web/src/app/auctions/**`, `web/src/app/seller-hub/auctions/**`, `web/src
 
 ## Triage (orchestrator)
 
-Wave fix: P0-1..10 all; P1-11..17 all; P2-18,19,20,24,25,26,27,29. Backlog: P2-21,22,23,28,30.
+Wave fix: P0-1..10 all; P1-11..17 all; P2-18,19,20,24,25,26,27,29. Backlog cleared in the follow-up wave: P2-21 (server-authored discovery tail — Categories world rail + Results ledger under the board, native DiscoverySections parity, suppressed while a filter is live), P2-22 (fixture myBidRows now filters retracted rows and keeps max standing bid, matching the wire's non-retracted max collapse), P2-23 (my-bids wire emits real a.listing_id — backend SELECT + web type + mapper), P2-28 (dead _sellerId param dropped — session identity is the only source), P2-30 (my-bids wire emits raw status + orders.paid_at; the per-row payment-status query now only fires when the wire can't answer).

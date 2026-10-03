@@ -40033,6 +40033,9 @@ app.get('/users/me/auction-bids', async (request, reply) => {
     settled_at: string | null;
     cancelled_at: string | null;
     title: string | null;
+    listing_id: string | null;
+    auction_status: string | null;
+    paid_at: string | null;
     image_url: string | null;
     seller_id: string;
     seller_username: string | null;
@@ -40051,6 +40054,9 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         a.settled_at,
         a.cancelled_at,
         l.title,
+        a.listing_id,
+        a.status AS auction_status,
+        o.paid_at,
         COALESCE(
           CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
           l.image_url
@@ -40060,6 +40066,7 @@ app.get('/users/me/auction-bids', async (request, reply) => {
       FROM auction_bids ab
       INNER JOIN auctions a ON a.id = ab.auction_id
       LEFT JOIN listings l ON l.id = a.listing_id
+      LEFT JOIN orders o ON o.auction_id = a.id
       LEFT JOIN LATERAL (
         SELECT li.media_type, li.poster_url
         FROM listing_images li
@@ -40120,6 +40127,12 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         winnerBidderId: row.winner_bidder_id,
         sellerId: row.seller_id,
         sellerUsername: row.seller_username ?? 'unknown',
+        listingId: row.listing_id,
+        // Raw auction status + the bound order's paid_at let the client
+        // answer "paid?" / "awaiting_payment?" without one payment-status
+        // round trip per won row (the old N+1 on the my-bids board).
+        status: row.auction_status,
+        paidAt: row.paid_at,
         endsAt: row.ends_at,
       },
     };

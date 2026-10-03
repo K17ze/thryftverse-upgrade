@@ -40,7 +40,7 @@ import {
   sortAuctions,
   toViewModel,
 } from '@/lib/data/fixtures-auctions';
-import { CURRENT_USER, listingById } from '@/lib/data/fixtures';
+import { listingById } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
 import * as auctionsService from '@/lib/api/services/auctions';
 import { mergeServerWatches } from '@/components/auctions/auctionWatchlist';
@@ -115,14 +115,22 @@ export function viewerProxyMax(
 
 /** Every auction: session-created first, then the seeded board, overlaid. */
 function allAuctions(): AuctionMarketItem[] {
+  // Any bid row that ever existed — retracted rows stay in the ledger —
+  // withdraws buy-now (the wire's ever-bid flag; a full retraction can
+  // zero bidCount while the offer stays dead).
+  const everBid = new Set(allBids().map((bid) => bid.auctionId));
   return [...runtimeAuctions, ...AUCTIONS].map((auction) => {
     const overlay = runtimeBidState.get(auction.id);
     const extendedEnd = runtimeEnds.get(auction.id);
     const cancelled = runtimeCancelled.has(auction.id);
     const terminal = runtimeTerminal.get(auction.id);
-    if (!overlay && extendedEnd == null && !cancelled && !terminal) return auction;
+    const buyNowWithdrawn = everBid.has(auction.id);
+    if (!overlay && extendedEnd == null && !cancelled && !terminal) {
+      return buyNowWithdrawn ? { ...auction, buyNowWithdrawn: true } : auction;
+    }
     return {
       ...auction,
+      buyNowWithdrawn,
       currentBid: overlay?.currentBid ?? auction.currentBid,
       bidCount: overlay?.bidCount ?? auction.bidCount,
       endsAt:
@@ -629,8 +637,10 @@ export function useAuctionFacets(
 
 /**
  * The server's hub feed — attention pick (deduped across every rail),
- * per-viewer activity counts and the authored programmes. Live-mode only:
- * fixture mode derives the same strip locally and returns null.
+ * per-viewer activity counts and the authored programmes. Fixture mode
+ * derives the same envelope off the session board so the discovery tail
+ * (worlds rail, results ledger) renders identically in both modes; the
+ * personal rails stay empty — the local boards own those reads.
  */
 export function useAuctionHome() {
   const { data, dataUpdatedAt, isLoading, isError } = useQuery({
@@ -651,7 +661,60 @@ export function useAuctionHome() {
       : null,
     dataUpdatedAt,
   );
-  return { home: data ?? null, skew, isLoading, isError };
+  const fixtureHome = useMemo<auctionsService.AuctionHomeFeed | null>(() => {
+    if (DATA_MODE === 'live') return null;
+    const nowMs = Date.now();
+    const items = allAuctions();
+    const lifecycleOf = (item: AuctionMarketItem) =>
+      toViewModel(item, nowMs).lifecycle;
+    // Worlds rail — the server's grammar: live+upcoming grouped by
+    // listing category, representative cover first-found, count real.
+    const worlds = new Map<string, auctionsService.AuctionCategoryWorld>();
+    for (const item of items) {
+      const lifecycle = lifecycleOf(item);
+      if (lifecycle !== 'live' && lifecycle !== 'upcoming') continue;
+      const cat = listingById(item.listingId)?.category;
+      if (!cat) continue;
+      const w =
+        worlds.get(cat) ?? {
+          categoryKey: cat,
+          displayName: cat.charAt(0).toUpperCase() + cat.slice(1),
+          representativeImageUrl: null,
+          availableCount: 0,
+        };
+      if (!w.representativeImageUrl && item.image) {
+        w.representativeImageUrl = item.image;
+      }
+      w.availableCount = (w.availableCount ?? 0) + 1;
+      worlds.set(cat, w);
+    }
+    // Results ledger — the most recently closed runs, hammer-time desc.
+    const recentlyClosed = items
+      .filter((i) => lifecycleOf(i) === 'ended')
+      .sort((a, b) => Date.parse(b.endsAt) - Date.parse(a.endsAt))
+      .slice(0, 6);
+    return {
+      serverNow: null,
+      attention: { item: null, reason: null },
+      activity: {
+        activeCount: 0,
+        needsAttentionCount: 0,
+        leadingCount: 0,
+        outbidCount: 0,
+        watchingCount: 0,
+        unresolvedWonCount: 0,
+      },
+      closingSoon: [],
+      live: [],
+      upcoming: [],
+      categoryWorlds: [...worlds.values()],
+      recentlyClosed,
+      sellerSummary: null,
+      sellerAuctions: [],
+      watchlist: [],
+    };
+  }, []);
+  return { home: data ?? fixtureHome, skew, isLoading, isError };
 }
 
 /**
@@ -878,7 +941,11 @@ export function useMyBids(viewerId: string) {
                       : 'active';
             const item: AuctionMarketItem = {
               id: b.auction.id,
-              listingId: b.auction.id,
+              // The wire carries the real listing id — pre-column rows
+              // fall back to '' rather than aliasing the auction id into
+              // a listing slot (the old seam sent listing lookups at the
+              // wrong entity).
+              listingId: b.auction.listingId ?? '',
               sellerId: b.auction.sellerId,
               title: b.auction.title,
               image: b.auction.imageUrl ?? '',
@@ -887,7 +954,11 @@ export function useMyBids(viewerId: string) {
               startingBid: b.amountGbp,
               currentBid: b.auction.currentBidGbp,
               bidCount: b.auction.bidCount,
-              serverLifecycle: b.auction.lifecycle,
+              // Raw status wins over the canonical lifecycle when the wire
+              // carries it — 'awaiting_payment'/'payment_expired' aren't
+              // expressible from timestamps alone.
+              serverLifecycle: b.auction.status ?? b.auction.lifecycle,
+              paidAt: b.auction.paidAt ?? null,
               terminalReason: (b.auction.terminalReason ??
                 null) as AuctionMarketItem['terminalReason'],
             };
@@ -933,7 +1004,7 @@ export function useMyBids(viewerId: string) {
  * auctions the viewer is selling. Session-created auctions land here too:
  * creation stamps the session identity as seller-of-record.
  */
-export function useSellerAuctionBoard(_sellerId: string = CURRENT_USER.id) {
+export function useSellerAuctionBoard() {
   const now = useNowTick(1000);
   const { user } = useSession();
   // The board is the caller's own — the session identity decides. Guests
@@ -1315,27 +1386,65 @@ export function useRetractBid(auctionId: string) {
       const auction = allAuctions().find((a) => a.id === auctionId);
       if (!auction) throw new Error('This auction is no longer available');
       if (toViewModel(auction, Date.now()).lifecycle !== 'live') {
-        throw new Error('This auction is no longer live — bids can’t be retracted.');
+        const err = new auctionsService.BidError(
+          'This auction is no longer live — bids can’t be retracted.',
+        );
+        err.code = 'AUCTION_NOT_LIVE';
+        throw err;
       }
       const mine = allBids().filter(
         (b) => b.auctionId === auctionId && b.bidderId === user.id && !b.retractedAt,
       );
       if (mine.length === 0) throw new Error('You have no bids to retract on this auction');
+      // The wire's window binds the bidder's OLDEST live MANUAL row —
+      // auto rows never qualify. Inside the final 12h, a manual row
+      // over an hour old can no longer retract, and an auto-only
+      // participation never qualifies at all (the wire's epoch fallback
+      // fails the freshness check).
+      const oldestManual = mine
+        .filter((b) => b.isAuto !== true)
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0];
+      const msToEnd = Date.parse(auction.endsAt) - Date.now();
+      if (
+        msToEnd < 12 * 60 * 60 * 1000 &&
+        Date.now() - (oldestManual ? Date.parse(oldestManual.createdAt) : 0) >
+          60 * 60 * 1000
+      ) {
+        const err = new auctionsService.BidError(
+          'Bids can no longer be retracted on this auction — fewer than 12 hours remain and this bid is over an hour old.',
+        );
+        err.code = 'RETRACTION_WINDOW_CLOSED';
+        throw err;
+      }
       const at = new Date().toISOString();
       for (const bid of mine) {
         runtimeRetracted.set(bid.id, { reason: input.reason, at });
       }
-      // Standing price recompute — the withdrawn rows no longer count;
-      // the auction reverts to the best remaining bid (or its opening).
-      const remaining = allBids().filter(
-        (b) => b.auctionId === auctionId && !b.retractedAt,
-      );
-      runtimeBidState.set(auctionId, {
-        currentBid: remaining.length
-          ? Math.max(...remaining.map((b) => b.amount))
-          : auction.startingBid,
-        bidCount: Math.max(0, auction.bidCount - mine.length),
-      });
+      // Standing price re-resolution, bidder-deduped (the wire's
+      // second-price grammar): the leader's price anchors against the
+      // top row of a DIFFERENT bidder plus the increment; a lone
+      // bidder leads at their own top amount; nothing left reverts to
+      // the opening bid.
+      const remaining = allBids()
+        .filter((b) => b.auctionId === auctionId && !b.retractedAt)
+        .sort(
+          // Wire grammar: amount DESC, newest row first on a tie
+          // (ORDER BY amount_gbp DESC, id DESC — the unified winner rule).
+          (a, b) => b.amount - a.amount || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        );
+      let currentBid = auction.startingBid;
+      const leader = remaining[0];
+      if (leader) {
+        const otherTop = remaining.find((b) => b.bidderId !== leader.bidderId);
+        currentBid = otherTop
+          ? Math.min(
+              leader.amount,
+              otherTop.amount +
+                (auction.minIncrement ?? Math.ceil(otherTop.amount * BID_INCREMENT_RATE)),
+            )
+          : leader.amount;
+      }
+      runtimeBidState.set(auctionId, { currentBid, bidCount: remaining.length });
       const proxy = runtimeProxyMax.get(auctionId);
       if (proxy && proxy.bidderId === user.id) runtimeProxyMax.delete(auctionId);
       return { ok: true as const, auction: null };

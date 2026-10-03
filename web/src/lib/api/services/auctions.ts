@@ -49,6 +49,10 @@ interface MarketAuctionDetailApi extends MarketAuctionApi {
   /** Seller-configured bid-step floor — the create POST's minIncrementGbp
    *  echoed back; a relist carries it forward. */
   minIncrementGbp?: number | null;
+  /** True once ANY bid row ever existed (retracted included) — the
+   *  buy-now route 409s BUY_NOW_WITHDRAWN from then on, even when a
+   *  retraction returns bidCount to zero. */
+  buyNowWithdrawn?: boolean | null;
   /** Per-auction close policy — the detail serve emits it (index.ts
    *  ~39114); the board list doesn't, so rows stay absent there and
    *  surfaces resolve to the platform default. */
@@ -101,6 +105,8 @@ function mapAuction(a: MarketAuctionDetailApi): AuctionMarketItem {
     extensionCount: typeof a.extensionCount === 'number' ? a.extensionCount : null,
     watcherCount: typeof a.watcherCount === 'number' ? a.watcherCount : undefined,
     minIncrement: typeof a.minIncrementGbp === 'number' ? a.minIncrementGbp : undefined,
+    buyNowWithdrawn:
+      typeof a.buyNowWithdrawn === 'boolean' ? a.buyNowWithdrawn : undefined,
   };
 }
 
@@ -1071,6 +1077,15 @@ export interface MyAuctionBidApi {
     winnerBidderId: string | null;
     sellerId: string;
     sellerUsername: string;
+    /** The listing the run sells — the wire carries it (index.ts my-bids
+     *  SELECT), absent only on rows written before the column shipped. */
+    listingId?: string | null;
+    /** Raw auction status ('awaiting_payment', 'payment_expired',
+     *  'settled', …) — answers paid/unpaid without the per-row
+     *  payment-status round trip the board used to make. */
+    status?: string | null;
+    /** The bound order's capture instant — proof of payment on won rows. */
+    paidAt?: string | null;
     endsAt: string;
     startsAt?: string;
   };

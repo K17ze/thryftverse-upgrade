@@ -62,13 +62,20 @@ export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
   const outcome = settled ? auctionOutcome(auction) : null;
   const liveMode = DATA_MODE === 'live';
 
-  // The my-bids serve carries no payment fields, so a live win polls the
-  // authoritative payment-status route — the only read that can honestly
-  // say the hammer is still unpaid (and the one the detail surface runs).
+  // The my-bids wire now carries raw status + the bound order's paidAt,
+  // so a won row only polls the authoritative payment-status route when
+  // the wire's own fields can't answer (rows served before the columns
+  // shipped) — that read was one query per won row on every board visit.
+  const wireAnswersPayment =
+    auction.paidAt != null ||
+    auction.serverLifecycle === 'awaiting_payment' ||
+    auction.serverLifecycle === 'second_chance_offered' ||
+    auction.serverLifecycle === 'settled' ||
+    auction.serverLifecycle === 'payment_expired';
   const { data: payment } = useQuery({
     queryKey: ['auction-payment', auction.id],
     queryFn: ({ signal }) => fetchAuctionPaymentStatus(auction.id, signal),
-    enabled: liveMode && status === 'won',
+    enabled: liveMode && status === 'won' && !wireAnswersPayment,
     staleTime: 15_000,
   });
 

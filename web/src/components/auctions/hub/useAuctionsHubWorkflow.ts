@@ -196,6 +196,17 @@ export function useAuctionsHubWorkflow() {
     return null;
   }, [board, isGuest, home, homeSkew, boardRowsById]);
 
+  // Discovery tail — the server's authored categories rail and results
+  // ledger (native DiscoverySections parity). Fixture mode derives the
+  // same envelope in useAuctionHome so both modes render the sections.
+  const discoveryResults = useMemo(
+    () =>
+      (home?.recentlyClosed ?? []).map((item) =>
+        toViewModel(item, Date.now() + homeSkew),
+      ),
+    [home, homeSkew],
+  );
+
   const toggleCategory = (categoryId: string) => {
     setSelectedCategories((prev) => {
       const next = new Set(prev);
@@ -238,5 +249,7 @@ export function useAuctionsHubWorkflow() {
     scoped,
     counts,
     attention,
+    categoryWorlds: home?.categoryWorlds ?? [],
+    discoveryResults,
   };
 }

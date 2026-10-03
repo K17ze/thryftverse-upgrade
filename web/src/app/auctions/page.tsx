@@ -19,6 +19,7 @@ import { AUCTION_SCOPES } from '@/components/auctions/hub/AuctionsHubPrimitives'
 import { useAuctionsHubWorkflow } from '@/components/auctions/hub/useAuctionsHubWorkflow';
 import { AuctionsFilterSortBar } from '@/components/auctions/hub/AuctionsFilterSortBar';
 import { AuctionsContentArea } from '@/components/auctions/hub/AuctionsContentArea';
+import { AuctionsDiscoveryTail } from '@/components/auctions/hub/AuctionsDiscoveryTail';
 
 export default function AuctionsPage() {
   const {
@@ -50,6 +51,8 @@ export default function AuctionsPage() {
     scoped,
     counts,
     attention,
+    categoryWorlds,
+    discoveryResults,
   } = useAuctionsHubWorkflow();
   const tabsId = useId();
 
@@ -149,6 +152,21 @@ export default function AuctionsPage() {
           onNavigateAuth={() => router.push('/auth')}
           onSwitchScope={setScope}
         />
+
+        {/* Discovery tail — the feed's authored sections ride under the
+            board, suppressed while a filter is live (the native
+            isBrowsing gate). Results hide on the ended scope — that tab
+            IS the results board. The watching tab is a personal board,
+            so the whole tail stays out of it. */}
+        {scope !== 'watching' && !filtersActive ? (
+          <AuctionsDiscoveryTail
+            worlds={categoryWorlds}
+            onSelectCategory={toggleCategory}
+            results={scope === 'ended' ? [] : discoveryResults}
+            viewerStatus={viewerStatus}
+            onShowAllResults={() => setScope('ended')}
+          />
+        ) : null}
       </div>
     </div>
   );
