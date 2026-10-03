@@ -52,6 +52,9 @@ const EXIT_MS = 160;
 const AUTO_DISMISS_MS = 3200;
 /** Floor for a resumed timer so a toast can't vanish the instant focus leaves. */
 const RESUME_MIN_MS = 1000;
+/** Concurrent-toast ceiling — the native banner stack caps at 3; overflow
+ *  evicts the oldest live toast so a notification burst can't pile up. */
+const MAX_TOASTS = 4;
 
 const ToastContext = createContext<{
   show: (message: string, kind?: ToastKind, action?: ToastAction) => void;
@@ -94,6 +97,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     },
     [dismiss],
   );
+
+  // Evict the oldest live toasts past the ceiling — dismiss() runs the
+  // exit animation rather than dropping them instantly.
+  useEffect(() => {
+    const live = toasts.filter((t) => !t.exiting);
+    const overflow = live.length - MAX_TOASTS;
+    if (overflow > 0) live.slice(0, overflow).forEach((t) => dismiss(t.id));
+  }, [toasts, dismiss]);
 
   const pauseAutoDismiss = useCallback((id: number, reason: 'hover' | 'focus') => {
     const entry = dismissTimersRef.current.get(id);
