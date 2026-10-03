@@ -31,9 +31,9 @@ Continued from wave 17 (enforcement gaps). Pre-dispatch validation re-checked th
 ## Deferred (honest)
 
 - ~~focus:outline-none/ring-1 sweep~~ — **closed post-wave-18**: audited all 29 flagged files; only 6 lacked a same-line replacement and every one is compliant — 5 bare inputs sit inside `focus-within:ring-2 focus-within:ring-brand` containers (ComposerInputBar, OrdersSearchBar, OfferSheet, TagField, ListingManageSheets), SortablePhotoStrip's `outline-none` is paired with `focus-visible:ring-2` (doubles as drop-target grammar). Zero `ring-1` focus sites remain.
-- `Sheet.tsx` `maxWidth` prop cluster (400–560px) doesn't align with the 520 sheet token — prop-driven, needs call-site audit.
-- Kept arbitrary sub-clusters (`[820px]`×6, `[860px]`×5, `[640px]`×6) — could tokenize if desired.
-- Backend serializer gaps surfaced for future: typed colour/material/measurements/SKU/shipsFrom + seller rating/reviewCount on tile contracts — PDP ledger auto-surfaces them once emitted.
+- ~~Sheet.tsx maxWidth cluster~~ — **closed `ad659831`**: snapped ~90 call sites to a six-rung grammar {400 confirm, 480 compact, 520 standard (token default), 560 roomy, 640 media, 900 wide}; rungs documented on the prop.
+- ~~Arbitrary sub-clusters~~ — **closed**: `[820px]`/`[860px]`/`[640px]` no longer exist in `src/`; remaining arbitrary values are legitimate layout fractions (`%`/`vw`).
+- ~~Backend serializer gaps~~ — **attributes closed `31345caf`**: `GET /listings/:id` now selects+emits `listings.attributes` (migration-328 per-category specifics); web contract/mapper/`PdpAbout.pick` carry it — colour/material/measurements/provenance rows render live. Seller rating/reviewCount on tile contracts remains intentionally absent (tile grammar excludes seller rows by contract check).
 - `INBOX_TOPIC_CAP` is deliberately duplicated in inbox-typing.ts — keep mirrored if raised.
 
 Branch: feat/product-detail-contract-media-device-closure · uncommitted per campaign convention.

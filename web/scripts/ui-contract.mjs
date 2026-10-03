@@ -232,22 +232,39 @@ if (want('no-percent-badge-anywhere')) {
 
 // ── Explore 1440: themes rail keeps authored tiles ──
 if (want('explore-themes-tiles')) {
+  // Desktop: the two-pane layout carries themes as ExploreRail rows.
   const { ctx, page } = await open('/explore', 1440, 900);
-  const rail = page.locator('[role="list"][aria-label="Explore themes"]');
-  const tiles = await rail.locator('[role="listitem"] a').all();
-  const detail = [];
+  const railRows = await page
+    .locator('nav[aria-label="Explore themes"] ul li a')
+    .all();
   let bad = 0;
-  for (const t of tiles) {
+  for (const t of railRows) {
     const href = await t.getAttribute('href');
     const img = await t.locator('img').count();
     const label = (await t.getAttribute('aria-label')) ?? '';
     if (!/^\/(category|search)/.test(href ?? '') || img === 0 || !label.includes('explore the theme')) {
       bad += 1;
-      detail.push(href);
     }
   }
-  record('explore-themes-tiles', tiles.length >= 4 && bad === 0, `${tiles.length} tiles, bad=${bad} ${detail}`);
+  record('explore-themes-tiles', railRows.length >= 4 && bad === 0, `desktop ${railRows.length} rows, bad=${bad}`);
   await ctx.close();
+
+  // Mobile: the compact composition renders the media-tile grid.
+  const m = await open('/explore', 390, 844);
+  const tiles = await m.page
+    .locator('[role="list"][aria-label="Explore themes"] [role="listitem"] a')
+    .all();
+  let mBad = 0;
+  for (const t of tiles) {
+    const href = await t.getAttribute('href');
+    const img = await t.locator('img').count();
+    const label = (await t.getAttribute('aria-label')) ?? '';
+    if (!/^\/(category|search)/.test(href ?? '') || img === 0 || !label.includes('explore the theme')) {
+      mBad += 1;
+    }
+  }
+  record('explore-themes-tiles-mobile', tiles.length >= 4 && mBad === 0, `mobile ${tiles.length} tiles, bad=${mBad}`);
+  await m.ctx.close();
 }
 
 // ── Settings: System / Light / Dark ──
