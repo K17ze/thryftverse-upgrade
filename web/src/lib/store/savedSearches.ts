@@ -30,6 +30,7 @@ import {
   sessionIdentityIsCurrent,
   sessionUserId,
 } from '@/lib/session/identityEpoch';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 export type SavedSearchKind = 'text' | 'visual';
 
@@ -74,9 +75,6 @@ interface SavedSearchesState {
   ) => SavedSearch;
   removeSearch: (id: string) => void;
   toggleAlert: (id: string) => void;
-  /** Restore persisted storage — call once on mount in surfaces that read
-   *  during render (persist's async hydration races the first paint). */
-  hydrate: () => void;
 
   // Live-mode honesty channels (runtime state — never persisted):
   /** Set when a live write-through failed after rollback; cleared on the
@@ -315,9 +313,6 @@ export const useSavedSearches = create<SavedSearchesState>()(
         }
       },
 
-      hydrate: () => {
-        void useSavedSearches.persist.rehydrate();
-      },
     }),
     {
       name: 'thryftverse.web.saved-searches',
@@ -326,6 +321,20 @@ export const useSavedSearches = create<SavedSearchesState>()(
     },
   ),
 );
+
+// Cross-tab sync — a search saved/removed/alert-toggled in one tab
+// reflects in the other tabs' saved-searches surfaces. The storage key
+// is account-scoped (scopedKey), so it must be resolved at event time —
+// two tabs on the same account share it; a tab on a different account
+// correctly never sees the event. A wipe resets to the cold-load
+// initial; the live hydrate re-arms stale/syncError on its own.
+syncStoreAcrossTabs({
+  store: useSavedSearches,
+  key: () => {
+    const name = useSavedSearches.persist.getOptions().name;
+    return name ? scopedKey(name) : undefined;
+  },
+});
 
 /**
  * Live mode: replace the local list with the server-authoritative saved
