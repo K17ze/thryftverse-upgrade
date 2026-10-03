@@ -68,7 +68,7 @@ export function AddMembersSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Add members" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Add members" maxWidth={480}>
       <div className="flex h-[min(70dvh,520px)] flex-col">
         <div className="shrink-0 px-4 pb-2 pt-1">
           <label className="relative block">

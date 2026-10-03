@@ -32,7 +32,7 @@ export function PosterOptionsSheet({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} title="Story options" maxWidth={440}>
+      <Sheet open={open} onClose={onClose} title="Story options" maxWidth={480}>
         <div className="px-5 pb-6 pt-1">
           <button
             type="button"

@@ -273,7 +273,7 @@ export function AssetDetailView({ id }: { id: string }) {
         open={alertSheetOpen}
         onClose={() => setAlertSheetOpen(false)}
         title="Price alert"
-        maxWidth={440}
+        maxWidth={480}
       >
         <CreateAlertSheet asset={asset} onClose={() => setAlertSheetOpen(false)} />
       </Sheet>

@@ -105,7 +105,7 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
         ) : null}
       </div>
 
-      <Sheet open={picking} onClose={() => setPicking(false)} title="Pin a product" maxWidth={440}>
+      <Sheet open={picking} onClose={() => setPicking(false)} title="Pin a product" maxWidth={480}>
         <div className="px-2 pb-4 pt-1">
           {unpinned.length === 0 ? (
             <p className="px-3 py-6 text-center text-body text-text-secondary">

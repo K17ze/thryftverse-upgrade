@@ -45,7 +45,7 @@ export function NotInterestedReasonSheet({
   const cover = getListingCoverUri(listing.images);
 
   return (
-    <Sheet open={open} onClose={onSkip} title="Hidden from your feed" maxWidth={440}>
+    <Sheet open={open} onClose={onSkip} title="Hidden from your feed" maxWidth={480}>
       <div className="flex flex-col gap-5 px-5 py-5">
         {/* Item identity — what was just hidden. */}
         <div className="flex items-center gap-3">

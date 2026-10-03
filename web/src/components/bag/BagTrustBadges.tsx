@@ -25,7 +25,7 @@ export function BagTrustBadges() {
         open={showProtectionModal}
         onClose={() => setShowProtectionModal(false)}
         title="Buyer Protection"
-        maxWidth={440}
+        maxWidth={480}
       >
         <div className="space-y-3.5 px-5 py-4 text-caption leading-relaxed text-text-secondary">
           <div className="flex gap-2.5">

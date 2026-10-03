@@ -87,7 +87,7 @@ export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="New board" maxWidth={420}>
+    <Sheet open={open} onClose={onClose} title="New board" maxWidth={400}>
       <div className="px-5 pb-6">
         {/* Kind pick — two honest paths, both backed by real writes */}
         <div className="flex gap-2" role="radiogroup" aria-label="Board kind">

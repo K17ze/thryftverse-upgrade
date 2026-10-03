@@ -72,7 +72,7 @@ export function TopUpSheet({ open, onClose, currency }: TopUpSheetProps) {
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Top up" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Top up" maxWidth={480}>
       <div className="px-5 py-5">
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Top-up amount">
           {TOP_UP_AMOUNTS.map((a) => (

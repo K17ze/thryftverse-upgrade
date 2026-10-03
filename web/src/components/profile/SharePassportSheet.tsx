@@ -116,7 +116,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
     });
 
   return (
-    <Sheet open={open} onClose={onClose} title="Share profile" maxWidth={420}>
+    <Sheet open={open} onClose={onClose} title="Share profile" maxWidth={400}>
       <div className="px-5 pb-6">
         {/* The passport — the one place a contained surface is the point:
             this is the artifact being shared, not a row on a canvas. */}

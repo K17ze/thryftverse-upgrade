@@ -55,7 +55,7 @@ export function AuctionConfirmSheet({
       open={open}
       onClose={onClose}
       title="Confirm your bid"
-      maxWidth={440}
+      maxWidth={480}
     >
       <div className="flex flex-col gap-5 p-5">
         <div className="flex items-center gap-3">

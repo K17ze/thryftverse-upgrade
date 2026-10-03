@@ -136,7 +136,7 @@ function OutfitDetailBody({ outfit }: { outfit: SavedOutfit }) {
         open={renaming}
         onClose={() => setRenaming(false)}
         title="Rename outfit"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 py-5">
           <label
@@ -177,7 +177,7 @@ function OutfitDetailBody({ outfit }: { outfit: SavedOutfit }) {
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Delete outfit"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 py-5">
           <p className="text-body text-text-secondary">

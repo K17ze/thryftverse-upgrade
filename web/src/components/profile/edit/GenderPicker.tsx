@@ -57,7 +57,7 @@ export function GenderPicker({
         <Icon name="chevronDown" size={16} className="shrink-0 text-text-muted" />
       </button>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Gender" maxWidth={440}>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Gender" maxWidth={480}>
         <div className="px-2 pb-6 pt-1">
           {GENDER_OPTIONS.map((option) => {
             const selected = option === selectedOption;

@@ -118,7 +118,7 @@ export function ListingManageSheets({
         onClose={onClosePrice}
         title="Change price"
         ariaLabel="Change listing price"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 pb-6">
           <p className="text-body text-text-secondary">
@@ -173,7 +173,7 @@ export function ListingManageSheets({
         onClose={onClosePending}
         title={pending ? CONFIRM_COPY[pending.kind].title : undefined}
         ariaLabel="Confirm listing action"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 py-5">
           {pending ? (

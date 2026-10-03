@@ -76,7 +76,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
   };
 
   return (
-    <Sheet open={open} onClose={close} title="Save to board" maxWidth={420}>
+    <Sheet open={open} onClose={close} title="Save to board" maxWidth={400}>
       <div className="px-4 pb-2 pt-1">
         <label className="flex h-10 items-center gap-2 rounded-lg bg-surface-alt px-3">
           <Icon name="search" size={16} className="shrink-0 text-text-muted" />

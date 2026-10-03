@@ -104,7 +104,7 @@ export function OfferToLikersSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Offer to likers" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Offer to likers" maxWidth={480}>
       <div className="flex flex-col gap-5 px-5 py-5">
         <p className="text-caption text-text-secondary">
           Send a private discount to {likerCount}{' '}

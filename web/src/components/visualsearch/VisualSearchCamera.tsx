@@ -130,7 +130,7 @@ export function VisualSearchCamera({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Take a photo" maxWidth={560}>
+    <Sheet open={open} onClose={onClose} title="Take a photo" maxWidth={640}>
       <div className="px-5 pb-6 pt-4">
         {/* Preview — a real stream or an honest status panel. The frame
             keeps the 4:3 camera grammar so it never reads as a broken

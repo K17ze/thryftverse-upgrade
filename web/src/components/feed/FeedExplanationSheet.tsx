@@ -256,7 +256,7 @@ export function FeedExplanationSheet({
   const cover = getListingCoverUri(listing.images);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Why you’re seeing this" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Why you’re seeing this" maxWidth={480}>
       <div className="flex flex-col gap-5 px-5 py-5">
         {/* Item identity */}
         <div className="flex items-center gap-3">

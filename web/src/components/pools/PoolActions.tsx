@@ -66,7 +66,7 @@ export function PoolActions({
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Withdraw commitment?"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="p-5">
           <p className="flex items-start gap-2 text-body text-text-secondary">

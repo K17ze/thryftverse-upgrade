@@ -104,7 +104,7 @@ export function OfferConfirmSheet({
       onClose={busy ? () => {} : onClose}
       title={copy?.title}
       ariaLabel="Confirm offer action"
-      maxWidth={420}
+      maxWidth={400}
     >
       <div className="px-5 py-5">
         {confirm && copy ? (

@@ -75,7 +75,7 @@ export function EditCollectionSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Edit collection" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Edit collection" maxWidth={480}>
       <div className="px-5 pb-5">
         <label className="block">
           <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">

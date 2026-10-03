@@ -62,7 +62,7 @@ export function ListingConfirmSheet({
       onClose={onClose}
       title={confirmCopy?.title}
       ariaLabel="Listing action"
-      maxWidth={420}
+      maxWidth={400}
     >
       <div className="px-5 py-5">
         <p className="text-body text-text-secondary">{confirmCopy?.body}</p>

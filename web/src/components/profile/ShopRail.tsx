@@ -86,7 +86,7 @@ export function ShopRail({ ownerId, isOwner = false, listings = [] }: ShopRailPr
         open={pinOpen}
         onClose={() => setPinOpen(false)}
         title="Pin items"
-        maxWidth={440}
+        maxWidth={480}
       >
         <p className="px-5 pb-2 text-meta text-text-muted">
           Choose up to {MAX_FEATURED} listings to feature on your profile.

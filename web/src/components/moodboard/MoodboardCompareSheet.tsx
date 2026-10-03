@@ -131,7 +131,7 @@ export function MoodboardCompareSheet({
       open={open}
       onClose={onClose}
       title={version ? `Compare — r${version.revision}` : 'Compare'}
-      maxWidth={760}
+      maxWidth={900}
     >
       {version ? (
         <div className="px-5 pb-5">

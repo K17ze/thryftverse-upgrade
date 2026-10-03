@@ -89,13 +89,13 @@ export function VerificationSheet({ open, onClose }: SheetProps) {
   // sheet degrades to the sign-in ask instead.
   if (isGuest || !user) {
     return (
-      <Sheet open={open} onClose={onClose} title="Verification" maxWidth={440}>
+      <Sheet open={open} onClose={onClose} title="Verification" maxWidth={480}>
         <div className="flex flex-col items-center px-5 py-8 text-center">
           <Icon name="shieldCheck" size={26} className="text-text-muted" />
           <p className="mt-3 text-body-emphasis font-medium text-text-primary">
             Sign in to verify
           </p>
-          <p className="mt-1 max-w-xs text-body text-text-secondary">
+          <p className="mt-1 max-w-bubble text-body text-text-secondary">
             Verification is tied to your account — sign in to see your status.
           </p>
           <Button
@@ -150,7 +150,7 @@ export function VerificationSheet({ open, onClose }: SheetProps) {
           : 'Start verification';
 
   return (
-    <Sheet open={open} onClose={onClose} title="Verification" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Verification" maxWidth={480}>
       <ul>
         {rows.map((r) => (
           <li key={r.label} className="flex items-center gap-3 border-b border-border-subtle px-5 py-4 last:border-b-0">

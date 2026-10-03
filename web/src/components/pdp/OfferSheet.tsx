@@ -156,7 +156,7 @@ export function OfferSheet({
             ? 'Counter offer'
             : 'Make an offer'
       }
-      maxWidth={440}
+      maxWidth={480}
     >
       {reviewing ? (
         /* ── Review step (mobile MakeOfferReviewSheet) — the offer amount

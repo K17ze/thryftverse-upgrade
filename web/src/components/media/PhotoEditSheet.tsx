@@ -87,7 +87,7 @@ export function PhotoEditSheet({
   } = usePhotoEditWorkflow(open, src, onApply);
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Edit ${photoLabel.toLowerCase()}`} maxWidth={720}>
+    <Sheet open={open} onClose={onClose} title={`Edit ${photoLabel.toLowerCase()}`} maxWidth={640}>
       <div className="px-5 pb-6 pt-1">
         <p className="sr-only" role="status" aria-live="polite">
           {notice}

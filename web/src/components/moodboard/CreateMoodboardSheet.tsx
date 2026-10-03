@@ -93,7 +93,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
 
   return (
     <>
-    <Sheet open={open} onClose={onClose} title="New moodboard" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="New moodboard" maxWidth={480}>
       <div className="px-5 pb-5">
         <input
           value={name}

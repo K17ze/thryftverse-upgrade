@@ -80,7 +80,7 @@ export function AssetActionsMenu({ asset }: { asset: CoOwnAsset }) {
         aria-expanded={open}
         className="-mr-2"
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={asset.title} maxWidth={420}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={asset.title} maxWidth={400}>
         <ul className="p-2">
           {items.map((item) => (
             <li key={item.label}>

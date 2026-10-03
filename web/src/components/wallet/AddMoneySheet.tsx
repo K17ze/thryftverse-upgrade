@@ -143,7 +143,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
   };
 
   return (
-    <Sheet open={open} onClose={resetAndClose} title="Add Money to Wallet" maxWidth={500}>
+    <Sheet open={open} onClose={resetAndClose} title="Add Money to Wallet" maxWidth={520}>
       <div className="px-5 py-5">
         {step === 'input' && (
           <div>

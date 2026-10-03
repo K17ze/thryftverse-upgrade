@@ -50,7 +50,7 @@ export function RetractBidSheet({
   }, [bid]);
 
   return (
-    <Sheet open={bid != null} onClose={onClose} title="Retract your bid" maxWidth={440}>
+    <Sheet open={bid != null} onClose={onClose} title="Retract your bid" maxWidth={480}>
       {bid ? (
         <div className="px-5 pb-6">
           <p className="text-body text-text-secondary">

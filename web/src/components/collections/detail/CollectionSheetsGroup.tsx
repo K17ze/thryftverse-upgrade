@@ -230,7 +230,7 @@ export function CollectionSheetsGroup({
         open={coverOpen}
         onClose={onCloseCover}
         title="Board cover"
-        maxWidth={440}
+        maxWidth={480}
       >
         <div className="px-5 pb-5">
           <button
@@ -298,7 +298,7 @@ export function CollectionSheetsGroup({
         open={confirmDelete}
         onClose={onCloseConfirmDelete}
         title="Delete collection"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 py-5">
           <p className="text-body text-text-secondary">

@@ -27,7 +27,7 @@ interface Props {
 export function ConfirmSheet({ sheet, busy = false, onDismiss }: Props) {
   if (!sheet) return null;
   return (
-    <Sheet open onClose={onDismiss} title={sheet.title} maxWidth={440}>
+    <Sheet open onClose={onDismiss} title={sheet.title} maxWidth={480}>
       <div className="px-5 pb-6">
         <p className="text-body text-text-secondary">{sheet.message}</p>
         <div className="mt-5 flex gap-3">

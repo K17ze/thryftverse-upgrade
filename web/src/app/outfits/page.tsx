@@ -99,7 +99,7 @@ export default function OutfitsPage() {
         open={pendingDelete !== null}
         onClose={() => setPendingDelete(null)}
         title="Delete outfit"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 py-5">
           <p className="text-body text-text-secondary">

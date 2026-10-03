@@ -97,7 +97,7 @@ export function DeleteAccountRow() {
           resetSheet();
         }}
         title="Delete account"
-        maxWidth={440}
+        maxWidth={480}
       >
         <div className="px-5 py-5">
           {isLive && isGuest ? (

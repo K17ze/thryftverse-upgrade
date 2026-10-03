@@ -58,7 +58,7 @@ export function ListingStatsSheet({
       onClose={onClose}
       title={row ? `Stats — ${row.listing.title || 'Untitled'}` : undefined}
       ariaLabel="Listing stats"
-      maxWidth={440}
+      maxWidth={480}
     >
       <div className="px-5 py-5">
         {stats.isLoading ? (

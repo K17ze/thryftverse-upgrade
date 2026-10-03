@@ -25,7 +25,7 @@ export function DeleteAlertSheet({
       open={pendingDelete != null}
       onClose={onClose}
       title="Delete alert?"
-      maxWidth={420}
+      maxWidth={400}
     >
       <div className="p-5">
         <p className="text-body text-text-secondary">

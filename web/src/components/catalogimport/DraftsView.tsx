@@ -162,7 +162,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
         open={confirmDelete !== null}
         onClose={() => setConfirmDelete(null)}
         title="Delete draft"
-        maxWidth={420}
+        maxWidth={400}
       >
         {confirmDelete ? (
           <div className="px-4 pb-6 pt-1">

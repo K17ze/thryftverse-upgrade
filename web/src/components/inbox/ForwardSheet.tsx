@@ -49,7 +49,7 @@ export function ForwardSheet({ open, onClose, targets, onSelect }: ForwardSheetP
   }, [targets, query]);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Forward to" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Forward to" maxWidth={480}>
       <div className="px-5 pb-6">
         <div className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2">
           <Icon name="search" size={16} className="shrink-0 text-text-muted" />

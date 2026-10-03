@@ -111,7 +111,7 @@ export function EditGroupSheet({
   };
 
   return (
-    <Sheet open={open} onClose={requestClose} title="Edit group" maxWidth={440}>
+    <Sheet open={open} onClose={requestClose} title="Edit group" maxWidth={480}>
       <div className="px-5 pb-6">
         {/* ── Identity media ── */}
         <div className="flex items-start gap-4 pb-4">

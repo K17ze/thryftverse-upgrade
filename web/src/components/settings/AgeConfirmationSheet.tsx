@@ -38,7 +38,7 @@ export function AgeConfirmationSheet({ open, onClose }: AgeConfirmationSheetProp
   };
 
   return (
-    <Sheet open={open} onClose={close} title="Age confirmation" maxWidth={440}>
+    <Sheet open={open} onClose={close} title="Age confirmation" maxWidth={480}>
       {declined ? (
         /* Under-18 path — mirrors mobile's denied state: statement only,
            no chrome, and a quiet way back rather than a fake "close app". */

@@ -52,7 +52,7 @@ export function DispatchSheet({ open, defaultCarrier, busy = false, onSubmit, on
   const canSubmit = trackingNumber.trim().length > 0 && carrier.trim().length > 0;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Mark as dispatched" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Mark as dispatched" maxWidth={480}>
       <div className="px-5 pb-6">
         <p className="text-body text-text-secondary">
           Enter the tracking number from your postage receipt — the buyer

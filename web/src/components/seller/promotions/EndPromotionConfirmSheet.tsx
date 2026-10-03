@@ -19,7 +19,7 @@ export function EndPromotionConfirmSheet({
       open={confirmEnd != null}
       onClose={onClose}
       title="End this promotion?"
-      maxWidth={420}
+      maxWidth={400}
     >
       <div className="px-5 py-5">
         <p className="text-body text-text-secondary">

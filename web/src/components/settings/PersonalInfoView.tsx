@@ -151,7 +151,7 @@ export function PersonalInfoView() {
         open={phoneSheet}
         onClose={() => setPhoneSheet(false)}
         title="Phone number"
-        maxWidth={440}
+        maxWidth={480}
       >
         <div className="px-5 pb-6 pt-1">
           <label

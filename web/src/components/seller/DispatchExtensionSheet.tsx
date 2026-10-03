@@ -51,7 +51,7 @@ export function DispatchExtensionSheet({ open, shipBy, busy = false, onSubmit, o
       : null;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Need more time to dispatch?" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Need more time to dispatch?" maxWidth={480}>
       <div className="px-5 pb-6">
         <p className="text-body text-text-secondary">
           Ask the buyer for extra days. The new deadline only applies if they

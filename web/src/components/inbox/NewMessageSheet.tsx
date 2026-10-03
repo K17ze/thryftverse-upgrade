@@ -30,7 +30,7 @@ export function NewMessageSheet({ open, onClose }: NewMessageSheetProps) {
   const w = useNewMessageWorkflow(open, onClose);
 
   return (
-    <Sheet open={open} onClose={onClose} title={w.sheetTitle} maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title={w.sheetTitle} maxWidth={480}>
       <div className="flex h-[min(70dvh,560px)] flex-col">
         {/* Stage back navigation — the sheet header owns title/close only. */}
         {w.stage !== 'contacts' ? (

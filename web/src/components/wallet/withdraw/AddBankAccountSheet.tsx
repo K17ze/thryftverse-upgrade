@@ -75,7 +75,7 @@ export function AddBankAccountSheet({ open, onClose, accounts, onSave }: AddBank
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Add bank account" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Add bank account" maxWidth={480}>
       <div className="px-5 py-5">
         <p className="text-caption text-text-secondary">
           For withdrawals. Transfers typically take 1–3 business days.

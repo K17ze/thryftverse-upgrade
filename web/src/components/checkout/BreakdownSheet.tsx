@@ -82,7 +82,7 @@ export function BreakdownSheet({
   const payableTotal = Math.round((totals.total - bundleDiscount) * 100) / 100;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Full breakdown" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Full breakdown" maxWidth={480}>
       <div className="flex flex-col gap-4 px-5 pb-6">
         {/* Items — one line each so the subtotal is auditable. */}
         <dl className="flex flex-col gap-2">

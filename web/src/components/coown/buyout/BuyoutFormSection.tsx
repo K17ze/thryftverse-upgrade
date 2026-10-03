@@ -130,7 +130,7 @@ export function BuyoutFormSection({
         open={confirmOpen}
         onClose={onCloseConfirm}
         title="Submit buyout offer?"
-        maxWidth={440}
+        maxWidth={480}
       >
         <div className="p-5">
           {totalGbp != null ? (

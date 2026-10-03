@@ -66,7 +66,7 @@ export function PayoutSetupSheet({ open, onClose, onReady }: PayoutSetupSheetPro
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Set up payouts" maxWidth={440}>
+    <Sheet open={open} onClose={onClose} title="Set up payouts" maxWidth={480}>
       <div className="px-5 py-5">
         {state.phase === 'working' ? (
           <div className="flex items-center gap-2.5 py-8" aria-busy role="status">

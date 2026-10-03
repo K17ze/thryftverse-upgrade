@@ -347,7 +347,7 @@ export default function BulkListPage() {
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
         title="Clear all items?"
-        maxWidth={420}
+        maxWidth={400}
       >
         <div className="px-5 py-5">
           <p className="text-body text-text-secondary">

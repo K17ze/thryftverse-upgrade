@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton } from './IconButton';
+import { Container } from '@/theme/tokens';
 import { lockBodyScroll } from '@/lib/a11y/scrollLock';
 import { restoreFocus, trapTabKey } from '@/lib/a11y/focus';
 
@@ -19,7 +20,11 @@ interface SheetBaseProps {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
-  /** Max width for the dialog variant. */
+  /** Max width for the desktop dialog variant (mobile is a full-bleed
+   *  bottom sheet either way). Pick from the rung grammar — 400 confirm,
+   *  480 compact form, 520 standard (the `sheet` token, default),
+   *  560 roomy flow, 640 media picker, 900 wide canvas — rather than
+   *  introducing a new arbitrary width. */
   maxWidth?: number;
 }
 
@@ -32,7 +37,14 @@ type SheetProps = SheetBaseProps &
     | { title?: string; ariaLabel: string }
   );
 
-export function Sheet({ open, onClose, title, ariaLabel, children, maxWidth = 560 }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  ariaLabel,
+  children,
+  maxWidth = Container.sheet,
+}: SheetProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Drag-to-dismiss state — the mobile grab handle is a real gesture
@@ -138,7 +150,7 @@ export function Sheet({ open, onClose, title, ariaLabel, children, maxWidth = 56
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : ariaLabel}
         tabIndex={-1}
-        className="flex max-h-[88dvh] flex-col rounded-t-sheet bg-surface shadow-modal outline-none sm:max-h-[85dvh] sm:rounded-lg sm:border sm:border-border"
+        className="flex max-h-[88dvh] flex-col rounded-t-sheet bg-surface shadow-modal sm:max-h-[85dvh] sm:rounded-lg sm:border sm:border-border"
         style={{
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
           // Snap-back animates on release; while the finger is down the

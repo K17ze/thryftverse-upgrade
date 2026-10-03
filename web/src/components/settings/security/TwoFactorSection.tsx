@@ -169,7 +169,7 @@ export function TwoFactorSection() {
               ? 'Save your recovery codes'
               : 'Set up two-factor'
         }
-        maxWidth={440}
+        maxWidth={480}
       >
         <div className="px-5 py-5">
           {step === 'key' && (
