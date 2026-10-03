@@ -6,12 +6,17 @@
  * a media jump — ported from the mobile ItemDetailItemDetails honesty
  * block), then the seller's own description behind progressive
  * disclosure, then the two-column specifics ledger built only from real
- * Listing contract fields. Seller-declared attributes the contract
- * doesn't declare yet (colour, material, style…) are read dynamically
- * off the payload so live responses surface automatically; absent keys
- * render nothing — the ledger never fabricates. A size-guide link opens
- * the reference sheet when the category is size-relevant, and the row
- * ends with the honest listed date.
+ * Listing contract fields. Category depth (Material/Construction/
+ * Specification/Service/Provenance groups) resolves through the ported
+ * mobile evidence grammar (pdpEvidence ← platform/commerce/
+ * categoryEvidence.ts), so a watch, car or yacht listing gets its
+ * authored spec rows — reference, movement, mileage, survey — not a
+ * generic fallback. Seller-declared attributes the contract doesn't
+ * declare yet are read dynamically off the payload so live responses
+ * surface automatically; absent keys render nothing — the ledger never
+ * fabricates. A size-guide link opens the reference sheet when the
+ * category is size-relevant, and the row ends with the honest listed
+ * date.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -21,6 +26,7 @@ import { categoryLabel } from '@/components/search/categoryDirectoryStore';
 import { formatDate } from '@/lib/utils/format';
 import { SizeGuideSheet, resolveSizeGuide } from './SizeGuideSheet';
 import { PdpSectionTitle } from './PdpSectionTitle';
+import { resolveEvidenceGroups } from './pdpEvidence';
 
 interface PdpAboutProps {
   listing: Listing;
@@ -60,8 +66,11 @@ const CONDITION_META: Partial<
 export function PdpAbout({ listing }: PdpAboutProps) {
   const record = listing as unknown as Record<string, unknown>;
   const pick = (key: string): string | null => {
-    const value = record[key];
-    return typeof value === 'string' && value.trim() ? value.trim() : null;
+    const value = record[key] ?? listing.attributes?.[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    return null;
   };
 
   const categoryName = categoryLabel(listing.category);
@@ -89,20 +98,117 @@ export function PdpAbout({ listing }: PdpAboutProps) {
   // Condition is deliberately absent from the ledger — the evidence block
   // directly above already renders the grade with its definition, so a
   // spec row repeating it is duplication, not signal (mobile omits it
-  // from the evidence groups for the same reason).
-  const specs = [
+  // from the evidence input for the same reason). The description is
+  // likewise already rendered as the seller's own paragraph above.
+
+  // Identity rows — always in this order; the typed contract fields the
+  // buy panel's facts grid can't hold. Seller-declared colour/style sit
+  // with them: on fashion they're near-primary spec.
+  const identityRows = [
     { label: 'Brand', value: listing.brand },
     { label: 'Size', value: listing.size ?? 'One size' },
     { label: 'Category', value: categoryName },
     { label: 'Type', value: listing.subcategory ?? null },
     { label: 'Colour', value: pick('colour') ?? pick('color') },
-    { label: 'Material', value: pick('material') ?? pick('materialComposition') },
     { label: 'Style', value: pick('style') },
-    { label: 'Measurements', value: pick('measurements') },
-    { label: 'Declared flaws', value: pick('flaws') },
-    { label: 'Model', value: pick('model') },
-    { label: 'Year', value: pick('year') },
   ].filter((s) => !!s.value);
+
+  // Category-aware depth — the ported mobile resolver orders and labels
+  // the seller-declared evidence (material → measurements → service →
+  // provenance; vehicle spec → service history → ownership…). `brand` is
+  // withheld from the input on purpose: the resolver aliases it into
+  // Model/Creator/Make when those keys are absent, which would restate
+  // the Brand row under a second label — duplication, not signal. Keys
+  // the identity rows or the blocks above already cover are dropped.
+  const COVERED = new Set([
+    'brand',
+    'size',
+    'category',
+    'subcategory',
+    'condition',
+    'description',
+  ]);
+  const evidenceSections = resolveEvidenceGroups({
+    category: listing.category,
+    subcategory: listing.subcategory,
+    size: listing.size,
+    material: listing.materialComposition ?? pick('material'),
+    measurements: pick('measurements'),
+    flaws: pick('flaws'),
+    reference: pick('reference'),
+    movement: pick('movement'),
+    caseSize: pick('caseSize'),
+    serviceHistory: pick('serviceHistory'),
+    boxPapers: pick('boxPapers'),
+    dimensions: pick('dimensions'),
+    hardware: pick('hardware'),
+    exteriorCondition: pick('exteriorCondition'),
+    interiorCondition: pick('interiorCondition'),
+    includedAccessories: pick('includedAccessories'),
+    serialImagery: pick('serialImagery'),
+    provenance: pick('provenance'),
+    model: pick('model'),
+    storage: pick('storage'),
+    batteryCondition: pick('batteryCondition'),
+    functionalIssues: pick('functionalIssues'),
+    warranty: pick('warranty'),
+    creator: pick('creator'),
+    year: pick('year'),
+    medium: pick('medium'),
+    edition: pick('edition'),
+    make: pick('make'),
+    mileage: pick('mileage'),
+    transmission: pick('transmission'),
+    fuelType: pick('fuelType'),
+    bodyType: pick('bodyType'),
+    serviceRecords: pick('serviceRecords'),
+    motInspection: pick('motInspection'),
+    mechanicalCondition: pick('mechanicalCondition'),
+    inspectionAvailable: pick('inspectionAvailable'),
+    inspectionReport: pick('inspectionReport'),
+    v5Logbook: pick('v5Logbook'),
+    numberOfOwners: pick('numberOfOwners'),
+    financeStatus: pick('financeStatus'),
+    length: pick('length'),
+    beam: pick('beam'),
+    draft: pick('draft'),
+    displacement: pick('displacement'),
+    engineType: pick('engineType'),
+    engineHours: pick('engineHours'),
+    surveyAvailable: pick('surveyAvailable'),
+    surveyDate: pick('surveyDate'),
+    surveyReport: pick('surveyReport'),
+    registration: pick('registration'),
+    flag: pick('flag'),
+    ownershipDocs: pick('ownershipDocs'),
+    viewingAvailable: pick('viewingAvailable'),
+    viewingLocation: pick('viewingLocation'),
+    seaTrialAvailable: pick('seaTrialAvailable'),
+  })
+    .map((g) => ({
+      title: g.title === 'Key details' ? null : g.title,
+      rows: g.items
+        .filter((i) => !COVERED.has(i.key))
+        .map((i) => ({ label: i.label, value: i.value })),
+    }))
+    .filter((s) => s.rows.length > 0);
+
+  // Item weight — a typed evidence column (listings.weight_kg) with no
+  // slot in the category grammar; it closes the ledger.
+  const weightRow =
+    typeof listing.weightKg === 'number' && listing.weightKg > 0
+      ? { label: 'Weight', value: `${listing.weightKg} kg` }
+      : null;
+  if (weightRow) {
+    const last = evidenceSections[evidenceSections.length - 1];
+    if (last) last.rows.push(weightRow);
+    else identityRows.push(weightRow);
+  }
+
+  const sections = [
+    { title: null as string | null, rows: identityRows },
+    ...evidenceSections,
+  ].filter((s) => s.rows.length > 0);
 
   return (
     <section className="border-t border-border-subtle py-6" aria-labelledby="pdp-about">
@@ -164,20 +270,33 @@ export function PdpAbout({ listing }: PdpAboutProps) {
       ) : null}
 
       {/* Specifics — two-column ledger, hairline rows, label quieter than
-          value so the eye lands on what the item is. */}
-      <dl className="mt-4 grid grid-cols-1 gap-x-10 sm:grid-cols-2">
-        {specs.map((s) => (
-          <div
-            key={s.label}
-            className="flex items-baseline justify-between gap-4 border-b border-border-subtle py-2.5"
-          >
-            <dt className="text-caption text-text-muted">{s.label}</dt>
-            <dd className="text-right text-body font-medium capitalize text-text-primary">
-              {s.value}
-            </dd>
+          value so the eye lands on what the item is. Multi-section
+          payloads (cars, yachts, watches) get a quiet group label between
+          row clusters — flat canvas, no card chrome. */}
+      <div className="mt-4">
+        {sections.map((section, si) => (
+          <div key={section.title ?? 'identity'} className={si > 0 ? 'mt-4' : ''}>
+            {section.title ? (
+              <h3 className="mb-1 text-meta font-semibold text-text-muted">
+                {section.title}
+              </h3>
+            ) : null}
+            <dl className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+              {section.rows.map((s) => (
+                <div
+                  key={s.label}
+                  className="flex items-baseline justify-between gap-4 border-b border-border-subtle py-2.5"
+                >
+                  <dt className="text-caption text-text-muted">{s.label}</dt>
+                  <dd className="text-right text-body font-medium capitalize text-text-primary">
+                    {s.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
         ))}
-      </dl>
+      </div>
 
       {/* Size guide — the same reference sheet the buy panel opens,
           repeated where the size row lives (Vinted's below-fold path). */}

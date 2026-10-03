@@ -116,6 +116,8 @@ export interface BackendListingRow {
   } | null;
   materialComposition?: string | null;
   weightKg?: number | null;
+  /** Migration-328 per-category specifics map — detail payloads only. */
+  attributes?: Record<string, unknown> | null;
   featured?: boolean | null;
   promoted?: boolean | null;
   disclosure?: string | null;
@@ -368,7 +370,23 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     disclosure: row.promoted === true ? nonBlank(row.disclosure) : undefined,
     promotionId: row.promoted === true ? nonBlank(row.promotionId) : undefined,
     sustainabilityGrade: row.sustainabilityGrade ?? null,
+    attributes: normalizeAttributes(row.attributes),
   };
+}
+
+/** Scalar-only attribute map — arrays/nested objects drop out so the PDP
+ *  ledger never renders fabricated shapes (mirrors native listingMapper). */
+function normalizeAttributes(
+  value: Record<string, unknown> | null | undefined,
+): Listing['attributes'] {
+  if (!value || typeof value !== 'object') return null;
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, v] of Object.entries(value)) {
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+      out[key] = v;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** Map a list payload — non-conforming rows drop out, same as mobile's

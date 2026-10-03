@@ -111,6 +111,10 @@ export interface Listing {
   /** Item-evidence columns emitted by GET /listings/:id. */
   materialComposition?: string | null;
   weightKg?: number | null;
+  /** Seller-declared per-category specifics (listings.attributes JSONB,
+   *  migration 328) — scalar values only; the PDP evidence ledger resolves
+   *  keys like colour/measurements/provenance from this map. */
+  attributes?: Record<string, string | number | boolean> | null;
   /** Real authentication pipeline state (commerce block) — 'verified'
    *  carries the badge label; 'in_progress' means a request is live;
    *  'eligible'/'not_offered' make no public claim. */

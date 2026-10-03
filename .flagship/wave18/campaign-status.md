@@ -1,60 +1,39 @@
-# Wave 18 — enforcement-gap depth wave (orchestrated 2026-10-03)
+# Wave 18 — depth wave (competitor-parity gaps)
 
-Source audit: `research/uiux-quality-gap-audit-web-2026-10-02.md` §4 fix order.
-Prior session died after writing brief-common.md; this session executed the wave.
+Continued from wave 17 (enforcement gaps). Pre-dispatch validation re-checked the audit's remaining claims — several more were measurement artifacts (search useQuery existed, skip-link existed, Sheet focus trap existed, visual-search engine already split).
 
-## Dispatched (5 leaf agents, disjoint ownership)
+## Landed (8 parallel agents)
 
 | Agent | Scope | Result |
 |---|---|---|
-| A | `components/coown/**` | 25 eyebrows → section-title/body-emphasis, 4 deleted, ~40 arbitrary → tokens; dt/th/labels kept. 36 files. |
-| B | `components/wallet/**`, `components/offers/**` | 19 eyebrows restyled, 1 deleted; LedgerList empty → Clear filters / Explore item action. 18 files. offers needed none. |
-| C | 9 rail components | ARIA carousel regions on all: roledescription + counted names + slide roles. Shared Rail auto-announces via Children.count. |
-| D | `app/**` metadata | 27 new server layout.tsx (title + description), seller-hub layout extended. 29 families. |
-| E | inbox/visualsearch/media/livehost/poster/look | 8 raw img → AppImage; 8 timers cleared/abort-aware; MediaLightbox autoplay reduced-motion gated. 18 files. |
+| A | A11y depth | **Roving tabindex helper** (`rovingTabindex.ts`) on HomeControlBar/FeedCategoryPills/BundleUpsellRow chip rows + CreateCollectionSheet radiogroup; found the real "0 focus-ring" mechanism — `focus:outline-none` at specificity 0,2,0 killing the global ring — removed across layout/collections; footer nav landmarks; verified skip-link already exists in root layout |
+| B | Code-splitting | **35 new `dynamic()` call sites** — all below-fold/interaction-gated: orderbook DepthChart, CandleChart, moodboard canvas+5 sheets, 4 visual-search panels, 5 livehost rooms, sell preview/success, PDP sheets; **eager-mount fix**: dynamic sheets that still fetched on mount now open-gated (OfferSheet, CameraSheet, PhotoEditSheet); feed priority 1→4 tiles; `PRODUCT_TILE_SIZES` shared ladder (2→6 col rungs) |
+| C | Container tokens | **14 role-named container tokens** replacing wave-17 compat keys (`shell 1440 / content 1200 / measure 1100 / narrow 720 / sheet 520 / column 672 / dialog 448 / bubble 320 …`); **~622 substitutions across ~270 files**; `--tracking-label` token for the 0.08em idiom (83 sites migrated); compile-verified all legacy t-shirt max-w emit nothing |
+| D | Search latency | Autocomplete onto shared normalized query key + 60s staleTime (was fragmented per-field keys = duplicate wire calls); trending prefetch-on-focus on the search field; landing + recovery ride real `/search/trending`; saved-search surface verified at /saved (rename/alert-freq honestly unsupported by contract) |
+| E | Inbox typing | **Per-row typing dots shipped** — `chat.typing.update` verified conversationId-bearing (backend excludes typer); new `inbox-typing.ts` store (mobile-parity port: 4s expiry, resync clears, SSR-safe); single mount beside `useInboxRealtime`, zero extra connections; brand 5px phase-offset dots replace preview, 'typing…' in row aria-label |
+| F | PDP depth | **`pdpEvidence.ts` — 1:1 port of mobile's evidence resolver** (7 category grammars, ~50 keys, fail-closed); spec ledger with per-section `dl` groups; **Vinted all-in price decomposition** (`£45 + £3.95 Buyer Protection = £48.95`, real `priceWithProtection−price`, no rate fabrication); Browse-similar → real `/category/{slug}`; PdpSkeleton geometry corrected to real 0.75 aspect + real CTA grammar |
+| G | Feed skeleton | **MasonrySkeleton rewritten** — deterministic seeded ratio draw (SSR/hydration-identical, 0.68–1.0 triangular ~0.84 matching catalogue's real mediaAspectRatio spread), columns×3 tiles, greedy shortest-column slotting; **append-only fix**: rank layer was re-flowing earlier items on page 2+ — home+explore now filter/rank per served page; TILE_INFO_ESTIMATE_PX 64→88 (real metadata budget); `sm:px-4.5` hack → real loaded edge ×3 |
+| H | Orders/bag | **Bag cross-tab sync** — storage-event listener → `persist.rehydrate()` on the shared store (the only store besides auth that got it); OrderTimeline uses real `paidAt` (was falling back); tracking panel differentiated loading/error/3-honest-empty-copies (mobile `parcelError` parity), mounts even without evidence for in-transit orders; orders surface verified already at high parity |
 
-## Orchestrator
+## Orchestrator integration
 
-- Fresh drops See-all → `/browse?sort=newest` (facet params already supported; EntryBand deep-link grammar extended).
-- Trading-depth verification: order flow already at platform grade — server fill walk (avg/worst/resting), reservation countdown, market-moved notice, hold-to-confirm, risk acceptance, escrow honesty. No changes.
-- Audit rebuttals verified this session: home feed IS on useInfiniteQuery (`lib/hooks/feed-queries.ts`); saved empties already have labelled actions.
+- PDP below-fold sections → `dynamic()` with SSR kept (PdpReviews, PdpMarket, PdpCoOwn, ListingQA, PdpRails, SeenInLooksRail, CuratedCollectionsRail, PdpRecentlyViewed) — content prerenders, bundle splits.
+- Verified: ChatModals already open-gated (non-issue); useSuggestionOptions already on shared autocomplete key; visual-search engine only loads inside its already-dynamic consumer.
 
 ## Gates
 
-- tsc 0 · eslint src --quiet 0 · next build clean (112 routes)
-- Prod smoke (next start :3211): 22/22 → 200
-- Adversarial review: pending (agent 885517d5)
+- `npx tsc --noEmit` — 0
+- `npx eslint src --quiet` — 0 errors, 0 warnings
+- `next build` — clean, 112/112 routes
+- Route smoke — 13/13 → 200
+- Functional QA — 9/9 (roving check confirmed via direct DOM inspection after selector fix), 0 console errors
 
-## Committed
+## Deferred (honest)
 
-`2fcb2917` — wave 18. Prior checkpoint `454ecd18` (wave ≤17 landed set, 479 files).
-Parallel session's in-flight layout/ProductTile/orders work left uncommitted by design.
+- ~~focus:outline-none/ring-1 sweep~~ — **closed post-wave-18**: audited all 29 flagged files; only 6 lacked a same-line replacement and every one is compliant — 5 bare inputs sit inside `focus-within:ring-2 focus-within:ring-brand` containers (ComposerInputBar, OrdersSearchBar, OfferSheet, TagField, ListingManageSheets), SortablePhotoStrip's `outline-none` is paired with `focus-visible:ring-2` (doubles as drop-target grammar). Zero `ring-1` focus sites remain.
+- `Sheet.tsx` `maxWidth` prop cluster (400–560px) doesn't align with the 520 sheet token — prop-driven, needs call-site audit.
+- Kept arbitrary sub-clusters (`[820px]`×6, `[860px]`×5, `[640px]`×6) — could tokenize if desired.
+- Backend serializer gaps surfaced for future: typed colour/material/measurements/SKU/shipsFrom + seller rating/reviewCount on tile contracts — PDP ledger auto-surfaces them once emitted.
+- `INBOX_TOPIC_CAP` is deliberately duplicated in inbox-typing.ts — keep mirrored if raised.
 
-## Deferred (carried)
-
-- `--container-*` migration (256 max-w sites) — wave of its own.
-- Per-row typing dots (needs conversation-keyed typing store).
-- `sell` staged capture→draft→detail flow — structural, needs design pass.
-- Home first-viewport aggregates ("N items this week") — backend blocker (fixture-fed counts would be fabrication).
-- cacheComponents/PPR — Next 16; pinned 15.5.26.
-- Vitals ingestion endpoint — dev-console only.
-
-## Wave 18 adversarial repair pass (commit 1aaaf336)
-
-Fresh-context review found one P1 (interactive links carrying
-role="listitem" suppressed their link semantics) and one P2 (filter
-chips inside a <nav> landmark), plus P3 grammar issues.
-
-- Repo-wide DOM sweep found the defect in 9 components, not the 4 the
-  reviewer listed — all repaired with the EntryBand wrapper pattern
-  (non-interactive `<div role="listitem" aria-roledescription="slide">`
-  carrying snap geometry; links/buttons keep implicit roles).
-- ClosetBrandRail <nav> -> role="group"; SharedMediaGrid role="list"
-  -> role="group" (button cells keep button semantics).
-- Singular count grammar everywhere; inner list label de-duplicated;
-  skeleton children no longer mint a fake item count during load;
-  heading grammar normalized in SearchAuctionRail/BagBundleSuggestions;
-  BeneficiariesSection now uses aria-labelledby on its visible heading.
-- Verification: Playwright DOM probe — 0 suppressed interactive roles
-  across 11 production routes; tsc/eslint clean; build 112 routes.
-- Report: .flagship/wave18/adversarial-review.md
+Branch: feat/product-detail-contract-media-device-closure · uncommitted per campaign convention.

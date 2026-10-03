@@ -17654,6 +17654,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     sustainability_grade: string | null;
     material_composition: string | null;
     weight_kg: number | string | null;
+    attributes: Record<string, unknown> | null;
     seller_username: string | null;
   }>(
     `
@@ -17663,6 +17664,7 @@ app.get('/listings/:listingId', async (request, reply) => {
         l.original_price_gbp, l.shipping_method, l.shipping_payer, l.created_at,
         l.updated_at, l.media_frozen_at,
         l.sustainability_grade, l.material_composition, l.weight_kg,
+        l.attributes,
         u.username AS seller_username
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
@@ -17816,10 +17818,15 @@ app.get('/listings/:listingId', async (request, reply) => {
       updatedAt: row.updated_at,
       mediaFrozenAt: row.media_frozen_at,
       // Real listings columns only — category evidence reads these via the
-      // mapper; nothing else about category attributes exists in the schema.
+      // mapper. `attributes` carries the migration-328 per-category specifics
+      // map (colour/material/measurements/…) the detail ledger renders.
       sustainabilityGrade: row.sustainability_grade,
       materialComposition: row.material_composition,
       weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
+      attributes:
+        row.attributes && typeof row.attributes === 'object' && !Array.isArray(row.attributes)
+          ? row.attributes
+          : null,
       seller: row.seller_username
         ? {
             id: row.seller_id,
