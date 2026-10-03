@@ -146,7 +146,7 @@ export function PulseFeed({ cards }: { cards: PulseCardModel[] }) {
           >
             <div
               className={`h-full w-full max-w-107.5 transition-[opacity,transform] duration-500 ease-standard md:py-3 ${
-                i === active ? '' : 'md:scale-[0.97] md:opacity-55'
+                i === active ? '' : 'md:scale-[0.97] md:opacity-70'
               }`}
             >
               <PulseCard
