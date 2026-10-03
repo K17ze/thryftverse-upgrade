@@ -35,6 +35,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useSellerListings } from '@/lib/hooks/queries';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useStore, useHydrated } from '@/lib/store/useStore';
+import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { useResolvedListings } from '@/lib/hooks/home-modules';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
@@ -47,6 +48,7 @@ import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
 const RAIL_COUNT = 12;
 const pctLabel = `${Math.round(BUNDLE_RULE.discountPct * 100)}%`;
+const LIVE = DATA_MODE === 'live';
 
 export function BundleUpsellRow({ listing }: { listing: Listing }) {
   const { show } = useToast();
@@ -188,9 +190,11 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
     addManyToBag(ids);
     const freshCount = ids.filter((id) => !baggedIds.has(id)).length;
     show(
-      qualifies
-        ? `Bundle of ${bundleCount} added — you save ${formatPrice(discount)}`
-        : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${missing} more from this seller for ${pctLabel} off`,
+      LIVE
+        ? `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — posts together`
+        : qualifies
+          ? `Bundle of ${bundleCount} added — you save ${formatPrice(discount)}`
+          : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${missing} more from this seller for ${pctLabel} off`,
       'success',
     );
   };
@@ -204,16 +208,20 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
       <div className="flex items-center gap-2">
         <Icon name="layers" size={16} className="shrink-0 text-text-secondary" />
         <h2 id="bundle-upsell-title" className="text-body-emphasis font-semibold text-text-primary">
-          Bundle and save
+          {LIVE ? 'Bundle together' : 'Bundle and save'}
         </h2>
-        <span className="ml-auto rounded-full bg-brand-subtle px-2.5 py-0.5 text-meta font-medium text-text-primary">
-          {BUNDLE_RULE_LABEL}
-        </span>
+        {/* The tier chip only exists where the discount is real —
+            live posts together, it does not save a percentage. */}
+        {LIVE ? null : (
+          <span className="ml-auto rounded-full bg-brand-subtle px-2.5 py-0.5 text-meta font-medium text-text-primary">
+            {BUNDLE_RULE_LABEL}
+          </span>
+        )}
       </div>
       <p className="mt-1 text-caption text-text-secondary">
         {sellerUsername
-          ? `Buy together from @${sellerUsername} — one parcel, ${BUNDLE_RULE_LABEL}.`
-          : `Buy together from this seller — one parcel, ${BUNDLE_RULE_LABEL}.`}
+          ? `Buy together from @${sellerUsername} — one parcel${LIVE ? '' : `, ${BUNDLE_RULE_LABEL}`}.`
+          : `Buy together from this seller — one parcel${LIVE ? '' : `, ${BUNDLE_RULE_LABEL}`}.`}
       </p>
 
       {/* In-bag progress — only when the bag already holds this seller's
@@ -221,9 +229,11 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
       {hydrated && sellerBagCount > 0 ? (
         <p className="mt-1 text-caption text-text-secondary">
           <span className="tnum text-text-primary">{sellerBagCount}</span>
-          {sellerMissing > 0
-            ? ` already in your bag — add ${sellerMissing} more from this seller for ${pctLabel} off.`
-            : ` already in your bag — ${pctLabel} off applies.`}
+          {LIVE
+            ? ' already in your bag — posts together.'
+            : sellerMissing > 0
+              ? ` already in your bag — add ${sellerMissing} more from this seller for ${pctLabel} off.`
+              : ` already in your bag — ${pctLabel} off applies.`}
         </p>
       ) : null}
 
@@ -399,7 +409,9 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
             <span className="text-text-secondary">
               Bundle {bundleCount} {bundleCount === 1 ? 'item' : 'items'}
             </span>
-            {qualifies ? (
+            {LIVE ? (
+              <span className="text-text-muted">Posts together</span>
+            ) : qualifies ? (
               <span className="tnum font-semibold text-success-text">
                 Save {pctLabel} · −{formatPrice(discount)}
               </span>

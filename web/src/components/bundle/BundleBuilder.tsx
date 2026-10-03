@@ -36,6 +36,7 @@ import { useSignupWall } from '@/components/auth/SignupWall';
 import { useSellerListings, useUserByUsername } from '@/lib/hooks/queries';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated, useStore } from '@/lib/store/useStore';
+import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
@@ -54,6 +55,7 @@ import { BundleTray } from './BundleTray';
 import { BUNDLE_MIN_ITEMS } from './bundleRules';
 
 const pctLabel = `${Math.round(BUNDLE_RULE.discountPct * 100)}%`;
+const LIVE = DATA_MODE === 'live';
 
 export function BundleBuilderSkeleton() {
   return (
@@ -181,7 +183,12 @@ export function BundleBuilder({ username }: { username: string }) {
   );
   const progress = useMemo(() => bundleProgressFor(bundleListings), [bundleListings]);
   const totals = useMemo(() => checkoutTotals(bundleListings), [bundleListings]);
-  const payable = Math.round((totals.total - progress.discount) * 100) / 100;
+  // Live mirrors the tray/bag: no server bundle discount, postage deferred.
+  const payable = Math.round(
+    (LIVE && totals.shippingFee > 0
+      ? totals.items + totals.protectionFee
+      : totals.total - (LIVE ? 0 : progress.discount)) * 100,
+  ) / 100;
   const freshCount = bundleListings.filter((l) => !baggedIds.has(l.id)).length;
   const canSubmit = progress.count >= BUNDLE_MIN_ITEMS;
 
@@ -256,9 +263,11 @@ export function BundleBuilder({ username }: { username: string }) {
     }
     addManyToBag(bundleListings.map((l) => l.id));
     show(
-      progress.qualifies
-        ? `Bundle of ${progress.count} in your bag — you save ${formatPrice(progress.discount)}`
-        : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${progress.missing} more from this seller for ${pctLabel} off`,
+      LIVE
+        ? `Bundle of ${progress.count} in your bag — posts together`
+        : progress.qualifies
+          ? `Bundle of ${progress.count} in your bag — you save ${formatPrice(progress.discount)}`
+          : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${progress.missing} more from this seller for ${pctLabel} off`,
       'success',
     );
     router.push('/bag');
@@ -269,9 +278,13 @@ export function BundleBuilder({ username }: { username: string }) {
       <div className="px-4 pt-6 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-screen-title text-text-primary">Build a bundle</h1>
-          <span className="shrink-0 rounded-full bg-brand-subtle px-2.5 py-1 text-meta font-medium text-text-primary">
-            {BUNDLE_RULE_LABEL}
-          </span>
+          {/* The tier chip only exists where the discount is real —
+              live posts together, it does not save a percentage. */}
+          {LIVE ? null : (
+            <span className="shrink-0 rounded-full bg-brand-subtle px-2.5 py-1 text-meta font-medium text-text-primary">
+              {BUNDLE_RULE_LABEL}
+            </span>
+          )}
         </div>
 
         {/* Seller identity — one row, links back to the shop. */}

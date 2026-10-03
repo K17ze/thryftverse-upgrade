@@ -13,6 +13,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
@@ -21,6 +22,7 @@ import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 import { BUNDLE_MIN_ITEMS } from './bundleRules';
 
 const pctLabel = `${Math.round(BUNDLE_RULE.discountPct * 100)}%`;
+const LIVE = DATA_MODE === 'live';
 
 interface BundleTrayProps {
   username: string;
@@ -35,19 +37,27 @@ interface BundleTrayProps {
 export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: BundleTrayProps) {
   const progress = bundleProgressFor(items);
   const totals = checkoutTotals(items);
-  const payable = Math.round((totals.total - progress.discount) * 100) / 100;
+  // Live: no server-applied bundle discount exists, and postage can't be
+  // quoted without a delivery address — the tray defers it like /bag.
+  const livePostageDeferred = LIVE && totals.shippingFee > 0;
+  const discount = LIVE ? 0 : progress.discount;
+  const payable = Math.round(
+    (livePostageDeferred
+      ? totals.items + totals.protectionFee
+      : totals.total - discount) * 100,
+  ) / 100;
   const freshCount = items.filter((l) => !baggedIds.has(l.id)).length;
   const canSubmit = progress.count >= BUNDLE_MIN_ITEMS;
 
   // One honest line covering both thresholds — the 2-item parcel first,
-  // then the BUNDLE_RULE tier. No copy once the discount applies; the
-  // ledger says it.
+  // then the BUNDLE_RULE tier (fixture only — live has no discount to
+  // promise). No copy once the discount applies; the ledger says it.
   const hint =
     progress.count === 0
       ? null
       : !canSubmit
         ? `Select ${BUNDLE_MIN_ITEMS - progress.count} more — items from @${username} post together`
-        : !progress.qualifies
+        : !LIVE && !progress.qualifies
           ? `Posts as one parcel — add ${progress.missing} more for ${pctLabel} off`
           : null;
 
@@ -102,22 +112,26 @@ export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: B
           </div>
           <div className="flex justify-between text-body text-text-secondary">
             <dt>Postage · 1 parcel</dt>
-            <dd className="tnum text-text-primary">
-              {totals.shippingFee > 0 ? formatPrice(totals.shippingFee) : 'Free'}
+            <dd className={livePostageDeferred ? 'text-text-muted' : 'tnum text-text-primary'}>
+              {livePostageDeferred
+                ? 'Calculated at checkout'
+                : totals.shippingFee > 0
+                  ? formatPrice(totals.shippingFee)
+                  : 'Free'}
             </dd>
           </div>
           <div className="flex justify-between text-body text-text-secondary">
             <dt>Buyer Protection fee</dt>
             <dd className="tnum text-text-primary">{formatPrice(totals.protectionFee)}</dd>
           </div>
-          {progress.discount > 0 ? (
+          {discount > 0 ? (
             <div className="flex justify-between text-body text-text-secondary">
               <dt className="flex items-center gap-1.5">
                 <Icon name="pricetag" size={15} className="text-success-text" />
                 Bundle discount ({BUNDLE_RULE_LABEL})
               </dt>
               <dd className="tnum font-semibold text-success-text">
-                −{formatPrice(progress.discount)}
+                −{formatPrice(discount)}
               </dd>
             </div>
           ) : null}
@@ -129,7 +143,7 @@ export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: B
       ) : (
         <p className="mt-3 text-body text-text-secondary">
           Pick {BUNDLE_MIN_ITEMS}+ items — everything from @{username} posts together
-          in one parcel, and {BUNDLE_RULE_LABEL} applies automatically.
+          in one parcel{LIVE ? '' : `, and ${BUNDLE_RULE_LABEL} applies automatically`}.
         </p>
       )}
 
