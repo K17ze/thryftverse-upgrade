@@ -26,6 +26,22 @@ if (
   );
 }
 
+// Fixture media hosts (Unsplash/pravatar/picsum) plus loopback — only
+// reachable when fixture data can actually render: fixture mode at any
+// tier, or any non-production build (live dev against a local API still
+// serves media from localhost). A live production bundle cannot load
+// placeholder imagery, so a fixture leak fails loud instead of shipping.
+const fixtureImageHosts: NonNullable<
+  NextConfig['images']
+>['remotePatterns'] = [
+  { protocol: 'https', hostname: 'images.unsplash.com' },
+  { protocol: 'https', hostname: '**.unsplash.com' },
+  { protocol: 'https', hostname: 'i.pravatar.cc' },
+  { protocol: 'https', hostname: 'picsum.photos' },
+  { protocol: 'http', hostname: 'localhost' },
+  { protocol: 'http', hostname: '127.0.0.1' },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Verification builds can be redirected away from the dev server's
@@ -35,13 +51,15 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [75, 80, 90],
     remotePatterns: [
-      { protocol: 'https', hostname: 'images.unsplash.com' },
-      { protocol: 'https', hostname: '**.unsplash.com' },
-      { protocol: 'https', hostname: 'i.pravatar.cc' },
-      { protocol: 'https', hostname: 'picsum.photos' },
-      { protocol: 'http', hostname: 'localhost' },
-      { protocol: 'http', hostname: '127.0.0.1' },
+      // Canonical media storage (MinIO/S3) — the only host a live build needs.
       { protocol: 'https', hostname: '**.minio.dev' },
+      // Optional CDN host for deployed media.
+      ...(process.env.NEXT_PUBLIC_MEDIA_HOSTNAME
+        ? [{ protocol: 'https' as const, hostname: process.env.NEXT_PUBLIC_MEDIA_HOSTNAME }]
+        : []),
+      ...(dataMode === 'fixture' || process.env.NODE_ENV !== 'production'
+        ? fixtureImageHosts
+        : []),
     ],
   },
   async rewrites() {
