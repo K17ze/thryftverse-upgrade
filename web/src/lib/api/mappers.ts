@@ -1196,7 +1196,7 @@ function payloadHref(payload: Record<string, unknown> | undefined): string | und
   return undefined;
 }
 
-function eventHref(
+export function eventHref(
   route: NotificationEventApi['route'],
   payload: Record<string, unknown> | undefined,
   actorUsername?: string | null,

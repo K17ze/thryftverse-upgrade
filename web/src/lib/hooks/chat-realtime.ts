@@ -40,9 +40,12 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import { getApiBaseUrl, getAuthSession } from '@/lib/api/http';
+import { eventHref } from '@/lib/api/mappers';
+import { useToast } from '@/components/ui/Toast';
 import {
   realtimePayloadToWebMessage,
   type MessageWithSaveState,
@@ -1016,14 +1019,40 @@ export function useInboxRealtime(openConversationId?: string) {
  * `notifications.user:{userId}` — every feed-visible event the worker
  * publishes arrives as `notification.queued` (workerRuntime.ts: a
  * quiet-hours-deferred event is still feed-visible now, `deferredUntil`
- * just suppresses the push banner — there is no push banner on web at
- * all, so the feed/badge are the whole surface). The subscription keeps
- * the header unread badge and the notifications feed live; REST stays
- * the baseline and a seq gap resyncs both. In-app-only events publish
- * too — the feed is where they live, so no distinction is needed.
+ * just suppresses the push banner — web mirrors that gate on the toast).
+ * The subscription keeps the header unread badge and the notifications
+ * feed live, and surfaces a foreground toast the way the native app's
+ * InAppNotificationBanner does; REST stays the baseline and a seq gap
+ * resyncs both. In-app-only events publish too — the feed is where they
+ * live, so no distinction is needed.
  */
+const surfacedNotificationIds = new Set<string>();
+const SURFACED_NOTIFICATION_CAP = 200;
+
+/** Native claimPersistedEventSurface parity — a seq-gap replay or a
+ *  StrictMode double-subscribe must never double-surface one event. */
+function claimNotificationSurface(id: string): boolean {
+  if (surfacedNotificationIds.has(id)) return false;
+  if (surfacedNotificationIds.size >= SURFACED_NOTIFICATION_CAP) {
+    const oldest = surfacedNotificationIds.values().next().value;
+    if (oldest !== undefined) surfacedNotificationIds.delete(oldest);
+  }
+  surfacedNotificationIds.add(id);
+  return true;
+}
+
+/** Map the worker's eventType onto the toast's 3-kind grammar. Negative
+ *  outcomes read as errors, positive outcomes as success, the rest info. */
+function notificationToastKind(eventType: string): 'success' | 'info' | 'error' {
+  if (/fail|reject|declin|suspend|expir|error/i.test(eventType)) return 'error';
+  if (/won|accept|paid|shipp|deliver|sold|verif|approv|success/i.test(eventType)) return 'success';
+  return 'info';
+}
+
 export function useNotificationRealtime() {
   const qc = useQueryClient();
+  const router = useRouter();
+  const toast = useToast();
   const { user, isGuest } = useSessionIdentity();
   const hydrated = useHydrated();
   const viewerId = user?.id ?? '';
@@ -1037,7 +1066,27 @@ export function useNotificationRealtime() {
     topics: [viewerId ? `notifications.user:${viewerId}` : null],
     enabled: hydrated && !isGuest && Boolean(viewerId),
     onEvent: (event) => {
-      if (event.type === 'notification.queued') invalidate();
+      if (event.type !== 'notification.queued') return;
+      invalidate();
+      const payload = event.payload ?? {};
+      const id = typeof payload.id === 'string' ? payload.id : '';
+      const title = typeof payload.title === 'string' ? payload.title : '';
+      if (!id || !title || !claimNotificationSurface(id)) return;
+      // Quiet-hours-deferred events are feed-visible now but must not
+      // banner — the native gate is the same `deferredUntil` field.
+      if (typeof payload.deferredUntil === 'string' && payload.deferredUntil) return;
+      const body = typeof payload.body === 'string' ? payload.body : '';
+      const text = body && body !== title ? `${title} — ${body}` : title;
+      const href = eventHref(
+        payload.route as Parameters<typeof eventHref>[0],
+        payload,
+        typeof payload.actorUsername === 'string' ? payload.actorUsername : undefined,
+      );
+      toast.show(
+        text,
+        notificationToastKind(typeof payload.eventType === 'string' ? payload.eventType : ''),
+        href ? { label: 'View', onPress: () => router.push(href) } : undefined,
+      );
     },
     onResync: invalidate,
   });
