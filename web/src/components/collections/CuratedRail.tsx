@@ -176,7 +176,7 @@ function CuratedSheet({
               ) : null}
             </div>
           ) : null}
-          <p className="mb-5 max-w-lg text-body text-text-secondary">{collection.dek}</p>
+          <p className="mb-5 max-w-sheet text-body text-text-secondary">{collection.dek}</p>
           {items.length > 0 ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
               {items.map((item) => (
@@ -233,7 +233,7 @@ export function CuratedRail() {
     <section
       aria-label={
         cards.length > 0
-          ? `Curated collections, ${cards.length} items`
+          ? `Curated collections, ${cards.length} ${cards.length === 1 ? 'item' : 'items'}`
           : 'Curated collections'
       }
       aria-roledescription="carousel"

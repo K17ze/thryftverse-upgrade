@@ -299,8 +299,8 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
           aria-roledescription="carousel"
           aria-label={
             sellerUsername
-              ? `More items from @${sellerUsername}, ${visibleItems.length} items`
-              : `More items from this seller, ${visibleItems.length} items`
+              ? `More items from @${sellerUsername}, ${visibleItems.length} ${visibleItems.length === 1 ? 'item' : 'items'}`
+              : `More items from this seller, ${visibleItems.length} ${visibleItems.length === 1 ? 'item' : 'items'}`
           }
         >
           <div

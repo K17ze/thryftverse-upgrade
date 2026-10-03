@@ -41,7 +41,8 @@ export function ClosetBrandRail({
   const chipCount =
     (priceDrops > 0 ? 1 : 0) + (brands.length > 0 ? brands.length + 1 : 0);
   return (
-    <nav
+    <div
+      role="group"
       className={`no-scrollbar flex gap-1.5 overflow-x-auto whitespace-nowrap pb-3 ${padded ? 'px-4 sm:px-6' : ''}`}
       aria-roledescription="carousel"
       aria-label={`Filter this closet, ${chipCount} filter${chipCount === 1 ? '' : 's'}`}
@@ -73,6 +74,6 @@ export function ClosetBrandRail({
           ))}
         </>
       ) : null}
-    </nav>
+    </div>
   );
 }

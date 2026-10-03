@@ -64,7 +64,6 @@ function CuratedEditCard({ collection }: { collection: CuratedEditCardData }) {
   return (
     <Link
       href={`/explore/collection/${collection.id}`}
-      role="listitem"
       aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${
         collection.curatorName ?? 'ThryftVerse'
       }`}
@@ -139,7 +138,13 @@ export function CuratedEditsRail() {
 
   return (
     <ModuleSection title="Curated edits" href="/collections">
-      <Rail label="Curated collections by members">
+      <Rail
+        label="Curated collections by members"
+        /* Hidden skeletons must not mint a fake item count — while the
+           serve is in flight the honest count is "unknown", so the
+           region announces the rail name alone. */
+        count={LIVE && liveQuery.isLoading ? 0 : undefined}
+      >
         {LIVE && liveQuery.isLoading
           ? [0, 1, 2, 3].map((i) => (
               <div
@@ -148,7 +153,13 @@ export function CuratedEditsRail() {
                 aria-hidden
               />
             ))
-          : cards.map((c) => <CuratedEditCard key={c.id} collection={c} />)}
+          : cards.map((c) => (
+              /* listitem wraps the card's link — the role on the anchor
+                 itself would strip its implicit link role (see EntryBand). */
+              <div key={c.id} role="listitem" aria-roledescription="slide" className="shrink-0 snap-start">
+                <CuratedEditCard collection={c} />
+              </div>
+            ))}
       </Rail>
     </ModuleSection>
   );

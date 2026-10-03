@@ -29,12 +29,14 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
   const creatorName = LIVE
     ? ((look as LookWithCounts).creator?.username ?? null)
     : (userById(look.creatorId)?.username ?? null);
+  /* listitem wraps the link — the role on the anchor itself would
+     strip its implicit link role (see EntryBand). */
   return (
+    <div role="listitem" className="w-[150px] shrink-0 snap-start sm:w-[170px]">
     <Link
       href={`/look/${look.id}`}
-      role="listitem"
       aria-label={look.title ? `Look: ${look.title}` : 'Look'}
-      className="pressable block w-[150px] shrink-0 snap-start sm:w-[170px]"
+      className="pressable block"
     >
       <AppImage
         src={look.coverImageUri}
@@ -53,6 +55,7 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
         <p className="clamp-1 mt-0.5 text-meta text-text-muted">@{creatorName}</p>
       ) : null}
     </Link>
+    </div>
   );
 }
 

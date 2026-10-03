@@ -63,7 +63,7 @@ export function StoryRail() {
     <div
       role="group"
       aria-roledescription="carousel"
-      aria-label={`Poster stories, ${sorted.length} items`}
+      aria-label={`Poster stories, ${sorted.length} ${sorted.length === 1 ? 'item' : 'items'}`}
     >
       <div
         className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 sm:px-6"
@@ -83,13 +83,13 @@ export function StoryRail() {
         const handle = `@${(story.username || 'member').split(/[._-]/, 1)[0] || 'member'}`;
         const nameFits = handle.length <= 8;
         return (
+          /* listitem wraps the link — the role on the anchor itself
+             would strip its implicit link role (see EntryBand). */
+          <div key={story.id} role="listitem" aria-roledescription="slide" className="shrink-0">
           <Link
-            key={story.id}
             href={`/poster/${story.id}`}
-            role="listitem"
-            aria-roledescription="slide"
             aria-label={`Open poster story${story.username ? ` by @${story.username}` : ''}${isUnwatched ? ', new' : ''}`}
-            className="pressable group relative shrink-0"
+            className="pressable group relative block"
           >
             {/* Ring state — solid brand while unwatched, hairline once
                 seen (mobile posterTileRing/posterTileSeen). */}
@@ -134,6 +134,7 @@ export function StoryRail() {
               </div>
             </div>
           </Link>
+          </div>
         );
       })}
       </div>

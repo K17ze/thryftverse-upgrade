@@ -42,7 +42,7 @@ export function BagBundleSuggestions({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id={`bundle-sugg-${group.sellerId}`}
-              className="text-body-emphasis font-bold text-text-primary"
+              className="text-body-emphasis font-semibold text-text-primary"
             >
               {group.username ? (
                 <Link
@@ -99,7 +99,7 @@ export function BagBundleSuggestions({
                     {s.title}
                   </p>
                   <div className="mt-0.5 flex items-center justify-between">
-                    <p className="tnum text-caption font-bold text-text-primary">
+                    <p className="tnum text-caption font-semibold text-text-primary">
                       {formatPrice(s.price)}
                     </p>
                     {s.size ? (

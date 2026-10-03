@@ -34,7 +34,7 @@ export function SearchAuctionRail({ query }: { query: string }) {
         aria-busy
         className="px-4 pb-4 sm:px-6"
       >
-        <h2 className="text-label text-text-muted">Auctions</h2>
+        <h2 className="text-section-title font-semibold text-text-primary">Auctions</h2>
         <div role="list" className="mt-3 flex gap-3 overflow-hidden">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} role="listitem" aria-roledescription="slide" className="flex w-36 shrink-0 flex-col gap-2 sm:w-44">
@@ -52,12 +52,12 @@ export function SearchAuctionRail({ query }: { query: string }) {
 
   return (
     <section
-      aria-label={`Auctions, ${railAuctions.length} items`}
+      aria-label={`Auctions, ${railAuctions.length} ${railAuctions.length === 1 ? 'item' : 'items'}`}
       aria-roledescription="carousel"
       className="px-4 pb-4 sm:px-6"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-label text-text-muted">Auctions</h2>
+        <h2 className="text-section-title font-semibold text-text-primary">Auctions</h2>
         <Link
           href="/auctions"
           className="pressable -my-1 shrink-0 rounded-sm px-1.5 py-1 text-caption font-semibold text-brand"

@@ -27,16 +27,17 @@ export function CategoryShelf() {
     <ModuleSection title="Categories" href="/categories" bordered={false}>
       <Rail label="Categories">
         {categories.map((cat, i) => (
+          /* listitem wraps the link — the role on the anchor itself
+             would strip its implicit link role (see EntryBand). */
+          <div key={cat.slug} role="listitem" className="shrink-0 snap-start">
           <Link
-            key={cat.slug}
             href={`/category/${cat.slug}`}
-            role="listitem"
             aria-label={
               cat.count > 0
                 ? `${cat.name} — ${cat.count} item${cat.count === 1 ? '' : 's'}`
                 : `${cat.name} — browse the category`
             }
-            className="pressable group relative h-24 w-40 shrink-0 snap-start overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-48 lg:h-32 lg:w-56"
+            className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-48 lg:h-32 lg:w-56"
           >
             {cat.image ? (
               <AppImage
@@ -60,6 +61,7 @@ export function CategoryShelf() {
               ) : null}
             </span>
           </Link>
+          </div>
         ))}
       </Rail>
     </ModuleSection>

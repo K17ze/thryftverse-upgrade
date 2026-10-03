@@ -61,12 +61,13 @@ export function LooksRail() {
         {looks.map((look) => {
           const { username, avatar, taggedCount } = look;
           return (
+            /* listitem wraps the link — the role on the anchor itself
+               would strip its implicit link role (see EntryBand). */
+            <div key={look.id} role="listitem" className="w-[128px] shrink-0 snap-start sm:w-[160px]">
             <Link
-              key={look.id}
               href={`/look/${look.id}`}
-              role="listitem"
               aria-label={`Open look${look.title ? ` ${look.title}` : ''} by @${username ?? 'member'}, ${taggedCount} tagged items`}
-              className="pressable group block w-[128px] shrink-0 snap-start sm:w-[160px]"
+              className="pressable group block"
             >
               <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-alt">
                 <AppImage
@@ -94,6 +95,7 @@ export function LooksRail() {
                 </div>
               </div>
             </Link>
+            </div>
           );
         })}
       </Rail>

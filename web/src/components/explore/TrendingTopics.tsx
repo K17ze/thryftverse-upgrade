@@ -26,12 +26,13 @@ export function TrendingTopics() {
         aria-label="Explore themes"
       >
         {TRENDING_TOPICS.map((topic) => (
+          /* listitem wraps the link — the role on the anchor itself
+             would strip its implicit link role (see EntryBand). */
+          <div key={topic.label} role="listitem" className="w-40 shrink-0 snap-start sm:w-auto">
           <Link
-            key={topic.label}
             href={topic.href}
-            role="listitem"
             aria-label={`${topic.label} — explore the theme`}
-            className="pressable group relative block w-40 shrink-0 snap-start overflow-hidden rounded-lg sm:w-auto"
+            className="pressable group relative block overflow-hidden rounded-lg"
           >
             <AppImage
               src={topic.image}
@@ -45,6 +46,7 @@ export function TrendingTopics() {
               {topic.label}
             </span>
           </Link>
+          </div>
         ))}
       </div>
     </ModuleSection>

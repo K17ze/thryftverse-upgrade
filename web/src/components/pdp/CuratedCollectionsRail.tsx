@@ -95,12 +95,13 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
         aria-label="Collections featuring this item"
       >
         {featured.map((c) => (
+          /* listitem wraps the link — the role on the anchor itself
+             would strip its implicit link role (see EntryBand). */
+          <div key={c.id} role="listitem" className="w-[300px] shrink-0 snap-start sm:w-[320px]">
           <Link
-            key={c.id}
             href={LIVE ? `/galleria/collection/${c.id}` : `/collection/${c.id}`}
-            role="listitem"
             aria-label={`${c.title}. ${c.itemCount} pieces`}
-            className="pressable flex min-h-[118px] w-[300px] shrink-0 snap-start overflow-hidden rounded-lg border border-border-subtle bg-surface-alt sm:w-[320px]"
+            className="pressable flex min-h-[118px] w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-alt"
           >
             {/* Media — cover with a quiet pieces-count badge */}
             <div className="relative w-[104px] shrink-0">
@@ -136,6 +137,7 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
               </span>
             </div>
           </Link>
+          </div>
         ))}
       </div>
     </section>

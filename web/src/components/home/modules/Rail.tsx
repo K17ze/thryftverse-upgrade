@@ -77,13 +77,12 @@ export function Rail({ label, children, className = '', count }: RailProps) {
       className="group/rail relative"
       role="group"
       aria-roledescription="carousel"
-      aria-label={itemCount > 0 ? `${label}, ${itemCount} items` : label}
+      aria-label={itemCount > 0 ? `${label}, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : label}
     >
       <div
         ref={ref}
         id={listId}
         role="list"
-        aria-label={label}
         className={`no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6 ${className}`}
       >
         {Children.map(children, (child) =>

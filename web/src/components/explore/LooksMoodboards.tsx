@@ -32,7 +32,10 @@ function lookCreator(look: Look | LookWithCounts) {
 }
 
 const cardClass =
-  'pressable group relative block w-[220px] shrink-0 snap-start overflow-hidden rounded-lg sm:w-auto';
+  'pressable group relative block h-full overflow-hidden rounded-lg';
+/* listitem geometry lives on the wrapper — the role on the anchor
+   itself would strip its implicit link role (see EntryBand). */
+const itemClass = 'w-[220px] shrink-0 snap-start sm:w-auto';
 
 const scrimClass =
   'absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent';
@@ -41,9 +44,9 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
   const creator = lookCreator(look);
   const title = look.title ?? 'Look';
   return (
+    <div role="listitem" className={itemClass}>
     <Link
       href={`/look/${look.id}`}
-      role="listitem"
       aria-label={`${title} — look by ${creator?.name ?? 'member'}`}
       className={cardClass}
     >
@@ -72,15 +75,16 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
         ) : null}
       </div>
     </Link>
+    </div>
   );
 }
 
 function MoodboardCard({ board }: { board: Moodboard }) {
   const pieces = board.itemCount ?? 0;
   return (
+    <div role="listitem" className={itemClass}>
     <Link
       href={`/moodboard/${board.id}`}
-      role="listitem"
       aria-label={`${board.title} — moodboard${pieces > 0 ? `, ${pieces} pieces` : ''}`}
       className={cardClass}
     >
@@ -106,6 +110,7 @@ function MoodboardCard({ board }: { board: Moodboard }) {
         ) : null}
       </div>
     </Link>
+    </div>
   );
 }
 

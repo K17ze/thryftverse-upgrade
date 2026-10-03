@@ -31,11 +31,13 @@ export function CategoryTile({
   sizes = '192px',
   priority,
 }: CategoryTileProps) {
+  /* listitem wraps the link — the role on the anchor itself would
+     strip its implicit link role (see EntryBand). */
   return (
+    <div role="listitem" className={className}>
     <Link
       href={`/category/${slug}`}
-      role="listitem"
-      className={`group relative block shrink-0 overflow-hidden rounded-lg pressable ${className}`}
+      className="group relative block h-full w-full overflow-hidden rounded-lg pressable"
       aria-label={
         count
           ? `${name} — ${count} item${count === 1 ? '' : 's'}`
@@ -63,5 +65,6 @@ export function CategoryTile({
         ) : null}
       </span>
     </Link>
+    </div>
   );
 }

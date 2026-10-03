@@ -106,7 +106,7 @@ export function SharedMediaGrid({
       ) : null}
       <div
         className="grid grid-cols-3 gap-0.5 px-4"
-        role="list"
+        role="group"
         aria-label="Shared media"
       >
         {items.map((item, i) => {
