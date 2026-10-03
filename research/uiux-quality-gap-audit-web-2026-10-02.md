@@ -589,10 +589,10 @@ Each §4 fix re-measured against the live tree. Statuses are verified by command
 | 9 | verification state matrix | **DONE** — `verification/error.tsx` + `loading.tsx` exist |
 | 10 | seller-hub error.tsx | **DONE** — `seller-hub/error.tsx` + `loading.tsx` exist |
 | 11 | PPR/cacheComponents + metadata | **PARTIAL** — 104 routes now export `metadata`/`generateMetadata`; PPR remains Next-16-blocked (`cacheComponents` unified flag is 16.x) |
-| 12 | web-vitals instrumentation | **DONE** — `lib/vitals.ts` wires `onCLS/onFCP/onINP/onLCP/onTTFB` (dep `web-vitals@6.2.2`); ingestion endpoint still dev-console |
+| 12 | web-vitals instrumentation | **DONE** — `lib/vitals.ts` wires `onCLS/onFCP/onINP/onLCP/onTTFB` (dep `web-vitals@6.2.2`); live mode beacons to `POST /analytics/events/batch` (optional-auth public route; authenticated sessions carry userId, anonymous report as null) |
 | 13 | global-error themed | **DONE** — `global-error.tsx` is self-contained with inlined theme bootstrap + critical CSS |
 | 14 | ProductTile alt from row | **DONE** — `listingTileAlt(item)` generates the Vinted-pattern structured label |
-| 15 | raw `<img>` → next/image | **DONE** — 0 raw `<img>` under `components/` |
+| 15 | raw `<img>` → next/image | **DONE** — all listing/avatar/evidence imagery routed through `AppImage`/next/image; 3 documented exceptions remain (`AppImage.tsx` blob:/data: fallback, `VisualSearchRegionPicker`, `MediaLightbox`) where intrinsic-size or non-optimizable URIs are required |
 | 16 | reduced-motion gates | **DONE** — `useReducedMotion` hook + 3 global `prefers-reduced-motion` CSS blocks |
 | 17 | Fixture → DataProvider + prod host scoping | **PARTIAL** — `next.config.ts` now scopes placeholder hosts to fixture/non-prod (`4b76bc29`); the full single-boundary data-layer swap is the remaining architectural item |
 | 18 | GroupAvatarMosaic hexes | **DONE** — no off-palette hexes remain |
@@ -603,4 +603,4 @@ Each §4 fix re-measured against the live tree. Statuses are verified by command
 
 **Additional fixes since the audit:** axe-core harness (`scripts/_axe-audit.mjs`, `_axe-full.mjs`); light-theme `--overlay` → 0.6 (`e3501875`); pulse neighbour-slide dim 55%→70% for the off-centre LiveBadge contrast (`d57c1c21`). **Expanded axe result: 83/83 routes, 0 serious+ violations.**
 
-**Remaining honest frontier:** (a) single `DataProvider` boundary replacing per-component `DATA_MODE` branches — architectural, multi-wave; (b) sell staged-flow redesign — needs a design pass; (c) PPR/App-Shell — Next 16 upgrade; (d) vitals ingestion endpoint — dev-console only today.
+**Remaining honest frontier:** (a) single `DataProvider` boundary replacing per-component `DATA_MODE` branches — architectural, multi-wave; (b) sell staged-flow redesign — needs a design pass; (c) PPR/App-Shell — Next 16 upgrade; (d) PPR/App-Shell — Next 16 upgrade.

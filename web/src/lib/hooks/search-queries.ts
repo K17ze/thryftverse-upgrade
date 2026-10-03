@@ -12,6 +12,7 @@
  * component falls back to the authored dataset.
  */
 
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchTrendingFeed } from '@/lib/api/services/feed';
 import { fetchTrendingSearches } from '@/lib/api/services/listings';
@@ -85,8 +86,9 @@ export function useTrendingListings(limit = 24) {
  *  evidence next to the query. */
 export function useTrendingSearches(limit = 6) {
   const query = useQuery({ ...trendingSearchesQueryOptions(limit), enabled: LIVE });
-  const entries = query.data ?? [];
-  return { ...query, entries, terms: entries.map((e) => e.query) };
+  const entries = useMemo(() => query.data ?? [], [query.data]);
+  const terms = useMemo(() => entries.map((e) => e.query), [entries]);
+  return { ...query, entries, terms };
 }
 
 /** Brands ranked by presence among real listings — no min-count gate;

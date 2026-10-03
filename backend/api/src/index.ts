@@ -1439,6 +1439,11 @@ function isPublicRoute(method: string, path: string) {
     'POST /auth/password-reset/confirm',
     'POST /compliance/kyc/webhook',
     'POST /compliance/kyc/webhooks/stripe',
+    // Telemetry ingest is optional-auth: the handler scrubs PII
+    // server-side and accepts a null user, so anonymous sessions (cold
+    // loads — the vitals that matter most) can still report. Rate limit
+    // applies upstream like every public route.
+    'POST /analytics/events/batch',
     'GET /compliance/privacy-policy',
     'GET /compliance/account-deletion',
     'GET /compliance/data-categories',
@@ -37669,8 +37674,14 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
   const { auctionId } = paramsSchema.parse(request.params);
   const { limit } = querySchema.parse(request.query);
 
-  const auctionExists = await db.query('SELECT id FROM auctions WHERE id = $1 LIMIT 1', [auctionId]);
-  if (!auctionExists.rowCount) {
+  const viewerUserId = request.authUser?.userId ?? null;
+
+  const auctionExists = await db.query<{ id: string; seller_id: string }>(
+    'SELECT id, seller_id FROM auctions WHERE id = $1 LIMIT 1',
+    [auctionId]
+  );
+  const auctionRow = auctionExists.rows[0];
+  if (!auctionRow) {
     reply.code(404);
     return { ok: false, error: 'Auction not found' };
   }
@@ -37715,7 +37726,13 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
       // Retraction stays visible in the ledger (eBay shows retracted
       // bids in bid history) — NULL while the bid is live.
       retractedAt: row.retracted_at,
-      retractedReason: row.retracted_reason,
+      // The reason is private to the bid owner and the auction seller —
+      // other viewers see the struck row but not why it was retracted.
+      retractedReason:
+        viewerUserId !== null &&
+        (viewerUserId === row.bidder_id || viewerUserId === auctionRow.seller_id)
+          ? row.retracted_reason
+          : null,
       createdAt: row.created_at,
     })),
   };
@@ -38514,17 +38531,40 @@ async function runAuctionBidRetraction(input: {
     // eBay window: inside the last 12h only bids ≤60min old are
     // retractable; with ≥12h remaining retraction is allowed until end.
     // The seller-cancel path is not window-bound.
+    //
+    // The window binds the bidder's whole PARTICIPATION, not the
+    // targeted row: it is evaluated against their OLDEST live non-auto
+    // row — their earliest binding bid. A fresh minimum bid placed
+    // inside the close window (or a fresh server-written auto row)
+    // cannot launder a stale participation into a retractable one.
     if (actor === 'bidder') {
+      const oldestManualBid = await client.query<{ created_at: string }>(
+        `
+          SELECT created_at
+          FROM auction_bids
+          WHERE auction_id = $1
+            AND bidder_id = $2
+            AND retracted_at IS NULL
+            AND is_auto = FALSE
+          ORDER BY created_at ASC, id ASC
+          LIMIT 1
+        `,
+        [auctionId, bid.bidder_id]
+      );
+      const participationStartedAt = oldestManualBid.rows[0]?.created_at;
       const window = evaluateBidRetractionWindow({
         endsAt: auction.ends_at,
-        bidCreatedAt: bid.created_at,
+        // Auto rows never qualify a bidder: the epoch fallback fails the
+        // 60-minute freshness check inside the close window while
+        // remaining harmless with ≥12h left.
+        bidCreatedAt: participationStartedAt ?? new Date(0),
       });
       if (window === 'window_closed') {
         await client.query('ROLLBACK');
         reply.code(400);
         return {
           ok: false,
-          error: 'This bid can no longer be retracted — retraction inside the final 12 hours is limited to bids placed in the last 60 minutes.',
+          error: 'This bid can no longer be retracted — retraction inside the final 12 hours is limited to bidding that began in the last 60 minutes.',
           code: 'RETRACTION_WINDOW_CLOSED',
         };
       }
@@ -38604,7 +38644,10 @@ async function runAuctionBidRetraction(input: {
       type: 'auction.bid.retracted',
       payload: {
         auctionId,
-        bidderId: bid.bidder_id,
+        // No bidderId — the topic is public and unmasking who dropped
+        // out leaks the masked-ledger identity. Price/count suffice;
+        // the seller and bidder learn who via their private
+        // notifications below.
         bidCount: nextBidCount,
         currentBidGbp: resolvedCurrentBidGbp,
         minimumNextBidGbp: minimumNextBid,
@@ -38986,10 +39029,22 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       return { ok: false, error: 'This auction has ended. Buy Now is no longer available.', code: 'AUCTION_ENDED' };
     }
 
-    // eBay parity — Buy Now is withdrawn the moment bidding opens.
-    // bid_count counts non-retracted rows (the retraction path rewrites
-    // it), so >0 means a live bid race: the fixed price no longer applies.
-    if (auction.bid_count > 0) {
+    // eBay parity — Buy Now is withdrawn the moment bidding opens and is
+    // NEVER re-armed. bid_count counts non-retracted rows only (the
+    // retraction path rewrites it), so a sole-bidder retraction would
+    // resurrect the fixed price — gate on bid HISTORY instead: any
+    // ledger row, retracted or not. The check runs inside the auction
+    // FOR UPDATE lock: the bid route locks the same row first, so a
+    // committed bid can never slip past this read.
+    const everBid = await client.query<{ has_bid_history: boolean }>(
+      `
+        SELECT EXISTS (
+          SELECT 1 FROM auction_bids WHERE auction_id = $1
+        ) AS has_bid_history
+      `,
+      [auctionId]
+    );
+    if (everBid.rows[0]?.has_bid_history) {
       await client.query('ROLLBACK');
       reply.code(409);
       return {
@@ -39399,6 +39454,7 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     anti_sniping_extension_seconds: number | null;
     anti_sniping_max_extensions: number | null;
     auction_sequence: number | null;
+    has_bid_history: boolean;
     created_at: string;
     title: string | null;
     image_url: string | null;
@@ -39442,6 +39498,9 @@ app.get('/auctions/:auctionId', async (request, reply) => {
         a.anti_sniping_extension_seconds,
         a.anti_sniping_max_extensions,
         (SELECT MAX(ab2.auction_sequence) FROM auction_bids ab2 WHERE ab2.auction_id = a.id) AS auction_sequence,
+        -- Buy Now never re-arms once bidding opened: existence over the
+        -- full ledger (retracted rows included), not the live bid_count.
+        EXISTS (SELECT 1 FROM auction_bids abh WHERE abh.auction_id = a.id) AS has_bid_history,
         a.created_at,
         l.title,
         COALESCE(
@@ -39618,7 +39677,15 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       startingBidGbp: Number(row.starting_bid_gbp),
       currentBidGbp: currentBid,
       minimumNextBidGbp: minimumNextBid,
+      // The seller-configured increment — emitted so create/relist flows
+      // can prefill the real value instead of falling back to 0.01.
+      minIncrementGbp: minIncrement,
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
+      // eBay parity: once any bid row exists (live or retracted) Buy Now
+      // is withdrawn for good — the wire route enforces the same gate;
+      // this flag is the honest projection for the CTA. Clients should
+      // hide Buy Now when true even if bidCount reads 0.
+      buyNowWithdrawn: row.has_bid_history === true,
       // T07: authoritative reserve price from the auctions table.
       // NULL means no reserve set (auction is effectively reserve-met).
       reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
@@ -39670,7 +39737,14 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       // Retracted rows stay in the ledger — clients render them struck
       // through. NULL while the bid is live.
       retractedAt: b.retracted_at,
-      retractedReason: b.retracted_reason,
+      // The retraction reason is private to the bid owner and the
+      // auction seller — everyone else sees the struck row but never
+      // why it died.
+      retractedReason:
+        viewerUserId !== null &&
+        (viewerUserId === b.bidder_id || viewerUserId === row.seller_id)
+          ? b.retracted_reason
+          : null,
     })),
     serverNow: new Date().toISOString(),
   };

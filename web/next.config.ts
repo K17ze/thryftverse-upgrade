@@ -42,6 +42,48 @@ const fixtureImageHosts: NonNullable<
   { protocol: 'http', hostname: '127.0.0.1' },
 ];
 
+// Deployed-media hosts for live builds: comma-separated hostnames (or
+// full origins — scheme is stripped since remotePatterns takes protocol
+// and hostname separately). Covers MinIO/S3-compatible stores and any
+// CDN alias the backend hands out in media URLs.
+const mediaHosts: NonNullable<
+  NextConfig['images']
+>['remotePatterns'] = (
+  process.env.NEXT_PUBLIC_MEDIA_HOSTNAMES ??
+  process.env.NEXT_PUBLIC_MEDIA_HOSTNAME ??
+  ''
+)
+  .split(',')
+  .map((h) => h.trim())
+  .filter(Boolean)
+  .map((h) => {
+    try {
+      const u = new URL(h.includes('://') ? h : `https://${h}`);
+      return {
+        protocol: u.protocol.replace(':', '') as 'https' | 'http',
+        hostname: u.hostname,
+        ...(u.port ? { port: u.port } : {}),
+      };
+    } catch {
+      return null;
+    }
+  })
+  .filter((h): h is NonNullable<typeof h> => h !== null);
+
+// A live production build with no media allowlist passes the build and
+// then 400s every remote image at runtime — warn loudly at config eval
+// (a hard throw would break deploys that serve media from the API origin).
+if (
+  process.env.NODE_ENV === 'production' &&
+  dataMode === 'live' &&
+  mediaHosts.length === 0
+) {
+  console.warn(
+    '[next.config] NEXT_PUBLIC_DATA_MODE=live with no NEXT_PUBLIC_MEDIA_HOSTNAMES — ' +
+      'only **.minio.dev is allowlisted; remote images will 400 if media is served elsewhere.',
+  );
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Verification builds can be redirected away from the dev server's
@@ -51,12 +93,10 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [75, 80, 90],
     remotePatterns: [
-      // Canonical media storage (MinIO/S3) — the only host a live build needs.
+      // Canonical media storage (MinIO/S3-compatible) — the built-in
+      // default; deployed hosts come from NEXT_PUBLIC_MEDIA_HOSTNAMES.
       { protocol: 'https', hostname: '**.minio.dev' },
-      // Optional CDN host for deployed media.
-      ...(process.env.NEXT_PUBLIC_MEDIA_HOSTNAME
-        ? [{ protocol: 'https' as const, hostname: process.env.NEXT_PUBLIC_MEDIA_HOSTNAME }]
-        : []),
+      ...mediaHosts,
       ...(dataMode === 'fixture' || process.env.NODE_ENV !== 'production'
         ? fixtureImageHosts
         : []),
