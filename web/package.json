@@ -15,6 +15,7 @@
     "perf:budget": "node scripts/check-perf-budgets.mjs",
     "a11y:triage": "node scripts/a11y-triage.mjs",
     "a11y:gate": "node scripts/a11y-gate.mjs",
+    "a11y:statement": "node scripts/_a11y-statement.mjs",
     "visual:capture": "node scripts/visual-capture.mjs",
     "visual:capture:both": "node scripts/visual-capture.mjs --theme=both",
     "visual:gate": "node scripts/visual-gate.mjs",

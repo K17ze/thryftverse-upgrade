@@ -19,9 +19,13 @@
 // this harness owns enumeration. `--gate` is provided so the same run can be
 // used as a manual release gate without a second pass.
 //
-// CI is deliberately not wired: the scan needs a production server, and
-// standing one up in CI needs a build + boot step the web job does not have
-// yet. Until then the manual gate is:
+// CI: the web-a11y-triage job in .github/workflows/ci-gates.yml runs this
+// harness on every build — production build + `next start`, exactly like the
+// web-accessibility job — and uploads .flagship/a11y-triage/ as an artifact.
+// It is wired without --gate and without continue-on-error: exit 0 means the
+// scan ran (findings are advisory), exit 2 means the measurement broke and
+// the job goes red. The blocking policy stays with a11y-gate.mjs; the manual
+// release-gate form remains:
 //   cd web && npm run a11y:triage -- --gate
 // (auto-builds when .next is absent; pass --rebuild after changing src/).
 import { spawn } from 'node:child_process';

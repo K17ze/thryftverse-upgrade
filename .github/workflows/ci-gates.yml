@@ -101,6 +101,14 @@ jobs:
         # the detector itself.
         run: node scripts/_chrome-budget.mjs
         working-directory: web
+      - name: Accessibility statement gate
+        # O22: /accessibility is a public promise page — it names a WCAG
+        # level, links a route for reporting a11y issues, dates its own
+        # review (must be ≤ 12 months old), and is reached from the footer.
+        # Static source check, no build needed; a rotted promise fails the
+        # build rather than silently publishing a withdrawn one.
+        run: npm run a11y:statement
+        working-directory: web
       - name: Build (CSS coverage input)
         # scripts/css-coverage.mjs reads .next/static/css — it exits 2 when no
         # built stylesheet exists, so the build is part of the gate, not
@@ -219,6 +227,58 @@ jobs:
           path: research/audit-views/a11y-ci*/
           retention-days: 14
 
+  web-a11y-triage:
+    name: Web accessibility triage
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The enumeration half of the accessibility contract (finding O22): axe
+    # 4.14 with the full WCAG 2.x A/AA + best-practice tag set over 9 routes
+    # × dark+light, plus the operable-geometry probe, triaged severity →
+    # rule → route into .flagship/a11y-triage/. Same production-build
+    # contract as the gate job (fixture data, pinned browser context).
+    #
+    # Blocking on the harness, not on findings — deliberately no
+    # continue-on-error and deliberately no --gate. a11y-triage.mjs exits 0
+    # when the scan ran (violations are reported, not failed: blocking
+    # policy belongs to the web-accessibility job's narrower rule set) and
+    # exits 2 only when the measurement itself failed — a scan ERRORed or
+    # every route SKIPped. That clean contract is what makes this a rot
+    # gate: findings stay advisory in the artifact, but a triage that stops
+    # running turns the job red instead of going silently unmeasured again.
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build
+      - name: Accessibility triage (dark + light)
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          npx next start -p 3000 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
+          npm run a11y:triage
+          status=$?
+          kill %1
+          exit $status
+      - name: Upload triage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-a11y-triage
+          path: .flagship/a11y-triage/
+          retention-days: 14
+
   web-visual-regression:
     name: Web visual regression
     runs-on: ubuntu-latest
@@ -258,7 +318,9 @@ jobs:
           npx next start -p 3000 > /tmp/next-start.log 2>&1 &
           for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
           npm run visual:gate -- --theme=both --baseline=../research/audit-views/visual-baseline --out=../research/audit-views/visual-current
+          status=$?
           kill %1
+          exit $status
       - name: Upload captures
         if: always()
         uses: actions/upload-artifact@v4
