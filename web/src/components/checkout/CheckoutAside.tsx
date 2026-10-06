@@ -239,9 +239,10 @@ export function CheckoutAside({
 
       {/* Sticky commit bar — below lg the summary falls under the rail,
           so Place order would sit below the fold at review (Baymard).
-          Clears the 68px mobile tab bar (<md); a hairline-topped flat
-          strip, same grammar as the tab bar. */}
-      <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-sticky border-t border-border-subtle bg-surface px-4 py-3 md:bottom-0 lg:hidden">
+          Checkout is enclosed (AppShell drops the tab bar), so the bar
+          pins to the viewport edge, clearing only the safe-area inset;
+          a hairline-topped flat strip, same grammar as the tab bar. */}
+      <div className="fixed inset-x-0 bottom-[env(safe-area-inset-bottom,0px)] z-sticky border-t border-border-subtle bg-surface px-4 py-3 lg:hidden">
         <div className="mx-auto flex max-w-board items-center gap-3">
           <p className="shrink-0">
             <span className="block text-meta text-text-muted">Total</span>
