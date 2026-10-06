@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { DATA_MODE } from '@/lib/api/client';
+import { CoOwnNav } from '@/components/coown/CoOwnNav';
 
 interface HubHeaderProps {
   openCount: number;
@@ -44,64 +43,7 @@ export function HubHeader({
           ) : null}
         </p>
       </div>
-      <nav aria-label="Co-Own" className="flex items-center gap-5">
-        {DATA_MODE !== 'live' ? (
-          <Link
-            href="/co-own/pools"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Pools
-          </Link>
-        ) : null}
-        <Link
-          href="/co-own/leaderboard"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Leaderboard
-        </Link>
-        <Link
-          href="/co-own/ledger"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Tape
-        </Link>
-        <Link
-          href="/co-own/portfolio"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Portfolio
-        </Link>
-        <Link
-          href="/co-own/orders"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Orders
-        </Link>
-        <Link
-          href="/co-own/distributions"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Income
-        </Link>
-        <Link
-          href="/co-own/alerts"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Alerts
-        </Link>
-        <Link
-          href="/co-own/guide"
-          className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-        >
-          Guide
-        </Link>
-        <Link
-          href="/co-own/create"
-          className="text-body font-medium text-text-primary underline-offset-4 hover:underline"
-        >
-          Issue
-        </Link>
-      </nav>
+      <CoOwnNav />
     </header>
   );
 }

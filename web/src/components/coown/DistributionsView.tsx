@@ -10,7 +10,7 @@
  * - DripSection: live-mode automatic reinvestment controls
  */
 
-import Link from 'next/link';
+import { CoOwnNav } from '@/components/coown/CoOwnNav';
 import { useRouter } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -127,20 +127,7 @@ export function DistributionsView() {
             Income paid (and scheduled) across your Co-Own holdings
           </p>
         </div>
-        <nav aria-label="Co-Own" className="flex items-center gap-5">
-          <Link
-            href="/co-own/portfolio"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Portfolio
-          </Link>
-          <Link
-            href="/co-own"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Markets
-          </Link>
-        </nav>
+        <CoOwnNav />
       </header>
 
       {/* DRIP — per-asset reinvestment enrolment */}

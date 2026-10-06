@@ -7,7 +7,7 @@
  * destructive action behind a confirm sheet.
  */
 
-import Link from 'next/link';
+import { CoOwnNav } from '@/components/coown/CoOwnNav';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -85,14 +85,7 @@ export function PriceAlertsView() {
               : `${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'} across Co-Own markets`}
           </p>
         </div>
-        <nav aria-label="Co-Own" className="flex items-center gap-5">
-          <Link
-            href="/co-own"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Markets
-          </Link>
-        </nav>
+        <CoOwnNav />
       </header>
 
       {requiresAuth ? (

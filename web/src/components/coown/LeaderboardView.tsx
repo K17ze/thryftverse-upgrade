@@ -15,6 +15,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { CoOwnNav } from '@/components/coown/CoOwnNav';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -237,14 +238,7 @@ export function LeaderboardView() {
             <span className="tnum">{gbpCompact(totalVolume)} traded today</span>
           </p>
         </div>
-        <nav aria-label="Co-Own" className="flex items-center gap-5">
-          <Link href="/co-own" className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
-            Markets
-          </Link>
-          <Link href="/co-own/ledger" className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
-            Tape
-          </Link>
-        </nav>
+        <CoOwnNav />
       </header>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">

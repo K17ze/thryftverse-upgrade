@@ -10,6 +10,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { CoOwnNav } from '@/components/coown/CoOwnNav';
 import { Chip } from '@/components/ui/Chip';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -120,20 +121,7 @@ export function MarketTapeView() {
             Public executions across every Co-Own market · counterparties masked
           </p>
         </div>
-        <nav aria-label="Co-Own" className="flex items-center gap-5">
-          <Link
-            href="/co-own"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Markets
-          </Link>
-          <Link
-            href="/co-own/leaderboard"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Leaderboard
-          </Link>
-        </nav>
+        <CoOwnNav />
       </header>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">

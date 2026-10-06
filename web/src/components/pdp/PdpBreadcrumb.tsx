@@ -71,9 +71,13 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
         <li aria-hidden>
           <Icon name="forward" size={12} className="text-border" />
         </li>
+        {/* Deepest crumb marks the trail's current location —
+            aria-current="location", not "page": the sub crumb links to
+            the category scope, not the PDP itself. */}
         <li>
           <Link
             href={`/category/${category.slug}`}
+            aria-current={sub ? undefined : 'location'}
             className="pressable rounded-sm hover:text-text-primary"
           >
             {category.name}
@@ -88,12 +92,13 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
               {subNode ? (
                 <Link
                   href={`/category/${category.slug}?sub=${encodeURIComponent(subNode.id)}`}
+                  aria-current="location"
                   className="pressable rounded-sm hover:text-text-primary"
                 >
                   {subNode.name}
                 </Link>
               ) : (
-                <span>{sub}</span>
+                <span aria-current="location">{sub}</span>
               )}
             </li>
           </>

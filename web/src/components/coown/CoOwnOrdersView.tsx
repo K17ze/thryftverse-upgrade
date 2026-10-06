@@ -7,7 +7,7 @@
  * - useCoOwnOrdersWorkflow: queries, side filter, open/terminal/history derivations, highlight scrolling
  */
 
-import Link from 'next/link';
+import { CoOwnNav } from '@/components/coown/CoOwnNav';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -75,20 +75,7 @@ export function CoOwnOrdersView() {
             still act on, then the settled record.
           </p>
         </div>
-        <nav aria-label="Co-Own" className="flex items-center gap-5">
-          <Link
-            href="/co-own"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Markets
-          </Link>
-          <Link
-            href="/co-own/portfolio"
-            className="text-body font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            Portfolio
-          </Link>
-        </nav>
+        <CoOwnNav />
       </header>
 
       {/* Side chips — filter resting orders and the history feed together. */}

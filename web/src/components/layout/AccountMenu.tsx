@@ -119,6 +119,13 @@ export function AccountMenu() {
               key={d.href}
               href={d.href}
               role="menuitem"
+              // Section grammar, same match the header navs use: the
+              // destination stays "current" while anywhere inside it.
+              aria-current={
+                pathname === d.href || pathname.startsWith(`${d.href}/`)
+                  ? 'page'
+                  : undefined
+              }
               className="flex items-center gap-3 px-4 py-2.5 text-body text-text-primary hover:bg-row focus:bg-row"
             >
               <Icon name={d.icon} size={20} className="text-text-secondary" />
