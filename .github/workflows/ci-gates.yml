@@ -101,6 +101,12 @@ jobs:
         # the detector itself.
         run: node scripts/_chrome-budget.mjs
         working-directory: web
+      - name: Functional-colour literal triage (report-only)
+        # W32-E: every rgba()/rgb() literal outside the token tier must
+        # hold a class-a entry in .flagship/wave32/rgba-triage.json.
+        # Always exits 0 — un-triaged sites surface in the artifact.
+        run: node scripts/_rgba-literals.mjs
+        working-directory: web
       - name: Accessibility statement gate
         # O22: /accessibility is a public promise page — it names a WCAG
         # level, links a route for reporting a11y issues, dates its own

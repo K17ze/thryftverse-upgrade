@@ -11,6 +11,7 @@
     "anti-patterns": "node scripts/anti-patterns.mjs",
     "style:triage": "node scripts/_style-literals.mjs",
     "chrome:budget": "node scripts/_chrome-budget.mjs",
+    "rgba:triage": "node scripts/_rgba-literals.mjs",
     "css:coverage": "node scripts/css-coverage.mjs",
     "perf:budget": "node scripts/check-perf-budgets.mjs",
     "a11y:triage": "node scripts/a11y-triage.mjs",

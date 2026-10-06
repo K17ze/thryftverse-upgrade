@@ -35,6 +35,10 @@
  *   node scripts/a11y-audit.mjs --stdout   # print report, do not write
  *   node scripts/a11y-audit.mjs --strict   # exit 1 if any pair fails AA-normal
  *                                          # or any candidate is found
+ *   node scripts/a11y-audit.mjs --strict-contrast   # exit 1 on measured
+ *                                          # contrast failures only —
+ *                                          # the heuristic legs stay
+ *                                          # report-only (CI gate flag)
  *
  * Intended package wiring (NOT installed — shared checkout, do not edit
  * package.json here):
@@ -53,6 +57,7 @@ const REPORT_PATH = join(REPO, '.flagship', 'wave32', 'F-report.md');
 const ARGS = new Set(process.argv.slice(2));
 const TO_STDOUT = ARGS.has('--stdout');
 const STRICT = ARGS.has('--strict');
+const STRICT_CONTRAST = ARGS.has('--strict-contrast');
 
 // ────────────────────────────────────────────────────────────────────────────
 // Colour math (mirrors src/utils/accessibility.ts, extended with alpha)
@@ -885,12 +890,17 @@ if (hitArea.borderline.length) {
 }
 md.push('## 3 · Screen-reader label coverage — icon/media-only interactive elements');
 md.push('');
+md.push('Icon/media-only elements have no text child to act as an accessible name —');
+md.push('without `accessibilityLabel` they announce as a bare "button".');
+md.push('');
 md.push('| Bucket | Count |');
 md.push('|---|---|');
-md.push(`| Icon/media-only with accessibilityLabel | ${labels.covered} |`);
-md.push(`| **Icon/media-only missing accessibilityLabel** | ${labels.missing.length} |`);
-md.push(`| Intentionally hidden (accessible={false}) | ${labels.hidden} |`);
-md.push(`| Text-bearing or labelled-by-content | ${labels.textCovered} |`);
+md.push(`| Icon/media-only elements (excl. hidden) | ${labels.iconMedia} |`);
+md.push(`| — with accessibilityLabel | ${labels.iconMediaLabelled} |`);
+md.push(`| — **missing accessibilityLabel** | ${labels.missing.length} |`);
+md.push(`| Intentionally hidden (accessible={false} / accessibilityElementsHidden) | ${labels.hidden} |`);
+md.push(`| Text-bearing elements (text child provides the name) | ${labels.textBearing} |`);
+md.push(`| — of those also carrying explicit accessibilityLabel | ${labels.textBearingLabelled} |`);
 md.push('');
 if (labels.missing.length) {
   md.push('Missing-label candidates (file:line):');
@@ -938,9 +948,12 @@ if (TO_STDOUT) {
 console.log(`contrast: ${contrastRows.length} pairs measured, ${fails.length} below AA-normal, ${hardFails.length} below 3:1 floor`);
 console.log(`scrim: ${scrimRows.length} rows · accents: ${accentRows.length} rows · direction: ${dirRows.length} rows`);
 console.log(`hit-area: ${elements.length} elements → ${hitArea.candidates.length} candidates, ${hitArea.borderline.length} borderline, ${hitArea.pass.length} pass-est, ${hitArea.unresolved.length} unresolved`);
-console.log(`labels: ${labels.covered} covered / ${labels.missing.length} missing on icon-or-media-only elements`);
+console.log(`labels: ${labels.iconMediaLabelled}/${labels.iconMedia} icon-or-media-only elements labelled, ${labels.missing.length} missing`);
 
 if (STRICT && (hardFails.length > 0 || hitArea.candidates.length > 0)) {
+  process.exit(1);
+}
+if (STRICT_CONTRAST && fails.length > 0) {
   process.exit(1);
 }
 process.exit(0);
