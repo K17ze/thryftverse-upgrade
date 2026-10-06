@@ -477,7 +477,7 @@ function createDrawStyles(colors: ThemeColors) {
     drawCanvasHintText: {
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.meta.size,
-      color: colors.scrimTextTertiary,
+      color: colors.scrimTextSecondary,
       letterSpacing: 0.3 },
     brushSizeRow: { flexDirection: 'row', gap: Space.md, alignItems: 'center', paddingVertical: Space.xs },
     brushSizeOption: { width: 44, height: 44, borderRadius: Radius.full, justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },

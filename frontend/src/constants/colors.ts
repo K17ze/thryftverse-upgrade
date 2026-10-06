@@ -41,8 +41,9 @@ export const DARK_COLORS = {
   // 4. TEXT - Three levels of hierarchy + inverse for on-brand surfaces
   textPrimary: '#FFFFFF',
   textSecondary: '#A3A3A3',
-  // WCAG 2.2 AA: 5.2:1 on surface #141414, 4.81:1 on surfaceAlt #1C1C1C (was #7A7A7A at 4.29:1/3.97:1 — failed AA)
-  textMuted: '#888888',
+  // WCAG 2.2 AA: 5.48:1 on surface #141414, 5.07:1 on surfaceAlt #1C1C1C,
+  // 4.62:1 on surfaceElevated #242424 (was #888888 at 4.38:1 on elevated — failed AA)
+  textMuted: '#8C8C8C',
   textInverse: '#000000',
 
   // 5. BORDERS - Subtle separators
@@ -72,7 +73,7 @@ export const DARK_COLORS = {
   successBorder: 'rgba(33,86,52,0.20)',
   coownUpBorder: 'rgba(28,86,49,0.20)',
   coownDownBorder: 'rgba(95,22,22,0.20)',
-  commerceTrustBorder: 'rgba(74,122,196,0.20)',
+  commerceTrustBorder: 'rgba(100,144,208,0.20)',
 
   // Co-Own financial truth — up/down movement only. Per Design.md
   // proposed-semantic: coown-up #1C5631, coown-down #5F1616.
@@ -85,11 +86,15 @@ export const DARK_COLORS = {
 
   // Semantic accent colors from Design.md proposed-semantic section.
   // Used for category icon badges and contextual accents — never decorative.
-  social: '#9A6B7A',
-  discovery: '#B85566',
-  commerceTrust: '#4A7AC4',
-  commerceTrustSubtle: 'rgba(74,122,196,0.10)',
-  discoverySubtle: 'rgba(184,85,102,0.12)',
+  // Dark values lifted for WCAG AA: these accents also render status text
+  // (order status labels, notification action text, lifecycle step labels —
+  // wave33 audit). social was #9A6B7A (4.17:1 on surface), discovery was
+  // #B85566 (3.97:1), commerceTrust was #4A7AC4 (4.27:1) — all under 4.5.
+  social: '#AC8290',        // 5.57:1 on surface, 4.69:1 on surfaceElevated
+  discovery: '#CC7080',     // 5.44:1 on surface, 4.58:1 on surfaceElevated
+  commerceTrust: '#6490D0', // 5.65:1 on surface, 4.76:1 on surfaceElevated
+  commerceTrustSubtle: 'rgba(100,144,208,0.10)',
+  discoverySubtle: 'rgba(204,112,128,0.12)',
   // @deprecated Premium accent — many external consumers remain. Do not add
   // new uses; creator surfaces should use neutral tokens per AGENTS.md §4.
   bronzeSubtle: 'rgba(138,106,63,0.12)',
@@ -103,15 +108,25 @@ export const DARK_COLORS = {
   // Text over media scrims — always white regardless of theme
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
-  scrimTextTertiary: 'rgba(255,255,255,0.40)',
+  // Subtle on-media CHROME (borders, tracks, grid rules, skeleton bars) —
+  // not a body-text rung: 4.5:1 on a bright-image scrim would need ~0.92
+  // alpha, collapsing the hierarchy into scrimTextSecondary. 0.60 sits at
+  // ~3.2:1 on the worst-case composited scrim (was 0.40 at 2.28:1 — below
+  // the 3:1 non-text bar). Legible text on scrims must use
+  // scrimTextSecondary/scrimTextPrimary (wave33).
+  scrimTextTertiary: 'rgba(255,255,255,0.60)',
   // On-media warning — theme-stable; ~4.6:1 against the worst case
   // (bright imagery under the 0.6 scrim). Theme warningText fails there.
   scrimWarning: '#FDE3BC',
   // On-media danger — ~4.8:1 against the same worst case.
   scrimDanger: '#FFE4E0',
-  // Price deltas over media scrims — light enough to read on dark scrim in both themes
-  scrimDeltaPositive: '#158d41',
-  scrimDeltaNegative: '#a22e2e',
+  // Price/status deltas over media scrims — theme-stable like scrimWarning/
+  // scrimDanger: pale hues that hold ≥4.5:1 on the worst-case composited
+  // scrim (#666666 — 0.6 black over white imagery). The previous deep
+  // market hues (#158d41 / #a22e2e, and #3a9d5e / #852a2a in light)
+  // measured 1.2–1.7:1 there — illegible on bright media (wave33).
+  scrimDeltaPositive: '#C4F0D4', // 4.58:1 worst-case, 16.8:1 on dark imagery
+  scrimDeltaNegative: '#FFE0DA', // 4.63:1 worst-case, 16.9:1 on dark imagery
 
   // Media overlay — semantic tokens for text/shadows on top of images.
   // These express intent (media overlay) not mechanism (scrim). Always
@@ -174,8 +189,9 @@ export const LIGHT_COLORS = {
   // 4. TEXT - Three levels of hierarchy + inverse for on-brand surfaces
   textPrimary: '#000000',
   textSecondary: '#666666',
-  // WCAG 2.2 AA: 4.82:1 on surface #F5F5F5, 4.56:1 on surfaceAlt #EFEFEF (was #767676 at 4.17:1/3.95:1 — failed AA)
-  textMuted: '#6C6C6C',
+  // WCAG 2.2 AA: 4.97:1 on surface #F5F5F5, 4.70:1 on surfaceAlt #EFEFEF,
+  // 4.54:1 on rowPressed #EBEBEB (was #6C6C6C at 4.40:1 on rowPressed — failed AA)
+  textMuted: '#6A6A6A',
   textInverse: '#FFFFFF',
 
   // 5. BORDERS - Subtle separators
@@ -224,21 +240,23 @@ export const LIGHT_COLORS = {
 
   // @deprecated Premium accents — used sparingly. Do not add new uses;
   // creator surfaces should use neutral tokens per AGENTS.md §4.
-  antiqueGold: '#C9A46A',
+  // Light rendering darkened to #8A6420 — #C9A46A measured 2.14:1 on
+  // surface #F5F5F5, below even the 3:1 non-text bar for the icons,
+  // status dots and chart accents that consume it (wave33).
+  antiqueGold: '#8A6420',
   /** @deprecated Premium accent — many external consumers remain. */
   bronze: '#8A6A3F',
-  // Text over media scrims — always white regardless of theme
+  // Text over media scrims — always white regardless of theme.
+  // scrim tokens are theme-invariant — same values as the dark table
+  // (see DARK_COLORS comments): tertiary is subtle chrome at ~3.2:1
+  // worst-case, deltas are scrim-safe pale hues at ≥4.5:1 worst-case.
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
-  scrimTextTertiary: 'rgba(255,255,255,0.40)',
-  // On-media warning — theme-stable; ~4.6:1 against the worst case
-  // (bright imagery under the 0.6 scrim). Theme warningText fails there.
+  scrimTextTertiary: 'rgba(255,255,255,0.60)',
   scrimWarning: '#FDE3BC',
-  // On-media danger — ~4.8:1 against the same worst case.
   scrimDanger: '#FFE4E0',
-  // Price deltas over media scrims — light enough to read on dark scrim in both themes
-  scrimDeltaPositive: '#3a9d5e',
-  scrimDeltaNegative: '#852a2a',
+  scrimDeltaPositive: '#C4F0D4',
+  scrimDeltaNegative: '#FFE0DA',
 
   // Media overlay — semantic tokens for text/shadows on top of images.
   // These express intent (media overlay) not mechanism (scrim). Always
@@ -399,14 +417,20 @@ export const MARKET_COLORS = {
 } as const;
 
 // Direction semantics — derived from existing success/danger hue family.
-// Dark forest green and dark cherry red, lifted ~1 stop for tick contrast.
 // Always paired with ▲ / ▼ / − glyph and sign — never colour alone.
+// Consumed ONLY by CoOwnCandleChart (candle/wick strokes, body + volume
+// fills) — numeric direction TEXT resolves through the themed
+// coownUp/coownDown/textMuted tokens in CoOwnNumericText. This table is a
+// single theme-invariant set, so each value is tuned to clear the 3:1
+// non-text bar on BOTH themes' surfaces (was #1A6B3A/#8B2020/#A3A3A3 at
+// 1.97–3.02:1 depending on theme/surface — wave33). Fills are 9% tints
+// of the same hue.
 export const DIRECTION_COLORS = {
-  up: '#1A6B3A',
-  upFill: '#1A6B3A18',
-  down: '#8B2020',
-  downFill: '#8B202018',
-  flat: '#A3A3A3',
+  up: '#2F7F4A',      // 3.73:1 dark surface / 4.53:1 light surface
+  upFill: '#2F7F4A18',
+  down: '#B04A44',    // 3.43:1 dark surface / 4.93:1 light surface
+  downFill: '#B04A4418',
+  flat: '#888888',    // 5.20:1 dark surface / 3.25:1 light surface
 } as const;
 
 // Depth-bar semantics — same direction hues at lower alpha.

@@ -160,7 +160,7 @@ function createStyles(colors: ThemeColors) {
     errorSub: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.body.fontFamily,
-      color: colors.scrimTextTertiary },
+      color: colors.scrimTextSecondary },
     retryBtn: {
       marginTop: Space.sm,
       minHeight: Control.hit,

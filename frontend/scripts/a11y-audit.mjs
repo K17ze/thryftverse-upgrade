@@ -278,8 +278,15 @@ function buildPairs() {
     pairs.push({ group: 'coown', fg: s, bg: `${s}Subtle`, bgOver: 'surface' });
   }
   // Semantic accents used as text/labels (colors.ts-only tokens)
-  for (const s of ['social', 'discovery', 'commerceTrust', 'antiqueGold', 'ratingStar']) {
+  for (const s of ['social', 'discovery', 'commerceTrust']) {
     pairs.push({ group: 'accent-text', fg: s, bg: 'surface' });
+  }
+  // Accent tokens whose verified usage is icon/decorative only
+  // (ratingStar: AppIcon star glyphs everywhere, accessible={false};
+  // antiqueGold: status dots + chart accents) — the applicable bar is
+  // the 3:1 non-text/UI-component floor, not the 4.5 text bar.
+  for (const s of ['antiqueGold', 'ratingStar']) {
+    pairs.push({ group: 'accent-icon', fg: s, bg: 'surface', bar: AA_LARGE });
   }
   pairs.push({ group: 'accent-text', fg: 'commerceTrust', bg: 'commerceTrustSubtle', bgOver: 'surface' });
   // Brand as foreground (selected tab icons, links, tinted text) — default accent
@@ -354,9 +361,9 @@ for (const mode of ['dark', 'light']) {
       const r = contrastRatio(fgVal, bgVal, underlay);
       contrastRows.push({
         theme: mode, variant, group: p.group,
-        pair: `${p.fg} on ${p.bg}${p.bgOver ? ` ∘${p.bgOver}` : ''}`,
+        pair: `${p.fg} on ${p.bg}${p.bgOver ? ` ∘${p.bgOver}` : ''}${p.bar && p.bar !== AA_NORMAL ? ` (non-text ${p.bar}:1)` : ''}`,
         fgVal, bgVal, underlayVal: p.bgOver ? t[p.bgOver] : undefined,
-        ratio: r,
+        ratio: r, bar: p.bar ?? AA_NORMAL,
       });
     }
   }
@@ -425,15 +432,71 @@ const INTERACTIVE_TAGS = [
   'TouchableOpacity', 'TouchableHighlight',
   'TouchableWithoutFeedback', 'TouchableNativeFeedback',
 ];
-const ICON_TAGS = ['Ionicons', 'AppIcon', 'Svg', 'SvgXml'];
-const MEDIA_TAGS = ['Image', 'AppImage', 'ImageBackground', 'ExpoImage', 'Avatar'];
+const ICON_TAGS = ['Ionicons', 'AppIcon', 'Svg', 'SvgXml', 'CreatorGlyph', 'AppGlyph'];
+const MEDIA_TAGS = ['Image', 'AppImage', 'ImageBackground', 'ExpoImage', 'Avatar', 'CachedImage', 'CreatorCanvas'];
 const TAG_RE = new RegExp(`<(${INTERACTIVE_TAGS.join('|')})\\b`, 'g');
 const ICON_RE = new RegExp(`<(${ICON_TAGS.join('|')})\\b`);
 const MEDIA_RE = new RegExp(`<(${MEDIA_TAGS.join('|')})\\b`);
-const TEXT_RE = /<(?:[\w.]+\.)?Text\b|<(?:AppText|StyledText)\b/;
+// Text primitives: RN <Text>/<*.Text>, the ui/Text.tsx role components
+// (Caption, Body, Headline, Title*, Price*, Meta, T.*), and any *Text-named
+// custom component (CoOwnNumericText, MonoText, …).
+const TEXT_PRIMITIVES = ['Caption', 'CaptionEmphasis', 'Body', 'BodyEmphasis', 'Headline',
+  'Title1', 'Title2', 'Title3', 'Price', 'PriceCompact', 'PriceLarge', 'Meta',
+  'AppText', 'StyledText', 'Display', 'Eyebrow'];
+const TEXT_RE = new RegExp(
+  `<(?:[\\w.]+\\.)?Text\\b|<\\w*Text\\b|<(?:${TEXT_PRIMITIVES.join('|')})\\b|<T\\.\\w+\\b`
+);
 
-const ICON_SIZE_TOKENS = { micro: 12, xs: 14, sm: 16, md: 20, lg: 24, xl: 28, hero: 32, display: 48 };
-const ICON_GRAMMAR_TOKENS = { standard: 22, metadata: 16, badge: 12, hero: 28 };
+// Design-token dimension values — lets the heuristic resolve
+// `width: Control.hit`, `size={IconSize.md}`, `Space.xxl + Space.xs`, etc.
+const DIM_TOKENS = (() => {
+  const t = {};
+  const space = { xxs: 2, xs: 4, sm: 8, smMd: 12, md: 16, lg: 24, xl: 32, xxl: 48 };
+  const iconSize = { micro: 12, xs: 14, sm: 16, md: 20, lg: 24, xl: 28, hero: 32, display: 48 };
+  const iconGrammar = { standard: 22, metadata: 16, badge: 12, hero: 28 };
+  for (const [k, v] of Object.entries(space)) t[`Space.${k}`] = v;
+  for (const [k, v] of Object.entries(iconSize)) t[`IconSize.${k}`] = v;
+  for (const [k, v] of Object.entries(iconGrammar)) t[`IconGrammar.${k}`] = v;
+  Object.assign(t, {
+    'Control.hit': 44, 'Control.chrome': 36, 'Control.chromeCompact': 32,
+    'Control.icon': 22, 'Control.iconCompact': 18,
+    'IconHitTarget.min': 44, 'IconHitTarget.preferred': 48,
+    'MIN_TOUCH_TARGET.default': 44, 'MIN_TOUCH_TARGET.critical': 48,
+    'ThumbSize.dock': 40, 'ThumbSize.sm': 64, 'ThumbSize.md': 72, 'ThumbSize.lg': 80,
+  });
+  return t;
+})();
+
+/** Resolve a style value expression to a number: literal, token ref,
+ *  module-level numeric const (`PLAY_HIT_TARGET`), or simple arithmetic
+ *  over known tokens (`Space.xxl + Space.xs`). */
+function resolveDimExpr(raw, fileConsts) {
+  if (raw === undefined || raw === null) return undefined;
+  const s = String(raw).trim();
+  if (/^[\d.]+$/.test(s)) return Number(s);
+  let sub = s.replace(/\b(?:Space|IconSize|IconGrammar|Control|IconHitTarget|ThumbSize|MIN_TOUCH_TARGET)\.\w+/g,
+    (tok) => String(DIM_TOKENS[tok] ?? 'NaN'));
+  if (fileConsts) {
+    sub = sub.replace(/\b[A-Z][A-Z0-9_]+\b/g, (tok) =>
+      fileConsts[tok] !== undefined ? String(fileConsts[tok]) : tok);
+  }
+  if (!/^[\d. +\-*/()]+$/.test(sub)) return undefined;
+  try {
+    // eslint-disable-next-line no-eval
+    const v = eval(`(${sub})`);
+    return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+  } catch { return undefined; }
+}
+
+/** Collect `const NAME = <number>;` at module level so style dims like
+ *  `width: PLAY_HIT_TARGET` resolve. */
+function extractFileConsts(src) {
+  const out = {};
+  const re = /\bconst\s+([A-Z][A-Z0-9_]+)\s*=\s*(-?\d+(?:\.\d+)?)\s*;/g;
+  let m;
+  while ((m = re.exec(src)) !== null) out[m[1]] = Number(m[2]);
+  return out;
+}
 const ANIMATED_PRESSABLE_DEFAULT_SLOP = 12; // AnimatedPressable.DEFAULT_HIT_SLOP
 const HIT_TARGET = 44;
 const WCAG_MIN = 24; // WCAG 2.2 SC 2.5.8 floor
@@ -541,7 +604,7 @@ function stripExpressions(s) {
 }
 
 /** Extract per-name dimension hints from `StyleSheet.create({...})` blocks. */
-function extractStyleSheetDims(src) {
+function extractStyleSheetDims(src, fileConsts) {
   const dims = {};
   const re = /StyleSheet\.create\s*\(\s*\{/g;
   let m;
@@ -560,8 +623,8 @@ function extractStyleSheetDims(src) {
       if (styleClose === -1) continue;
       const styleBody = body.slice(styleOpen, styleClose + 1);
       const num = (prop) => {
-        const mm = new RegExp(`${prop}\\s*:\\s*(\\d+(?:\\.\\d+)?)`).exec(styleBody);
-        return mm ? Number(mm[1]) : undefined;
+        const mm = new RegExp(`${prop}\\s*:\\s*([^,}\\n]+)`).exec(styleBody);
+        return mm ? resolveDimExpr(mm[1], fileConsts) : undefined;
       };
       dims[nm[1]] = {
         width: num('width'), height: num('height'),
@@ -575,10 +638,10 @@ function extractStyleSheetDims(src) {
 }
 
 /** Resolve numeric hit-area hints from a tag's style prop + stylesheet dims. */
-function resolveTagDims(openingTag, sheetDims) {
+function resolveTagDims(openingTag, sheetDims, fileConsts) {
   const num = (prop) => {
-    const m = new RegExp(`${prop}\\s*:\\s*(\\d+(?:\\.\\d+)?)`).exec(openingTag);
-    return m ? Number(m[1]) : undefined;
+    const m = new RegExp(`${prop}\\s*:\\s*([^,}\\n]+)`).exec(openingTag);
+    return m ? resolveDimExpr(m[1], fileConsts) : undefined;
   };
   let d = {
     width: num('width'), height: num('height'),
@@ -627,7 +690,8 @@ const elements = [];
 
 for (const file of files) {
   const src = readFileSync(file, 'utf-8');
-  const sheetDims = extractStyleSheetDims(src);
+  const fileConsts = extractFileConsts(src);
+  const sheetDims = extractStyleSheetDims(src, fileConsts);
   TAG_RE.lastIndex = 0;
   let m;
   while ((m = TAG_RE.exec(src)) !== null) {
@@ -655,24 +719,29 @@ for (const file of files) {
     const iconOnly = hasIcon && !hasTextEl && !hasLiteralText;
     const mediaOnly = !hasIcon && hasMedia && !hasTextEl && !hasLiteralText;
 
-    // glyph size hint: size={N} | size="N" | size={IconSize.x}
+    // glyph size hint: size={22} | size="22" | size={IconSize.md} |
+    // size={IconGrammar.standard} | size={Control.icon} | token arithmetic
     let glyph;
-    const gs = [...children.matchAll(/size\s*=\s*\{?(\d+(?:\.\d+)?)\}?/g)];
-    for (const g of gs) glyph = Math.max(glyph ?? 0, Number(g[1]));
-    const tok = [...children.matchAll(/size\s*=\s*\{?\s*IconSize\.(\w+)/g)];
-    for (const t of tok) if (ICON_SIZE_TOKENS[t[1]]) glyph = Math.max(glyph ?? 0, ICON_SIZE_TOKENS[t[1]]);
-    const gtok = [...children.matchAll(/size\s*=\s*\{?\s*IconGrammar\.(\w+)/g)];
-    for (const t of gtok) if (ICON_GRAMMAR_TOKENS[t[1]]) glyph = Math.max(glyph ?? 0, ICON_GRAMMAR_TOKENS[t[1]]);
+    const sizeExprs = [
+      ...[...children.matchAll(/size\s*=\s*\{([^}]*)\}/g)].map((m2) => m2[1]),
+      ...[...children.matchAll(/size\s*=\s*"(\d+(?:\.\d+)?)"/g)].map((m2) => m2[1]),
+      ...[...children.matchAll(/size\s*=\s*'(\d+(?:\.\d+)?)'/g)].map((m2) => m2[1]),
+    ];
+    const ICON_SIZE_KEYS = { micro: 12, xs: 14, sm: 16, md: 20, lg: 24, xl: 28, hero: 32, display: 48 };
+    for (const e of sizeExprs) {
+      const key = String(e).trim().replace(/^['"]|['"]$/g, '');
+      const v = resolveDimExpr(e, fileConsts) ?? ICON_SIZE_KEYS[key];
+      if (v !== undefined) glyph = Math.max(glyph ?? 0, v);
+    }
     // AppIconButton takes `size` on the element itself
     if (tagName === 'AppIconButton') {
-      const egs = /size\s*=\s*\{?(\d+(?:\.\d+)?)\}?/.exec(openingTag);
-      if (egs) glyph = Math.max(glyph ?? 0, Number(egs[1]));
-      const etok = /size\s*=\s*['"](\w+)['"]/.exec(openingTag);
-      if (etok && ICON_SIZE_TOKENS[etok[1]]) glyph = Math.max(glyph ?? 0, ICON_SIZE_TOKENS[etok[1]]);
+      const egs = /size\s*=\s*\{([^}]*)\}|size\s*=\s*['"](\w+)['"]/.exec(openingTag);
+      const v = egs ? resolveDimExpr(egs[1] ?? egs[2]) : undefined;
+      if (v !== undefined) glyph = Math.max(glyph ?? 0, v);
     }
 
     const slop = slopFromTag(openingTag);
-    const dims = resolveTagDims(openingTag, sheetDims);
+    const dims = resolveTagDims(openingTag, sheetDims, fileConsts);
 
     const hasLabel = /accessibilityLabel\s*=|accessibilityLabelledBy\s*=|aria-label\s*=/.test(openingTag);
     const accessibleFalse = /accessible\s*=\s*\{?\s*false/.test(openingTag) ||
@@ -685,30 +754,30 @@ for (const file of files) {
       iconOnly, mediaOnly, hasText: hasTextEl || hasLiteralText,
       hasLabel, accessibleFalse, hasOnPress,
     });
+
   }
 }
 
 // ── Classify hit-area ──────────────────────────────────────────────────────
-// estimated short edge = max(resolved dim, glyph + padding) + slop
+// Estimated SHORT EDGE of the hit rect: each axis = resolved style dim, else
+// glyph + padding on that axis; then + hitSlop on that axis' sides.
+// Returns null when an axis cannot be resolved at all (honest "unknown").
 function estHit(el) {
-  const pad = Math.max(el.dims.padding ?? 0, el.dims.paddingHorizontal ?? 0, el.dims.paddingVertical ?? 0);
-  const base = Math.max(
-    el.dims.width ?? 0, el.dims.height ?? 0,
-    el.dims.minWidth ?? 0, el.dims.minHeight ?? 0,
-    (el.glyph ?? 0) + 2 * pad,
-  );
-  if (base === 0) return null; // unresolved
-  let slopMin = 0;
+  const padH = Math.max(el.dims.padding ?? 0, el.dims.paddingHorizontal ?? 0);
+  const padV = Math.max(el.dims.padding ?? 0, el.dims.paddingVertical ?? 0);
+  const g = el.glyph ?? 0;
+  const axisW = Math.max(el.dims.width ?? 0, el.dims.minWidth ?? 0, g ? g + 2 * padH : 0);
+  const axisH = Math.max(el.dims.height ?? 0, el.dims.minHeight ?? 0, g ? g + 2 * padV : 0);
+  if (axisW === 0 || axisH === 0) return null; // at least one axis unknown
+  let sH = 0, sV = 0;
   if (el.slop.present) {
-    if (el.slop.unresolved) return { base, slop: 'unresolved' };
-    slopMin = Math.min(
-      (el.slop.top ?? 0) + (el.slop.bottom ?? 0),
-      (el.slop.left ?? 0) + (el.slop.right ?? 0),
-    );
+    if (el.slop.unresolved) return { base: Math.min(axisW, axisH), slop: 'unresolved' };
+    sH = (el.slop.left ?? 0) + (el.slop.right ?? 0);
+    sV = (el.slop.top ?? 0) + (el.slop.bottom ?? 0);
   } else if (el.tag === 'AnimatedPressable') {
-    slopMin = 2 * ANIMATED_PRESSABLE_DEFAULT_SLOP;
+    sH = sV = 2 * ANIMATED_PRESSABLE_DEFAULT_SLOP;
   }
-  return { base, slop: slopMin, est: base + slopMin };
+  return { base: Math.min(axisW, axisH), slop: Math.min(sH, sV), est: Math.min(axisW + sH, axisH + sV) };
 }
 
 const hitArea = { pass: [], borderline: [], candidates: [], unresolved: [], guaranteed: 0, skipped: 0 };
@@ -735,22 +804,24 @@ for (const el of elements) {
   if (el.tag === 'AppIconButton') { hitArea.guaranteed++; continue; }
   if (!el.iconOnly && !el.mediaOnly) { hitArea.skipped++; continue; }
   const est = estHit(el);
-  const minDim = Math.min(
-    el.dims.width ?? Infinity, el.dims.height ?? Infinity,
-    el.dims.minWidth ?? Infinity, el.dims.minHeight ?? Infinity,
-  );
   if (est && est.slop === 'unresolved') { hitArea.unresolved.push(el); continue; }
   if (est === null) {
     if (el.slop.present || el.tag === 'AnimatedPressable') hitArea.unresolved.push(el);
-    else hitArea.candidates.push({ ...el, reason: 'icon-only, no hitSlop, size unresolved' });
+    else hitArea.candidates.push({ ...el, reason: 'icon/media-only, no hitSlop, size unresolved' });
     continue;
   }
-  if (est.est >= HIT_TARGET || minDim >= HIT_TARGET) { hitArea.pass.push(el); continue; }
+  if (est.est >= HIT_TARGET) { hitArea.pass.push(el); continue; }
   if (est.est >= WCAG_MIN) {
     hitArea.borderline.push({ ...el, est: est.est });
     continue;
   }
-  hitArea.candidates.push({ ...el, est: est.est, reason: `est. hit ≈${Math.round(est.est)}pt` });
+  const dimsResolved = !el.dims.unresolved &&
+    (el.dims.width !== undefined || el.dims.height !== undefined ||
+     el.dims.minWidth !== undefined || el.dims.minHeight !== undefined);
+  hitArea.candidates.push({
+    ...el, est: est.est,
+    reason: `est. hit ≈${Math.round(est.est)}pt${dimsResolved ? '' : ' (glyph bounds only — wrapper size unresolved)'}`,
+  });
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -760,7 +831,7 @@ for (const el of elements) {
 let gitSha = 'unknown';
 try { gitSha = execSync('git rev-parse --short HEAD', { cwd: REPO, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
 
-const fails = contrastRows.filter((r) => r.ratio !== null && r.ratio < AA_NORMAL);
+const fails = contrastRows.filter((r) => r.ratio !== null && r.ratio < (r.bar ?? AA_NORMAL));
 const hardFails = contrastRows.filter((r) => r.ratio !== null && r.ratio < AA_LARGE);
 
 const md = [];
@@ -808,15 +879,16 @@ md.push('');
 md.push('| Theme | Variant | Pair | fg | bg | Ratio | AA 4.5 | AA-large 3.0 |');
 md.push('|---|---|---|---|---|---|---|---|');
 for (const r of contrastRows) {
-  const aa = r.ratio === null ? 'n/a' : r.ratio >= AA_NORMAL ? 'PASS' : '**FAIL**';
+  const bar = r.bar ?? AA_NORMAL;
+  const aa = r.ratio === null ? 'n/a' : r.ratio >= bar ? 'PASS' : '**FAIL**';
   const lg = r.ratio === null ? 'n/a' : r.ratio >= AA_LARGE ? 'PASS' : '**FAIL**';
   md.push(`| ${r.theme} | ${r.variant} | ${r.pair} | \`${r.fgVal}\` | \`${r.bgVal}\`${r.underlayVal ? ` over \`${r.underlayVal}\`` : ''} | ${fmtRatio(r.ratio)}:1 | ${aa} | ${lg} |`);
 }
 md.push('');
-md.push(`**${fails.length} of ${contrastRows.length} measured pairs below AA-normal 4.5:1** (${hardFails.length} below the 3:1 large-text floor).`);
+md.push(`**${fails.length} of ${contrastRows.length} measured pairs below their applicable bar** (icon/decorative-only accents are measured at the 3:1 non-text floor and marked "(non-text 3:1)"; ${hardFails.length} below the 3:1 large-text floor).`);
 md.push('');
 if (fails.length) {
-  md.push('Failing pairs (normal-text bar):');
+  md.push('Failing pairs (at their applicable bar):');
   md.push('');
   for (const r of fails) {
     md.push(`- \`${r.theme}/${r.variant}\` **${r.pair}** — ${fmtRatio(r.ratio)}:1`);

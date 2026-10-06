@@ -332,6 +332,18 @@ export function DiscoverScene({
     setExplanationItemId(target.id);
   }, [feedbackItem, haptic]);
 
+  // ── Long-press "Search image" — seed the visual-search surface with the
+  //  tile's own photo. Remote URIs are passed to the backend as imageUrl
+  //  (same contract as the camera surface and UnifiedDiscoveryScreen). ──
+  const handleSearchImage = useCallback(() => {
+    const target = feedbackItem;
+    const seedUri = target?.images?.[0];
+    if (!target || !seedUri) return;
+    haptic.selection();
+    setFeedbackItem(null);
+    navigation.navigate('VisualSearch', { initialImageUri: seedUri });
+  }, [feedbackItem, haptic, navigation]);
+
   const handleExplanationChanged = useCallback(() => {
     // See-more / show-less / remove-topic all mutate the intent profile —
     // refresh the personalised canvas so the change visibly propagates.
@@ -737,6 +749,21 @@ export function DiscoverScene({
                 <Text style={[styles.sheetTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   {feedbackItem.title}
                 </Text>
+
+                {feedbackItem.images[0] ? (
+                  <Pressable
+                    style={styles.sheetRow}
+                    onPress={handleSearchImage}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Search image for ${feedbackItem.title}`}
+                    accessibilityHint="Opens visual search seeded with this item's photo"
+                  >
+                    <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" accessible={false} />
+                    <Text style={[styles.sheetRowText, { color: colors.textPrimary }]}>
+                      Search image
+                    </Text>
+                  </Pressable>
+                ) : null}
 
                 <Pressable
                   style={styles.sheetRow}

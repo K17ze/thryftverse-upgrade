@@ -2,7 +2,7 @@
  * GENERATED FILE — DO NOT EDIT.
  * Compiled by scripts/tokens/compile.mjs from tokens/tokens.json (@thryft/tokens@0.1.0).
  * Regenerate: node scripts/tokens/compile.mjs · drift gate: --check (CI: token-drift job).
- * source-content-sha256: 7ca992289d8d482f
+ * source-content-sha256: d8d6c89711290fb0
  *
  * This is the machine-checkable mobile mirror of the compiled token source.
  * src/__tests__/tokenSourceParity.test.ts asserts the hand-authored mobile
@@ -10,7 +10,7 @@
  * density.ts) equal these values — edit the JSON source, not the mirrors.
  */
 
-export const TOKEN_CONTENT_HASH = '7ca992289d8d482f';
+export const TOKEN_CONTENT_HASH = 'd8d6c89711290fb0';
 
 export const CORE_TOKENS = {
   color: {
@@ -26,7 +26,7 @@ export const CORE_TOKENS = {
       brandBorder: 'rgba(244,240,232,0.20)',
       textPrimary: '#FFFFFF',
       textSecondary: '#A3A3A3',
-      textMuted: '#888888',
+      textMuted: '#8C8C8C',
       textInverse: '#000000',
       border: '#262626',
       borderSubtle: '#1E1E1E',
@@ -47,13 +47,13 @@ export const CORE_TOKENS = {
       coownDown: '#FF9B9B',
       coownUpSubtle: 'rgba(142,209,167,0.16)',
       coownDownSubtle: 'rgba(255,155,155,0.16)',
-      commerceTrust: '#4A7AC4',
-      commerceTrustSubtle: 'rgba(74,122,196,0.10)',
-      commerceTrustBorder: 'rgba(74,122,196,0.20)',
+      commerceTrust: '#6490D0',
+      commerceTrustSubtle: 'rgba(100,144,208,0.10)',
+      commerceTrustBorder: 'rgba(100,144,208,0.20)',
       antiqueGold: '#C9A46A',
       scrimTextPrimary: '#FFFFFF',
       scrimTextSecondary: 'rgba(255,255,255,0.88)',
-      scrimTextTertiary: 'rgba(255,255,255,0.40)',
+      scrimTextTertiary: 'rgba(255,255,255,0.60)',
       scrimWarning: '#FDE3BC',
       scrimDanger: '#FFE4E0',
       mediaOverlayScrim: 'rgba(0,0,0,0.6)',
@@ -76,7 +76,7 @@ export const CORE_TOKENS = {
       brandBorder: 'rgba(17,17,17,0.16)',
       textPrimary: '#000000',
       textSecondary: '#666666',
-      textMuted: '#6C6C6C',
+      textMuted: '#6A6A6A',
       textInverse: '#FFFFFF',
       border: '#E5E5E5',
       borderSubtle: '#F0F0F0',
@@ -100,10 +100,10 @@ export const CORE_TOKENS = {
       commerceTrust: '#06489A',
       commerceTrustSubtle: 'rgba(6,72,154,0.08)',
       commerceTrustBorder: 'rgba(6,72,154,0.16)',
-      antiqueGold: '#C9A46A',
+      antiqueGold: '#8A6420',
       scrimTextPrimary: '#FFFFFF',
       scrimTextSecondary: 'rgba(255,255,255,0.88)',
-      scrimTextTertiary: 'rgba(255,255,255,0.40)',
+      scrimTextTertiary: 'rgba(255,255,255,0.60)',
       scrimWarning: '#FDE3BC',
       scrimDanger: '#FFE4E0',
       mediaOverlayScrim: 'rgba(0,0,0,0.6)',

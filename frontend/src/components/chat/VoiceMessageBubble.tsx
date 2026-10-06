@@ -182,7 +182,10 @@ export function VoiceMessageBubble({
     return null;
   }, [waveformSamples]);
 
-  const barColor = isMe ? colors.scrimTextTertiary : colors.textSecondary;
+  // scrimText* is white-on-scrim chrome — near-invisible on the light
+  // `brand` isMe bubble in dark mode. Alpha'd textInverse is the on-brand
+  // muted foreground (wave33).
+  const barColor = isMe ? `${colors.textInverse}8C` : colors.textSecondary;
   const activeBarColor = isMe ? colors.textInverse : colors.brand;
 
   return (
@@ -286,7 +289,7 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
       width: 32,
       height: 32,
       borderRadius: Radius.full,
-      backgroundColor: isMe ? colors.scrimTextTertiary : colors.surfaceElevated,
+      backgroundColor: isMe ? `${colors.textInverse}26` : colors.surfaceElevated,
       justifyContent: 'center',
       alignItems: 'center' },
     waveform: {
@@ -308,7 +311,7 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
       height: 3,
       borderRadius: Radius.full,
       // TODO: no textSecondarySubtle token available
-      backgroundColor: isMe ? colors.scrimTextTertiary : `${colors.textSecondary}30`,
+      backgroundColor: isMe ? `${colors.textInverse}26` : `${colors.textSecondary}30`,
       overflow: 'hidden' },
     progressLine: {
       height: 3,
@@ -320,14 +323,14 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
     duration: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
-      color: isMe ? colors.scrimTextSecondary : colors.textMuted,
+      color: isMe ? `${colors.textInverse}B8` : colors.textMuted,
       fontVariant: ['tabular-nums'] },
     speedPill: {
       paddingHorizontal: Space.xs + 2,
       paddingVertical: 2,
       borderRadius: Radius.full,
       // TODO: no textSecondarySubtle token available
-      backgroundColor: isMe ? colors.scrimTextTertiary : `${colors.textSecondary}15` },
+      backgroundColor: isMe ? `${colors.textInverse}26` : `${colors.textSecondary}15` },
     speedText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

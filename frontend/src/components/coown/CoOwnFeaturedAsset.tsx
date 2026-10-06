@@ -207,7 +207,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   heroDivider: {
     fontSize: TypographyV2.body.size,
-    color: colors.scrimTextTertiary,
+    color: colors.scrimTextSecondary,
   },
   heroAvailability: {
     fontSize: TypographyV2.body.size,

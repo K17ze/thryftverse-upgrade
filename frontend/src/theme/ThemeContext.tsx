@@ -99,6 +99,11 @@ export interface ThemeColors {
   scrimTextSecondary: string;
   /** Tertiary text/decor over media scrims — low-opacity white for inactive dots. */
   scrimTextTertiary: string;
+  /** On-media warning text — theme-stable (~4.6:1 worst-case over the 0.6
+   *  scrim); themed warningText fails AA on bright imagery under scrim. */
+  scrimWarning: string;
+  /** On-media danger text — theme-stable (~4.8:1 worst-case). */
+  scrimDanger: string;
   /** Positive price delta over media scrims — light green visible on dark scrim in both themes. */
   scrimDeltaPositive: string;
   /** Negative price delta over media scrims — light red visible on dark scrim in both themes. */
@@ -183,7 +188,7 @@ function applyHighContrast(base: ThemeColors, isDark: boolean): ThemeColors {
       // Strengthen text contrast on dark backgrounds
       textPrimary: '#FFFFFF',
       textSecondary: '#C4C4C4', // was #A3A3A3 — raised for WCAG AAA
-      textMuted: '#9A9A9A',     // was #888888 (base) — raised for WCAG AAA
+      textMuted: '#9A9A9A',     // was #8C8C8C (base) — raised for WCAG AAA
       // Strengthen borders for clearer structural separation
       border: '#3A3A3A',        // was #262626
       borderSubtle: '#2E2E2E',  // was #1E1E1E
@@ -197,7 +202,7 @@ function applyHighContrast(base: ThemeColors, isDark: boolean): ThemeColors {
     // Strengthen text contrast on light backgrounds
     textPrimary: '#000000',
     textSecondary: '#4A4A4A', // was #666666 — raised for WCAG AAA
-    textMuted: '#5A5A5A',     // was #6C6C6C (base) — raised for WCAG AAA
+    textMuted: '#5A5A5A',     // was #6A6A6A (base) — raised for WCAG AAA
     // Strengthen borders
     border: '#CCCCCC',        // was #E5E5E5
     borderSubtle: '#DDDDDD',  // was #F0F0F0

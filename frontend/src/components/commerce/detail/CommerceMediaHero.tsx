@@ -35,6 +35,9 @@ export interface CommerceMediaHeroProps {
   onSaveLongPress?: () => void;
   onToggleFav: () => void;
   onDoubleTap: () => void;
+  /** Long-press on a still media page — opens the media action tier
+   *  (search-this-image etc.). Receives the pressed ProductMediaItem. */
+  onMediaLongPress?: (item: ProductMediaItem) => void;
   onZoomStart: () => void;
   onOpenFullscreen: (index: number) => void;
   heightFraction: number;
@@ -62,6 +65,7 @@ export function CommerceMediaHero({
   onSaveLongPress,
   onToggleFav,
   onDoubleTap,
+  onMediaLongPress,
   onZoomStart,
   onOpenFullscreen,
   heightFraction,
@@ -94,6 +98,7 @@ export function CommerceMediaHero({
         onSaveLongPress={onSaveLongPress}
         onToggleFav={onToggleFav}
         onDoubleTap={onDoubleTap}
+        onMediaLongPress={onMediaLongPress}
         onZoomStart={onZoomStart}
         onOpenFullscreen={onOpenFullscreen}
         heightFraction={heightFraction}

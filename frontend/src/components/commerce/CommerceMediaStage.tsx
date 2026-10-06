@@ -69,6 +69,10 @@ interface MediaPageProps {
    *  positional "Photo 2 of 4" when no authored alt text exists. */
   mediaLabel?: string;
   onDoubleTap?: () => void;
+  /** Long-press on the still image — the media context menu tier
+   *  (e.g. "Search image"). Raced against tap/double-tap and fails on
+   *  pan/pinch, so it never steals zoom or paging gestures. */
+  onLongPress?: () => void;
   sharedTransitionTag?: string;
   onZoomStart?: () => void;
   onOpenFullscreen?: () => void;
@@ -80,6 +84,7 @@ function MediaPage({
   height,
   mediaLabel,
   onDoubleTap,
+  onLongPress,
   sharedTransitionTag,
   onZoomStart,
   onOpenFullscreen }: MediaPageProps) {
@@ -186,8 +191,20 @@ function MediaPage({
       if (onOpenFullscreen) runOnJS(onOpenFullscreen)();
     });
 
+  // Long-press = the media context-menu tier (search-this-image etc.).
+  // It races the taps and pan: releasing before the dwell wins the tap,
+  // holding still past it wins the long-press, and any finger travel
+  // (paging pan / pinch) fails it — same contract as ContextMenu.
+  const longPress = Gesture.LongPress()
+    .enabled(Boolean(onLongPress))
+    .minDuration(400)
+    .maxDistance(12)
+    .onStart(() => {
+      if (onLongPress) runOnJS(onLongPress)();
+    });
+
   const composed = Gesture.Simultaneous(
-    Gesture.Race(Gesture.Exclusive(doubleTap, singleTap), pan),
+    Gesture.Race(Gesture.Exclusive(doubleTap, singleTap), pan, longPress),
     pinch,
   );
   const animStyle = useAnimatedStyle(() => ({
@@ -200,6 +217,13 @@ function MediaPage({
         accessible
         accessibilityRole="imagebutton"
         accessibilityLabel={`${item.altText ?? mediaLabel ?? 'Listing image'}. Open fullscreen.`}
+        accessibilityHint={onLongPress ? 'Long-press for image actions' : undefined}
+        accessibilityActions={onLongPress ? [{ name: 'longpress' as const, label: 'Open image actions' }] : undefined}
+        onAccessibilityAction={onLongPress
+          ? (event) => {
+              if (event.nativeEvent.actionName === 'longpress') onLongPress();
+            }
+          : undefined}
         accessibilityIgnoresInvertColors
         onAccessibilityTap={onOpenFullscreen}
       >
@@ -712,6 +736,14 @@ export interface CommerceMediaStageProps {
   isSold?: boolean;
   onOpenFullscreen: (index: number) => void;
   onDoubleTap?: () => void;
+  /**
+   * Long-press on a still media page — the media context-menu tier
+   * (e.g. "Search image" on the PDP). Receives the pressed page's
+   * ProductMediaItem so the caller seeds actions with the media the user
+   * actually touched, not whatever index the pager last reported.
+   * Fails on pan/pinch so it never steals zoom or paging gestures.
+   */
+  onMediaLongPress?: (item: ProductMediaItem) => void;
   onZoomStart?: () => void;
   showSaveControl?: boolean;
   showFavControl?: boolean;
@@ -776,6 +808,7 @@ export function CommerceMediaStage({
   isSold = false,
   onOpenFullscreen,
   onDoubleTap,
+  onMediaLongPress,
   onZoomStart,
   showSaveControl = true,
   showFavControl = true,
@@ -971,6 +1004,7 @@ export function CommerceMediaStage({
               height={heroHeight}
               mediaLabel={mediaLabel ? `${mediaLabel} photo ${index + 1} of ${mediaItems.length}` : `Photo ${index + 1} of ${mediaItems.length}`}
               onDoubleTap={onDoubleTap}
+              onLongPress={onMediaLongPress ? () => onMediaLongPress(item) : undefined}
               sharedTransitionTag={index === 0 && objectId ? `image-${objectId}-0` : undefined}
               onZoomStart={() => { dismissZoomHint(); onZoomStart?.(); }}
               onOpenFullscreen={() => { dismissZoomHint(); onOpenFullscreen(index); }}

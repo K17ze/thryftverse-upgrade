@@ -34,7 +34,7 @@ export function LiveChatComposer({ value, onChangeText, onSend, muted = false }:
       <TextInput
         style={[styles.composerInput, { color: colors.scrimTextPrimary, borderColor: colors.scrimTextTertiary }, muted && { opacity: 0.5 }]}
         placeholder={muted ? t('chat.mutedPlaceholder') : t('chat.placeholder')}
-        placeholderTextColor={colors.scrimTextTertiary}
+        placeholderTextColor={colors.scrimTextSecondary}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSend}

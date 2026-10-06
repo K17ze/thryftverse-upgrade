@@ -136,7 +136,7 @@ export function SkeletonChatLoader({ count = 8 }: { count?: number }) {
                 <ShimmerBar
                   width="100%"
                   height={12}
-                  color={isMe ? colors.scrimTextTertiary : barColor}
+                  color={isMe ? `${colors.textInverse}26` : barColor}
                   shimmerColor={shimmerColor}
                   shimmer={shimmer}
                 />
@@ -144,7 +144,7 @@ export function SkeletonChatLoader({ count = 8 }: { count?: number }) {
                   width="60%"
                   height={12}
                   style={{ marginTop: Space.xs }}
-                  color={isMe ? colors.scrimTextTertiary : barColor}
+                  color={isMe ? `${colors.textInverse}26` : barColor}
                   shimmerColor={shimmerColor}
                   shimmer={shimmer}
                 />

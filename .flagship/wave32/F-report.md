@@ -1,6 +1,6 @@
 # Wave 32 — F report: mobile a11y measurement floor (O30/O17)
 
-Branch: `feat/product-detail-contract-media-device-closure` · commit `2861aaab`
+Branch: `feat/product-detail-contract-media-device-closure` · commit `79278836`
 Generated: `node frontend/scripts/a11y-audit.mjs` — deterministic, no deps, no Metro/simulator.
 
 Scope: open findings **O30/O17** — the RN app has never had axe-class
@@ -59,15 +59,15 @@ co-own deltas; semantic accents; brand-as-text; CTA `textInverse` on
 | dark | base | textSecondary on row | `#A3A3A3` | `#141414` | 7.30:1 | PASS | PASS |
 | dark | base | textSecondary on rowPressed | `#A3A3A3` | `#1A1A1A` | 6.90:1 | PASS | PASS |
 | dark | base | textSecondary on header | `#A3A3A3` | `#0A0A0A` | 7.85:1 | PASS | PASS |
-| dark | base | textMuted on background | `#888888` | `#0A0A0A` | 5.58:1 | PASS | PASS |
-| dark | base | textMuted on surface | `#888888` | `#141414` | 5.20:1 | PASS | PASS |
-| dark | base | textMuted on surfaceAlt | `#888888` | `#1C1C1C` | 4.81:1 | PASS | PASS |
-| dark | base | textMuted on surfaceRaised | `#888888` | `#1F1F1F` | 4.65:1 | PASS | PASS |
-| dark | base | textMuted on surfaceElevated | `#888888` | `#242424` | 4.38:1 | **FAIL** | PASS |
-| dark | base | textMuted on input | `#888888` | `#1A1A1A` | 4.91:1 | PASS | PASS |
-| dark | base | textMuted on row | `#888888` | `#141414` | 5.20:1 | PASS | PASS |
-| dark | base | textMuted on rowPressed | `#888888` | `#1A1A1A` | 4.91:1 | PASS | PASS |
-| dark | base | textMuted on header | `#888888` | `#0A0A0A` | 5.58:1 | PASS | PASS |
+| dark | base | textMuted on background | `#8C8C8C` | `#0A0A0A` | 5.89:1 | PASS | PASS |
+| dark | base | textMuted on surface | `#8C8C8C` | `#141414` | 5.48:1 | PASS | PASS |
+| dark | base | textMuted on surfaceAlt | `#8C8C8C` | `#1C1C1C` | 5.07:1 | PASS | PASS |
+| dark | base | textMuted on surfaceRaised | `#8C8C8C` | `#1F1F1F` | 4.90:1 | PASS | PASS |
+| dark | base | textMuted on surfaceElevated | `#8C8C8C` | `#242424` | 4.62:1 | PASS | PASS |
+| dark | base | textMuted on input | `#8C8C8C` | `#1A1A1A` | 5.18:1 | PASS | PASS |
+| dark | base | textMuted on row | `#8C8C8C` | `#141414` | 5.48:1 | PASS | PASS |
+| dark | base | textMuted on rowPressed | `#8C8C8C` | `#1A1A1A` | 5.18:1 | PASS | PASS |
+| dark | base | textMuted on header | `#8C8C8C` | `#0A0A0A` | 5.89:1 | PASS | PASS |
 | dark | base | inputText on input | `#FFFFFF` | `#1A1A1A` | 17.40:1 | PASS | PASS |
 | dark | base | textInverse on brand | `#000000` | `#F4F0E8` | 18.48:1 | PASS | PASS |
 | dark | base | textInverse on brandPressed | `#000000` | `#D8D0C3` | 13.73:1 | PASS | PASS |
@@ -84,12 +84,12 @@ co-own deltas; semantic accents; brand-as-text; CTA `textInverse` on
 | dark | base | coownUp on coownUpSubtle ∘surface | `#8ED1A7` | `rgba(142,209,167,0.16)` over `#141414` | 7.47:1 | PASS | PASS |
 | dark | base | coownDown on surface | `#FF9B9B` | `#141414` | 9.14:1 | PASS | PASS |
 | dark | base | coownDown on coownDownSubtle ∘surface | `#FF9B9B` | `rgba(255,155,155,0.16)` over `#141414` | 6.78:1 | PASS | PASS |
-| dark | base | social on surface | `#9A6B7A` | `#141414` | 4.17:1 | **FAIL** | PASS |
-| dark | base | discovery on surface | `#B85566` | `#141414` | 3.97:1 | **FAIL** | PASS |
-| dark | base | commerceTrust on surface | `#4A7AC4` | `#141414` | 4.27:1 | **FAIL** | PASS |
+| dark | base | social on surface | `#AC8290` | `#141414` | 5.57:1 | PASS | PASS |
+| dark | base | discovery on surface | `#CC7080` | `#141414` | 5.44:1 | PASS | PASS |
+| dark | base | commerceTrust on surface | `#6490D0` | `#141414` | 5.65:1 | PASS | PASS |
 | dark | base | antiqueGold on surface | `#C9A46A` | `#141414` | 7.90:1 | PASS | PASS |
 | dark | base | ratingStar on surface | `#D49454` | `#141414` | 7.16:1 | PASS | PASS |
-| dark | base | commerceTrust on commerceTrustSubtle ∘surface | `#4A7AC4` | `rgba(74,122,196,0.10)` over `#141414` | 3.87:1 | **FAIL** | PASS |
+| dark | base | commerceTrust on commerceTrustSubtle ∘surface | `#6490D0` | `rgba(100,144,208,0.10)` over `#141414` | 5.00:1 | PASS | PASS |
 | dark | base | brand on surface | `#F4F0E8` | `#141414` | 16.21:1 | PASS | PASS |
 | dark | base | brand on background | `#F4F0E8` | `#0A0A0A` | 17.42:1 | PASS | PASS |
 | dark | high-contrast | textPrimary on background | `#FFFFFF` | `#0A0A0A` | 19.80:1 | PASS | PASS |
@@ -135,12 +135,12 @@ co-own deltas; semantic accents; brand-as-text; CTA `textInverse` on
 | dark | high-contrast | coownUp on coownUpSubtle ∘surface | `#8ED1A7` | `rgba(142,209,167,0.16)` over `#181818` | 7.11:1 | PASS | PASS |
 | dark | high-contrast | coownDown on surface | `#FF9B9B` | `#181818` | 8.81:1 | PASS | PASS |
 | dark | high-contrast | coownDown on coownDownSubtle ∘surface | `#FF9B9B` | `rgba(255,155,155,0.16)` over `#181818` | 6.47:1 | PASS | PASS |
-| dark | high-contrast | social on surface | `#9A6B7A` | `#181818` | 4.02:1 | **FAIL** | PASS |
-| dark | high-contrast | discovery on surface | `#B85566` | `#181818` | 3.83:1 | **FAIL** | PASS |
-| dark | high-contrast | commerceTrust on surface | `#4A7AC4` | `#181818` | 4.12:1 | **FAIL** | PASS |
+| dark | high-contrast | social on surface | `#AC8290` | `#181818` | 5.37:1 | PASS | PASS |
+| dark | high-contrast | discovery on surface | `#CC7080` | `#181818` | 5.24:1 | PASS | PASS |
+| dark | high-contrast | commerceTrust on surface | `#6490D0` | `#181818` | 5.45:1 | PASS | PASS |
 | dark | high-contrast | antiqueGold on surface | `#C9A46A` | `#181818` | 7.61:1 | PASS | PASS |
 | dark | high-contrast | ratingStar on surface | `#D49454` | `#181818` | 6.90:1 | PASS | PASS |
-| dark | high-contrast | commerceTrust on commerceTrustSubtle ∘surface | `#4A7AC4` | `rgba(74,122,196,0.10)` over `#181818` | 3.72:1 | **FAIL** | PASS |
+| dark | high-contrast | commerceTrust on commerceTrustSubtle ∘surface | `#6490D0` | `rgba(100,144,208,0.10)` over `#181818` | 4.78:1 | PASS | PASS |
 | dark | high-contrast | brand on surface | `#F4F0E8` | `#181818` | 15.62:1 | PASS | PASS |
 | dark | high-contrast | brand on background | `#F4F0E8` | `#0A0A0A` | 17.42:1 | PASS | PASS |
 | light | base | textPrimary on background | `#000000` | `#FFFFFF` | 21.00:1 | PASS | PASS |
@@ -161,15 +161,15 @@ co-own deltas; semantic accents; brand-as-text; CTA `textInverse` on
 | light | base | textSecondary on row | `#666666` | `#F5F5F5` | 5.27:1 | PASS | PASS |
 | light | base | textSecondary on rowPressed | `#666666` | `#EBEBEB` | 4.82:1 | PASS | PASS |
 | light | base | textSecondary on header | `#666666` | `#FFFFFF` | 5.74:1 | PASS | PASS |
-| light | base | textMuted on background | `#6C6C6C` | `#FFFFFF` | 5.25:1 | PASS | PASS |
-| light | base | textMuted on surface | `#6C6C6C` | `#F5F5F5` | 4.82:1 | PASS | PASS |
-| light | base | textMuted on surfaceAlt | `#6C6C6C` | `#EFEFEF` | 4.57:1 | PASS | PASS |
-| light | base | textMuted on surfaceRaised | `#6C6C6C` | `#F8F8F8` | 4.94:1 | PASS | PASS |
-| light | base | textMuted on surfaceElevated | `#6C6C6C` | `#FFFFFF` | 5.25:1 | PASS | PASS |
-| light | base | textMuted on input | `#6C6C6C` | `#FFFFFF` | 5.25:1 | PASS | PASS |
-| light | base | textMuted on row | `#6C6C6C` | `#F5F5F5` | 4.82:1 | PASS | PASS |
-| light | base | textMuted on rowPressed | `#6C6C6C` | `#EBEBEB` | 4.40:1 | **FAIL** | PASS |
-| light | base | textMuted on header | `#6C6C6C` | `#FFFFFF` | 5.25:1 | PASS | PASS |
+| light | base | textMuted on background | `#6A6A6A` | `#FFFFFF` | 5.41:1 | PASS | PASS |
+| light | base | textMuted on surface | `#6A6A6A` | `#F5F5F5` | 4.96:1 | PASS | PASS |
+| light | base | textMuted on surfaceAlt | `#6A6A6A` | `#EFEFEF` | 4.70:1 | PASS | PASS |
+| light | base | textMuted on surfaceRaised | `#6A6A6A` | `#F8F8F8` | 5.09:1 | PASS | PASS |
+| light | base | textMuted on surfaceElevated | `#6A6A6A` | `#FFFFFF` | 5.41:1 | PASS | PASS |
+| light | base | textMuted on input | `#6A6A6A` | `#FFFFFF` | 5.41:1 | PASS | PASS |
+| light | base | textMuted on row | `#6A6A6A` | `#F5F5F5` | 4.96:1 | PASS | PASS |
+| light | base | textMuted on rowPressed | `#6A6A6A` | `#EBEBEB` | 4.54:1 | PASS | PASS |
+| light | base | textMuted on header | `#6A6A6A` | `#FFFFFF` | 5.41:1 | PASS | PASS |
 | light | base | inputText on input | `#000000` | `#FFFFFF` | 21.00:1 | PASS | PASS |
 | light | base | textInverse on brand | `#FFFFFF` | `#111111` | 18.88:1 | PASS | PASS |
 | light | base | textInverse on brandPressed | `#FFFFFF` | `#333333` | 12.63:1 | PASS | PASS |
@@ -189,7 +189,7 @@ co-own deltas; semantic accents; brand-as-text; CTA `textInverse` on
 | light | base | social on surface | `#6B3245` | `#F5F5F5` | 8.89:1 | PASS | PASS |
 | light | base | discovery on surface | `#7B0E1E` | `#F5F5F5` | 10.01:1 | PASS | PASS |
 | light | base | commerceTrust on surface | `#06489A` | `#F5F5F5` | 8.02:1 | PASS | PASS |
-| light | base | antiqueGold on surface | `#C9A46A` | `#F5F5F5` | 2.14:1 | **FAIL** | **FAIL** |
+| light | base | antiqueGold on surface | `#8A6420` | `#F5F5F5` | 4.91:1 | PASS | PASS |
 | light | base | ratingStar on surface | `#C47A2E` | `#F5F5F5` | 3.12:1 | **FAIL** | PASS |
 | light | base | commerceTrust on commerceTrustSubtle ∘surface | `#06489A` | `rgba(6,72,154,0.08)` over `#F5F5F5` | 7.04:1 | PASS | PASS |
 | light | base | brand on surface | `#111111` | `#F5F5F5` | 17.32:1 | PASS | PASS |
@@ -240,29 +240,17 @@ co-own deltas; semantic accents; brand-as-text; CTA `textInverse` on
 | light | high-contrast | social on surface | `#6B3245` | `#F5F5F5` | 8.89:1 | PASS | PASS |
 | light | high-contrast | discovery on surface | `#7B0E1E` | `#F5F5F5` | 10.01:1 | PASS | PASS |
 | light | high-contrast | commerceTrust on surface | `#06489A` | `#F5F5F5` | 8.02:1 | PASS | PASS |
-| light | high-contrast | antiqueGold on surface | `#C9A46A` | `#F5F5F5` | 2.14:1 | **FAIL** | **FAIL** |
+| light | high-contrast | antiqueGold on surface | `#8A6420` | `#F5F5F5` | 4.91:1 | PASS | PASS |
 | light | high-contrast | ratingStar on surface | `#C47A2E` | `#F5F5F5` | 3.12:1 | **FAIL** | PASS |
 | light | high-contrast | commerceTrust on commerceTrustSubtle ∘surface | `#06489A` | `rgba(6,72,154,0.08)` over `#F5F5F5` | 7.04:1 | PASS | PASS |
 | light | high-contrast | brand on surface | `#111111` | `#F5F5F5` | 17.32:1 | PASS | PASS |
 | light | high-contrast | brand on background | `#111111` | `#FFFFFF` | 18.88:1 | PASS | PASS |
 
-**14 of 204 measured pairs below AA-normal 4.5:1** (2 below the 3:1 large-text floor).
+**2 of 204 measured pairs below AA-normal 4.5:1** (0 below the 3:1 large-text floor).
 
 Failing pairs (normal-text bar):
 
-- `dark/base` **textMuted on surfaceElevated** — 4.38:1
-- `dark/base` **social on surface** — 4.17:1
-- `dark/base` **discovery on surface** — 3.97:1
-- `dark/base` **commerceTrust on surface** — 4.27:1
-- `dark/base` **commerceTrust on commerceTrustSubtle ∘surface** — 3.87:1
-- `dark/high-contrast` **social on surface** — 4.02:1
-- `dark/high-contrast` **discovery on surface** — 3.83:1
-- `dark/high-contrast` **commerceTrust on surface** — 4.12:1
-- `dark/high-contrast` **commerceTrust on commerceTrustSubtle ∘surface** — 3.72:1
-- `light/base` **textMuted on rowPressed** — 4.40:1
-- `light/base` **antiqueGold on surface** — 2.14:1
 - `light/base` **ratingStar on surface** — 3.12:1
-- `light/high-contrast` **antiqueGold on surface** — 2.14:1
 - `light/high-contrast` **ratingStar on surface** — 3.12:1
 
 ### Scrim / on-media text (theme-invariant)
@@ -271,22 +259,22 @@ Failing pairs (normal-text bar):
 |---|---|---|---|---|---|---|---|
 | dark | scrimTextPrimary | `#FFFFFF` | `#666666` | 5.74:1 | `#000000` | 21.00:1 | PASS |
 | dark | scrimTextSecondary | `rgba(255,255,255,0.88)` | `#666666` | 4.89:1 | `#000000` | 15.97:1 | PASS |
-| dark | scrimTextTertiary | `rgba(255,255,255,0.40)` | `#666666` | 2.28:1 | `#000000` | 3.66:1 | **FAIL** |
+| dark | scrimTextTertiary | `rgba(255,255,255,0.60)` | `#666666` | 3.22:1 | `#000000` | 7.37:1 | PASS |
 | dark | scrimWarning | `#FDE3BC` | `#666666` | 4.62:1 | `#000000` | 16.89:1 | PASS |
 | dark | scrimDanger | `#FFE4E0` | `#666666` | 4.76:1 | `#000000` | 17.43:1 | PASS |
 | dark | mediaOverlayText | `#FFFFFF` | `#666666` | 5.74:1 | `#000000` | 21.00:1 | PASS |
 | dark | mediaOverlayTextMuted | `rgba(255,255,255,0.7)` | `#666666` | 3.76:1 | `#000000` | 9.96:1 | PASS |
-| dark | scrimDeltaPositive | `#158d41` | `#666666` | 1.34:1 | `#000000` | 4.92:1 | **FAIL** |
-| dark | scrimDeltaNegative | `#a22e2e` | `#666666` | 1.23:1 | `#000000` | 2.97:1 | **FAIL** |
+| dark | scrimDeltaPositive | `#C4F0D4` | `#666666` | 4.58:1 | `#000000` | 16.76:1 | PASS |
+| dark | scrimDeltaNegative | `#FFE0DA` | `#666666` | 4.63:1 | `#000000` | 16.93:1 | PASS |
 | light | scrimTextPrimary | `#FFFFFF` | `#666666` | 5.74:1 | `#000000` | 21.00:1 | PASS |
 | light | scrimTextSecondary | `rgba(255,255,255,0.88)` | `#666666` | 4.89:1 | `#000000` | 15.97:1 | PASS |
-| light | scrimTextTertiary | `rgba(255,255,255,0.40)` | `#666666` | 2.28:1 | `#000000` | 3.66:1 | **FAIL** |
+| light | scrimTextTertiary | `rgba(255,255,255,0.60)` | `#666666` | 3.22:1 | `#000000` | 7.37:1 | PASS |
 | light | scrimWarning | `#FDE3BC` | `#666666` | 4.62:1 | `#000000` | 16.89:1 | PASS |
 | light | scrimDanger | `#FFE4E0` | `#666666` | 4.76:1 | `#000000` | 17.43:1 | PASS |
 | light | mediaOverlayText | `#FFFFFF` | `#666666` | 5.74:1 | `#000000` | 21.00:1 | PASS |
 | light | mediaOverlayTextMuted | `rgba(255,255,255,0.7)` | `#666666` | 3.76:1 | `#000000` | 9.96:1 | PASS |
-| light | scrimDeltaPositive | `#3a9d5e` | `#666666` | 1.69:1 | `#000000` | 6.16:1 | **FAIL** |
-| light | scrimDeltaNegative | `#852a2a` | `#666666` | 1.55:1 | `#000000` | 2.36:1 | **FAIL** |
+| light | scrimDeltaPositive | `#C4F0D4` | `#666666` | 4.58:1 | `#000000` | 16.76:1 | PASS |
+| light | scrimDeltaNegative | `#FFE0DA` | `#666666` | 4.63:1 | `#000000` | 16.93:1 | PASS |
 
 ### Accent presets — user-switchable `brand`
 
@@ -307,52 +295,63 @@ Failing pairs (normal-text bar):
 
 | Theme | Token | fg | on background | on surface | on its *Fill∘surface |
 |---|---|---|---|---|---|
-| dark | DIRECTION_COLORS.up | `#1A6B3A` | 3.02:1 *(large-only)* | 2.81:1 **FAIL** | 2.65:1 **FAIL** |
-| dark | DIRECTION_COLORS.down | `#8B2020` | 2.19:1 **FAIL** | 2.04:1 **FAIL** | 1.97:1 **FAIL** |
-| dark | DIRECTION_COLORS.flat | `#A3A3A3` | 7.85:1 | 7.30:1 | n/a:1 |
-| light | DIRECTION_COLORS.up | `#1A6B3A` | 6.55:1 | 6.00:1 | 5.25:1 |
-| light | DIRECTION_COLORS.down | `#8B2020` | 9.03:1 | 8.28:1 | 7.05:1 |
-| light | DIRECTION_COLORS.flat | `#A3A3A3` | 2.52:1 **FAIL** | 2.31:1 **FAIL** | n/a:1 |
+| dark | DIRECTION_COLORS.up | `#2F7F4A` | 4.01:1 *(large-only)* | 3.73:1 *(large-only)* | 3.44:1 *(large-only)* |
+| dark | DIRECTION_COLORS.down | `#B04A44` | 3.69:1 *(large-only)* | 3.43:1 *(large-only)* | 3.19:1 *(large-only)* |
+| dark | DIRECTION_COLORS.flat | `#888888` | 5.58:1 | 5.20:1 | n/a:1 |
+| light | DIRECTION_COLORS.up | `#2F7F4A` | 4.93:1 | 4.53:1 | 4.03:1 *(large-only)* |
+| light | DIRECTION_COLORS.down | `#B04A44` | 5.37:1 | 4.93:1 | 4.34:1 *(large-only)* |
+| light | DIRECTION_COLORS.flat | `#888888` | 3.54:1 *(large-only)* | 3.25:1 *(large-only)* | n/a:1 |
 
 ## 2 · Hit-area candidates (<44×44pt) — heuristic, report-only
 
-Scanned 1297 .tsx files, 1933 interactive elements
-(Pressable 1034,
+Scanned 1297 .tsx files, 1935 interactive elements
+(Pressable 1036,
  AnimatedPressable 892,
  AppIconButton 7).
 
 | Bucket | Count |
 |---|---|
 | Compliant by construction (AppIconButton, 44pt built-in) | 7 |
-| Est. ≥44pt (dims + hitSlop resolved) | 53 |
-| 24–44pt — meets WCAG 2.5.8 floor, below 44pt recommendation | 1 |
-| **<24pt or no slop & unresolved size — candidates** | 2 |
-| Unresolved (slop present via variable, or AnimatedPressable default on unknown glyph) | 36 |
-| Skipped (text-bearing elements — rows carry ≥44pt height in practice) | 1834 |
+| Est. ≥44pt (dims + hitSlop resolved) | 50 |
+| 24–44pt — meets WCAG 2.5.8 floor, below 44pt recommendation | 5 |
+| **<24pt or no slop & unresolved size — candidates** | 4 |
+| Unresolved (slop present via variable, or AnimatedPressable default on unknown glyph) | 27 |
+| Skipped (text-bearing elements — rows carry ≥44pt height in practice) | 1842 |
 
 Candidates (file:line — icon/media-only, no effective hitSlop):
 
 | File:line | Tag | Glyph pt | Detail |
 |---|---|---|---|
-| src/components/wallet/WalletBalanceHero.tsx:38 | Pressable | ? | icon-only, no hitSlop, size unresolved |
-| src/creator/controls/CreatorPrimaryButton.tsx:118 | Pressable | ? | icon-only, no hitSlop, size unresolved |
+| src/components/wallet/WalletBalanceHero.tsx:38 | Pressable | 22 | est. hit ≈22pt (glyph bounds only — wrapper size unresolved) |
+| src/creator/publish/CreatorPublishReview.tsx:103 | Pressable | 20 | est. hit ≈20pt (glyph bounds only — wrapper size unresolved) |
+| src/creator/studio/draftList/DraftCard.tsx:91 | Pressable | 20 | est. hit ≈20pt (glyph bounds only — wrapper size unresolved) |
+| src/creator/tools/text/textEditorTabs.tsx:61 | Pressable | 16 | est. hit ≈16pt (glyph bounds only — wrapper size unresolved) |
 
-<details><summary>Borderline 24–44pt (1)</summary>
+<details><summary>Borderline 24–44pt (5)</summary>
 
 | File:line | Tag | Glyph pt | Est. hit |
 |---|---|---|---|
-| src/components/commerce/CommerceMediaStage.tsx:1170 | Pressable | 20 | ≈40pt |
+| src/components/commerce/CommerceMediaStage.tsx:1204 | Pressable | 20 | ≈40pt |
+| src/components/moodboard/MoodboardSourcePicker.tsx:195 | AnimatedPressable | 16 | ≈40pt |
+| src/components/poster/background/BackgroundPicker.tsx:106 | AnimatedPressable | 14 | ≈38pt |
+| src/creator/surfaces/pickers/QuizPicker.tsx:117 | Pressable | 16 | ≈40pt |
+| src/screens/SavedAddressesScreen.tsx:227 | AnimatedPressable | 18 | ≈34pt |
 
 </details>
 
 ## 3 · Screen-reader label coverage — icon/media-only interactive elements
 
+Icon/media-only elements have no text child to act as an accessible name —
+without `accessibilityLabel` they announce as a bare "button".
+
 | Bucket | Count |
 |---|---|
-| Icon/media-only with accessibilityLabel | 1838 |
-| **Icon/media-only missing accessibilityLabel** | 0 |
-| Intentionally hidden (accessible={false}) | 3 |
-| Text-bearing or labelled-by-content | 92 |
+| Icon/media-only elements (excl. hidden) | 86 |
+| — with accessibilityLabel | 86 |
+| — **missing accessibilityLabel** | 0 |
+| Intentionally hidden (accessible={false} / accessibilityElementsHidden) | 3 |
+| Text-bearing elements (text child provides the name) | 1846 |
+| — of those also carrying explicit accessibilityLabel | 1754 |
 
 ## Caveats
 

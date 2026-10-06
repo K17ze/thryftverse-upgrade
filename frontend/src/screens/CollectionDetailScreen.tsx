@@ -603,7 +603,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   coverMetaDot: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.scrimTextTertiary },
+    color: colors.scrimTextSecondary },
   coverMetaUpdated: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

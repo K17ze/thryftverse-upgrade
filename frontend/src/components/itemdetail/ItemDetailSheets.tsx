@@ -71,6 +71,10 @@ export interface ItemDetailSheetsProps {
   /** Overflow actions — each row dismisses the sheet, then dispatches. */
   onShare: () => void;
   onToggleFav: () => void;
+  /** Supplied only when the displayed media has a still image/poster the
+   *  backend can score — otherwise the row is omitted entirely rather
+   *  than disabled. */
+  onSearchImage?: () => void;
   onReport: () => void;
   /** Make-offer completion payload handler (toast + optional Chat nav). */
   onOfferSent: MakeOfferSheetProps['onSent'];
@@ -104,6 +108,7 @@ export function ItemDetailSheets({
   onShareDismiss,
   onShare,
   onToggleFav,
+  onSearchImage,
   onReport,
   onOfferSent,
 }: ItemDetailSheetsProps) {
@@ -318,6 +323,26 @@ export function ItemDetailSheets({
         <View style={[styles.overflowHeader, { borderColor: colors.border }]}>
           <Text style={[styles.overflowTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>More actions</Text>
         </View>
+        {/* Long-press media parity — the same entry the overflow's media
+            long-press opens. Seeds VisualSearch with the displayed photo
+            (poster frame for video pages). */}
+        {onSearchImage ? (
+          <AnimatedPressable
+            style={styles.overflowRow}
+            scaleValue={0.98}
+            hapticFeedback="light"
+            onPress={() => {
+              dismiss.overflow();
+              onSearchImage();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Search image for ${displayTitle}`}
+            accessibilityHint="Opens visual search seeded with this item's photo"
+          >
+            <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" />
+            <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Search image</Text>
+          </AnimatedPressable>
+        ) : null}
         <AnimatedPressable
           style={styles.overflowRow}
           scaleValue={0.98}

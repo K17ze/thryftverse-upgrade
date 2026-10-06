@@ -588,6 +588,23 @@ export default function HomeScreen() {
     setPeekItem(item);
   }, [haptic]);
 
+  // ── Long-press "Search image" (O8 / Google Lens–Pinterest parity) ──
+  // The peek preview carries a quiet secondary row that seeds the
+  // visual-search surface with the tile's own photo. Same seed precedence
+  // as the feed prefetch path — a video tile seeds its poster frame (the
+  // backend cannot decode an m3u8 stream), an image tile its rendered URI.
+  // VisualSearch lives on the RootStack, so dispatch through the root
+  // navigator rather than the tab-local Home stack.
+  const handlePeekSearchImage = React.useCallback(() => {
+    const item = peekItem;
+    if (!item) return;
+    const seedUri = item.media.posterUri || item.media.uri;
+    if (!seedUri) return;
+    haptic.selection();
+    closePeek();
+    (rootNavigation ?? navigation).navigate('VisualSearch', { initialImageUri: seedUri });
+  }, [peekItem, closePeek, haptic, rootNavigation, navigation]);
+
   const handleViewableItemsChanged = React.useCallback((info: { changed: import('react-native').ViewToken[]; viewableItems: import('react-native').ViewToken[] }) => {
     onPlaybackViewableItemsChanged(info);
     onImpressionViewableItemsChanged(info);
@@ -766,6 +783,25 @@ export default function HomeScreen() {
                     accessibilityRole="button"
                   />
                 </View>
+
+                {/* ── Search image — seeds VisualSearch with the tile's
+                    own photo (same contract as the Discover feed-control
+                    sheet and the camera surface). Rendered only when the
+                    tile carries a still image or poster frame. ── */}
+                {(peekItem.media.posterUri || peekItem.media.uri) ? (
+                  <Pressable
+                    style={styles.peekSearchRow}
+                    onPress={handlePeekSearchImage}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Search image for ${peekItem.identity.primary}`}
+                    accessibilityHint="Opens visual search seeded with this item's photo"
+                  >
+                    <Ionicons name="images-outline" size={16} color={colors.textPrimary} />
+                    <Text style={styles.peekSearchText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
+                      Search image
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             </Pressable>
           ) : null}
@@ -813,6 +849,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 14,
     flexDirection: 'row',
     gap: 10 },
+  // Quiet secondary affordance under the action row — icon + text row,
+  // same idiom as the discovery feed-control sheet rows.
+  peekSearchRow: {
+    marginTop: Space.xs,
+    minHeight: Control.hit,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    paddingHorizontal: Space.xxs },
+  peekSearchText: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: FontFamily.medium,
+    color: colors.textPrimary },
   peekGhostBtn: {
     flex: 1,
     height: Control.hit,

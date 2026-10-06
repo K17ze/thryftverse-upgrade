@@ -1579,7 +1579,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.body.size },
   footerExpiry: {
-    color: colors.scrimTextTertiary,
+    color: colors.scrimTextSecondary,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     paddingBottom: Space.xs,

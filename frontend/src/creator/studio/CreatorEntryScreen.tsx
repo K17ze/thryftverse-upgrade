@@ -399,7 +399,7 @@ export function CreatorEntryScreen({
                     {draft.title}
                   </Text>
                   {draft.updatedAt ? (
-                    <Text style={[styles.draftTimestamp, { color: colors.scrimTextTertiary }]} numberOfLines={1}>
+                    <Text style={[styles.draftTimestamp, { color: colors.scrimTextSecondary }]} numberOfLines={1}>
                       {formatRelativeTime(draft.updatedAt)}
                     </Text>
                   ) : null}

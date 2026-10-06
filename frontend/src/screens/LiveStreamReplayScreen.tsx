@@ -497,7 +497,7 @@ function useStyles(colors: ThemeColors) {
         stageErrorSub: {
           fontSize: TypographyV2.meta.size,
           fontFamily: TypographyV2.meta.fontFamily,
-          color: colors.scrimTextTertiary },
+          color: colors.scrimTextSecondary },
         stageRetryBtn: {
           marginTop: Space.sm,
           minHeight: Control.hit,

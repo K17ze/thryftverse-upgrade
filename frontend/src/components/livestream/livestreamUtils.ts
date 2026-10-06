@@ -33,7 +33,9 @@ export function lotStatusColor(status: LotStatus, colors: ThemeColors): string {
     case 'sold':
       return colors.scrimDeltaPositive;
     case 'closing':
-      return colors.warningText;
+      // On the scrim/overlay the themed warningText fails worst-case AA
+      // (~2.3:1 on bright media); scrimWarning is the on-media rung (4.6:1).
+      return colors.scrimWarning;
     default:
       return colors.scrimTextSecondary;
   }

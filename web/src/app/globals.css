@@ -30,7 +30,7 @@
   --brand-border: rgba(244, 240, 232, 0.20);
   --text-primary: #FFFFFF;
   --text-secondary: #A3A3A3;
-  --text-muted: #888888;
+  --text-muted: #8C8C8C;
   --text-inverse: #000000;
   --border: #262626;
   --border-subtle: #1E1E1E;
@@ -51,9 +51,14 @@
   --coown-down: #FF9B9B;
   --coown-up-subtle: rgba(142, 209, 167, 0.16);
   --coown-down-subtle: rgba(255, 155, 155, 0.16);
-  --commerce-trust: #4A7AC4;
-  --commerce-trust-subtle: rgba(74, 122, 196, 0.10);
-  --commerce-trust-border: rgba(74, 122, 196, 0.20);
+  /* Lifted from #4A7AC4 — that value is a fill/icon blue but it also
+    renders status-label text (order lifecycle labels, notification action
+    text, 'Very good' condition tint consumers on web) at 4.27:1 on --surface,
+    below WCAG AA 4.5. #6490D0 holds the same hue family at ~5.7:1 on --surface
+    and ~4.8:1 on --surface-elevated. */
+  --commerce-trust: #6490D0;
+  --commerce-trust-subtle: rgba(100, 144, 208, 0.10);
+  --commerce-trust-border: rgba(100, 144, 208, 0.20);
   --antique-gold: #C9A46A;
   /* Visited prose links (eBay Evo: foreground-link-visited is pink-600
     #a51359). Dark theme lifts the same hue family to a rose that keeps
@@ -61,7 +66,14 @@
   --link-visited: #D77FA4;
   --scrim-text-primary: #FFFFFF;
   --scrim-text-secondary: rgba(255, 255, 255, 0.88);
-  --scrim-text-tertiary: rgba(255, 255, 255, 0.40);
+  /* On-media tertiary chrome — raised 0.40 → 0.60 (wave33): 0.40 measured
+    2.28:1 against the worst-case composited scrim (#666666), below the 3:1
+    non-text bar for the borders/tracks/rules it paints. 0.60 lands ~3.2:1.
+    CONTRACT: this is the subtle-chrome rung, not a body-text rung — any
+    legible text on a scrim must use scrim-text-secondary (4.9:1 worst-case)
+    or scrim-text-primary; reaching 4.5:1 on a bright-image scrim would
+    require ~0.92 alpha, which collapses the hierarchy into secondary. */
+  --scrim-text-tertiary: rgba(255, 255, 255, 0.60);
   /* On-media warning text — theme-stable (the scrim is always dark).
     Theme-scoped warning-text fails AA worst-case on a bright image under the
     0.6 scrim (2.2:1); this sits at ~4.6:1 against that worst case. */
@@ -102,7 +114,7 @@
   --brand-border: rgba(17, 17, 17, 0.16);
   --text-primary: #000000;
   --text-secondary: #666666;
-  --text-muted: #6C6C6C;
+  --text-muted: #6A6A6A;
   --text-inverse: #FFFFFF;
   --border: #E5E5E5;
   --border-subtle: #F0F0F0;
@@ -126,12 +138,16 @@
   --commerce-trust: #06489A;
   --commerce-trust-subtle: rgba(6, 72, 154, 0.08);
   --commerce-trust-border: rgba(6, 72, 154, 0.16);
-  --antique-gold: #C9A46A;
+  /* Darkened from #C9A46A — the light-theme rendering was a decorative
+    gold meant for dark surfaces; on --surface #F5F5F5 it measured 2.14:1,
+    below even the 3:1 non-text bar for the icons/dots/chart accents that
+    consume it. #8A6420 is the same antique-gold hue darkened to ~4.9:1. */
+  --antique-gold: #8A6420;
   /* Visited prose links — eBay's exact pink-600 token value. */
   --link-visited: #A51359;
   --scrim-text-primary: #FFFFFF;
   --scrim-text-secondary: rgba(255, 255, 255, 0.88);
-  --scrim-text-tertiary: rgba(255, 255, 255, 0.40);
+  --scrim-text-tertiary: rgba(255, 255, 255, 0.60);
   --scrim-warning: #FDE3BC;
   --scrim-danger: #FFE4E0;
   --scrim-ink: #000000;

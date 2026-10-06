@@ -262,7 +262,12 @@ function MessageBubbleBase({
       ? colors.brandSubtle
       : colors.surfaceAlt;
   const bubbleText = isMe ? colors.textInverse : colors.textPrimary;
-  const metaColor = isMe ? colors.scrimTextTertiary : colors.textMuted;
+  // On-brand bubble meta (timestamps, tick glyphs): scrimText* is the wrong
+  // token family — it is white-on-scrim chrome, which renders near-invisible
+  // on the light `brand` bubble in dark mode (and ~2.9:1 on the dark bubble
+  // in light mode). 72%-alpha textInverse is the on-brand muted foreground:
+  // ~8.7:1 on dark-theme brand, ~9.5:1 on light-theme brand (wave33).
+  const metaColor = isMe ? `${colors.textInverse}B8` : colors.textMuted;
   const bubbleBorder = undefined;
 
   const isStandalone = isFirstInCluster && isLastInCluster;
@@ -447,7 +452,7 @@ function MessageBubbleBase({
           ]}
         >
           {replyTo ? (
-            <Pressable onPress={onReplyPress} style={[styles.replyBlock, { borderLeftColor: isMe ? colors.scrimTextTertiary : colors.border }]} accessibilityRole="button">
+            <Pressable onPress={onReplyPress} style={[styles.replyBlock, { borderLeftColor: isMe ? `${colors.textInverse}80` : colors.border }]} accessibilityRole="button">
               <Text style={[styles.replyName, { color: metaColor }]}>
                 {replyTo.senderName}
               </Text>
@@ -502,7 +507,7 @@ function MessageBubbleBase({
           {documentUri ? (
             <Pressable
               onPress={openDocument}
-              style={[styles.documentRow, { borderColor: isMe ? colors.scrimTextTertiary : colors.border }]}
+              style={[styles.documentRow, { borderColor: isMe ? `${colors.textInverse}80` : colors.border }]}
               accessibilityRole="button"
               accessibilityLabel={documentName ? `Open document ${documentName}` : 'Open document'}
             >
@@ -645,7 +650,7 @@ function MessageBubbleBase({
                     />
                     {isRead && isLastInCluster ? (
                       <Text
-                        style={[styles.readReceiptText, { color: isMe ? colors.scrimTextTertiary : colors.brand }]}
+                        style={[styles.readReceiptText, { color: isMe ? `${colors.textInverse}B8` : colors.brand }]}
                         accessibilityLabel={isGroup ? `Read by ${readCount}` : 'Seen'}
                       >
                         {isGroup ? `Read by ${readCount}` : 'Seen'}

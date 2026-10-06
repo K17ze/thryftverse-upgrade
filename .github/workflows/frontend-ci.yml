@@ -79,15 +79,14 @@ jobs:
       - name: Animated scroll usage check
         run: npm run check:animated-scroll
         working-directory: frontend
-      - name: Accessibility audit (report-only)
-        # W32-F: statically measures WCAG contrast for every declared
-        # text-on-surface token pair in both themes (+ high-contrast and
-        # scrim-composited rows), plus heuristic hit-area and label scans.
-        # Report-only while the W33-A token repairs burn down the measured
-        # failures; promote by switching to --strict-contrast (exits 1 on
-        # contrast regressions — the heuristic legs stay advisory) once
-        # the measured set is green.
-        run: npm run a11y:audit
+      - name: Accessibility audit — contrast gate (blocking)
+        # W32-F + W33-A: statically measures WCAG contrast for every
+        # declared text-on-surface token pair in both themes (+
+        # high-contrast and scrim-composited rows). --strict-contrast
+        # exits 1 on a measured regression at each pair's applicable bar
+        # (icon-only accents measured at the 3:1 non-text floor). The
+        # heuristic hit-area/label legs stay advisory inside the report.
+        run: npm run a11y:gate
         working-directory: frontend
 
   phase-verification:

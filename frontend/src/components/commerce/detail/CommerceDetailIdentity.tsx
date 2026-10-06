@@ -158,7 +158,7 @@ export function CommerceDetailIdentity({
             <Text
               style={[
                 styles.originalValue,
-                { color: isMedia ? colors.scrimTextTertiary : colors.textMuted },
+                { color: isMedia ? colors.scrimTextSecondary : colors.textMuted },
               ]}
               accessibilityRole="text"
             >
