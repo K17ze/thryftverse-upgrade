@@ -29,6 +29,13 @@
  *                                uncovered candidates keep their colour-
  *                                heuristic rank. Only reported when the
  *                                embedding leg actually scored ≥1 item.
+ *                                O27: this is a pool-level claim — the
+ *                                response may mix embedding-scored,
+ *                                heuristic-scored and unscored items;
+ *                                each item's `matchMethod` carries the
+ *                                per-candidate truth and
+ *                                `embeddingRanking.scoredCandidates` /
+ *                                `candidateCount` expose the coverage.
  * - `filter_only`              — structured SQL filters only, no text or
  *                                vector relevance (visual search fallback).
  * - `keyword_parser`           — natural-language query parsed into

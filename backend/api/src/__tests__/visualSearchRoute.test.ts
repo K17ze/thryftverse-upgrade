@@ -799,6 +799,39 @@ describe('W26-G multi-object regions', () => {
       }),
     ).rejects.toThrow();
   });
+
+  it('applies singular facet fields as shared pool filters on multi-region requests (O27 intent)', async () => {
+    const { app, handler } = createMockApp();
+    const readDb = createMockReadDb();
+    registerVisualSearchRoutes({
+      app,
+      db: createMockDb(),
+      readDb,
+    } as unknown as Parameters<typeof registerVisualSearchRoutes>[0]);
+
+    // Multi-region request carrying only a singular member-visible
+    // facet — the documented contract is that it narrows the shared
+    // pool (the chip is an active filter), not that it gets dropped or
+    // silently widened. Per-object detected values belong in the
+    // plural fields.
+    await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+      regions: [REGION_A, REGION_B],
+      facets: { color: 'Navy' },
+    });
+
+    const candCall = readDb.query.mock.calls.find(
+      (c) => String(c[0]).includes('ORDER BY') && String(c[0]).includes('LIMIT'),
+    );
+    expect(candCall).toBeDefined();
+    const sql = String(candCall![0]);
+    // One single-value ILIKE for the facet — no ANY() union invented
+    // server-side, and no per-region facet derived from the rects.
+    expect(sql).toContain('ILIKE');
+    expect(sql).not.toContain('ANY(');
+    const callArgs = candCall![1] as unknown[];
+    expect(callArgs).toContain('%Navy%');
+  });
 });
 
 // ── W26-G media-embedding ranking leg ─────────────────────────────────────────
@@ -904,6 +937,86 @@ describe('W26-G media-embedding ranking', () => {
     // Uncovered → pure histScore, exactly the pre-blend rank.
     expect(l2?.similarityScore).toBeCloseTo(0.87);
     expect(body.embeddingRanking?.scoredCandidates).toBe(1);
+  });
+
+  it('stamps per-item matchMethod honestly when the pool mixes legs (O27)', async () => {
+    const handler = register([
+      LISTING_ROW,
+      { ...LISTING_ROW, id: 'l2', title: 'Adidas Gazelle', brand: 'adidas' },
+      // l3 has no primary image URL — it can only ever be facet-surfaced.
+      { ...LISTING_ROW, id: 'l3', title: 'Plain scarf', brand: null, image_url: null },
+    ]);
+    // Histogram features resolve for the two image-bearing candidates —
+    // l3 never reaches scoreableIndices because it has no primary image.
+    vi.mocked(mapWithConcurrency).mockResolvedValue([
+      { idx: 0, features: FAKE_FEATURES },
+      { idx: 1, features: FAKE_FEATURES },
+    ]);
+    vi.mocked(rankCandidatesByUploadEmbedding).mockResolvedValue({
+      status: 'scored',
+      similarityByListing: new Map([['l1', 0.9]]),
+      scoredCandidates: 1,
+      method: 'pgvector_ann',
+      degraded: false,
+    });
+
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+    });
+    const body = result as {
+      similarityMethod: string;
+      embeddingRanking?: { scoredCandidates: number; candidateCount: number };
+      items: {
+        id: string;
+        similarityScore: number | null;
+        matchMethod: string;
+      }[];
+    };
+
+    // The response-level method stays 'media_embedding' (contract-compat),
+    // but the pool mixes legs — per-item matchMethod is the truth.
+    expect(body.similarityMethod).toBe('media_embedding');
+    expect(body.embeddingRanking?.scoredCandidates).toBe(1);
+    expect(body.embeddingRanking?.candidateCount).toBe(3);
+
+    const l1 = body.items.find((i) => i.id === 'l1');
+    const l2 = body.items.find((i) => i.id === 'l2');
+    const l3 = body.items.find((i) => i.id === 'l3');
+    // Embedding-covered → media_embedding; histogram-only →
+    // heuristic_color_features; unscored pool member → filter_only.
+    expect(l1?.matchMethod).toBe('media_embedding');
+    expect(l2?.matchMethod).toBe('heuristic_color_features');
+    expect(l3?.matchMethod).toBe('filter_only');
+    expect(l3?.similarityScore).toBeNull();
+  });
+
+  it('stamps heuristic_color_features per item when only the colour leg ran', async () => {
+    const handler = register();
+    vi.mocked(mapWithConcurrency).mockResolvedValue([
+      { idx: 0, features: FAKE_FEATURES },
+    ]);
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+    });
+    const body = result as {
+      similarityMethod: string;
+      items: { matchMethod: string }[];
+      embeddingRanking?: { candidateCount: number };
+    };
+    expect(body.similarityMethod).toBe('heuristic_color_features');
+    expect(body.items[0].matchMethod).toBe('heuristic_color_features');
+    expect(body.embeddingRanking?.candidateCount).toBe(1);
+  });
+
+  it('stamps filter_only per item when no image scoring ran', async () => {
+    const handler = register();
+    const { result } = await invokeHandler(handler, { limit: 24 });
+    const body = result as {
+      similarityMethod: string;
+      items: { matchMethod: string }[];
+    };
+    expect(body.similarityMethod).toBe('filter_only');
+    expect(body.items[0].matchMethod).toBe('filter_only');
   });
 
   it('ranks on pure embedding when the query cannot be feature-extracted — no blend claim', async () => {

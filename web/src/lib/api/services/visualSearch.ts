@@ -64,6 +64,10 @@ export interface VisualSearchRequest {
  * what actually produced the results — 'heuristic_color_features' is the
  * deterministic colour-and-layout heuristic, 'filter_only' the no-usable-
  * image fallback; `fallbackReason` says why image scoring did not run.
+ * O27: 'media_embedding' is a pool-level claim — it means the embedding
+ * leg scored ≥1 candidate, not that every row was embedding-ranked. The
+ * per-item `matchMethod` field and `embeddingRanking.candidateCount`
+ * carry the exact coverage.
  */
 export interface VisualSearchRetrievalMeta {
   method: string;
@@ -115,6 +119,12 @@ export interface VisualSearchEmbeddingRanking {
     | 'skipped_region_scope'
     | 'unavailable';
   scoredCandidates: number;
+  /**
+   * O27: the candidate-pool size the score count is measured against —
+   * scoredCandidates/candidateCount is the embedding leg's coverage.
+   * Still the honest denominator on a skipped leg (0 of N scored).
+   */
+  candidateCount?: number;
   method?: string;
   degraded?: boolean;
   degradedReason?: string;
@@ -153,10 +163,18 @@ interface VisualSearchResponse {
   items?: (BackendListingRow & {
     objectIndex?: number;
     objectScores?: (number | null)[];
+    /**
+     * O27: per-candidate retrieval provenance — which leg produced this
+     * item's score ('media_embedding' | 'heuristic_color_features' |
+     * 'filter_only'). The response-level similarityMethod is pool-level;
+     * this field is the authoritative per-item truth for labelling.
+     */
+    matchMethod?: string;
   })[];
   results?: (BackendListingRow & {
     objectIndex?: number;
     objectScores?: (number | null)[];
+    matchMethod?: string;
   })[];
   visualMatching?: boolean;
   similarityMethod?: string;

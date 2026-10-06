@@ -115,6 +115,16 @@ const visualSearchBodySchema = z.object({
    * sent; `region` stays supported for single-region callers (mobile).
    * An empty array means "no regions" — it is treated exactly like an
    * absent field (falls through to `region` / whole-image), not rejected.
+   *
+   * O27: facet scoping on multi-region requests is a *shared pool*
+   * contract — `category`/`brand`/`facets.*` are member-visible filters
+   * applied to the whole candidate pool regardless of which framed
+   * object inspired them (the chips render as active filters). A
+   * secondary object's detected facet values arrive via the plural
+   * fields (`categories`/`brands`/`facets.colors`), which the backend
+   * ORs into the pool; the server never derives per-region facets
+   * itself, so singular fields on a multi-region request are honoured
+   * as shared filters, not inferred to be region-1's.
    */
   regions: z
     .array(visualSearchRegionSchema)
@@ -138,6 +148,31 @@ const SCORING_CONCURRENCY = 4;
  * benefit from the colour leg's tiebreak resolution.
  */
 const EMBEDDING_BLEND_WEIGHT = 0.65;
+
+/**
+ * O27: per-candidate retrieval provenance — which leg actually produced
+ * this item's score. The response-level `similarityMethod` names the
+ * highest-capability leg that contributed anywhere in the pool
+ * ('media_embedding' as soon as one candidate was embedding-scored), so a
+ * mixed response needs per-item truth: a consumer labelling a row must
+ * not imply an embedding score that never happened for that item.
+ *
+ *   'media_embedding'           — a stored-embedding cosine contributed
+ *                                 to the item's score (pure or blended
+ *                                 with the colour leg, per
+ *                                 EMBEDDING_BLEND_WEIGHT).
+ *   'heuristic_color_features'  — colour-histogram score only; the item
+ *                                 had no bound 'ready' embedding.
+ *   'filter_only'               — the item surfaced on the shared query
+ *                                 facets alone (no visual score — e.g. an
+ *                                 undecodable candidate image), or the
+ *                                 whole response ran without image
+ *                                 scoring.
+ */
+type ItemMatchMethod =
+  | 'media_embedding'
+  | 'heuristic_color_features'
+  | 'filter_only';
 
 /**
  * F08: Canonical facet vocabularies for visual search. These mirror the
@@ -759,6 +794,9 @@ async function handleVisualSearch(
 
     type ScoredRow = (typeof candidateRows)[number] & {
       similarityScore: number | null;
+      /** O27: which retrieval leg produced this item's score — the
+       *  per-candidate truth behind the response-level similarityMethod. */
+      matchMethod: ItemMatchMethod;
       /** W26-G: per-object scores aligned to the request's `regions`
        *  array — only populated for multi-object requests. */
       objectScores: (number | null)[] | null;
@@ -794,6 +832,9 @@ async function handleVisualSearch(
       scoredRows = candidateRows.map((row) => ({
         ...row,
         similarityScore: null as number | null,
+        // Until a leg scores the row it owes its place in the pool to the
+        // shared query facets — 'filter_only', not a visual method.
+        matchMethod: 'filter_only' as ItemMatchMethod,
         objectScores: null,
         objectIndex: null,
       }));
@@ -831,16 +872,24 @@ async function handleVisualSearch(
         // nothing is silently dropped), and a candidate that could not be
         // histogram-scored still ranks on its embedding alone.
         let score: number | null;
-        if (embSim !== undefined && histScore !== null) {
+        let matchMethod: ItemMatchMethod;
+        if (embSim !== undefined) {
+          // Covered candidates rank on the embedding cosine — blended
+          // with the colour leg when a histogram score exists, or pure
+          // when the candidate image couldn't be feature-extracted.
           score =
-            EMBEDDING_BLEND_WEIGHT * embSim +
-            (1 - EMBEDDING_BLEND_WEIGHT) * histScore;
-        } else if (embSim !== undefined) {
-          score = embSim;
+            histScore !== null
+              ? EMBEDDING_BLEND_WEIGHT * embSim +
+                (1 - EMBEDDING_BLEND_WEIGHT) * histScore
+              : embSim;
+          matchMethod = 'media_embedding';
         } else {
           score = histScore;
+          matchMethod =
+            histScore !== null ? 'heuristic_color_features' : 'filter_only';
         }
         if (score !== null) {
+          scoredRows[i].matchMethod = matchMethod;
           // Reach demotion: 'limited' sellers keep 30% of scored
           // distribution (lib/sellerReach.ts); 'suspended' rows are already
           // excluded from the candidate set via reachExcludedSql.
@@ -889,6 +938,7 @@ async function handleVisualSearch(
       scoredRows = fallback.rows.map((row) => ({
         ...row,
         similarityScore: null,
+        matchMethod: 'filter_only' as ItemMatchMethod,
         objectScores: null,
         objectIndex: null,
       }));
@@ -903,6 +953,14 @@ async function handleVisualSearch(
       imagesByListing.set(listingRowId, mediaItems.map(listingMediaImageUrl));
     }
 
+    // O27: the response-level method names the highest-capability leg that
+    // scored ≥1 candidate — 'media_embedding' as soon as one item carried
+    // an embedding cosine. It is a pool-level claim, not a per-item one:
+    // uncovered candidates keep heuristic scores and pool rows no leg
+    // scored surfaced on the shared facets alone. Per-item `matchMethod`
+    // on each result row carries the authoritative per-candidate truth,
+    // and embeddingRanking.{scoredCandidates,candidateCount} exposes the
+    // coverage fraction numerically.
     const similarityMethod: RetrievalMeta['method'] = embeddingScored
       ? 'media_embedding'
       : hasImageScoring
@@ -910,11 +968,12 @@ async function handleVisualSearch(
         : 'filter_only';
     const visualMatching = hasImageScoring || embeddingScored;
 
-    // Honest retrieval metadata. The method is whichever leg actually
-    // produced the ranking: 'media_embedding' only when stored-embedding
-    // cosine scored ≥1 candidate, 'heuristic_color_features' for the
-    // colour-and-layout heuristic, or 'filter_only' when no image scoring
-    // ran. embedderConfigured is now live (W28-E): true only when an
+    // Honest retrieval metadata. The method is the highest-capability leg
+    // that actually produced scores: 'media_embedding' only when
+    // stored-embedding cosine scored ≥1 candidate (coverage may be
+    // partial — see each item's matchMethod), 'heuristic_color_features'
+    // for the colour-and-layout heuristic, or 'filter_only' when no image
+    // scoring ran. embedderConfigured is now live (W28-E): true only when an
     // image encoder actually resolved through the seam — it stays false
     // even on a scored media_embedding path when the query vector was
     // checksum-anchored with no encoder present. The fallbackReason
@@ -946,6 +1005,11 @@ async function handleVisualSearch(
               ? ('skipped_region_scope' as const)
               : (embeddingLeg?.status ?? 'unavailable'),
           scoredCandidates: embeddingLeg?.scoredCandidates ?? 0,
+          // O27: the denominator for scoredCandidates — the candidate-pool
+          // size, so clients can state coverage ("3 of 60") without
+          // parsing the prose `note`. Still the honest denominator on a
+          // skipped leg: 0 of N candidates were embedding-scored.
+          candidateCount: candidateRows.length,
           ...(embeddingLeg?.method ? { method: embeddingLeg.method } : {}),
           ...(embeddingLeg?.degraded
             ? { degraded: true, degradedReason: embeddingLeg.degradedReason }
@@ -1042,6 +1106,12 @@ async function handleVisualSearch(
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
         createdAt: row.created_at,
         similarityScore: row.similarityScore,
+        // O27: per-candidate retrieval truth — which leg produced this
+        // item's score. The response-level similarityMethod stays
+        // pool-level ('media_embedding' when ≥1 item was embedding-scored)
+        // for contract compatibility; consumers labelling a row's
+        // provenance must read this field.
+        matchMethod: row.matchMethod,
         // W26-G: per-object annotation for multi-region requests —
         // objectScores aligns to the request `regions` array (null where
         // the item couldn't be scored under that object); objectIndex is
