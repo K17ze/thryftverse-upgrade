@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { NAV } from '../DepartmentNav';
 import { useLocale } from '@/lib/i18n';
+import { useTransitionLink } from '@/lib/transitions';
 
 export function HeaderDepartmentRail() {
   const pathname = usePathname();
   const { t } = useLocale();
+  const transitionLink = useTransitionLink();
 
   return (
     <nav
@@ -21,6 +23,7 @@ export function HeaderDepartmentRail() {
           <Link
             key={item.href}
             href={item.href}
+            onClick={(e) => transitionLink(e, item.href)}
             aria-current={active ? 'page' : undefined}
             className={`pressable relative shrink-0 px-3 py-2 text-body-emphasis after:absolute after:-inset-y-1 after:content-[''] ${
               active ? 'text-text-primary' : 'text-text-secondary'

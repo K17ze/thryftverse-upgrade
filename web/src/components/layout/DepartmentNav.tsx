@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/lib/i18n';
+import { useTransitionLink } from '@/lib/transitions';
 import { useCategoryDirectory } from '@/components/search/useCategoryDirectory';
 
 /** chrome.nav.* keys — resolved via useLocale().t at render. */
@@ -155,6 +156,7 @@ function FlyoutPanel({
   open: boolean;
 }) {
   const { t } = useLocale();
+  const transitionLink = useTransitionLink();
   return (
     <div
       id={id}
@@ -178,6 +180,7 @@ function FlyoutPanel({
                   <Link
                     href={link.href}
                     tabIndex={open ? 0 : -1}
+                    onClick={(e) => transitionLink(e, link.href)}
                     className="pressable block rounded-md px-2 py-1.5 text-body text-text-secondary hover:bg-row hover:text-text-primary focus:bg-row focus:text-text-primary"
                   >
                     {link.labelKey ? t(`chrome.links.${link.labelKey}`) : link.label}
@@ -195,6 +198,7 @@ function FlyoutPanel({
 export function DepartmentNav() {
   const pathname = usePathname();
   const { t } = useLocale();
+  const transitionLink = useTransitionLink();
   const { categories } = useCategoryDirectory();
   const [openHref, setOpenHref] = useState<string | null>(null);
 
@@ -272,6 +276,7 @@ export function DepartmentNav() {
           >
             <Link
               href={item.href}
+              onClick={(e) => transitionLink(e, item.href)}
               aria-current={active ? 'page' : undefined}
               aria-expanded={flyout ? open : undefined}
               aria-controls={flyout ? panelId : undefined}

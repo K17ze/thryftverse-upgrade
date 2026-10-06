@@ -18,7 +18,8 @@
  */
 
 import { useMemo } from 'react';
-import { notFound, useParams, useRouter } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
+import { useTransitionRouter } from '@/lib/transitions';
 import { useQueryClient } from '@tanstack/react-query';
 import { useListing, useSellerListings } from '@/lib/hooks/queries';
 import type { Listing } from '@/lib/contracts/domain';
@@ -71,7 +72,7 @@ import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 
 export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
+  const router = useTransitionRouter();
   const id = params?.id ?? '';
   const queryClient = useQueryClient();
   // Hydrate the ['listing', id] entry with the server-resolved row before

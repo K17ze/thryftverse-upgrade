@@ -7,7 +7,8 @@
  */
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useTransitionLink, useTransitionRouter } from '@/lib/transitions';
 import { Icon } from '@/components/ui/Icon';
 import { Avatar } from '@/components/ui/Avatar';
 import { useSessionIdentity } from '@/lib/session/SessionProvider';
@@ -26,7 +27,8 @@ const TABS: { href: string; labelKey: TabKey; icon: AppIconName }[] = [
 
 export function MobileTabBar() {
   const pathname = usePathname();
-  const router = useRouter();
+  const router = useTransitionRouter();
+  const transitionLink = useTransitionLink();
   const { t } = useLocale();
   const { user, isGuest } = useSessionIdentity();
   const { requireAuth, wall } = useSignupWall();
@@ -58,7 +60,11 @@ export function MobileTabBar() {
       // axe reports as label-content-name-mismatch. The badge carries its own
       // label now, exactly like the unread markers in an inbox row.
       onClick={(e) => {
-        if (gate && !requireAuth(gate)) e.preventDefault();
+        if (gate && !requireAuth(gate)) {
+          e.preventDefault();
+          return;
+        }
+        transitionLink(e, href);
       }}
       className={`pressable flex min-h-11 flex-1 flex-col items-center justify-center gap-1 ${
         active ? 'text-text-primary' : 'text-text-muted'

@@ -13,6 +13,7 @@
 import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
+import { useTransitionLink } from '@/lib/transitions';
 import { useCategoryDirectory } from '@/components/search/useCategoryDirectory';
 
 interface PdpBreadcrumbProps {
@@ -21,6 +22,7 @@ interface PdpBreadcrumbProps {
 
 export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
   const { categories } = useCategoryDirectory();
+  const transitionLink = useTransitionLink();
   // Live rows store the node id OR the display name — either spelling
   // resolves. Older writes may carry a LEAF node id (the subcategory was
   // stored as the category), so fall back to a parent-chain lookup:
@@ -63,6 +65,7 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
         <li>
           <Link
             href="/"
+            onClick={(e) => transitionLink(e, '/')}
             className="pressable rounded-sm hover:text-text-primary"
           >
             Home
@@ -77,6 +80,7 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
         <li>
           <Link
             href={`/category/${category.slug}`}
+            onClick={(e) => transitionLink(e, `/category/${category.slug}`)}
             aria-current={sub ? undefined : 'location'}
             className="pressable rounded-sm hover:text-text-primary"
           >
@@ -92,6 +96,12 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
               {subNode ? (
                 <Link
                   href={`/category/${category.slug}?sub=${encodeURIComponent(subNode.id)}`}
+                  onClick={(e) =>
+                    transitionLink(
+                      e,
+                      `/category/${category.slug}?sub=${encodeURIComponent(subNode.id)}`,
+                    )
+                  }
                   aria-current="location"
                   className="pressable rounded-sm hover:text-text-primary"
                 >

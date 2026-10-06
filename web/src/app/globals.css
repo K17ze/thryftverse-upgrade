@@ -1037,6 +1037,29 @@ h2 {
   }
 }
 
+/* Route transition — the app's single View Transition grammar. Only the
+   root snapshot participates: a short opacity crossfade at the medium-1
+   rung (the browse ceiling), timed on the shared app curve. The
+   ::view-transition group never animates geometry — no sliding, no
+   growing elements, no shared-element morphs. Opt-in via
+   lib/transitions.ts on primary in-app navigation only; every other
+   route change swaps instantly as before. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-duration-medium-1);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* Backstop squash — the JS seam already declines to start a transition
+   under reduced motion; this guarantees an instant swap even for a
+   stray transition started elsewhere. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
 /* ============================================================================
    Platform systems — density, accent, offline banner, motion vars
    (contracts owned by web/src/lib/{density,accent,offline,motion})

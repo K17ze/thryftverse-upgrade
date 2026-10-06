@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useTransitionRouter } from '@/lib/transitions';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { AccountMenu } from '../AccountMenu';
@@ -25,7 +25,7 @@ export function HeaderUtilities({
   isGuest,
   requireAuth,
 }: HeaderUtilitiesProps) {
-  const router = useRouter();
+  const router = useTransitionRouter();
   const { t } = useLocale();
 
   return (
