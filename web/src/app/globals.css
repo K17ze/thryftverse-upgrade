@@ -508,7 +508,10 @@ html {
      rail, results/closet toolbars) never extend the pad: they translate
      away on the same scroll-down that brings a target into view. */
   scroll-padding-top: 56px;
-  scroll-padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  /* --chrome-dock-bottom is set per-surface by useDockScrollPad — a
+     dock taller than the shared pad (PDP buy dock 75px over the 68px
+     tab bar → 143px union) declares its shortfall while mounted. */
+  scroll-padding-bottom: calc(68px + var(--chrome-dock-bottom, 0px) + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
   html {

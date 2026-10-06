@@ -25,6 +25,7 @@ import { useAuctionWatchlist } from '@/components/auctions/auctionWatchlist';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useHydrated } from '@/lib/store/useStore';
+import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
 import { formatPrice } from '@/lib/utils/format';
 
 export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
@@ -36,6 +37,9 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
   const isSeller = user != null && auction.sellerId === user.id;
   const upcoming = auction.lifecycle === 'upcoming';
   const isWatched = hydrated && watched.has(auction.id);
+  // 75px dock floats over the 68px tab bar at base — while it renders,
+  // the 143px union needs the scroll pad raised past the shared 68px.
+  useDockScrollPad(75, auction.lifecycle !== 'ended' && !isSeller);
   if (auction.lifecycle === 'ended' || isSeller) return null;
 
   const urgency = auctionChipUrgency(auction);

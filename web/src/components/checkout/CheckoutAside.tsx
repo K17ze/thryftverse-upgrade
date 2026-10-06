@@ -18,6 +18,7 @@ import { OrderSummary } from './OrderSummary';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
+import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatIze } from '@/components/wallet/convertViewModel';
@@ -80,6 +81,9 @@ export function CheckoutAside({
   onOpenBreakdown,
   onPay,
 }: CheckoutAsideProps) {
+  // The enclosed commit bar occupies 77px at the viewport edge — 9px
+  // past the shared 68px scroll pad.
+  useDockScrollPad(9);
   // Failure recovery (Baymard): on submit failure the alert takes
   // programmatic focus and scrolls into view — selections are never
   // cleared, so the user fixes the tender, not the whole form.

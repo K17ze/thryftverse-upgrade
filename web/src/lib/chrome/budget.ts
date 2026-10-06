@@ -211,13 +211,14 @@ export const CHROME_BUDGET: {
         {
           // Price stack (24 + meta 14 ×2 = 52 worst) + pt-2.5 + pb-3 +
           // hairline = 75; floats on the 68px tab bar below md.
+          // useDockScrollPad(75) raises the shared pad to the 143px union.
           id: 'buy-dock',
           file: 'components/pdp/PdpBuyDock.tsx',
           edge: 'bottom',
           px: { base: 75, md: 75, lg: 'lg:hidden' },
           offset: { base: 'bottom-17', md: 'md:bottom-0', lg: 'lg:hidden' },
           pin: 'fixed inset-x-0',
-          evidence: ['pb-3', 'pt-2.5', 'border-t'],
+          evidence: ['pb-3', 'pt-2.5', 'border-t', 'useDockScrollPad(75'],
         },
       ],
       budget: {
@@ -233,6 +234,7 @@ export const CHROME_BUDGET: {
         {
           // Bid stack (38) vs lg button (52) → 52 + pt-2.5 + pb-3 +
           // hairline = 75; same bottom-17 grammar as the buy dock.
+          // useDockScrollPad(75) raises the shared pad to the 143px union.
           id: 'bid-dock',
           file: 'components/auctions/AuctionBidDock.tsx',
           edge: 'bottom',
@@ -243,7 +245,7 @@ export const CHROME_BUDGET: {
             lg: 'lg:hidden',
           },
           pin: 'fixed inset-x-0',
-          evidence: ['pb-3', 'pt-2.5', 'border-t'],
+          evidence: ['pb-3', 'pt-2.5', 'border-t', 'useDockScrollPad(75'],
         },
       ],
       budget: {
@@ -258,21 +260,22 @@ export const CHROME_BUDGET: {
       dropsShared: ['mobile-tab-bar'],
       pieces: [
         {
-          // py-3 + lg button (52) + hairline = 77. The bottom-68px
-          // offset remains in the class even though the enclosed flow
-          // drops the tab bar it was clearing — counted as a gap, not
-          // as occupied chrome.
+          // py-3 + lg button (52) + hairline = 77. Enclosed flow drops
+          // the tab bar, so the bar pins at the viewport edge (safe-area
+          // only); useDockScrollPad(9) covers the 77px-vs-68px pad gap.
           id: 'commit-bar',
           file: 'components/checkout/CheckoutAside.tsx',
           edge: 'bottom',
           px: { base: 77, md: 77, lg: 'lg:hidden' },
           offset: {
-            base: 'bottom-[calc(68px',
-            md: 'md:bottom-0',
+            // Same env() class at base and md — safe-area inset resolves
+            // to 0 where absent, so no breakpoint split is needed.
+            base: 'bottom-[env(safe-area-inset-bottom',
+            md: 'bottom-[env(safe-area-inset-bottom',
             lg: 'lg:hidden',
           },
           pin: 'fixed inset-x-0',
-          evidence: ['py-3', 'border-t'],
+          evidence: ['py-3', 'border-t', 'useDockScrollPad'],
         },
       ],
       budget: {

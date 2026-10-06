@@ -28,6 +28,7 @@ import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 import { recordSentOffer } from '@/lib/data/fixtures-commerce';
 import { useMyListingOffer, useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
+import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
 import { formatPrice } from '@/lib/utils/format';
 import dynamic from 'next/dynamic';
 import type { Listing } from '@/lib/contracts/domain';
@@ -40,6 +41,9 @@ const OfferSheet = dynamic(
 );
 
 export function PdpBuyDock({ listing }: { listing: Listing }) {
+  // 75px dock floats over the 68px tab bar at base — the 143px union
+  // would hide focused targets under the shared 68px scroll pad.
+  useDockScrollPad(75);
   const router = useRouter();
   const { show } = useToast();
   const { requireAuth, wall } = useSignupWall();

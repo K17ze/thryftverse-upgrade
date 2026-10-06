@@ -1,6 +1,6 @@
 # Chrome budget — pinned-chrome run (2026-10-06)
 
-Scope: `web/src/**/*.{ts,tsx}` (1597 files) · detector: `web/scripts/_chrome-budget.mjs` · budgets: `web/src/lib/chrome/budget.ts`
+Scope: `web/src/**/*.{ts,tsx}` (1599 files) · detector: `web/scripts/_chrome-budget.mjs` · budgets: `web/src/lib/chrome/budget.ts`
 
 ## Occupied chrome per surface (px)
 
@@ -53,13 +53,9 @@ _pinned chrome-tier bar outside CollapsibleChrome_
 
 _html scroll-padding smaller than persistent pinned chrome_
 
-## scroll-padding-bottom-dock-gap — 1 violation · WARN (report-only)
+## scroll-padding-bottom-dock-gap — 0 violations · WARN (report-only)
 
 _scroll-padding-bottom vs surface docks (global CSS cannot split per-route)_
-
-| # | Location | Match |
-|---|---|---|
-| 1 | `web/src/app/globals.css:511` | `scroll-padding-bottom: 68px @ base` — a surface's bottom dock occupies 143px — global padding cannot split per-route; dock surfaces should raise it locally |
 
 ## Refinement notes
 

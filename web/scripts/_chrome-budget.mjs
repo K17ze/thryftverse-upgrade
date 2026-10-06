@@ -127,6 +127,9 @@ function resolvePx(value) {
   if (m) return Number(m[1]);
   m = /^bottom-\[calc\((\d+(?:\.\d+)?)px/.exec(bare);
   if (m) return Number(m[1]);
+  // safe-area-only offsets (env() resolves to 0 where the inset is
+  // absent; the inset itself is edge clearance, not occupied chrome)
+  if (/^bottom-\[env\(/.test(bare)) return 0;
   return null;
 }
 
@@ -359,6 +362,10 @@ check('scroll-padding-bottom-dock-gap', 'scroll-padding-bottom vs surface docks 
           const offV = piece.offset?.[bp] ?? 0;
           const off = typeof offV === 'string' && !src.includes(offV) ? 0 : resolvePx(offV) ?? 0;
           bottom.push([off, off + px]);
+          // A dock that calls useDockScrollPad(N) raises the global
+          // pad by N while mounted — subtract its declared raise.
+          const raise = src.match(/useDockScrollPad\((\d+)/);
+          if (raise) scrolledBottomBySurface[name].raise = Math.max(scrolledBottomBySurface[name].raise ?? 0, Number(raise[1]));
         }
       }
       scrolledTopBySurface[name][bp] = top;
@@ -383,7 +390,7 @@ check('scroll-padding-bottom-dock-gap', 'scroll-padding-bottom vs surface docks 
       hit('scroll-padding-under-chrome', GLOBALS, css, padTop[bp].idx, `scroll-padding-top: ${padTop[bp].px}px @ ${bp}`,
         `persistent pinned top chrome reaches ${needTop}px — a focused target can land under the masthead (WCAG 2.4.11)`);
     }
-    const needBottom = Math.max(0, ...Object.values(scrolledBottomBySurface).map((s) => unionLen(s[bp])));
+    const needBottom = Math.max(0, ...Object.values(scrolledBottomBySurface).map((s) => Math.max(0, unionLen(s[bp]) - (s.raise ?? 0))));
     if (padBottom[bp].px != null && padBottom[bp].px < needBottom) {
       hit('scroll-padding-bottom-dock-gap', GLOBALS, css, padBottom[bp].idx, `scroll-padding-bottom: ${padBottom[bp].px}px @ ${bp}`,
         `a surface's bottom dock occupies ${needBottom}px — global padding cannot split per-route; dock surfaces should raise it locally`);
