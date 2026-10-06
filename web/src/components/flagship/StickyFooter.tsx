@@ -42,13 +42,9 @@ export function StickyFooter({ actions, layout = 'stack', className = '' }: Stic
   const isRow = layout === 'row';
   return (
     <div
-      className={`sticky bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-elevated border-t border-border-subtle bg-background md:bottom-0 ${
+      className={`sticky bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-elevated border-t border-border-subtle bg-background px-[var(--density-gutter)] py-[var(--density-row-py,12px)] md:bottom-0 ${
         isRow ? 'flex items-center gap-2' : 'flex flex-col gap-2'
       } ${className}`}
-      style={{
-        paddingInline: 'var(--density-gutter)',
-        paddingBlock: 'var(--density-row-py, 12px)',
-      }}
     >
       {actions.map((action, i) => (
         <Button
