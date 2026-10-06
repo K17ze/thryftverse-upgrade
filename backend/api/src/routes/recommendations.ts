@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { feedDiversity } from '../lib/feedDiversity.js';
 import { recordRecommendationServe } from '../lib/metrics.js';
 import {
   REACH_LIMITED_MULTIPLIER,
@@ -1541,6 +1542,41 @@ export function registerRecommendationRoutes({
     result.decision.diagnostics.retrieval_sources = sourceContributions;
     if (itemToItemRetrieval) {
       result.decision.diagnostics.item_to_item_retrieval = itemToItemRetrieval;
+    }
+    // Rolling-diversity diagnostic (O12): windowed intra-list diversity of
+    // the served ranking, stamped into recommendation_serves.diagnostics so
+    // the analytics sink can track monotone collapse over time. The item's
+    // policy ('exploit' | 'explore') is carried as the slot label, so the
+    // `slots` breakdown appears automatically once the decision service
+    // allocates explore slots (exploration_rate > 0) — feed-vs-holdout
+    // diversity without a second instrument.
+    try {
+      const diversityListingById = new Map(
+        eligibleListingRows.map((row) => [row.id, row]),
+      );
+      const diversity = feedDiversity(
+        result.recommendations.map((recommendation) => {
+          const row = diversityListingById.get(recommendation.listing_id);
+          return {
+            sellerId: row?.seller_id ?? null,
+            brand: row?.brand ?? null,
+            category: row?.category ?? null,
+            slot: recommendation.policy,
+          };
+        }),
+      );
+      result.decision.diagnostics.feed_diversity = {
+        score: diversity.score,
+        worstWindowScore: diversity.worstWindowScore,
+        topSellerShare: diversity.topSellerShare,
+        topBrandShare: diversity.topBrandShare,
+        topCategoryShare: diversity.topCategoryShare,
+        maxConsecutiveSameSeller: diversity.maxConsecutiveSameSeller,
+        meanSellerDiversity: diversity.meanSellerDiversity,
+        ...(diversity.slots ? { slots: diversity.slots } : {}),
+      };
+    } catch (error) {
+      request.log.warn({ err: error }, 'Feed diversity diagnostic failed');
     }
     const retrievalVersion =
       Object.values(sourceContributions).filter((count) => count > 0).length > 1

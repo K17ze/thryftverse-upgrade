@@ -8,6 +8,11 @@ import {
   type ListingMediaItem,
 } from '../lib/media/listingMediaProjection.js';
 import {
+  composeDiscoveryPage,
+  scoreDiscoverListingCandidate,
+} from '../lib/discoveryComposition.js';
+import { feedDiversity } from '../lib/feedDiversity.js';
+import {
   blendPromotedIntoResults,
   fetchPromotedListingsForQuery,
   recordPromotionImpressions,
@@ -16,7 +21,6 @@ import {
   type PromotedListingPlacement,
 } from '../lib/promotionServing.js';
 import {
-  REACH_LIMITED_MULTIPLIER,
   reachExcludedSql,
   reachJoinSql,
   reachRankMultiplierExpr,
@@ -1123,19 +1127,16 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           ? imgEntry.firstWidth / imgEntry.firstHeight
           : 1.0;
 
-      const ageHours = Math.max(
-        0,
-        (now - new Date(row.created_at).getTime()) / (60 * 60 * 1000)
+      const { score, reasonCodes } = scoreDiscoverListingCandidate(
+        {
+          createdAt: row.created_at,
+          hasImages: images.length > 0,
+          brand: row.brand,
+          category: row.category,
+          sellerReachState: row.seller_reach_state,
+        },
+        now,
       );
-      const freshness = Math.exp(-ageHours / 168); // 1-week half-life
-      const hasImages = images.length > 0 ? 0.15 : 0;
-      const hasBrand = row.brand ? 0.05 : 0;
-      const hasCategory = row.category ? 0.05 : 0;
-      const baseScore = Math.min(1, 0.6 * freshness + hasImages + hasBrand + hasCategory);
-      // Reach demotion: 'limited' sellers keep 30% of scored distribution.
-      const score = row.seller_reach_state === 'limited'
-        ? baseScore * REACH_LIMITED_MULTIPLIER
-        : baseScore;
 
       candidates.push({
         type: 'listing',
@@ -1144,7 +1145,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         sellerId: row.seller_id,
         mediaAspectRatio: aspectRatio,
         score,
-        reasonCodes: ['recent_listing', freshness > 0.5 ? 'fresh' : 'evergreen'],
+        reasonCodes,
         data: {
           id: row.id,
           sellerId: row.seller_id,
@@ -1252,121 +1253,43 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     }
 
     // ── Constrained composition ──────────────────────────────────────────
-    // Sort by score descending, then by createdAt descending as a tiebreaker.
-    // We then greedily pick from this ranked list while enforcing constraints.
-    candidates.sort(
-      (a, b) =>
-        b.score - a.score ||
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    // Sort by score descending, then by createdAt descending as a tiebreaker;
+    // greedily pick while enforcing the composition constraints. The mixer is
+    // a pure function in lib/discoveryComposition.ts — the feed-diversity eval
+    // (scripts/run-feed-diversity-eval.ts) runs this same code over the
+    // fixture corpus so the guardrail measures the real path.
+    const placed = composeDiscoveryPage(candidates, { limit, now });
 
-    const MAX_CONSECUTIVE_SAME_TYPE = 3;
-    const MAX_SELLER_RATIO = 0.3;
-    const FRESHNESS_WINDOW_MS = 24 * 60 * 60 * 1000;
-    const FRESHNESS_FLOOR_FIRST_N = 10;
-
-    const placed: Candidate[] = [];
-    const remaining = [...candidates];
-    const sellerCounts = new Map<string, number>();
-    let consecutiveType: DiscoveryUnitType | null = null;
-    let consecutiveCount = 0;
-    let freshPlacedInFirstN = 0;
-
-    while (placed.length < limit && remaining.length > 0) {
-      let pickedIndex = -1;
-
-      for (let i = 0; i < remaining.length; i++) {
-        const candidate = remaining[i];
-
-        // Constraint 1: max consecutive same-type
-        if (
-          candidate.type === consecutiveType &&
-          consecutiveCount >= MAX_CONSECUTIVE_SAME_TYPE
-        ) {
-          continue;
-        }
-
-        // Constraint 2: max 30% same-seller listings in the page
-        if (candidate.sellerId) {
-          const currentSellerCount = sellerCounts.get(candidate.sellerId) ?? 0;
-          const projectedListingCount = placed.length + 1;
-          if (currentSellerCount / projectedListingCount >= MAX_SELLER_RATIO) {
-            continue;
-          }
-        }
-
-        // Constraint 3: freshness floor — if we're in the first N and no fresh
-        // item has been placed yet, prefer a fresh candidate.
-        if (
-          placed.length < FRESHNESS_FLOOR_FIRST_N &&
-          freshPlacedInFirstN === 0
-        ) {
-          const isFresh =
-            now - new Date(candidate.createdAt).getTime() < FRESHNESS_WINDOW_MS;
-          if (!isFresh) {
-            // Skip non-fresh candidates only if there's still a fresh one available
-            const hasFreshRemaining = remaining.some(
-              (c) => now - new Date(c.createdAt).getTime() < FRESHNESS_WINDOW_MS
-            );
-            if (hasFreshRemaining) {
-              continue;
-            }
-          }
-        }
-
-        pickedIndex = i;
-        break;
-      }
-
-      // If no candidate satisfied all constraints, relax: pick the highest-scored
-      // remaining candidate to avoid starving the feed.
-      if (pickedIndex === -1) {
-        pickedIndex = 0;
-      }
-
-      const picked = remaining[pickedIndex];
-      remaining.splice(pickedIndex, 1);
-
-      // Track consecutive type
-      if (picked.type === consecutiveType) {
-        consecutiveCount++;
-      } else {
-        consecutiveType = picked.type;
-        consecutiveCount = 1;
-      }
-
-      // Track seller concentration
-      if (picked.sellerId) {
-        sellerCounts.set(picked.sellerId, (sellerCounts.get(picked.sellerId) ?? 0) + 1);
-      }
-
-      // Track freshness floor
-      if (
-        placed.length < FRESHNESS_FLOOR_FIRST_N &&
-        now - new Date(picked.createdAt).getTime() < FRESHNESS_WINDOW_MS
-      ) {
-        freshPlacedInFirstN++;
-      }
-
-      // Augment reason codes with composition context
-      const reasonCodes = [...picked.reasonCodes];
-      if (consecutiveCount === MAX_CONSECUTIVE_SAME_TYPE) {
-        reasonCodes.push('type_diversity_boundary');
-      }
-      if (picked.sellerId) {
-        const sellerPct = (sellerCounts.get(picked.sellerId) ?? 0) / (placed.length + 1);
-        if (sellerPct >= MAX_SELLER_RATIO * 0.8) {
-          reasonCodes.push('seller_concentration_near_cap');
-        }
-      }
-      if (placed.length < FRESHNESS_FLOOR_FIRST_N && freshPlacedInFirstN === 1) {
-        reasonCodes.push('freshness_floor_satisfied');
-      }
-
-      placed.push({
-        ...picked,
-        reasonCodes,
-      });
+    // ── Rolling-diversity diagnostic (O12) ───────────────────────────────
+    // Windowed intra-list diversity of the placed page — logged per serve so
+    // a log/metrics sink can alert on monotone collapse (the same numbers
+    // eval:feed-diversity guards offline). Non-listing units have no
+    // brand/category metadata; their creatorId counts on the seller axis.
+    try {
+      const diversity = feedDiversity(
+        placed.map((c) => ({
+          sellerId: c.sellerId,
+          brand: c.type === 'listing' ? (c.data as ListingSummary).brand : null,
+          category:
+            c.type === 'listing' ? (c.data as ListingSummary).category : null,
+        })),
+      );
+      request.log.debug(
+        {
+          feedDiversity: {
+            score: diversity.score,
+            worstWindowScore: diversity.worstWindowScore,
+            topSellerShare: diversity.topSellerShare,
+            maxConsecutiveSameSeller: diversity.maxConsecutiveSameSeller,
+          },
+        },
+        'feed/discover diversity diagnostic',
+      );
+    } catch (diversityErr) {
+      request.log.warn(
+        { err: diversityErr },
+        'feed diversity diagnostic failed',
+      );
     }
 
     // ── Build response ───────────────────────────────────────────────────

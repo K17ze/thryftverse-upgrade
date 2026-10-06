@@ -1,0 +1,57 @@
+{
+  "schema": "feed-diversity-baseline/v1",
+  "mode": "fixture",
+  "generatedAt": "2026-10-06T21:57:48.368Z",
+  "windowSize": 10,
+  "limit": 20,
+  "floors": {
+    "maxTopSellerShare": 0.5,
+    "maxTopBrandShare": 0.6,
+    "maxTopCategoryShare": 0.6,
+    "maxConsecutiveSameSeller": 4,
+    "minMeanSellerDiversity": 0.25,
+    "minScore": 0.3
+  },
+  "tolerance": {
+    "scoreDrop": 0.1,
+    "metricDrop": 0.15
+  },
+  "surfaces": {
+    "discover": {
+      "itemCount": 20,
+      "score": 0.526041,
+      "worstWindowScore": 0.384021,
+      "meanSellerDiversity": 0.745455,
+      "meanBrandDiversity": 0.987374,
+      "meanCategoryDiversity": 0.923232,
+      "meanDistinctSellers": 3.636364,
+      "meanDistinctBrands": 8.727273,
+      "meanDistinctCategories": 7.545455,
+      "meanSellerClusterPenalty": 0.333333,
+      "topSellerShare": 0.3,
+      "topBrandShare": 0.1,
+      "topCategoryShare": 0.25,
+      "maxConsecutiveSameSeller": 3,
+      "maxConsecutiveSameBrand": 1,
+      "maxConsecutiveSameCategory": 3
+    },
+    "for_you": {
+      "itemCount": 32,
+      "score": 0.599619,
+      "worstWindowScore": 0.390893,
+      "meanSellerDiversity": 0.805797,
+      "meanBrandDiversity": 0.992754,
+      "meanCategoryDiversity": 0.845411,
+      "meanDistinctSellers": 4.434783,
+      "meanDistinctBrands": 9.26087,
+      "meanDistinctCategories": 6,
+      "meanSellerClusterPenalty": 0.270531,
+      "topSellerShare": 0.28125,
+      "topBrandShare": 0.0625,
+      "topCategoryShare": 0.28125,
+      "maxConsecutiveSameSeller": 3,
+      "maxConsecutiveSameBrand": 1,
+      "maxConsecutiveSameCategory": 3
+    }
+  }
+}
