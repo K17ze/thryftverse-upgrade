@@ -1,6 +1,6 @@
 # UPX-2 — Anti-pattern register run (2026-10-06)
 
-Scope: `web/src/**/*.{ts,tsx}` (1597 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
+Scope: `web/src/**/*.{ts,tsx}` (1599 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
 Register authority: DESIGN-SYSTEM.md §"Anti-pattern register". Violations are reported here; fixing them belongs to the owning agents of `web/src/**`.
 
 ## radius-off-vocabulary — 0 violations · PASS
@@ -92,6 +92,10 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 
 _…34 further hits omitted — the count in the heading is the complete total._
 
+## media-intrinsic-dims-ignored — 0 violations · WARN (report-only)
+
+_image render with no reserved geometry while natural-dims fields are in scope_
+
 ## Refinement notes
 
 - `font-below-11px` is tile-scoped (UPX-7): the 11px floor is enforced only inside the tile family (`components/cards/**`) — the benchmark reads "nothing on a tile below 11px", while eBay itself ships 10px signal type outside tiles. `text-micro` (token resolves 10px, globals.css) is exempt outside tiles as the canonical microtype; on a tile it still flags.
@@ -99,3 +103,4 @@ _…34 further hits omitted — the count in the heading is the complete total._
 - `radius-off-vocabulary` allow-list is derived from globals.css @theme tokens (adds `rail` 18px to the directive set); arbitrary `rounded-[var(--radius*)]` passes as token-mediated. UPX-7 adds `none` (radius 0 — eBay ships `none 0`) to the vocabulary; `none` is the canonical radius-0 spelling, so off-list spellings (`rounded-0`, `rounded-0.5`) stay flagged.
 - No false positives observed for `title-tooltip` (component `title` props such as Sheet/EmptyState are out of scope by construction).
 - `aria-label-text-mismatch` is a heuristic advisory (wave29 Track-I residual): it compares static string-literal `aria-label`s against rendered inner text (raw JSX text + `{'literal'}` containers, accumulated through nested elements) on interactive elements only — `aria-label` on a landmark/structure region is the region's name, which correctly differs from its content. Dynamic labels, icon-only controls (no visible inner text), `aria-hidden` subtrees, and long inner text (>8 significant tokens / >100 chars — region content, not a label) are skipped; the row count under-reports by design rather than guessing.
+- `media-intrinsic-dims-ignored` is a burn-in heuristic (wave32 O4): it gates on natural-dims fields being in scope (`naturalWidth`/`naturalHeight`/`mediaWidth`/`mediaHeight`/`coverWidth`/`coverHeight`/the `resolve*` helpers) then flags `<img>`/`<Image>`/`<AppImage>` elements with zero geometry mechanism (`aspectRatio`, `aspect-*`, `width`/`height`, `naturalWidth`/`naturalHeight`, `fill`). `sizes` is deliberately not a reservation — an AppImage with only `sizes` renders fill inside a height-less wrapper and collapses. The file-level gate can over-flag when dims exist for a sibling element, so it stays report-only until the hit pattern proves out.
