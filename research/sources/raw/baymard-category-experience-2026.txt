@@ -1,5 +1,0 @@
-URL: https://www.baymard.com/blog/product-grid-usability
-STATUS: 200
-NOTE: Wave28 R5 - Baymard product-grid / listing-page research signals for tile hierarchy and pagination quality.
-
-Access 200,000+ Hours of UX Research &amp; Insights

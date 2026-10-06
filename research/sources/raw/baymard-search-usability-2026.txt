@@ -1,5 +1,0 @@
-URL: https://www.baymard.com/blog/search-usability
-STATUS: 200
-NOTE: Wave28 R5 - Baymard e-commerce search usability findings for the search-surface polish candidates.
-
-Access 200,000+ Hours of UX Research &amp; Insights

@@ -1,5 +1,0 @@
-URL: https://opensource.ebay.com/skin/
-STATUS: 200
-NOTE: Wave28 R1 - eBay skin public home (GitHub repo archived 2025-04, npm latest 19.37.0): where the live source of truth moved.
-
-Redirecting to https://opensource.ebay.com/evo-web/skin

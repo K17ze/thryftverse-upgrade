@@ -100,13 +100,18 @@ frontend/.maestro/screenshots/
 # Browser/device smoke-run artifacts (MCP session logs, page dumps, screenshots)
 .playwright-mcp/
 output/
-.flagship/smoke/
-.flagship/*.png
-.flagship/**/*.png
-.flagship/**/shots/
-.flagship/**/shots-dx2/
-.flagship/*.xml
-.flagship/*.tsv
+# .flagship/ is campaign scratch/evidence — untracked. Exceptions: the three
+# files CI gates consume as triage/authority inputs stay tracked.
+.flagship/*
+!.flagship/wave31/
+!.flagship/wave32/
+!.flagship/upx-2026-10/
+.flagship/wave31/*
+!.flagship/wave31/style-triage.json
+.flagship/wave32/*
+!.flagship/wave32/rgba-triage.json
+.flagship/upx-2026-10/*
+!.flagship/upx-2026-10/upx2-anti-patterns.md
 
 # Nested duplicate directory
 thryftverse-upgrade/
@@ -127,13 +132,14 @@ web/scripts/dx2-*.mjs
 .claude/
 .ui-audit*.txt
 
-# Audit-view RUN outputs are ephemeral (captured per run); the curated
-# committed baseline set lives in research/audit-views/visual-baseline/
-# and is owned by the visual-gate workflow.
-research/audit-views/visual-current/
-research/audit-views/gate/
-research/audit-views/a11y*/
-research/audit-views/css-coverage*/
+# research/ is local research/scratch — untracked. Exceptions: the CI
+# visual + perf gates restore their baselines from checkout, so
+# visual-baseline/ and perf-baseline.json stay tracked.
+research/*
+!research/audit-views/
+research/audit-views/*
+!research/audit-views/visual-baseline/
+!research/audit-views/perf-baseline.json
 
 # SDD/agent scratch workspace
 .superpowers/

@@ -1,5 +1,0 @@
-URL: https://developer.apple.com/design/human-interface-guidelines/typography
-STATUS: 200
-NOTE: Apple HIG typography
-
-Typography | Apple Developer Documentation This page requires JavaScript. Please turn on JavaScript in your browser and refresh the page to view its content.

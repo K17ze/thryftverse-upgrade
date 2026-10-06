@@ -1,4 +1,0 @@
-URL: https://nextjs.org/docs/app/building-your-application/optimize/measure-core-web-vitals
-STATUS: 404
-NOTE: Wave28 R4 - Next.js App Router guidance for reporting Web Vitals with next/vitals; we are on next 15.5.26.
-

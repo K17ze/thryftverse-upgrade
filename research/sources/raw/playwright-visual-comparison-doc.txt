@@ -1,5 +1,0 @@
-URL: https://playwright.dev/docs/other-assertions-screenshot
-STATUS: 404
-NOTE: Wave28 R4 - Playwright built-in screenshot comparison (toHaveScreenshot) semantics: maxDiffPixelRatio, mask, animations disabled by default, CI vs local baselines.
-
-Page Not Found | Playwright Skip to main content Playwright Docs MCP CLI API Node.js Node.js Python Java .NET Search This page is not available for Node.js . We could not find what you were looking for. Learn Getting started Playwright Training Learn Videos Feature Videos Community Stack Overflow Discord X LinkedIn More GitHub YouTube Blog Ambassadors Microsoft Privacy Statement Copyright © 2026 Microsoft
