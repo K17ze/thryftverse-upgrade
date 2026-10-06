@@ -50,15 +50,29 @@ if (!existsSync(configPath)) {
 }
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 
+// Next 16 Turbopack builds no longer emit app-build-manifest.json — the
+// same per-route first-load set is emitted as diagnostics/route-bundle-
+// stats.json (firstLoadChunkPaths per route). Fall back to it when the
+// classic manifest is absent; jsBytes semantics are identical (raw on-disk
+// bytes of every JS chunk in the route's first-load set).
 const manifestPath = path.join(distDir, 'app-build-manifest.json');
-if (!existsSync(manifestPath)) {
+const statsPath = path.join(distDir, 'diagnostics', 'route-bundle-stats.json');
+let manifest = null;
+let routeStats = null;
+let manifestLabel = manifestPath;
+if (existsSync(manifestPath)) {
+  manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+} else if (existsSync(statsPath)) {
+  routeStats = JSON.parse(readFileSync(statsPath, 'utf8'));
+  manifestLabel = statsPath;
+} else {
   console.error(
     `no app build manifest at ${manifestPath}\n` +
+      `and no route bundle stats at ${statsPath}\n` +
       'run `npm run build` first, or point at another build with --dist=<dir>.',
   );
   process.exit(2);
 }
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
 const SEGMENT_TO_SURFACE = config.segmentToSurface ?? {};
 const DEFAULT_SURFACE = config.defaultSurface ?? 'other';
@@ -72,33 +86,54 @@ const budgetFor = (surface) =>
 // Pages only — /layout, /loading, /route and error entrypoints are either
 // already folded into a page's first-load set or are not user-facing
 // documents (sitemap.xml, robots.txt, manifest.webmanifest).
-const pageEntries = Object.entries(manifest.pages ?? {}).filter(([key]) =>
-  key.endsWith('/page'),
-);
-if (pageEntries.length === 0) {
-  console.error(
-    `${manifestPath} lists no page entrypoints — is this a complete build?`,
-  );
-  process.exit(2);
-}
-
 const missingFiles = new Set();
-const rows = pageEntries.map(([key, files]) => {
-  const route = key.replace(/\/page$/, '') || '/';
-  let jsBytes = 0;
-  for (const file of files) {
-    if (!file.endsWith('.js')) continue;
-    const abs = path.join(distDir, file);
-    if (existsSync(abs)) {
-      jsBytes += statSync(abs).size;
-    } else {
-      missingFiles.add(file);
+let rows;
+if (routeStats) {
+  // Turbopack stats already report the raw byte total per route
+  // (firstLoadUncompressedJsBytes); statSync is only needed to flag
+  // chunks missing from disk.
+  rows = routeStats.map((r) => {
+    for (const file of r.firstLoadChunkPaths ?? []) {
+      const rel = file.split(/[\\/]/).slice(1).join('/');
+      if (!existsSync(path.join(distDir, rel))) missingFiles.add(file);
     }
+    const surface = surfaceForRoute(r.route);
+    const jsBudget = budgetFor(surface);
+    return {
+      route: r.route,
+      surface,
+      jsBytes: r.firstLoadUncompressedJsBytes,
+      jsBudget,
+      over: r.firstLoadUncompressedJsBytes > jsBudget,
+    };
+  });
+} else {
+  const pageEntries = Object.entries(manifest.pages ?? {}).filter(([key]) =>
+    key.endsWith('/page'),
+  );
+  if (pageEntries.length === 0) {
+    console.error(
+      `${manifestPath} lists no page entrypoints — is this a complete build?`,
+    );
+    process.exit(2);
   }
-  const surface = surfaceForRoute(route);
-  const jsBudget = budgetFor(surface);
-  return { route, surface, jsBytes, jsBudget, over: jsBytes > jsBudget };
-});
+  rows = pageEntries.map(([key, files]) => {
+    const route = key.replace(/\/page$/, '') || '/';
+    let jsBytes = 0;
+    for (const file of files) {
+      if (!file.endsWith('.js')) continue;
+      const abs = path.join(distDir, file);
+      if (existsSync(abs)) {
+        jsBytes += statSync(abs).size;
+      } else {
+        missingFiles.add(file);
+      }
+    }
+    const surface = surfaceForRoute(route);
+    const jsBudget = budgetFor(surface);
+    return { route, surface, jsBytes, jsBudget, over: jsBytes > jsBudget };
+  });
+}
 rows.sort((a, b) => b.jsBytes - a.jsBytes);
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
@@ -130,7 +165,7 @@ const surfaces = [...bySurface.entries()].sort(
   (a, b) => b[1].worst.jsBytes - a[1].worst.jsBytes,
 );
 console.log(
-  `perf budgets — ${rows.length} routes, ${surfaces.length} surfaces (${path.relative(webRoot, manifestPath)})`,
+  `perf budgets — ${rows.length} routes, ${surfaces.length} surfaces (${path.relative(webRoot, manifestLabel)})`,
 );
 for (const [surface, agg] of surfaces) {
   const status = agg.worst.over ? 'OVER' : 'ok';

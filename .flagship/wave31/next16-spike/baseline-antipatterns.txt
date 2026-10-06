@@ -1,0 +1,17 @@
+PASS radius-off-vocabulary 0
+PASS tile-box-shadow 0
+PASS transition-all 0
+PASS font-below-11px 0
+PASS hover-lift-scale-glow 0
+WARN duplicate-h1-tile-title 0 (report-only)
+PASS positive-tabindex 0
+PASS title-tooltip 0
+PASS primitive-token-reference 0
+PASS raw-hex-in-component 0
+PASS aspect-off-rung 0
+PASS backdrop-blur-chrome 0
+PASS busy-without-live-region 0
+WARN aria-label-text-mismatch 0 (report-only)
+
+12/12 enforced detectors clean — 0 violations
+report: C:\Users\User\Desktop\thryftverse-next16\.flagship\upx-2026-10\upx2-anti-patterns.md
