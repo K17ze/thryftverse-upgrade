@@ -87,6 +87,20 @@ jobs:
       - name: Anti-pattern register
         run: node scripts/anti-patterns.mjs
         working-directory: web
+      - name: Inline-style triage gate
+        # W31-F: every style={{ site must be a named class-a exemption in
+        # .flagship/wave31/style-triage.json — token-replaceable literals
+        # fail the gate.
+        run: node scripts/_style-literals.mjs
+        working-directory: web
+      - name: Chrome budget gate
+        # W31-D: every pinned chrome row must be declared in
+        # web/src/lib/chrome/budget.ts, fit its token budget, be
+        # collapsible under the masthead, and stay under scroll-padding.
+        # The bottom-dock scroll-padding finding remains report-only in
+        # the detector itself.
+        run: node scripts/_chrome-budget.mjs
+        working-directory: web
       - name: Build (CSS coverage input)
         # scripts/css-coverage.mjs reads .next/static/css — it exits 2 when no
         # built stylesheet exists, so the build is part of the gate, not
@@ -210,9 +224,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Same capture/compare contract as the mobile screenshot baselines, run on
-    # the built product instead of a mock. Baselines are cached per runner image
-    # because font rasterisation is part of what is being compared: the first run
-    # on a new image records baselines and reports, later runs block on drift.
+    # the built product instead of a mock. Baselines are committed under
+    # research/audit-views/visual-baseline/ (dark + light), so checkout restores
+    # them and every run blocks on drift from the first run — there is no
+    # "first run records" mode that lets a change slip through. A declared
+    # surface without a baseline fails unless opt-out.json grants a dated
+    # exemption. To ratify an intentional change: npm run visual:approve
+    # locally, commit the rewritten baselines.
     # Pass 0.05% differing pixels, drift warning at 2%, tolerance 8/255.
     defaults:
       run:
@@ -230,30 +248,16 @@ jobs:
       - name: Install browsers
         run: npx playwright install --with-deps chromium
         working-directory: web
-      - name: Cache visual baselines
-        id: baselines
-        uses: actions/cache@v4
-        with:
-          path: research/audit-views/visual-baseline
-          key: visual-baseline-${{ runner.os }}-${{ hashFiles('web/src/**', 'web/src/app/globals.css') }}
-          restore-keys: |
-            visual-baseline-${{ runner.os }}-
       - name: Build
         run: npm run build
         working-directory: web
-      - name: Capture and compare
+      - name: Visual gate (dark + light)
         env:
           BASE_URL: http://127.0.0.1:3000
         run: |
           npx next start -p 3000 > /tmp/next-start.log 2>&1 &
           for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
-          if [ -z "$(ls -A ../research/audit-views/visual-baseline 2>/dev/null)" ]; then
-            echo "no baselines on this image — recording them; this run reports, it does not block"
-            npm run visual:capture -- --out=../research/audit-views/visual-baseline
-          else
-            npm run visual:capture -- --out=../research/audit-views/visual-current
-            npm run visual:gate -- --baseline=../research/audit-views/visual-baseline --out=../research/audit-views/visual-current
-          fi
+          npm run visual:gate -- --theme=both --baseline=../research/audit-views/visual-baseline --out=../research/audit-views/visual-current
           kill %1
       - name: Upload captures
         if: always()
