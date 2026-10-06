@@ -75,6 +75,8 @@ export default function OrderDetailPage() {
     orderReview,
     authentication,
     isAuthenticationError,
+    verification,
+    isVerificationError,
     key,
     isCompleted,
     experience,
@@ -221,6 +223,8 @@ export default function OrderDetailPage() {
             onRetryTracking={retryTracking}
             authentication={authentication}
             isAuthenticationError={isAuthenticationError}
+            verification={verification}
+            isVerificationError={isVerificationError}
             returnCase={returnCase}
             sellerReview={sellerReview}
             orderReviewId={orderReview?.id}

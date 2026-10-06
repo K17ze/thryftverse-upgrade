@@ -20,6 +20,7 @@
 import { fetchJson } from '../http';
 import type { ShippingQuoteResponse } from './commerce';
 import type { Address, PaymentMethod } from '@/lib/contracts/domain';
+import type { CheckoutVerification } from '@/lib/contracts/verification';
 
 // ── Addresses (GET/POST /users/:userId/addresses) ────────────────────────────
 
@@ -194,12 +195,15 @@ export async function createCheckoutOrder(input: {
    *  bundle_discount_pct. Shipping quotes never count as evidence — a
    *  declared id alone never earns the discount. */
   bundleListingIds?: string[];
-}): Promise<{ orderId: string }> {
+}): Promise<{ orderId: string; verification: CheckoutVerification | null }> {
   const res = await fetchJson<{
     ok: boolean;
     orderId?: string;
     order?: { id?: string };
     id?: string;
+    /** O3: the server's verification verdict for the created order —
+     *  {requested, autoIncluded, thresholdGbp, path, recordId}. */
+    verification?: CheckoutVerification | null;
   }>('/orders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -207,5 +211,5 @@ export async function createCheckoutOrder(input: {
   });
   const orderId = res.orderId ?? res.order?.id ?? res.id;
   if (!orderId) throw new Error('Order not created');
-  return { orderId };
+  return { orderId, verification: res.verification ?? null };
 }

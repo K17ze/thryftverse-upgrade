@@ -35,5 +35,9 @@ export function useGalleriaCover(): {
     staleTime: 5 * 60_000,
     retry: 1,
   });
-  return { cover: isLive ? (query.data ?? null) : null, isLoading: query.isPending };
+  // isLoading (isPending && isFetching), NOT isPending — a disabled
+  // query (guest, fixture mode) stays 'pending' forever, so isPending
+  // would pin callers' skeletons permanently. isLoading is false for a
+  // query that was never enabled.
+  return { cover: isLive ? (query.data ?? null) : null, isLoading: query.isLoading };
 }

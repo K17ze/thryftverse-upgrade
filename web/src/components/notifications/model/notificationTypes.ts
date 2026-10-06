@@ -129,6 +129,12 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     'payment_failed',
     'dispatch_extension_proposed',
     'dispatch_extension_responded',
+    // O3 VerificationRecord lifecycle — emitted by
+    // backend/api/src/routes/verificationRecords.ts via queueUserNotification.
+    'order_verification_verdict',
+    'order_verification_decision_required',
+    'order_verification_refund_initiated',
+    'order_verification_sla_breached',
     // Co-own financial events render as 'order' rows — the commerce
     // bucket is the filter grouping they belong to (no co-own filter
     // exists).

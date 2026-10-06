@@ -3,6 +3,8 @@
  * Kept structurally identical so fixtures and live API payloads map cleanly.
  */
 
+import type { CheckoutVerification, VerificationPath } from './verification';
+
 export type ListingCondition =
   | 'New with tags'
   | 'New without tags'
@@ -834,6 +836,22 @@ export interface CommerceOrder extends Omit<Order, 'status'> {
   inspectionDeadlineAt?: string | null;
   /** Durable flag — the buyer paid for physical verification at checkout. */
   verificationRequested?: boolean;
+  /**
+   * O3 VerificationRecord linkage (migration 355) — the produced QC
+   * artefact on this order and which trust path produced it
+   * ('remote_check' = verify-then-dispatch on evidence; 'pre_verified' =
+   * the listing carried a live record at checkout). Detail reads emit
+   * these once the backend projects them; absent on pre-migration rows.
+   */
+  verificationRecordId?: string | null;
+  verificationPath?: VerificationPath | null;
+  /**
+   * The server-published verification rule block on checkout-capable
+   * order payloads — {requested, autoIncluded, thresholdGbp,
+   * slaBusinessDays}. The client renders from it verbatim; absent means
+   * the backend doesn't project the rule, never a client re-derivation.
+   */
+  verification?: CheckoutVerification | null;
   /**
    * Checkout instrument refs stamped on the order (detail read only —
    * GET /orders/:id emits them, the list projection omits them). The

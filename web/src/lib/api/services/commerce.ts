@@ -21,6 +21,16 @@ import type {
   ReturnCase,
   ReturnRemedy,
 } from '@/lib/contracts/domain';
+import type {
+  CheckoutVerification,
+  OrderVerificationRecord,
+  VerificationBuyerDecision,
+  VerificationCheckState,
+  VerificationMethod,
+  VerificationPath,
+  VerificationRecordStatus,
+  VerificationVerdict,
+} from '@/lib/contracts/verification';
 import type { ParcelRecommendation } from '@/lib/parcel/recommendation';
 
 /** Live-API offer row — the wire shape from /users/me/offers +
@@ -190,6 +200,13 @@ export interface ShippingQuoteResponse {
   source: 'live' | 'fallback' | 'unavailable';
   recommendedQuote: ShippingQuoteItem | null;
   quotes: ShippingQuoteItem[];
+  /**
+   * O3: the server-published verification rule for this quote's declared
+   *  value — {requested, autoIncluded, thresholdGbp, slaBusinessDays}.
+   *  The checkout renders the "Included" state only off this block; absent
+   *  on pre-migration backends, and the client never re-derives the rule.
+   */
+  verification?: CheckoutVerification | null;
 }
 
 export async function fetchShippingQuote(input: {
@@ -300,6 +317,9 @@ export interface OrderCheckoutConfirmation {
   totalGbp: number;
   quoteVersion: string;
   quoteHash: string;
+  /** O3: the server-owned verification rule applied to this order —
+   *  autoIncluded is the server's threshold verdict, not a client guess. */
+  verification?: CheckoutVerification | null;
 }
 
 /**
@@ -321,17 +341,30 @@ export async function completeOrderCheckout(
     /** Item verification add-on flag; omitted preserves the stored value. */
     verificationRequested?: boolean;
   },
-): Promise<{ orderId: string; checkout: OrderCheckoutConfirmation }> {
+): Promise<{
+  orderId: string;
+  checkout: OrderCheckoutConfirmation;
+  /** O3: the server's verification verdict for this re-bind (top-level on
+   *  the response, alongside `checkout`) — {requested, autoIncluded,
+   *  thresholdGbp, path, recordId}. The auto-include decision and the
+   *  produced record id are read here, never re-derived on the client. */
+  verification: CheckoutVerification | null;
+}> {
   const payload = await fetchJson<{
     ok: true;
     orderId: string;
     checkout: OrderCheckoutConfirmation;
+    verification?: CheckoutVerification | null;
   }>(`/orders/${encodeURIComponent(orderId)}/checkout`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  return { orderId: payload.orderId, checkout: payload.checkout };
+  return {
+    orderId: payload.orderId,
+    checkout: payload.checkout,
+    verification: payload.verification ?? null,
+  };
 }
 export function shipOrder(orderId: string, input: { trackingNumber?: string; shippingProvider?: string }) {
   return postOrderAction(orderId, 'ship', input);
@@ -523,6 +556,169 @@ export async function fetchOrderAuthentication(
       : null,
     updatedAt: auth.request?.updatedAt,
   };
+}
+
+// ── Verification record (O3 — verification_records) ──────────────────────────
+//
+// GET /orders/:orderId/verification is party-gated (buyer + seller get the
+// SAME payload — inspector identity is reduced to a role label server-side).
+// `verification: null` is honest absence (the order has no record); 403/404
+// fold to null like the sale-receipt read — the section stays hidden rather
+// than fabricating a check.
+//
+// The decision endpoints open only while status='verdict_recorded' on a
+// differs_* verdict; both are idempotent (replays return the same state) and
+// 409 VERIFICATION_NO_WINDOW when no decision window is open.
+
+interface OrderVerificationCheckApi {
+  checkCode?: string;
+  label?: string;
+  required?: boolean;
+  state?: string;
+  note?: string | null;
+  evidenceMedia?: { id?: string; url?: string }[] | null;
+  checkedAt?: string | null;
+}
+
+interface OrderVerificationApi {
+  recordId?: string;
+  id?: string;
+  path?: string;
+  status?: string;
+  method?: string | null;
+  methodLabel?: string | null;
+  verdict?: string | null;
+  verdictNotes?: string | null;
+  verdictRecordedAt?: string | null;
+  authenticityResult?: string | null;
+  checks?: OrderVerificationCheckApi[] | null;
+  slaDueAt?: string | null;
+  slaBreachedAt?: string | null;
+  buyerDecisionDueAt?: string | null;
+  buyerDecision?: string | null;
+  buyerDecidedAt?: string | null;
+  certificateId?: string | null;
+  dispatchReleasedAt?: string | null;
+  timeline?: {
+    type?: string;
+    at?: string;
+    createdAt?: string;
+    actorKind?: string;
+    detail?: string | null;
+  }[] | null;
+}
+
+function mapOrderVerification(v: OrderVerificationApi): OrderVerificationRecord | null {
+  const recordId = v.recordId ?? v.id;
+  const path = v.path as VerificationPath | undefined;
+  const status = v.status as VerificationRecordStatus | undefined;
+  if (!recordId || (path !== 'remote_check' && path !== 'pre_verified') || !status) {
+    return null;
+  }
+  return {
+    recordId,
+    path,
+    status,
+    method: (v.method ?? null) as VerificationMethod | null,
+    methodLabel: v.methodLabel ?? null,
+    verdict: (v.verdict ?? null) as VerificationVerdict | null,
+    verdictNotes: v.verdictNotes ?? null,
+    verdictRecordedAt: v.verdictRecordedAt ?? null,
+    authenticityResult:
+      (v.authenticityResult ?? null) as OrderVerificationRecord['authenticityResult'],
+    checks: (v.checks ?? [])
+      .filter((c): c is OrderVerificationCheckApi & { checkCode: string } =>
+        typeof c.checkCode === 'string' && c.checkCode.length > 0,
+      )
+      .map((c) => ({
+        checkCode: c.checkCode,
+        label: c.label ?? c.checkCode,
+        required: c.required !== false,
+        state: (c.state ?? 'unchecked') as VerificationCheckState,
+        note: c.note ?? null,
+        evidenceMedia: (c.evidenceMedia ?? [])
+          .filter((m): m is { id: string; url: string } =>
+            typeof m.id === 'string' && typeof m.url === 'string' && m.url.length > 0,
+          ),
+        checkedAt: c.checkedAt ?? null,
+      })),
+    slaDueAt: v.slaDueAt ?? null,
+    slaBreachedAt: v.slaBreachedAt ?? null,
+    buyerDecisionDueAt: v.buyerDecisionDueAt ?? null,
+    buyerDecision: (v.buyerDecision ?? null) as VerificationBuyerDecision | null,
+    buyerDecidedAt: v.buyerDecidedAt ?? null,
+    certificateId: v.certificateId ?? null,
+    dispatchReleasedAt: v.dispatchReleasedAt ?? null,
+    timeline: (v.timeline ?? [])
+      .filter((e): e is NonNullable<typeof e> & { type: string } =>
+        typeof e.type === 'string' && e.type.length > 0,
+      )
+      .map((e) => ({
+        type: e.type,
+        at: e.at ?? e.createdAt ?? '',
+        actorKind:
+          e.actorKind === 'buyer' ||
+          e.actorKind === 'seller' ||
+          e.actorKind === 'inspector'
+            ? e.actorKind
+            : 'system',
+        detail: e.detail ?? null,
+      })),
+  };
+}
+
+export async function fetchOrderVerification(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<OrderVerificationRecord | null> {
+  try {
+    const payload = await fetchJson<{
+      ok: boolean;
+      verification?: OrderVerificationApi | null;
+    }>(`/orders/${encodeURIComponent(orderId)}/verification`, undefined, { signal });
+    if (!payload.ok || !payload.verification) return null;
+    return mapOrderVerification(payload.verification);
+  } catch (error) {
+    // 403 (not a party) and 404 (no record route / no order) are absence
+    // verdicts — the report stays hidden, never an invented check.
+    if (
+      error instanceof ApiRequestError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+interface VerificationDecisionResponse {
+  ok: boolean;
+  verification?: OrderVerificationApi | null;
+}
+
+/** POST /orders/:orderId/verification/accept — buyer accepts a differs_*
+ *  verdict; the record verifies and dispatch releases. Buyer-auth'd. */
+export async function acceptOrderVerification(
+  orderId: string,
+): Promise<OrderVerificationRecord | null> {
+  const payload = await fetchJson<VerificationDecisionResponse>(
+    `/orders/${encodeURIComponent(orderId)}/verification/accept`,
+    { method: 'POST' },
+  );
+  return payload.verification ? mapOrderVerification(payload.verification) : null;
+}
+
+/** POST /orders/:orderId/verification/request-refund — buyer declines the
+ *  differs_* verdict; the record rejects and the existing refund machinery
+ *  opens. Buyer-auth'd. */
+export async function requestOrderVerificationRefund(
+  orderId: string,
+): Promise<OrderVerificationRecord | null> {
+  const payload = await fetchJson<VerificationDecisionResponse>(
+    `/orders/${encodeURIComponent(orderId)}/verification/request-refund`,
+    { method: 'POST' },
+  );
+  return payload.verification ? mapOrderVerification(payload.verification) : null;
 }
 
 // ── Live sale receipt (W28-A) ────────────────────────────────────────────────

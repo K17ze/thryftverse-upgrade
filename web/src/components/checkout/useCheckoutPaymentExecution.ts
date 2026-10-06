@@ -189,6 +189,10 @@ export function useCheckoutPaymentExecution({
                       paymentMethodId: rebound.checkout.paymentMethodId,
                       shippingCarrierId: rebound.checkout.shippingCarrierId,
                       verificationRequested: rebound.checkout.verificationRequested,
+                      // O3: the server's verification verdict (auto-include
+                      // decision, path, produced record id) — the order
+                      // payload keeps the real block, not a client guess.
+                      verification: rebound.verification,
                       subtotalGbp: rebound.checkout.subtotalGbp,
                       listSubtotalGbp: rebound.checkout.listSubtotalGbp,
                       bundleDiscountGbp: rebound.checkout.bundleDiscountGbp,

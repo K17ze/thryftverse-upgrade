@@ -32,6 +32,7 @@ import type {
   AuctionBid,
   AuctionMarketItem,
 } from '@/lib/contracts/auction';
+import type { CheckoutVerification } from '@/lib/contracts/verification';
 import type {
   ActivityEvent,
   CoOwnAsset,
@@ -1194,7 +1195,13 @@ function payloadHref(payload: Record<string, unknown> | undefined): string | und
   if (!payload) return undefined;
   const str = (k: string) => (typeof payload[k] === 'string' ? (payload[k] as string) : undefined);
   const orderId = str('orderId');
-  if (orderId) return `/orders/${orderId}`;
+  if (orderId) {
+    // O3 verification notifications carry the record id — land the tap on
+    // the verification report itself (#verification anchors the section).
+    return str('verificationRecordId')
+      ? `/orders/${orderId}#verification`
+      : `/orders/${orderId}`;
+  }
   const ticketId = str('ticketId');
   if (ticketId) return `/support/${ticketId}`;
   const caseId = str('caseId');
@@ -1345,6 +1352,15 @@ export interface CommerceUserOrderApi {
   estimatedReleaseAt?: string | null;
   inspectionDeadlineAt?: string | null;
   verificationRequested?: boolean;
+  /** O3: the produced VerificationRecord's id + trust path (migration
+   *  355 gate columns) — detail read emits them once the backend
+   *  projects them; absent on pre-migration rows. */
+  verificationRecordId?: string | null;
+  verificationPath?: 'remote_check' | 'pre_verified' | null;
+  /** O3: the server-published verification rule block on checkout-capable
+   *  order payloads — autoIncluded/threshold/SLA the client renders
+   *  verbatim. Absent on backends that don't project it. */
+  verification?: CheckoutVerification | null;
   /** Checkout instrument refs — detail read only (GET /orders/:id emits
    *  them; the list projection omits them). The order-bound checkout
    *  resume hydrates selections from these, mirroring the native
@@ -1385,6 +1401,9 @@ export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
     releasedAt: o.moneyProjection?.releasedAt ?? null,
     inspectionDeadlineAt: o.inspectionDeadlineAt,
     verificationRequested: o.verificationRequested,
+    verificationRecordId: o.verificationRecordId ?? null,
+    verificationPath: o.verificationPath ?? null,
+    verification: o.verification ?? null,
     addressId: o.addressId ?? null,
     paymentMethodId: o.paymentMethodId ?? null,
     shippingCarrierId: o.shippingCarrierId ?? null,

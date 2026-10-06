@@ -661,6 +661,7 @@ import type {
   ReturnCaseStatus,
   ReturnRemedy,
 } from '@/lib/contracts/domain';
+import type { OrderVerificationRecord } from '@/lib/contracts/verification';
 import { REVIEWS } from '@/lib/data/fixtures';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 
@@ -914,6 +915,13 @@ export interface OrderEnrichment {
   inspectionDeadlineAt?: string | null;
   verificationRequested?: boolean;
   authentication?: OrderAuthentication | null;
+  /**
+   * O3: the durable VerificationRecord artefact (GET /orders/:id/verification).
+   * Deliberately un-authored — a verification record is produced evidence,
+   * and fixtures never fabricate QC results; orders resolve null and the
+   * report stays hidden (honest absence, same as the wire's null).
+   */
+  verification?: OrderVerificationRecord | null;
   returnCase?: ReturnCase | null;
   hasReview?: boolean;
   reviewIsAuto?: boolean;

@@ -744,6 +744,31 @@ export function useOrderActions(orderId: string) {
       return invalidate();
     },
     /**
+     * O3 buyer decisions on a VerificationRecord — only legal while the
+     * record is 'verdict_recorded' with an open differs_* window; the
+     * server enforces it (409 when closed), replays are safe.
+     * Fixture mode authors no verification records, so the decision UI is
+     * unreachable there — reject honestly rather than mutating nothing.
+     */
+    acceptVerification: () => {
+      if (DATA_MODE === 'live') {
+        return commerceService.acceptOrderVerification(orderId).then(invalidate);
+      }
+      return Promise.reject(
+        new Error('Verification decisions need a live order'),
+      );
+    },
+    requestVerificationRefund: () => {
+      if (DATA_MODE === 'live') {
+        return commerceService
+          .requestOrderVerificationRefund(orderId)
+          .then(invalidate);
+      }
+      return Promise.reject(
+        new Error('Verification decisions need a live order'),
+      );
+    },
+    /**
      * Seller's drop-off claim — POST /orders/:id/fulfilment/handoff-assertion.
      * Never treated as dispatch: the route only stamps a handoff_asserted
      * parcel event while the order stays 'paid', and the UI must keep

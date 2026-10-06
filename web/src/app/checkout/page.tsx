@@ -68,6 +68,8 @@ function CheckoutInner() {
     verificationRequested,
     setVerificationRequested,
     autoVerified,
+    verificationThresholdGbp,
+    verificationPath,
     totals,
     bundleDiscount,
     bundleBySeller,
@@ -175,6 +177,8 @@ function CheckoutInner() {
           verificationRequested={verificationRequested}
           onToggleVerification={() => setVerificationRequested((v) => !v)}
           autoVerified={autoVerified}
+          verificationThresholdGbp={verificationThresholdGbp}
+          verificationPath={verificationPath}
         />
 
         <CheckoutAside

@@ -13,7 +13,7 @@ import {
   useOrderActions,
   useOrderReturnCase,
 } from '@/lib/hooks/queries';
-import { useOrder, useOrderAuthentication } from '@/lib/hooks/order-queries';
+import { useOrder, useOrderAuthentication, useOrderVerification } from '@/lib/hooks/order-queries';
 import { DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -61,6 +61,14 @@ export function useOrderDetailWorkflow(orderId: string) {
   const { data: liveReturnCase } = useOrderReturnCase(orderId);
   const authenticationQuery = useOrderAuthentication(orderId);
   const authentication = authenticationQuery.data ?? null;
+  // The durable QC artefact (O3). Polls while absent only when the order
+  // carries the request flag — a record is expected once the backend
+  // creates it in the order transaction.
+  const verificationQuery = useOrderVerification(orderId, {
+    expected: order?.verificationRequested === true,
+    pollWhileAbsent: order?.verificationRequested === true,
+  });
+  const verification = verificationQuery.data ?? null;
 
   const liveListing = useListingIds(order ? [order.listingId] : EMPTY_IDS);
   const liveSeller = useSellerSummary(
@@ -286,6 +294,8 @@ export function useOrderDetailWorkflow(orderId: string) {
     orderReview,
     authentication,
     isAuthenticationError: authenticationQuery.isError,
+    verification,
+    isVerificationError: verificationQuery.isError,
     key,
     isCompleted,
     experience,

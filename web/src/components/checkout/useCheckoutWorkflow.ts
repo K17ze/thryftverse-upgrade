@@ -8,6 +8,7 @@ import { useStore } from '@/lib/store/useStore';
 import { useBagListings } from '@/lib/store/useBagListings';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useCheckoutInstruments } from '@/components/checkout/useCheckoutInstruments';
+import { useOrderVerification } from '@/lib/hooks/order-queries';
 import { useCheckoutDeliveryState } from '@/components/checkout/useCheckoutDeliveryState';
 import { useCheckoutPaymentExecution } from '@/components/checkout/useCheckoutPaymentExecution';
 import {
@@ -85,6 +86,15 @@ export function useCheckoutWorkflow() {
   const { data: single, isLoading: itemLoading } = useListing(
     itemId ?? boundOrder?.listingId ?? '',
   );
+
+  // O3: a bound order that already carries verification has a produced (or
+  // in-flight) record — fetch it so the section can say WHICH path applies
+  // (remote_check verify-then-dispatch vs pre_verified) instead of guessing.
+  const boundVerificationQuery = useOrderVerification(boundOrder?.id ?? '', {
+    expected: boundOrder?.verificationRequested === true,
+  });
+  const boundVerification =
+    DATA_MODE === 'live' ? (boundVerificationQuery.data ?? null) : null;
 
   const sellerTrustQuery = useSellerTrustSummary(single?.sellerId);
   const sellerTrust = sellerTrustQuery.data;
@@ -239,8 +249,33 @@ export function useCheckoutWorkflow() {
   }, [boundOrder, items, liveBundle]);
   const payableTotal = round(totals.total - bundleDiscount);
 
-  const autoVerified = items.some((l) => l.price >= AUTHENTICATION_THRESHOLD_GBP);
+  // O3: auto-inclusion is a SERVER verdict, never re-derived on the client.
+  // Live sources, in order: the verification rule block the backend
+  // publishes on checkout payloads (order-bound confirmations), the
+  // persisted orders.verification_requested flag on a bound order (proof
+  // the check is already on this order), and the produced record's path.
+  // A fresh checkout has no server verdict before POST /orders, so the
+  // toggle stays an honest opt-in and never claims "Included" off the
+  // fixture threshold. Fixture mode keeps the local threshold because
+  // there is no server.
+  const serverVerification =
+    DATA_MODE === 'live' ? (boundOrder?.verification ?? null) : null;
+  const autoVerified =
+    DATA_MODE === 'live'
+      ? serverVerification?.autoIncluded === true ||
+        boundOrder?.verificationRequested === true
+      : items.some((l) => l.price >= AUTHENTICATION_THRESHOLD_GBP);
   const verification = verificationRequested || autoVerified;
+  // The published floor only renders when the server reported it — a bound
+  // order without the block gets threshold-free copy instead.
+  const verificationThresholdGbp =
+    DATA_MODE === 'live'
+      ? serverVerification?.thresholdGbp
+      : AUTHENTICATION_THRESHOLD_GBP;
+  const verificationPath =
+    DATA_MODE === 'live'
+      ? (boundVerification?.path ?? serverVerification?.path ?? null)
+      : null;
 
   const onezeRequired = round(payableTotal / GBP_PER_USD);
   const walletOption =
@@ -391,6 +426,8 @@ export function useCheckoutWorkflow() {
     verificationRequested,
     setVerificationRequested,
     autoVerified,
+    verificationThresholdGbp,
+    verificationPath,
     totals,
     bundleDiscount,
     bundleBySeller: liveBundle?.bySeller ?? null,

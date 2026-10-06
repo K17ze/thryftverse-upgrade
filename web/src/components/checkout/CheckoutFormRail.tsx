@@ -7,8 +7,8 @@
  */
 
 import type { Address, PaymentMethod } from '@/lib/contracts/domain';
+import type { VerificationPath } from '@/lib/contracts/verification';
 import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
-import { AUTHENTICATION_THRESHOLD_GBP } from '@/lib/data/fixtures-commerce';
 import { DATA_MODE } from '@/lib/api/client';
 import { Icon } from '@/components/ui/Icon';
 import { AddressPicker, PaymentPicker } from './SelectionList';
@@ -42,6 +42,10 @@ interface CheckoutFormRailProps {
   verificationRequested: boolean;
   onToggleVerification: () => void;
   autoVerified: boolean;
+  /** Server-published auto-inclusion floor — absent unless the backend
+   *  reported it (the client never re-derives the threshold). */
+  verificationThresholdGbp?: number;
+  verificationPath?: VerificationPath | null;
 }
 
 export function CheckoutFormRail({
@@ -66,6 +70,8 @@ export function CheckoutFormRail({
   verificationRequested,
   onToggleVerification,
   autoVerified,
+  verificationThresholdGbp,
+  verificationPath,
 }: CheckoutFormRailProps) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
@@ -153,7 +159,8 @@ export function CheckoutFormRail({
         enabled={verificationRequested}
         onToggle={onToggleVerification}
         autoIncluded={autoVerified}
-        thresholdGbp={AUTHENTICATION_THRESHOLD_GBP}
+        thresholdGbp={verificationThresholdGbp}
+        path={verificationPath}
       />
     </div>
   );

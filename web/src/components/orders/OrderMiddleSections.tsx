@@ -13,6 +13,7 @@ import type {
   DispatchExtension,
 } from '@/lib/contracts/domain';
 import type { OrderDetailInfo } from '@/lib/data/fixtures-commerce';
+import type { OrderVerificationRecord } from '@/lib/contracts/verification';
 import type { ConfirmSheetState } from './ConfirmSheet';
 import { EscrowBanner } from './EscrowBanner';
 import { DispatchExtensionBanner } from './DispatchExtensionBanner';
@@ -20,6 +21,7 @@ import { InspectionBanner } from './InspectionBanner';
 import { OrderTrackingSection } from './OrderTrackingSection';
 import { OrderTimeline } from './OrderTimeline';
 import { OrderAuthenticationSection } from './OrderAuthenticationSection';
+import { OrderVerificationReport } from './OrderVerificationReport';
 import { ReturnCaseCard } from './ReturnCaseCard';
 import { OrderReviewCard, type OrderReviewView } from './OrderReviewCard';
 import { OrderSaleReceiptSection } from './OrderSaleReceiptSection';
@@ -51,6 +53,10 @@ interface OrderMiddleSectionsProps {
   onRetryTracking?: () => void;
   authentication: OrderAuthentication | null;
   isAuthenticationError: boolean;
+  /** The durable VerificationRecord (O3) — when it exists it supersedes
+   *  the ephemeral pipeline row (the record IS the party-facing truth). */
+  verification: OrderVerificationRecord | null;
+  isVerificationError: boolean;
   returnCase: ReturnCase | null;
   sellerReview: OrderReviewView | null;
   orderReviewId?: string | null;
@@ -82,6 +88,8 @@ export function OrderMiddleSections({
   onRetryTracking,
   authentication,
   isAuthenticationError,
+  verification,
+  isVerificationError,
   returnCase,
   sellerReview,
   orderReviewId,
@@ -179,15 +187,57 @@ export function OrderMiddleSections({
         </section>
       ) : null}
 
-      {order.verificationRequested || authentication ? (
-        <section className="border-b border-border-subtle py-4">
+      {verification ? (
+        // The produced record supersedes the flat pipeline row — the
+        // report renders verdict, itemised checks, SLA and the buyer
+        // decision window; both parties load the same payload.
+        <section id="verification" className="border-b border-border-subtle py-4">
+          <OrderVerificationReport
+            verification={verification}
+            isBuyer={isBuyer}
+            busy={busy}
+            onAccept={() =>
+              setConfirmSheet({
+                title: 'Accept this item?',
+                message:
+                  'The check found differences we consider acceptable. Accepting records your decision — the seller can then dispatch, and the noted differences stay on the order record.',
+                confirmLabel: 'Accept item',
+                cancelLabel: 'Keep reviewing',
+                onConfirm: () =>
+                  run(
+                    () => actions.acceptVerification(),
+                    'Accepted — the seller can now dispatch.',
+                  ),
+              })
+            }
+            onRequestRefund={() =>
+              setConfirmSheet({
+                title: 'Request a full refund?',
+                message:
+                  'The item won’t be sent and your payment is refunded in full through buyer protection.',
+                confirmLabel: 'Request refund',
+                cancelLabel: 'Keep reviewing',
+                variant: 'destructive',
+                onConfirm: () =>
+                  run(
+                    () => actions.requestVerificationRefund(),
+                    'Refund requested — we’ll process it through buyer protection.',
+                  ),
+              })
+            }
+          />
+        </section>
+      ) : order.verificationRequested || authentication ? (
+        <section id="verification" className="border-b border-border-subtle py-4">
           <OrderAuthenticationSection
             authentication={authentication}
             verificationRequested={order.verificationRequested === true}
           />
-          {DATA_MODE === 'live' && isAuthenticationError ? (
+          {DATA_MODE === 'live' && (isAuthenticationError || isVerificationError) ? (
             <p className="mt-1 text-caption text-text-muted">
-              Verification status couldn’t be refreshed — the recorded request is shown.
+              {isVerificationError
+                ? 'The verification report couldn’t be loaded — the request status is shown.'
+                : 'Verification status couldn’t be refreshed — the recorded request is shown.'}
             </p>
           ) : null}
         </section>

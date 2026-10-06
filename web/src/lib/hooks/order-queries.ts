@@ -15,6 +15,7 @@ import { data, DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import { allCommerceOrders, orderEnrichmentFor } from '@/lib/data/fixtures-commerce';
 import type { CommerceOrder, OrderAuthentication, OrderSaleReceipt } from '@/lib/contracts/domain';
+import type { OrderVerificationRecord } from '@/lib/contracts/verification';
 import { isTerminalStatus } from '@/components/orders/orderCapabilities';
 
 // Native polling cadence (frontend/src/hooks/orders/useOrderDetail.ts):
@@ -89,6 +90,53 @@ export function useOrderAuthentication(orderId: string) {
               status === 'inconclusive' ||
               status === 'cancelled'
             ) {
+              return TERMINAL_POLL_MS;
+            }
+            return LIVE_POLL_MS;
+          }
+        : undefined,
+  });
+}
+
+/**
+ * GET /orders/:id/verification — the durable VerificationRecord (O3).
+ * Distinct from useOrderAuthentication: the pipeline read is ephemeral
+ * Redis scratch; this is the produced artefact both parties can rely on.
+ * `null` is honest absence — the report renders nothing.
+ *
+ * Fixture mode resolves the enrichment seam (`OrderEnrichment.verification`)
+ * — no fixture authors QC records, so fixture orders resolve null and the
+ * report stays hidden rather than demoing a fabricated verdict.
+ *
+ * `pollWhileAbsent` keeps a slow poll while a record is expected
+ * (order.verificationRequested is true but the record hasn't landed yet —
+ * e.g. created asynchronously on older backends). `expected` gates the
+ * live read entirely on the durable orders.verification_requested flag —
+ * a record can only exist for a flagged order, so unflagged orders never
+ * issue the request (the route may be absent on pre-migration backends).
+ */
+export function useOrderVerification(
+  orderId: string,
+  options?: { expected?: boolean; pollWhileAbsent?: boolean },
+) {
+  const expected = options?.expected === true;
+  return useQuery<OrderVerificationRecord | null>({
+    queryKey: ['order', orderId, 'verification'],
+    enabled: DATA_MODE !== 'live' || expected,
+    queryFn: async ({ signal }) => {
+      if (DATA_MODE === 'live') {
+        return commerceService.fetchOrderVerification(orderId, signal);
+      }
+      return orderEnrichmentFor(orderId).verification ?? null;
+    },
+    refetchInterval:
+      DATA_MODE === 'live'
+        ? (query) => {
+            const status = query.state.data?.status;
+            if (status == null) {
+              return options?.pollWhileAbsent ? LIVE_POLL_MS : false;
+            }
+            if (status === 'verified' || status === 'rejected' || status === 'cancelled') {
               return TERMINAL_POLL_MS;
             }
             return LIVE_POLL_MS;

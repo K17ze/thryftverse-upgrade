@@ -1,6 +1,6 @@
 # UPX-2 — Anti-pattern register run (2026-10-06)
 
-Scope: `web/src/**/*.{ts,tsx}` (1599 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
+Scope: `web/src/**/*.{ts,tsx}` (1600 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
 Register authority: DESIGN-SYSTEM.md §"Anti-pattern register". Violations are reported here; fixing them belongs to the owning agents of `web/src/**`.
 
 ## radius-off-vocabulary — 0 violations · PASS
@@ -82,13 +82,13 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 | 11 | `web/src/components/auctions/AuctionCard.tsx:248` | `text-warning-text` — verify this colour never renders over media |
 | 12 | `web/src/components/auctions/AuctionCountdown.tsx:119` | `tnum text-price-list font-bold text-danger-text` — verify this colour never renders over media |
 | 13 | `web/src/components/auctions/AuctionCountdown.tsx:121` | `tnum text-body-emphasis font-semibold text-warning-text` — verify this colour never renders over media |
-| 14 | `web/src/components/auctions/AuctionWatchButton.tsx:79` | `text-brand` — verify this colour never renders over media |
-| 15 | `web/src/components/bundle/BundleUpsellRow.tsx:472` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
-| 16 | `web/src/components/bundle/BundleUpsellRow.tsx:483` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
-| 17 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:214` | `pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-danger-t` — verify this colour never renders over media |
-| 18 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:244` | `ml-auto text-brand` — verify this colour never renders over media |
-| 19 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:45` | `text-success-text` — verify this colour never renders over media |
-| 20 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:46` | `text-warning-text` — verify this colour never renders over media |
+| 14 | `web/src/components/bundle/BundleUpsellRow.tsx:472` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
+| 15 | `web/src/components/bundle/BundleUpsellRow.tsx:483` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
+| 16 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:214` | `pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-danger-t` — verify this colour never renders over media |
+| 17 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:244` | `ml-auto text-brand` — verify this colour never renders over media |
+| 18 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:45` | `text-success-text` — verify this colour never renders over media |
+| 19 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:46` | `text-warning-text` — verify this colour never renders over media |
+| 20 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:47` | `text-warning-text` — verify this colour never renders over media |
 
 _…34 further hits omitted — the count in the heading is the complete total._
 
