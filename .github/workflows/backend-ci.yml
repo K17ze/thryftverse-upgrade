@@ -92,6 +92,15 @@ jobs:
       - name: Unit tests
         run: npm test
         working-directory: backend/api
+      # Blocking corpus-eval gate (O8): `eval:search` runs the judged query
+      # set through the real computeSearchResults path against the in-memory
+      # fixture pool — no DB needed, deterministic, and exits 1 on hard
+      # expectation failures or metric regressions vs the checked-in fixture
+      # baseline. It certifies retrieval/filter/fallback plumbing on our own
+      # corpus, not production ranking quality (that needs --live on staging).
+      - name: Search eval corpus gate
+        run: npm run eval:search
+        working-directory: backend/api
       - name: Apply all migrations
         run: npm run migrate
         working-directory: backend/api

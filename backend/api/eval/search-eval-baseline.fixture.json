@@ -2,16 +2,16 @@
   "schema": "search-eval-baseline/v1",
   "label": "corpus-eval",
   "mode": "fixture",
-  "generatedAt": "2026-10-05T23:01:21.716Z",
+  "generatedAt": "2026-10-06T21:09:56.688Z",
   "k": 10,
   "tolerance": {
     "aggregateMetricDrop": 0.05,
     "perQueryMetricDrop": 0.34
   },
   "aggregate": {
-    "queriesRun": 16,
+    "queriesRun": 58,
     "hardFailures": 0,
-    "meanPrecisionAtK": 1,
+    "meanPrecisionAtK": 0.9791666666666666,
     "meanRecallAtK": 1,
     "hitRate": 1,
     "zeroResultAccuracy": 1
@@ -116,13 +116,307 @@
       "passed": true
     },
     "sort-price-asc-jacket": {
-      "total": 2,
+      "total": 4,
       "precisionAtK": 1,
       "recallAtK": 1,
       "hit": true,
       "passed": true
     },
     "zero-gibberish": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "brand-new-balance": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-max-mara": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-acne-studios": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-celine": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-essentials": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-hermes-fold": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-sneakers": {
+      "total": 4,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-jeans": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-hoodie": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-coat": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-watch": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-bag": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-tote": {
+      "total": 2,
+      "precisionAtK": 0.5,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-women": {
+      "total": 7,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "term-band-tee": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-navy": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-silk-dress": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-midi-dress": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-vintage": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-cashmere": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-leather-jacket": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "attr-denim-jacket": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "typo-addidas": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "fused-northface": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "filter-jacket-category-men": {
+      "total": 4,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "filter-trainers-category-men-zero": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "filter-trainers-brands": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "filter-sneakers-size-uk8": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "filter-sunglasses-condition-nwt": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "filter-dress-condition-nwt-zero": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "filter-jacket-price-band": {
+      "total": 3,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "filter-nike-price-floor-zero": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "filter-jacket-sustainable": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "category-alias-hobbies": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "sort-price-desc-dress": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "sold-boots-excluded": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "include-sold-boots": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "guard-men-substring-overmatch": {
+      "total": 16,
+      "precisionAtK": 0.5,
+      "recallAtK": null,
+      "hit": true,
+      "passed": true
+    },
+    "zero-balenciaga": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "zero-rolex": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "zero-prada-bag": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "zero-streetwear": {
       "total": 0,
       "precisionAtK": null,
       "recallAtK": null,

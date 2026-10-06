@@ -55,6 +55,10 @@ export const EVAL_USERS: EvalUserRow[] = [
   { id: 'evu_scott', username: 'scott_art', reach_state: 'normal' },
   { id: 'evu_dan', username: 'dankdunksuk', reach_state: 'normal' },
   { id: 'evu_archive', username: 'archive.thread', reach_state: 'normal' },
+  // Wave-32 corpus growth: the remaining web-fixture sellers (u4/u6) so
+  // new listings keep their real seller attribution.
+  { id: 'evu_lucy', username: 'lucygibson94', reach_state: 'normal' },
+  { id: 'evu_ella', username: 'ellawears', reach_state: 'normal' },
   // A reach-'limited' seller: still surfaced, down-ranked on scored sorts.
   { id: 'evu_ltd', username: 'limited.seller', reach_state: 'limited' },
   // A suspended seller: excluded from distribution entirely — the eval
@@ -281,5 +285,131 @@ export const EVAL_LISTINGS: EvalListingRow[] = [
     created_at: '2026-10-03T10:00:00Z',
     brand: 'Gucci', size: 'UK 8', condition: 'Good',
     category: 'designer', status: 'active', sustainability_grade: null,
+  }),
+
+  // ── Wave-32 growth (O8) ──────────────────────────────────────────────
+  // Thirteen more rows modelled on web fixture listings l2–l28
+  // (web/src/lib/data/fixtures.ts) — same titles/descriptions/brands/
+  // prices/conditions, seller attribution preserved via evu_* ids. They
+  // widen the query space: multi-word brands, unbranded stock, a second
+  // sold row, an accessories watch, and a 'bags' category mate for the
+  // Chanel flap so category-term judgements aren't single-item.
+
+  L({
+    id: 'evl_allsaints_biker', seller_id: 'evu_archive',
+    title: 'Leather Biker Jacket',
+    description: 'Real leather, beautifully broken in. Zips and hardware all work.',
+    price_gbp: '110.00', image_url: 'https://cdn.example.com/evl_allsaints_biker.jpg',
+    created_at: '2026-09-10T13:00:00Z',
+    brand: 'AllSaints', size: 'M', condition: 'Good',
+    category: 'men', status: 'active', sustainability_grade: 'B',
+  }),
+  L({
+    id: 'evl_maxmara_coat', seller_id: 'evu_ella',
+    title: 'Oversized Wool Coat',
+    description: 'Camel wool-cashmere blend. Iconic silhouette, immaculate lining.',
+    price_gbp: '320.00', image_url: 'https://cdn.example.com/evl_maxmara_coat.jpg',
+    created_at: '2026-09-17T15:00:00Z',
+    brand: 'Max Mara', size: 'UK 10', condition: 'Very good',
+    category: 'women', status: 'active', sustainability_grade: 'A',
+  }),
+  L({
+    id: 'evl_essentials_hoodie', seller_id: 'evu_dan',
+    title: 'Heavyweight Boxy Hoodie',
+    description: 'Fear of God Essentials, 380gsm fleece. Barely worn.',
+    price_gbp: '65.00', image_url: 'https://cdn.example.com/evl_essentials_hoodie.jpg',
+    created_at: '2026-09-19T18:00:00Z',
+    brand: 'Essentials', size: 'L', condition: 'Very good',
+    category: 'men', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_nb_550', seller_id: 'evu_dan',
+    title: 'New Balance 550',
+    description: 'White/orange. Light wear, plenty of life left.',
+    price_gbp: '55.00', image_url: 'https://cdn.example.com/evl_nb_550.jpg',
+    created_at: '2026-09-11T09:00:00Z',
+    brand: 'New Balance', size: 'UK 8', condition: 'Good',
+    category: 'sneakers', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_seiko_watch', seller_id: 'evu_dan',
+    title: 'Chronograph Watch 40mm',
+    description: 'Solar chronograph, sapphire crystal. Full kit with papers.',
+    price_gbp: '260.00', image_url: 'https://cdn.example.com/evl_seiko_watch.jpg',
+    created_at: '2026-09-14T10:00:00Z',
+    brand: 'Seiko', size: null, condition: 'Very good',
+    category: 'accessories', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_johnstons_jumper', seller_id: 'evu_marie',
+    title: 'Cashmere Crew Neck Jumper',
+    description: 'Scottish cashmere, no pilling. Soft oatmeal tone.',
+    price_gbp: '120.00', image_url: 'https://cdn.example.com/evl_johnstons_jumper.jpg',
+    created_at: '2026-09-16T12:00:00Z',
+    brand: 'Johnstons of Elgin', size: 'M', condition: 'Very good',
+    category: 'women', status: 'active', sustainability_grade: 'A',
+  }),
+  L({
+    id: 'evl_band_tee', seller_id: 'evu_archive',
+    title: 'Vintage Band Tee — Joy Division',
+    description: 'Unknown Pleasures print, single stitch. Faded black, fits boxy.',
+    price_gbp: '75.00', image_url: 'https://cdn.example.com/evl_band_tee.jpg',
+    created_at: '2026-09-08T11:00:00Z',
+    brand: null, size: 'M', condition: 'Good',
+    category: 'men', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_celine_sunglasses', seller_id: 'evu_marie',
+    title: 'Cat-Eye Sunglasses',
+    description: 'Black acetate, comes with case and cloth. Unworn.',
+    price_gbp: '190.00', image_url: 'https://cdn.example.com/evl_celine_sunglasses.jpg',
+    created_at: '2026-09-21T16:00:00Z',
+    brand: 'Celine', size: null, condition: 'New with tags',
+    category: 'accessories', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_isabel_boots', seller_id: 'evu_ella',
+    title: 'Suede Ankle Boots',
+    description: 'Taupe suede western boots. Some wear on the soles, uppers great.',
+    price_gbp: '175.00', image_url: 'https://cdn.example.com/evl_isabel_boots.jpg',
+    created_at: '2026-09-05T10:00:00Z',
+    brand: 'Isabel Marant', size: 'EU 38', condition: 'Good',
+    category: 'women', status: 'sold', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_acne_trucker', seller_id: 'evu_archive',
+    title: 'Denim Trucker Jacket',
+    description: 'Washed indigo trucker. Perfect fade, no damage.',
+    price_gbp: '150.00', image_url: 'https://cdn.example.com/evl_acne_trucker.jpg',
+    created_at: '2026-09-17T11:00:00Z',
+    brand: 'Acne Studios', size: 'M', condition: 'Very good',
+    category: 'men', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_toteme_jumper', seller_id: 'evu_ella',
+    title: 'Ribbed Knit Jumper',
+    description: 'Sculptural ribbed knit in cream. Worn twice.',
+    price_gbp: '165.00', image_url: 'https://cdn.example.com/evl_toteme_jumper.jpg',
+    created_at: '2026-09-19T13:00:00Z',
+    brand: 'Toteme', size: 'S', condition: 'Very good',
+    category: 'women', status: 'active', sustainability_grade: 'B',
+  }),
+  L({
+    id: 'evl_row_jeans', seller_id: 'evu_archive',
+    title: 'Wide-Leg Jeans',
+    description: 'Fluid wide-leg jeans in washed indigo. Immaculate.',
+    price_gbp: '280.00', image_url: 'https://cdn.example.com/evl_row_jeans.jpg',
+    created_at: '2026-09-18T16:00:00Z',
+    brand: 'The Row', size: 'UK 8', condition: 'Very good',
+    category: 'women', status: 'active', sustainability_grade: null,
+  }),
+  L({
+    id: 'evl_ferragamo_tote', seller_id: 'evu_lucy',
+    title: 'Floral Studio Tote',
+    description: 'White Studio tote with red floral print. Light wear on the handles.',
+    price_gbp: '55.00', image_url: 'https://cdn.example.com/evl_ferragamo_tote.jpg',
+    created_at: '2026-09-15T10:00:00Z',
+    brand: 'Salvatore Ferragamo', size: null, condition: 'Good',
+    category: 'bags', status: 'active', sustainability_grade: null,
   }),
 ];
