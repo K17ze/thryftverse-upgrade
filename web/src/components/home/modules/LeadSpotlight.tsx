@@ -19,6 +19,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AuctionLeadHero } from '@/components/auctions/AuctionLead';
 import { DATA_MODE } from '@/lib/api/client';
@@ -121,16 +122,17 @@ export function LeadSpotlight() {
           </div>
         </Link>
         {/* Dismiss — on-media grammar: 44px transparent target, glyph
-            scrim for legibility, no chrome circle (GalleriaBanner's). */}
-        <button
-          type="button"
+            scrim for legibility, no rest-state chrome circle
+            (GalleriaBanner's). */}
+        <IconButton
+          name="close"
+          size={16}
+          onMedia
           data-module-dismiss
           onClick={() => fatigue.dismiss('The Galleria')}
           aria-label="Hide The Galleria"
-          className="pressable absolute right-1.5 top-1.5 z-elevated flex h-11 w-11 items-center justify-center rounded-full text-scrim-text-primary drop-scrim"
-        >
-          <Icon name="close" size={16} />
-        </button>
+          className="absolute right-1.5 top-1.5 z-elevated"
+        />
       </div>
     </section>
   );

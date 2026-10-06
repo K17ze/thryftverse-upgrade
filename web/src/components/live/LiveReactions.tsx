@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import { DATA_MODE } from '@/lib/api/client';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { useReducedMotion } from '@/lib/motion';
 import { seededRandom } from './useLivePresence';
 import { formatCount } from '@/lib/utils/format';
@@ -104,14 +105,13 @@ export function LiveReactions({ session }: { session: LiveSession }) {
           </span>
         ))}
       </div>
-      <button
-        type="button"
+      <IconButton
+        name="heart"
+        size={24}
+        onMedia
         onClick={() => spawn(true)}
         aria-label="Send a heart"
-        className="pressable inline-flex h-11 w-11 items-center justify-center rounded-full text-scrim-text-primary drop-scrim hover:bg-scrim-text-primary/10"
-      >
-        <Icon name="heart" size={24} />
-      </button>
+      />
       {sent > 0 ? (
         <span className="tnum mt-0.5 text-meta font-semibold text-scrim-text-secondary">
           {formatCount(sent)}

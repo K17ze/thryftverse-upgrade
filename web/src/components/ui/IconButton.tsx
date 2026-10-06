@@ -16,6 +16,12 @@ interface IconButtonBaseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: number;
   /** Destination — renders a real link on the identical chrome contract. */
   href?: string;
+  /** Classes forwarded to the glyph svg itself — the reliable path for
+   *  state tints (`text-brand`, `text-rating-star`). A `text-*` on
+   *  `className` loses the stylesheet cascade to the chrome's own colour;
+   *  on the svg it is the element's own declaration, so nothing can
+   *  re-tint it (including the chrome's hover colour). */
+  iconClassName?: string;
 }
 
 /**
@@ -25,26 +31,29 @@ interface IconButtonBaseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * - `onMedia`: transparent on media — scrim text + drop-shadow + scrim hover
  * - `onMediaFilled`: filled `bg-overlay` circle on bare media (media contrast)
  * - `contained`: `surface-alt` chrome for inputs/selected surfaces
+ * - `quiet`: muted canvas glyph that lifts to primary on hover, no fill —
+ *   secondary affordances (dismiss, overflow) that must not compete
+ * - `onMediaQuiet`: scrim-secondary glyph lifting to scrim-primary on hover —
+ *   for controls nested INSIDE a scrim surface (the surface carries the
+ *   scrim already, so no drop-shadow, no wash)
+ * - `danger`: destructive glyph — danger text, `danger-subtle` hover fill
+ * - `elevated`: floating chrome — bordered `surface-elevated` circle with
+ *   `shadow-floating`, for controls floating over scrolling canvas
  */
-type IconButtonChromeProps =
-  | {
-      /** Render on media — scrim text, drop-shadow scrim, scrim hover. */
-      onMedia?: boolean;
-      onMediaFilled?: never;
-      contained?: never;
-    }
-  | {
-      onMedia?: never;
-      /** Filled scrim circle for controls sitting directly on bare media. */
-      onMediaFilled?: boolean;
-      contained?: never;
-    }
-  | {
-      onMedia?: never;
-      onMediaFilled?: never;
-      /** Contained chrome for inputs/selected surfaces — transparent by default. */
-      contained?: boolean;
-    };
+type IconButtonChromeFlag =
+  | 'onMedia'
+  | 'onMediaFilled'
+  | 'contained'
+  | 'quiet'
+  | 'onMediaQuiet'
+  | 'danger'
+  | 'elevated';
+
+type IconButtonChromeProps = {
+  [F in IconButtonChromeFlag]: { [K in F]?: boolean } & {
+    [K in Exclude<IconButtonChromeFlag, F>]?: never;
+  };
+}[IconButtonChromeFlag];
 
 export type IconButtonProps = IconButtonBaseProps & IconButtonChromeProps;
 
@@ -62,8 +71,13 @@ export const IconButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Icon
       onMedia,
       onMediaFilled,
       contained,
+      quiet,
+      onMediaQuiet,
+      danger,
+      elevated,
       href,
       className = '',
+      iconClassName,
       type,
       disabled,
       ...rest
@@ -79,13 +93,23 @@ export const IconButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Icon
           ? 'bg-surface-alt text-text-primary hover:bg-surface-raised'
           : onMedia
             ? 'text-scrim-text-primary drop-scrim hover:bg-scrim-text-primary/10'
-            : 'text-text-primary hover:bg-surface-alt',
+            : quiet
+              ? 'text-text-muted hover:text-text-primary'
+              : onMediaQuiet
+                ? 'text-scrim-text-secondary hover:text-scrim-text-primary'
+                : danger
+                  ? 'text-danger-text hover:bg-danger-subtle'
+                  : elevated
+                    ? 'border border-border bg-surface-elevated text-text-primary shadow-floating'
+                    : 'text-text-primary hover:bg-surface-alt',
       className,
     ].join(' ');
 
     /* The glyph is decoration — the accessible label lives on the
        control itself (aria-label on the SVG would duplicate it). */
-    const glyph = <Icon name={name} filled={filled} size={size} />;
+    const glyph = (
+      <Icon name={name} filled={filled} size={size} className={iconClassName} />
+    );
 
     if (href) {
       /* The shared prop surface is button-typed; on the anchor branch the

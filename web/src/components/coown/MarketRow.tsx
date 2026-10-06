@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import type {
   AssetLifecycleState,
   CandlePoint,
@@ -45,8 +46,15 @@ function WatchStar({
   className?: string;
 }) {
   return (
-    <button
-      type="button"
+    <IconButton
+      quiet
+      name="star"
+      filled={watched}
+      size={18}
+      /* Watched keeps the star amber on the glyph itself — a `text-*` on the
+         button would lose the cascade to the chrome's own colour and get
+         re-tinted by its hover state. */
+      iconClassName={watched ? 'text-rating-star' : undefined}
       aria-pressed={watched}
       aria-label={watched ? `Remove ${title} from watchlist` : `Watch ${title}`}
       onClick={(e) => {
@@ -54,12 +62,8 @@ function WatchStar({
         e.stopPropagation();
         onToggle();
       }}
-      className={`pressable pointer-events-auto relative z-elevated flex h-11 w-11 items-center justify-center rounded-full hover:text-text-primary ${
-        watched ? 'text-rating-star hover:text-rating-star' : 'text-text-muted'
-      } ${className}`}
-    >
-      <Icon name="star" size={18} filled={watched} />
-    </button>
+      className={`pointer-events-auto relative z-elevated ${className}`}
+    />
   );
 }
 

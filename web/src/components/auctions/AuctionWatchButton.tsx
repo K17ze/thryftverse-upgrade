@@ -10,6 +10,7 @@
  */
 
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import { useAuctionWatchlist } from '@/components/auctions/auctionWatchlist';
 import { useSignupWall } from '@/components/auth/SignupWall';
@@ -66,21 +67,22 @@ export function AuctionWatchButton({
     );
   }
 
+  /* One chrome flag per variant — `media` rides on imagery (scrim grammar),
+     `plain` sits in a row (quiet grammar). Watched-on-plain keeps the eye
+     brand on the glyph itself: a `text-*` on the button would lose the
+     cascade to the chrome's own colour (see IconButton#iconClassName). */
+  const chrome = variant === 'media' ? { onMedia: true } : { quiet: true };
   return (
-    <button
-      type="button"
+    <IconButton
+      name="eye"
+      filled={isWatched}
+      size={20}
+      {...chrome}
+      iconClassName={variant === 'plain' && isWatched ? 'text-brand' : undefined}
       aria-pressed={isWatched}
       aria-label={label}
       onClick={onPress}
-      className={`pressable inline-flex h-11 w-11 items-center justify-center rounded-full ${
-        variant === 'media'
-          ? 'text-scrim-text-primary drop-scrim'
-          : isWatched
-            ? 'text-brand'
-            : 'text-text-muted hover:text-text-primary'
-      } ${className}`}
-    >
-      <Icon name="eye" filled={isWatched} size={20} />
-    </button>
+      className={className}
+    />
   );
 }

@@ -163,14 +163,25 @@ Utilities: `pressable` (press feedback), `tnum`, `skeleton`, `clamp-1`,
   glyph px, default 22 — the `h-11 w-11` hit stays 44px; chrome is
   separate), `href` (renders a real link on the identical chrome
   contract; a `disabled` link renders the same chrome inert —
-  `role="link" aria-disabled`, out of tab order), plus ONE mutually
-  exclusive chrome flag, enforced as a disjoint prop union: `onMedia`
-  (transparent on media — scrim text + `drop-scrim`, scrim-tinted hover),
-  `onMediaFilled` (filled `bg-overlay` circle on bare media — media
-  contrast) or `contained` (`surface-alt` chrome → `surface-raised`
-  hover, for inputs/selected surfaces). Default is the transparent
-  canvas target with `surface-alt` hover; `disabled` → opacity-40 inert.
-  Every mode shares `.pressable` (scale 0.975) — no other motion.
+  `role="link" aria-disabled`, out of tab order), `iconClassName`
+  (classes forwarded to the glyph svg — the reliable path for state tints
+  like `text-brand`/`text-rating-star`; a `text-*` on `className` loses
+  the stylesheet cascade to the chrome's own colour, while a colour
+  declared on the svg itself can't be re-tinted by hover), plus ONE
+  mutually exclusive chrome flag, enforced as a disjoint prop union:
+  `onMedia` (transparent on media — scrim text + `drop-scrim`,
+  scrim-tinted hover), `onMediaFilled` (filled `bg-overlay` circle on
+  bare media — media contrast), `contained` (`surface-alt` chrome →
+  `surface-raised` hover, for inputs/selected surfaces), `quiet` (muted
+  canvas glyph → primary on hover, no fill — secondary affordances),
+  `onMediaQuiet` (scrim-secondary glyph → scrim-primary hover — for
+  controls nested inside a scrim surface; no drop-shadow, no wash),
+  `danger` (destructive glyph — danger text → `danger-subtle` hover
+  fill) or `elevated` (bordered `surface-elevated` circle +
+  `shadow-floating` — floating controls over scrolling canvas). Default
+  is the transparent canvas target with `surface-alt` hover; `disabled`
+  → opacity-40 inert. Every mode shares `.pressable` (scale 0.975) —
+  no other motion.
 - `AppImage` — `src`, `alt`, `aspectRatio` (w/h), `focalPoint`, `blurDataURL`,
   `fill`, `sizes`, `priority`, `fallbackIcon`. NEVER raw `<img>`/`next/image`.
 - `Avatar` — `src`, `name`, `size`, `ring`.

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { Switch } from '@/components/settings/Switch';
 import { formatDate } from '@/lib/utils/format';
 import type { CoOwnAlert } from '../alertStore';
@@ -128,14 +129,14 @@ export function AlertRow({
               : `Enable alert for ${title}`
           }
         />
-        <button
-          type="button"
+        <IconButton
+          danger
+          name="trash"
+          size={18}
           aria-label="Delete alert"
           onClick={onDelete}
-          className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-danger-text hover:bg-danger-subtle"
-        >
-          <Icon name="trash" size={18} />
-        </button>
+          className="shrink-0"
+        />
       </div>
     </li>
   );

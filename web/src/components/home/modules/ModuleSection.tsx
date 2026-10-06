@@ -17,6 +17,7 @@
 import { useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import { useHydrated } from '@/lib/store/useStore';
 import { moduleSuppressed, useFeedPrefs } from '@/lib/feedPrefs';
@@ -180,15 +181,15 @@ export function ModuleSection({
               // Dismiss — transparent 44px target, 15px glyph, no chrome.
               // -my-2 keeps the baseline row at text height; -mr-2 aligns
               // the glyph edge with the content gutter.
-              <button
-                type="button"
+              <IconButton
+                quiet
+                name="close"
+                size={16}
                 data-module-dismiss
                 onClick={() => fatigue.dismiss(title)}
                 aria-label={`Hide ${title}`}
-                className="pressable -my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
-              >
-                <Icon name="close" size={16} />
-              </button>
+                className="-my-2 -mr-2"
+              />
             ) : null}
           </div>
         ) : null}

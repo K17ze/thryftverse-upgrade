@@ -26,6 +26,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import type { LookTagInput } from '@/lib/api/services/creator';
 import { formatPrice } from '@/lib/utils/format';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 
 /** Pins keep this much breathing room from the frame edge — the marker is
  *  centred on its point, so the margin keeps the visible dot inside the
@@ -292,14 +293,14 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
                   ) : null}
                 </span>
                 {selected ? (
-                  <button
-                    type="button"
+                  <IconButton
+                    onMediaQuiet
+                    name="close"
+                    size={14}
                     aria-label={`Remove tag ${tag.label ?? 'listing'}`}
                     onClick={() => onRemove(tag.id)}
-                    className="pressable -m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-scrim-text-secondary transition-colors hover:text-scrim-text-primary"
-                  >
-                    <Icon name="close" size={14} />
-                  </button>
+                    className="-m-2 shrink-0 transition-colors"
+                  />
                 ) : null}
               </div>
             </div>
