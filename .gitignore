@@ -6,6 +6,9 @@ node_modules/
 # Expo
 .expo/
 dist/
+# @thryft/tokens dist/ is committed generated output — the token-drift CI job
+# verifies it byte-matches the compiled source, like the in-place outputs.
+!packages/tokens/dist/
 web-build/
 expo-env.d.ts
 
@@ -112,11 +115,25 @@ thryftverse-upgrade/
 web/qa-scratch/
 web/qa-shots/
 web/.next/
+web/.next*/
+web/.tmp-*/
 web/*.tsbuildinfo
 web/*.png
 web/scripts/test-*.mjs
 web/scripts/inspect-*.mjs
 web/scripts/dx2-*.mjs
+
+# Local tool config and one-shot audit scratch dumps
+.claude/
+.ui-audit*.txt
+
+# Audit-view RUN outputs are ephemeral (captured per run); the curated
+# committed baseline set lives in research/audit-views/visual-baseline/
+# and is owned by the visual-gate workflow.
+research/audit-views/visual-current/
+research/audit-views/gate/
+research/audit-views/a11y*/
+research/audit-views/css-coverage*/
 
 # SDD/agent scratch workspace
 .superpowers/

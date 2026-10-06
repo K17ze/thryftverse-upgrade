@@ -1,0 +1,27 @@
+# Line-ending policy: sources are LF. The tokens drift gate compares generated
+# regions byte-exactly, so the two mandated-identical CSS mirrors must never
+# be checked out with CRLF — pin them explicitly regardless of core.autocrlf.
+
+* text=auto eol=lf
+
+# Generated token mirrors — byte-exact comparison targets.
+web/src/app/globals.css text eol=lf
+packages/tokens/dist/globals.css text eol=lf
+frontend/src/theme/coreTokens.generated.ts text eol=lf
+packages/tokens/dist/coreTokens.generated.ts text eol=lf
+
+# Binary assets — never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp4 binary
+*.webm binary
+*.zip binary
