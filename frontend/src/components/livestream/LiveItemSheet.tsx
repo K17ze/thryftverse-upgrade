@@ -4,7 +4,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -26,9 +26,13 @@ interface LiveItemSheetProps {
   onPlaceBid: () => void;
   /** Close this sheet and run buy-now. */
   onBuyNow: () => void;
+  /** Long-press on the lot still — the media context-menu tier. Supplied
+   *  only when the lot carries a photo the backend can score (the live
+   *  video plane has no frame to seed). */
+  onSearchImage?: () => void;
 }
 
-export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNow }: LiveItemSheetProps) {
+export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNow, onSearchImage }: LiveItemSheetProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('liveStreamViewer');
@@ -40,12 +44,24 @@ export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNo
   return (
     <LiveSheetScaffold onClose={onClose} overlayAccessibilityLabel="Close item details">
       {lot.imageUri ? (
-        <CachedImage
-          uri={lot.imageUri}
-          style={styles.sheetImage}
-          contentFit="cover"
-          accessible={false}
-        />
+        <Pressable
+          // Plain Pressable, not AnimatedPressable — a lone tap on the
+          // still has no action and must not fire a press haptic; the
+          // long-press is the only bound gesture.
+          onLongPress={onSearchImage}
+          disabled={!onSearchImage}
+          accessible={Boolean(onSearchImage)}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={`Search image for ${lot.title ?? 'this lot'}`}
+          accessibilityHint="Long-press to open visual search seeded with this lot's photo"
+        >
+          <CachedImage
+            uri={lot.imageUri}
+            style={styles.sheetImage}
+            contentFit="cover"
+            accessible={false}
+          />
+        </Pressable>
       ) : null}
       {lot.title ? (
         <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{lot.title}</Text>

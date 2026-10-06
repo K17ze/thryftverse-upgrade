@@ -130,7 +130,9 @@ web/scripts/dx2-*.mjs
 
 # Local tool config and one-shot audit scratch dumps
 .claude/
-.ui-audit*.txt
+.ui-audit*
+.slop-audit*
+.dev-*.log
 
 # research/ is local research/scratch — untracked. Exceptions: the CI
 # visual + perf gates restore their baselines from checkout, so

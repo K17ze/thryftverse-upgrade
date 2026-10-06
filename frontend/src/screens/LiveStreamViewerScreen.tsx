@@ -261,6 +261,12 @@ export function LiveStreamViewerScreen() {
           onClose={() => setItemSheetVisible(false)}
           onPlaceBid={() => { setItemSheetVisible(false); setBidSheetVisible(true); }}
           onBuyNow={() => { setItemSheetVisible(false); handleBuyNow(); }}
+          onSearchImage={currentLot.imageUri
+            ? () => {
+                setItemSheetVisible(false);
+                navigation.navigate('VisualSearch', { initialImageUri: currentLot.imageUri });
+              }
+            : undefined}
         />
       ) : null}
 

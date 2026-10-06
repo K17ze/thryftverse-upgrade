@@ -52,6 +52,7 @@ import {
 } from '../components/itemdetail';
 import {
   ProductAnalytics,
+  type ProductMediaItem,
 } from '../platform/product';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { Space } from '../theme/designTokens';
@@ -80,6 +81,11 @@ export default function ItemDetailScreen() {
   const reportReady = useVisuallyComplete('ItemDetail');
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [priceHistoryExpanded, setPriceHistoryExpanded] = useState(false);
+  // The media page a long-press actually touched — the pager index can lag
+  // a frame behind the finger, so "Search image" seeds from this, not from
+  // activeIndex. Cleared when the overflow opens via the ⋯ rail button so
+  // that path falls back to the currently displayed page.
+  const [pressedMediaItem, setPressedMediaItem] = useState<ProductMediaItem | null>(null);
   // ── Overlay visibility (collection modal, size guide, Q&A, purchase
   // details, overflow, make offer, condition info) — independent flags
   // grouped by the overlays hook. Share + fullscreen live in the
@@ -314,6 +320,36 @@ export default function ItemDetailScreen() {
     overlay.open.collection();
   };
 
+  // ── Media context-menu tier (O8 long-press parity) ──
+  // Long-pressing a still media page opens the same overflow sheet the ⋯
+  // rail opens; the pressed page is remembered so "Search image" seeds
+  // VisualSearch with the photo actually touched. Only image pages fire
+  // the gesture — video pages keep their playback chrome (VideoPage has
+  // no long-press), and the stage races it against tap/double-tap/pan so
+  // it never steals paging or pinch.
+  const handleMediaLongPress = (mediaItem: ProductMediaItem) => {
+    haptic.selection();
+    setPressedMediaItem(mediaItem);
+    overlay.open.overflow();
+  };
+
+  // Seed for "Search image": the long-pressed page wins; the ⋯ path uses
+  // the currently displayed page. A video page only seeds when a poster
+  // frame exists — the backend cannot decode a stream URI — and a page
+  // with no scorable still omits the row entirely.
+  const searchSeedTarget = pressedMediaItem ?? mediaItems[media.activeIndex] ?? null;
+  const searchImageSeedUri = searchSeedTarget
+    ? searchSeedTarget.kind === 'video'
+      ? searchSeedTarget.posterUri ?? null
+      : searchSeedTarget.uri || null
+    : null;
+
+  const handleSearchImage = () => {
+    if (!searchImageSeedUri) return;
+    haptic.selection();
+    navigation.navigate('VisualSearch', { initialImageUri: searchImageSeedUri });
+  };
+
   const handlePressRecommendation = (
     recItem: { id: string },
     recSectionKey?: string,
@@ -399,6 +435,7 @@ export default function ItemDetailScreen() {
           onSaveLongPress={handleSaveToCollection}
           onToggleFav={actions.handleToggleFav}
           onDoubleTap={handleDoubleTap}
+          onMediaLongPress={handleMediaLongPress}
           onZoomStart={() => { if (item) ProductAnalytics.mediaZoom(item.id); }}
           onOpenFullscreen={media.openViewer}
           heightFraction={isCompactScreen ? 0.56 : 0.6}
@@ -413,7 +450,7 @@ export default function ItemDetailScreen() {
           bigHeartScale={bigHeartScale}
           showThumbnailStrip={mediaItems.length > 1}
           onRailSave={handleQuickSave}
-          onOverflow={() => overlay.open.overflow()}
+          onOverflow={() => { setPressedMediaItem(null); overlay.open.overflow(); }}
         />
 
         {/* ── Image pagination ──
@@ -697,6 +734,7 @@ export default function ItemDetailScreen() {
         onShareDismiss={setShareVisible}
         onShare={handleShare}
         onToggleFav={handleToggleFav}
+        onSearchImage={searchImageSeedUri ? handleSearchImage : undefined}
         onReport={() => navigation.navigate('Report', { type: 'item', targetId: item.id })}
         onOfferSent={(payload) => {
           overlay.dismiss.makeOffer();

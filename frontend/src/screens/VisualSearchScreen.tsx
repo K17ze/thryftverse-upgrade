@@ -96,6 +96,19 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
     if (imageUri) setPreviewFailed(false);
   }, [imageUri, setPreviewFailed]);
 
+  // Re-seed when a later navigate() lands on this already-mounted screen
+  // with a new initialImageUri (e.g. PDP → long-press → Search image while
+  // a VisualSearch screen sits underneath in the stack). useState only
+  // reads the param once; the hook's image-change effect then invalidates
+  // the pending request, clears the framed region and re-runs the search.
+  useEffect(() => {
+    if (initialImageUri && initialImageUri !== imageUri) {
+      setPreviewFailed(false);
+      setImageUri(initialImageUri);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- imageUri is read as the comparison only; depending on it would retrigger on camera captures.
+  }, [initialImageUri]);
+
   // Auto-run search once a photo is selected (initial coarse result set).
   useEffect(() => {
     if (imageUri && status === 'idle') {
