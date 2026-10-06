@@ -14,6 +14,7 @@
 import { useMemo, useState, type DragEvent } from 'react';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
+import { PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
 import { Icon } from '@/components/ui/Icon';
 import { SoldOverlay } from '@/components/ui/SoldOverlay';
 import { formatPrice } from '@/lib/utils/format';
@@ -106,7 +107,7 @@ function EditableTile({
           alt={item.title}
           aspectRatio={ratio}
           focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+          sizes={PRODUCT_TILE_SIZES}
         />
 
         {item.isSold ? <SoldOverlay /> : null}
@@ -130,7 +131,7 @@ function EditableTile({
                   : 'border-scrim-text-primary/70 bg-overlay text-transparent',
               ].join(' ')}
             >
-              <Icon name="check" size={15} />
+              <Icon name="check" size={16} />
             </span>
           </>
         ) : (
@@ -143,7 +144,7 @@ function EditableTile({
               aria-label={`Remove ${item.title} from board`}
               className="pressable absolute right-0 top-0 z-elevated flex h-11 w-11 items-center justify-center"
             >
-              <Icon name="trash" size={17} className="text-scrim-text-primary drop-scrim" />
+              <Icon name="trash" size={18} className="text-scrim-text-primary drop-scrim" />
             </button>
             {/* Accessible reorder — the keyboard/touch path for the same
                 moves drag handles on pointer. Earlier = chevron-back. Hidden
@@ -177,7 +178,7 @@ function EditableTile({
       {/* Edit metadata — quieter than the commerce tile: brand, title, price. */}
       <div className="flex flex-col gap-0.5 px-1 pt-2">
         {item.brand ? (
-          <span className="clamp-1 text-meta font-semibold uppercase tracking-wide text-text-secondary">
+          <span className="clamp-1 text-label text-text-secondary">
             {item.brand}
           </span>
         ) : null}
@@ -237,11 +238,14 @@ export function EditableMoodboardGrid({
 
   return (
     <div
-      className="grid items-start gap-1.5 px-1.5 sm:gap-2 sm:px-2"
+      className="grid items-start gap-[max(4px,var(--density-row-gap))] px-1.5 sm:px-2 lg:px-4"
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}
     >
       {cols.map((col, ci) => (
-        <div key={ci} className="flex flex-col gap-1.5 sm:gap-2">
+        <div
+          key={ci}
+          className="flex flex-col gap-[max(4px,var(--density-row-gap))]"
+        >
           {col.map((item) => {
             const index = positions.get(item.id) ?? 0;
             return (

@@ -11,6 +11,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DATA_MODE } from '@/lib/api/client';
 import { updateMyProfile } from '@/lib/api/services/users';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 export interface ProfileOverlay {
   username?: string;
@@ -88,3 +89,7 @@ export const useProfileEdit = create<ProfileEditState>()(
     },
   ),
 );
+
+// Cross-tab sync — a profile edit saved in one tab lands on every other
+// tab's self-facing surfaces (the session merge reads this store).
+syncStoreAcrossTabs({ store: useProfileEdit });

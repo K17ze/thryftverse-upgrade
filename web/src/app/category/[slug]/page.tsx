@@ -9,7 +9,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CategoryClient } from '@/components/search/CategoryClient';
-import { MasonrySkeleton } from '@/components/ui/Skeleton';
+import { ResultsSkeleton } from '@/components/search/ResultsSkeleton';
 import { resolveCategoryForRoute } from '@/lib/api/server';
 
 interface CategoryPageProps {
@@ -41,7 +41,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const { slug } = await params;
   if (resolveCategoryForRoute(slug).status === 'missing') notFound();
   return (
-    <Suspense fallback={<MasonrySkeleton columns={4} />}>
+    <Suspense fallback={<ResultsSkeleton columns={4} />}>
       <CategoryClient slug={slug} />
     </Suspense>
   );

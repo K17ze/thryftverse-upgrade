@@ -4,9 +4,11 @@
  * PdpAbout — "About this item", the eBay item-specifics beat. The section
  * leads with the condition evidence (grade + plain-English definition +
  * a media jump — ported from the mobile ItemDetailItemDetails honesty
- * block), then the seller's own description behind progressive
- * disclosure, then the two-column specifics ledger built only from real
- * Listing contract fields. Category depth (Material/Construction/
+ * block), then the two-column specifics ledger built only from real
+ * Listing contract fields, and the seller's own description behind
+ * progressive disclosure closes the section — structured specifics
+ * before free text, the eBay View Item module order (research
+ * 02-competitor-ebay §2.10). Category depth (Material/Construction/
  * Specification/Service/Provenance groups) resolves through the ported
  * mobile evidence grammar (pdpEvidence ← platform/commerce/
  * categoryEvidence.ts), so a watch, car or yacht listing gets its
@@ -99,7 +101,8 @@ export function PdpAbout({ listing }: PdpAboutProps) {
   // directly above already renders the grade with its definition, so a
   // spec row repeating it is duplication, not signal (mobile omits it
   // from the evidence input for the same reason). The description is
-  // likewise already rendered as the seller's own paragraph above.
+  // likewise already rendered as the seller's own paragraph below —
+  // free text follows the structured specifics, never leads them.
 
   // Identity rows — always in this order; the typed contract fields the
   // buy panel's facts grid can't hold. Seller-declared colour/style sit
@@ -243,36 +246,11 @@ export function PdpAbout({ listing }: PdpAboutProps) {
         ) : null}
       </div>
 
-      {/* The seller's own words, line breaks preserved — collapses to four
-          lines behind an explicit toggle once the text truly overflows. */}
-      {listing.description ? (
-        <div className="mt-4">
-          <p
-            ref={descRef}
-            className={`whitespace-pre-line text-pretty text-body leading-relaxed text-text-primary ${
-              expanded ? '' : 'line-clamp-4'
-            }`}
-          >
-            {listing.description}
-          </p>
-          {overflows ? (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((v) => !v)}
-              className="pressable -ml-1 mt-1 inline-flex items-center gap-1 rounded-md px-1 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
-            >
-              {expanded ? 'Show less' : 'Read more'}
-              <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={13} />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
       {/* Specifics — two-column ledger, hairline rows, label quieter than
           value so the eye lands on what the item is. Multi-section
           payloads (cars, yachts, watches) get a quiet group label between
-          row clusters — flat canvas, no card chrome. */}
+          row clusters — flat canvas, no card chrome. Structured specifics
+          lead the section; the seller's free-text description follows. */}
       <div className="mt-4">
         {sections.map((section, si) => (
           <div key={section.title ?? 'identity'} className={si > 0 ? 'mt-4' : ''}>
@@ -309,6 +287,34 @@ export function PdpAbout({ listing }: PdpAboutProps) {
           <Icon name="scan" size={14} className="shrink-0" />
           Size guide
         </button>
+      ) : null}
+
+      {/* The seller's own words, line breaks preserved — collapses to four
+          lines behind an explicit toggle once the text truly overflows.
+          Sits after the specifics ledger: eBay's Item Specifics → Item
+          Description order. */}
+      {listing.description ? (
+        <div className="mt-4">
+          <p
+            ref={descRef}
+            className={`whitespace-pre-line text-pretty text-body leading-relaxed text-text-primary ${
+              expanded ? '' : 'line-clamp-4'
+            }`}
+          >
+            {listing.description}
+          </p>
+          {overflows ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              className="pressable -ml-1 mt-1 inline-flex items-center gap-1 rounded-md px-1 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+            >
+              {expanded ? 'Show less' : 'Read more'}
+              <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={14} />
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {/* Listed date — the honest posting stamp mobile closes the

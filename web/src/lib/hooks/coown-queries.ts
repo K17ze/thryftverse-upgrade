@@ -801,7 +801,10 @@ export function useCoOwnPriceAlertActions() {
     },
     // Server-side toggle — a fired alert re-arms (triggered_at clears).
     toggleAlert: async (alert: CoOwnPriceAlert): Promise<boolean> => {
-      // Optimistic flip, then re-read — the server re-arms on activate.
+      // Optimistic flip with snapshot revert — a failed write restores
+      // the prior list (never invalidate-and-hope: if the refetch also
+      // fails the optimistic lie would persist).
+      const prev = queryClient.getQueryData<CoOwnPriceAlert[]>(key);
       queryClient.setQueryData<CoOwnPriceAlert[]>(key, (old) =>
         (old ?? []).map((a) =>
           a.id === alert.id
@@ -812,6 +815,7 @@ export function useCoOwnPriceAlertActions() {
       try {
         await coownService.setCoOwnPriceAlertActive(alert.id, !alert.active);
       } catch {
+        if (prev) queryClient.setQueryData(key, prev);
         refresh();
         return false;
       }
@@ -819,12 +823,14 @@ export function useCoOwnPriceAlertActions() {
       return true;
     },
     removeAlert: async (id: string): Promise<boolean> => {
+      const prev = queryClient.getQueryData<CoOwnPriceAlert[]>(key);
       queryClient.setQueryData<CoOwnPriceAlert[]>(key, (old) =>
         (old ?? []).filter((a) => a.id !== id),
       );
       try {
         await coownService.deleteCoOwnPriceAlert(id);
       } catch {
+        if (prev) queryClient.setQueryData(key, prev);
         refresh();
         return false;
       }
@@ -916,6 +922,10 @@ export function useSetDripEnrollment() {
   const key = ['coown', 'drip', user?.id];
 
   return async (assetId: string, enrolled: boolean): Promise<boolean> => {
+    // Optimistic flip with snapshot revert — same grammar as the price
+    // alerts above; the catch's invalidation is the convergence read on
+    // top of the rollback, not a substitute for it.
+    const prev = queryClient.getQueryData<CoOwnDripEnrollment[]>(key);
     queryClient.setQueryData<CoOwnDripEnrollment[]>(key, (old) => {
       const list = old ?? [];
       const found = list.some((e) => e.assetId === assetId);
@@ -933,6 +943,7 @@ export function useSetDripEnrollment() {
     try {
       await coownService.setDripEnrollment(assetId, enrolled);
     } catch {
+      if (prev) queryClient.setQueryData(key, prev);
       void queryClient.invalidateQueries({ queryKey: key });
       return false;
     }

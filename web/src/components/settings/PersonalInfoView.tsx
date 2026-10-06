@@ -51,7 +51,7 @@ export function PersonalInfoView() {
 
   if (loading) {
     return (
-      <div aria-busy aria-label="Loading personal info" className="mt-2 space-y-px">
+      <div role="status" aria-busy aria-label="Loading personal info" className="mt-2 space-y-px">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}
@@ -173,7 +173,7 @@ export function PersonalInfoView() {
               setPhoneDraft(e.target.value);
               setPhoneError(null);
             }}
-            className={`h-11 w-full rounded-md border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none ${
+            className={`h-11 w-full rounded-md border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted ${
               phoneError ? 'border-danger-border' : 'border-border'
             }`}
           />

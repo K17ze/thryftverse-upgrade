@@ -5,8 +5,11 @@
  * Mirrors the mobile product/BundleUpsellRow: a flat hairline-separated
  * section with a rail of the seller's other active listings, selectable
  * thumbs and a bulk "Add all to bag" action. Where mobile leans on
- * combined shipping, the web fixture build applies the honest BUNDLE_RULE
- * tier (see lib/data/fixtures.ts).
+ * combined shipping, the fixture build applies the demo BUNDLE_RULE tier
+ * (see lib/data/fixtures.ts); live reads the seller's real published pct
+ * (GET /sellers/:id bundleDiscountPct — the same figure order pricing
+ * applies) and projects the saving through liveBundlePlan. A seller with
+ * no offer renders "posts together" chrome only — never a claimed saving.
  *
  * Unlike Vinted's bundle flow the rail is filterable — size and category
  * chips derive from the seller's own rail items, so a facet with nothing
@@ -27,6 +30,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import {
   onRovingKeyDown,
   rovingTabIndex,
@@ -38,6 +42,12 @@ import { useStore, useHydrated } from '@/lib/store/useStore';
 import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { useResolvedListings } from '@/lib/hooks/home-modules';
+import { useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
+import {
+  BUNDLE_DISCOUNT_MIN_ITEMS,
+  bundleRuleLabel,
+  liveBundlePlan,
+} from '@/lib/commerce/bundlePricing';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import {
   extractClosetFacets,
@@ -59,6 +69,13 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
   const removeFromBag = useStore((s) => s.removeFromBag);
 
   const { data: sellerListings } = useSellerListings(listing.sellerId);
+  // W26-B: the seller's authoritative bundle offer — GET /sellers/:id
+  // publishes the same pct order pricing applies. 0/absent = no saving
+  // to advertise; the rail still sells "posts together".
+  const { data: sellerTrust } = useSellerTrustSummary(listing.sellerId);
+  const livePct = LIVE ? (sellerTrust?.bundleDiscountPct ?? 0) : 0;
+  const liveMinItems = sellerTrust?.bundleDiscountMinItems ?? BUNDLE_DISCOUNT_MIN_ITEMS;
+  const liveRuleLabel = bundleRuleLabel(livePct, liveMinItems);
 
   const others = useMemo(
     () => (sellerListings ?? []).filter((l) => l.id !== listing.id),
@@ -119,7 +136,10 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
     [bagListings, listing.sellerId],
   );
   const sellerBagCount = sellerBagListings.length;
-  const sellerMissing = Math.max(0, BUNDLE_RULE.minItems - sellerBagCount);
+  const sellerMissing = Math.max(
+    0,
+    (LIVE ? liveMinItems : BUNDLE_RULE.minItems) - sellerBagCount,
+  );
 
   const isSold = listing.isSold === true || listing.status === 'sold';
   const isOwner = !!user?.id && user.id === listing.sellerId;
@@ -140,9 +160,31 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
     discount,
   } = useMemo(() => bundleProgressFor(bundleListings), [bundleListings]);
 
+  // Live: the staged set priced through the same integer-pence projector
+  // checkout runs — the saving shown here is the figure the order write
+  // will charge. No pct → no saving claim at all.
+  const livePlan = useMemo(
+    () =>
+      LIVE
+        ? liveBundlePlan(
+            bundleListings,
+            new Map([[listing.sellerId, livePct]]),
+            liveMinItems,
+          )
+        : null,
+    [bundleListings, listing.sellerId, livePct, liveMinItems],
+  );
+  const liveQualifies = livePlan?.bySeller.has(listing.sellerId) ?? false;
+  const liveDiscount = livePlan?.discountGbp ?? 0;
+  const liveMissing = Math.max(0, liveMinItems - bundleCount);
+
   // Bundle unreachable → hide the row entirely (PDP stays honest).
   if (isSold || isOwner) return null;
-  if (!sellerListings || railItems.length < BUNDLE_RULE.minItems - 1) return null;
+  if (
+    !sellerListings ||
+    railItems.length < (LIVE ? liveMinItems : BUNDLE_RULE.minItems) - 1
+  )
+    return null;
 
   const sellerUsername = listing.seller?.username;
 
@@ -191,7 +233,11 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
     const freshCount = ids.filter((id) => !baggedIds.has(id)).length;
     show(
       LIVE
-        ? `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — posts together`
+        ? liveQualifies
+          ? `Bundle of ${bundleCount} added — you save ${formatPrice(liveDiscount)}`
+          : livePct > 0 && liveMissing > 0
+            ? `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${liveMissing} more from this seller for ${livePct}% off`
+            : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — posts together`
         : qualifies
           ? `Bundle of ${bundleCount} added — you save ${formatPrice(discount)}`
           : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${missing} more from this seller for ${pctLabel} off`,
@@ -208,20 +254,33 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
       <div className="flex items-center gap-2">
         <Icon name="layers" size={16} className="shrink-0 text-text-secondary" />
         <h2 id="bundle-upsell-title" className="text-body-emphasis font-semibold text-text-primary">
-          {LIVE ? 'Bundle together' : 'Bundle and save'}
+          {LIVE && livePct <= 0 ? 'Bundle together' : 'Bundle and save'}
         </h2>
-        {/* The tier chip only exists where the discount is real —
-            live posts together, it does not save a percentage. */}
-        {LIVE ? null : (
-          <span className="ml-auto rounded-full bg-brand-subtle px-2.5 py-0.5 text-meta font-medium text-text-primary">
-            {BUNDLE_RULE_LABEL}
+        {/* The tier chip only exists where the discount is real — fixture
+            reads the demo rule; live reads the seller's server-published
+            pct (0 = no chip, no claim). */}
+        {LIVE && livePct <= 0 ? null : (
+          <span className="ml-auto rounded-md bg-brand-subtle px-2.5 py-0.5 text-meta text-text-primary">
+            {LIVE ? liveRuleLabel : BUNDLE_RULE_LABEL}
           </span>
         )}
       </div>
       <p className="mt-1 text-caption text-text-secondary">
         {sellerUsername
-          ? `Buy together from @${sellerUsername} — one parcel${LIVE ? '' : `, ${BUNDLE_RULE_LABEL}`}.`
-          : `Buy together from this seller — one parcel${LIVE ? '' : `, ${BUNDLE_RULE_LABEL}`}.`}
+          ? `Buy together from @${sellerUsername} — one parcel${
+              LIVE
+                ? livePct > 0
+                  ? `, ${liveRuleLabel}`
+                  : ''
+                : `, ${BUNDLE_RULE_LABEL}`
+            }.`
+          : `Buy together from this seller — one parcel${
+              LIVE
+                ? livePct > 0
+                  ? `, ${liveRuleLabel}`
+                  : ''
+                : `, ${BUNDLE_RULE_LABEL}`
+            }.`}
       </p>
 
       {/* In-bag progress — only when the bag already holds this seller's
@@ -230,7 +289,11 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
         <p className="mt-1 text-caption text-text-secondary">
           <span className="tnum text-text-primary">{sellerBagCount}</span>
           {LIVE
-            ? ' already in your bag — posts together.'
+            ? livePct > 0
+              ? sellerMissing > 0
+                ? ` already in your bag — add ${sellerMissing} more from this seller for ${livePct}% off.`
+                : ` already in your bag — ${livePct}% off applies.`
+              : ' already in your bag — posts together.'
             : sellerMissing > 0
               ? ` already in your bag — add ${sellerMissing} more from this seller for ${pctLabel} off.`
               : ` already in your bag — ${pctLabel} off applies.`}
@@ -256,12 +319,17 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
               selected={sizeFilter === f.value}
               data-roving-item
               tabIndex={rovingTabIndex(i, chipFocusIndex)}
-              aria-label={`Filter by size ${f.label}, ${f.count} items`}
+              // WCAG 2.5.3 — the accessible name leads with the exact
+              // visible text ("Size M 3"), so the {' '} separator below
+              // is load-bearing: JSX eats the newline, and without it the
+              // rendered text reads "Size M3", which no name can match.
+              aria-label={`Size ${f.label} ${f.count} items — filter by size`}
               onClick={() =>
                 setSizeFilter((v) => (v === f.value ? null : f.value))
               }
             >
               Size {f.label}
+              {' '}
               <span className="tnum text-meta opacity-60">{f.count}</span>
             </Chip>
           ))}
@@ -274,12 +342,13 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
                 sizeChips.length + i,
                 chipFocusIndex,
               )}
-              aria-label={`Filter by ${f.label}, ${f.count} items`}
+              aria-label={`${f.label} ${f.count} items — filter by category`}
               onClick={() =>
                 setCategoryFilter((v) => (v === f.value ? null : f.value))
               }
             >
               {f.label}
+              {' '}
               <span className="tnum text-meta opacity-60">{f.count}</span>
             </Chip>
           ))}
@@ -301,27 +370,18 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
           -m-1/p-1 bleed keeps the selected ring from clipping at the
           scroll edges. */}
       {visibleItems.length > 0 ? (
-        /* APG carousel: named group region carries the count, the
-           scroller stays the list, each pick announces as a slide. The
-           wrapper is unstyled — margins stay on the scroller. */
-        <div
-          role="group"
-          aria-roledescription="carousel"
-          aria-label={
+        /* APG carousel + desktop edge affordances come from the shared
+           Rail; the -m-1/p-1 bleed keeps the selected ring from clipping
+           at the scroll edges. */
+        <Rail
+          label={
             sellerUsername
-              ? `More items from @${sellerUsername}, ${visibleItems.length} ${visibleItems.length === 1 ? 'item' : 'items'}`
-              : `More items from this seller, ${visibleItems.length} ${visibleItems.length === 1 ? 'item' : 'items'}`
+              ? `More items from @${sellerUsername}`
+              : 'More items from this seller'
           }
+          count={visibleItems.length}
+          scrollerClassName="-m-1 mt-3 gap-2 p-1"
         >
-          <div
-            className="no-scrollbar -m-1 mt-3 flex gap-2 overflow-x-auto p-1"
-            role="list"
-            aria-label={
-              sellerUsername
-                ? `More items from @${sellerUsername}`
-                : 'More items from this seller'
-            }
-          >
             {visibleItems.map((item) => {
             const selected = selectedIds.has(item.id);
             return (
@@ -342,10 +402,9 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
                     <AppImage
                       src={getListingCoverUri(item.images)}
                       alt={item.title}
-                      aspectRatio={0.8}
                       focalPoint={getCategoryFocalPoint(item.category)}
                       sizes="76px"
-                      className="w-full"
+                      className="aspect-product w-full"
                     />
                   </span>
                   <span
@@ -368,8 +427,7 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
               </div>
             );
           })}
-          </div>
-        </div>
+        </Rail>
       ) : (
         <p className="mt-3 text-caption text-text-muted">
           Nothing in the rail matches those filters —{' '}
@@ -398,7 +456,7 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
           className="pressable mt-3 inline-flex items-center gap-1 text-caption font-medium text-text-secondary hover:text-text-primary"
         >
           Build a bundle
-          <Icon name="forward" size={13} />
+          <Icon name="forward" size={14} />
         </Link>
       ) : null}
 
@@ -410,7 +468,17 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
               Bundle {bundleCount} {bundleCount === 1 ? 'item' : 'items'}
             </span>
             {LIVE ? (
-              <span className="text-text-muted">Posts together</span>
+              liveQualifies ? (
+                <span className="tnum font-semibold text-success-text">
+                  Save {livePct}% · −{formatPrice(liveDiscount)}
+                </span>
+              ) : livePct > 0 ? (
+                <span className="text-text-muted">
+                  Add {liveMissing} more to save {livePct}%
+                </span>
+              ) : (
+                <span className="text-text-muted">Posts together</span>
+              )
             ) : qualifies ? (
               <span className="tnum font-semibold text-success-text">
                 Save {pctLabel} · −{formatPrice(discount)}

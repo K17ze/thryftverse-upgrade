@@ -72,7 +72,7 @@ export function TradePanel({
       )}
 
       {workflow.orderOutcome === 'unknown' ? (
-        <div className="rounded-lg border border-border-subtle">
+        <div className="rounded-lg border border-border">
           <UnknownOutcomeState
             compact
             body="The confirmation was lost while placing the order — it may have been recorded. Check the order status before placing another; resubmitting replays the same request safely."

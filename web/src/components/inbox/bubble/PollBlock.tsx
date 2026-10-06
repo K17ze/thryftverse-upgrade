@@ -112,7 +112,7 @@ export function PollBlock({
                   {selected ? (
                     <Icon
                       name="check"
-                      size={13}
+                      size={14}
                       className="mr-1.5 inline-block -translate-y-px align-middle"
                     />
                   ) : null}

@@ -33,7 +33,7 @@ import {
 } from './visualSearchTypes';
 
 const FIELD =
-  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 /** Category rail cap — mobile shows its top-8; the sidebar rail does too. */
 const MAX_CATEGORY_OPTIONS = 8;
@@ -228,7 +228,7 @@ export function VisualSearchFilterPanel({
                   {rgb ? (
                     <span
                       aria-hidden
-                      className="h-3 w-3 rounded-full border border-border-subtle"
+                      className="h-3 w-3 rounded-full border border-border"
                       style={{
                         backgroundColor: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`,
                       }}

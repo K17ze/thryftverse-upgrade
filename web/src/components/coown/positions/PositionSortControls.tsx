@@ -28,7 +28,7 @@ export function SortHead({
       type="button"
       aria-pressed={active}
       onClick={() => onSort(sortKey)}
-      className={`inline-flex items-center gap-1 text-micro font-semibold uppercase tracking-[0.08em] transition-colors ${
+      className={`inline-flex items-center gap-1 text-label tracking-label transition-colors ${
         align === 'right' ? 'justify-end text-right' : 'text-left'
       } ${
         active
@@ -59,7 +59,7 @@ export function PositionSortControls({
     <>
       {/* Mobile sort control — the column headers are desktop-only. */}
       <div className="mb-1 flex items-center gap-4 border-b border-border-subtle pb-2 md:hidden">
-        <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <span className="text-label tracking-label text-text-muted">
           Sort
         </span>
         {SORTABLE.map((s) => {
@@ -78,7 +78,7 @@ export function PositionSortControls({
               {active ? (
                 <Icon
                   name={sortDir === 'asc' ? 'chevronUp' : 'chevronDown'}
-                  size={11}
+                  size={12}
                 />
               ) : null}
             </button>
@@ -96,13 +96,13 @@ export function PositionSortControls({
           align="left"
           onSort={onSort}
         />
-        <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <span className="text-right text-label tracking-label text-text-muted">
           Units
         </span>
-        <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <span className="text-right text-label tracking-label text-text-muted">
           Avg cost
         </span>
-        <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <span className="text-right text-label tracking-label text-text-muted">
           Last
         </span>
         <SortHead
@@ -119,7 +119,7 @@ export function PositionSortControls({
           dir={sortDir}
           onSort={onSort}
         />
-        <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <span className="text-right text-label tracking-label text-text-muted">
           1M
         </span>
       </div>

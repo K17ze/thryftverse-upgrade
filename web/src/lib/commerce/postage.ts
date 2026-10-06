@@ -3,7 +3,7 @@
  * imply ("items from one seller post together"): one parcel per seller,
  * one flat postage charge per parcel. A parcel is free only when every
  * item in it carries shippingPayer === 'seller' — the same flag the PDP
- * renders as "Free delivery — the seller covers postage".
+ * renders as SELLER_COVERED_POSTAGE_LABEL below.
  *
  * This supersedes orderTotals().shippingFee (one flat charge per
  * checkout) on the bag/checkout surfaces: a two-seller order is two
@@ -14,6 +14,12 @@
 import { sellerGroups, type SellerGroup } from '@/lib/data/fixtures';
 import { SHIPPING_FEE, protectionFeeFor } from '@/lib/data/fixtures-commerce';
 import type { Listing } from '@/lib/contracts/domain';
+
+/** W30-A: the exact buyer-facing copy for a seller-covered postage line —
+ *  only ever true when the backend honoured listings.shipping_payer
+ *  ('seller' bills the buyer £0 at order write). Never rendered for a
+ *  buyer-paid line. */
+export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
 
 /** The postage a single seller parcel costs the buyer. */
 export function parcelPostageFor(group: SellerGroup): number {

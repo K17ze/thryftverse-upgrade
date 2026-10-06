@@ -31,6 +31,10 @@ import {
 } from '@/components/auctions/auctionTiming';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
 import { BidComposer } from '@/components/auctions/BidComposer';
+import {
+  BidContractLegend,
+  auctionContractRows,
+} from '@/components/auctions/BidContractLegend';
 import { AuctionConfirmSheet } from '@/components/auctions/AuctionConfirmSheet';
 import { AuctionEndedState } from '@/components/auctions/AuctionEndedState';
 import { SellerNote } from '@/components/auctions/SellerNote';
@@ -38,7 +42,9 @@ import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import {
   recordFixtureBuyNow,
   refreshAuctionCaches,
+  useCancelPreBid,
   usePlaceBid,
+  usePlacePreBid,
   viewerProxyMax,
 } from '@/lib/hooks/auction-queries';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -80,6 +86,8 @@ export function BidPanel({
   const { isGuest, user } = useSession();
   const { requireAuth, wall } = useSignupWall();
   const placeBid = usePlaceBid(auction.id);
+  const placePreBid = usePlacePreBid(auction.id);
+  const cancelPreBid = useCancelPreBid(auction.id);
   const router = useRouter();
   const qc = useQueryClient();
   const [input, setInput] = useState('');
@@ -103,31 +111,50 @@ export function BidPanel({
   const [checkingBuy, setCheckingBuy] = useState(false);
 
   const minimum = minNextBid(auction);
+  const ended = auction.lifecycle === 'ended';
+  const upcoming = auction.lifecycle === 'upcoming';
+  // The scheduled-lot floor — the wire's rule is starting bid plus the
+  // configured increment (auctionPreBids.preBidOpeningFloorGbp); fixture
+  // seeds carry no minIncrement so the board's own opening price stands.
+  const preBidMinimum =
+    auction.minIncrement != null
+      ? Math.round((auction.startingBid + Math.max(auction.minIncrement, 0.01)) * 100) / 100
+      : auction.startingBid;
+  const composerMinimum = upcoming ? preBidMinimum : minimum;
   const parsed = Number(input.replace(/[^0-9.]/g, ''));
   const inputEmpty = input.trim() === '';
-  const parsedValid = !inputEmpty && Number.isFinite(parsed) && (parsed ?? 0) >= minimum;
-  const ended = auction.lifecycle === 'ended';
-  const pending = placeBid.isPending;
+  const parsedValid = !inputEmpty && Number.isFinite(parsed) && (parsed ?? 0) >= composerMinimum;
+  const pending = placeBid.isPending || placePreBid.isPending;
 
   const isSeller = user != null && auction.sellerId === user.id;
   // eBay grammar — the first bid withdraws buy-now (the wire 409s
   // BUY_NOW_WITHDRAWN past that point), so the CTA only ever offers on
-  // a zero-bid lot.
+  // a lot that has never seen a bid. The serve's buyNowWithdrawn flag
+  // covers it strictly — a full retraction can return bidCount to zero
+  // while the offer stays dead; the count stays as the belt for serves
+  // that predate the field.
+  // Buy-now only exists on a live run — the route 409s AUCTION_NOT_STARTED
+  // on a scheduled lot, and once pending pre-bids fold at go-live the
+  // ever-bid check withdraws the offer anyway.
   const hasBuyNow =
-    auction.buyNowPrice != null && !ended && !isSeller && auction.bidCount === 0;
+    auction.buyNowPrice != null &&
+    auction.lifecycle === 'live' &&
+    !isSeller &&
+    auction.buyNowWithdrawn !== true &&
+    auction.bidCount === 0;
   // The server's armed ceiling (viewerMaxBidGbp on the detail read) wins
   // over the session's own record — it knows when a ceiling died.
   const proxyMax = viewerProxyMax(auction.id, user?.id, auction.viewerMaxBidGbp);
 
   const ladder = useMemo(() => {
     const steps: number[] = [];
-    let next = minimum;
+    let next = composerMinimum;
     for (let i = 0; i < 3; i += 1) {
       steps.push(next);
       next = stepFrom(next);
     }
     return steps;
-  }, [minimum]);
+  }, [composerMinimum]);
 
   const buyNow = async () => {
     if (!requireAuth('purchase')) return;
@@ -196,6 +223,7 @@ export function BidPanel({
       if (result.status === 'acknowledged') {
         void qc.invalidateQueries({ queryKey: ['orders'] });
         void qc.invalidateQueries({ queryKey: ['auction', auction.id] });
+        void qc.invalidateQueries({ queryKey: ['auctions'] });
         setBuyOutcome(null);
         router.push('/orders');
         return;
@@ -219,6 +247,40 @@ export function BidPanel({
 
   const place = async (confirmed: { amount: number; maxBid?: number; idempotencyKey: string }) => {
     const { amount, maxBid } = confirmed;
+    // Scheduled lot — the commit is an absentee pre-bid, not a live bid.
+    // The route queues it in auction_prebids; it folds into the ledger in
+    // commitment order the moment the lot opens.
+    if (auction.lifecycle === 'upcoming') {
+      try {
+        const result = await placePreBid.mutateAsync({
+          amount,
+          maxBid,
+          idempotencyKey: confirmed.idempotencyKey,
+        });
+        show(
+          DATA_MODE === 'live'
+            ? result.replaced
+              ? `Pre-bid raised — ${formatPrice(amount)} enters when bidding opens`
+              : `Pre-bid placed — ${formatPrice(amount)} enters when bidding opens`
+            : `Pre-bid queued on this device — ${formatPrice(amount)}`,
+          'success',
+        );
+        setInput('');
+        setConfirming(null);
+      } catch (e) {
+        if (e instanceof auctionsService.BidError && e.outcomeUnknown) {
+          setBidOutcome('unknown');
+          return;
+        }
+        const base = e instanceof Error && e.message ? e.message : 'Pre-bid could not be placed';
+        const min =
+          e instanceof auctionsService.BidError && e.minimumNextBidGbp != null
+            ? ` — the minimum is now ${formatPrice(e.minimumNextBidGbp)}`
+            : '';
+        show(`${base}${min}`, 'error');
+      }
+      return;
+    }
     // Claim an extension only when the resolved policy says the server
     // will apply one — a fixed close or a spent extension cap never gets
     // the "end extended" toast. msToEnd runs on the server-corrected
@@ -268,11 +330,38 @@ export function BidPanel({
     if (checkingBid || !key) return;
     setCheckingBid(true);
     try {
+      // The by-key lookup reads the live ledger — a scheduled lot's
+      // commit lives in auction_prebids instead, reconciled through its
+      // own read (the viewer's row is the proof of commitment).
+      if (auction.lifecycle === 'upcoming') {
+        const state = await auctionsService.fetchAuctionPreBids(auction.id);
+        const matches =
+          state.viewerPreBid != null &&
+          state.viewerPreBid.amountGbp === confirming?.amount &&
+          (state.viewerPreBid.maxBidGbp ?? null) === (confirming?.maxBid ?? null);
+        if (matches) {
+          void qc.invalidateQueries({ queryKey: ['auction', auction.id] });
+          void qc.invalidateQueries({ queryKey: ['auctions'] });
+          setInput('');
+          setConfirming(null);
+          setBidOutcome(null);
+          show(`Pre-bid placed — ${formatPrice(confirming?.amount ?? 0)}`, 'success');
+          return;
+        }
+        if (state.viewerPreBid == null) {
+          setBidOutcome(null);
+          show('No pre-bid was recorded — confirm again when you’re ready.', 'info');
+          return;
+        }
+        show('Still checking — the pre-bid status hasn’t settled yet.', 'info');
+        return;
+      }
       const result = await auctionsService.lookupAuctionBidByIdempotencyKey(key);
       if (result.status === 'acknowledged') {
         void qc.invalidateQueries({ queryKey: ['auction', auction.id] });
         void qc.invalidateQueries({ queryKey: ['auction-bids', auction.id] });
         void qc.invalidateQueries({ queryKey: ['auction-bids-all'] });
+        void qc.invalidateQueries({ queryKey: ['auctions'] });
         setInput('');
         setConfirming(null);
         setBidOutcome(null);
@@ -303,10 +392,19 @@ export function BidPanel({
   // resolves ended, dismiss it rather than let the commit fail server-side.
   useEffect(() => {
     if (ended && confirming != null) {
+      // A stale 'unknown' can't reattach to the next attempt's freshly
+      // minted key — a dropped bid that committed would then read as
+      // "nothing recorded" and invite a real double-bid. Clear it and
+      // point at My Bids where the committed row lands.
+      if (bidOutcome === 'unknown') {
+        show('The auction ended while we checked — your bid, if it landed, shows under My bids.', 'info');
+      } else {
+        show('This auction has ended', 'error');
+      }
       setConfirming(null);
-      show('This auction has ended', 'error');
+      setBidOutcome(null);
     }
-  }, [ended, confirming, show]);
+  }, [ended, confirming, bidOutcome, show]);
 
   const outcome = ended ? auctionOutcome(auction) : null;
   const heroEyebrow = ended
@@ -350,7 +448,7 @@ export function BidPanel({
       {/* Price lockup — the hero carries the live read; the eyebrow
           names it so the settled number can't be misread once ended. */}
       <div className="flex flex-col gap-1">
-        <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <span className="text-label text-text-muted">
           {heroEyebrow}
         </span>
         <span className="tnum text-display font-bold text-text-primary">
@@ -359,6 +457,10 @@ export function BidPanel({
         <p className="tnum text-meta text-text-secondary">
           {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
           {' · '}Started {formatPrice(auction.startingBid)}
+          {/* Absentee demand — count only; the wire never emits amounts. */}
+          {upcoming && (auction.preBidCount ?? 0) > 0
+            ? ` · ${auction.preBidCount} ${auction.preBidCount === 1 ? 'pre-bid' : 'pre-bids'}`
+            : ''}
           {auction.lifecycle === 'live' ? ` · Next bid ${formatPrice(minimum)}` : ''}
           {/* Watcher count — the detail serve's real figure; absent or
               zero renders nothing, never "0 watching". */}
@@ -385,7 +487,7 @@ export function BidPanel({
           it; fixture mode still needs the underlying listing to write
           the order against. */}
       {hasBuyNow && buyOutcome === 'unknown' ? (
-        <div className="rounded-lg border border-border-subtle">
+        <div className="rounded-lg border border-border">
           <UnknownOutcomeState
             compact
             body="The confirmation was lost — the purchase may have gone through. Check your orders before trying again; buying again replays the same request safely."
@@ -401,6 +503,7 @@ export function BidPanel({
             variant="outline"
             size="lg"
             fullWidth
+            className="tnum"
             disabled={buyingNow}
             aria-busy={buyingNow || undefined}
             onClick={() => void buyNow()}
@@ -409,7 +512,7 @@ export function BidPanel({
           </Button>
         ) : (
           <div className="flex flex-col gap-1">
-            <Button variant="outline" size="md" fullWidth disabled>
+            <Button variant="outline" size="md" fullWidth className="tnum" disabled>
               Buy now · {formatPrice(auction.buyNowPrice)}
             </Button>
             <p className="text-caption text-text-muted">
@@ -438,10 +541,22 @@ export function BidPanel({
       ) : (
         <BidComposer
           auction={auction}
-          minimum={minimum}
+          minimum={composerMinimum}
           ladder={ladder}
           isGuest={isGuest}
           pending={pending}
+          pendingPreBid={upcoming ? (auction.viewerPreBid ?? null) : null}
+          withdrawingPreBid={cancelPreBid.isPending}
+          onWithdrawPreBid={() => {
+            cancelPreBid.mutate(undefined, {
+              onSuccess: () => show('Pre-bid withdrawn', 'info'),
+              onError: (e) =>
+                show(
+                  e instanceof Error && e.message ? e.message : 'Could not withdraw the pre-bid',
+                  'error',
+                ),
+            });
+          }}
           leading={
             auction.lifecycle === 'live' &&
             viewerMaxBid != null &&
@@ -463,7 +578,7 @@ export function BidPanel({
       {/* Trust line — quiet, centered under the transaction block. */}
       {!ended && !isSeller ? (
         <div className="flex items-center justify-center gap-1.5 text-caption text-text-muted">
-          <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" />
+          <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />
           <span>
             <Link
               href="/buyer-protection"
@@ -476,6 +591,17 @@ export function BidPanel({
         </div>
       ) : null}
 
+      {/* The published bid contract — every figure read off the resolved
+          close policy or the wire, the rules listed once rather than
+          scattered across states. */}
+      <section aria-label="How bidding works" className="border-t border-border-subtle pt-3">
+        <p className="text-label text-text-muted">How bidding works</p>
+        <BidContractLegend
+          className="mt-2"
+          rows={auctionContractRows(auction, composerMinimum)}
+        />
+      </section>
+
       <AuctionConfirmSheet
         open={confirming != null}
         onClose={() => {
@@ -484,7 +610,7 @@ export function BidPanel({
         }}
         auction={auction}
         confirming={confirming}
-        minimum={minimum}
+        minimum={composerMinimum}
         pending={pending}
         outcome={bidOutcome}
         checking={checkingBid}

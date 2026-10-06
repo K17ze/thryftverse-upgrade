@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DATA_MODE } from '@/lib/api/client';
 import { trackListingView } from '@/lib/api/services/listings';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 const RECENTLY_VIEWED_CAP = 20;
 
@@ -43,6 +44,10 @@ export const useRecentlyViewed = create<RecentlyViewedState>()(
     },
   ),
 );
+
+// Cross-tab sync — PDP views recorded in one tab flow into the "Recently
+// viewed" module on every other open tab.
+syncStoreAcrossTabs({ store: useRecentlyViewed });
 
 /** Session dedupe — a listing earns one server view per session, the
  *  same contract native trackListingView applies on item resolve. */

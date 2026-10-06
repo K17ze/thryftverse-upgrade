@@ -77,8 +77,9 @@ export function CreateAlertSheet({
         {direction === 'above' ? 'rises above' : 'drops below'} your target.
       </p>
 
-      {/* Price context — same trio the mobile sheet shows */}
-      <dl className="mt-4 space-y-1.5 rounded-lg border border-border-subtle p-3 text-meta">
+      {/* Price context — same trio the mobile sheet shows. Hairline
+          band, not a nested card, inside the sheet panel. */}
+      <dl className="mt-4 space-y-1.5 border-y border-border-subtle py-3 text-meta">
         <div className="flex items-baseline justify-between">
           <dt className="text-text-muted">Denomination</dt>
           <dd className="font-medium text-text-primary">GBP</dd>
@@ -94,10 +95,10 @@ export function CreateAlertSheet({
       </dl>
 
       <fieldset className="mt-5">
-        <legend className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <legend className="text-label tracking-label text-text-muted">
           Condition
         </legend>
-        <div className="mt-2 grid grid-cols-2 rounded-full bg-surface-alt p-1" role="group">
+        <div className="mt-2 grid grid-cols-2 rounded-md bg-surface-alt p-1" role="group">
           {(['above', 'below'] as const).map((d) => {
             const selected = direction === d;
             const up = d === 'above';
@@ -107,7 +108,7 @@ export function CreateAlertSheet({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setDirection(d)}
-                className={`pressable inline-flex h-10 items-center justify-center gap-1.5 rounded-full text-body-emphasis font-semibold ${
+                className={`pressable inline-flex h-10 items-center justify-center gap-1.5 rounded-sm text-body-emphasis font-semibold ${
                   selected
                     ? up
                       ? 'bg-coown-up-subtle text-coown-up'
@@ -126,7 +127,7 @@ export function CreateAlertSheet({
       <div className="mt-4">
         <label
           htmlFor="coown-alert-target"
-          className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+          className="text-label tracking-label text-text-muted"
         >
           Target price (£)
         </label>
@@ -139,7 +140,7 @@ export function CreateAlertSheet({
           value={targetText}
           onChange={(e) => setTargetText(e.target.value)}
           placeholder="e.g. 145.00"
-          className="mt-2 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text tnum outline-none focus:ring-2 focus:ring-text-primary"
+          className="mt-2 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text tnum outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
         />
         {inTheMoney ? (
           <p className="mt-2 text-meta text-text-muted" role="status">

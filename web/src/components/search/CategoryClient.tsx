@@ -7,12 +7,13 @@
  * Unknown slugs get a designed empty state, not a 404.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { RefinedResults } from './RefinedResults';
 import { useFacetParams } from './useFacetParams';
+import { BROWSE_PAGE_SIZE, useResultPage } from './useResultPage';
 import { useSortParam } from './useSortParam';
 import { DATA_MODE } from '@/lib/api/client';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
@@ -25,6 +26,15 @@ export function CategoryClient({ slug }: { slug: string }) {
   const params = useSearchParams();
   const [sort, setSort] = useSortParam();
   const [filters, setFilters] = useFacetParams();
+  // `?page=N` — the run's anchor; /listings reads it as an OFFSET so a
+  // deep link lands on a real slice. Load-more still rides the cursor
+  // and the hook echoes the highest loaded page back into the URL.
+  const {
+    anchorPage,
+    currentPage,
+    hrefForPage,
+    syncLoadedPageCount,
+  } = useResultPage();
   const { bySlug } = useCategoryDirectory();
   const category = bySlug(slug);
   const subs = category?.subcategories ?? [];
@@ -64,6 +74,7 @@ export function CategoryClient({ slug }: { slug: string }) {
     data,
     isLoading,
     isError,
+    isPlaceholderData,
     refetch,
     hasNextPage,
     fetchNextPage,
@@ -75,6 +86,8 @@ export function CategoryClient({ slug }: { slug: string }) {
     {
       filters: queryFilters,
       sort,
+      limit: BROWSE_PAGE_SIZE,
+      anchorPage,
       // A sub param that isn't a direct child (a grandchild node id like
       // 'women-knitwear', or a display name from an old link) still goes
       // to the server — the backend alias map resolves every spelling.
@@ -82,6 +95,13 @@ export function CategoryClient({ slug }: { slug: string }) {
     },
   );
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+  // While a re-keyed set is in placeholder the new run hasn't landed —
+  // its held-page count is 0, so the tail reads as the anchor.
+  useEffect(() => {
+    syncLoadedPageCount(isPlaceholderData ? 0 : (data?.pageCount ?? 0));
+  }, [data?.pageCount, isPlaceholderData, syncLoadedPageCount]);
+  const totalPages =
+    data?.total != null ? Math.ceil(data.total / BROWSE_PAGE_SIZE) : null;
 
   // Save-search (native BrowseScreen parity) — the category is the saved
   // scope, carried as a canonical category facet slug so the saved row
@@ -111,9 +131,44 @@ export function CategoryClient({ slug }: { slug: string }) {
     const sp = new URLSearchParams(params.toString());
     if (id) sp.set('sub', id);
     else sp.delete('sub');
+    // A scope change is a new result set — the ?page anchor belongs to
+    // the old one (page 3 of "Women" is not page 3 of "Shoes"), so it
+    // drops here exactly like runSearch drops it on a new query. Compared
+    // against the effective scope (resolved id, else the raw param the
+    // server still honours), so re-selecting the same scope keeps its page.
+    const scope = activeSub?.id ?? subParam ?? null;
+    if ((id ?? null) !== scope) sp.delete('page');
     const qs = sp.toString();
     router.replace(`/category/${slug}${qs ? `?${qs}` : ''}`, { scroll: false });
   };
+
+  // Desktop scope tree — the same sub list the chip rail carries, docked
+  // into the refinement rail on lg+ (eBay grammar: the department tree
+  // lives in the left column). Single-select: one scope, not a union.
+  // Built inline, not memoized — the callbacks must close over the live
+  // `params` snapshot so a rail click preserves an in-URL sort.
+  const railNavigation =
+    category && subs.length > 0
+      ? {
+          title: category.name,
+          options: [
+            {
+              key: '__all__',
+              label: `All ${category.name}`,
+              count: category.count,
+              active: activeSub === null,
+              onSelect: () => selectSub(null),
+            },
+            ...subs.map((s) => ({
+              key: s.id,
+              label: s.name,
+              count: s.count,
+              active: activeSub?.id === s.id,
+              onSelect: () => selectSub(s.id),
+            })),
+          ],
+        }
+      : undefined;
 
   if (!category) {
     return (
@@ -137,9 +192,11 @@ export function CategoryClient({ slug }: { slug: string }) {
         </h1>
       </header>
 
+      {/* Sub rail — the scope control below lg; on desktop the rail's
+          navigation tree is the one input for this dimension. */}
       {subs.length > 0 ? (
         <nav
-          className="no-scrollbar -mx-0 flex gap-1.5 overflow-x-auto px-4 py-3 sm:px-6"
+          className="no-scrollbar -mx-0 flex gap-1.5 overflow-x-auto px-4 py-3 sm:px-6 lg:hidden"
           aria-label={`${category.name} subcategories`}
         >
           <Chip selected={activeSub === null} onClick={() => selectSub(null)}>
@@ -160,7 +217,7 @@ export function CategoryClient({ slug }: { slug: string }) {
       )}
 
       <RefinedResults
-        key={`${slug}:${activeSub ?? 'all'}`}
+        key={slug}
         listings={listings}
         isLoading={isLoading}
         isError={isError}
@@ -168,6 +225,13 @@ export function CategoryClient({ slug }: { slug: string }) {
         filters={effectiveFilters}
         onFiltersChange={setFilters}
         hideCategoryFilter
+        // The price histogram rides the same server scope the listing
+        // request runs under — the category slug plus the active sub.
+        histogramScope={{
+          category: slug,
+          subcategory: activeSub?.id ?? subParam ?? undefined,
+        }}
+        railNavigation={railNavigation}
         serverOrdered={DATA_MODE === 'live'}
         // Fixture mode counts the filtered set itself — the fixture
         // total skips the client-only colour facet, so it could exceed
@@ -177,6 +241,12 @@ export function CategoryClient({ slug }: { slug: string }) {
         onLoadMore={loadMore}
         isLoadingMore={isFetchingNextPage}
         loadMoreError={isFetchNextPageError}
+        pagination={{
+          currentPage,
+          totalPages,
+          hasNextPage: hasNextPage === true,
+          hrefForPage,
+        }}
         sort={sort}
         onSortChange={setSort}
         onSaveSearch={
@@ -199,7 +269,15 @@ export function CategoryClient({ slug }: { slug: string }) {
             ? `No ${activeSub.name.toLowerCase()} yet`
             : `Nothing in ${category.name} yet`
         }
-        emptySubtitle="Check back soon — new items arrive daily."
+        emptySubtitle={
+          activeSub
+            ? 'Try another subcategory.'
+            : 'New listings land here as members post them.'
+        }
+        emptyActionLabel={activeSub ? `All ${category.name}` : 'Browse everything'}
+        onEmptyAction={
+          activeSub ? () => selectSub(null) : () => router.push('/browse')
+        }
       />
     </div>
   );

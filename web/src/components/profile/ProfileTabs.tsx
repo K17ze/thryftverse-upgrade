@@ -3,7 +3,7 @@
 /**
  * ProfileTabs — sticky underline tab rail (Items | Sold | Reviews | …).
  * Thin wrapper over the shared ui/Tabs primitive: the strip sticks under
- * the header with a blurred canvas, tabs toggle local state (buttons, no
+ * the header on an opaque canvas + hairline, tabs toggle local state (buttons, no
  * history/hash pollution) or navigate (href → route links) — one grammar
  * for both.
  *
@@ -15,6 +15,7 @@
  */
 
 import type { User } from '@/lib/contracts/domain';
+import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
@@ -55,16 +56,20 @@ export function ProfileTabs<T extends string>({
   // max-w + visibility collapse keeps the identity mounted but removes it
   // from layout, the a11y tree and the tab order while the hero is up —
   // visibility transitions discretely with the width/opacity fade.
+  // lg:hidden: at desktop the sticky identity rail already carries the
+  // member persistently — a condensed strip would duplicate it.
   const hiddenCls = 'invisible max-w-0 pl-0 opacity-0 sm:pl-0';
   const shownCls = 'visible max-w-55 pl-4 opacity-100 sm:pl-6';
 
   return (
-    <div className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm md:top-16">
+    // Pinned under the masthead; retreats on committed scroll-down and
+    // returns on scroll-up (shared chrome grammar — CollapsibleChrome).
+    <CollapsibleChrome className="sticky top-14 z-elevated border-b border-border-subtle bg-background md:top-18">
       <div className="flex items-center">
         {identity ? (
           <div
             aria-hidden={!identityVisible}
-            className={`flex shrink-0 items-center gap-2 overflow-hidden transition-[max-width,opacity,visibility] duration-200 ${
+            className={`flex shrink-0 items-center gap-2 overflow-hidden transition-[max-width,opacity,visibility] duration-200 lg:hidden ${
               identityVisible ? shownCls : hiddenCls
             }`}
           >
@@ -79,7 +84,7 @@ export function ProfileTabs<T extends string>({
             {identity.user.isVerified ? (
               <Icon
                 name="verified"
-                size={13}
+                size={14}
                 className="shrink-0 text-commerce-trust"
               />
             ) : null}
@@ -101,7 +106,7 @@ export function ProfileTabs<T extends string>({
         {identity?.action ? (
           <div
             aria-hidden={!identityVisible}
-            className={`flex shrink-0 items-center overflow-hidden transition-[max-width,opacity,visibility] duration-200 ${
+            className={`flex shrink-0 items-center overflow-hidden transition-[max-width,opacity,visibility] duration-200 lg:hidden ${
               identityVisible
                 ? 'visible max-w-50 pr-4 opacity-100 sm:pr-6'
                 : 'invisible max-w-0 pr-0 opacity-0 sm:pr-0'
@@ -111,6 +116,6 @@ export function ProfileTabs<T extends string>({
           </div>
         ) : null}
       </div>
-    </div>
+    </CollapsibleChrome>
   );
 }

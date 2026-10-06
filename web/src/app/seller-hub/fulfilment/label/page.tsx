@@ -23,11 +23,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
+import { QrCode } from '@/components/ui/QrCode';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import { shippingLabelFor, type ShippingLabel } from '@/lib/data/fixtures-seller';
+import { dropoffCodeFor, parcelRecommendationFor } from '@/lib/data/fixtures-dropoff';
 import { useAssertHandoff, useFulfilmentQueue, useMarkPosted } from '@/lib/hooks/seller-queries';
 import { useSession } from '@/lib/session/SessionProvider';
 import { formatPrice } from '@/lib/utils/format';
@@ -58,6 +60,39 @@ function LabelSheet() {
 
   const labelUrl = DATA_MODE === 'live' ? (liveLabel.data?.shippingLabelUrl ?? null) : null;
 
+  // Drop-off code + parcel-size recommendation — live reads the server
+  // contract (seller-auth'd), fixture derives the same shapes locally.
+  const dropoffQuery = useQuery({
+    queryKey: ['dropoff-code', jobId],
+    queryFn: () => commerceService.fetchDropoffCode(jobId!),
+    // The code encodes the tracking reference — no artifact, nothing to
+    // encode. The label query (or an already-tracked job) is the signal.
+    enabled:
+      DATA_MODE === 'live' &&
+      !!jobId &&
+      !!job &&
+      (!!liveLabel.data || !!job.trackingNumber),
+    retry: 1,
+  });
+  const parcelQuery = useQuery({
+    queryKey: ['parcel-recommendation', jobId],
+    queryFn: () => commerceService.fetchParcelRecommendation(jobId!),
+    enabled: DATA_MODE === 'live' && !!jobId && !!job,
+    retry: 1,
+  });
+
+  const dropoff = useMemo(() => {
+    if (!jobId) return null;
+    if (DATA_MODE === 'live') return dropoffQuery.data ?? null;
+    return dropoffCodeFor(jobId);
+  }, [jobId, dropoffQuery.data]);
+
+  const parcelRec = useMemo(() => {
+    if (!jobId) return null;
+    if (DATA_MODE === 'live') return parcelQuery.data?.recommendation ?? null;
+    return parcelRecommendationFor(jobId);
+  }, [jobId, parcelQuery.data]);
+
   const label = useMemo<ShippingLabel | null>(() => {
     if (!jobId) return null;
     if (DATA_MODE === 'live') {
@@ -85,13 +120,13 @@ function LabelSheet() {
   // document below dereferences the resolved label eagerly.
   if (loading || !label) {
     return (
-      <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-compact px-4 py-16 sm:px-6">
         <StateGate
           domain="orders"
           isLoading={loading}
           isEmpty={!label}
           skeleton={
-            <div className="py-8" aria-busy aria-label="Loading label">
+            <div role="status" className="py-8" aria-busy aria-label="Loading label">
               <Skeleton className="h-8 w-32" />
               <Skeleton className="mt-6 h-64 w-full rounded-lg" />
             </div>
@@ -179,7 +214,7 @@ function LabelSheet() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-16 pt-8 sm:px-6">
+    <div className="mx-auto w-full max-w-compact px-4 pb-16 pt-8 sm:px-6">
       {/* Scoped print sheet — mounted only on this route. Hides the global
           chrome and flattens the label to ink-on-paper. */}
       <style>{`
@@ -231,7 +266,7 @@ function LabelSheet() {
               {label.service}
             </p>
           </div>
-          <Icon name="box" size={28} className="shrink-0 text-text-muted" aria-hidden />
+          <Icon name="box" size={32} className="shrink-0 text-text-muted" aria-hidden />
         </div>
 
         <div className="mt-6 border-y border-border-subtle py-5">
@@ -241,7 +276,9 @@ function LabelSheet() {
           <p className="tnum mt-1.5 text-display font-bold tracking-wide text-text-primary">
             {label.trackingNumber}
           </p>
-          <p className="tnum mt-1.5 text-caption text-text-secondary">Ship by {shipBy}</p>
+          <p suppressHydrationWarning className="tnum mt-1.5 text-caption text-text-secondary">
+            Ship by {shipBy}
+          </p>
         </div>
 
         <dl className="mt-5">
@@ -251,10 +288,55 @@ function LabelSheet() {
               className="flex items-baseline justify-between gap-4 border-b border-border-subtle py-2.5 last:border-0"
             >
               <dt className="shrink-0 text-caption text-text-muted">{k}</dt>
-              <dd className="clamp-1 text-right text-body font-medium text-text-primary">{v}</dd>
+              <dd className="tnum clamp-1 text-right text-body font-medium text-text-primary">{v}</dd>
             </div>
           ))}
         </dl>
+
+        {/* Parcel-size recommendation — derived from listing data and said
+            so; the packed parcel still needs weighing before the seller
+            commits to a service band. */}
+        {parcelRec ? (
+          <div className="mt-5 border-t border-border-subtle pt-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <p className="text-caption text-text-muted">Suggested parcel size</p>
+              <p className="text-body font-medium text-text-primary">{parcelRec.label}</p>
+            </div>
+            <p className="mt-1 flex items-start gap-1.5 text-caption text-text-muted">
+              <Icon name="info" size={14} className="mt-px shrink-0" />
+              <span>
+                {parcelRec.reason}
+                {parcelRec.approxMaxWeightKg != null
+                  ? ` — fits up to ~${parcelRec.approxMaxWeightKg} kg, ${parcelRec.approxMaxDimsCm}`
+                  : ` — ${parcelRec.approxMaxDimsCm}`}
+                . An estimate from listing data, not a measurement.
+              </span>
+            </p>
+          </div>
+        ) : null}
+
+        {/* Drop-off code — scannable form of the tracking reference. The
+            copy says who issued it: a carrier-issued code stands in for a
+            printed label; a platform reference only helps where the
+            drop-off point can scan codes. */}
+        {dropoff ? (
+          <div className="mt-5 border-t border-border-subtle pt-5">
+            <p className="text-label text-text-muted">Drop-off code</p>
+            <div className="mt-3 flex items-center gap-4">
+              <QrCode
+                value={dropoff.payload}
+                size={104}
+                ariaLabel={`Drop-off code for tracking ${dropoff.trackingNumber}`}
+                className="shrink-0 text-text-primary"
+              />
+              <p className="text-caption text-text-secondary">
+                {dropoff.codeSource === 'carrier_issued'
+                  ? `${dropoff.carrierLabel ?? 'The carrier'} issued this code — show it at a ${dropoff.carrierLabel ?? 'carrier'} drop-off point instead of a printed label.`
+                  : `A scannable form of this order's tracking reference — a drop-off point that reads codes can pull the parcel up from it. Where it can't, this sheet carries the same reference.`}
+              </p>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {job?.stage === 'posted' ? (

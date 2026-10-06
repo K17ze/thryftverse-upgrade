@@ -99,7 +99,7 @@ export function NewMessagesDivider() {
       aria-label="New messages"
     >
       <span className="h-px flex-1 bg-brand" aria-hidden />
-      <span className="rounded-full bg-brand-subtle px-2.5 py-1 text-meta font-semibold text-brand">
+      <span className="rounded-md bg-brand-subtle px-2.5 py-1 text-meta font-semibold text-brand">
         New messages
       </span>
       <span className="h-px flex-1 bg-brand" aria-hidden />

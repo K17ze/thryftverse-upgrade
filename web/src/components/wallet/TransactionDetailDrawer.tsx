@@ -97,7 +97,7 @@ export function TransactionDetailDrawer({
         <div className="border-b border-border-subtle pb-6 text-center">
           <Icon
             name={meta.icon}
-            size={28}
+            size={32}
             className={positive ? 'text-coown-up' : 'text-text-secondary'}
           />
           <p

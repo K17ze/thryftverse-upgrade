@@ -85,7 +85,7 @@ function LivePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
           <span className="flex-1 text-body font-medium text-text-primary">
             Co-Own portfolio
           </span>
-          <Icon name="forward" size={15} className="shrink-0 text-text-muted" />
+          <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
         </Link>
       </SectionShell>
     );

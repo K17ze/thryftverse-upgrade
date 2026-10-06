@@ -61,9 +61,14 @@ export const useNotificationCursor = create<NotificationCursorState>()(
         ),
       markRead: (id) => {
         if (DATA_MODE === 'live') {
-          // Fire-and-forget — the local overlay is the optimistic mirror;
-          // a failed write re-syncs on the next feed fetch.
-          void notificationsService.markNotificationRead(id).catch(() => {});
+          // Optimistic mirror + revert — the overlay is persisted, so a
+          // failed edge can't be left diverged (the badge would keep
+          // counting the row cleared while the server still holds it
+          // unread, across reloads). Roll the entry back and let the
+          // next feed read re-sync.
+          void notificationsService.markNotificationRead(id).catch(() => {
+            set((s) => ({ clearedIds: s.clearedIds.filter((x) => x !== id) }));
+          });
         }
         set((s) =>
           s.clearedIds.includes(id)
@@ -72,8 +77,17 @@ export const useNotificationCursor = create<NotificationCursorState>()(
         );
       },
       markAllRead: () => {
+        // Ids this write newly clears — the revert removes exactly them,
+        // so a failure can't resurrect an id a separate write cleared.
+        const added = get().sourceUnreadIds.filter(
+          (id) => !get().clearedIds.includes(id),
+        );
         if (DATA_MODE === 'live') {
-          void notificationsService.markAllNotificationsRead().catch(() => {});
+          void notificationsService.markAllNotificationsRead().catch(() => {
+            set((s) => ({
+              clearedIds: s.clearedIds.filter((x) => !added.includes(x)),
+            }));
+          });
         }
         set((s) => ({
           clearedIds: capClearedIds(
@@ -83,9 +97,13 @@ export const useNotificationCursor = create<NotificationCursorState>()(
       },
       dismissNotification: (id) => {
         if (DATA_MODE === 'live') {
-          // Fire-and-forget — same contract as markRead: the overlay is
-          // the optimistic mirror, a failed delete re-syncs on fetch.
-          void notificationsService.dismissNotification(id).catch(() => {});
+          // Same revert contract as markRead — a failed delete puts the
+          // row back instead of hiding it permanently.
+          void notificationsService.dismissNotification(id).catch(() => {
+            set((s) => ({
+              dismissedIds: s.dismissedIds.filter((x) => x !== id),
+            }));
+          });
         }
         set((s) =>
           s.dismissedIds.includes(id)

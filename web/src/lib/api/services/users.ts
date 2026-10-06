@@ -690,12 +690,22 @@ export interface PostagePreferences {
   carrierKey: string;
   freeShipping: boolean;
   bundleDiscount: boolean;
+  /** W26-B: percent off the item subtotal when a checkout bundles 2+ of
+   *  this seller's listings. 0 = no discount. Integer 0–50. */
+  bundleDiscountPct: number;
+  /** W30-A: combined-postage opt-in — a same-seller multi-item checkout
+   *  bills the group's max single-item quote instead of the sum. */
+  combinedPostage: boolean;
 }
 
 export interface UpdatePostagePreferencesInput {
   carrierKey?: string;
   freeShipping?: boolean;
   bundleDiscount?: boolean;
+  /** Integer 0–50 — the server validates the same bound. */
+  bundleDiscountPct?: number;
+  /** W30-A: users.combined_postage — boolean, server-validated. */
+  combinedPostage?: boolean;
 }
 
 export async function fetchPostagePreferences(
@@ -898,6 +908,43 @@ export async function updateSustainabilityPreferences(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(prefs),
   });
+}
+
+// ── Impact ledger (GET /users/me/impact-ledger) ─────────────────────────────
+// The verified CO₂e ledger — entries materialise when orders complete
+// (POST /orders/:orderId/impact, which the backend also runs server-side on
+// delivery). Same contract as mobile's impactApi.fetchMyImpactLedger.
+
+export interface ImpactLedgerEntry {
+  id: string;
+  orderId: string | null;
+  listingId: string | null;
+  co2eAvoidedKg: number;
+  co2eProductionAvoidedKg: number;
+  co2eEolAvoidedKg: number;
+  co2eShippingKg: number;
+  co2ePackagingKg: number;
+  methodologyVersion: string;
+  factorSources: string[];
+  createdAt: string;
+}
+
+export interface ImpactLedger {
+  totalCo2eAvoidedKg: number;
+  itemCount: number;
+  entries: ImpactLedgerEntry[];
+}
+
+export async function fetchMyImpactLedger(signal?: AbortSignal): Promise<ImpactLedger> {
+  const payload = await fetchJson<ImpactLedger>('/users/me/impact-ledger', undefined, {
+    signal,
+  });
+  return {
+    totalCo2eAvoidedKg:
+      typeof payload.totalCo2eAvoidedKg === 'number' ? payload.totalCo2eAvoidedKg : 0,
+    itemCount: typeof payload.itemCount === 'number' ? payload.itemCount : 0,
+    entries: Array.isArray(payload.entries) ? payload.entries : [],
+  };
 }
 
 // ── Locale (PATCH /users/me/locale) ─────────────────────────────────────────

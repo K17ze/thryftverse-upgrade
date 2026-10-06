@@ -17,7 +17,7 @@ import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 
 export function CheckoutSkeleton() {
   return (
-    <div className="mx-auto max-w-[1000px] px-4 py-8 sm:px-6" aria-busy aria-label="Loading checkout">
+    <div role="status" className="mx-auto max-w-board px-4 py-8 sm:px-6" aria-busy aria-label="Loading checkout">
       <Skeleton className="h-8 w-36" />
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-8">
@@ -90,7 +90,7 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center px-6 py-24 text-center" role="status">
+    <div className="mx-auto flex max-w-dialog flex-col items-center px-6 py-24 text-center" role="status">
       <AnimatedCheck size={64} className="rounded-full bg-success-subtle text-success-text" />
       <h1 className="mt-5 text-screen-title text-text-primary">Order placed</h1>
       <p className="mt-2 text-body text-text-secondary">
@@ -104,7 +104,7 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
         className="pressable mt-3 flex items-center gap-1.5 rounded-sm text-caption text-text-muted hover:text-text-secondary"
       >
         Order <span className="tnum font-semibold text-text-secondary">{orderId}</span>
-        <Icon name="document" size={13} />
+        <Icon name="document" size={14} />
       </button>
 
       {/* What happens next — the mobile receipt's three-step promise:
@@ -162,8 +162,10 @@ export function CheckoutEmptyGate({
 }) {
   if (resumeOrderId && orderLoadFailed) {
     return (
+      // Every gate state is the whole page — the title is the h1.
       <EmptyState
         icon="alert"
+        titleAs="h1"
         title="Couldn't load this order"
         subtitle="Check your connection and try again — the order is safe."
         actionLabel="Try again"
@@ -175,6 +177,7 @@ export function CheckoutEmptyGate({
     return (
       <EmptyState
         icon="receipt"
+        titleAs="h1"
         title="This order is no longer awaiting payment"
         subtitle="It may already be paid, cancelled, or have a payment in progress."
         actionLabel="View order"
@@ -186,6 +189,7 @@ export function CheckoutEmptyGate({
     return (
       <EmptyState
         icon="bag"
+        titleAs="h1"
         title={
           resumeOrderId
             ? "This order's item is no longer listed"

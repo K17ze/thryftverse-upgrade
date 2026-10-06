@@ -2,9 +2,11 @@
 
 /**
  * VisualSearchRegionPicker — honest region-of-interest on the uploaded
- * photo. Drag draws a frame; a tap lands a focus box centred on the tap;
- * committing a region re-extracts colour features from just that area and
- * re-ranks. "Whole image" clears back to the full frame.
+ * photo, extended for W26-G multi-object selection. Drag draws a frame;
+ * a tap lands a focus box centred on the tap. Each commit ADDS an object
+ * region (up to MAX_REGIONS — the backend's own cap); committed frames
+ * are numbered to match the `regions[]` wire order and each carries a
+ * remove affordance. "Whole image" clears back to the full frame.
  *
  * The overlay covers the rendered <img> exactly (width-constrained natural
  * aspect — no letterbox), so pointer fractions map 1:1 to image fractions.
@@ -13,6 +15,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import {
+  MAX_REGIONS,
   MIN_REGION_FRACTION,
   TAP_FOCUS_FRACTION,
   type VisualSearchRegion,
@@ -20,8 +23,8 @@ import {
 
 interface VisualSearchRegionPickerProps {
   imageUrl: string;
-  region: VisualSearchRegion | null;
-  onCommit: (region: VisualSearchRegion | null) => void;
+  regions: VisualSearchRegion[];
+  onChange: (regions: VisualSearchRegion[]) => void;
 }
 
 interface Point {
@@ -57,12 +60,15 @@ function focusBoxAt(p: Point): VisualSearchRegion {
 
 export function VisualSearchRegionPicker({
   imageUrl,
-  region,
-  onCommit,
+  regions,
+  onChange,
 }: VisualSearchRegionPickerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<Point | null>(null);
   const [draft, setDraft] = useState<VisualSearchRegion | null>(null);
+  // Set briefly when a commit is refused at the cap — the status line
+  // explains why the new frame didn't stick instead of silently dropping.
+  const [capHit, setCapHit] = useState(false);
 
   const toFraction = useCallback((e: React.PointerEvent): Point => {
     const rect = stageRef.current?.getBoundingClientRect();
@@ -73,13 +79,17 @@ export function VisualSearchRegionPicker({
     };
   }, []);
 
-  const shown = draft ?? region;
+  const atCap = regions.length >= MAX_REGIONS;
+  // The in-progress frame renders like a committed one once it's
+  // underway; committed regions below keep their numbered badges.
+  const draftShown = draft;
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     startRef.current = toFraction(e);
     setDraft(null);
+    setCapHit(false);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -101,7 +111,17 @@ export function VisualSearchRegionPicker({
         ? focusBoxAt(end)
         : drawn;
     setDraft(null);
-    onCommit(next);
+    if (atCap) {
+      // The cap is the backend's regions limit — refuse honestly rather
+      // than silently replace a frame the member committed.
+      setCapHit(true);
+      return;
+    }
+    onChange([...regions, next]);
+  };
+
+  const removeRegion = (index: number) => {
+    onChange(regions.filter((_, i) => i !== index));
   };
 
   const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
@@ -109,8 +129,9 @@ export function VisualSearchRegionPicker({
   /**
    * Keyboard path — the stage is a real named, focusable widget. The
    * first arrow press lands the tap-size focus box at centre; further
-   * arrows nudge the shown frame inside the image bounds. Pointer users
-   * keep drag/tap; "Whole image" remains the no-region escape for both.
+   * arrows nudge the most recently added frame inside the image bounds.
+   * Pointer users keep drag/tap; "Whole image" remains the no-region
+   * escape for both.
    */
   const onKeyDown = (e: React.KeyboardEvent) => {
     const dir =
@@ -125,13 +146,35 @@ export function VisualSearchRegionPicker({
               : null;
     if (!dir) return;
     e.preventDefault();
-    const base = shown ?? focusBoxAt({ x: 0.5, y: 0.5 });
-    onCommit({
-      ...base,
-      x: Math.min(Math.max(0, base.x + dir.x * NUDGE_STEP), 1 - base.width),
-      y: Math.min(Math.max(0, base.y + dir.y * NUDGE_STEP), 1 - base.height),
-    });
+    if (regions.length === 0) {
+      if (atCap) return;
+      onChange([focusBoxAt({ x: 0.5, y: 0.5 })]);
+      return;
+    }
+    const base = regions[regions.length - 1];
+    onChange([
+      ...regions.slice(0, -1),
+      {
+        ...base,
+        x: Math.min(Math.max(0, base.x + dir.x * NUDGE_STEP), 1 - base.width),
+        y: Math.min(Math.max(0, base.y + dir.y * NUDGE_STEP), 1 - base.height),
+      },
+    ]);
   };
+
+  // Single-frame focus treatment keeps the 4-panel scrim (the dimmed
+  // surround is the whole point when one object is framed); with several
+  // objects the frames + number badges carry the grouping instead — a
+  // shared scrim would imply the unframed area is excluded from matching,
+  // which multi-object search doesn't do. The same applies while drafting
+  // a second-or-later region: the draft must not dim the committed frames
+  // (nor render its dashed rect twice below).
+  const singleFocus =
+    regions.length === 0
+      ? draftShown
+      : draftShown === null && regions.length === 1
+        ? regions[0]
+        : null;
 
   return (
     <div>
@@ -139,7 +182,7 @@ export function VisualSearchRegionPicker({
         ref={stageRef}
         role="group"
         tabIndex={0}
-        aria-label="Frame part of your photo. Drag to draw a region, tap to focus around a point, or use arrow keys to move a focus box."
+        aria-label="Frame objects in your photo. Drag to add a region for each object, tap to focus around a point, or use arrow keys to move the latest frame."
         className="relative w-full touch-none select-none overflow-hidden rounded-lg bg-surface-alt"
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -160,54 +203,118 @@ export function VisualSearchRegionPicker({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageUrl}
-          alt="Your photo — drag to frame a region"
+          alt="Your photo — drag to frame each object"
           className="block h-auto w-full"
           draggable={false}
         />
-        {shown ? (
+
+        {/* Committed object frames — numbered in wire order, each with
+            its own remove affordance. */}
+        {regions.map((region, i) => (
+          <div key={i}>
+            <div
+              className="pointer-events-none absolute border-2 border-scrim-text-primary"
+              style={{
+                left: pct(region.x),
+                top: pct(region.y),
+                width: pct(region.width),
+                height: pct(region.height),
+              }}
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute flex h-5 w-5 items-center justify-center rounded-full bg-overlay text-[11px] font-semibold text-scrim-text-primary"
+              style={{
+                left: pct(region.x),
+                top: pct(region.y),
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              {i + 1}
+            </span>
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => removeRegion(i)}
+              aria-label={`Remove framed object ${i + 1}`}
+              className="pressable absolute flex h-7 w-7 items-center justify-center rounded-full bg-overlay text-scrim-text-primary"
+              style={{
+                left: pct(region.x + region.width),
+                top: pct(region.y),
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              <Icon name="close" size={12} />
+            </button>
+          </div>
+        ))}
+
+        {singleFocus ? (
           <>
-            {/* Scrim outside the frame — four panels, hairline rect. */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 bg-overlay" style={{ height: pct(shown.y) }} />
+            {/* Scrim outside the single frame — four panels, hairline rect. */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 bg-overlay" style={{ height: pct(singleFocus.y) }} />
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 bg-overlay"
-              style={{ top: pct(shown.y + shown.height) }}
+              style={{ top: pct(singleFocus.y + singleFocus.height) }}
             />
             <div
               className="pointer-events-none absolute top-0 bg-overlay"
-              style={{ left: 0, width: pct(shown.x), top: pct(shown.y), height: pct(shown.height) }}
+              style={{ left: 0, width: pct(singleFocus.x), top: pct(singleFocus.y), height: pct(singleFocus.height) }}
             />
             <div
               className="pointer-events-none absolute bg-overlay"
               style={{
-                left: pct(shown.x + shown.width),
+                left: pct(singleFocus.x + singleFocus.width),
                 right: 0,
-                top: pct(shown.y),
-                height: pct(shown.height),
+                top: pct(singleFocus.y),
+                height: pct(singleFocus.height),
               }}
             />
-            <div
-              className="pointer-events-none absolute border-2 border-scrim-text-primary"
-              style={{
-                left: pct(shown.x),
-                top: pct(shown.y),
-                width: pct(shown.width),
-                height: pct(shown.height),
-              }}
-            />
+            {draftShown ? (
+              <div
+                className="pointer-events-none absolute border-2 border-dashed border-scrim-text-primary"
+                style={{
+                  left: pct(draftShown.x),
+                  top: pct(draftShown.y),
+                  width: pct(draftShown.width),
+                  height: pct(draftShown.height),
+                }}
+              />
+            ) : null}
           </>
+        ) : null}
+
+        {/* Draft frame while dragging over ≥1 committed region — the
+            singleFocus branch above renders the dashed frame only for
+            the zero-region (first-frame) case. */}
+        {draft && regions.length > 0 ? (
+          <div
+            className="pointer-events-none absolute border-2 border-dashed border-scrim-text-primary"
+            style={{
+              left: pct(draft.x),
+              top: pct(draft.y),
+              width: pct(draft.width),
+              height: pct(draft.height),
+            }}
+          />
         ) : null}
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <p className="tnum text-caption text-text-muted" aria-live="polite">
-          {shown
-            ? `${Math.round(shown.width * 100)}% × ${Math.round(shown.height * 100)}% framed`
-            : 'Drag, tap or use arrow keys to frame part of the photo'}
+          {capHit
+            ? `${MAX_REGIONS} areas max — remove one to reframe`
+            : regions.length > 0
+              ? `${regions.length} of ${MAX_REGIONS} objects framed — drag to add another`
+              : 'Drag, tap or use arrow keys to frame each object'}
         </p>
-        {shown ? (
+        {regions.length > 0 ? (
           <button
             type="button"
-            onClick={() => onCommit(null)}
+            onClick={() => {
+              setCapHit(false);
+              onChange([]);
+            }}
             className="pressable flex items-center gap-1 rounded-md px-2 py-1 text-caption font-medium text-text-secondary hover:text-text-primary"
           >
             <Icon name="close" size={14} />

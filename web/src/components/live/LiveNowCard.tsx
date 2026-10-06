@@ -40,7 +40,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
       : null;
 
   return (
-    <article className={hero ? '' : 'w-[280px] shrink-0 sm:w-[320px]'}>
+    <article className={hero ? '' : 'w-70 shrink-0 sm:w-80'}>
       <button
         type="button"
         onClick={() => onWatch(session)}
@@ -52,7 +52,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
             // Hero sits in a ~8/13 column at lg (dock beside it), full
             // width below — broadcast aspect in the split, capped so a
             // dockless hero never eats the viewport.
-            hero ? 'aspect-[4/3] sm:aspect-[16/9] lg:max-h-[560px]' : 'aspect-[4/3]'
+            hero ? 'aspect-landscape sm:aspect-video lg:max-h-140' : 'aspect-landscape'
           }`}
         >
           <AppImage
@@ -75,7 +75,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
           </div>
 
           {/* Bottom scrim — media scrim gradient only, per contract */}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-4 pb-4 pt-16 sm:px-5">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim-ink/80 via-scrim-ink/35 to-transparent px-4 pb-4 pt-16 sm:px-5">
             <div className="flex items-end justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -106,7 +106,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
                     lands on the show that sells it. */}
                 {onTable ? (
                   <span className="mt-3 flex w-fit max-w-full items-center gap-2.5 rounded-lg bg-overlay/90 px-2.5 py-2">
-                    <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-sm bg-white/10">
+                    <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-sm bg-scrim-text-primary/10">
                       <AppImage
                         src={getListingCoverUri(onTable.images)}
                         alt=""
@@ -116,7 +116,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
                       />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-micro font-semibold uppercase tracking-[0.08em] text-scrim-text-secondary">
+                      <span className="block text-label tracking-label text-scrim-text-secondary">
                         On the table
                       </span>
                       <span className="clamp-1 block text-caption font-medium text-scrim-text-primary">
@@ -141,11 +141,11 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
                 ) : null}
               </div>
               <span
-                className={`pressable inline-flex shrink-0 items-center gap-1.5 rounded-full bg-scrim-text-primary font-semibold text-black ${
+                className={`pressable inline-flex shrink-0 items-center gap-1.5 rounded-md bg-scrim-text-primary font-semibold text-scrim-ink ${
                   hero ? 'h-11 px-6 text-body-emphasis' : 'h-9 px-4 text-caption'
                 }`}
               >
-                <Icon name="play" filled size={hero ? 16 : 13} />
+                <Icon name="play" filled size={hero ? 16 : 14} />
                 Watch
               </span>
             </div>

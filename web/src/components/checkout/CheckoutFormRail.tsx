@@ -106,7 +106,7 @@ export function CheckoutFormRail({
       />
       {DATA_MODE === 'live' &&
       !!selectedAddress &&
-      parcels.some((p) => !p.sellerCovered && !p.selected?.live) ? (
+      parcels.some((p) => p.quoteFailed) ? (
         <p className="-mt-4 flex items-center gap-1.5 text-caption text-warning-text">
           <Icon name="alert" size={14} className="shrink-0" />
           Live delivery quotes are unavailable — payment stays off until a quote resolves.{' '}

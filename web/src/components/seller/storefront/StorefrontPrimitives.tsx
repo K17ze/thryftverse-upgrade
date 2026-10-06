@@ -28,7 +28,7 @@ export const STATUS_COPY: Record<
 
 export function StorefrontSkeleton() {
   return (
-    <div aria-busy aria-label="Loading storefront" className="mt-8 space-y-5">
+    <div role="status" aria-busy aria-label="Loading storefront" className="mt-8 space-y-5">
       <Skeleton className="h-12 w-full" />
       <Skeleton className="h-20 w-full" />
       <Skeleton className="h-20 w-full" />

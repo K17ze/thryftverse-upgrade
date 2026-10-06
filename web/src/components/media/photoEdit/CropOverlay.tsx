@@ -168,20 +168,21 @@ export function CropOverlay({ rect, aspect, frameWidth, frameHeight, onChange }:
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        className="absolute cursor-move touch-none rounded-0.5 border-2 border-white/80 outline-none focus-visible:border-white"
+        className="absolute cursor-move touch-none rounded-none border-2 border-scrim-text-primary/80 outline-none focus-visible:border-scrim-text-primary focus-visible:ring-2 focus-visible:ring-scrim-text-primary"
         style={{
           left: `${rect.x * 100}%`,
           top: `${rect.y * 100}%`,
           width: `${rect.width * 100}%`,
           height: `${rect.height * 100}%`,
-          boxShadow: '0 0 0 2000px rgba(0,0,0,0.55)',
+          boxShadow:
+            '0 0 0 2000px color-mix(in srgb, var(--scrim-ink) 55%, transparent)',
         }}
       >
         {/* Rule-of-thirds guides — hairlines, like the mobile crop grid. */}
-        <span className="absolute inset-y-0 left-1/3 w-px bg-white/40" aria-hidden />
-        <span className="absolute inset-y-0 left-2/3 w-px bg-white/40" aria-hidden />
-        <span className="absolute inset-x-0 top-1/3 h-px bg-white/40" aria-hidden />
-        <span className="absolute inset-x-0 top-2/3 h-px bg-white/40" aria-hidden />
+        <span className="absolute inset-y-0 left-1/3 w-px bg-scrim-text-primary/40" aria-hidden />
+        <span className="absolute inset-y-0 left-2/3 w-px bg-scrim-text-primary/40" aria-hidden />
+        <span className="absolute inset-x-0 top-1/3 h-px bg-scrim-text-primary/40" aria-hidden />
+        <span className="absolute inset-x-0 top-2/3 h-px bg-scrim-text-primary/40" aria-hidden />
       </div>
       {HANDLES.map((corner) => (
         <div
@@ -194,7 +195,7 @@ export function CropOverlay({ rect, aspect, frameWidth, frameHeight, onChange }:
           className={`absolute flex h-11 w-11 touch-none items-center justify-center ${handleCursor[corner]}`}
           style={handleStyle(corner)}
         >
-          <span className="h-3 w-3 rounded-full border border-black/20 bg-white" />
+          <span className="h-3 w-3 rounded-full border border-scrim-ink/20 bg-scrim-text-primary" />
         </div>
       ))}
     </div>

@@ -70,7 +70,7 @@ const FIXTURE_EMAIL = 'member@thryftverse.app';
 
 function EditorSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-xl lg:max-w-[720px]" aria-busy aria-label="Loading profile editor">
+    <div role="status" className="mx-auto w-full max-w-compact lg:max-w-narrow" aria-busy aria-label="Loading profile editor">
       <div className="flex items-center justify-between px-2 pt-1 sm:px-4">
         <Skeleton className="size-11 rounded-full" />
       </div>
@@ -359,7 +359,8 @@ function EditProfileView() {
   if (!hydrated || !seed) return <EditorSkeleton />;
 
   const email = isLive ? (accountIdentity?.email ?? null) : FIXTURE_EMAIL;
-  const emailVerified = isLive ? accountIdentity?.emailVerified : true;
+  // Demo email is never verified — the badge only renders a real field.
+  const emailVerified = isLive ? accountIdentity?.emailVerified : undefined;
 
   const usernameFieldError =
     usernameError || (availability === 'taken' ? 'That username is taken.' : undefined);
@@ -375,7 +376,7 @@ function EditProfileView() {
     // One focused editing column — flat canvas, hairline sections, the
     // SellField grammar. /profile is the published truth the header
     // action links back to.
-    <div className="mx-auto w-full max-w-xl lg:max-w-[720px]">
+    <div className="mx-auto w-full max-w-compact lg:max-w-narrow">
       {/* BackBar grammar — the back target runs the dirty guard instead
           of navigating blind. */}
       <div className="flex items-center justify-between px-2 pt-1 sm:px-4">
@@ -420,7 +421,7 @@ function EditProfileView() {
 
         {/* Public profile */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <h2 className="text-label uppercase tracking-[0.08em] text-text-muted">Public profile</h2>
+          <h2 className="text-label tracking-label text-text-muted">Public profile</h2>
           <div className="mt-4 grid gap-5 sm:grid-cols-2">
             <SellField
               label="Name"
@@ -554,7 +555,7 @@ function EditProfileView() {
 
         {/* Creator disclosure */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <h2 className="text-label uppercase tracking-[0.08em] text-text-muted">
+          <h2 className="text-label tracking-label text-text-muted">
             Creator disclosure
           </h2>
           <div className="flex min-h-11 items-center justify-between gap-4 py-2">
@@ -573,7 +574,7 @@ function EditProfileView() {
 
         {/* Private details */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <h2 className="text-label uppercase tracking-[0.08em] text-text-muted">Private details</h2>
+          <h2 className="text-label tracking-label text-text-muted">Private details</h2>
           <div className="mt-4 grid gap-5 sm:grid-cols-2">
             <GenderPicker
               id="pf-gender"

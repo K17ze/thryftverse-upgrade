@@ -39,7 +39,7 @@ export function SellerAnalyticsCustomRangeSheet({
               onChange={(e) => {
                 onChangeDraft((d) => ({ ...d, from: e.target.value }));
               }}
-              className="tnum h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary focus:border-text-muted focus:outline-none"
+              className="tnum h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary focus:border-text-muted"
             />
           </label>
           <label className="block">
@@ -53,7 +53,7 @@ export function SellerAnalyticsCustomRangeSheet({
               onChange={(e) => {
                 onChangeDraft((d) => ({ ...d, to: e.target.value }));
               }}
-              className="tnum h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary focus:border-text-muted focus:outline-none"
+              className="tnum h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary focus:border-text-muted"
             />
           </label>
         </div>

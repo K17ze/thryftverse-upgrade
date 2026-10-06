@@ -1,5 +1,6 @@
 'use client';
 
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import {
   CONDITION_OPTIONS,
@@ -76,13 +77,7 @@ export function ConditionField({
                   {opt.hint}
                 </span>
               </span>
-              {selected ? (
-                <Icon
-                  name="check"
-                  size={16}
-                  className="mt-0.5 shrink-0 text-success-text"
-                />
-              ) : null}
+              <RadioMark checked={selected} className="mt-0.5" />
             </button>
           );
         })}

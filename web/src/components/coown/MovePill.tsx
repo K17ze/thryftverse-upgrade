@@ -11,7 +11,7 @@ export function MovePill({ pct, className = '' }: { pct: number | null; classNam
   const up = pct > 0;
   return (
     <span
-      className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-meta font-semibold tnum ${
+      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-meta font-semibold tnum ${
         up ? 'bg-coown-up-subtle text-coown-up' : 'bg-coown-down-subtle text-coown-down'
       } ${className}`}
     >

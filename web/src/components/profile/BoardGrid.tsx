@@ -31,7 +31,7 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
       className="group block pressable"
       aria-label={`${title}, ${count} ${count === 1 ? 'item' : 'items'}`}
     >
-      <div className="relative overflow-hidden rounded-xl bg-surface-alt" style={{ aspectRatio: '0.85' }}>
+      <div className="aspect-product relative overflow-hidden rounded-xl bg-surface-alt">
         {cells.length > 1 ? (
           <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -65,7 +65,7 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
       <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">{title}</h3>
       {isPrivate ? (
         <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
-          <Icon name="lock" size={11} />
+          <Icon name="lock" size={12} />
           Private
         </p>
       ) : (
@@ -80,7 +80,7 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
 
 export function BoardGrid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5 xl:grid-cols-6">
       {children}
     </div>
   );

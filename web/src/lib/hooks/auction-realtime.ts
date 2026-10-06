@@ -101,6 +101,10 @@ export function useAuctionRealtime(auctionId: string) {
         : undefined;
     const winnerBidderId =
       typeof payload.winnerBidderId === 'string' ? payload.winnerBidderId : undefined;
+    // A bid-frame is proof a bid row ever existed — buy-now is dead
+    // from then on even if a retraction zeroes the count before the
+    // refetch lands the flag.
+    const bidFrame = type === 'auction.bid.created' || type === 'auction.bid.retracted';
     // Instant patch — the header numbers (and the lifecycle outcome)
     // move before the refetch lands.
     if (
@@ -112,7 +116,8 @@ export function useAuctionRealtime(auctionId: string) {
       terminalReason !== undefined ||
       paymentDeadlineAt !== undefined ||
       secondChanceOfferedTo !== undefined ||
-      winnerBidderId !== undefined
+      winnerBidderId !== undefined ||
+      bidFrame
     ) {
       qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], (old) =>
         old
@@ -129,6 +134,7 @@ export function useAuctionRealtime(auctionId: string) {
               paymentDeadlineAt: paymentDeadlineAt ?? old.paymentDeadlineAt,
               secondChanceOfferedTo: secondChanceOfferedTo ?? old.secondChanceOfferedTo,
               winnerBidderId: winnerBidderId ?? old.winnerBidderId,
+              buyNowWithdrawn: bidFrame ? true : old.buyNowWithdrawn,
             }
           : old,
       );

@@ -78,7 +78,12 @@ export function useOrderDetailWorkflow(orderId: string) {
   const paidWith =
     DATA_MODE === 'live' ? orderFacts.paymentMethod : fixtureDefaultMethod;
 
-  const { data: parcelTrail } = useQuery({
+  const {
+    data: parcelTrail,
+    isLoading: parcelLoading,
+    isError: parcelError,
+    refetch: refetchParcel,
+  } = useQuery({
     queryKey: ['order', orderId, 'parcel-events'],
     queryFn: ({ signal }) => commerceService.fetchParcelEvents(orderId, signal),
     enabled: DATA_MODE === 'live' && !!orderId,
@@ -141,6 +146,25 @@ export function useOrderDetailWorkflow(orderId: string) {
   const enrichment = order ? orderEnrichmentFor(order.id) : null;
   const trackingEvents =
     DATA_MODE === 'live' ? (parcelTrail?.events ?? []) : (enrichment?.trackingEvents ?? []);
+
+  // Tracking panel state — empty, loading and failure are three different
+  // truths and must never collapse into silence (fixture reads resolve
+  // synchronously, so they always land on 'ready').
+  const trackingState: 'loading' | 'error' | 'ready' =
+    DATA_MODE !== 'live'
+      ? 'ready'
+      : parcelError
+        ? 'error'
+        : parcelLoading
+          ? 'loading'
+          : 'ready';
+
+  // The purchased service's tracking flag — governs the honest empty copy
+  // (untracked postage vs scans-pending), never asserted when unknown.
+  const trackingIncluded =
+    order?.fulfilmentSnapshot?.trackingIncluded ??
+    enrichment?.fulfilmentSnapshot?.trackingIncluded ??
+    null;
   const returnCase =
     DATA_MODE === 'live' ? (liveReturnCase ?? null) : (enrichment?.returnCase ?? null);
   const openTicket = (tickets ?? []).find(
@@ -182,6 +206,7 @@ export function useOrderDetailWorkflow(orderId: string) {
             text: orderReview.comment,
             isAuto: orderReview.isAuto,
             createdAt: orderReview.createdAt,
+            photoUrls: orderReview.photoUrls,
             sellerResponse: orderReview.sellerResponse ?? null,
           }
         : null
@@ -252,6 +277,9 @@ export function useOrderDetailWorkflow(orderId: string) {
     detail,
     enrichment,
     trackingEvents,
+    trackingState,
+    trackingIncluded,
+    retryTracking: () => void refetchParcel(),
     returnCase,
     openTicket,
     sellerReview,

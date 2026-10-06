@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { formatPrice } from '@/lib/utils/format';
@@ -36,7 +37,6 @@ export function BagBundleSuggestions({
         <section
           key={group.sellerId}
           className="mt-8 border-t border-border-subtle pt-8"
-          aria-roledescription="carousel"
           aria-labelledby={`bundle-sugg-${group.sellerId}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,28 +51,35 @@ export function BagBundleSuggestions({
                 >
                   <Icon name="pricetag" size={16} className="text-brand" />
                   {DATA_MODE === 'live'
-                    ? `More pieces from @${group.username} — they post together`
+                    ? `More pieces from @${group.username}`
                     : `More pieces from @${group.username} — save ${BUNDLE_RULE_LABEL}`}
                 </Link>
               ) : (
                 <span className="flex items-center gap-1.5">
                   <Icon name="pricetag" size={16} className="text-brand" />
                   {DATA_MODE === 'live'
-                    ? 'Add another item — same-seller pieces post together'
+                    ? 'Add another item from this seller'
                     : `Add another item — ${BUNDLE_RULE_LABEL}`}
                 </span>
               )}
             </h2>
-            <span className="text-caption text-text-muted">Combined shipping</span>
+            {/* "Combined shipping" is fixture copy — live bills postage
+                per item, never one merged parcel charge (W27-D). */}
+            {DATA_MODE !== 'live' ? (
+              <span className="text-caption text-text-muted">Combined shipping</span>
+            ) : null}
           </div>
-          <div
-            className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-1"
-            role="list"
-            aria-label={
+          <Rail
+            label={
               group.username
-                ? `Bundle suggestions from @${group.username}, ${group.suggestions.length} items`
-                : `Bundle suggestions, ${group.suggestions.length} items`
+                ? `Bundle suggestions from @${group.username}`
+                : 'Bundle suggestions'
             }
+            count={group.suggestions.length}
+            className="mt-4 pb-1"
+            /* The bag column already carries the gutter — this rail
+               keeps its own flush geometry (no snap, no px). */
+            scrollerClassName="gap-3"
           >
             {group.suggestions.map((s) => (
               <div
@@ -88,10 +95,9 @@ export function BagBundleSuggestions({
                   <AppImage
                     src={getListingCoverUri(s.images)}
                     alt={s.title}
-                    aspectRatio={0.8}
                     focalPoint={getCategoryFocalPoint(s.category)}
                     sizes="140px"
-                    className="w-full media-zoom"
+                    className="aspect-product w-full media-zoom"
                   />
                 </Link>
                 <div className="mt-2 min-w-0">
@@ -113,13 +119,13 @@ export function BagBundleSuggestions({
                     onClick={() => onAddToBag(s.id)}
                     className="pressable mt-2 flex w-full items-center justify-center gap-1 rounded-md bg-brand py-1.5 text-meta font-semibold text-text-inverse hover:bg-brand-pressed"
                   >
-                    <Icon name="plus" size={13} />
+                    <Icon name="plus" size={14} />
                     Add to bag
                   </button>
                 </div>
               </div>
             ))}
-          </div>
+          </Rail>
         </section>
       ))}
     </>

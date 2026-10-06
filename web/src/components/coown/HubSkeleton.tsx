@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 /** Hub skeleton — mirrors hero, tab rail and six market rows. */
 export function HubSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading Co-Own markets">
+    <div role="status" aria-busy="true" aria-label="Loading Co-Own markets">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Skeleton className="h-9 w-44" />
@@ -13,7 +13,7 @@ export function HubSkeleton() {
       </div>
 
       <div className="mt-8 grid gap-6 md:grid-cols-12 md:gap-8" aria-hidden="true">
-        <Skeleton className="aspect-[4/3] w-full rounded-xl md:col-span-7" />
+        <Skeleton className="aspect-landscape w-full rounded-xl md:col-span-7" />
         <div className="md:col-span-5">
           <Skeleton className="h-3.5 w-36" />
           <Skeleton className="mt-3 h-7 w-64" />

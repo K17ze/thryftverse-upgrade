@@ -14,7 +14,8 @@
  *    backend enforces gets an upfront client-side guard here.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import * as listingsService from '@/lib/api/services/listings';
@@ -128,6 +129,57 @@ export function useSellerTrustSummary(sellerId: string | null | undefined) {
     queryFn: async ({ signal }) =>
       sellerId ? sellersService.fetchSellerTrustSummary(sellerId, signal) : null,
   });
+}
+
+/**
+ * W26-B: sellerId → the seller's authoritative bundle percent, resolved
+ * from GET /sellers/:id (the same response useSellerTrustSummary reads —
+ * the shared ['seller-trust', id] cache key means no extra requests where
+ * the trust dossier is already loaded). Live mode only — a missing/0 pct
+ * never enters the map, so consumers can only price a discount the
+ * server will actually apply at order-write.
+ */
+export function useSellerBundlePcts(sellerIds: readonly string[]): {
+  pctBySeller: ReadonlyMap<string, number>;
+  /** sellerId → the seller's published bundle minimum (absent = the
+   *  shared BUNDLE_DISCOUNT_MIN_ITEMS default applies). */
+  minItemsBySeller: ReadonlyMap<string, number>;
+  /** W30-A: sellerId → true when the seller opted into combined postage
+   *  (users.combined_postage via GET /sellers/:id). Absent = per-item
+   *  summation — a checkout can only label "Combined postage" off this
+   *  map, never a guess. */
+  combinedBySeller: ReadonlyMap<string, boolean>;
+  /** True while any seller's trust read is still in flight — discount
+   *  lines should wait for it rather than flash in/out. */
+  pending: boolean;
+} {
+  const unique = useMemo(() => [...new Set(sellerIds.filter(Boolean))], [sellerIds]);
+  const queries = useQueries({
+    queries: unique.map((sellerId) => ({
+      queryKey: ['seller-trust', sellerId] as const,
+      enabled: DATA_MODE === 'live',
+      staleTime: 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        sellersService.fetchSellerTrustSummary(sellerId, signal),
+    })),
+  });
+  return useMemo(() => {
+    const pctBySeller = new Map<string, number>();
+    const minItemsBySeller = new Map<string, number>();
+    const combinedBySeller = new Map<string, boolean>();
+    let pending = false;
+    queries.forEach((q, i) => {
+      if (q.isLoading) pending = true;
+      const pct = q.data?.bundleDiscountPct;
+      if (typeof pct === 'number' && pct > 0) pctBySeller.set(unique[i]!, pct);
+      const minItems = q.data?.bundleDiscountMinItems;
+      if (typeof minItems === 'number' && Number.isFinite(minItems) && minItems > 0) {
+        minItemsBySeller.set(unique[i]!, minItems);
+      }
+      if (q.data?.combinedPostage === true) combinedBySeller.set(unique[i]!, true);
+    });
+    return { pctBySeller, minItemsBySeller, combinedBySeller, pending };
+  }, [queries, unique]);
 }
 
 // ── Active offer guard ───────────────────────────────────────────────────────

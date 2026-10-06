@@ -1,10 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
 import type { Listing, User } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
-import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import {
   ClosetMediaMosaic,
   closetMosaicCells,
@@ -33,13 +32,14 @@ export function ProfileCoverBand({
   // 44px invisible-chrome target, scrim glyph over media — anchored to the
   //  content gutter so it tracks the column on wide viewports too.
   const coverEdit = editable ? (
-    <Link
+    <IconButton
+      name="camera"
       href="/profile/edit?focus=cover"
       aria-label="Edit cover photo"
-      className="pressable absolute bottom-2 right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full text-scrim-text-primary drop-scrim hover:bg-black/25 sm:right-6"
-    >
-      <Icon name="camera" size={20} />
-    </Link>
+      onMedia
+      size={20}
+      className="absolute bottom-2 right-4 z-10 sm:right-6"
+    />
   ) : null;
 
   if (hasCoverMedia) {
@@ -78,11 +78,11 @@ export function ProfileCoverBand({
             fade softens the avatar seam (mobile ProfileHeaderHero grammar). */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/30 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-scrim-ink/30 to-transparent"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/10 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-scrim-ink/10 to-transparent"
         />
         {coverEdit}
       </div>
@@ -105,18 +105,18 @@ export function ProfileCoverBand({
 
   // No band to ride — the owner's cover affordance still needs a target.
   // A zero-height anchor floats the same quiet camera over the hero's
-  // top-right gutter (flat canvas → muted glyph, no scrim needed), so a
+  // top-right gutter (flat canvas → plain target, no scrim needed), so a
   // coverless profile still reaches /profile/edit?focus=cover without a
   // fabricated empty band.
   return editable ? (
     <div className="relative">
-      <Link
+      <IconButton
+        name="camera"
         href="/profile/edit?focus=cover"
         aria-label="Add a cover photo"
-        className="pressable absolute right-4 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full text-text-muted hover:bg-surface-alt sm:right-6"
-      >
-        <Icon name="camera" size={20} />
-      </Link>
+        size={20}
+        className="absolute right-4 top-2 z-10 sm:right-6"
+      />
     </div>
   ) : null;
 }

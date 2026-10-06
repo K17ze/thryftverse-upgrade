@@ -7,7 +7,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { CheckMark } from '@/components/ui/CheckMark';
 
 /** ARIA radio-group keyboard grammar — arrows/Home/End move focus AND
  *  selection; only the checked (or first) radio is a tab stop. Same
@@ -90,13 +90,7 @@ export function CheckRow({ checked, onChange, label, aside }: CheckRowProps) {
       onClick={() => onChange(!checked)}
       className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
     >
-      <span
-        className={`flex h-5 w-5 items-center justify-center rounded-sm border ${
-          checked ? 'border-brand bg-brand text-text-inverse' : 'border-border'
-        }`}
-      >
-        {checked ? <Icon name="check" size={13} /> : null}
-      </span>
+      <CheckMark checked={checked} />
       {label}
       {aside ? <span className="text-meta font-normal text-text-muted">{aside}</span> : null}
     </button>

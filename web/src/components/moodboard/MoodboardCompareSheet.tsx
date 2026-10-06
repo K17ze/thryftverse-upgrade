@@ -52,11 +52,11 @@ function MiniCanvas({
   const { byId } = useListingIds(snapshot.itemIds);
   return (
     <figure className="min-w-0 flex-1">
-      <figcaption className="mb-1.5 text-meta font-semibold uppercase tracking-wide text-text-muted">
+      <figcaption className="mb-1.5 text-label text-text-muted">
         {label}
       </figcaption>
       <div
-        className="relative aspect-[4/3] w-full overflow-hidden rounded-lg"
+        className="relative aspect-landscape w-full overflow-hidden rounded-lg"
         style={{ backgroundColor: theme.backgroundColor }}
       >
         {snapshot.itemIds.map((id, i) => {

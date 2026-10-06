@@ -21,6 +21,7 @@ import { PromotionsSkeleton } from '@/components/seller/promotions/SellerPromoti
 import { PromotionListRow } from '@/components/seller/promotions/PromotionListRow';
 import { PromoteComposerSheet } from '@/components/seller/promotions/PromoteComposerSheet';
 import { EndPromotionConfirmSheet } from '@/components/seller/promotions/EndPromotionConfirmSheet';
+import { ShopBoostSection } from '@/components/seller/promotions/ShopBoostSection';
 import { useSellerPromotionsWorkflow } from '@/components/seller/promotions/useSellerPromotionsWorkflow';
 
 export default function SellerPromotionsPage() {
@@ -40,6 +41,11 @@ export default function SellerPromotionsPage() {
     handleCreate,
     rows,
     liveMode,
+    shopBoost,
+    shopBoostPending,
+    liveListingsCount,
+    handleShopBoostEnable,
+    handleShopBoostEnd,
   } = workflow;
 
   return (
@@ -63,6 +69,14 @@ export default function SellerPromotionsPage() {
             Sponsored listings occupy labelled placements in discovery. You pay a flat daily fee
             from your balance — impressions and taps below are real recorded events.
           </p>
+
+          <ShopBoostSection
+            shopBoost={shopBoost}
+            liveListingsCount={liveListingsCount}
+            pending={shopBoostPending}
+            onEnable={handleShopBoostEnable}
+            onEnd={handleShopBoostEnd}
+          />
 
           {rows.length === 0 ? (
             <div className="mt-6">

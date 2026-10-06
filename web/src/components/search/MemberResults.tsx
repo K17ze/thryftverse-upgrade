@@ -68,7 +68,7 @@ export function MemberResults({ query }: { query: string }) {
                   {m.isVerified ? (
                     <Icon
                       name="verified"
-                      size={13}
+                      size={14}
                       className="shrink-0 text-commerce-trust"
                     />
                   ) : null}
@@ -100,7 +100,7 @@ export function MemberResults({ query }: { query: string }) {
               </span>
               <Icon
                 name="forward"
-                size={15}
+                size={16}
                 className="shrink-0 text-text-muted"
               />
             </Link>

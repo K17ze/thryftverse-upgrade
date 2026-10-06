@@ -30,7 +30,7 @@ function LocalTopicRow({
   return (
     <li className="flex min-h-14 items-center gap-3 px-4 py-2 sm:px-6">
       <span className="flex h-8 w-6 shrink-0 items-center text-text-muted">
-        <Icon name={kind === 'brands' ? 'pricetag' : 'heart'} size={15} />
+        <Icon name={kind === 'brands' ? 'pricetag' : 'heart'} size={16} />
       </span>
       <span className="clamp-1 min-w-0 flex-1 text-body text-text-primary">
         {topic.label}
@@ -46,7 +46,7 @@ function LocalTopicRow({
         aria-label={`Remove ${topic.label}`}
         className="pressable flex h-9 w-9 shrink-0 items-center justify-center text-text-muted hover:text-danger-text"
       >
-        <Icon name="close" size={15} />
+        <Icon name="close" size={16} />
       </button>
     </li>
   );
@@ -104,7 +104,7 @@ function LocalTopicSection({
       {/* Inline add + quick picks — the mobile add-row grammar; desktop
           keeps the input to form width, not full canvas. */}
       <div className="mt-4 px-4 sm:px-6">
-        <div className="flex gap-2 lg:max-w-110">
+        <div className="flex gap-2 lg:max-w-dialog">
           <input
             type="text"
             value={query}
@@ -214,7 +214,7 @@ export function FixtureAlgorithmView() {
       />
 
       {/* Honesty note — device-local in fixture mode, always shown */}
-      <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-180">
+      <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-narrow">
         <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
         <p className="text-meta leading-relaxed text-text-secondary">
           Saved on this device. These affect your home feed ranking — they
@@ -223,7 +223,7 @@ export function FixtureAlgorithmView() {
       </div>
 
       {!hydrated ? (
-        <div aria-busy aria-label="Loading your preferences" className="mt-8 space-y-px">
+        <div role="status" aria-busy aria-label="Loading your preferences" className="mt-8 space-y-px">
           {[0, 1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-14 w-full rounded-none" />
           ))}
@@ -233,7 +233,7 @@ export function FixtureAlgorithmView() {
            rail while the signal lists form the main column. The rail is
            DOM-first so mobile keeps its note → dials → lists order. */
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-12">
-          <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:self-start">
+          <aside aria-label="Feed dials" className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:self-start">
             {/* Dials — continuous signals; a stacked hairline strip in
                 the rail, side-by-side columns only on the phone-width
                 canvas is gone at lg. */}

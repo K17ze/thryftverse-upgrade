@@ -1,4 +1,14 @@
-@import "tailwindcss";
+/* The design system compiles its own source and nothing else.
+ *
+ * Automatic content detection scans the project, which includes the gate
+ * scripts and the reports they write. That is how a prose example in
+ * scripts/anti-patterns.mjs — `rounded-[var(--radius*)]`, an invalid value —
+ * became a real rule in the stylesheet and a warning on every build. A
+ * token-governed system should not generate CSS from its own documentation:
+ * the utility vocabulary is defined by the components, so `source(none)` turns
+ * detection off and `@source` states exactly what may contribute classes. */
+@import "tailwindcss" source(none);
+@source "../";
 
 /* ============================================================================
    ThryftVerse Web — design tokens (1:1 port of mobile colors.ts/designTokens.ts)
@@ -7,6 +17,7 @@
 
 :root,
 [data-theme="dark"] {
+  /* @thryft-tokens:begin theme-dark */
   color-scheme: dark;
   --background: #0A0A0A;
   --surface: #141414;
@@ -44,9 +55,17 @@
   --commerce-trust-subtle: rgba(74, 122, 196, 0.10);
   --commerce-trust-border: rgba(74, 122, 196, 0.20);
   --antique-gold: #C9A46A;
+  /* Visited prose links (eBay Evo: foreground-link-visited is pink-600
+    #a51359). Dark theme lifts the same hue family to a rose that keeps
+    AA on --background (#0A0A0A ≈ 7:1). */
+  --link-visited: #D77FA4;
   --scrim-text-primary: #FFFFFF;
   --scrim-text-secondary: rgba(255, 255, 255, 0.88);
   --scrim-text-tertiary: rgba(255, 255, 255, 0.40);
+  /* Scrim ink — the dark half of the on-media pair (scrim-text-*): base for
+    scrim gradient stops/fills at authored alphas (…-scrim-ink/NN), text that
+    inverts scrim-text-primary chips, and the opaque media stage. */
+  --scrim-ink: #000000;
   --media-overlay-scrim: rgba(0, 0, 0, 0.6);
   --media-outline: rgba(255, 255, 255, 0.08);
   --overlay: rgba(0, 0, 0, 0.66);
@@ -59,9 +78,11 @@
   --elev-subtle: 0 1px 6px rgba(0, 0, 0, 0.24);
   --elev-floating: 0 4px 14px rgba(0, 0, 0, 0.36);
   --elev-modal: 0 8px 22px rgba(0, 0, 0, 0.48);
+  /* @thryft-tokens:end theme-dark */
 }
 
 [data-theme="light"] {
+  /* @thryft-tokens:begin theme-light */
   color-scheme: light;
   --background: #FFFFFF;
   --surface: #F5F5F5;
@@ -99,9 +120,12 @@
   --commerce-trust-subtle: rgba(6, 72, 154, 0.08);
   --commerce-trust-border: rgba(6, 72, 154, 0.16);
   --antique-gold: #C9A46A;
+  /* Visited prose links — eBay's exact pink-600 token value. */
+  --link-visited: #A51359;
   --scrim-text-primary: #FFFFFF;
   --scrim-text-secondary: rgba(255, 255, 255, 0.88);
   --scrim-text-tertiary: rgba(255, 255, 255, 0.40);
+  --scrim-ink: #000000;
   --media-overlay-scrim: rgba(0, 0, 0, 0.6);
   --media-outline: rgba(0, 0, 0, 0.07);
   /* On-media chrome backdrop — 0.44 failed WCAG AA under scrim text over
@@ -116,6 +140,7 @@
   --elev-subtle: 0 1px 6px rgba(0, 0, 0, 0.04);
   --elev-floating: 0 4px 14px rgba(0, 0, 0, 0.10);
   --elev-modal: 0 8px 22px rgba(0, 0, 0, 0.16);
+  /* @thryft-tokens:end theme-light */
 }
 
 /* ============================================================================
@@ -142,7 +167,9 @@
      for copy — not a t-shirt size. Component-level geometry (cards,
      rails, docks, fields) stays as honest arbitrary px caps. */
 @theme {
+  /* @thryft-tokens:begin radius-bare */
   --radius: 4px;
+  /* @thryft-tokens:end radius-bare */
 
   /* Copy measures + component-scale caps */
   --container-bubble: 320px; /* media/chat bubble; tightest copy cap */
@@ -161,9 +188,27 @@
   --container-content: 1200px; /* content column — boards, saved, sell */
   --container-wide: 1280px; /* dense index surfaces — auctions, offers, orders */
   --container-shell: 1440px; /* app shell — the flagship outer cap */
+
+  /* Aspect rungs — the named media-geometry scale the component tree
+     already consumes (aspect-product ×62, aspect-portrait ×20,
+     aspect-landscape ×19, aspect-hero ×8, aspect-story ×4). The rungs were
+     introduced by renaming literal aspect values but the theme keys were
+     never declared, so the classes emitted zero CSS and a bare
+     <Skeleton className="aspect-portrait"> collapsed to 0 height — the
+     skeleton/final geometry mismatch the media contract forbids. Values
+     are the literals each rung replaced (product ← 4/5 & 0.8, portrait ←
+     3/4 & 0.75, landscape ← 4/3, hero ← 16/10, story ← 9/16). Tailwind v4
+     emits aspect-<name> utilities from --aspect-* theme keys, the same
+     mechanism as the built-in aspect-video. */
+  --aspect-product: 4 / 5;
+  --aspect-portrait: 3 / 4;
+  --aspect-landscape: 4 / 3;
+  --aspect-hero: 16 / 10;
+  --aspect-story: 9 / 16;
 }
 
 @theme inline {
+  /* @thryft-tokens:begin color-aliases */
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-alt: var(--surface-alt);
@@ -200,9 +245,11 @@
   --color-commerce-trust-subtle: var(--commerce-trust-subtle);
   --color-commerce-trust-border: var(--commerce-trust-border);
   --color-antique-gold: var(--antique-gold);
+  --color-link-visited: var(--link-visited);
   --color-scrim-text-primary: var(--scrim-text-primary);
   --color-scrim-text-secondary: var(--scrim-text-secondary);
   --color-scrim-text-tertiary: var(--scrim-text-tertiary);
+  --color-scrim-ink: var(--scrim-ink);
   --color-media-overlay-scrim: var(--media-overlay-scrim);
   --color-overlay: var(--overlay);
   --color-input: var(--input);
@@ -210,12 +257,14 @@
   --color-row: var(--row);
   --color-row-pressed: var(--row-pressed);
   --color-header: var(--header);
+  /* @thryft-tokens:end color-aliases */
 
   /* NOTE: no named --spacing-* tokens — they shadow Tailwind's named
      max-w/container scale (max-w-xl resolved to --spacing-xl = 32px).
      Use numeric spacing utilities (4px grid). */
 
   /* Radius grammar — mirrors Radius */
+  /* @thryft-tokens:begin radius */
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -225,6 +274,7 @@
   --radius-sheet: 20px;
   --radius-xxl: 24px;
   --radius-full: 999px;
+  /* @thryft-tokens:end radius */
 
   /* Type scale — mirrors mobile TypographyV2: size / line-height / weight /
      letter-spacing are all part of the role. Tracking is the perceptual
@@ -250,6 +300,12 @@
   --text-body-emphasis: 15px;
   --text-body-emphasis--line-height: 21px;
   --text-body-emphasis--letter-spacing: 0px;
+  /* Emphasized body — mirrors mobile TypographyV2.bodyStrong (the role
+     bodyEmphasis aliases to on mobile). */
+  --text-body-strong: 15px;
+  --text-body-strong--line-height: 21px;
+  --text-body-strong--letter-spacing: 0px;
+  --text-body-strong--font-weight: 600;
   --text-body-large: 16px;
   --text-body-large--line-height: 22px;
   --text-body-large--letter-spacing: -0.2px;
@@ -269,6 +325,14 @@
   --text-item-title--line-height: 24px;
   --text-item-title--letter-spacing: -0.3px;
   --text-item-title--font-weight: 600;
+  /* Module title — the display register for merchandising section headers
+     (ModuleSection: home rails, entry band, auctions discovery tail).
+     Visibly heavier than tile titles (item-title 18/600), deliberately
+     quieter than the page h1 (screen-title 24/700). */
+  --text-module-title: 20px;
+  --text-module-title--line-height: 28px;
+  --text-module-title--letter-spacing: -0.5px;
+  --text-module-title--font-weight: 600;
   --text-price-list: 20px;
   --text-price-list--line-height: 24px;
   --text-price-list--letter-spacing: -0.3px;
@@ -330,16 +394,86 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-playfair), Georgia, serif;
 
-  /* Label microtype — the section-header/eyebrow tracking idiom
-     (`text-label uppercase tracking-label`). Wider than the label role's
-     baked-in 0.5px: reserved for chrome labels, not body label usage. */
-  --tracking-label: 0.08em;
-
   --shadow-subtle: var(--elev-subtle);
   --shadow-floating: var(--elev-floating);
   --shadow-modal: var(--elev-modal);
 
+  /* @thryft-tokens:begin ease-standard */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* @thryft-tokens:end ease-standard */
+}
+
+/* UPX-1 — frame-locked motion scale, non-utility easings, opacity states and
+   unitless tracking ratios (web-only; mobile twins live in Motion/
+   LetterSpacing). Compiled region — regenerate via packages/tokens. */
+:root {
+  /* @thryft-tokens:begin upx1 */
+  /* Motion durations — snapped to 60fps frame multiples (one frame =
+    16.67ms), eBay-style: every value lands on a whole frame so a
+    transition never straddles a refresh. short-3 (167ms) is the default
+    interaction transition; nothing on a browse surface may exceed 300ms
+    (medium-1 is the ceiling rung browse surfaces may reach). JS-side
+    tiers live in src/lib/motion/tokens.ts — map: touch/fast → short-2,
+    normal → short-3, slow → medium-1. */
+  --motion-duration-instant: 17ms; /* 1 frame — state flips that must read as instant */
+  --motion-duration-short-1: 50ms; /* 3 frames — press-down feedback */
+  --motion-duration-short-2: 83ms; /* 5 frames — snappy interaction (press, hover tint) */
+  --motion-duration-short-3: 167ms; /* 10 frames — DEFAULT interaction transition */
+  --motion-duration-medium-1: 250ms; /* 15 frames — standard transition (sheet, fade) */
+  --motion-duration-medium-2: 333ms; /* 20 frames — deliberate emphasis */
+  --motion-duration-medium-3: 500ms; /* 30 frames — complex/layout transitions */
+  --motion-duration-long-1: 667ms; /* 40 frames — rare; hero moments only */
+
+  /* Named easings — 7 total (hard cap 8). Entries decelerate into rest,
+    exits accelerate away; bounce is the only overshoot curve and is
+    reserved for emphasis moments, never list motion. */
+  --ease-quick-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-quick-exit: cubic-bezier(1, 0, 1, 1);
+  --ease-soft-enter: cubic-bezier(0, 0, 0.7, 1);
+  --ease-soft-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-bounce: cubic-bezier(0.3, 0, 0, 1.25);
+  --ease-linear: linear;
+  /* --ease-standard (the shared app curve) stays up in @theme inline. */
+
+  /* State-layer wash strengths — the canonical opacities the hover/press
+     grammar implements (contract documented at the top of this file).
+     Not a second mechanism: bg-row / bg-surface-alt / bg-row-pressed
+     paint these strengths; the tokens name them. */
+  --opacity-state-hover: 0.04;
+  --opacity-state-focus: 0.04;
+  --opacity-state-press: 0.08;
+  --opacity-state-active: 0.12;
+
+  /* Tracking ratios — unitless (Etsy-style), consumed as
+    `letter-spacing: calc(var(--tracking-ratio-*) * 1em)` so one ratio
+    tracks correctly at any font size. Deliberately NOT named with the
+    bare tight/normal/wide rungs: those names are Tailwind default
+    namespace keys whose utilities read the var raw as a letter-spacing
+    value — a unitless value there emits invalid CSS (verified against
+    the compiled output). The em-based tracking-tight/normal/wide
+    utilities already scale with font size; these ratios are the
+    canonical ramp for token-driven type. */
+  --tracking-ratio-tight: -0.02;
+  --tracking-ratio-snug: -0.01;
+  --tracking-ratio-normal: 0;
+  --tracking-ratio-wide: 0.01;
+
+  /* Label microtype — the section-header/eyebrow tracking idiom
+    (`text-label uppercase tracking-label`). Migrated from 0.08em to the
+    unitless ratio 0.08 — identical rendered tracking at every size,
+    because the utility below multiplies by 1em. Wider than the label
+    role's baked-in 0.5px: reserved for chrome labels, not body usage. */
+  --tracking-label: 0.08;
+  /* @thryft-tokens:end upx1 */
+}
+
+/* `tracking-label` consumed by chrome labels — the token is a unitless ratio
+   (upx1 region), so the utility must multiply by 1em. A `--tracking-*` theme
+   var would make Tailwind emit `letter-spacing: 0.08` raw — invalid and
+   dropped — which is why the var lives outside @theme and the utility is
+   declared here instead. */
+@utility tracking-label {
+  letter-spacing: calc(var(--tracking-label) * 1em);
 }
 
 /* ============================================================================
@@ -562,6 +696,110 @@ body {
   pointer-events: none;
 }
 
+/* ============================================================================
+   Dual-thumb range slider — components/ui/RangeSlider.tsx. Two overlaid
+   native inputs carry the semantics (slider role, arrow/PageUp/Home/End
+   keys, aria-valuemin/max readout); the thumbs are the only pointer-
+   interactive surface (input pointer-events:none → thumb auto) so both
+   thumbs stay grabbable where they overlap.
+   Each input is stretched 22px beyond the container on both ends: the
+   browser keeps the thumb centre inside the element box, so the stretch
+   is what lets thumb centres reach the exact 0% and 100% positions of
+   the drawn track beneath.
+   Hit area ≠ visible shape — the 44×44 thumb box draws an 18px brand disc
+   with a 1px canvas separator (the mobile offer-slider grammar); no
+   transition anywhere — direct drag tracks 1:1 and reduced-motion needs
+   nothing to collapse.
+   ============================================================================ */
+.range-slider {
+  position: relative;
+  height: 44px;
+  touch-action: pan-y;
+}
+.range-slider input[type="range"] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -22px;
+  width: calc(100% + 44px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: none;
+}
+.range-slider input[type="range"]:focus {
+  outline: none;
+}
+.range-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 44px;
+  background: transparent;
+}
+.range-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  background: radial-gradient(
+    circle,
+    var(--brand) 0 9px,
+    var(--surface) 9px 10px,
+    transparent 10px
+  );
+}
+.range-slider input[type="range"]::-moz-range-track,
+.range-slider input[type="range"]::-moz-range-progress {
+  background: transparent;
+}
+.range-slider input[type="range"]::-moz-range-thumb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  background: radial-gradient(
+    circle,
+    var(--brand) 0 9px,
+    var(--surface) 9px 10px,
+    transparent 10px
+  );
+}
+/* Focus grammar — a 2px muted halo rides the focused thumb (the 2px
+   focus stroke), never the whole row. */
+.range-slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background: radial-gradient(
+    circle,
+    var(--brand) 0 9px,
+    var(--surface) 9px 10px,
+    var(--text-muted) 10px 12px,
+    transparent 12px
+  );
+}
+.range-slider input[type="range"]:focus-visible::-moz-range-thumb {
+  background: radial-gradient(
+    circle,
+    var(--brand) 0 9px,
+    var(--surface) 9px 10px,
+    var(--text-muted) 10px 12px,
+    transparent 12px
+  );
+}
+.range-slider[data-disabled="true"] {
+  opacity: 0.5;
+}
+.range-slider[data-disabled="true"] input[type="range"]::-webkit-slider-thumb {
+  cursor: default;
+}
+.range-slider[data-disabled="true"] input[type="range"]::-moz-range-thumb {
+  cursor: default;
+}
+
 /* Balanced headings — avoids ragged single-word last lines on editorial type */
 h1,
 h2 {
@@ -587,6 +825,12 @@ h2 {
 .clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -785,6 +1029,7 @@ h2 {
    PlatformRuntime; restored pre-paint by the layout inline script).
    `regular` values are the defaults; geometry only — density never adds
    chrome (frontend/src/theme/density.ts contract). */
+/* @thryft-tokens:begin density */
 :root {
   --density-row-height: 64px;
   --density-row-py: 12px;
@@ -806,10 +1051,12 @@ h2 {
   --density-gutter: 20px;
   --density-section-gap: 32px;
 }
+/* @thryft-tokens:end density */
 
 /* Accent presets — [data-accent] on <html> overrides the brand token quad
    (useAccent; presets ported 1:1 from frontend/src/theme/accentPreference.ts).
    Dark values are the base; the light pair is scoped under data-theme. */
+/* @thryft-tokens:begin accents */
 [data-accent="sage"] {
   --brand: #8b9d83;
   --brand-pressed: #7a8c72;
@@ -858,6 +1105,7 @@ h2 {
   --brand-subtle: rgba(92, 61, 79, 0.08);
   --brand-border: rgba(92, 61, 79, 0.18);
 }
+/* @thryft-tokens:end accents */
 
 /* Offline banner — the strip is fixed at the top (z-toast); the reserved
    body padding keeps it from covering the sticky header while offline. */

@@ -86,7 +86,7 @@ export function WalletSubBalanceSection({
         {/* Withdrawable cash (emphasized) */}
         <div className="flex items-baseline justify-between py-3">
           <div className="flex items-center gap-2">
-            <Icon name="arrowUp" size={15} className="text-coown-up" />
+            <Icon name="arrowUp" size={16} className="text-coown-up" />
             <span className="text-body font-medium text-text-primary">Withdrawable cash</span>
           </div>
           <span className="tnum text-body font-semibold text-text-primary">
@@ -214,7 +214,7 @@ export function WalletSubBalanceSection({
         ) : (
           <div className="py-2.5">
             <p className="flex items-start gap-1.5 text-meta text-text-muted">
-              <Icon name="info" size={13} className="mt-0.5 shrink-0" />
+              <Icon name="info" size={14} className="mt-0.5 shrink-0" />
               1ZE holds couldn&apos;t be loaded — any unit holds aren&apos;t shown.
             </p>
           </div>

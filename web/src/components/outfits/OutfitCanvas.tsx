@@ -62,7 +62,7 @@ export function OutfitCanvas({
   const editable = Boolean(onSlotPress);
   return (
     <div
-      className="grid aspect-[4/5] w-full grid-cols-2 grid-rows-3 gap-2"
+      className="grid aspect-product w-full grid-cols-2 grid-rows-3 gap-2"
       role="group"
       aria-label="Outfit slots"
     >
@@ -137,7 +137,7 @@ export function OutfitCanvas({
               className={isActive ? 'text-brand' : 'text-text-muted'}
             />
             <span
-              className={`mt-1 text-meta font-medium ${
+              className={`mt-1 text-meta ${
                 isActive ? 'text-text-primary' : 'text-text-muted'
               }`}
             >

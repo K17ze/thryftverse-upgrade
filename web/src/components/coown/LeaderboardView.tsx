@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
   useCoOwnAssets,
   usePriceHistoryMap,
@@ -102,7 +102,7 @@ function AllocMeter({ pct }: { pct: number }) {
 
 function LeaderboardSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360" aria-busy="true" aria-label="Loading leaderboard">
+    <div role="status" className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell" aria-busy="true" aria-label="Loading leaderboard">
       <Skeleton className="h-9 w-48" />
       <Skeleton className="mt-3 h-4 w-72" />
       <div className="mt-8 flex items-center justify-between border-b border-border-subtle pb-4">
@@ -193,7 +193,7 @@ export function LeaderboardView() {
 
   if (isError || !assets || assets.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-board px-4 py-8 sm:px-6">
         <EmptyState
           icon="trending"
           title="Leaderboard unavailable"
@@ -215,7 +215,7 @@ export function LeaderboardView() {
       aria-label={`Sort by ${COLUMN_LABEL[key]}${
         sort.key === key ? `, currently ${sort.dir === 'asc' ? 'ascending' : 'descending'}` : ''
       }`}
-      className={`pressable -my-1 inline-flex items-center gap-1 rounded-sm py-1 text-micro font-semibold uppercase tracking-[0.08em] ${
+      className={`pressable -my-1 inline-flex items-center gap-1 rounded-sm py-1 text-label tracking-label ${
         align === 'right' ? 'justify-end' : 'justify-start'
       } ${sort.key === key ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'} ${className}`}
     >
@@ -227,7 +227,7 @@ export function LeaderboardView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+    <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Leaderboard</h1>
@@ -269,13 +269,13 @@ export function LeaderboardView() {
         <div
           className={`grid ${GRID} items-center gap-4 border-b border-border-subtle px-1 pb-2 pt-3`}
         >
-          <span className="text-center text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <span className="text-center text-label tracking-label text-text-muted">
             #
           </span>
           {head('name', 'left')}
           {head('price')}
           {head('move')}
-          <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <span className="text-label tracking-label text-text-muted">
             Trend
           </span>
           <span className="hidden lg:block">{head('holders')}</span>

@@ -76,13 +76,13 @@ export function OpenOrders({
       ) : (
         <>
           <div className={`${GRID} mt-4 gap-4 border-b border-border-subtle px-1 pb-2`}>
-            <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Asset</span>
-            <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Side</span>
-            <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Type</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Price</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Units</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Placed</span>
-            <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Status</span>
+            <span className="text-label tracking-label text-text-muted">Asset</span>
+            <span className="text-label tracking-label text-text-muted">Side</span>
+            <span className="text-label tracking-label text-text-muted">Type</span>
+            <span className="text-right text-label tracking-label text-text-muted">Price</span>
+            <span className="text-right text-label tracking-label text-text-muted">Units</span>
+            <span className="text-right text-label tracking-label text-text-muted">Placed</span>
+            <span className="text-label tracking-label text-text-muted">Status</span>
             <span className="sr-only">Cancel</span>
           </div>
           <ul className="divide-y divide-border-subtle">

@@ -50,6 +50,21 @@ export interface SellerTrustSummary {
    *  sellers remain purchasable. */
   reachState: 'normal' | 'limited' | 'suspended';
   isFollowing?: boolean;
+  /**
+   * W26-B: the seller's authoritative bundle offer — the same percent
+   * POST /orders prices (integer, 0–50; 0 = no offer). Only advertise a
+   * bundle saving when this is a positive server-provided value.
+   */
+  bundleDiscountPct?: number | null;
+  /** Minimum same-seller items for the discount to apply (server canon). */
+  bundleDiscountMinItems?: number | null;
+  /**
+   * W30-A: the seller's combined-postage opt-in — when true, a same-seller
+   * multi-item checkout bills the group's max single-item quote instead
+   * of the per-item sum. Server-authoritative (users.combined_postage);
+   * a client must never claim "Combined postage" without it.
+   */
+  combinedPostage?: boolean | null;
 }
 
 /**

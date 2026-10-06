@@ -104,7 +104,7 @@ export default function EarningsPage() {
         isLoading={isLoading}
         isError={isError || !data}
         skeleton={
-          <div aria-busy aria-label="Loading earnings">
+          <div role="status" aria-busy aria-label="Loading earnings">
             <Skeleton className="mt-8 h-3 w-24" />
             <Skeleton className="mt-3 h-10 w-40" />
             <div className="mt-8 space-y-3">

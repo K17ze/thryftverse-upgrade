@@ -40,8 +40,22 @@ import {
   useFeedPrefs,
   type NotInterestedReason,
 } from '@/lib/feedPrefs';
-import { FeedExplanationSheet } from './FeedExplanationSheet';
-import { NotInterestedReasonSheet } from './NotInterestedReasonSheet';
+import dynamic from 'next/dynamic';
+
+// Both sheets live behind tile-menu interactions — gated dynamic mounts
+// keep their chunks off every feed's main bundle until first use.
+const FeedExplanationSheet = dynamic(
+  () =>
+    import('./FeedExplanationSheet').then((m) => m.FeedExplanationSheet),
+  { ssr: false },
+);
+const NotInterestedReasonSheet = dynamic(
+  () =>
+    import('./NotInterestedReasonSheet').then(
+      (m) => m.NotInterestedReasonSheet,
+    ),
+  { ssr: false },
+);
 
 export interface FeedControlsValue {
   feedSource: FeedSource;
@@ -283,45 +297,49 @@ export function FeedControlsProvider({
   return (
     <FeedControlsContext.Provider value={value}>
       {children}
-      <FeedExplanationSheet
-        open={explained !== null}
-        onClose={() => setExplained(null)}
-        listing={explained}
-        meta={explained ? metaFor(explained.id) : undefined}
-        feedSource={source}
-        serveMode={serveMode}
-        onShowLess={(listing) => {
-          showFewer(listing);
-          setExplained(null);
-        }}
-        onNotInterested={(listing) => {
-          notInterested(listing);
-          setExplained(null);
-        }}
-        onSeeMore={
-          canTuneTopics
-            ? (listing) => {
-                seeMore(listing);
-                setExplained(null);
-              }
-            : undefined
-        }
-        onRemoveTopic={
-          canTuneTopics
-            ? (listing) => {
-                removeTopic(listing);
-                setExplained(null);
-              }
-            : undefined
-        }
-      />
-      <NotInterestedReasonSheet
-        open={reasonFor !== null}
-        listing={reasonFor}
-        onPick={commitNotInterested}
-        onSkip={() => commitNotInterested()}
-        onUndo={undoPendingHide}
-      />
+      {explained !== null ? (
+        <FeedExplanationSheet
+          open
+          onClose={() => setExplained(null)}
+          listing={explained}
+          meta={metaFor(explained.id)}
+          feedSource={source}
+          serveMode={serveMode}
+          onShowLess={(listing) => {
+            showFewer(listing);
+            setExplained(null);
+          }}
+          onNotInterested={(listing) => {
+            notInterested(listing);
+            setExplained(null);
+          }}
+          onSeeMore={
+            canTuneTopics
+              ? (listing) => {
+                  seeMore(listing);
+                  setExplained(null);
+                }
+              : undefined
+          }
+          onRemoveTopic={
+            canTuneTopics
+              ? (listing) => {
+                  removeTopic(listing);
+                  setExplained(null);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+      {reasonFor !== null ? (
+        <NotInterestedReasonSheet
+          open
+          listing={reasonFor}
+          onPick={commitNotInterested}
+          onSkip={() => commitNotInterested()}
+          onUndo={undoPendingHide}
+        />
+      ) : null}
     </FeedControlsContext.Provider>
   );
 }

@@ -13,10 +13,13 @@ interface TileQuickActionsProps {
 
 /**
  * Quick actions — 44px hit areas, glyph scrim, no chrome circles.
- * The wishlist heart leaves the hover cluster and sits top-right,
- * always visible on every device. Share/save stay in the bottom
- * quick-actions cluster, which reveals on hover/focus-within where
- * hover exists and is hidden on touch. Sold tiles suppress
+ * The wishlist heart sits top-right with Vinted's reveal grammar: on
+ * hover-capable devices it fades in on tile hover and stays visible
+ * while the tile has focus-within or the item is already wishlisted;
+ * on touch (hover:none) it is always visible — the same
+ * `.quick-actions` capability gate as the bottom cluster. Share/save
+ * keep the bottom-right cluster grammar (hover/focus reveal, hidden on
+ * touch where the heart covers the save action). Sold tiles suppress
  * save/wishlist/share while preserving feed item tuning.
  */
 export function TileQuickActions({ item }: TileQuickActionsProps) {
@@ -94,7 +97,13 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
           onClick={handleHeart}
           aria-label={isFav ? 'Remove from wishlist' : 'Add to wishlist'}
           aria-pressed={isFav}
-          className="pressable absolute right-0 top-0 z-elevated flex h-11 w-11 items-center justify-center"
+          /* Vinted grammar — wishlisted tiles keep the heart permanently
+             visible; unsaved tiles reveal it on hover/focus-within
+             (`.quick-actions` gate, pointer-events-safe over the
+             stretched link) and always show it on touch. */
+          className={`pressable absolute right-0 top-0 z-elevated flex h-11 w-11 items-center justify-center ${
+            isFav ? '' : 'quick-actions transition-opacity'
+          }`}
         >
           <Icon
             name="heart"
@@ -117,7 +126,7 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
             >
               <Icon
                 name="share"
-                size={19}
+                size={20}
                 className="text-scrim-text-primary drop-scrim"
               />
             </button>

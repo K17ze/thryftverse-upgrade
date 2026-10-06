@@ -27,7 +27,7 @@ export function OutfitSuggestionCard({
   return (
     <div className="mt-5 border-t border-border-subtle pt-4">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-text-primary">
-        <Icon name="sparkles" size={15} className="text-brand" />
+        <Icon name="sparkles" size={16} className="text-brand" />
         Complete the look
       </p>
       <p className="mt-1.5 text-body text-text-secondary">
@@ -60,9 +60,9 @@ export function OutfitSuggestionCard({
           type="button"
           onClick={onApply}
           aria-label={`Add ${item.title} as the ${SLOT_LABEL[slot].toLowerCase()}`}
-          className="pressable flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-caption font-semibold text-text-inverse"
+          className="pressable flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-brand px-3.5 text-caption font-semibold text-text-inverse"
         >
-          <Icon name="plus" size={15} />
+          <Icon name="plus" size={16} />
           Add
         </button>
       </div>

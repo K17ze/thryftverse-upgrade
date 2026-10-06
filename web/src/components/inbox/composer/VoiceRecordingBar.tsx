@@ -68,31 +68,40 @@ export function VoiceRecordingBar({
 }: VoiceRecordingBarProps) {
   return (
     <div className="flex items-center gap-1 px-2 py-2 md:px-3" role="status">
-      <IconButton
-        name="close"
-        aria-label="Discard voice recording"
-        onClick={onCancel}
-      />
-      <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-chat bg-surface-alt px-4 py-1.5">
-        <span
-          aria-hidden="true"
-          className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-danger"
+      {/* Same unified-bar grammar as ComposerInputBar on md+ — discard
+          and the live status share one container; display:contents keeps
+          the mobile layout untouched. */}
+      <div className="contents md:flex md:min-w-0 md:flex-1 md:items-center md:rounded-chat md:bg-surface-alt md:py-1 md:pl-1 md:pr-2">
+        <IconButton
+          name="close"
+          aria-label="Discard voice recording"
+          onClick={onCancel}
         />
-        <span className="tnum text-body font-medium text-text-primary">
-          {formatElapsed(elapsedMs)}
-        </span>
-        <span className="clamp-1 text-meta text-text-muted">
-          Recording — stop to preview before sending
-        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-chat bg-surface-alt px-4 py-1.5 md:rounded-none md:bg-transparent md:px-2 md:py-0">
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-danger"
+          />
+          <span className="tnum text-body font-medium text-text-primary">
+            {formatElapsed(elapsedMs)}
+          </span>
+          <span className="clamp-1 text-meta text-text-muted">
+            Recording — stop to preview before sending
+          </span>
+        </div>
       </div>
       <button
         type="button"
         onClick={onStop}
         aria-label="Stop recording"
-        className="pressable -my-0.5 flex h-11 w-11 shrink-0 items-center justify-center"
+        className="pressable -my-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors md:hover:bg-surface-alt"
       >
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-text-inverse">
+        {/* Filled disc below md; quiet IconButton glyph from md up. */}
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-text-inverse md:hidden">
           <Icon name="stop" size={18} />
+        </span>
+        <span className="hidden text-text-primary md:flex">
+          <Icon name="stop" size={20} />
         </span>
       </button>
     </div>

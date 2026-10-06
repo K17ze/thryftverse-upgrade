@@ -17,21 +17,26 @@ import {
 import type { AuctionViewModel, MyBidStatus } from '@/lib/contracts/auction';
 import type { useWatchedAuctionBoard } from '@/lib/hooks/auction-queries';
 
-/** The watching board's grid rhythm — 2/3/4/5 columns, packing a sixth
- *  at ≥1440px (the dense-catalogue amendment: Depop packs ~6 at 1440).
- *  Hairline gutters, flat canvas, no card wrapping. */
+/** The watching board's grid rhythm — the same column ladder the masonry
+ *  feed computes (useMasonryColumns: 2 <768 → 3 <1024 → 4 <1280 →
+ *  5 <1536 → 6). It is written on Tailwind's own scale (md 48rem,
+ *  lg 64rem, xl 80rem, 2xl 96rem) so the two grids reflow at identical
+ *  widths; an earlier `sm:` here made the board 3-up from 640px while
+ *  the feed stayed 2-up, and the `min-360` sixth never compiled — no
+ *  such variant is defined, so the rule was silently dropped and the
+ *  board capped at 5. Hairline gutters, flat canvas, no card wrapping. */
 const BOARD_GRID =
-  'grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 min-360:grid-cols-6';
+  'grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
 
 /** Board skeleton — mirrors the tile's anatomy (3:4 media, status line,
  *  title, price line) on the content grid's own rhythm, so hydration
  *  settles without a geometry shift. */
 function BoardSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className={BOARD_GRID} aria-busy aria-label="Loading auctions">
+    <div role="status" className={BOARD_GRID} aria-busy aria-label="Loading auctions">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex flex-col">
-          <Skeleton className="aspect-[3/4] w-full rounded-lg" />
+          <Skeleton className="aspect-portrait w-full rounded-lg" />
           <Skeleton className="mt-2 h-3 w-16" />
           <Skeleton className="mt-1.5 h-4 w-4/5" />
           <Skeleton className="mt-1.5 h-4 w-24" />
@@ -50,6 +55,7 @@ export function AuctionsContentArea({
   hydrated,
   watchedBoard,
   scoped,
+  featuredId,
   viewerStatus,
   filtersActive,
   onClearFilters,
@@ -68,6 +74,12 @@ export function AuctionsContentArea({
   hydrated: boolean;
   watchedBoard: ReturnType<typeof useWatchedAuctionBoard>;
   scoped: AuctionViewModel[];
+  /** The featured hero's lot (live scope, unfiltered browsing) — deduped
+   *  out of the board below so the lead never renders twice. Kept
+   *  separate from `scoped` so a board whose only lot is the hero still
+   *  clears the empty check rather than claiming "Nothing on the
+   *  block" under it. */
+  featuredId?: string | null;
   viewerStatus: Map<string, MyBidStatus>;
   /** A query/price/category constraint is live — the empty state swaps
    *  the scope recovery for a clear-filters recovery. */
@@ -143,7 +155,14 @@ export function AuctionsContentArea({
           />
         )
       ) : scope === 'live' ? (
-        <AuctionsLiveScope auctions={scoped} viewerStatus={viewerStatus} />
+        <AuctionsLiveScope
+          auctions={
+            featuredId
+              ? scoped.filter((a) => a.id !== featuredId)
+              : scoped
+          }
+          viewerStatus={viewerStatus}
+        />
       ) : scope === 'watching' ? (
         <div className={BOARD_GRID}>
           {scoped.map((auction, index) => (

@@ -130,9 +130,9 @@ export function BotBuilder() {
           <IconButton name="back" aria-label="Back to agents" onClick={() => router.push('/agents')} />
           <h1 className="flex-1 text-screen-title text-text-primary">New agent</h1>
         </div>
-        <div className="mt-8 px-4 sm:px-6" aria-busy aria-label="Loading builder">
+        <div role="status" className="mt-8 px-4 sm:px-6" aria-busy aria-label="Loading builder">
           <Skeleton className="h-4 w-32" />
-          <Skeleton className="mt-4 h-11 w-full max-w-115 rounded-lg" />
+          <Skeleton className="mt-4 h-11 w-full max-w-dialog rounded-lg" />
           <Skeleton className="mt-8 h-4 w-24" />
           <Skeleton className="mt-3 h-14 w-full" />
           <Skeleton className="mt-px h-14 w-full" />
@@ -165,7 +165,7 @@ export function BotBuilder() {
         <h2 className="px-4 text-label text-text-muted sm:px-6">
           Name
         </h2>
-        <div className="mt-2 px-4 sm:px-6 lg:max-w-115">
+        <div className="mt-2 px-4 sm:px-6 lg:max-w-dialog">
           <input
             type="text"
             value={name}
@@ -200,7 +200,7 @@ export function BotBuilder() {
                 className="pressable flex w-full items-center gap-3.5 px-4 py-3.5 text-left sm:px-6"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center text-text-primary">
-                  <AgentIcon category={p.category} name={p.label} size={21} />
+                  <AgentIcon category={p.category} name={p.label} size={22} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-body-emphasis font-medium text-text-primary">

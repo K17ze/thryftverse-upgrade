@@ -59,8 +59,8 @@ export default function SustainabilityPage() {
         <p>
           Most of a garment’s footprint is locked in at production — growing
           the fibre, dyeing the cloth, sewing the seams, shipping it twice.
-          Wearing a piece nine months longer is estimated to cut its carbon,
-          water and waste footprint by around a fifth to a third.
+          WRAP estimates that wearing a piece nine months longer cuts its
+          carbon, water and waste footprint by around a fifth to a third.
         </p>
         <p>
           Resale isn’t a perfect answer — shipping and packaging have their

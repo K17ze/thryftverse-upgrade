@@ -13,15 +13,27 @@
  * data — so in live mode the range row stands alone. Nothing is invented:
  * failed history reads expose recovery while retaining cached evidence.
  * The section self-omits only after an empty successful read.
+ *
+ * As-of honesty (the StockX market-data rule): no unlabelled live-looking
+ * numbers. The price ledger stamps itself with the newest event's real
+ * changedAt ("Updated 2h ago") — or "Shown as at load" when the payload
+ * carries no timestamp — and the sold-comps range carries its real window
+ * ("Past 6 months" / the explicit date range). Freshness is never
+ * fabricated: the labels only ever restate what the data itself says.
  */
 
 import type { Listing } from '@/lib/contracts/domain';
-import { usePdpMarketEvidence } from '@/lib/hooks/pdp-market-queries';
+import {
+  useListingMarketBook,
+  usePdpMarketEvidence,
+} from '@/lib/hooks/pdp-market-queries';
+import { formatDuration } from '@/lib/data/fixtures-auctions';
+import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
-import { formatPrice } from '@/lib/utils/format';
+import { formatPrice, timeAgo } from '@/lib/utils/format';
 import { PdpSectionTitle } from './PdpSectionTitle';
 
 interface PdpMarketProps {
@@ -36,7 +48,36 @@ function soldDate(iso: string | undefined): string {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'UTC',
   });
+}
+
+/**
+ * Period label for the sold-comps window — from the payload's own bounds,
+ * never a fabricated freshness claim. A window reaching the present reads
+ * "Past N months/days"; an older window prints its explicit range; bounds
+ * the source didn't state degrade to the honest fetch-time label.
+ */
+function compsPeriodLabel(from?: string | null, to?: string | null): string {
+  const fromMs = from ? Date.parse(from) : NaN;
+  const toMs = to ? Date.parse(to) : NaN;
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs < fromMs) {
+    return 'Shown as at load';
+  }
+  const days = Math.round((toMs - fromMs) / 86_400_000);
+  if (Date.now() - toMs < 14 * 86_400_000) {
+    if (days >= 60) {
+      return `Past ${Math.round(days / 30.44)} months`;
+    }
+    return days >= 1 ? `Past ${days} days` : 'Past 24 hours';
+  }
+  const fmt = (ms: number) =>
+    new Date(ms).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+  return `${fmt(fromMs)} – ${fmt(toMs)}`;
 }
 
 interface InsightRow {
@@ -44,6 +85,10 @@ interface InsightRow {
   value: string;
   muted?: boolean;
   success?: boolean;
+  /** Quiet provenance line under the value — the row's as-of/period. */
+  note?: string;
+  /** Deep-link for rows whose evidence has a canonical detail surface. */
+  href?: string;
 }
 
 export function PdpMarket({ listing }: PdpMarketProps) {
@@ -51,6 +96,10 @@ export function PdpMarket({ listing }: PdpMarketProps) {
     priceEvents, soldComps, isLoading, priceHistoryStatus,
     isPriceHistoryFetching, retryPriceHistory,
   } = usePdpMarketEvidence(listing);
+  // The public bid/ask book — a failing read contributes no rows rather
+  // than an error state (same posture as sold comps above: the ledger
+  // only ever shows evidence that resolved).
+  const { book, isLoading: bookLoading } = useListingMarketBook(listing);
 
   // ── Insight rows — mirror mobile buildItemDetailDerived: only truthful
   //    facts, muted for the secondary evidence. ──
@@ -74,9 +123,24 @@ export function PdpMarket({ listing }: PdpMarketProps) {
   const compItems = soldComps?.items ?? [];
   const showDays = daysListed != null && daysListed >= 3;
 
-  if (isLoading && !priceEvents.length && !compsRange && !showDays && priceHistoryStatus !== 'error') {
+  // As-of stamps — the price ledger's freshness is the newest real
+  // changedAt in the event list (events arrive newest-first; the first
+  // timestamped row is the latest known change). A payload without
+  // timestamps says so instead of posing as current.
+  const latestChangedAt = priceEvents.find((e) => e.changedAt)?.changedAt;
+  const latestChangedLabel = latestChangedAt ? timeAgo(latestChangedAt) : '';
+  const priceAsOf = priceEvents.length
+    ? latestChangedLabel
+      ? `Updated ${latestChangedLabel}`
+      : 'Shown as at load'
+    : null;
+  const compsPeriod = compsRange
+    ? compsPeriodLabel(soldComps?.dateFrom, soldComps?.dateTo)
+    : null;
+
+  if ((isLoading || bookLoading) && !priceEvents.length && !compsRange && !showDays && !book && priceHistoryStatus !== 'error') {
     return (
-      <section
+      <section role="status"
         className="border-t border-border-subtle py-6"
         aria-busy
         aria-label="Price history and market"
@@ -128,6 +192,72 @@ export function PdpMarket({ listing }: PdpMarketProps) {
       label: `${compsRange.count} similar sold`,
       value: `${formatPrice(compsRange.min)}–${formatPrice(compsRange.max)}`,
       muted: true,
+      note: compsPeriod ?? undefined,
+    });
+  }
+
+  // ── Bid/ask book rows — every figure is a public aggregate from the
+  //    /market read (auction counts, live-bid totals, completed-sale
+  //    price). Pending-offer detail and bidder identity never arrive. ──
+  const auction = book?.auction ?? null;
+  if (auction) {
+    const msToEnd = auction.endsAt ? Date.parse(auction.endsAt) - Date.now() : NaN;
+    const msToStart = auction.startsAt ? Date.parse(auction.startsAt) - Date.now() : NaN;
+    const isLive = auction.status === 'live' || (auction.status === 'upcoming' && msToStart <= 0);
+    const isUpcoming = auction.status === 'upcoming' && msToStart > 0;
+    const bidLabel = isLive ? 'Current bid' : isUpcoming ? 'Starting bid' : 'Final bid';
+    const note = isLive
+      ? [
+          Number.isFinite(msToEnd) && msToEnd > 0 ? `Ends in ${formatDuration(msToEnd)}` : '',
+          auction.reserveMet === false ? 'Reserve not met' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined
+      : isUpcoming && Number.isFinite(msToStart)
+        ? `Starts in ${formatDuration(msToStart)}`
+        : auction.status !== 'live' && auction.status !== 'upcoming'
+          ? 'Auction ended'
+          : undefined;
+    rows.push({
+      label: bidLabel,
+      value: `${formatPrice(auction.currentBidGbp)} · ${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`,
+      note,
+      href: `/auctions/${auction.auctionId}`,
+    });
+    const liveBids = (book?.recentBids ?? []).filter((b) => !b.retracted);
+    if (liveBids.length >= 2) {
+      rows.push({
+        label: 'Latest bids',
+        value: liveBids
+          .slice(0, 3)
+          .map((b) => formatPrice(b.amountGbp))
+          .join(' · '),
+        muted: true,
+      });
+    }
+  }
+  if (book && book.openOfferCount > 0) {
+    rows.push({
+      label: 'Open offers',
+      value: `${book.openOfferCount}`,
+      muted: true,
+    });
+  }
+  if (book?.lastSale) {
+    const saleDate = soldDate(book.lastSale.soldAt);
+    rows.push({
+      label: 'Sold for',
+      value: formatPrice(book.lastSale.priceGbp),
+      note:
+        [book.lastSale.channel === 'auction' ? 'At auction' : '', saleDate]
+          .filter(Boolean)
+          .join(' · ') || undefined,
+    });
+  } else if (book?.soldOffPlatform) {
+    rows.push({
+      label: 'Status',
+      value: 'Sold off-platform',
+      muted: true,
     });
   }
   if (showDays) {
@@ -140,13 +270,21 @@ export function PdpMarket({ listing }: PdpMarketProps) {
 
   // No evidence at all → the section self-omits rather than publishing a
   // lone "nothing happened" row (mobile hides the whole block likewise).
-  if (!earliestEvent && !compsRange && !showDays && priceHistoryStatus === 'success') return null;
+  if (!earliestEvent && !compsRange && !showDays && !book && priceHistoryStatus === 'success' && !bookLoading) return null;
 
   return (
     <section className="border-t border-border-subtle py-6" aria-labelledby="pdp-market">
       <PdpSectionTitle id="pdp-market" className="mb-3">
         Price history &amp; market
       </PdpSectionTitle>
+
+      {/* The ledger's as-of stamp — the newest real changedAt in the
+          payload, or the honest fetch-time label when it carries none. */}
+      {priceAsOf ? (
+        <p suppressHydrationWarning className="tnum mb-1 text-meta text-text-muted">
+          {priceAsOf}
+        </p>
+      ) : null}
 
       {priceHistoryStatus === 'pending' ? (
         <p role="status" className="py-2.5 text-body text-text-secondary">
@@ -171,6 +309,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
           >
             <dt className="text-body text-text-secondary">{row.label}</dt>
             <dd
+              suppressHydrationWarning
               className={`tnum text-right text-body font-medium ${
                 row.success
                   ? 'text-success-text'
@@ -179,7 +318,25 @@ export function PdpMarket({ listing }: PdpMarketProps) {
                     : 'text-text-primary'
               }`}
             >
-              {row.value}
+              {row.href ? (
+                <Link
+                  href={row.href}
+                  suppressHydrationWarning
+                  className="underline-offset-4 transition-colors hover:text-text-secondary hover:underline"
+                >
+                  {row.value}
+                </Link>
+              ) : (
+                row.value
+              )}
+              {row.note ? (
+                <span
+                  suppressHydrationWarning
+                  className="tnum block text-meta font-normal text-text-muted"
+                >
+                  {row.note}
+                </span>
+              ) : null}
             </dd>
           </div>
         ))}
@@ -190,9 +347,16 @@ export function PdpMarket({ listing }: PdpMarketProps) {
           <h3 className="mb-3 text-label text-text-secondary">
             Similar sold items
           </h3>
+          {/* Sold comparables are read-only cards — nothing inside the strip
+              takes focus, so a keyboard user could never reach the half of it
+              that is off-screen. The strip itself becomes the tab stop (arrow
+              keys scroll it) and the global :focus-visible ring in
+              globals.css draws it. The h3 above is the visible label; no
+              aria-label here — a name would fight the visible card text. */}
           <div
             className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
             role="list"
+            tabIndex={0}
           >
             {compItems.map((comp) => {
               const date = soldDate(comp.soldAt);
@@ -202,9 +366,8 @@ export function PdpMarket({ listing }: PdpMarketProps) {
                     <AppImage
                       src={comp.image}
                       alt={comp.title}
-                      aspectRatio={0.8}
                       sizes="150px"
-                      className="w-full rounded-lg"
+                      className="aspect-product w-full rounded-lg"
                     />
                     <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-wide">
                       Sold
@@ -219,7 +382,10 @@ export function PdpMarket({ listing }: PdpMarketProps) {
                       {formatPrice(comp.soldPrice)}
                     </span>
                     {date ? (
-                      <span className="text-text-muted"> · {date}</span>
+                      <span suppressHydrationWarning className="text-text-muted">
+                        {' '}
+                        · {date}
+                      </span>
                     ) : null}
                   </p>
                 </div>

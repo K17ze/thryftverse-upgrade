@@ -29,6 +29,7 @@ import {
   useReadReceiptsEnabled,
   type WhoCanMessage,
 } from '@/lib/store/chatPrefs';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { useConversationPrefs } from '@/components/inbox/useConversationPrefs';
 import { useInboxPrefs } from '@/lib/store/inboxPrefs';
 import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
@@ -171,7 +172,7 @@ export function MessagingSettingsView() {
 
   if (!hydrated || isLoading || (isLive && sessionLoading) || (syncs && chatPrivacy.isLoading)) {
     return (
-      <div className="space-y-8" aria-busy aria-label="Loading chat settings">
+      <div role="status" className="space-y-8" aria-busy aria-label="Loading chat settings">
         {[0, 1, 2].map((section) => (
           <div key={section} className="space-y-2">
             <Skeleton className="mx-4 h-4 w-28 sm:mx-5" />
@@ -202,23 +203,8 @@ export function MessagingSettingsView() {
                 onClick={() => selectScope(scope.value)}
                 className="pressable flex min-h-13 w-full items-center gap-1 px-4 py-2 text-left sm:px-5"
               >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-11 w-9 shrink-0 items-center ${
-                    checked ? 'text-brand' : 'text-text-muted'
-                  }`}
-                >
-                  <span
-                    className={`grid size-5 place-items-center rounded-full border transition-colors ${
-                      checked ? 'border-brand' : 'border-border'
-                    }`}
-                  >
-                    <span
-                      className={`size-2.5 rounded-full bg-brand transition-transform ${
-                        checked ? 'scale-100' : 'scale-0'
-                      }`}
-                    />
-                  </span>
+                <span className="flex h-11 w-9 shrink-0 items-center">
+                  <RadioMark checked={checked} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="clamp-1 block text-body-emphasis text-text-primary">

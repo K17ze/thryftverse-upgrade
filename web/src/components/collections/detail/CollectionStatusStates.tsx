@@ -14,11 +14,15 @@ export function CollectionSkeleton({ columns }: { columns: number }) {
   return (
     <div className="mx-auto max-w-shell">
       <BackBar />
-      <div className="space-y-2 px-4 pb-4 pt-2 sm:px-6" aria-busy>
+      <div role="status" aria-label="Loading collection" className="space-y-2 px-4 pb-4 pt-2 sm:px-6" aria-busy>
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-40" />
       </div>
-      <MasonrySkeleton columns={columns} />
+      {/* Same wrapper edge the populated grid sits in (mt-8 px-4 sm:px-6)
+          so the skeleton's columns land where tiles will. */}
+      <div className="mt-8 px-4 sm:px-6">
+        <MasonrySkeleton columns={columns} />
+      </div>
     </div>
   );
 }

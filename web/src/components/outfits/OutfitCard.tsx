@@ -33,8 +33,7 @@ export function OutfitCard({ outfit, onDelete }: OutfitCardProps) {
         aria-label={`${outfit.name}, ${count} ${count === 1 ? 'item' : 'items'}`}
       >
         <div
-          className="relative overflow-hidden rounded-xl bg-surface-alt"
-          style={{ aspectRatio: '0.85' }}
+          className="aspect-product relative overflow-hidden rounded-xl bg-surface-alt"
         >
           {cells.length > 1 ? (
             <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5">
@@ -84,7 +83,7 @@ export function OutfitCard({ outfit, onDelete }: OutfitCardProps) {
           aria-label={`Delete outfit ${outfit.name}`}
           className="quick-actions pressable absolute left-0 top-0 z-elevated flex h-11 w-11 items-center justify-center transition-opacity"
         >
-          <Icon name="trash" size={17} className="text-scrim-text-primary drop-scrim" />
+          <Icon name="trash" size={18} className="text-scrim-text-primary drop-scrim" />
         </button>
       ) : null}
     </div>

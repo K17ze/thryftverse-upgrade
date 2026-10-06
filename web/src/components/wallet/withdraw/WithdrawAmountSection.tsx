@@ -42,7 +42,7 @@ export function WithdrawAmountSection({
           inputMode="decimal"
           placeholder="0.00"
           aria-label="Withdrawal amount in GBP"
-          className="tnum h-16 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted focus:outline-none"
+          className="tnum h-16 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted"
         />
       </div>
 

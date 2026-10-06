@@ -58,16 +58,16 @@ export function CreatorAnalyticsHero({
           <AppImage
             src={heroThumbnail}
             alt="Top content this period"
-            aspectRatio={16 / 9}
+            className="aspect-video"
             sizes="(max-width: 768px) 100vw, 768px"
             fallbackIcon="image"
           />
           <div
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/25 to-black/60"
+            className="absolute inset-0 bg-gradient-to-b from-scrim-ink/15 via-scrim-ink/25 to-scrim-ink/60"
           />
           <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-            <p className="text-meta font-medium text-scrim-text-secondary">Views</p>
+            <p className="text-meta text-scrim-text-secondary">Views</p>
             <div className="mt-1 flex items-baseline gap-2.5">
               <span className="tnum text-screen-title font-bold text-scrim-text-primary">
                 {formatCount(summary.summary.views.value)}
@@ -78,7 +78,7 @@ export function CreatorAnalyticsHero({
         </section>
       ) : (
         <section className="mt-5">
-          <p className="text-meta font-medium text-text-secondary">Views</p>
+          <p className="text-meta text-text-secondary">Views</p>
           <div className="mt-1 flex items-baseline gap-2.5">
             <span className="tnum text-screen-title font-bold text-text-primary">
               {formatCount(summary.summary.views.value)}
@@ -96,7 +96,7 @@ export function CreatorAnalyticsHero({
       {/* 4. Suppressed dimensions */}
       {summary.suppressedDimensions.length > 0 ? (
         <div className="mt-3 flex items-center gap-1.5">
-          <Icon name="info" size={13} className="shrink-0 text-text-muted" />
+          <Icon name="info" size={14} className="shrink-0 text-text-muted" />
           <p className="text-meta text-text-muted">
             {summary.suppressedDimensions
               .map(

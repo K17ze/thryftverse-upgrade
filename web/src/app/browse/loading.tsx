@@ -1,7 +1,7 @@
-import { MasonrySkeleton } from '@/components/ui/Skeleton';
+import { ResultsSkeleton } from '@/components/search/ResultsSkeleton';
 
-/** Streaming skeleton for the browse segment — the same masonry rhythm
- *  the page's own Suspense fallback paints. */
+/** Streaming skeleton for the browse segment — the same rail + grid
+ *  silhouette the page's own Suspense fallback paints. */
 export default function Loading() {
-  return <MasonrySkeleton columns={4} />;
+  return <ResultsSkeleton columns={4} />;
 }

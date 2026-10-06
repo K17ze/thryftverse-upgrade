@@ -31,7 +31,7 @@ export function LookTile({ look, priority }: { look: Look; priority?: boolean })
           <p className="clamp-1 text-caption font-semibold text-text-primary">{look.title}</p>
         ) : null}
         <p className="flex items-center gap-1 text-meta text-text-muted">
-          <Icon name="heart" filled size={10} />
+          <Icon name="heart" filled size={12} />
           <span className="tnum">{formatCount(look.likeCount ?? 0)}</span>
           {look.itemIds.length > 0 ? (
             <>
@@ -49,14 +49,14 @@ export function LookTile({ look, priority }: { look: Look; priority?: boolean })
 
 export function LooksGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div
+    <div role="status"
       className="grid grid-cols-3 gap-1.5 px-4 sm:grid-cols-4 sm:gap-2 sm:px-6 lg:grid-cols-5 xl:grid-cols-6"
       aria-busy
       aria-label="Loading looks"
     >
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <Skeleton className="w-full rounded-lg" style={{ aspectRatio: '0.8' }} />
+          <Skeleton className="aspect-product w-full rounded-lg" />
           <Skeleton className="mx-0.5 mt-1.5 h-3 w-2/3" />
         </div>
       ))}

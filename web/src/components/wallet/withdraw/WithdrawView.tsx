@@ -111,7 +111,7 @@ export function WithdrawView() {
 
   if (workflow.step === 'unknown') {
     return (
-      <div className="mx-auto w-full max-w-xl pb-10 lg:max-w-2xl">
+      <div className="mx-auto w-full max-w-compact pb-10 lg:max-w-column">
         <UnknownOutcomeState
           body="The confirmation was lost while submitting — the withdrawal may have been recorded. Check payout activity before trying again; resubmitting replays safely, it can't double-pay."
           onCheckStatus={() => void workflow.checkPayoutStatus()}
@@ -150,7 +150,7 @@ export function WithdrawView() {
 
   if (isLive && balanceError) {
     return (
-      <div className="mx-auto w-full max-w-xl pb-10 lg:max-w-2xl">
+      <div className="mx-auto w-full max-w-compact pb-10 lg:max-w-column">
         <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
           <IconButton
             name="back"
@@ -172,7 +172,7 @@ export function WithdrawView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-10 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-10 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={() => router.push('/wallet')} />
         <h1 className="text-screen-title text-text-primary">Withdraw</h1>

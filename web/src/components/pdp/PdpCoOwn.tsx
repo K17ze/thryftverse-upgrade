@@ -39,15 +39,14 @@ export function PdpCoOwn({ listingId }: PdpCoOwnProps) {
 
       <Link
         href={`/co-own/${encodeURIComponent(data.id)}`}
-        className="group -m-2 flex items-center gap-3.5 rounded-lg p-2 transition-colors hover:bg-surface-raised"
+        className="group -m-2 flex items-center gap-3.5 rounded-lg p-2 transition-colors hover:bg-row"
       >
         {data.imageUrl ? (
           <AppImage
             src={data.imageUrl}
             alt={data.title}
-            aspectRatio={1}
             sizes="56px"
-            className="h-14 w-14 shrink-0 rounded-lg"
+            className="aspect-square h-14 w-14 shrink-0 rounded-lg"
           />
         ) : null}
         <div className="min-w-0 flex-1">

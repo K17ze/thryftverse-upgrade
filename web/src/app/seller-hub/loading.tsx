@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
  *  grammar so the rail stays put while the pane resolves. */
 export default function Loading() {
   return (
-    <div className="px-4 pt-5 sm:px-6" aria-busy aria-label="Loading seller hub">
+    <div role="status" className="px-4 pt-5 sm:px-6" aria-busy aria-label="Loading seller hub">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="mt-2 h-4 w-64" />
       <div className="mt-6 divide-y divide-border-subtle border-y border-border-subtle">

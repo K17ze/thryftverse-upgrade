@@ -16,6 +16,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -64,7 +65,7 @@ const DECISIONS: DecisionOption[] = [
 ];
 
 const FIELD_CLASS =
-  'w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 export function AppealView() {
   const router = useRouter();
@@ -95,7 +96,7 @@ export function AppealView() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl pb-16 pt-2 md:pt-6">
+    <div className="mx-auto w-full max-w-column pb-16 pt-2 md:pt-6">
       <div className="flex items-center px-2 sm:px-4">
         <IconButton
           name="back"
@@ -111,14 +112,14 @@ export function AppealView() {
       {submitted ? (
         /* Submitted — the case is open and lives in Support. */
         <div className="flex flex-col items-center px-8 pt-16 text-center">
-          <Icon name="check" size={28} className="text-text-primary" />
+          <Icon name="check" size={32} className="text-text-primary" />
           <h2 className="mt-4 text-section-title font-semibold text-text-primary">
             Appeal submitted
           </h2>
           <p className="tnum mt-1.5 text-body-emphasis font-semibold text-text-primary">
             Case {submitted.ref}
           </p>
-          <p className="mt-1.5 max-w-xs text-caption leading-relaxed text-text-muted">
+          <p className="mt-1.5 max-w-bubble text-caption leading-relaxed text-text-muted">
             Open and queued for review — the team responds on the case in
             Support.
           </p>
@@ -147,9 +148,9 @@ export function AppealView() {
               What are you appealing?
             </h2>
             {isLoading ? (
-              <div className="divide-y divide-border-subtle border-y border-border-subtle" aria-busy>
+              <div role="status" aria-label="Loading appeal options" className="divide-y divide-border-subtle border-y border-border-subtle" aria-busy>
                 {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-[56px] w-full rounded-none" />
+                  <Skeleton key={i} className="h-14 w-full rounded-none" />
                 ))}
               </div>
             ) : (
@@ -168,16 +169,14 @@ export function AppealView() {
                         aria-checked={selected}
                         onClick={() => setDecisionId(d.id)}
                         className={`pressable flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5 ${
-                          selected ? '' : 'hover:bg-surface-alt'
+                          selected ? '' : 'hover:bg-row'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <p className="text-body-emphasis text-text-primary">{d.label}</p>
                           <p className="clamp-1 text-caption text-text-muted">{d.sub}</p>
                         </div>
-                        {selected ? (
-                          <Icon name="check" size={18} className="shrink-0 text-text-primary" />
-                        ) : null}
+                        <RadioMark checked={selected} />
                       </button>
                     </li>
                   );
@@ -201,7 +200,7 @@ export function AppealView() {
               rows={6}
               maxLength={2000}
               placeholder="Tell us what was decided and why you think it was wrong."
-              className={`mt-1.5 min-h-[120px] resize-y py-3 ${FIELD_CLASS}`}
+              className={`mt-1.5 min-h-30 resize-y py-3 ${FIELD_CLASS}`}
             />
             <p className="mt-1.5 text-right text-meta text-text-muted">
               <span className="tnum">{grounds.length}</span>/2000

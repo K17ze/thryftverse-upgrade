@@ -10,6 +10,7 @@
 import Link from 'next/link';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { AlertRow, AlertsTableHead } from './alerts/AlertRow';
 import { DeleteAlertSheet } from './alerts/DeleteAlertSheet';
 import { usePriceAlertsWorkflow } from './alerts/usePriceAlertsWorkflow';
@@ -41,11 +42,11 @@ export function PriceAlertsView() {
   // must fall through to the error branch, not skeleton forever.
   if (assetsQ.isLoading || (!ready && !alertsError)) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-275">
-        <div className="skeleton h-8 w-44 rounded-sm" aria-hidden="true" />
+      <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-measure">
+        <Skeleton className="h-8 w-44 rounded-sm" />
         <div className="mt-8 space-y-1.5" aria-hidden="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="skeleton h-14 rounded-sm" />
+            <Skeleton key={i} className="h-14 rounded-sm" />
           ))}
         </div>
       </div>
@@ -57,7 +58,7 @@ export function PriceAlertsView() {
   // for a failed alerts read: retry whichever source errored.
   if (assetsQ.isError || !assetsQ.data || alertsError) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-275">
+      <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-measure">
         <h1 className="text-editorial-display text-text-primary">Price alerts</h1>
         <EmptyState
           icon="notifications"
@@ -74,7 +75,7 @@ export function PriceAlertsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-275">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-measure">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Price alerts</h1>

@@ -19,7 +19,7 @@ interface SettingsScaffoldProps {
 export function SettingsScaffold({ title, children }: SettingsScaffoldProps) {
   const router = useRouter();
   return (
-    <div className="mx-auto w-full max-w-2xl pb-16 pt-2 md:pt-6 lg:mx-0">
+    <div className="mx-auto w-full max-w-column pb-16 pt-2 md:pt-6 lg:mx-0">
       <div className="flex items-center px-2 sm:px-4 lg:px-0">
         <IconButton
           name="back"

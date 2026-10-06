@@ -74,7 +74,7 @@ export default function SellerAnalyticsPage() {
         isError={analytics.isError}
         isEmpty={!a}
         skeleton={
-          <div className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
+          <div role="status" className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
             <Skeleton className="h-48 w-full rounded-md" />
             <Skeleton className="h-40 w-full rounded-md" />
             <Skeleton className="h-32 w-full rounded-md" />

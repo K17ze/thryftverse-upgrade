@@ -135,7 +135,7 @@ export function VisualSearchCamera({
         {/* Preview — a real stream or an honest status panel. The frame
             keeps the 4:3 camera grammar so it never reads as a broken
             image while the stream negotiates. */}
-        <div className="relative overflow-hidden rounded-xl bg-surface-alt" style={{ aspectRatio: '4 / 3' }}>
+        <div className="aspect-landscape relative overflow-hidden rounded-xl bg-surface-alt">
           {/* The video element stays mounted across states — the stream
               attaches to it the moment permission resolves. */}
           <video
@@ -148,7 +148,7 @@ export function VisualSearchCamera({
           />
           {status === 'starting' ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5">
-              <Icon name="camera" size={26} className="text-text-muted" />
+              <Icon name="camera" size={24} className="text-text-muted" />
               <p className="text-caption text-text-muted">Requesting camera…</p>
             </div>
           ) : null}
@@ -199,7 +199,7 @@ export function VisualSearchCamera({
               onClick={capture}
               disabled={capturing}
               aria-label="Capture photo"
-              className="pressable flex h-16 w-16 items-center justify-center rounded-full border-3 border-text-primary disabled:opacity-50"
+              className="pressable flex h-16 w-16 items-center justify-center rounded-full border-4 border-text-primary disabled:opacity-50"
             >
               <span className="h-12 w-12 rounded-full bg-text-primary" />
             </button>

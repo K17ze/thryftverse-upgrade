@@ -24,7 +24,7 @@ export function WithdrawSubmitting({
   stages,
 }: WithdrawSubmittingProps) {
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl" aria-busy aria-live="polite">
+    <div role="status" aria-label="Submitting withdrawal" className="mx-auto w-full max-w-compact pb-16 lg:max-w-column" aria-busy>
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <span className="h-11 w-11" aria-hidden />
         <h1 className="text-screen-title text-text-primary">Withdraw</h1>

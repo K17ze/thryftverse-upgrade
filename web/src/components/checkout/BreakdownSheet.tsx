@@ -17,9 +17,15 @@ import {
   sellerGroups,
 } from '@/lib/data/fixtures';
 import {
+  COMBINED_POSTAGE_LABEL,
+  SELLER_COVERED_POSTAGE_LABEL,
+  parcelPostageCharged,
   parcelQuote,
+  parcelSellerCovered,
+  postagePendingFor,
   type DeliverySelection,
 } from '@/components/checkout/checkoutViewModel';
+import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
 import { formatPrice } from '@/lib/utils/format';
 
 function Line({
@@ -62,23 +68,44 @@ export function BreakdownSheet({
   onClose,
   items,
   delivery,
+  liveQuotes,
   totals,
   bundleDiscount,
+  bundleLabel,
   verificationRequested,
   /** "Free" (requested add-on) or "Included" (threshold-qualified) — the
    *  caller owns the honest wording. */
   verificationLabel,
+  liveDelivery = false,
+  combinedPostage,
 }: {
   open: boolean;
   onClose: () => void;
   items: Listing[];
   delivery: DeliverySelection;
+  /** Live mode — the per-item quote map (listingId → quotes). Live
+   *  postage is billed per item, so each parcel line is the Σ over its
+   *  buyer-paid items — or the group's max quote under combined postage
+   *  (W27-D, W30-A). */
+  liveQuotes?: Record<string, CheckoutDeliveryQuote[]>;
+  /** Live mode — sellerId → the server-published combined-postage opt-in
+   *  (GET /sellers/:id). "Combined postage" renders only off this map. */
+  combinedPostage?: ReadonlyMap<string, boolean>;
   totals: CheckoutTotals;
   bundleDiscount: number;
+  /** Override the discount line label — live mode passes the
+   *  server-priced "Bundle saving" copy (with the seller's pct when one
+   *  seller qualifies); fixture keeps the BUNDLE_RULE default. */
+  bundleLabel?: string;
   verificationRequested: boolean;
   verificationLabel?: string;
+  /** Live mode — unresolved parcels read "Calculating…" and the total
+   *  reads "—" rather than a fabricated flat-fee figure. */
+  liveDelivery?: boolean;
 }) {
   const groups = sellerGroups(items);
+  const postagePending =
+    liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);
   const payableTotal = Math.round((totals.total - bundleDiscount) * 100) / 100;
 
   return (
@@ -97,19 +124,47 @@ export function BreakdownSheet({
 
         <dl className="flex flex-col gap-2 border-t border-border-subtle pt-3">
           {groups.map((group, i) => {
-            const quote = parcelQuote(group, delivery);
+            const quote = parcelQuote(group, delivery, {
+              allowDefault: !liveDelivery,
+            });
+            // Live: one order per item — the parcel line prices like the
+            // order write (W30-A): seller-covered items £0, buyer-paid
+            // items their bound quotes, or the group's MAX single quote
+            // under the seller's combined-postage opt-in.
+            const charge = liveDelivery
+              ? parcelPostageCharged(group, delivery, { liveQuotes, combinedPostage })
+              : null;
+            const covered = parcelSellerCovered(group);
             const seller = group.seller?.username ? `@${group.seller.username}` : 'Seller';
             return (
               <Line
                 key={group.sellerId}
                 label={
                   <>
-                    Postage{groups.length > 1 ? ` · parcel ${i + 1}` : ''} · {seller}
+                    {/* W30-A: "Combined postage" names the server-confirmed
+                        group rate; otherwise the line is plain Postage. */}
+                    {charge?.combinedApplied ? COMBINED_POSTAGE_LABEL : 'Postage'}
+                    {groups.length > 1 ? ` · parcel ${i + 1}` : ''} · {seller}
                     {quote ? ` · ${quote.serviceName}` : ''}
-                    {quote && !quote.live ? ' (Estimated)' : ''}
+                    {liveDelivery && charge && !charge.combinedApplied && charge.itemCount > 1
+                      ? charge.eachGbp != null
+                        ? ` · ${charge.itemCount} × ${formatPrice(charge.eachGbp)}`
+                        : ` · ${charge.itemCount} items`
+                      : ''}
+                    {!liveDelivery && quote && !quote.live ? ' (Estimated)' : ''}
                   </>
                 }
-                value={quote ? formatPrice(quote.priceFromGbp) : 'Free — seller pays'}
+                value={
+                  covered
+                    ? SELLER_COVERED_POSTAGE_LABEL
+                    : liveDelivery
+                      ? charge
+                        ? formatPrice(charge.totalGbp)
+                        : 'Calculating…'
+                      : quote
+                        ? formatPrice(quote.priceFromGbp)
+                        : 'Calculating…'
+                }
               />
             );
           })}
@@ -122,7 +177,7 @@ export function BreakdownSheet({
               label={
                 <span className="inline-flex items-center gap-1">
                   <Icon name="pricetag" size={14} className="text-success-text" />
-                  Bundle discount ({BUNDLE_RULE_LABEL})
+                  {bundleLabel ?? `Bundle discount (${BUNDLE_RULE_LABEL})`}
                 </span>
               }
               value={`−${formatPrice(bundleDiscount)}`}
@@ -132,14 +187,14 @@ export function BreakdownSheet({
         </dl>
 
         <p className="flex items-start gap-1.5 text-meta text-success-text">
-          <Icon name="check" size={13} className="mt-0.5 shrink-0" filled />
+          <Icon name="check" size={14} className="mt-0.5 shrink-0" filled />
           Includes buyer protection — funds are held until you receive your order
         </p>
 
         <div className="flex items-baseline justify-between border-t border-border-subtle pt-3">
           <span className="text-price-list font-semibold text-text-primary">Total</span>
           <span className="tnum text-screen-title text-text-primary">
-            {formatPrice(payableTotal)}
+            {postagePending ? '—' : formatPrice(payableTotal)}
           </span>
         </div>
 

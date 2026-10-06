@@ -13,6 +13,8 @@ import { Chip } from '@/components/ui/Chip';
 import { CategoryTile } from './CategoryTile';
 import { POPULAR_SEARCHES } from './taxonomy';
 import { useCategoryDirectory } from './useCategoryDirectory';
+import { useTrendingSearches } from '@/lib/hooks/search-queries';
+import { DATA_MODE } from '@/lib/api/client';
 
 interface SearchRecoveryProps {
   query: string;
@@ -30,6 +32,15 @@ export function SearchRecovery({
   onSelect,
 }: SearchRecoveryProps) {
   const { categories } = useCategoryDirectory();
+  // Live recovery rides the real query-frequency tracker; fixture falls
+  // back to the authored set. A tracker with no data emits no chips —
+  // popular terms are never fabricated.
+  // Default limit keeps this on the landing's shared cache entry.
+  const trending = useTrendingSearches();
+  const popular =
+    DATA_MODE === 'live'
+      ? trending.terms.filter((t) => t.toLowerCase() !== query.toLowerCase())
+      : POPULAR_SEARCHES;
   // Busiest departments with stock — every tile resolves to real items.
   const suggestions = [...categories]
     .sort((a, b) => b.count - a.count)
@@ -66,13 +77,15 @@ export function SearchRecovery({
         </p>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {POPULAR_SEARCHES.map((term) => (
-          <Chip key={term} onClick={() => onSelect(term)}>
-            {term}
-          </Chip>
-        ))}
-      </div>
+      {popular.length > 0 ? (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {popular.map((term) => (
+            <Chip key={term} onClick={() => onSelect(term)}>
+              {term}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
 
       {suggestions.length > 0 ? (
         <div className="mt-9">
@@ -80,7 +93,7 @@ export function SearchRecovery({
             Shop by category
           </h2>
           <div
-            className="mt-2.5 grid max-w-2xl grid-cols-3 gap-2"
+            className="mt-2.5 grid max-w-column grid-cols-3 gap-2"
             role="list"
             aria-label="Category suggestions"
           >
@@ -91,7 +104,7 @@ export function SearchRecovery({
                 name={cat.name}
                 image={cat.image}
                 count={cat.count}
-                className="aspect-[4/3] w-full"
+                className="aspect-landscape w-full"
                 sizes="(max-width: 640px) 33vw, 220px"
               />
             ))}

@@ -26,7 +26,7 @@ export function EmptyPhotoDropzone({
             : 'border-border hover:border-text-muted'
         }`}
       >
-        <Icon name="camera" size={28} className="text-text-muted" />
+        <Icon name="camera" size={32} className="text-text-muted" />
         <span className="text-body-emphasis font-medium text-text-primary">
           Add photos
         </span>

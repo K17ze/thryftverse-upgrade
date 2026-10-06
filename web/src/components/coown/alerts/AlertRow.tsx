@@ -13,7 +13,7 @@ import { gbp } from '../format';
 export const ALERT_GRID =
   'lg:grid-cols-[2.25rem_minmax(0,1.5fr)_8rem_6.5rem_6.5rem_auto]';
 const HEAD_CELL =
-  'text-micro font-semibold uppercase tracking-[0.08em] text-text-muted';
+  'text-label tracking-label text-text-muted';
 
 /** Column head for one alerts group — decorative alignment only (the
  *  rows are a ul, not a table), so it stays aria-hidden. */

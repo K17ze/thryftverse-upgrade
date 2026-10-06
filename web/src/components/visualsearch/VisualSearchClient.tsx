@@ -9,7 +9,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Icon } from '@/components/ui/Icon';
+import { MasonrySkeleton } from '@/components/ui/Skeleton';
+import { useResultColumns } from '@/components/filters/useResultColumns';
 import {
   useSaveVisualSearch,
   useVisualSearch,
@@ -17,10 +20,56 @@ import {
 import { honestMatchNote, liveMatchNote } from './visualSearchEngine';
 import { manualFiltersActive } from './visualSearchTypes';
 import { VisualSearchDropzone } from './VisualSearchDropzone';
-import { VisualSearchFilterPanel } from './VisualSearchFilterPanel';
-import { VisualSearchQueryPanel } from './VisualSearchQueryPanel';
-import { VisualSearchRefinementBar } from './VisualSearchRefinementBar';
-import { VisualSearchResults } from './VisualSearchResults';
+
+/** Chunk-loading fallback for the results island — the results grid's own
+ *  column math (useResultColumns, the hook VisualSearchResults renders
+ *  with), not a fixed default. The old no-props skeleton painted 4 columns
+ *  at every width while the real grid renders 2/3/5/6 — a guaranteed
+ *  re-flow the moment the chunk landed. Same skeleton component the
+ *  surface's analyzing state uses, so tile geometry stays consistent. */
+function ResultsSkeletonFallback() {
+  const columns = useResultColumns();
+  return <MasonrySkeleton columns={columns} />;
+}
+
+// The whole post-upload surface is a client-only island set — analysis
+// can never SSR (the idle dropzone is the page's entire first paint), so
+// each panel's chunk fetches only after a photo lands. Fallbacks reserve
+// each island's geometry: the 4:5 preview column and the masonry grid.
+const VisualSearchQueryPanel = dynamic(
+  () => import('./VisualSearchQueryPanel').then((m) => m.VisualSearchQueryPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="skeleton aspect-product w-full rounded-lg" aria-hidden />
+    ),
+  },
+);
+const VisualSearchRefinementBar = dynamic(
+  () =>
+    import('./VisualSearchRefinementBar').then(
+      (m) => m.VisualSearchRefinementBar,
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton h-11 w-full rounded-lg" aria-hidden />,
+  },
+);
+const VisualSearchFilterPanel = dynamic(
+  () =>
+    import('./VisualSearchFilterPanel').then((m) => m.VisualSearchFilterPanel),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton h-48 w-full rounded-lg" aria-hidden />,
+  },
+);
+const VisualSearchResults = dynamic(
+  () => import('./VisualSearchResults').then((m) => m.VisualSearchResults),
+  {
+    ssr: false,
+    loading: () => <ResultsSkeletonFallback />,
+  },
+);
 
 export function VisualSearchClient() {
   const vs = useVisualSearch();
@@ -65,7 +114,7 @@ export function VisualSearchClient() {
   const isActive = previewUrl !== null && vs.status !== 'idle';
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pb-10 pt-5 sm:px-6">
+    <div className="mx-auto max-w-shell px-4 pb-10 pt-5 sm:px-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-screen-title text-text-primary">Search by photo</h1>
         <Link
@@ -88,7 +137,7 @@ export function VisualSearchClient() {
         </div>
       ) : (
         <div className="mt-5 grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
-          <aside className="min-w-0">
+          <aside aria-label="Search query and refinements" className="min-w-0">
             <div className="lg:sticky lg:top-20">
               <VisualSearchQueryPanel
                 previewUrl={previewUrl}
@@ -96,18 +145,23 @@ export function VisualSearchClient() {
                 fileSize={vs.fileSize}
                 framing={framing}
                 onToggleFraming={() => setFraming((f) => !f)}
-                region={vs.region}
-                onCommitRegion={vs.applyRegion}
+                regions={vs.regions}
+                onChangeRegions={vs.applyRegions}
                 onReplace={handleReplace}
                 onRemove={handleRemove}
               />
-              {vs.attributes.length > 0 && vs.status !== 'analyzing' ? (
+              {(vs.attributes.length > 0 ||
+                (vs.serveMeta?.refinementGuides ?? null) !== null) &&
+              vs.status !== 'analyzing' ? (
                 <div className="mt-5">
                   <VisualSearchRefinementBar
                     attributes={vs.attributes}
                     inactiveKinds={vs.inactiveKinds}
                     onToggle={vs.toggleAttribute}
                     onReset={vs.resetAttributes}
+                    guides={vs.serveMeta?.refinementGuides ?? null}
+                    manualFilters={vs.manualFilters}
+                    onToggleGuide={vs.toggleGuide}
                   />
                 </div>
               ) : null}
@@ -161,7 +215,7 @@ export function VisualSearchClient() {
                         ? 'check'
                         : 'bookmark'
                     }
-                    size={15}
+                    size={16}
                   />
                   {savedForQuery !== null && savedForQuery === vs.queryId
                     ? 'Saved'
@@ -179,8 +233,9 @@ export function VisualSearchClient() {
                 // fallback); fixture keeps the on-device note.
                 vs.serveMeta
                   ? liveMatchNote(vs.serveMeta.retrievalMeta, vs.serveMeta.note)
-                  : honestMatchNote(vs.region !== null)
+                  : honestMatchNote(vs.regions.length > 0)
               }
+              objectIndexById={vs.objectIndexById}
               hasRemovedAttributes={vs.inactiveKinds.size > 0}
               onRestoreAttributes={vs.resetAttributes}
               hasManualFilters={manualFiltersActive(vs.manualFilters)}

@@ -161,7 +161,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
               desktop so lines never stretch across the pane (the WhatsApp-
               web grammar); the pane chrome (header, banners, composer)
               stays full-width. */}
-          <div className="mx-auto w-full lg:max-w-3xl">
+          <div className="mx-auto w-full lg:max-w-page">
             {/* Older-history affordance — the button is the keyboard-explicit
                 path; scrolling to the top auto-loads too. An exhausted
                 history reads its end state once. */}
@@ -239,7 +239,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
             <button
               type="button"
               onClick={workflow.jumpToLatest}
-              className="pressable pointer-events-auto flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-2 text-meta font-semibold text-text-inverse shadow-modal"
+              className="pressable pointer-events-auto flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-meta font-semibold text-text-inverse shadow-modal"
             >
               <Icon name="chevronDown" size={14} aria-hidden />
               New messages

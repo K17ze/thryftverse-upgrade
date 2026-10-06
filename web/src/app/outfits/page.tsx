@@ -58,7 +58,6 @@ export default function OutfitsPage() {
           variant="primary"
           size="sm"
           icon="plus"
-          className="rounded-full"
           onClick={requestCreate}
         >
           New outfit
@@ -73,7 +72,7 @@ export default function OutfitsPage() {
           skeleton={
             <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-[0.72] rounded-xl" />
+                <Skeleton key={i} className="aspect-product rounded-xl" />
               ))}
             </div>
           }

@@ -40,7 +40,7 @@ export function CustodyConditionAccordion({
               <DossierText label="Custody" value={asset.custodyNote} />
             ) : null}
             <div className="py-2">
-              <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">Authentication</dt>
+              <dt className="text-label text-text-muted">Authentication</dt>
               <dd className="mt-1 text-body text-text-primary">
                 {dossier?.authenticityStatus === 'verified' ? (
                   <>

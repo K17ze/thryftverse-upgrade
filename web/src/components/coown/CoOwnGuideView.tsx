@@ -44,7 +44,7 @@ const SECTIONS: { icon: AppIconName; title: string; body: string }[] = [
 export function CoOwnGuideView() {
   const router = useRouter();
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-275">
+    <div className="mx-auto w-full max-w-column px-4 pb-20 pt-6 sm:px-6 lg:max-w-measure">
       <div className="flex items-center gap-1">
         <IconButton
           name="back"
@@ -54,11 +54,8 @@ export function CoOwnGuideView() {
         />
       </div>
 
-      <header className="mt-6 lg:mt-10 lg:max-w-2xl">
-        <span className="rounded-full bg-brand-subtle px-2.5 py-1 text-micro font-semibold uppercase tracking-[0.08em] text-brand">
-          Co-Own investing
-        </span>
-        <h1 className="mt-4 text-editorial-display text-text-primary">How Co-Own works</h1>
+      <header className="mt-6 lg:mt-10 lg:max-w-column">
+        <h1 className="text-editorial-display text-text-primary">How Co-Own works</h1>
         <p className="mt-3 text-body leading-relaxed text-text-secondary">
           Fractional ownership of real collectables — bought, sold and governed
           like a market. Five things to know before your first unit.

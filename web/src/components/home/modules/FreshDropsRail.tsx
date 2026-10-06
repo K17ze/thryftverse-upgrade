@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * FreshDropsRail — "Fresh drops" module that leads the home feed: the
- * newest listings by createdAt, presented as the same snap-scroll shelf
- * grammar used by every other module band.
+ * FreshDropsRail — "Fresh drops" module band: the newest listings by
+ * createdAt, presented as the same snap-scroll shelf grammar used by
+ * every other module band.
  *
  * Items derive from the feed units already on screen, not a bundled
  * dataset — in live mode the rail shows the freshest real listings the
@@ -29,7 +29,7 @@ export function FreshDropsRail({ units }: { units: DiscoveryFeedUnit[] }) {
   const items = freshItems(units);
   if (items.length === 0) return null;
   return (
-    <ModuleSection title="Fresh drops" href="/browse?sort=newest" bordered={false} moduleId="fresh-drops">
+    <ModuleSection title="Fresh drops" href="/browse?sort=newest" moduleId="fresh-drops">
       <ListingRail items={items} label="Fresh drops" />
     </ModuleSection>
   );

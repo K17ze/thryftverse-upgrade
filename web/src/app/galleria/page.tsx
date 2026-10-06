@@ -158,7 +158,7 @@ export default function GalleriaPage() {
               title="Collections"
               aside={
                 <span className="flex items-center gap-1.5">
-                  <Icon name="layers" size={13} />
+                  <Icon name="layers" size={14} />
                   Curated weekly
                 </span>
               }
@@ -181,7 +181,7 @@ export default function GalleriaPage() {
               compact
               icon="document"
               title="No stories in this issue yet"
-              subtitle="The desk is still writing — check back soon."
+              subtitle="Stories land here as the desk publishes them."
             />
           )}
         </section>

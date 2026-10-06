@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { ClosetListingsSection } from '@/components/closet';
 import { LooksGrid } from '@/components/profile/LooksGrid';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
@@ -64,6 +65,13 @@ export function ProfileTabPanels({
   storefrontPolicies?: StorefrontPolicies | null;
 }) {
   const shopTab: 'items' | 'sold' = activeTab === 'sold' ? 'sold' : 'items';
+  // The marker rides inside ClosetListingsSection's footer so a
+  // closet-filter-empty result never carries a sign-off under it.
+  const closetExhausted = !(
+    hasNextPage ||
+    isFetchingNextPage ||
+    isFetchNextPageError
+  );
 
   return (
     <>
@@ -82,11 +90,12 @@ export function ProfileTabPanels({
                 : `@${user.username} has no active listings right now.`
             }
             stickyToolbar
+            footer={closetExhausted ? <ListEnd /> : undefined}
           />
 
           {/* Closet pagination — the service's nextCursor drives Load
               more; a failed page gets an honest retry, an exhausted
-              closet ends quietly. */}
+              closet ends with the section's footer marker. */}
           {hasNextPage || isFetchingNextPage || isFetchNextPageError ? (
             <div className="mt-6 flex justify-center">
               <Button
@@ -107,11 +116,14 @@ export function ProfileTabPanels({
       ) : null}
 
       {activeTab === 'looks' ? (
-        <LooksGrid
-          looks={looks}
-          emptyTitle="No looks yet"
-          emptySubtitle={`@${user.username} hasn't published any looks.`}
-        />
+        <>
+          <LooksGrid
+            looks={looks}
+            emptyTitle="No looks yet"
+            emptySubtitle={`@${user.username} hasn't published any looks.`}
+          />
+          {looks.length > 0 ? <ListEnd /> : null}
+        </>
       ) : null}
 
       {activeTab === 'boards' ? (
@@ -123,11 +135,14 @@ export function ProfileTabPanels({
             compact
           />
         ) : (
-          <BoardGrid>
-            {boards.map((b) => (
-              <PublicBoardCard key={b.id} board={b} />
-            ))}
-          </BoardGrid>
+          <>
+            <BoardGrid>
+              {boards.map((b) => (
+                <PublicBoardCard key={b.id} board={b} />
+              ))}
+            </BoardGrid>
+            <ListEnd />
+          </>
         )
       ) : null}
 
@@ -143,11 +158,12 @@ export function ProfileTabPanels({
         reviewsLoading ? (
           <ReviewListSkeleton />
         ) : (
-          <div className="px-4 sm:px-6 lg:max-w-3xl">
+          <div className="px-4 sm:px-6 lg:max-w-page">
             {reviewRows.length > 0 ? (
               <>
                 <ReviewSummary reviews={reviewRows} summary={reviewSummary} />
                 <ReviewList reviews={reviewRows} />
+                <ListEnd />
               </>
             ) : (
               <EmptyState

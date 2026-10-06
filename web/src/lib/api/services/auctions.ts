@@ -53,6 +53,16 @@ interface MarketAuctionDetailApi extends MarketAuctionApi {
    *  buy-now route 409s BUY_NOW_WITHDRAWN from then on, even when a
    *  retraction returns bidCount to zero. */
   buyNowWithdrawn?: boolean | null;
+  /** Pending absentee commitments on a scheduled lot — count only;
+   *  amounts never leave the wire. */
+  preBidCount?: number;
+  /** The caller's own pending pre-bid — projected to the bidder only. */
+  viewerPreBid?: {
+    id: number;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  } | null;
   /** Per-auction close policy — the detail serve emits it (index.ts
    *  ~39114); the board list doesn't, so rows stay absent there and
    *  surfaces resolve to the platform default. */
@@ -107,6 +117,16 @@ function mapAuction(a: MarketAuctionDetailApi): AuctionMarketItem {
     minIncrement: typeof a.minIncrementGbp === 'number' ? a.minIncrementGbp : undefined,
     buyNowWithdrawn:
       typeof a.buyNowWithdrawn === 'boolean' ? a.buyNowWithdrawn : undefined,
+    preBidCount: typeof a.preBidCount === 'number' ? a.preBidCount : undefined,
+    viewerPreBid:
+      a.viewerPreBid != null && typeof a.viewerPreBid.amountGbp === 'number'
+        ? {
+            id: a.viewerPreBid.id,
+            amountGbp: a.viewerPreBid.amountGbp,
+            maxBidGbp: a.viewerPreBid.maxBidGbp ?? null,
+            createdAt: a.viewerPreBid.createdAt,
+          }
+        : null,
   };
 }
 
@@ -624,6 +644,194 @@ export async function retractAuctionBid(
   } catch (e) {
     throw toBidError(parseApiError(e), 'Your bid could not be retracted');
   }
+}
+
+// ── Scheduled-auction pre-bids — /auctions/:auctionId/prebids ─────────
+// Absentee commitments placed while a lot is still scheduled. The wire
+// stores them outside the live ledger (auction_prebids) and folds them
+// into auction_bids in commitment order the moment the lot opens — the
+// same proxy resolver, tie-break (earlier wins equal ceilings) and
+// retraction rules stay authoritative from there.
+
+export function newPreBidAttemptKey(): string {
+  return newAttemptKey('web-prebid');
+}
+
+export interface PlaceAuctionPreBidInput {
+  amountGbp: number;
+  /** Optional proxy ceiling — arms when the pre-bid folds into the
+   *  book at go-live; private until then (the count is all the public
+   *  ever sees). */
+  maxBidGbp?: number;
+  idempotencyKey: string;
+}
+
+export interface PlaceAuctionPreBidResult {
+  ok: true;
+  preBid: {
+    id: number;
+    auctionId: string;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  };
+  preBidCount: number;
+  /** True when the bidder already held a pending row and this write
+   *  raised it in place — the original created_at (tie-break order)
+   *  is preserved. */
+  replaced: boolean;
+}
+
+export interface AuctionPreBidState {
+  preBidCount: number;
+  viewerPreBid: {
+    id: number;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  } | null;
+}
+
+/** The public count + the caller's own row — GET /auctions/:id/prebids.
+ *  Doubles as the lost-response reconciler: a committed pre-bid reads
+ *  back here even when the POST's answer never arrived. */
+export async function fetchAuctionPreBids(
+  auctionId: string,
+  signal?: AbortSignal,
+): Promise<AuctionPreBidState> {
+  const payload = await fetchJson<{
+    ok?: boolean;
+    preBidCount?: number;
+    viewerPreBid?: AuctionPreBidState['viewerPreBid'];
+  }>(`/auctions/${encodeURIComponent(auctionId)}/prebids`, undefined, { signal });
+  return {
+    preBidCount: payload.preBidCount ?? 0,
+    viewerPreBid: payload.viewerPreBid ?? null,
+  };
+}
+
+/** Pre-bid reconciliation — GET /prebids proves what the wire holds.
+ *  'acknowledged' requires the attempted amount AND ceiling to match
+ *  (a stale row from an earlier commitment must not clear a raise whose
+ *  response was lost); a mismatched row stays 'unresolved' because the
+ *  read can't prove whether the write landed. */
+async function reconcilePreBidOutcome(
+  auctionId: string,
+  input: PlaceAuctionPreBidInput,
+): Promise<'acknowledged' | 'safe_to_retry' | 'unresolved'> {
+  let delayMs = LOOKUP_BASE_DELAY_MS;
+  for (let attempt = 0; attempt < LOOKUP_MAX_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      await waitMs(delayMs);
+      delayMs = Math.min(delayMs * 2, LOOKUP_MAX_DELAY_MS);
+    }
+    try {
+      const state = await fetchAuctionPreBids(auctionId);
+      const own = state.viewerPreBid;
+      if (!own) return 'safe_to_retry';
+      if (
+        own.amountGbp === input.amountGbp &&
+        (own.maxBidGbp ?? null) === (input.maxBidGbp ?? null)
+      ) {
+        return 'acknowledged';
+      }
+      // A pending row exists but doesn't match this attempt — can't
+      // prove it isn't a committed earlier state; stay honest.
+      return 'unresolved';
+    } catch {
+      // Transient read failure — keep polling inside the budget.
+    }
+  }
+  return 'unresolved';
+}
+
+/** Place or raise the caller's pre-bid — POST /auctions/:id/prebids.
+ *  One live commitment per bidder: a repeat write raises the pending
+ *  row in place (earliest created_at keeps the tie-break at the fold).
+ *  The route's own code vocabulary surfaces through BidError.code —
+ *  PREBID_BELOW_MINIMUM (carries minimumPreBidGbp), BUY_NOW_REVIEW_REQUIRED,
+ *  AUCTION_NOT_SCHEDULED, SELLER_AWAY/SELLER_RESTRICTED, AML_BLOCKED. */
+export async function placeAuctionPreBid(
+  auctionId: string,
+  input: PlaceAuctionPreBidInput,
+): Promise<PlaceAuctionPreBidResult> {
+  try {
+    const payload = await fetchJson<{
+      ok: boolean;
+      preBid?: PlaceAuctionPreBidResult['preBid'];
+      preBidCount?: number;
+      replaced?: boolean;
+    }>(`/auctions/${encodeURIComponent(auctionId)}/prebids`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amountGbp: input.amountGbp,
+        idempotencyKey: input.idempotencyKey,
+        ...(input.maxBidGbp != null ? { maxBidGbp: input.maxBidGbp } : {}),
+      }),
+    });
+    if (!payload.ok || !payload.preBid) {
+      throw new BidError('The pre-bid was not confirmed — try again.');
+    }
+    return {
+      ok: true,
+      preBid: payload.preBid,
+      preBidCount: payload.preBidCount ?? 0,
+      replaced: payload.replaced === true,
+    };
+  } catch (e) {
+    if (e instanceof BidError) throw e;
+    const parsed = parseApiError(e);
+    if (!isAmbiguousFailure(parsed)) {
+      const err = toBidError(parsed, 'Pre-bid failed');
+      // The route reports the floor as minimumPreBidGbp — fold it into
+      // the shared field so the composer's minimum-bid copy reads it.
+      if (parsed.structuredDetails?.minimumPreBidGbp) {
+        err.minimumNextBidGbp = Number(parsed.structuredDetails.minimumPreBidGbp);
+      }
+      throw err;
+    }
+    const outcome = await reconcilePreBidOutcome(auctionId, input);
+    if (outcome === 'acknowledged') {
+      // The committed row reads back — return it verbatim.
+      const state = await fetchAuctionPreBids(auctionId);
+      if (state.viewerPreBid) {
+        return {
+          ok: true,
+          preBid: {
+            id: state.viewerPreBid.id,
+            auctionId,
+            amountGbp: state.viewerPreBid.amountGbp,
+            maxBidGbp: state.viewerPreBid.maxBidGbp,
+            createdAt: state.viewerPreBid.createdAt,
+          },
+          preBidCount: state.preBidCount,
+          replaced: false,
+        };
+      }
+    }
+    const err = toBidError(parsed, 'Pre-bid failed');
+    if (outcome === 'unresolved') {
+      err.outcomeUnknown = true;
+      err.message =
+        'We lost the connection while placing your pre-bid — check the auction before trying again, in case it went through.';
+    }
+    throw err;
+  }
+}
+
+/** Withdraw the caller's pending pre-bid — DELETE
+ *  /auctions/:id/prebids/mine. Naturally idempotent server-side (a
+ *  second call 404s harmlessly); once the lot is live the pre-bid has
+ *  folded and withdrawal belongs to the bid-retraction route. */
+export async function cancelAuctionPreBid(
+  auctionId: string,
+): Promise<{ ok: true; preBidCount: number }> {
+  const payload = await fetchJson<{ ok?: boolean; preBidCount?: number }>(
+    `/auctions/${encodeURIComponent(auctionId)}/prebids/mine`,
+    { method: 'DELETE' },
+  );
+  return { ok: true, preBidCount: payload.preBidCount ?? 0 };
 }
 
 // ── Post-end actions — mirror mobile marketApi.ts ──────────────────────

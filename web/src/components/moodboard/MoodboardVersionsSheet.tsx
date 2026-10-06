@@ -230,7 +230,7 @@ export function MoodboardVersionsSheet({
             placeholder="Label this version (optional)"
             aria-label="Version label"
             maxLength={60}
-            className="h-10 min-w-0 flex-1 rounded-full bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+            className="h-10 min-w-0 flex-1 rounded-md bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
           />
           <Button
             variant="secondary"
@@ -244,7 +244,7 @@ export function MoodboardVersionsSheet({
         </div>
 
         {loading ? (
-          <p className="py-8 text-center text-body text-text-muted" aria-busy>
+          <p role="status" className="py-8 text-center text-body text-text-muted">
             Loading versions…
           </p>
         ) : loadError ? (
@@ -327,7 +327,7 @@ export function MoodboardVersionsSheet({
                     disabled={busy}
                     onClick={() => void restore(v)}
                     aria-label={`Restore version ${v.revision}`}
-                    className="pressable flex h-11 items-center rounded-md px-2 text-meta font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+                    className="pressable flex h-11 items-center rounded-md px-2 text-meta text-text-secondary hover:text-text-primary disabled:opacity-50"
                   >
                     Restore
                   </button>

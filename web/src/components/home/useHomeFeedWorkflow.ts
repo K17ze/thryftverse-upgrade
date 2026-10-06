@@ -308,7 +308,7 @@ export function useHomeFeedWorkflow() {
     }
     return {
       title: 'No drops live yet',
-      subtitle: 'Check back soon — or browse the catalogue.',
+      subtitle: 'New drops land here as sellers post them.',
       actionLabel: 'Browse all',
       onAction: () => router.push('/explore'),
     };

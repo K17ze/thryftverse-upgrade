@@ -66,6 +66,11 @@ const tick = (ms = 120) =>
 export interface FeedPage {
   units: DiscoveryFeedUnit[];
   nextCursor: string | null;
+  /** listingId → composition-serve attribution, present when the live
+   *  feed came from /feed/discover (the serve's inspectable decision
+   *  block — reason codes flow to FeedExplanationSheet). Fixture mode
+   *  omits it — no serve ran. */
+  metaByListing?: Record<string, feedService.ComposedFeedMeta>;
 }
 
 /** SortKey → wire enum, per endpoint contract. /search/listings ranks by
@@ -176,7 +181,12 @@ async function fetchFeedFixture(_cursor?: string): Promise<FeedPage> {
 }
 
 async function fetchFeedLive(cursor?: string, signal?: AbortSignal): Promise<FeedPage> {
-  const page = await feedService.fetchHomeFeed(signal, { cursor: cursor ?? undefined });
+  // GET /feed/discover — the constrained-composition serve (max-3-
+  // consecutive-type, 30% seller cap, freshness floor) replaces the
+  // chronological /feed/home merge for the guest/baseline read; typed
+  // units are the same envelope, keyed on an opaque cursor, and each
+  // carries decision.reasonCodes the explanation sheet renders.
+  const page = await feedService.fetchDiscoverFeed(signal, { cursor: cursor ?? undefined });
   const units: DiscoveryFeedUnit[] = page.units
     .map((u): DiscoveryFeedUnit | null => {
       if (u.kind === 'listing' && u.listing) {
@@ -211,10 +221,21 @@ async function fetchFeedLive(cursor?: string, signal?: AbortSignal): Promise<Fee
           authorAvatarUri: u.poster.authorAvatar ?? null,
         };
       }
+      if (u.kind === 'moodboard' && u.moodboard) {
+        return {
+          type: 'moodboard' as const,
+          id: `mb-${u.moodboard.id}`,
+          moodboardId: u.moodboard.id,
+          coverUri: u.moodboard.coverUri,
+          aspectRatio: u.moodboard.aspectRatio ?? null,
+          title: u.moodboard.title ?? null,
+          ownerUsername: u.moodboard.curator ?? null,
+        };
+      }
       return null;
     })
     .filter((u): u is DiscoveryFeedUnit => u !== null);
-  return { units, nextCursor: page.nextCursor };
+  return { units, nextCursor: page.nextCursor, metaByListing: page.metaByListing };
 }
 
 export const data = {
@@ -231,6 +252,11 @@ export const data = {
       category?: string;
       query?: string;
       cursor?: string;
+      /** Page-number anchor for `?page=N` deep links — only the first
+       *  fetch of a run carries it; continuation still walks `cursor`.
+       *  Both live contracts support it: /search/listings is page-based
+       *  natively, /listings reads it as an OFFSET. */
+      page?: number;
       limit?: number;
       filters?: ListingFilters;
       sort?: SortKey;
@@ -238,7 +264,7 @@ export const data = {
       signal?: AbortSignal;
     } = {},
   ): Promise<listingsService.ListingPage> {
-    const { category, query, cursor, limit, signal, filters, sort, subcategory } = params;
+    const { category, query, cursor, page, limit, signal, filters, sort, subcategory } = params;
     if (DATA_MODE === 'live') {
       const scopedCategory = category && category !== 'All' ? category : undefined;
       const q = query?.trim();
@@ -255,7 +281,9 @@ export const data = {
             priceMax: filters?.priceMax ?? undefined,
             includeSold: filters?.includeSold || undefined,
             sort: sort ? SEARCH_SORT_WIRE[sort] : undefined,
-            cursor,
+            // /search/listings' `cursor` IS the page number — an anchor
+            // is just the first fetch's page index.
+            cursor: cursor ?? (page !== undefined && page > 1 ? String(page) : undefined),
             limit,
           },
           signal,
@@ -276,6 +304,7 @@ export const data = {
           includeSold: filters?.includeSold || undefined,
           sort: sort ? BROWSE_SORT_WIRE[sort] : undefined,
           cursor,
+          page,
           limit,
         },
         signal,
@@ -329,7 +358,147 @@ export const data = {
       if (filters.priceMin != null) out = out.filter((l) => l.price >= filters.priceMin!);
       if (filters.priceMax != null) out = out.filter((l) => l.price <= filters.priceMax!);
     }
-    return { items: out, nextCursor: null, total: out.length };
+    // Paged reads slice the filtered fixture set — opt-in only: a bare
+    // call still returns the whole corpus (fixture /search matches
+    // client-side over all of LISTINGS, so default reads can't page).
+    // `cursor` is a numeric offset here; `page` mirrors the wire anchor.
+    const pageSize = Math.max(1, limit ?? 100);
+    const startIndex =
+      cursor != null
+        ? Math.max(0, Number.parseInt(cursor, 10) || 0)
+        : page !== undefined && page > 0
+          ? (page - 1) * pageSize
+          : null;
+    if (startIndex === null) {
+      return { items: out, nextCursor: null, total: out.length };
+    }
+    const items = out.slice(startIndex, startIndex + pageSize);
+    const end = startIndex + items.length;
+    return {
+      items,
+      nextCursor: end < out.length ? String(end) : null,
+      total: out.length,
+    };
+  },
+
+  /**
+   * Price-histogram facet — GET /search/price-histogram in live mode.
+   * The request deliberately omits the price bounds: the histogram IS
+   * the domain, so it always describes the set under the non-price
+   * facets (the same scope rule the slider's unfiltered span followed
+   * before the endpoint existed). Client-only facets (colours, onSale)
+   * have no backend predicate and stay out of scope, matching how the
+   * domain behaved when it derived from the loaded page.
+   * Fixture mode IS the backend — it buckets the fixture corpus under
+   * the same predicates with the same integer-pence layout, so the bars
+   * are still a real distribution, never a fabricated one.
+   */
+  async priceHistogram(
+    params: {
+      query?: string;
+      category?: string;
+      subcategory?: string;
+      filters?: ListingFilters;
+      buckets?: number;
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<listingsService.PriceHistogramResult | null> {
+    const { query, category, subcategory, filters, buckets = 20 } = params;
+    if (DATA_MODE === 'live') {
+      return listingsService.fetchPriceHistogram(
+        {
+          q: query?.trim() || undefined,
+          category: category && category !== 'All' ? category : undefined,
+          categories: filters?.categories,
+          subcategory,
+          brands: filters?.brands,
+          sizes: filters?.sizes,
+          conditions: filters?.conditions,
+          includeSold: filters?.includeSold || undefined,
+          buckets,
+        },
+        signal,
+      );
+    }
+    await tick();
+    // Fixture parity — the same scope predicates data.listings applies,
+    // minus the price bounds.
+    let pool = LISTINGS;
+    if (category && category !== 'All') {
+      const c = category.toLowerCase();
+      pool = pool.filter(
+        (l) => l.category.toLowerCase() === c || l.subcategory?.toLowerCase() === c,
+      );
+    }
+    if (query) {
+      const q = query.toLowerCase();
+      pool = pool.filter(
+        (l) =>
+          l.title.toLowerCase().includes(q) ||
+          l.brand?.toLowerCase().includes(q) ||
+          l.category.toLowerCase().includes(q) ||
+          l.subcategory?.toLowerCase().includes(q),
+      );
+    }
+    if (subcategory) {
+      const s = subcategory.toLowerCase();
+      pool = pool.filter((l) => l.subcategory?.toLowerCase() === s);
+    }
+    if (filters) {
+      const cats = filters.categories.map((c) => c.toLowerCase());
+      const brands = filters.brands.map((b) => b.toLowerCase());
+      const sizes = filters.sizes.map((s) => s.toLowerCase());
+      if (!filters.includeSold) {
+        pool = pool.filter((l) => !l.isSold && l.status !== 'sold');
+      }
+      if (cats.length > 0) {
+        pool = pool.filter((l) => cats.includes(l.category.toLowerCase()));
+      }
+      if (filters.conditions.length > 0) {
+        pool = pool.filter((l) => filters.conditions.includes(l.condition));
+      }
+      if (brands.length > 0) {
+        pool = pool.filter((l) =>
+          brands.some((b) => (l.brand ?? '').toLowerCase().includes(b)),
+        );
+      }
+      if (sizes.length > 0) {
+        pool = pool.filter((l) =>
+          sizes.some((s) => (l.size ?? '').toLowerCase().includes(s)),
+        );
+      }
+    }
+    const pence = pool
+      .map((l) => Math.round(l.price * 100))
+      .filter((p) => Number.isFinite(p));
+    if (pence.length === 0) {
+      return { minPence: null, maxPence: null, bucketWidthPence: null, buckets: [] };
+    }
+    const minPence = Math.min(...pence);
+    const maxPence = Math.max(...pence);
+    // Degenerate domain — same honesty rule as the wire contract.
+    if (minPence === maxPence) {
+      return { minPence, maxPence, bucketWidthPence: null, buckets: [] };
+    }
+    const positions = maxPence - minPence + 1;
+    const wanted = Math.min(Math.max(1, Math.floor(buckets)), 30);
+    const widthPence = Math.max(1, Math.ceil(positions / wanted));
+    const bucketCount = Math.ceil(positions / widthPence);
+    const counts = new Array<number>(bucketCount).fill(0);
+    for (const p of pence) {
+      const idx = Math.min(bucketCount - 1, Math.floor((p - minPence) / widthPence));
+      counts[idx] += 1;
+    }
+    return {
+      minPence,
+      maxPence,
+      bucketWidthPence: widthPence,
+      buckets: counts.map((count, i) => ({
+        startPence: minPence + i * widthPence,
+        endPence: Math.min(minPence + (i + 1) * widthPence - 1, maxPence),
+        count,
+      })),
+    };
   },
 
   async feed(cursor?: string, signal?: AbortSignal): Promise<FeedPage> {

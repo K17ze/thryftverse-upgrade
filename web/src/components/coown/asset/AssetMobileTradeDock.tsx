@@ -26,7 +26,7 @@ export function AssetMobileTradeDock({
 }: AssetMobileTradeDockProps) {
   return (
     <div
-      className="fixed inset-x-0 z-sticky border-t border-border-subtle bg-header/95 backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 z-sticky border-t border-border-subtle bg-header md:hidden"
       style={{ bottom: 'calc(68px + env(safe-area-inset-bottom))' }}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3">

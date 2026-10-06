@@ -35,7 +35,7 @@ export function DistributionsTable({
         </p>
       ) : (
         <>
-          <div className="mt-4 hidden gap-4 border-b border-border-subtle px-1 pb-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted md:grid md:grid-cols-[minmax(0,1fr)_8rem_9rem_6.5rem_6rem_7rem]">
+          <div className="mt-4 hidden gap-4 border-b border-border-subtle px-1 pb-2 text-label tracking-label text-text-muted md:grid md:grid-cols-[minmax(0,1fr)_8rem_9rem_6.5rem_6rem_7rem]">
             <span>Asset</span>
             <span>Kind</span>
             <span className="text-right">Units × rate</span>

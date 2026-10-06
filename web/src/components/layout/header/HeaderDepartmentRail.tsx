@@ -22,14 +22,14 @@ export function HeaderDepartmentRail() {
             key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
-            className={`pressable relative shrink-0 px-3 py-2.5 text-body-emphasis ${
+            className={`pressable relative shrink-0 px-3 py-2 text-body-emphasis after:absolute after:-inset-y-1 after:content-[''] ${
               active ? 'text-text-primary' : 'text-text-secondary'
             }`}
           >
             {t(`chrome.nav.${item.labelKey}`)}
             {active ? (
               <span
-                className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-text-primary"
+                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-text-primary"
                 aria-hidden
               />
             ) : null}

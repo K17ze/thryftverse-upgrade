@@ -1,6 +1,7 @@
 'use client';
 
 import { AppImage } from '@/components/ui/AppImage';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import type { OwnerBoard } from '@/components/profile/useOwnerBoards';
 import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
@@ -32,7 +33,7 @@ export function BoardRow({
         type="button"
         onClick={onToggle}
         aria-pressed={onBoard}
-        className="pressable flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-row"
+        className="pressable flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-alt"
       >
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
           <AppImage
@@ -56,16 +57,7 @@ export function BoardRow({
             {board.kind === 'moodboard' ? ' · moodboard' : ''}
           </span>
         </span>
-        <span
-          aria-hidden
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-            onBoard
-              ? 'border-transparent bg-brand text-text-inverse'
-              : 'border-border text-transparent'
-          }`}
-        >
-          <Icon name="check" size={14} />
-        </span>
+        <CheckMark checked={onBoard} />
       </button>
     </li>
   );

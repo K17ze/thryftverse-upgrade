@@ -19,6 +19,8 @@
 
 import type { Listing } from '@/lib/contracts/domain';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
+import { DATA_MODE } from '@/lib/api/client';
+import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 
 interface PdpSignalRowProps {
   listing: Listing;
@@ -29,9 +31,13 @@ export function PdpSignalRow({ listing }: PdpSignalRowProps) {
   // "it's gone", which the sold state already owns.
   if (listing.isSold === true || listing.status === 'sold') return null;
 
+  // W30-A: shipping_payer IS honoured at order write — a 'seller' line
+  // bills £0, so the covered claim is true in live mode. A bare "0
+  // shipping" price still isn't a payer flag — fixture only.
   const freePostage =
     listing.shippingPayer === 'seller' ||
-    (typeof listing.shippingPrice === 'number' && listing.shippingPrice === 0);
+    (DATA_MODE !== 'live' &&
+      (typeof listing.shippingPrice === 'number' && listing.shippingPrice === 0));
 
   const policy = listing.returnPolicy;
   const returnsLabel =
@@ -52,7 +58,7 @@ export function PdpSignalRow({ listing }: PdpSignalRowProps) {
   // postage first (the conversion lever), then the concrete policy; the
   // platform protection claim still sits in PdpShippingInfo below.
   const signals: { icon: AppIconName; label: string }[] = [];
-  if (freePostage) signals.push({ icon: 'box', label: 'Free delivery' });
+  if (freePostage) signals.push({ icon: 'box', label: SELLER_COVERED_POSTAGE_LABEL });
   if (returnsLabel) signals.push({ icon: 'repeat', label: returnsLabel });
   if (protectionLabel) signals.push({ icon: 'shieldCheck', label: protectionLabel });
   const visible = signals.slice(0, 2);
@@ -63,7 +69,7 @@ export function PdpSignalRow({ listing }: PdpSignalRowProps) {
     <ul className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-caption text-text-secondary">
       {visible.map((s) => (
         <li key={s.label} className="flex items-center gap-1">
-          <Icon name={s.icon} size={13} className="shrink-0 text-commerce-trust" />
+          <Icon name={s.icon} size={14} className="shrink-0 text-commerce-trust" />
           {s.label}
         </li>
       ))}

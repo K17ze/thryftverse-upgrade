@@ -18,6 +18,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { syncStoreAcrossTabs } from './crossTabSync';
 import {
   DEFAULT_PERSONALISATION,
   type AccountStatus,
@@ -613,6 +614,11 @@ export const useSettingsPrefs = create<SettingsPrefsState>()(
     },
   ),
 );
+
+// Cross-tab sync — a settings change in one tab (notification matrix,
+// privacy flags, accessibility, security state) lands in every other
+// tab's settings surfaces instead of diverging until reload.
+syncStoreAcrossTabs({ store: useSettingsPrefs });
 
 /** True when any of the supplied keys is enabled on the channel — the
  * honest master posture (mirrors mobile's enabledCount > 0). */

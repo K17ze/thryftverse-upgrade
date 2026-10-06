@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import type { Listing } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon } from '@/components/ui/Icon';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SellField, INPUT_CLASS } from '@/components/sell/SellField';
 import { formatPrice } from '@/lib/utils/format';
@@ -46,7 +46,7 @@ export function ListingStep({
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2" aria-busy aria-label="Loading your listings">
+      <div role="status" className="flex flex-col gap-2" aria-busy aria-label="Loading your listings">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex items-center gap-3 py-2.5">
             <Skeleton className="h-14 w-11 shrink-0 rounded-md" />
@@ -131,16 +131,7 @@ export function ListingStep({
                       {formatPrice(listing.price)}
                     </span>
                   </span>
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                      isSelected
-                        ? 'border-brand bg-brand text-text-inverse'
-                        : 'border-border'
-                    }`}
-                    aria-hidden
-                  >
-                    {isSelected ? <Icon name="check" size={12} /> : null}
-                  </span>
+                  <RadioMark checked={isSelected} />
                 </button>
               </li>
             );

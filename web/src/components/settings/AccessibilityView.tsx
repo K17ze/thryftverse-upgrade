@@ -122,7 +122,7 @@ export function AccessibilityView() {
             </p>
           </div>
         ) : (
-          <div aria-busy aria-label="Loading text size">
+          <div role="status" aria-busy aria-label="Loading text size">
             <Skeleton className="m-4 h-18 rounded-lg sm:m-5" />
           </div>
         )}
@@ -147,7 +147,7 @@ export function AccessibilityView() {
               />
             ))
           ) : (
-            <div aria-busy aria-label={`Loading ${group.section.toLowerCase()} settings`}>
+            <div role="status" aria-busy aria-label={`Loading ${group.section.toLowerCase()} settings`}>
               <Skeleton className="h-13 w-full rounded-none" />
             </div>
           )}

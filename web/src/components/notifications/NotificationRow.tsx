@@ -59,7 +59,7 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
               (scanability), so the overlay badge stays; the glyph is
               sized ≥14px so it reads as the kind mark, not a smudge. */}
           <span
-            className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border-subtle bg-surface-elevated ${accent.className}`}
+            className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-elevated ${accent.className}`}
             aria-hidden
           >
             <Icon name={accent.icon} size={14} filled={accent.filled} />
@@ -133,7 +133,6 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
               <button
                 type="button"
                 aria-label="Mark as read"
-                title="Mark as read"
                 onClick={(e) => {
                   e.stopPropagation();
                   // The button unmounts when unread clears — land focus
@@ -160,14 +159,13 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
               <button
                 type="button"
                 aria-label="Dismiss notification"
-                title="Dismiss"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDismiss(n);
                 }}
                 className={`${hoverBtn} hover:text-danger-text`}
               >
-                <Icon name="close" size={15} />
+                <Icon name="close" size={16} />
               </button>
             </span>
           ) : null}
@@ -182,7 +180,7 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
   // At lg the row is a real grid — icon | copy | entity thumb | time +
   // actions — inside the widened feed column.
   const className =
-    'group/nrow flex w-full items-start gap-3 px-2 py-3 text-left hover:bg-row-pressed lg:grid lg:grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(0,10rem)] lg:items-center lg:gap-x-4 lg:py-2.5';
+    'group/nrow flex w-full items-start gap-3 px-2 py-3 text-left hover:bg-row active:bg-row-pressed lg:grid lg:grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(0,10rem)] lg:items-center lg:gap-x-4 lg:py-2.5';
   const label = `${n.text}${n.unread ? ' — unread' : ''}`;
 
   // In-row actions need the stretched-layer pattern — real buttons can't

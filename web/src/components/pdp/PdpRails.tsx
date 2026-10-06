@@ -61,7 +61,7 @@ export function PdpRails({
   const viewedIds = useRecentlyViewed((s) => s.listingIds);
   const seen = useMemo(() => new Set(viewedIds), [viewedIds]);
   const tileClass = (id: string) =>
-    `w-[150px] shrink-0 sm:w-[180px]${
+    `w-37.5 shrink-0 sm:w-45${
       hydrated && seen.has(id) ? ' [&_h3_span]:text-text-secondary' : ''
     }`;
 
@@ -93,7 +93,7 @@ export function PdpRails({
         <Skeleton className="mb-4 h-5 w-48" />
         <div className="flex gap-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="aspect-[0.8] w-40 shrink-0 rounded-lg" />
+            <Skeleton key={i} className="aspect-product w-40 shrink-0 rounded-lg" />
           ))}
         </div>
       </div>
@@ -132,13 +132,13 @@ export function PdpRails({
                 <span className="flex items-center gap-1 text-body-emphasis font-semibold text-text-primary">
                   <span className="clamp-1">@{sellerUsername}</span>
                   {seller?.verified ? (
-                    <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" />
+                    <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />
                   ) : null}
                 </span>
                 <span className="mt-0.5 flex items-center gap-1 text-meta font-normal text-text-secondary">
                   {typeof seller?.rating === 'number' ? (
                     <>
-                      <Icon name="star" filled size={11} className="shrink-0 text-rating-star" />
+                      <Icon name="star" filled size={12} className="shrink-0 text-rating-star" />
                       <span className="tnum">{seller.rating.toFixed(1)}</span>
                       {seller.reviewCount ? (
                         <span>· {formatCount(seller.reviewCount)} reviews</span>
@@ -154,6 +154,7 @@ export function PdpRails({
               <Link
                 href={`/u/${sellerUsername}`}
                 className="pressable shrink-0 rounded-md px-2 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+                {...{ 'data-module-origin': 'pdp-seller-shop' }}
               >
                 Visit shop
               </Link>
@@ -166,10 +167,16 @@ export function PdpRails({
               More from this seller
             </PdpSectionTitle>
           )}
-          <PdpRailScroller>
+          <PdpRailScroller
+            label={sellerUsername ? `More from @${sellerUsername}` : 'More from this seller'}
+          >
             {sellerItems.map((item) => (
               <div key={item.id} role="listitem" className={tileClass(item.id)}>
-                <ProductTile item={mapListingToDiscoverySummary(item)} />
+                <ProductTile
+                  item={mapListingToDiscoverySummary(item)}
+                  sizes="(max-width: 640px) 150px, 180px"
+                  moduleOrigin="pdp-more-from-seller"
+                />
               </div>
             ))}
           </PdpRailScroller>
@@ -184,18 +191,24 @@ export function PdpRails({
               {similarItems.length} {similarItems.length === 1 ? 'item' : 'items'}
             </span>
           </div>
-          <PdpRailScroller>
+          <PdpRailScroller label={similarTitle}>
             {similarItems.map((item) => (
               <div key={item.id} role="listitem" className={tileClass(item.id)}>
-                <ProductTile item={mapListingToDiscoverySummary(item)} />
+                <ProductTile
+                  item={mapListingToDiscoverySummary(item)}
+                  sizes="(max-width: 640px) 150px, 180px"
+                  moduleOrigin="pdp-similar"
+                />
               </div>
             ))}
           </PdpRailScroller>
         </section>
       ) : similarLoading ? (
         /* Related-listings read in flight — a quiet skeleton band, never
-           a fixture rail standing in for live results. */
-        <section className="border-t border-border-subtle py-6" aria-busy aria-hidden>
+           a fixture rail standing in for live results. Decorative-only:
+           aria-hidden, so no aria-busy (dead attr on a hidden subtree —
+           detector 13 grammar, matching the isLoading skeleton above). */
+        <section className="border-t border-border-subtle py-6" aria-hidden>
           <div className="mb-4 px-4 sm:px-6">
             <Skeleton className="h-5 w-40" />
           </div>
@@ -203,7 +216,7 @@ export function PdpRails({
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton
                 key={i}
-                className="aspect-[0.8] w-[150px] shrink-0 rounded-lg sm:w-[180px]"
+                className="aspect-product w-37.5 shrink-0 rounded-lg sm:w-45"
               />
             ))}
           </div>

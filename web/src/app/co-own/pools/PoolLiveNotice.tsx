@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 export function PoolLiveNotice() {
   const router = useRouter();
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
       <EmptyState
         icon="people"
         title="Pools aren't available in this build"

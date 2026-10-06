@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { Conversation } from '@/lib/contracts/domain';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import {
   conversationTitle,
   formatInboxTimestamp,
@@ -71,14 +71,13 @@ function RequestRowImpl({
               <Button variant="primary" size="sm" fullWidth onClick={onAccept}>
                 Accept
               </Button>
-              <button
-                type="button"
+              <IconButton
+                name="ban"
                 onClick={onBlock}
                 aria-label={`Block ${conversationTitle(c)}`}
-                className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-danger-text"
-              >
-                <Icon name="ban" size={18} />
-              </button>
+                size={18}
+                className="shrink-0 hover:text-danger-text"
+              />
             </div>
           </div>
         </div>

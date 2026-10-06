@@ -100,9 +100,9 @@ export function MarketHeader({
             <AppImage
               src={asset.imageUrl}
               alt={asset.title}
-              aspectRatio={1}
-              sizes="96px"
-              className="h-18 w-18 rounded-lg"
+              sizes="72px"
+              priority
+              className="aspect-square h-18 w-18 rounded-lg"
             />
           </button>
           <div className="min-w-0">
@@ -117,7 +117,7 @@ export function MarketHeader({
               />
               <span className="font-semibold text-text-primary">@{asset.issuer.username}</span>
               {tier ? (
-                <Icon name="verified" size={13} className="text-commerce-trust" aria-label={tier} />
+                <Icon name="verified" size={14} className="text-commerce-trust" aria-label={tier} />
               ) : null}
               {asset.issuer.location ? (
                 <>
@@ -133,7 +133,7 @@ export function MarketHeader({
           {/* Shared tag — the dot carries the halted/exiting tone. */}
           <LifecycleTag asset={asset} />
           <span
-            className="rounded border border-border-subtle px-1.5 py-0.5 text-micro font-semibold tracking-[0.08em] text-text-muted tnum"
+            className="rounded border border-border px-1.5 py-0.5 text-micro font-semibold tracking-label text-text-muted tnum"
             title="Single-price settlement"
           >
             1ZE

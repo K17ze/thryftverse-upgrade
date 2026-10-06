@@ -32,6 +32,13 @@ import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
 export type OfferRowAction = 'accept' | 'counter' | 'decline' | 'cancel';
 
+/** The lg board grid — thumb | item | counterparty | offer | status |
+ *  actions. Status and actions are FIXED tracks so every row's columns
+ *  align (auto tracks would size per-row and break the board); exported
+ *  so the list's column header shares the template — LedgerList grammar. */
+export const OFFER_ROW_GRID =
+  'lg:grid-cols-[3.5rem_minmax(0,1fr)_9.5rem_8.5rem_6rem_18rem]';
+
 /**
  * Actions derived from the server's actual authorization rules — the
  * mobile role/state matrix (components/offers/OfferRow.resolveOfferActions):
@@ -245,7 +252,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
       </>
     ) : offer.status === 'accepted' ? (
       <p className="flex items-center gap-1.5 text-caption text-success-text">
-        <Icon name="check" size={13} filled />
+        <Icon name="check" size={14} filled />
         Deal made —{' '}
         {offerOrderId(offer) ? (
           <Link
@@ -262,7 +269,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
 
   return (
     <li className="py-4">
-      <div className="flex items-center gap-3 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_11rem_9.5rem_auto_auto] lg:gap-x-5">
+      <div className={`flex items-center gap-3 lg:grid ${OFFER_ROW_GRID} lg:gap-x-5`}>
         <Link
           href={`/item/${offer.listingId}`}
           className="pressable w-14 shrink-0 overflow-hidden rounded-md"
@@ -271,10 +278,9 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
           <AppImage
             src={getListingCoverUri(listing?.images)}
             alt={listing?.title ?? 'Listing'}
-            aspectRatio={0.8}
             focalPoint={getCategoryFocalPoint(listing?.category)}
             sizes="56px"
-            className="w-full"
+            className="aspect-product w-full"
           />
         </Link>
 
@@ -292,7 +298,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
               </span>
             </span>
             <span className="flex items-center gap-1 text-text-muted">
-              <Icon name="clock" size={11} />
+              <Icon name="clock" size={12} />
               {timeAgo(offer.updatedAt)}
             </span>
           </p>
@@ -316,7 +322,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
               href={`/inbox/${offer.conversationId}`}
               className="pressable mt-1.5 inline-flex items-center gap-1 text-caption text-text-secondary hover:text-text-primary"
             >
-              <Icon name="chat" size={13} />
+              <Icon name="chat" size={14} />
               View conversation
             </Link>
           ) : null}
@@ -330,13 +336,16 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
             <span className="font-medium text-text-primary">@{counterpartyName}</span>
           </p>
           <p className="mt-0.5 flex items-center gap-1 text-caption text-text-muted">
-            <Icon name="clock" size={11} />
+            <Icon name="clock" size={12} />
             {timeAgo(offer.updatedAt)}
           </p>
         </div>
 
         <div className="shrink-0 text-right lg:justify-self-end">
-          <p className="tnum text-body-large font-bold text-text-primary">
+          {/* price-list, the same role the mobile row and the bid docks
+              use (audit C2) — the amount is the dominant object of this
+              cell; the struck ask and expiry read as one step below. */}
+          <p className="tnum text-price-list text-text-primary">
             {formatPrice(offer.amount)}
           </p>
           {/* An at-ask offer has no discount to strike through. */}
@@ -359,7 +368,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
         {/* Desktop action cell — last grid column, so the cluster sits on
             the same line as the offer instead of a second bottom row. */}
         {trailingCluster ? (
-          <div className="hidden lg:flex lg:items-center lg:justify-end lg:gap-2">
+          <div className="hidden lg:flex lg:flex-wrap lg:items-center lg:justify-end lg:gap-2">
             {trailingCluster}
           </div>
         ) : null}

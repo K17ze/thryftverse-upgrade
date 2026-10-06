@@ -340,7 +340,7 @@ export function SendMoneyView() {
 
   if (step === 'unknown') {
     return (
-      <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+      <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
         <UnknownOutcomeState
           body="The confirmation never arrived — the transfer may still have been recorded. Check Recent transfers before sending again; resending with unchanged details replays the same transfer safely."
           onCheckStatus={() => void checkSendStatus()}
@@ -369,7 +369,7 @@ export function SendMoneyView() {
 
   // ── Compose + review + error ──
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={handleBack} />
         <div>
@@ -382,7 +382,7 @@ export function SendMoneyView() {
 
       {isOffline ? (
         <p className="mx-4 mt-4 flex items-center gap-2 border-b border-border-subtle bg-danger-subtle px-4 py-3 text-caption text-text-primary sm:mx-6">
-          <Icon name="warning" size={15} className="shrink-0 text-danger-text" />
+          <Icon name="warning" size={16} className="shrink-0 text-danger-text" />
           You&apos;re offline — sending is unavailable until you reconnect.
         </p>
       ) : null}

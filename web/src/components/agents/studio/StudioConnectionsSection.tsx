@@ -37,7 +37,7 @@ export function StudioConnectionsSection({
 
   return (
     <div>
-      <p className="px-4 text-label uppercase tracking-[0.08em] text-text-muted sm:px-6">
+      <p className="px-4 text-label uppercase tracking-label text-text-muted sm:px-6">
         Server connections
       </p>
       <p className="mt-1 px-4 text-caption text-text-muted sm:px-6">
@@ -97,7 +97,7 @@ export function StudioConnectionsSection({
 
       {/* The list — flat rows over hairlines */}
       {loading ? (
-        <div className="mt-3 border-y border-border-subtle px-4 sm:px-6" aria-busy>
+        <div role="status" aria-label="Loading connections" className="mt-3 border-y border-border-subtle px-4 sm:px-6" aria-busy>
           {[0, 1].map((i) => (
             <div key={i} className="flex items-start gap-3 py-4">
               <Skeleton className="h-5 w-5 rounded-full" />

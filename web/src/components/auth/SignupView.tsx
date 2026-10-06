@@ -13,6 +13,7 @@ import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthField } from '@/components/auth/AuthField';
 import { PasswordStrength } from '@/components/auth/PasswordStrength';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { useSession } from '@/lib/session/SessionProvider';
 import { clearReferralCode, peekReferralCode } from '@/lib/referralAttribution';
@@ -105,7 +106,7 @@ function SignupForm() {
         <p className="mt-3 flex items-center gap-2 text-caption text-text-secondary">
           <Icon name="people" size={14} className="shrink-0 text-brand" />
           Invited — referral code{' '}
-          <code className="font-semibold tracking-[0.1em] text-text-primary">{referralCode}</code>{' '}
+          <code className="font-semibold tracking-widest text-text-primary">{referralCode}</code>{' '}
           applies automatically.
         </p>
       ) : null}
@@ -178,12 +179,10 @@ function SignupForm() {
               }}
               className="peer sr-only"
             />
-            <span
-              aria-hidden
-              className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-border bg-input text-text-inverse transition-colors peer-checked:border-brand peer-checked:bg-brand peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand"
-            >
-              {terms ? <Icon name="check" size={12} /> : null}
-            </span>
+            <CheckMark
+              checked={terms}
+              className="mt-px peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface"
+            />
             <span className="text-caption text-text-secondary">
               I agree to the{' '}
               <a

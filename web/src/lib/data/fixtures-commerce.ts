@@ -10,6 +10,10 @@
 
 import type { Listing, ListingCondition, Order, User } from '@/lib/contracts/domain';
 import {
+  OFFER_EXPIRY_DEFAULT_HOURS,
+  OFFER_EXPIRY_MAX_HOURS,
+} from '@/lib/commerce/marketplaceWindows';
+import {
   BUNDLE_RULE,
   LISTINGS,
   MY_LISTINGS,
@@ -56,7 +60,12 @@ export interface CommerceOffer {
 
 // Offer deadlines are relative so fixtures never lazily-expire into a
 // state the demo journeys can't exercise — hardcoded dates rot overnight.
-const offerExpires = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+// Windows are DAY-scale (2-7 days) and must stay inside the backend's
+// enforced offer bounds (routes/listingOffers.ts: expiryHours 1-168h,
+// default 48) — an hour-scale fixture demos a flash-sale the API can
+// never produce, and a >7-day one is a state the API rejects with 400.
+const offerExpiresInDays = (days: number) =>
+  new Date(Date.now() + days * 24 * 3_600_000).toISOString();
 
 export const OFFERS: CommerceOffer[] = [
   {
@@ -72,7 +81,9 @@ export const OFFERS: CommerceOffer[] = [
     counterRound: 0,
     createdAt: '2026-09-25T08:10:00Z',
     updatedAt: '2026-09-25T08:10:00Z',
-    expiresAt: offerExpires(26),
+    // Near-expiry — the offers surface's urgent countdown tone needs a
+    // row close to its deadline (2 days, the shortest day-scale window).
+    expiresAt: offerExpiresInDays(2),
   },
   {
     // Received — already countered by me, waiting on the buyer
@@ -88,7 +99,7 @@ export const OFFERS: CommerceOffer[] = [
     conversationId: 'c4', // DM with u2 (scott_art)
     createdAt: '2026-09-23T15:40:00Z',
     updatedAt: '2026-09-24T09:05:00Z',
-    expiresAt: offerExpires(20),
+    expiresAt: offerExpiresInDays(3),
   },
   {
     // Received — accepted, became a completed sale (ord-1021)
@@ -118,7 +129,7 @@ export const OFFERS: CommerceOffer[] = [
     conversationId: 'c1', // DM with u3 (dankdunksuk) — the £130/£135 thread on l4
     createdAt: '2026-09-25T09:20:00Z',
     updatedAt: '2026-09-25T09:22:00Z',
-    expiresAt: offerExpires(22),
+    expiresAt: offerExpiresInDays(5),
   },
   {
     // Sent — still pending
@@ -134,7 +145,9 @@ export const OFFERS: CommerceOffer[] = [
     conversationId: 'c3', // DM with u5 (archive.thread)
     createdAt: '2026-09-25T11:45:00Z',
     updatedAt: '2026-09-25T11:45:00Z',
-    expiresAt: offerExpires(30),
+    // The enforced maximum window (OFFER_EXPIRY_MAX_HOURS = 7 days) —
+    // exercises the long-countdown rendering ("7d 0h left").
+    expiresAt: offerExpiresInDays(OFFER_EXPIRY_MAX_HOURS / 24),
   },
   {
     // Sent — declined
@@ -159,12 +172,13 @@ export function offerDirection(offer: CommerceOffer, viewerId = 'me'): 'received
 
 /** Fixture-mode send — appends a pending sent offer (session-local truth).
  *  expiryHours mirrors the create-offer payload the server uses to compute
- *  expires_at; conversationId threads the negotiation into a DM when the
+ *  expires_at (default OFFER_EXPIRY_DEFAULT_HOURS, the backend zod
+ *  default); conversationId threads the negotiation into a DM when the
  *  offer was composed inside one (listing_offers.conversation_id). */
 export function recordSentOffer(
   listing: Listing,
   amount: number,
-  expiryHours = 48,
+  expiryHours: number = OFFER_EXPIRY_DEFAULT_HOURS,
   conversationId?: string | null,
 ): CommerceOffer {
   const offer: CommerceOffer = {
@@ -203,7 +217,7 @@ export function counterOffer(
   offer: CommerceOffer,
   amount: number,
   byUserId = 'me',
-  expiryHours = 48,
+  expiryHours: number = OFFER_EXPIRY_DEFAULT_HOURS,
 ): void {
   offer.amount = amount;
   offer.status = 'countered';
@@ -229,9 +243,16 @@ export const SHIPPING_FEE = 3.49;
  */
 export function protectionFeeFor(listing: Pick<Listing, 'price' | 'priceWithProtection'>): number {
   if (typeof listing.priceWithProtection === 'number') {
-    return Math.max(0, listing.priceWithProtection - listing.price);
+    // Server-computed figure preferred verbatim — rounded to kill float
+    // dust from the subtraction, never re-derived.
+    return Math.max(0, Math.round((listing.priceWithProtection - listing.price) * 100) / 100);
   }
-  return Math.round((listing.price * 0.05 + 0.7) * 100) / 100;
+  // Integer-pence mirror of backend platformChargePence (5% + £0.70, min
+  // 2%, round-half-up) — the displayed fee equals the fee POST /orders
+  // charges; the float formula under-shoots by 1p on half-penny subtotals.
+  const pence = Math.max(0, Math.round(listing.price * 100));
+  if (pence <= 0) return 0;
+  return Math.round(Math.max(pence * 0.05 + 70, pence * 0.02)) / 100;
 }
 
 export interface OrderTotals {
@@ -267,9 +288,15 @@ export interface OrderDetailInfo {
   orderId: string;
   carrier: string | null;
   service: string | null;
+  /** Gross item price — before any bundle discount (the listing's price). */
   itemPrice: number;
   protectionFee: number;
   shippingFee: number;
+  /** W26-B: the seller-funded bundle discount the order wrote (0 when the
+   *  checkout didn't qualify). itemPrice − bundleDiscount = the net the
+   *  buyer paid for the item. */
+  bundleDiscount: number;
+  bundleDiscountPct: number;
   timeline: OrderTimelineStep[];
 }
 
@@ -282,6 +309,8 @@ export const ORDER_DETAILS: Record<string, OrderDetailInfo> = {
     itemPrice: 95,
     protectionFee: 5.3,
     shippingFee: 0,
+    bundleDiscount: 0,
+    bundleDiscountPct: 0,
     timeline: [
       { key: 'ordered', label: 'Order placed', at: '2026-09-24T18:00:00Z' },
       { key: 'shipped', label: 'Shipped by ellawears', at: '2026-09-25T08:30:00Z' },
@@ -295,6 +324,8 @@ export const ORDER_DETAILS: Record<string, OrderDetailInfo> = {
     itemPrice: 175,
     protectionFee: 9.1,
     shippingFee: 0,
+    bundleDiscount: 0,
+    bundleDiscountPct: 0,
     timeline: [
       { key: 'ordered', label: 'Order placed', at: '2026-09-10T11:00:00Z' },
       { key: 'shipped', label: 'Shipped by ellawears', at: '2026-09-11T09:15:00Z' },
@@ -308,6 +339,8 @@ export const ORDER_DETAILS: Record<string, OrderDetailInfo> = {
     itemPrice: 32,
     protectionFee: 2.9,
     shippingFee: 0,
+    bundleDiscount: 0,
+    bundleDiscountPct: 0,
     timeline: [
       { key: 'ordered', label: 'Order placed', at: '2026-08-28T09:00:00Z' },
       { key: 'shipped', label: 'You shipped this order', at: '2026-08-29T10:00:00Z' },
@@ -331,6 +364,10 @@ export function orderDetailFor(order: Order): OrderDetailInfo {
   const isSale = order.sellerId === 'me';
   return {
     orderId: order.id,
+    // bundleDiscount/bundleDiscountPct filled at the return — fixture path
+    // has no bundle discount on legacy orders.
+    bundleDiscount: 0,
+    bundleDiscountPct: 0,
     // No authored fulfilment for this order — the carrier/service stay
     // unset rather than printing a courier the seller never chose.
     carrier: null,
@@ -407,7 +444,10 @@ export function recordOrder(
   const now = Date.now();
   return groups.map((group, index) => {
     const choice = options?.delivery?.[group.sellerId];
-    const itemPrice = round2(group.subtotal - group.discount);
+    // itemPrice stays GROSS — the bundle discount is its own ledger line
+    // now (same shape as the live order: subtotal net, discount separate).
+    const itemPrice = round2(group.subtotal);
+    const bundleDiscount = round2(group.discount);
     const protectionFee = round2(
       group.items.reduce((sum, l) => sum + protectionFeeFor(l), 0),
     );
@@ -420,8 +460,11 @@ export function recordOrder(
       buyerId: 'me',
       sellerId: group.sellerId,
       status: 'paid',
-      totalPrice: round2(itemPrice + protectionFee + shippingFee),
+      totalPrice: round2(itemPrice - bundleDiscount + protectionFee + shippingFee),
       createdAt: new Date(now).toISOString(),
+      bundleDiscountGbp: bundleDiscount,
+      bundleDiscountPct: group.qualifies ? Math.round(BUNDLE_RULE.discountPct * 100) : 0,
+      listSubtotalGbp: itemPrice,
     };
     if (
       options?.verificationRequested ||
@@ -439,6 +482,8 @@ export function recordOrder(
       carrier: choice?.carrierId ?? null,
       service: choice?.serviceName ?? null,
       itemPrice,
+      bundleDiscount,
+      bundleDiscountPct: group.qualifies ? Math.round(BUNDLE_RULE.discountPct * 100) : 0,
       protectionFee,
       shippingFee,
       timeline: [
@@ -520,10 +565,11 @@ export function updateListing(id: string, input: NewListingInput): Listing | nul
   listing.subcategory = input.subcategory;
   listing.description = input.description;
   listing.tags = input.tags?.length ? [...input.tags] : undefined;
-  // Keep the derived protection total consistent with the new price.
+  // Keep the derived protection total consistent with the new price —
+  // same integer-pence fee math protectionFeeFor applies.
   if (listing.priceWithProtection != null) {
     listing.priceWithProtection =
-      Math.round((input.price + input.price * 0.05 + 0.7) * 100) / 100;
+      Math.round((input.price + protectionFeeFor({ price: input.price })) * 100) / 100;
   }
   return listing;
 }
@@ -609,6 +655,7 @@ import type {
   DispatchExtension,
   FulfilmentSnapshot,
   OrderAuthentication,
+  OrderSaleReceipt,
   OrderTrackingEvent,
   ReturnCase,
   ReturnCaseStatus,
@@ -876,6 +923,9 @@ export interface OrderEnrichment {
   reviewResponse?: { text: string; createdAt: string } | null;
   dispatchExtension?: DispatchExtension | null;
   fulfilmentSnapshot?: FulfilmentSnapshot | null;
+  /** W28-A: authored live-sale receipt — the hook re-marks it isPreview so
+   *  the simulated clip/timeline is always labelled as demo content. */
+  saleReceipt?: OrderSaleReceipt | null;
   /** Authored timeline override — wins over the derived steps. */
   timeline?: OrderTimelineStep[];
 }
@@ -901,6 +951,42 @@ export const ORDER_ENRICHMENT: Record<string, OrderEnrichment> = {
       { id: 'e-1042-3', at: hoursAgo(14), label: 'Arrived at delivery office', location: 'South East DO' },
       { id: 'e-1042-4', at: hoursAgo(5), label: 'Out for delivery', tone: 'normal' },
     ],
+    // W28-A demo receipt — this order is presented as a live-show win.
+    // clip.status 'no_recording' is the honest state (fixture mode has no
+    // capture); the hook adds isPreview so the surface stays labelled.
+    saleReceipt: {
+      orderId: 'ord-1042',
+      lotId: 'lot-fix-1042',
+      sessionId: 'stream-fix-1',
+      sessionTitle: 'Friday night vintage drop',
+      listingId: 'l17',
+      lotNumber: 4,
+      soldAt: daysAgo(1),
+      salePriceGbp: 42,
+      currency: 'GBP',
+      receiptExpiresAt: inDays(59),
+      expired: false,
+      issuedAt: daysAgo(1),
+      clip: {
+        status: 'no_recording',
+        url: null,
+        startSeconds: null,
+        endSeconds: null,
+        source: null,
+      },
+      timeline: [
+        { type: 'lot.opened', at: daysAgo(1), actorId: 'u-ella' },
+        { type: 'bid', at: hoursAgo(25.9), actorId: 'u-mara', amountGbp: 28 },
+        { type: 'bid', at: hoursAgo(25.8), actorId: 'u-jonas', amountGbp: 31 },
+        { type: 'bid', at: hoursAgo(25.7), actorId: 'u-self', amountGbp: 38 },
+        { type: 'lot.extension', at: hoursAgo(25.6), extensionCount: 1 },
+        { type: 'bid', at: hoursAgo(25.5), actorId: 'u-mara', amountGbp: 40 },
+        { type: 'bid', at: hoursAgo(25.4), actorId: 'u-self', amountGbp: 42 },
+        { type: 'lot.closed', at: daysAgo(1), amountGbp: 42 },
+        { type: 'lot.sold', at: daysAgo(1), actorId: 'u-self', amountGbp: 42 },
+        { type: 'lot.order_created', at: daysAgo(1), orderId: 'ord-1042' },
+      ],
+    },
   },
   'ord-1038': {
     verificationRequested: true,
@@ -1059,14 +1145,22 @@ export function commerceOrderDetailFor(order: CommerceOrder): OrderDetailInfo {
   // when the order itself carries no split.
   const wireSubtotal = order.subtotalGbp;
   const wireSplit = wireSubtotal != null;
+  // W26-B: subtotal_gbp is NET of the bundle discount — the ledger's item
+  // line shows the gross list price so the saving reads as a real
+  // deduction, and bundleDiscount carries the persisted amount.
+  const bundleDiscount = order.bundleDiscountGbp ?? 0;
+  const bundleDiscountPct = order.bundleDiscountPct ?? 0;
   const itemPrice =
-    wireSubtotal ?? (base?.itemPrice ?? listing?.price ?? order.totalPrice);
+    order.listSubtotalGbp ??
+    (wireSubtotal != null
+      ? Math.round((wireSubtotal + bundleDiscount) * 100) / 100
+      : (base?.itemPrice ?? listing?.price ?? order.totalPrice));
   const protectionFee = wireSplit
     ? (order.buyerProtectionFeeGbp ?? 0)
     : (base?.protectionFee ?? (listing ? protectionFeeFor(listing) : 0));
   const shippingFee = wireSplit
     ? (order.postageFeeGbp ?? 0)
-    : (base?.shippingFee ?? Math.max(0, Math.round((order.totalPrice - itemPrice - protectionFee) * 100) / 100));
+    : (base?.shippingFee ?? Math.max(0, Math.round((order.totalPrice - itemPrice + bundleDiscount - protectionFee) * 100) / 100));
   const isSale = order.sellerId === 'me';
   // Carrier truth: authored fixture/enrichment rows win; on the wire the
   // order's shippingProvider + the purchased-service label are the real
@@ -1081,6 +1175,8 @@ export function commerceOrderDetailFor(order: CommerceOrder): OrderDetailInfo {
     carrier: enr.carrier ?? base?.carrier ?? wireCarrier,
     service: enr.service ?? base?.service ?? order.fulfilmentSnapshot?.serviceName ?? null,
     itemPrice,
+    bundleDiscount,
+    bundleDiscountPct,
     protectionFee,
     shippingFee,
     timeline: enr.timeline ?? base?.timeline ?? [

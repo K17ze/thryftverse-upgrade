@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon } from '@/components/ui/Icon';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { AssetThumb } from '@/components/coown/AssetThumb';
 import { LifecycleTag } from '@/components/coown/LifecycleTag';
 import { gbp } from '@/components/coown/format';
@@ -70,16 +70,7 @@ export function PickTargetAssetStep({
                       </span>
                     </div>
                   </div>
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                      selected
-                        ? 'border-brand bg-brand text-text-inverse'
-                        : 'border-border'
-                    }`}
-                  >
-                    {selected ? <Icon name="check" size={12} /> : null}
-                  </span>
+                  <RadioMark checked={selected} />
                 </button>
               );
             })}

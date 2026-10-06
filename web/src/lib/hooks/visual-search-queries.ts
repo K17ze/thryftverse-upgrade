@@ -20,6 +20,7 @@ import {
   detectAttributes,
   extractFeatures,
   matchListings,
+  matchListingsAcrossRegions,
   passesDetectedConstraints,
   passesManualFilters,
   type DecodedImage,
@@ -79,33 +80,78 @@ function fileToBase64(file: File): Promise<string> {
  */
 type VisualSearchRequestFields = Pick<
   visualSearchService.VisualSearchRequest,
-  'query' | 'category' | 'brand' | 'minPrice' | 'maxPrice' | 'facets'
+  | 'query'
+  | 'category'
+  | 'categories'
+  | 'brand'
+  | 'brands'
+  | 'minPrice'
+  | 'maxPrice'
+  | 'facets'
 >;
 
+/** Dedupe facet terms case-insensitively — several framed objects can
+ *  detect the same colour/category/brand. */
+const dedupeTerms = (xs: string[]): string[] => {
+  const seen = new Set<string>();
+  return xs.filter((x) => {
+    const k = x.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
+
+/**
+ * `attrSets` carries one detected-attribute set per committed region —
+ * W26-G repair (M1): the union of every framed object's chips goes on the
+ * wire via the plural fields (`categories`/`brands`/`facets.colors`),
+ * which the backend ORs inside the candidate pool. A secondary object's
+ * colour/category can then surface its own matches instead of being
+ * excluded by the primary object's chips. A member-chosen manual value
+ * still wins outright over the whole detected union.
+ */
 function requestFields(
-  attrs: DetectedAttribute[],
+  attrSets: DetectedAttribute[][],
   inactive: ReadonlySet<DetectedAttribute['kind']>,
   manual: VisualSearchManualFilters,
 ): VisualSearchRequestFields {
-  const active = attrs.filter((a) => !inactive.has(a.kind));
-  const color = manual.color ?? active.find((a) => a.kind === 'color')?.value;
-  // The detected category chip rides the dedicated `category` field; only
-  // a member-chosen style populates the style facet.
+  const union = (
+    kind: DetectedAttribute['kind'],
+    pick: (a: DetectedAttribute) => string,
+  ): string[] =>
+    inactive.has(kind)
+      ? []
+      : dedupeTerms(
+          attrSets.flatMap((attrs) =>
+            attrs.filter((a) => a.kind === kind).map(pick),
+          ),
+        );
+  const colors = manual.color
+    ? [manual.color]
+    : union('color', (a) => a.value);
+  // The detected category chip rides the dedicated `category`/`categories`
+  // fields; only a member-chosen style populates the style facet.
   const style = manual.style;
-  const category =
-    manual.category || active.find((a) => a.kind === 'category')?.value;
-  const brand =
-    manual.brand.trim() || active.find((a) => a.kind === 'brand')?.label || '';
+  const categories = manual.category
+    ? [manual.category]
+    : union('category', (a) => a.value);
+  const brands = manual.brand.trim()
+    ? [manual.brand.trim()]
+    : union('brand', (a) => a.label);
   const query = manual.query.trim();
   const fields: VisualSearchRequestFields = {};
   if (query) fields.query = query;
-  if (category) fields.category = category;
-  if (brand) fields.brand = brand;
+  if (categories.length === 1) fields.category = categories[0];
+  else if (categories.length > 1) fields.categories = categories;
+  if (brands.length === 1) fields.brand = brands[0];
+  else if (brands.length > 1) fields.brands = brands;
   if (manual.priceMin != null) fields.minPrice = manual.priceMin;
   if (manual.priceMax != null) fields.maxPrice = manual.priceMax;
-  if (color || style) {
+  if (colors.length > 0 || style) {
     fields.facets = {
-      ...(color ? { color } : {}),
+      ...(colors.length === 1 ? { color: colors[0] } : {}),
+      ...(colors.length > 1 ? { colors } : {}),
       ...(style ? { style } : {}),
     };
   }
@@ -121,16 +167,20 @@ function requestFields(
  * affinity can't be re-derived for arbitrary listings (fixture colour
  * table) — the colour chip's live narrowing stays server-side via
  * facets.color.
+ *
+ * `attrSets` is one detected-attribute set per committed region (M1) —
+ * the same union the wire fields carry, so items a secondary object's
+ * category/brand legitimately surfaced aren't re-filtered away here.
  */
 function filterServeItems(
   items: Listing[],
-  attributes: DetectedAttribute[],
+  attrSets: DetectedAttribute[][],
   inactive: ReadonlySet<DetectedAttribute['kind']>,
   manual: VisualSearchManualFilters,
 ): Listing[] {
   return items.filter(
     (l) =>
-      passesDetectedConstraints(l, attributes, inactive) &&
+      passesDetectedConstraints(l, attrSets, inactive) &&
       passesManualFilters(l, manual),
   );
 }
@@ -149,6 +199,11 @@ export interface VisualSearchServeMeta {
   note: string | null;
   matchCount: number | null;
   facetCounts: visualSearchService.VisualSearchFacetCounts | null;
+  /** W26-G: dominant facets of the match pool — server-grounded
+   *  refinement chips. Null when the serve didn't supply them. */
+  refinementGuides: visualSearchService.VisualSearchRefinementGuides | null;
+  /** W26-G: the embedding leg's honest outcome for the last serve. */
+  embeddingRanking: visualSearchService.VisualSearchEmbeddingRanking | null;
 }
 
 export interface VisualSearchState {
@@ -165,7 +220,12 @@ export interface VisualSearchState {
   attributes: DetectedAttribute[];
   /** Attribute kinds the user removed — chips are hard filters. */
   inactiveKinds: ReadonlySet<DetectedAttribute['kind']>;
-  region: VisualSearchRegion | null;
+  /** W26-G: framed objects — one region per selected object (max
+   *  MAX_REGIONS). Empty means whole-image search. */
+  regions: VisualSearchRegion[];
+  /** W26-G: listing id → which framed object produced its best match.
+   *  Null unless a multi-object query produced results. */
+  objectIndexById: Record<string, number> | null;
   results: Listing[];
   /** Member-added filters — committed state (the panel drafts locally,
    *  Apply commits here and re-runs the match). */
@@ -185,8 +245,15 @@ export interface VisualSearchState {
   /** True while a remote image is being fetched for pickImageUrl. */
   urlLoading: boolean;
   removePhoto: () => void;
-  applyRegion: (region: VisualSearchRegion | null) => void;
+  /** Commit the framed object set — empty array clears back to
+   *  whole-image search. */
+  applyRegions: (regions: VisualSearchRegion[]) => void;
   toggleAttribute: (kind: DetectedAttribute['kind']) => void;
+  /** W26-G: apply/clear a server refinement guide as a manual filter. */
+  toggleGuide: (
+    kind: 'category' | 'brand' | 'color',
+    value: string,
+  ) => void;
   resetAttributes: () => void;
   retry: () => void;
 }
@@ -204,7 +271,9 @@ export function useVisualSearch(): VisualSearchState {
   const [inactiveKinds, setInactiveKinds] = useState<ReadonlySet<DetectedAttribute['kind']>>(
     new Set(),
   );
-  const [region, setRegion] = useState<VisualSearchRegion | null>(null);
+  const [regions, setRegions] = useState<VisualSearchRegion[]>([]);
+  const [objectIndexById, setObjectIndexById] =
+    useState<Record<string, number> | null>(null);
   const [results, setResults] = useState<Listing[]>([]);
   const [manualFilters, setManualFiltersState] =
     useState<VisualSearchManualFilters>(EMPTY_MANUAL_FILTERS);
@@ -224,17 +293,17 @@ export function useVisualSearch(): VisualSearchState {
   // Latest refs for the async pipeline — matching reads what the user
   // committed most recently, not the render the closure came from.
   const inactiveRef = useRef(inactiveKinds);
-  const regionRef = useRef<VisualSearchRegion | null>(null);
+  const regionsRef = useRef<VisualSearchRegion[]>([]);
   // Committed manual filters live in a ref too — the async pipeline reads
   // the latest apply, not the render the closure came from (same
-  // convention as inactiveRef/regionRef and mobile's filtersRef).
+  // convention as inactiveRef/regionsRef and mobile's filtersRef).
   const manualRef = useRef<VisualSearchManualFilters>(manualFilters);
   useEffect(() => {
     inactiveRef.current = inactiveKinds;
   }, [inactiveKinds]);
   useEffect(() => {
-    regionRef.current = region;
-  }, [region]);
+    regionsRef.current = regions;
+  }, [regions]);
 
   const disposeImage = useCallback(() => {
     runRef.current += 1;
@@ -281,26 +350,50 @@ export function useVisualSearch(): VisualSearchState {
       setPhase('extracting');
       await dwell('extracting');
       if (!live()) return;
-      const nextFeatures = extractFeatures(decoded, regionRef.current);
-      const nextAttrs = detectAttributes(fileRef.current?.name ?? '', nextFeatures);
+      // The displayed chips describe the primary framed object (or the
+      // whole image) — detected-attribute kinds are single-valued, so the
+      // first region owns them. Matching still scores every region.
+      const committedRegions = regionsRef.current;
+      const fileName = fileRef.current?.name ?? '';
+      const nextFeatures = extractFeatures(decoded, committedRegions[0] ?? null);
+      const nextAttrs = detectAttributes(fileName, nextFeatures);
 
       setPhase('matching');
       if (!live()) return;
       let matched: Listing[];
       let nextServeMeta: VisualSearchServeMeta | null = null;
+      let nextObjectIndexById: Record<string, number> | null = null;
       if (DATA_MODE === 'live' && fileRef.current) {
         // Server-side matching — the backend scores candidates over the real
-        // catalogue. Base64 the picked file; forward the framed region and
-        // the still-active facet selections. The serve's own disclosures
+        // catalogue. Base64 the picked file; forward the framed regions
+        // (plural wire field for multi-object, singular for one — the
+        // backend accepts both and mobile still sends singular) and the
+        // still-active facet selections. The serve's own disclosures
         // (method/fallback/scope counts) come back with the items — they
         // are the only honest account of what matched.
         const imageBase64 = await fileToBase64(fileRef.current);
         if (!live()) return;
+        // M1 repair: one detected-attribute set per framed object — the
+        // request unions them so the serve's pool widens to every
+        // object's facets instead of pinning to the primary object's.
+        const attrSets =
+          committedRegions.length > 1
+            ? committedRegions.map((r, i) =>
+                detectAttributes(
+                  fileName,
+                  i === 0 ? nextFeatures : extractFeatures(decoded, r),
+                ),
+              )
+            : [nextAttrs];
         const serve = await visualSearchService
           .runVisualSearch({
             imageBase64,
-            region: regionRef.current ?? undefined,
-            ...requestFields(nextAttrs, inactiveRef.current, manualRef.current),
+            ...(committedRegions.length > 1
+              ? { regions: [...committedRegions] }
+              : committedRegions.length === 1
+                ? { region: committedRegions[0] }
+                : {}),
+            ...requestFields(attrSets, inactiveRef.current, manualRef.current),
           })
           .catch((e) => {
             serveFailed = true;
@@ -308,10 +401,11 @@ export function useVisualSearch(): VisualSearchState {
           });
         if (!live()) return;
         // Post-filter by the displayed constraints so a chip/panel value
-        // the serve ignored still holds true on screen.
+        // the serve ignored still holds true on screen — same union the
+        // request carried.
         matched = filterServeItems(
           serve.items,
-          nextAttrs,
+          attrSets,
           inactiveRef.current,
           manualRef.current,
         );
@@ -321,22 +415,32 @@ export function useVisualSearch(): VisualSearchState {
           note: serve.note ?? null,
           matchCount: serve.matchCount ?? null,
           facetCounts: serve.facetCounts ?? null,
+          refinementGuides: serve.refinementGuides ?? null,
+          embeddingRanking: serve.embeddingRanking ?? null,
         };
+        nextObjectIndexById = serve.objectIndexById ?? null;
       } else {
         await dwell('matching');
         if (!live()) return;
-        matched = matchListings(nextFeatures, {
-          inactive: inactiveRef.current,
-          attributes: nextAttrs,
-          regionApplied: regionRef.current !== null,
-          manual: manualRef.current,
-        });
+        const fixtureMatch = matchListingsAcrossRegions(
+          decoded,
+          committedRegions,
+          nextAttrs,
+          {
+            inactive: inactiveRef.current,
+            manual: manualRef.current,
+            fileName,
+          },
+        );
+        matched = fixtureMatch.listings;
+        nextObjectIndexById = fixtureMatch.objectIndexById;
       }
 
       setFeatures(nextFeatures);
       setAttributes(nextAttrs);
       setResults(matched);
       setServeMeta(nextServeMeta);
+      setObjectIndexById(nextObjectIndexById);
       setStatus(matched.length > 0 ? 'populated' : 'empty');
     } catch {
       if (!live()) return;
@@ -352,6 +456,7 @@ export function useVisualSearch(): VisualSearchState {
       setAttributes([]);
       setResults([]);
       setServeMeta(null);
+      setObjectIndexById(null);
     }
   }, []);
 
@@ -366,19 +471,37 @@ export function useVisualSearch(): VisualSearchState {
         // Sequence against analyze — a newer photo pick or a later Apply
         // supersedes this serve; its results must not clobber fresher state.
         const my = ++runRef.current;
+        const committedRegions = regionsRef.current;
+        // M1 repair: union the per-object attribute sets again here — a
+        // re-serve after a chip/filter change must carry the same widened
+        // pool the initial analysis requested.
+        const decoded = decodedRef.current;
+        const attrSets =
+          committedRegions.length > 1 && decoded
+            ? committedRegions.map((r) =>
+                detectAttributes(
+                  fileRef.current?.name ?? '',
+                  extractFeatures(decoded, r),
+                ),
+              )
+            : [attributes];
         void fileToBase64(file)
           .then((imageBase64) =>
             visualSearchService.runVisualSearch({
               imageBase64,
-              region: regionRef.current ?? undefined,
-              ...requestFields(attributes, inactive, manualRef.current),
+              ...(committedRegions.length > 1
+                ? { regions: [...committedRegions] }
+                : committedRegions.length === 1
+                  ? { region: committedRegions[0] }
+                  : {}),
+              ...requestFields(attrSets, inactive, manualRef.current),
             }),
           )
           .then((serve) => {
             if (!mountedRef.current || my !== runRef.current) return;
             const matched = filterServeItems(
               serve.items,
-              attributes,
+              attrSets,
               inactive,
               manualRef.current,
             );
@@ -389,22 +512,46 @@ export function useVisualSearch(): VisualSearchState {
               note: serve.note ?? null,
               matchCount: serve.matchCount ?? null,
               facetCounts: serve.facetCounts ?? null,
+              refinementGuides: serve.refinementGuides ?? null,
+              embeddingRanking: serve.embeddingRanking ?? null,
             });
+            setObjectIndexById(serve.objectIndexById ?? null);
             setStatus(matched.length > 0 ? 'populated' : 'empty');
           })
           .catch(() => undefined);
         return;
       }
+      // Fixture rematch — re-score per framed region when the decoded
+      // bitmap is still held; fall back to the cached feature set
+      // otherwise (same coverage as before W26-G).
+      const decoded = decodedRef.current;
+      if (decoded) {
+        const fixtureMatch = matchListingsAcrossRegions(
+          decoded,
+          regionsRef.current,
+          attributes,
+          {
+            inactive,
+            manual: manualRef.current,
+            fileName: fileRef.current?.name ?? '',
+          },
+        );
+        setResults(fixtureMatch.listings);
+        setObjectIndexById(fixtureMatch.objectIndexById);
+        setStatus(fixtureMatch.listings.length > 0 ? 'populated' : 'empty');
+        return;
+      }
       const matched = matchListings(features, {
         inactive,
         attributes,
-        regionApplied: region !== null,
+        regionApplied: regions.length > 0,
         manual: manualRef.current,
       });
       setResults(matched);
+      setObjectIndexById(null);
       setStatus(matched.length > 0 ? 'populated' : 'empty');
     },
-    [features, attributes, region, status],
+    [features, attributes, regions, status],
   );
 
   const pickFile = useCallback(
@@ -430,9 +577,10 @@ export function useVisualSearch(): VisualSearchState {
       setFeatures(null);
       setAttributes([]);
       setInactiveKinds(new Set());
-      setRegion(null);
+      setRegions([]);
       setResults([]);
       setServeMeta(null);
+      setObjectIndexById(null);
       setQueryId(nextQueryId());
       // Manual filters persist across a replaced photo — the member's
       // intent survives the new query (mobile keeps its fields too).
@@ -497,9 +645,10 @@ export function useVisualSearch(): VisualSearchState {
     setFeatures(null);
     setAttributes([]);
     setInactiveKinds(new Set());
-    setRegion(null);
+    setRegions([]);
     setResults([]);
     setServeMeta(null);
+    setObjectIndexById(null);
     setQueryId(null);
     // Removing the photo clears the refinements with it — mobile's
     // handleRemoveImage runs clearFields the same way.
@@ -507,12 +656,12 @@ export function useVisualSearch(): VisualSearchState {
     setManualFiltersState(EMPTY_MANUAL_FILTERS);
   }, [disposeImage]);
 
-  // Region confirm/clear — re-extracts features on the crop and re-ranks.
-  // Region chips stay live: a framed colour replaces the colour chip's value.
-  const applyRegion = useCallback(
-    (next: VisualSearchRegion | null) => {
-      regionRef.current = next;
-      setRegion(next);
+  // Region set confirm/clear — re-extracts features on each framed object
+  // and re-ranks. An empty array clears back to whole-image search.
+  const applyRegions = useCallback(
+    (next: VisualSearchRegion[]) => {
+      regionsRef.current = next;
+      setRegions(next);
       if (decodedRef.current && status !== 'idle') void analyze('refine');
     },
     [analyze, status],
@@ -559,18 +708,54 @@ export function useVisualSearch(): VisualSearchState {
   }, [rematch]);
 
   // Fixture-mode Apply preview — the count the draft would produce, scored
-  // over the cached features. Live mode can't preview a serve client-side.
+  // over the framed regions when the decoded bitmap is held. Live mode
+  // can't preview a serve client-side.
   const previewCount = useCallback(
     (manual: VisualSearchManualFilters): number | null => {
       if (DATA_MODE === 'live' || !features) return null;
+      const decoded = decodedRef.current;
+      if (decoded) {
+        return matchListingsAcrossRegions(decoded, regions, attributes, {
+          inactive: inactiveRef.current,
+          manual,
+          fileName: fileRef.current?.name ?? '',
+        }).listings.length;
+      }
       return matchListings(features, {
         inactive: inactiveRef.current,
         attributes,
-        regionApplied: region !== null,
+        regionApplied: regions.length > 0,
         manual,
       }).length;
     },
-    [features, attributes, region],
+    [features, attributes, regions],
+  );
+
+  /**
+   * W26-G server refinement guides — a guide chip applies as the
+   * corresponding manual filter (single-value facets, so it replaces
+   * whatever the member set there); toggling an active guide clears it.
+   * The commit path is the same as the filter panel's Apply — a guide is
+   * a suggestion of a manual filter, not a separate mechanism.
+   */
+  const toggleGuide = useCallback(
+    (kind: 'category' | 'brand' | 'color', value: string) => {
+      const next = { ...manualRef.current };
+      if (kind === 'category') {
+        next.category =
+          next.category?.toLowerCase() === value.toLowerCase() ? null : value;
+      } else if (kind === 'brand') {
+        next.brand =
+          next.brand.trim().toLowerCase() === value.toLowerCase() ? '' : value;
+      } else {
+        next.color =
+          next.color?.toLowerCase() === value.toLowerCase() ? null : value;
+      }
+      manualRef.current = next;
+      setManualFiltersState(next);
+      rematch(inactiveRef.current);
+    },
+    [rematch],
   );
 
   const retry = useCallback(() => {
@@ -588,7 +773,8 @@ export function useVisualSearch(): VisualSearchState {
     features,
     attributes,
     inactiveKinds,
-    region,
+    regions,
+    objectIndexById,
     results,
     manualFilters,
     setManualFilters,
@@ -599,8 +785,9 @@ export function useVisualSearch(): VisualSearchState {
     pickImageUrl,
     urlLoading,
     removePhoto,
-    applyRegion,
+    applyRegions,
     toggleAttribute,
+    toggleGuide,
     resetAttributes,
     retry,
   };

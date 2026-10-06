@@ -87,7 +87,7 @@ export function PermissionRow({
   return (
     <li className="flex items-center gap-3.5 py-2.5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center text-text-muted">
-        <Icon name="key" size={15} />
+        <Icon name="key" size={16} />
       </span>
       <span className="flex-1 text-body text-text-primary">{label}</span>
       <span className="text-caption text-text-muted">{riskWord}</span>

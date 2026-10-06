@@ -57,8 +57,8 @@ export function LiveChatRail({
       {/* Host-pinned note — Whatnot grammar; only renders when the host
           actually pinned a line this session. */}
       {pinned ? (
-        <div className="mb-2 flex items-start gap-2 rounded-md bg-white/10 px-3 py-2">
-          <Icon name="pin" filled size={13} className="mt-0.5 shrink-0 text-scrim-text-secondary" />
+        <div className="mb-2 flex items-start gap-2 rounded-md bg-scrim-text-primary/10 px-3 py-2">
+          <Icon name="pin" filled size={14} className="mt-0.5 shrink-0 text-scrim-text-secondary" />
           <p className="min-w-0 flex-1 text-caption text-scrim-text-primary">
             <span className="font-semibold">{pinned.user}</span>
             <span className="text-scrim-text-secondary">{' · '}</span>
@@ -81,13 +81,13 @@ export function LiveChatRail({
           ) : (
             <p
               key={m.id}
-              className="border-b border-white/10 py-1.5 text-body leading-snug last:border-b-0"
+              className="border-b border-scrim-text-primary/10 py-1.5 text-body leading-snug last:border-b-0"
             >
               <span className="font-semibold text-scrim-text-secondary">
                 {m.mine ? 'you' : m.user}
               </span>
               {m.seller ? (
-                <span className="ml-1.5 rounded-sm bg-white/15 px-1 py-px text-micro font-semibold uppercase tracking-[0.08em] text-scrim-text-primary">
+                <span className="ml-1.5 rounded-sm bg-scrim-text-primary/15 px-1 py-px text-label tracking-label text-scrim-text-primary">
                   Host
                 </span>
               ) : null}
@@ -107,7 +107,7 @@ export function LiveChatRail({
             aria-label="Chat message"
             maxLength={200}
             enterKeyHint="send"
-            className="h-10 min-w-0 flex-1 border-b border-white/15 bg-transparent text-body text-scrim-text-primary outline-none transition-colors placeholder:text-scrim-text-tertiary focus:border-white/45"
+            className="h-10 min-w-0 flex-1 border-b border-scrim-text-primary/15 bg-transparent text-body text-scrim-text-primary transition-colors placeholder:text-scrim-text-tertiary focus:border-scrim-text-primary/45"
           />
           <button
             type="submit"

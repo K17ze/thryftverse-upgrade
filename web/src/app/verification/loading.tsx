@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
  *  single-column geometry (step heading, field rows, footer action). */
 export default function Loading() {
   return (
-    <div
+    <div role="status"
       className="mx-auto w-full max-w-narrow px-4 pb-24 pt-8 sm:px-6"
       aria-busy
       aria-label="Loading verification"

@@ -17,10 +17,11 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { StateGate } from '@/components/flagship/StateGate';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { categoryLabel } from '@/components/search/categoryDirectoryStore';
@@ -41,8 +42,10 @@ import { FilterSheet } from '@/components/filters/FilterSheet';
 import { useMediaQuery } from '@/components/filters/useMediaQuery';
 import { useResultColumns } from '@/components/filters/useResultColumns';
 import { useLoadMoreSentinel } from '@/lib/hooks/useLoadMoreSentinel';
+import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { relatedSearches } from './searchMatch';
-import { RefinementRail } from './RefinementRail';
+import { ResultsPagination } from './ResultsPagination';
+import { RefinementRail, type RailNavigation } from './RefinementRail';
 import { SortDropdown } from './SortDropdown';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { useResultsChips } from './useResultsChips';
@@ -61,6 +64,10 @@ interface RefinedResultsProps {
   heading: (count: number | null) => React.ReactNode;
   /** Hide the category facet where the surface is already category-scoped. */
   hideCategoryFilter?: boolean;
+  /** Single-select scope tree docked at the head of the rail — hosts
+   *  whose chip rail is the scope control (e.g. /category subcategories)
+   *  hand it here for lg+ while the chips stay the mobile surface. */
+  railNavigation?: RailNavigation;
   /** Controlled facets — the page persists them (URL via useFacetParams). */
   filters: ListingFilters;
   onFiltersChange: (next: ListingFilters) => void;
@@ -82,8 +89,30 @@ interface RefinedResultsProps {
   /** A failed append disarms the sentinel — pagination retries are
    *  manual (inline retry button) until the host clears the flag. */
   loadMoreError?: boolean;
+  /** Bookmarkable `?page=N` state from the host's useResultPage — renders
+   *  the eBay-grammar numbered pager under the grid and the out-of-range
+   *  recovery when the anchor lands past the last page. The sentinel
+   *  keeps working; the pager is the addressable layer underneath it. */
+  pagination?: {
+    /** Highest loaded page — what `?page` in the URL reflects. */
+    currentPage: number;
+    /** Pages the catalogue count implies — null when unknowable. */
+    totalPages: number | null;
+    /** The server reports a page beyond the loaded run. */
+    hasNextPage: boolean;
+    /** Deep-link builder — preserves q/facets/sort, strips `page` on 1. */
+    hrefForPage: (page: number) => string;
+  };
   /** The active query — excluded from the related-searches row. */
   query?: string;
+  /** The surface's own server-side scope for the price-histogram facet
+   *  (browse category/subcategory) — combined with `query` and the facet
+   *  state (minus price bounds) into the PriceRangeField fetch. Absent →
+   *  the histogram scope is just the query. */
+  histogramScope?: {
+    category?: string;
+    subcategory?: string;
+  };
   /** Controlled sort — the page persists it in the URL. */
   sort: SortKey;
   onSortChange: (next: SortKey) => void;
@@ -116,6 +145,7 @@ export function RefinedResults({
   stateDomain = 'listings',
   heading,
   hideCategoryFilter,
+  railNavigation,
   filters,
   onFiltersChange,
   relevanceScores,
@@ -125,7 +155,9 @@ export function RefinedResults({
   onLoadMore,
   isLoadingMore = false,
   loadMoreError = false,
+  pagination,
   query,
+  histogramScope,
   sort,
   onSortChange,
   notice,
@@ -134,10 +166,11 @@ export function RefinedResults({
   saveSearchSaved = false,
   emptyContent,
   emptyTitle = 'Nothing here yet',
-  emptySubtitle = 'Check back soon — new items arrive daily.',
+  emptySubtitle = 'New listings land here as members post them.',
   emptyActionLabel,
   onEmptyAction,
 }: RefinedResultsProps) {
+  const router = useRouter();
   const baseColumns = useResultColumns();
   const [dense, setDense] = useState(false);
   // Compact adds a column at every breakpoint — the standard cap (6) is
@@ -169,12 +202,12 @@ export function RefinedResults({
   }, [listings, filters, sort, relevanceScores, serverOrdered]);
   const activeCount = countActiveFilters(filters);
   // The toolbar count — the backend's catalogue total when it reports
-  // one, otherwise the loaded set's length. Exception: colour is a
-  // client-only facet (no backend param exists), so over a server-ordered
-  // set the honest count is the filtered subset the grid actually shows,
-  // not the catalogue total.
+  // one, otherwise the loaded set's length. Exception: colour and on-sale
+  // are client-only facets (no backend params exist), so over a
+  // server-ordered set the honest count is the filtered subset the grid
+  // actually shows, not the catalogue total.
   const displayCount =
-    serverOrdered && filters.colours.length > 0
+    serverOrdered && (filters.colours.length > 0 || filters.onSale)
       ? filtered.length
       : (totalCount ?? filtered.length);
 
@@ -203,12 +236,36 @@ export function RefinedResults({
 
   const chips = useResultsChips({ filters, onFiltersChange, categoryName });
 
+  // A deep-linked page can land past the end of the set — the anchored
+  // slice comes back empty while the catalogue total proves earlier
+  // pages exist. That's an out-of-range recovery, not "no results".
+  const pagedOutOfRange =
+    !isLoading &&
+    units.length === 0 &&
+    pagination != null &&
+    pagination.currentPage > 1 &&
+    pagination.totalPages !== null &&
+    pagination.totalPages >= 1 &&
+    pagination.currentPage > pagination.totalPages;
+
+  // The price histogram's scope — the surface's own server scope plus
+  // the active query. Always defined so the facet fetch is wired
+  // wherever RefinedResults hosts the price field.
+  const priceHistogramScope = {
+    query: query || undefined,
+    category: histogramScope?.category,
+    subcategory: histogramScope?.subcategory,
+  };
+
   const rail = (
     <RefinementRail
       listings={listings}
       filters={filters}
       onChange={onFiltersChange}
       hideCategory={hideCategoryFilter}
+      histogramScope={priceHistogramScope}
+      navigation={railNavigation}
+      loading={isLoading}
       activeCount={activeCount}
       onClearAll={() => onFiltersChange(EMPTY_FILTERS)}
     />
@@ -216,20 +273,22 @@ export function RefinedResults({
 
   return (
     <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[272px_minmax(0,1fr)]">
-      {/* Refinement rail — desktop only; sticky under the 64px header. */}
+      {/* Refinement rail — desktop only; sticky under the 72px header. */}
       <aside className="hidden lg:block lg:pl-6" aria-label="Refinements">
-        <div className="no-scrollbar sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto pb-8 pr-1">
+        <div className="no-scrollbar sticky top-18 max-h-[calc(100vh-4.5rem)] overflow-y-auto pb-8 pr-1">
           {rail}
         </div>
       </aside>
 
       <div className="min-w-0">
         {/* Sticky results toolbar — count left, sort + filters right.
-            Sits directly under the header (56px below md, 64px at md+). */}
-        <div
+            Sits directly under the header (56px below md, 72px at md+)
+            and retreats on committed scroll-down like every secondary
+            bar (shared chrome grammar — CollapsibleChrome). */}
+        <CollapsibleChrome
           ref={toolbarRef}
           tabIndex={-1}
-          className="sticky top-14 z-elevated border-b border-border-subtle bg-background/95 backdrop-blur-sm focus:outline-none md:top-16"
+          className="sticky top-14 z-elevated border-b border-border-subtle bg-background md:top-18"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-2.5 pt-2 sm:px-6">
             {/* Live region — a chip removal or facet toggle re-announces
@@ -245,11 +304,12 @@ export function RefinedResults({
                 <button
                   type="button"
                   onClick={() => onSaveSearch(filters)}
-                  aria-label={
-                    saveSearchSaved
-                      ? 'This search is saved'
-                      : 'Save this search'
-                  }
+                  aria-pressed={saveSearchSaved}
+                  // Name from the visible label ("Save search" / "Saved") and
+                  // state from aria-pressed. The aria-label this button carried
+                  // — "Save this search" / "This search is saved" — was not a
+                  // superstring of its own text, which WCAG 2.4.4 forbids
+                  // (axe label-content-name-mismatch).
                   className={`pressable hidden h-8 items-center gap-1.5 rounded-md px-2 text-caption font-semibold lg:inline-flex ${
                     saveSearchSaved
                       ? 'text-text-primary'
@@ -264,9 +324,9 @@ export function RefinedResults({
               <button
                 type="button"
                 aria-pressed={dense}
-                aria-label={dense ? 'Switch to standard view' : 'Switch to compact view'}
-                title={dense ? 'Standard view' : 'Compact view'}
                 onClick={() => setDense((d) => !d)}
+                // Same ruling as the save-search button beside it: the visible
+                // mode name is the accessible name, aria-pressed is the state.
                 className={`pressable hidden h-8 items-center gap-1.5 rounded-md border px-2.5 text-caption font-semibold transition-colors sm:inline-flex ${
                   dense
                     ? 'border-border bg-surface-alt text-text-primary'
@@ -295,7 +355,7 @@ export function RefinedResults({
             onClearAll={() => onFiltersChange(EMPTY_FILTERS)}
             onChipsEmptied={() => toolbarRef.current?.focus()}
           />
-        </div>
+        </CollapsibleChrome>
 
         <div className="pt-3">
           {notice ? <div className="px-4 pb-2 sm:px-6">{notice}</div> : null}
@@ -316,6 +376,14 @@ export function RefinedResults({
                 columns={columns}
                 isLoading={isLoading}
                 uniformRatio={0.75}
+              />
+            ) : pagedOutOfRange && pagination ? (
+              <EmptyState
+                icon="search"
+                title="That page doesn't exist"
+                subtitle="The results end before this page."
+                actionLabel="Back to page 1"
+                onAction={() => router.push(pagination.hrefForPage(1))}
               />
             ) : emptyContent ? (
               emptyContent
@@ -361,6 +429,23 @@ export function RefinedResults({
             </div>
           ) : null}
 
+          {/* Numbered pager — every page is a real link, so a page index
+              is bookmarkable and reachable without infinite scroll. The
+              sentinel stays the primary forward motion; this is the
+              addressable layer underneath it (and the way home from an
+              out-of-range anchor). */}
+          {pagination && !isLoading &&
+          ((pagination.totalPages ?? 0) > 1 ||
+            pagination.currentPage > 1 ||
+            pagination.hasNextPage) ? (
+            <ResultsPagination
+              currentPage={pagination.currentPage}
+              totalPages={pagination.totalPages}
+              hasNextPage={pagination.hasNextPage}
+              hrefForPage={pagination.hrefForPage}
+            />
+          ) : null}
+
           {/* Searches related to — trailing row on populated sets, terms
               sourced from the result set itself. */}
           {!isLoading && !isError && units.length > 0 && related.length > 0 ? (
@@ -373,13 +458,12 @@ export function RefinedResults({
               </h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {related.map((term) => (
-                  <Link
+                  <Chip
                     key={term.toLowerCase()}
                     href={`/search?q=${encodeURIComponent(term)}`}
-                    className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
                   >
                     {term}
-                  </Link>
+                  </Chip>
                 ))}
               </div>
             </nav>
@@ -394,7 +478,11 @@ export function RefinedResults({
           listings={listings}
           filters={filters}
           onChange={onFiltersChange}
-          resultCount={displayCount}
+          histogramScope={priceHistogramScope}
+          // Same honesty rule as the heading — while the set is arriving
+          // there is no truthful number, so the sheet CTA drops the
+          // numeral ("Show results") instead of showing a stale one.
+          resultCount={isLoading ? null : displayCount}
           hideCategory={hideCategoryFilter}
           onSaveSearch={onSaveSearch ? () => onSaveSearch(filters) : undefined}
         />

@@ -158,7 +158,9 @@ export function ReplayClient({
           </span>
         ) : null}
         {metaLine ? (
-          <span className="tnum text-meta text-text-muted">{metaLine}</span>
+          <span suppressHydrationWarning className="tnum text-meta text-text-muted">
+            {metaLine}
+          </span>
         ) : null}
       </div>
 

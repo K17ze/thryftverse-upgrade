@@ -50,7 +50,7 @@ export function NotInterestedReasonSheet({
         {/* Item identity — what was just hidden. */}
         <div className="flex items-center gap-3">
           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-alt">
-            <AppImage src={cover} alt="" aspectRatio={1} className="h-full w-full" sizes="56px" />
+            <AppImage src={cover} alt="" className="aspect-square h-full w-full" sizes="56px" />
           </div>
           <div className="min-w-0">
             <p className="clamp-2 text-body-emphasis font-semibold text-text-primary">
@@ -82,7 +82,7 @@ export function NotInterestedReasonSheet({
                     {reason.effect}
                   </span>
                 </span>
-                <Icon name="forward" size={15} className="shrink-0 text-text-muted" />
+                <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
               </button>
             ))}
           </div>
@@ -95,7 +95,7 @@ export function NotInterestedReasonSheet({
           onClick={onUndo}
           className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-body font-medium text-text-secondary hover:bg-surface-alt hover:text-text-primary"
         >
-          <Icon name="repeat" size={15} />
+          <Icon name="repeat" size={16} />
           Undo — show it again
         </button>
       </div>

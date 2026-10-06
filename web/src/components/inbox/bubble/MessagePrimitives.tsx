@@ -6,55 +6,17 @@
  * deleted-message tombstones, and quiet gutter actions.
  */
 
-import type { Message } from '@/lib/contracts/domain';
-import {
-  capReceiptForPrivacy,
-  useReadReceiptsEnabled,
-} from '@/lib/store/chatPrefs';
 import { Icon } from '@/components/ui/Icon';
+
+/** The shared delivery-receipt primitive — one tick grammar across the
+ *  bubble meta row, offer/listing cards, and the inbox list row. */
+export { ReadReceipt } from '../ReadReceipt';
 
 /** Bubble meta time — shared with OfferCard so every message kind stamps the same way. */
 export function formatMessageTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-}
-
-/**
- * Delivery receipt — the fixture-honest tick grammar on every own message:
- * clock while sending, single check sent, muted double check delivered,
- * full-strength double check read (capped by read receipts privacy settings).
- */
-export function MessageReceipt({
-  status,
-  readClassName = 'text-text-inverse',
-}: {
-  status?: Message['readStatus'];
-  /** Read-tick tint — full inverse on the brand bubble, brand on a card. */
-  readClassName?: string;
-}) {
-  // Read receipts off → the viewer's own ticks stop at "delivered". The
-  // cap lives here (the single point every surface shares — bubbles,
-  // offer cards, listing shares) so no renderer can overclaim a read.
-  const receiptsEnabled = useReadReceiptsEnabled();
-  const effective = capReceiptForPrivacy(status, receiptsEnabled);
-  if (!effective) return null;
-  if (effective === 'sending') {
-    return <Icon name="clock" size={11} aria-label="Sending" />;
-  }
-  if (status === 'sent') {
-    return <Icon name="check" size={12} aria-label="Sent" />;
-  }
-  const read = effective === 'read';
-  return (
-    <span
-      className={`inline-flex ${read ? readClassName : ''}`}
-      aria-label={read ? 'Read' : 'Delivered'}
-    >
-      <Icon name="check" size={12} />
-      <Icon name="check" size={12} className="-ml-[9px]" />
-    </span>
-  );
 }
 
 /**
@@ -121,7 +83,7 @@ export function DeletedMessageTombstone({
           </p>
         ) : null}
         <p className="flex items-center gap-1.5 rounded-chat border border-border px-3.5 py-2 text-body italic text-text-muted">
-          <Icon name="ban" size={13} className="shrink-0" aria-hidden />
+          <Icon name="ban" size={14} className="shrink-0" aria-hidden />
           {mine ? 'You deleted this message' : 'This message was deleted'}
         </p>
       </div>
@@ -207,7 +169,7 @@ export function MessageActions({
   // focus-visible flips pointer events + opacity (a shared container
   // opacity would swallow the focus state).
   const btn =
-    'pointer-events-none flex h-11 items-center rounded-md px-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted opacity-0 transition-opacity duration-150 hover:text-text-primary focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100';
+    'pointer-events-none flex h-11 items-center rounded-md px-2 text-label tracking-label text-text-muted opacity-0 transition-opacity duration-150 hover:text-text-primary focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100';
 
   return (
     <div

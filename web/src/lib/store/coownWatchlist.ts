@@ -27,6 +27,7 @@ import {
   sessionIdentityIsCurrent,
   sessionUserId,
 } from '@/lib/session/identityEpoch';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 /** A failed server write, parked for a mounted surface to toast once. */
 export interface CoOwnWatchlistSyncError {
@@ -101,6 +102,12 @@ export const useCoOwnWatchlist = create<CoOwnWatchlistState>()(
     },
   ),
 );
+
+// Cross-tab sync — a star toggled in one tab reflects in every other
+// tab's watch state. Rehydrate only merges the partialized watchedIds,
+// so this tab's hydration guards and syncError survive; a storage wipe
+// resets to the cold-load initial and re-arms the server read.
+syncStoreAcrossTabs({ store: useCoOwnWatchlist });
 
 // ── Server hydration (live mode) ─────────────────────────────────────
 // The react-query read (lib/hooks/coown-hub-queries.ts) owns the fetch;

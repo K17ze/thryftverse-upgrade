@@ -29,7 +29,7 @@ export function CategoryIndex() {
             <li key={cat.slug}>
               <Link
                 href={`/category/${cat.slug}`}
-                className="pressable flex h-14 items-center justify-between px-1 hover:bg-row-pressed"
+                className="pressable flex h-14 items-center justify-between px-1 hover:bg-row active:bg-row-pressed"
               >
                 <span className="text-body-emphasis font-medium text-text-primary">
                   {cat.name}
@@ -51,7 +51,7 @@ export function CategoryIndex() {
               type="button"
               aria-expanded={open}
               onClick={() => setOpenSlug(open ? null : cat.slug)}
-              className="pressable flex h-14 w-full items-center justify-between px-1 text-left hover:bg-row-pressed"
+              className="pressable flex h-14 w-full items-center justify-between px-1 text-left hover:bg-row active:bg-row-pressed"
             >
               <span className="text-body-emphasis font-medium text-text-primary">
                 {cat.name}
@@ -73,7 +73,7 @@ export function CategoryIndex() {
                 <li>
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="pressable flex h-11 items-center justify-between px-1 pl-4 text-body font-semibold text-text-primary hover:bg-row-pressed"
+                    className="pressable flex h-11 items-center justify-between px-1 pl-4 text-body font-semibold text-text-primary hover:bg-row active:bg-row-pressed"
                   >
                     All {cat.name}
                     <Icon
@@ -89,7 +89,7 @@ export function CategoryIndex() {
                     <li key={s.id}>
                       <Link
                         href={`/category/${cat.slug}?sub=${encodeURIComponent(s.id)}`}
-                        className="pressable flex h-11 items-center justify-between px-1 pl-4 text-body text-text-secondary hover:bg-row-pressed hover:text-text-primary"
+                        className="pressable flex h-11 items-center justify-between px-1 pl-4 text-body text-text-secondary hover:bg-row hover:text-text-primary active:bg-row-pressed"
                       >
                         {s.name}
                         <span className="flex items-center gap-2 text-text-muted">

@@ -19,7 +19,7 @@ interface SellFieldProps {
 }
 
 export const INPUT_CLASS =
-  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted';
 
 export const INPUT_ERROR_CLASS = 'border-danger-border';
 

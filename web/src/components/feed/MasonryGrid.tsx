@@ -8,12 +8,17 @@
  * Factored into domain subcomponents:
  * - MasonryTypes: aspect ratios, row quantisation, gap reading, band segments
  * - useMasonryColumns: responsive column derivation with hydration safety
- * - MasonryBand: band rendering, single ResizeObserver per band, content-visibility
+ * - useContainerWidth: debounced container metrics (300ms, rAF-committed)
+ * - measurementCache: identity-keyed measured heights that survive unmount —
+ *   navigating to a PDP and back re-measures nothing
+ * - MasonryBand: band rendering, single ResizeObserver per band, height
+ *   ratchet, viewport windowing (±0.7 × viewport), role=list/listitem
+ * - MasonrySkeleton: the loading twin — same hooks, same height math
  */
 
 import { useMemo } from 'react';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
-import { MasonrySkeleton } from '@/components/ui/Skeleton';
+import { MasonrySkeleton } from './masonry/MasonrySkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
 import { ProductTile } from '@/components/cards/ProductTile';
@@ -30,7 +35,7 @@ export function MasonryGrid({
   isError,
   onRetry,
   emptyTitle = 'Nothing here yet',
-  emptySubtitle = 'Check back soon for new finds.',
+  emptySubtitle = 'New listings land here as members post them.',
   emptyActionLabel,
   onEmptyAction,
   prioritizeFirst,
@@ -54,7 +59,7 @@ export function MasonryGrid({
   }, [units, columns]);
 
   if (isLoading) {
-    return <MasonrySkeleton columns={columns} />;
+    return <MasonrySkeleton />;
   }
 
   if (isError) {
@@ -81,8 +86,13 @@ export function MasonryGrid({
   if (uniformRatio) {
     return (
       <ul
-        className="grid gap-x-2 gap-y-5 px-1.5 sm:gap-x-4 sm:gap-y-6 sm:px-2 lg:px-4"
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        className="grid gap-y-5 px-1.5 sm:gap-y-6 sm:px-2 lg:px-4"
+        style={{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+          // Same density-tracked gutter the masonry bands use — a fixed
+          // gap here drifted 2× wide under the regular density.
+          columnGap: 'max(4px, var(--density-row-gap))',
+        }}
       >
         {units.map((unit, i) => (
           <li key={unit.id} className="min-w-0">
@@ -90,7 +100,8 @@ export function MasonryGrid({
               <ProductTile
                 item={unit.listing}
                 aspectRatio={uniformRatio}
-                priority={prioritizeFirst === true && i < columns}
+                priority={prioritizeFirst === true && i < Math.min(columns, 4)}
+                showSeller
               />
             ) : (
               <RenderUnit unit={unit} />
@@ -102,6 +113,12 @@ export function MasonryGrid({
   }
 
   return (
+    // A full-width break splits the feed into bands, and a band is the list:
+    // each Band renders its own role="list" with role="listitem" cells
+    // (MasonryBand). The wrapper here is layout only. Claiming one list here
+    // would put nested lists where ARIA requires listitems, and a screen
+    // reader would announce a list whose items are missing — the break is
+    // interstitial content, not a row of the feed.
     <div className="flex flex-col gap-[calc(var(--density-section-gap)/2)]">
       {bands.map((band, bi) => (
         <div key={bi} className="contents">

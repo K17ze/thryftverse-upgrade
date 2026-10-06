@@ -156,7 +156,15 @@ export function CollectionClient() {
             units={w.units}
             columns={columns}
             emptyTitle="This collection is empty"
-            emptySubtitle="Saved items will appear here."
+            emptySubtitle={
+              w.resolved.editable
+                ? 'Add saved items or favourites to start building it.'
+                : 'Nothing has been added here yet.'
+            }
+            emptyActionLabel={w.resolved.editable ? 'Add items' : undefined}
+            onEmptyAction={
+              w.resolved.editable ? () => w.setImportOpen(true) : undefined
+            }
           />
         )}
       </div>

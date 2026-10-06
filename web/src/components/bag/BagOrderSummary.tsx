@@ -20,6 +20,9 @@ interface BagOrderSummaryProps {
   itemsCount: number;
   totals: BagTotals;
   bundleDiscount: number;
+  /** Live mode — the ledger label built from the sellers' server-provided
+   *  pcts (liveBundleLedgerLabel); falls back to "Bundle saving". */
+  bundleDiscountLabel?: string;
   promoDiscount: number;
   /** Live mode — payable parcels exist but no delivery address is chosen
    *  yet, so postage shows "Calculated at checkout" instead of the flat
@@ -40,6 +43,7 @@ export function BagOrderSummary({
   itemsCount,
   totals,
   bundleDiscount,
+  bundleDiscountLabel,
   promoDiscount,
   postageDeferred = false,
   payableTotal,
@@ -49,7 +53,7 @@ export function BagOrderSummary({
   onCheckout,
 }: BagOrderSummaryProps) {
   return (
-    <aside className="lg:sticky lg:top-20 lg:self-start">
+    <aside aria-label="Order summary" className="lg:sticky lg:top-20 lg:self-start">
       <h2 className="text-body-emphasis font-bold text-text-primary">
         Order summary
       </h2>
@@ -70,32 +74,27 @@ export function BagOrderSummary({
           <dt>Buyer Protection fee</dt>
           <dd className="tnum text-text-primary">{formatPrice(totals.protectionFee)}</dd>
         </div>
-        {/* Live: informational only — the server charges each
-            listing in full, so no −£ amount may render here. */}
+        {/* W26-B: the discount line only ever carries a real figure —
+            the fixture rule in preview, or the server-priced seller pct
+            (liveBundlePlan mirrors lib/orderPricing.ts exactly). A live
+            bag with no qualifying seller shows no line at all. */}
         {bundleDiscount > 0 ? (
           <div className="flex justify-between text-body text-text-secondary">
-            {DATA_MODE === 'live' ? (
-              <dt className="flex items-center gap-1.5">
-                <Icon name="box" size={15} className="text-text-muted" />
-                Bundle posts together — no checkout discount
-              </dt>
-            ) : (
-              <>
-                <dt className="flex items-center gap-1.5">
-                  <Icon name="pricetag" size={15} className="text-success-text" />
-                  Bundle discount ({BUNDLE_RULE_LABEL})
-                </dt>
-                <dd className="tnum font-semibold text-success-text">
-                  −{formatPrice(bundleDiscount)}
-                </dd>
-              </>
-            )}
+            <dt className="flex items-center gap-1.5">
+              <Icon name="pricetag" size={16} className="text-success-text" />
+              {DATA_MODE === 'live'
+                ? (bundleDiscountLabel ?? 'Bundle saving')
+                : `Bundle discount (${BUNDLE_RULE_LABEL})`}
+            </dt>
+            <dd className="tnum font-semibold text-success-text">
+              −{formatPrice(bundleDiscount)}
+            </dd>
           </div>
         ) : null}
         {promoDiscount > 0 ? (
           <div className="flex justify-between text-body text-text-secondary">
             <dt className="flex items-center gap-1.5">
-              <Icon name="pricetag" size={15} className="text-success-text" />
+              <Icon name="pricetag" size={16} className="text-success-text" />
               Promo code ({appliedPromo?.code})
             </dt>
             <dd className="tnum font-semibold text-success-text">

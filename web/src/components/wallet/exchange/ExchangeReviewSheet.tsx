@@ -93,7 +93,7 @@ export function ExchangeReviewSheet({
             onRefresh={onRetryQuote}
           />
           <p className="mt-4 flex items-start gap-1.5 text-caption text-text-muted">
-            <Icon name="info" size={13} className="mt-px shrink-0" />
+            <Icon name="info" size={14} className="mt-px shrink-0" />
             {isLive
               ? `This debits your ${sourceCurrency} pocket and credits the quoted ${targetCurrency} amount at the rate above.`
               : 'Fixture mode — this exchange is simulated for design review. No money moves.'}

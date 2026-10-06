@@ -43,6 +43,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // order bar or steals an accidental tap mid-purchase.
   const enclosed = pathname.startsWith('/checkout');
   const chromeNav = !immersive && !enclosed;
+  // The /inbox split view is viewport-locked from md up — the marketing
+  // footer can never scroll into view under it, so it renders only for
+  // the mobile list page where the pane still scrolls as a normal page.
+  const inboxSurface = pathname === '/inbox' || pathname.startsWith('/inbox/');
 
   // First-visit gate — the persisted flag the /onboarding completion CTA
   // writes. Public routes never redirect: a shared /item/x or /u/name
@@ -97,7 +101,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (chromeless) {
     return (
-      <main id="main-content" tabIndex={-1} className="min-h-dvh">
+      // MIND global-header contract: id + tabindex=-1 + explicit
+      // role="main" — the skip link's target landmark for AT that
+      // doesn't map <main> alone.
+      <main id="main-content" role="main" tabIndex={-1} className="min-h-dvh">
         {/* A gated chromeless route (/auth/* for the undeclared) renders
             nothing while the redirect lands — no auth form under a gate. */}
         {needsGate ? null : children}
@@ -113,6 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <main
         id="main-content"
+        role="main"
         tabIndex={-1}
         className="flex min-h-dvh items-center justify-center"
       >
@@ -134,6 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Header />
       <main
         id="main-content"
+        role="main"
         tabIndex={-1}
         className={`flex-1 ${chromeNav ? 'pb-19 md:pb-0' : ''}`}
       >
@@ -141,8 +150,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       {/* Immersive + enclosed routes are app surfaces — the marketing
           footer belongs to browsable pages, not under a conversation
-          thread or a payment form. */}
-      {chromeNav && <Footer />}
+          thread or a payment form. /inbox keeps it only below md (the
+          mobile list page scrolls; the desktop split view is locked). */}
+      {chromeNav &&
+        (inboxSurface ? (
+          <div className="md:hidden">
+            <Footer />
+          </div>
+        ) : (
+          <Footer />
+        ))}
       {chromeNav && <MobileTabBar />}
       {/* ⌘K / `/` quick navigation — desktop power-user grammar. */}
       <CommandPalette />

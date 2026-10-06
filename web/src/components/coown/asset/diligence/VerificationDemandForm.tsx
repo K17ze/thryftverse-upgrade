@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type { CoOwnVerificationDemandType } from '@/lib/api/services/coown';
 import { useCoOwnTrustActions } from '@/lib/hooks/coown-queries';
 import { FIELD_CLASS, LABEL_CLASS } from './diligenceTypes';

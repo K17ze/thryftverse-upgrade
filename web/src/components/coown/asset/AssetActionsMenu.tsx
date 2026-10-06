@@ -67,7 +67,7 @@ export function AssetActionsMenu({ asset }: { asset: CoOwnAsset }) {
   ];
 
   const rowClass =
-    'pressable flex w-full items-center gap-3.5 rounded-lg px-3 py-3 text-left transition-colors hover:bg-row';
+    'pressable flex w-full items-center gap-3.5 rounded-lg px-3 py-3 text-left transition-colors hover:bg-surface-alt';
 
   return (
     <>

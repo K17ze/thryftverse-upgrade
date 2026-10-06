@@ -25,6 +25,8 @@ interface AppImageProps {
   sizes?: string;
   className?: string;
   imgClassName?: string;
+  /** Cover for discovery crops; contain for inspecting the complete source. */
+  fit?: 'cover' | 'contain';
   priority?: boolean;
   fill?: boolean;
   width?: number;
@@ -42,6 +44,7 @@ export function AppImage({
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw',
   className = '',
   imgClassName = '',
+  fit = 'cover',
   priority,
   fill,
   width,
@@ -62,7 +65,7 @@ export function AppImage({
   const usable = isUsableUri(src) && !failed;
   const local = usable && isLocalMediaUri(src);
 
-  const objectPosition = focalPointToObjectPosition(focalPoint);
+  const objectPosition = fit === 'contain' ? '50% 50%' : focalPointToObjectPosition(focalPoint);
 
   return (
     <div
@@ -96,6 +99,7 @@ export function AppImage({
             } ${imgClassName}`}
             style={{
               objectPosition,
+              objectFit: fit,
             }}
           />
         ) : (
@@ -117,6 +121,7 @@ export function AppImage({
             } ${imgClassName}`}
             style={{
               objectPosition,
+              objectFit: fit,
             }}
           />
         )

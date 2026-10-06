@@ -129,9 +129,8 @@ export function OfferSheet({
         <AppImage
           src={getListingCoverUri(listing.images)}
           alt={listing.title}
-          aspectRatio={0.8}
           sizes="56px"
-          className="w-full"
+          className="aspect-product w-full"
         />
       </div>
       <div className="min-w-0 flex-1">
@@ -175,7 +174,7 @@ export function OfferSheet({
             {counterTo ? (
               <p className="mt-2 flex items-center gap-2 border-t border-border-subtle pt-2 text-caption text-text-secondary">
                 <span className="tnum">{formatPrice(counterTo.amount)}</span>
-                <Icon name="forward" size={13} className="text-text-muted" />
+                <Icon name="forward" size={14} className="text-text-muted" />
                 <span className="tnum font-semibold text-text-primary">
                   {formatPrice(numeric)}
                 </span>
@@ -255,7 +254,7 @@ export function OfferSheet({
             <label htmlFor="offer-amount" className="text-label text-text-secondary">
               Your offer
             </label>
-            <div className="mt-2 flex h-12 items-center rounded-lg border border-border bg-input px-4 focus-within:border-text-muted">
+            <div className="mt-2 flex h-12 items-center rounded-lg border border-border bg-input px-4 focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand">
               <span className="tnum text-body-large font-semibold text-text-secondary">£</span>
               <input
                 id="offer-amount"

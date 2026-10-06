@@ -24,13 +24,14 @@ import type { Listing } from '@/lib/contracts/domain';
 import { formatPrice } from '@/lib/utils/format';
 import { draftMissingFields } from '@/components/seller/listingManagementModel';
 import { useImportDraftActions, useImportDrafts } from './useImportDrafts';
+import { DATA_MODE } from '@/lib/api/client';
 
 interface DraftsViewProps {
   onRestart: () => void;
 }
 
 export function DraftsView({ onRestart }: DraftsViewProps) {
-  const { data: drafts, isLoading } = useImportDrafts();
+  const { data: drafts, isLoading, isError, refetch } = useImportDrafts();
   const { removeDraft } = useImportDraftActions();
   const { show } = useToast();
   const [confirmDelete, setConfirmDelete] = useState<Listing | null>(null);
@@ -38,7 +39,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
 
   if (isLoading) {
     return (
-      <div aria-busy aria-label="Loading drafts">
+      <div role="status" aria-busy aria-label="Loading drafts">
         <Skeleton className="h-8 w-48" />
         <div className="mt-8 space-y-4">
           {[0, 1, 2].map((i) => (
@@ -53,6 +54,18 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
           ))}
         </div>
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <EmptyState
+        icon="alert"
+        title="Drafts couldn’t load"
+        subtitle="Check your connection and try again."
+        actionLabel="Retry"
+        onAction={() => void refetch()}
+      />
     );
   }
 
@@ -72,7 +85,8 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
     <div>
       <h1 className="text-screen-title text-text-primary">Imported drafts</h1>
       <p className="mt-2 text-body text-text-secondary">
-        {count} draft{count === 1 ? '' : 's'} this session — private until you publish.
+        {count} draft{count === 1 ? '' : 's'}
+        {DATA_MODE === 'live' ? '' : ' this session'} — private until you publish.
       </p>
 
       <ul className="mt-6 divide-y divide-border-subtle border-y border-border-subtle">
@@ -119,7 +133,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
               <Badge variant="neutral">Draft</Badge>
               <Link
                 href={`/sell?draft=${draft.id}`}
-                className="pressable inline-flex h-9 shrink-0 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
+                className="pressable inline-flex h-9 shrink-0 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
               >
                 Resume
               </Link>
@@ -139,8 +153,9 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
       </ul>
 
       <p className="mt-6 text-caption text-text-muted">
-        Drafts keep to this session for now — resume one to finish and publish it in the
-        sell flow. They also appear under Drafts in My listings.
+        {DATA_MODE === 'live'
+          ? 'Resume a draft to finish and publish it in the sell flow. These are the same drafts under My listings.'
+          : 'Drafts keep to this session for now — resume one to finish and publish it in the sell flow. They also appear under Drafts in My listings.'}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Link
@@ -175,9 +190,14 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
                 variant="danger"
                 className="flex-1"
                 onClick={() => {
-                  removeDraft(confirmDelete.id);
-                  setConfirmDelete(null);
-                  show('Draft deleted', 'info');
+                  const id = confirmDelete.id;
+                  void removeDraft(id).then((ok) => {
+                    setConfirmDelete(null);
+                    show(
+                      ok ? 'Draft deleted' : 'Draft couldn’t be deleted — try again',
+                      ok ? 'info' : 'error',
+                    );
+                  });
                 }}
               >
                 Delete

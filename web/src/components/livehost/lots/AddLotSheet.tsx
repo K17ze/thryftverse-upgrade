@@ -36,7 +36,7 @@ export function AddLotSheet({
                 type="button"
                 onClick={() => onAddLot(listing.id)}
                 disabled={tableBusy}
-                className="pressable flex w-full items-center gap-3 border border-border-subtle px-3 py-2.5 text-left transition-colors hover:bg-brand-subtle"
+                className="pressable flex w-full items-center gap-3 border border-border px-3 py-2.5 text-left transition-colors hover:bg-surface-alt"
               >
                 <AppImage
                   src={listing.images[0] ?? null}

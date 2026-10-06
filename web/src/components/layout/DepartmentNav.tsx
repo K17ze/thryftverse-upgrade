@@ -10,6 +10,10 @@
  * the first flyout link. Panels only link to routes that exist under
  * app/. The mobile department rail in Header maps the same NAV
  * untouched.
+ *
+ * The rail reads 36px (h-9) — the same hit-bleed grammar Chip uses
+ * (::after, -inset-y-1) stretches each link's press area back to 44px
+ * so compression never costs target size.
  */
 
 import Link from 'next/link';
@@ -156,13 +160,13 @@ function FlyoutPanel({
       id={id}
       role="group"
       aria-label={t('chrome.aria.sections', { label })}
-      className={`absolute left-1/2 top-full z-dropdown w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-2 transition-[opacity,visibility] duration-150 ease-standard ${
+      className={`absolute left-1/2 top-full z-dropdown w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-2 transition-[opacity,visibility] duration-200 ease-standard ${
         open ? 'visible opacity-100' : 'invisible opacity-0'
       }`}
     >
-      <div className="flex max-h-[70vh] gap-9 overflow-y-auto rounded-lg border border-border bg-surface-elevated p-5 shadow-subtle">
+      <div className="flex max-h-[70vh] gap-9 overflow-y-auto rounded-lg border border-border bg-surface-elevated p-5 shadow-floating">
         {sections.map((section) => (
-          <div key={section.labelKey} className="min-w-[148px]">
+          <div key={section.labelKey} className="min-w-37">
             <p className="px-2 text-label text-text-muted">
               {t(`chrome.groups.${section.labelKey}`)}
             </p>
@@ -174,7 +178,7 @@ function FlyoutPanel({
                   <Link
                     href={link.href}
                     tabIndex={open ? 0 : -1}
-                    className="pressable block rounded-md px-2 py-1.5 text-body text-text-secondary hover:bg-row hover:text-text-primary focus:bg-row focus:text-text-primary focus:outline-none"
+                    className="pressable block rounded-md px-2 py-1.5 text-body text-text-secondary hover:bg-row hover:text-text-primary focus:bg-row focus:text-text-primary"
                   >
                     {link.labelKey ? t(`chrome.links.${link.labelKey}`) : link.label}
                   </Link>
@@ -220,7 +224,7 @@ export function DepartmentNav() {
 
   return (
     <nav
-      className="-ml-3 hidden h-11 items-stretch gap-3 lg:flex"
+      className="-ml-3 hidden h-9 items-stretch gap-3 lg:flex"
       aria-label={t('chrome.aria.primaryNav')}
     >
       {NAV.map((item) => {
@@ -286,7 +290,7 @@ export function DepartmentNav() {
                   });
                 }
               }}
-              className={`pressable relative flex h-full items-center px-3 text-body-emphasis font-medium transition-colors ${
+              className={`pressable relative flex h-full items-center px-3 text-body-emphasis font-medium transition-colors after:absolute after:-inset-y-1 after:content-[""] ${
                 active
                   ? 'text-text-primary font-semibold'
                   : 'text-text-secondary hover:text-text-primary focus:text-text-primary'
@@ -295,7 +299,7 @@ export function DepartmentNav() {
               <span>{label}</span>
               {active ? (
                 <span
-                  className="absolute bottom-0 left-2.5 right-2.5 h-[2px] rounded-t-full bg-text-primary"
+                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-text-primary"
                   aria-hidden
                 />
               ) : null}

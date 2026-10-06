@@ -29,7 +29,7 @@ export function OffersScopeBanner({
         aria-label={`Clear the listing filter — show all offers${scopedListing?.title ? `, not just ${scopedListing.title}` : ''}`}
         className="pressable ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-text-primary hover:bg-surface-alt"
       >
-        <Icon name="close" size={13} />
+        <Icon name="close" size={14} />
         All offers
       </Link>
     </div>

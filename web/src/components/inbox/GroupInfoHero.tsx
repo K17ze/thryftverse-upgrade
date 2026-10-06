@@ -55,7 +55,7 @@ export function GroupInfoHero({
           aria-label="Change group photo"
           className="pressable absolute -bottom-1.5 -right-1.5 flex h-11 w-11 items-center justify-center"
         >
-          <span className="flex h-7.5 w-7.5 items-center justify-center rounded-full border-2.5 border-background bg-brand text-text-inverse">
+          <span className="flex h-7.5 w-7.5 items-center justify-center rounded-full border-2 border-background bg-brand text-text-inverse">
             <Icon name="camera" size={14} filled />
           </span>
         </button>
@@ -84,7 +84,7 @@ export function GroupInfoHero({
                 aria-label="Change cover photo"
                 className="pressable absolute bottom-2.5 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-overlay text-scrim-text-primary"
               >
-                <Icon name="camera" size={17} />
+                <Icon name="camera" size={18} />
               </button>
             ) : null}
           </div>
@@ -117,7 +117,7 @@ export function GroupInfoHero({
           <button
             type="button"
             onClick={canEdit ? onEditDescription : undefined}
-            aria-label="Group description"
+            aria-label={canEdit ? 'Edit group description' : undefined}
             className={`clamp-2 mt-1 max-w-[85%] text-center text-meta leading-relaxed text-text-secondary ${
               canEdit ? 'pressable' : 'cursor-default'
             }`}
@@ -130,7 +130,7 @@ export function GroupInfoHero({
             type="button"
             onClick={onEditDescription}
             aria-label="Add group description"
-            className="pressable mt-1.5 inline-flex items-center gap-1 rounded-full bg-brand-subtle px-2.5 py-1 text-meta font-medium text-brand"
+            className="pressable mt-1.5 inline-flex items-center gap-1 rounded-md bg-brand-subtle px-2.5 py-1 text-meta text-brand"
           >
             <Icon name="plus" size={12} />
             Add group description

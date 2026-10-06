@@ -71,28 +71,26 @@ export function AuthShell({
             <AppImage
               src={COLLAGE.second}
               alt=""
-              aspectRatio={0.8}
-              className="rounded-xl"
+              className="aspect-product rounded-xl"
               sizes="22vw"
               priority
             />
             <AppImage
               src={COLLAGE.third}
               alt=""
-              aspectRatio={0.9}
-              className="rounded-xl"
+              className="aspect-square rounded-xl"
               sizes="22vw"
             />
           </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-scrim-ink/80 via-scrim-ink/30 to-transparent" />
 
         <div className="absolute inset-x-0 bottom-0 p-10 xl:p-12">
           <p className="text-wordmark-lg text-scrim-text-primary">
             ThryftVerse
           </p>
-          <p className="mt-2 max-w-sm text-body-large text-scrim-text-secondary">
+          <p className="mt-2 max-w-copy text-body-large text-scrim-text-secondary">
             The flagship marketplace for pre-loved fashion.
           </p>
           <ul className="mt-7 flex flex-col gap-2.5">
@@ -119,7 +117,7 @@ export function AuthShell({
 
         <div className="flex flex-1 flex-col px-6 py-10 sm:px-10">
           <Logo className="lg:hidden" />
-          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+          <div className="mx-auto flex w-full max-w-copy flex-1 flex-col justify-center py-10">
             {children}
           </div>
         </div>

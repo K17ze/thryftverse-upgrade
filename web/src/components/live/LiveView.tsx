@@ -17,6 +17,7 @@ import { LiveNowCard } from './LiveNowCard';
 import { ReplaysGrid } from './ReplaysGrid';
 import { LiveViewerOverlay } from './LiveViewerOverlay';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { Icon } from '@/components/ui/Icon';
 import { useSession } from '@/lib/session/SessionProvider';
 import { SectionHeader, LiveSkeleton } from './hub/LiveSkeleton';
@@ -222,6 +223,10 @@ export function LiveView() {
           </section>
         ) : null}
       </div>
+
+      {/* The whole schedule is on the page — a sparse lineup signs off
+          with the shared end marker instead of trailing into the footer. */}
+      <ListEnd />
 
       <LiveViewerOverlay session={watchingFresh} onClose={closeSession} />
     </>

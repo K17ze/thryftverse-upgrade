@@ -2,6 +2,16 @@
  * AppIcon — 1:1 port of the mobile semantic icon system (iconTokens.ts).
  * One icon family (Ionicons via react-icons/io5), one optical band,
  * outline = resting, filled = selected/active.
+ *
+ * Size grammar (charter §4 — one optical band per region):
+ *   UI band      12 14 16 18 20 22 24  — inline glyphs. Meta/text-level
+ *                glyphs live at 12–16, controls and nav glyphs at 18–24.
+ *   Display band 32 40 48 64           — reserved for EmptyState / error /
+ *                hero / picker moments only, never for inline glyphs.
+ * `size` accepts any number but snapIconSize() normalizes off-band values
+ * to the nearest band at render — a guardrail for derived sizes (e.g.
+ * Avatar's `size * 0.5`), not a licence. Call sites should pass band
+ * values directly.
  */
 
 import {
@@ -203,6 +213,21 @@ import {
 } from 'react-icons/io5';
 import type { IconType } from 'react-icons';
 
+/** Optical size bands — the only intended `size` values (charter §4).
+ *  UI band (12–24) covers inline glyphs; display band (32–64) is reserved
+ *  for EmptyState / error / hero / picker moments. */
+export const ICON_SIZE_BANDS = [12, 14, 16, 18, 20, 22, 24, 32, 40, 48, 64] as const;
+export type IconSizeBand = (typeof ICON_SIZE_BANDS)[number];
+
+/** Snap any pixel size to the nearest band; ties keep the smaller band. */
+export function snapIconSize(n: number): IconSizeBand {
+  let best: IconSizeBand = ICON_SIZE_BANDS[0];
+  for (const band of ICON_SIZE_BANDS) {
+    if (Math.abs(band - n) < Math.abs(best - n)) best = band;
+  }
+  return best;
+}
+
 /** Semantic names — mirror SemanticIconMap keys exactly. */
 const ICONS = {
   home: { outline: IoHomeOutline, filled: IoHome },
@@ -319,6 +344,8 @@ interface IconProps {
   name: AppIconName;
   /** filled = selected/active/saved. Outline is the resting default. */
   filled?: boolean;
+  /** Glyph size in px — pass an ICON_SIZE_BANDS value; off-band inputs
+   *  snap to the nearest band. */
   size?: number;
   className?: string;
   /** Decorative by default — pass a label for standalone meaningful icons. */
@@ -330,7 +357,7 @@ export function Icon({ name, filled = false, size = 22, className, 'aria-label':
   const Cmp = filled ? pair.filled : pair.outline;
   return (
     <Cmp
-      size={size}
+      size={snapIconSize(size)}
       className={className}
       aria-hidden={ariaLabel ? undefined : true}
       aria-label={ariaLabel}

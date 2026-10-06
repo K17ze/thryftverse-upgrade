@@ -185,7 +185,7 @@ export function ActivityTab({
                 <li key={e.id} className="flex items-start gap-3 py-3">
                   <Icon
                     name={KIND_ICON[e.kind]}
-                    size={17}
+                    size={18}
                     className="mt-0.5 shrink-0 text-text-secondary"
                   />
                   <div className="min-w-0 flex-1">

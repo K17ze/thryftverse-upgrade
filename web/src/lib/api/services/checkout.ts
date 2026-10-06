@@ -187,6 +187,13 @@ export async function createCheckoutOrder(input: {
   /** 'oneze_internal' pays from the buyer's 1ZE wallet. */
   paymentGatewayId?: string;
   verificationRequested?: boolean;
+  /** W26-B: the other listing ids in this checkout — the server validates
+   *  each against purchase evidence (a 'created' sibling order holding a
+   *  live checkout reservation, or the buyer's paid sibling order inside
+   *  the session window) before it counts toward the seller's
+   *  bundle_discount_pct. Shipping quotes never count as evidence — a
+   *  declared id alone never earns the discount. */
+  bundleListingIds?: string[];
 }): Promise<{ orderId: string }> {
   const res = await fetchJson<{
     ok: boolean;

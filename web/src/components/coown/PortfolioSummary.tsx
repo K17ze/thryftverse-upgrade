@@ -59,11 +59,11 @@ export function PortfolioSummary({
 
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-border-subtle pt-5 sm:grid-cols-4">
         <div>
-          <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Cost basis</dt>
+          <dt className="text-label tracking-label text-text-muted">Cost basis</dt>
           <dd className="mt-1 text-body-emphasis text-text-primary tnum">{gbp(cost)}</dd>
         </div>
         <div>
-          <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">24h move</dt>
+          <dt className="text-label tracking-label text-text-muted">24h move</dt>
           <dd className={`mt-1 text-body-emphasis tnum ${todayUp ? 'text-coown-up' : 'text-coown-down'}`}>
             {signedGbp(todayMove)}{' '}
             <span className="text-text-secondary">
@@ -72,13 +72,13 @@ export function PortfolioSummary({
           </dd>
         </div>
         <div>
-          <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Realized profit</dt>
+          <dt className="text-label tracking-label text-text-muted">Realized profit</dt>
           <dd className={`mt-1 text-body-emphasis tnum ${realized != null && realized > 0 ? 'text-coown-up' : 'text-text-primary'}`}>
             {realized == null ? '—' : signedGbp(realized)}
           </dd>
         </div>
         <div>
-          <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <dt className="text-label tracking-label text-text-muted">
             Income {incomeYear} YTD
           </dt>
           <dd className="mt-1 text-body-emphasis text-text-primary tnum">{gbp(incomeYtd)}</dd>

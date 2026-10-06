@@ -22,7 +22,8 @@ import { OrderTimeline } from './OrderTimeline';
 import { OrderAuthenticationSection } from './OrderAuthenticationSection';
 import { ReturnCaseCard } from './ReturnCaseCard';
 import { OrderReviewCard, type OrderReviewView } from './OrderReviewCard';
-import { isCarrierFailureStatus } from './orderCapabilities';
+import { OrderSaleReceiptSection } from './OrderSaleReceiptSection';
+import { isCarrierFailureStatus, isInTransitStatus } from './orderCapabilities';
 import type { useOrderActions } from '@/lib/hooks/queries';
 import { DATA_MODE } from '@/lib/api/client';
 
@@ -40,6 +41,14 @@ interface OrderMiddleSectionsProps {
   pendingExtension?: DispatchExtension | null;
   canRespondExtension: boolean;
   trackingEvents: OrderTrackingEvent[];
+  /** Parcel-events fetch state — 'ready' in fixture mode. Loading and
+   *  failure mount the panel with their own honest line; absent tracking
+   *  on a moving parcel is stated, never silent. */
+  trackingState: 'loading' | 'error' | 'ready';
+  /** The purchased service's tracking flag — null when the contract
+   *  doesn't say, and the copy stays non-committal then. */
+  trackingIncluded?: boolean | null;
+  onRetryTracking?: () => void;
   authentication: OrderAuthentication | null;
   isAuthenticationError: boolean;
   returnCase: ReturnCase | null;
@@ -68,6 +77,9 @@ export function OrderMiddleSections({
   pendingExtension,
   canRespondExtension,
   trackingEvents,
+  trackingState,
+  trackingIncluded,
+  onRetryTracking,
   authentication,
   isAuthenticationError,
   returnCase,
@@ -87,11 +99,27 @@ export function OrderMiddleSections({
     !isCompleted &&
     ['paid', 'shipped', 'in transit', 'out for delivery'].includes(statusKey);
   const showInspection = isBuyer && statusKey === 'delivered' && inspectionWindowOpen;
+  // Evidence mounts the tracking panel at any stage. While the parcel is
+  // moving (in transit or failed) the panel also mounts so loading,
+  // fetch-failure and genuinely-absent tracking each get their own honest
+  // line instead of silence — eBay/Vinted both hold the region open. On
+  // 'delivered' without evidence it only mounts to report a fetch that
+  // hasn't resolved yet; a settled empty trail stays hidden.
+  const hasTrackingEvidence = !!order.trackingNumber || trackingEvents.length > 0;
+  const parcelMoving =
+    isInTransitStatus(order.status) || isCarrierFailureStatus(order.status);
   const showTracking =
-    !isCompleted && (!!order.trackingNumber || trackingEvents.length > 0);
+    !isCompleted &&
+    (hasTrackingEvidence ||
+      parcelMoving ||
+      (statusKey === 'delivered' && trackingState !== 'ready'));
 
   return (
     <>
+      {/* Live-sale receipt (W28-A) — self-fetching; stays hidden for orders
+          that were not won during a show, so it costs nothing to mount. */}
+      <OrderSaleReceiptSection orderId={order.id} />
+
       {showEscrow ? (
         <section className="border-b border-border-subtle py-4">
           <EscrowBanner status={order.status} estimatedReleaseAt={estimatedReleaseAt} />
@@ -137,6 +165,9 @@ export function OrderMiddleSections({
             estimatedDeliveryAt={estimatedDeliveryAt ?? null}
             serviceName={serviceName ?? null}
             events={trackingEvents}
+            eventsState={trackingState}
+            trackingIncluded={trackingIncluded ?? null}
+            onRetryTracking={onRetryTracking}
             onCopyTracking={onCopyTracking}
           />
         </section>

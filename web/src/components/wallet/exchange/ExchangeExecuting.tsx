@@ -20,7 +20,7 @@ export function ExchangeExecuting({
   targetCurrency,
 }: ExchangeExecutingProps) {
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" disabled />
         <h1 className="text-screen-title text-text-primary">Exchange</h1>

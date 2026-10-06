@@ -127,6 +127,7 @@ export const ja: DeepPartial<Messages> = {
       "aboutThryftverse": "ThryftVerseについて",
       "inviteEarn": "招待して獲得",
       "sustainability": "サステナビリティ",
+      "accessibility": "アクセシビリティ",
       "buyerProtection": "購入者保護",
       "helpCentre": "ヘルプセンター",
       "supportCentre": "サポートセンター",

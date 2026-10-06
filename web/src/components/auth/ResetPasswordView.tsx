@@ -101,7 +101,7 @@ function ResetPasswordFlow() {
           <h1 className="mt-4 text-screen-title text-text-primary">
             {expired ? 'Link expired' : 'Incomplete link'}
           </h1>
-          <p className="mt-2 max-w-xs text-body text-text-secondary">
+          <p className="mt-2 max-w-bubble text-body text-text-secondary">
             {expired
               ? 'This reset link is invalid or has expired. Request a new one.'
               : 'This reset link is missing its token. Request a new one.'}
@@ -126,11 +126,11 @@ function ResetPasswordFlow() {
         <div className="flex flex-col items-center text-center">
           <Icon name="shieldCheck" size={40} className="text-success-text" />
           <h1 className="mt-4 text-screen-title text-text-primary">Password reset</h1>
-          <p className="mt-2 max-w-xs text-body text-text-secondary">
+          <p className="mt-2 max-w-bubble text-body text-text-secondary">
             Your password has been reset. You can now log in.
           </p>
           {DATA_MODE === 'live' ? null : (
-            <p className="mt-2 max-w-xs text-caption text-text-muted">
+            <p className="mt-2 max-w-bubble text-caption text-text-muted">
               Demo mode — nothing is stored in this preview.
             </p>
           )}

@@ -56,7 +56,7 @@ function OffersView() {
   const tabsId = useId();
 
   return (
-    <div className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-wide">
+    <div className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-shell">
       <h1 className="text-screen-title text-text-primary">Offers</h1>
 
       {/* Listing scope — the manage-listing "View offers" deep link names
@@ -137,15 +137,15 @@ export default function OffersPage() {
     // as /sell and /settings).
     <Suspense
       fallback={
-        <div
-          className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-wide"
+        <div role="status"
+          className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-shell"
           aria-busy
           aria-label="Loading offers"
         >
           <Skeleton className="h-8 w-32" />
           <Skeleton className="mt-4 h-10 w-72" />
           <div className="mt-5">
-            <RowSkeleton />
+            <RowSkeleton variant="offer" />
           </div>
         </div>
       }

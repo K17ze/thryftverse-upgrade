@@ -41,7 +41,7 @@ export function DelistedPanel() {
   return (
     <div
       role="status"
-      className="rounded-lg border border-border-subtle p-4"
+      className="rounded-lg border border-border p-4"
     >
       <p className="text-body-emphasis font-semibold text-text-primary">
         Delisted
@@ -75,7 +75,7 @@ export function PreviewPanel({
     return (
       <div
         role="status"
-        className="rounded-lg border border-border-subtle p-4"
+        className="rounded-lg border border-border p-4"
       >
         <p className="text-body-emphasis font-semibold text-text-primary">
           Not live yet
@@ -101,7 +101,7 @@ export function PreviewPanel({
   };
 
   return (
-    <div className="rounded-lg border border-border-subtle p-4">
+    <div className="rounded-lg border border-border p-4">
       <p className="text-body-emphasis font-semibold text-text-primary">
         Your market is unsigned
       </p>

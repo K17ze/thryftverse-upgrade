@@ -31,7 +31,8 @@ function onlyPriceChanged(a: ListingFilters, b: ListingFilters): boolean {
     a.brands.join() === b.brands.join() &&
     a.sizes.join() === b.sizes.join() &&
     a.colours.join() === b.colours.join() &&
-    a.includeSold === b.includeSold
+    a.includeSold === b.includeSold &&
+    a.onSale === b.onSale
   );
 }
 

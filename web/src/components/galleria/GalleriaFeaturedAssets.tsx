@@ -33,9 +33,8 @@ function AssetCard({ asset }: { asset: ResolvedGalleriaAsset }) {
           src={getListingCoverUri(listing.images)}
           alt={listing.title}
           fill
-          aspectRatio={4 / 5}
           focalPoint={primaryMedia?.focalPoint}
-          className="h-full w-full"
+          className="aspect-product h-full w-full"
           sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 224px"
         />
         {listing.isSold ? <SoldOverlay /> : null}
@@ -45,12 +44,19 @@ function AssetCard({ asset }: { asset: ResolvedGalleriaAsset }) {
         <p className="text-label text-text-muted">
           {asset.fromCollection}
         </p>
-        <h3 className="clamp-1 text-body text-text-primary">
+        {/* Same tiered tile grammar as ProductTile's TileMetadata (audit
+            C2): the full item-title / price-list roles only from 1536px
+            up. This grid goes 6-up at 1280, and the 1280–1535 slots are
+            under 200px wide — an 18/20px pair there reads as shouted
+            chrome over the media, which is the surface-budget rule the
+            masonry feed applies at the same rung. Below 1536 the copy
+            rests at body-large; eyebrow and note stay at micro/meta. */}
+        <h3 className="clamp-1 min-[1536px]:text-item-title text-body-large text-text-primary">
           {listing.brand ? `${listing.brand} — ` : ''}
           {listing.title}
         </h3>
         <p className="clamp-2 text-meta text-text-secondary">{asset.note}</p>
-        <p className="tnum mt-0.5 text-body-large font-bold text-text-primary">
+        <p className="tnum mt-0.5 min-[1536px]:text-price-list text-body-large text-text-primary">
           {listing.isSold ? 'Sold' : formatPrice(listing.price)}
         </p>
       </div>

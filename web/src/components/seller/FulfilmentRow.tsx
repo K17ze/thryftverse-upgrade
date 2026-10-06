@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
 import type { FulfilmentJob } from '@/lib/data/fixtures-seller';
@@ -21,6 +22,7 @@ export function FulfilmentRow({
   onMarkPosted,
   onExtendDeadline,
   onAssertHandoff,
+  onShowDropoffCode,
   isMarking,
 }: {
   job: FulfilmentJob;
@@ -34,6 +36,9 @@ export function FulfilmentRow({
   /** Seller drop-off claim — POST handoff-assertion. Reachable while
    *  'to-post' and not yet asserted; records evidence, never a status. */
   onAssertHandoff?: (job: FulfilmentJob) => void;
+  /** Opens the drop-off QR sheet — only offered once a tracking reference
+   *  exists for the code to encode (the label path mints it). */
+  onShowDropoffCode?: (job: FulfilmentJob) => void;
   isMarking?: boolean;
 }) {
   const { show } = useToast();
@@ -135,6 +140,18 @@ export function FulfilmentRow({
                 Mark posted
               </Button>
             </span>
+            {/* Drop-off code — a label already minted this job's tracking
+                reference, so there's a scannable code to show. */}
+            {job.trackingNumber && onShowDropoffCode ? (
+              <button
+                type="button"
+                onClick={() => onShowDropoffCode(job)}
+                className="pressable -mb-0.5 inline-flex items-center gap-1 self-end rounded-md px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:text-text-primary"
+              >
+                <Icon name="scan" size={14} />
+                Drop-off code
+              </button>
+            ) : null}
             {/* Extension affordance mirrors the native quiet toggle — while
                 a proposal awaits the buyer the row states it instead of
                 offering a second one. */}
@@ -180,7 +197,6 @@ export function FulfilmentRow({
                 onClick={copyTracking}
                 className="pressable tnum -my-1 rounded-md px-1.5 py-1 text-right text-meta text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
                 aria-label={`Copy tracking number ${job.trackingNumber}`}
-                title="Copy tracking number"
               >
                 {job.trackingNumber}
               </button>

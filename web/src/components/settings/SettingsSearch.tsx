@@ -58,7 +58,7 @@ export function SettingsSearch({ query, onQueryChange, onActivate }: SettingsSea
             placeholder="Search settings"
             aria-label="Search settings"
             autoComplete="off"
-            className="h-10 w-full rounded-full border border-transparent bg-surface-alt pl-10 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised focus:outline-none"
+            className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-10 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised"
           />
           {searching ? (
             <button

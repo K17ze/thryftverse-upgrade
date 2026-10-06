@@ -12,6 +12,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import { useResolvedListings } from '@/lib/hooks/home-modules';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import { Sheet } from '@/components/ui/Sheet';
 import { formatPrice } from '@/lib/utils/format';
 import { getListingCoverUri } from '@/lib/utils/media';
@@ -50,7 +51,11 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
         <span className="text-meta text-text-muted">First pin is on the table</span>
       </div>
 
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="list">
+      <Rail
+        label="Pinned products"
+        count={pinned.length}
+        scrollerClassName="-mx-1 gap-2 px-1 pb-1"
+      >
         {pinned.map((listing, i) => (
           <div
             key={listing.id}
@@ -67,7 +72,7 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
               />
               <span
                 className={`absolute left-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm text-micro font-bold ${
-                  i === 0 ? 'bg-scrim-text-primary text-black' : 'bg-black/60 text-scrim-text-primary'
+                  i === 0 ? 'bg-scrim-text-primary text-scrim-ink' : 'bg-media-overlay-scrim text-scrim-text-primary'
                 }`}
                 title={i === 0 ? 'On the table' : `Lot ${i + 1}`}
               >
@@ -94,16 +99,18 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
         ))}
 
         {!atCap && unpinned.length > 0 ? (
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            className="pressable flex w-26 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-text-muted transition-colors hover:border-text-muted hover:text-text-secondary"
-          >
-            <Icon name="plus" size={18} />
-            <span className="text-caption font-medium">Add</span>
-          </button>
+          <div role="listitem" className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setPicking(true)}
+              className="pressable flex h-full w-26 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-text-muted transition-colors hover:border-text-muted hover:text-text-secondary"
+            >
+              <Icon name="plus" size={18} />
+              <span className="text-caption font-medium">Add</span>
+            </button>
+          </div>
         ) : null}
-      </div>
+      </Rail>
 
       <Sheet open={picking} onClose={() => setPicking(false)} title="Pin a product" maxWidth={480}>
         <div className="px-2 pb-4 pt-1">
@@ -121,7 +128,7 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
                   onChange([...pinIds, listing.id]);
                   setPicking(false);
                 }}
-                className="pressable flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-row disabled:opacity-40"
+                className="pressable flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-surface-alt disabled:opacity-40"
               >
                 <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-surface-alt">
                   <AppImage

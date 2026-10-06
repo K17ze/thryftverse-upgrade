@@ -14,6 +14,7 @@ import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { FulfilmentRow } from '@/components/seller/FulfilmentRow';
 import { DispatchSheet } from '@/components/orders/DispatchSheet';
 import { DispatchExtensionSheet } from '@/components/seller/DispatchExtensionSheet';
+import { DropoffCodeSheet } from '@/components/seller/DropoffCodeSheet';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
@@ -65,6 +66,8 @@ export default function FulfilmentPage() {
   const [dispatchJob, setDispatchJob] = useState<FulfilmentJob | null>(null);
   /** The job the extension sheet is proposing extra days for — null closed. */
   const [extensionJob, setExtensionJob] = useState<FulfilmentJob | null>(null);
+  /** The job the drop-off code sheet is showing — null closed. */
+  const [dropoffJob, setDropoffJob] = useState<FulfilmentJob | null>(null);
 
   const visible = useMemo(() => (jobs ?? []).filter((j) => j.stage === tab), [jobs, tab]);
   const counts = useMemo(
@@ -178,7 +181,7 @@ export default function FulfilmentPage() {
           isLoading={isLoading}
           isError={isError}
           skeleton={
-            <ul className="divide-y divide-border-subtle border-y border-border-subtle" aria-busy aria-label="Loading dispatch queue">
+            <ul role="status" className="divide-y divide-border-subtle border-y border-border-subtle" aria-busy aria-label="Loading dispatch queue">
               {[0, 1, 2].map((i) => (
                 <li key={i} className="flex items-center gap-3.5 py-3.5">
                   <Skeleton className="h-14 w-14 rounded-md" />
@@ -244,6 +247,7 @@ export default function FulfilmentPage() {
                     carrier: j.service || undefined,
                   })
                 }
+                onShowDropoffCode={(j) => setDropoffJob(j)}
                 isMarking={markPosted.isPending || assertHandoff.isPending}
               />
             ))}
@@ -277,6 +281,11 @@ export default function FulfilmentPage() {
         }}
         onClose={() => setDispatchJob(null)}
       />
+
+      {/* Drop-off code — a scannable QR of the order's tracking reference
+          for carriers/kiosks that read codes at drop-off; the sheet states
+          plainly who issued it. */}
+      <DropoffCodeSheet job={dropoffJob} onClose={() => setDropoffJob(null)} />
 
       {/* Dispatch extension — the seller proposes extra days; the server
           gates on 'paid' and one pending proposal at a time, and the new

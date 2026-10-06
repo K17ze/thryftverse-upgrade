@@ -9,7 +9,7 @@ import { formatDate } from '@/lib/utils/format';
 import { useShopAway, useUpdateShopAway } from '@/lib/hooks/seller-queries';
 
 const INPUT_CLASS =
-  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted';
 
 /** The smallest valid return date — the backend rejects past dates too. */
 function tomorrowInputValue(): string {
@@ -172,7 +172,7 @@ export function HolidayModeSection() {
                   maxLength={160}
                   disabled={busy}
                   placeholder="e.g. Away until Monday — orders ship when I'm back"
-                  className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+                  className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
                 />
               </div>
             </div>

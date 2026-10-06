@@ -22,7 +22,7 @@ type KeyStatus = 'connected' | 'not_connected' | 'invalid';
 
 const INPUT_CLS =
   'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text ' +
-  'placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'placeholder:text-text-muted focus:border-text-muted';
 
 export function StudioDeviceKeysSection() {
   const {
@@ -38,7 +38,7 @@ export function StudioDeviceKeysSection() {
 
   if (loading) {
     return (
-      <div className="mt-3 border-y border-border-subtle px-4 sm:px-6" aria-busy>
+      <div role="status" aria-label="Loading device keys" className="mt-3 border-y border-border-subtle px-4 sm:px-6" aria-busy>
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex items-center gap-3 py-4">
             <Skeleton className="h-5 w-5 rounded-full" />
@@ -55,7 +55,7 @@ export function StudioDeviceKeysSection() {
 
   return (
     <div>
-      <p className="px-4 text-label uppercase tracking-[0.08em] text-text-muted sm:px-6">
+      <p className="px-4 text-label uppercase tracking-label text-text-muted sm:px-6">
         Device-local keys
       </p>
       <p className="mt-1 px-4 text-caption text-text-muted sm:px-6">
@@ -106,7 +106,7 @@ export function StudioDeviceKeysSection() {
               {state.stored && !state.editing ? (
                 <div className="mt-2">
                   <p className="flex items-center gap-1.5 text-caption text-text-secondary">
-                    <Icon name="lock" size={13} className="text-text-muted" />
+                    <Icon name="lock" size={14} className="text-text-muted" />
                     <span className="tnum">{maskDeviceKey(state.stored.apiKey)}</span>
                   </p>
                   {state.stored.baseUrl ? (
@@ -210,7 +210,7 @@ export function StudioDeviceKeysSection() {
                     />
                   </div>
 
-                  <p className="mt-2 text-label uppercase tracking-[0.08em] text-text-muted">
+                  <p className="mt-2 text-label uppercase tracking-label text-text-muted">
                     Available models
                   </p>
                   {state.discoveredModels && state.discoveredModels.length > 0 ? (

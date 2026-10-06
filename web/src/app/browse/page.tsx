@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { BrowseClient } from '@/components/search/BrowseClient';
-import { MasonrySkeleton } from '@/components/ui/Skeleton';
+import { ResultsSkeleton } from '@/components/search/ResultsSkeleton';
 
 export const metadata = {
   title: 'Browse',
@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function BrowsePage() {
   return (
-    <Suspense fallback={<MasonrySkeleton columns={4} />}>
+    <Suspense fallback={<ResultsSkeleton columns={4} />}>
       <BrowseClient />
     </Suspense>
   );

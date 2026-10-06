@@ -141,6 +141,9 @@ export function usePosterWorkflow(id: string) {
   const holdTimer = useRef<number | null>(null);
   const heldRef = useRef(false);
   const suppressClick = useRef(false);
+  /** Elapsed ms on the current frame — the ticker's resume point after a
+   *  hold-pause, kept in a ref so the interval isn't re-armed per tick. */
+  const progressMs = useRef(0);
 
   const removedStoryIds = usePosterArchive((s) => s.removedStoryIds);
   const archivedStoryIds = usePosterArchive((s) => s.archivedStoryIds);
@@ -168,9 +171,19 @@ export function usePosterWorkflow(id: string) {
     setFrame((f) => Math.max(f - 1, 0));
   }, []);
 
+  // A new frame restarts the meter. Declared before the ticker so its
+  // (no-op) cleanup ordering can't race the ticker's elapsed write —
+  // React runs all destroys, then all creates, in declaration order.
+  useEffect(() => {
+    progressMs.current = 0;
+  }, [frame]);
+
   useEffect(() => {
     if (frameCount <= 1 || frame >= frameCount - 1 || paused) return;
-    const started = Date.now() - progress * FRAME_MS;
+    // Backdate `started` by the banked elapsed so a hold-pause resumes
+    // mid-frame; the interval itself is stable — progress lives in state,
+    // not in the deps, so ticks never re-arm it.
+    const started = Date.now() - progressMs.current;
     const interval = setInterval(() => {
       const p = (Date.now() - started) / FRAME_MS;
       if (p >= 1) {
@@ -180,8 +193,13 @@ export function usePosterWorkflow(id: string) {
         setProgress(p);
       }
     }, 50);
-    return () => clearInterval(interval);
-  }, [frame, frameCount, paused, next, progress]);
+    return () => {
+      clearInterval(interval);
+      // Bank the elapsed — a pause (deps flip) resumes from here; a frame
+      // change discards it via the reset effect above.
+      progressMs.current = Date.now() - started;
+    };
+  }, [frame, frameCount, paused, next]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

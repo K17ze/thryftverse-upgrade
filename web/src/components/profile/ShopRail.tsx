@@ -10,7 +10,8 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { AppImage } from '@/components/ui/AppImage';
-import { Icon } from '@/components/ui/Icon';
+import { CheckMark } from '@/components/ui/CheckMark';
+import { Rail } from '@/components/ui/Rail';
 import { SoldOverlay } from '@/components/ui/SoldOverlay';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
@@ -75,11 +76,20 @@ export function ShopRail({ ownerId, isOwner = false, listings = [] }: ShopRailPr
           Pin up to {MAX_FEATURED} listings to lead your shop.
         </p>
       ) : (
-        <div className="no-scrollbar -mx-1 mt-3 flex gap-3 overflow-x-auto px-4 pb-1 sm:px-6">
+        <Rail
+          label="Featured items"
+          count={items.length}
+          scrollerClassName="-mx-1 mt-3 gap-3 px-4 pb-1 sm:px-6"
+        >
           {items.map((item) => (
-            <ShopRailCard key={item.id} item={item} />
+            /* display:contents keeps the card's own width/shrink classes
+               as the flex item — the link root can't take role="listitem"
+               without losing link semantics. */
+            <div key={item.id} role="listitem" className="contents">
+              <ShopRailCard item={item} />
+            </div>
           ))}
-        </div>
+        </Rail>
       )}
 
       <Sheet
@@ -104,7 +114,7 @@ export function ShopRail({ ownerId, isOwner = false, listings = [] }: ShopRailPr
                   )
                 }
                 aria-pressed={pinned}
-                className="pressable flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-row"
+                className="pressable flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface-alt"
               >
                 <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-surface-alt">
                   <AppImage
@@ -120,14 +130,7 @@ export function ShopRail({ ownerId, isOwner = false, listings = [] }: ShopRailPr
                   <span className="clamp-1 block text-body text-text-primary">{l.title}</span>
                   <span className="tnum text-meta text-text-muted">{formatPrice(l.price)}</span>
                 </span>
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                    pinned ? 'border-brand bg-brand text-text-inverse' : 'border-border text-transparent'
-                  }`}
-                  aria-hidden
-                >
-                  <Icon name="check" size={12} />
-                </span>
+                <CheckMark checked={pinned} />
               </button>
             );
           })}
@@ -162,13 +165,17 @@ export function ShopRail({ ownerId, isOwner = false, listings = [] }: ShopRailPr
 }
 
 function ShopRailCard({ item }: { item: ShopRailItem }) {
+  // Name from content. The card already prints brand, title and price in the
+  // order a buyer reads them; the aria-label this link used to carry said
+  // "{title}, {price}" and dropped the brand line the card shows, which is
+  // WCAG 2.4.4 / 2.5.6 (axe `label-content-name-mismatch`): every word on the
+  // tile has to appear in its own name.
   return (
     <Link
       href={`/item/${item.id}`}
       className="pressable group block w-33 shrink-0 lg:w-42"
-      aria-label={`${item.title}, ${formatPrice(item.price)}${item.isSold ? ', sold' : ''}`}
     >
-      <div className="relative block aspect-[3/4] overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative block aspect-portrait overflow-hidden rounded-lg bg-surface-alt">
         <AppImage
           src={item.imageUri}
           alt=""

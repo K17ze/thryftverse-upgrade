@@ -15,8 +15,8 @@
  */
 
 import { useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useToast } from '@/components/ui/Toast';
 import { useHydrated } from '@/lib/store/useStore';
 import { moduleSuppressed, useFeedPrefs } from '@/lib/feedPrefs';
@@ -147,12 +147,24 @@ export function ModuleSection({
       }}
     >
       <header className="mb-3 flex items-baseline">
-        <SectionHeader
-          title={title}
-          href={href}
-          actionLabel={linkLabel}
-          className="min-w-0 flex-1"
-        />
+        {/* Module headers sit in the display register (text-module-title) —
+            the merchandising counterpart to SectionHeader's quiet
+            section-title label used on utility screens. The "See all"
+            affordance intentionally mirrors SectionHeader's chrome. */}
+        <div className="flex min-w-0 flex-1 items-baseline justify-between gap-4 px-4 sm:px-6">
+          <h2 className="text-module-title font-semibold text-text-primary">
+            {title}
+          </h2>
+          {href ? (
+            <Link
+              href={href}
+              className="pressable -my-2 inline-flex shrink-0 items-center gap-0.5 py-2 text-body font-medium text-text-secondary hover:text-text-primary"
+            >
+              {linkLabel}
+              <Icon name="forward" size={16} />
+            </Link>
+          ) : null}
+        </div>
         {action || moduleId ? (
           <div className="flex shrink-0 items-center gap-0.5 pr-4 sm:pr-6">
             {action ? (
@@ -175,7 +187,7 @@ export function ModuleSection({
                 aria-label={`Hide ${title}`}
                 className="pressable -my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
               >
-                <Icon name="close" size={15} />
+                <Icon name="close" size={16} />
               </button>
             ) : null}
           </div>

@@ -9,11 +9,10 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import { seededRandom } from '@/components/live/useLivePresence';
@@ -88,16 +87,15 @@ export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLi
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-4 sm:px-6">
+    <div className="mx-auto w-full max-w-shell px-4 pb-12 pt-4 sm:px-6">
       {/* Console chrome — exit left, end right (mobile grammar). */}
       <div className="flex items-center gap-2">
-        <Link
+        <IconButton
+          name="back"
           href="/live"
           aria-label="Back to live hub — the show keeps running"
-          className="pressable -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-text-primary hover:bg-brand-subtle"
-        >
-          <Icon name="back" size={22} />
-        </Link>
+          className="-ml-2"
+        />
         <h1 className="clamp-1 min-w-0 flex-1 text-section-title font-semibold text-text-primary">
           {stream.session.title}
         </h1>
@@ -109,7 +107,7 @@ export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLi
       <div className="mt-4 flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
           {/* Stage — the show cover stands in for a feed; caption says so. */}
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-surface-alt">
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-surface-alt">
             <AppImage
               src={stream.session.coverUri}
               alt={stream.session.title}
@@ -121,18 +119,23 @@ export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLi
             <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
               <div className="flex items-center gap-1.5">
                 <LiveBadge />
-                <MediaBadge className="uppercase tracking-[0.08em]">Demo</MediaBadge>
+                <MediaBadge className="uppercase tracking-wide">Demo</MediaBadge>
               </div>
               <div className="flex items-center gap-1.5">
                 <MediaBadge icon="eye" className="tnum" aria-label="Simulated viewers">
                   {formatCount(viewers)}
                 </MediaBadge>
-                <MediaBadge icon="clock" className="tnum" aria-label="Elapsed time">
+                <MediaBadge
+                  icon="clock"
+                  className="tnum"
+                  aria-label="Elapsed time"
+                  suppressHydrationWarning
+                >
                   {formatClock(elapsed)}
                 </MediaBadge>
               </div>
             </div>
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-14">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim-ink/75 to-transparent px-4 pb-3 pt-14">
               <p className="clamp-1 text-body-emphasis font-semibold text-scrim-text-primary">
                 {stream.session.title}
               </p>
@@ -152,7 +155,7 @@ export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLi
           </div>
         </div>
 
-        <aside className="flex w-full flex-col border-t border-border-subtle pt-5 lg:w-[340px] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        <aside aria-label="Live chat" className="flex w-full flex-col border-t border-border-subtle pt-5 lg:w-85 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <HostChatPanel sessionId={id} active />
         </aside>
       </div>

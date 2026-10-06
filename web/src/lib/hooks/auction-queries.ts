@@ -96,6 +96,94 @@ const runtimeRetracted = new Map<
   string,
   { reason: auctionsService.BidRetractionReason; at: string }
 >();
+/**
+ * Fixture-mode pre-bids — session-scoped like the rest of the runtime:
+ * absentee commitments the viewer placed on scheduled lots this session.
+ * They are LOCAL ONLY — the demo never claims a server-confirmed pre-bid;
+ * every surface that renders them says "queued on this device". One
+ * pending row per bidder per auction, mirroring the wire's unique index.
+ */
+const runtimePreBids = new Map<
+  string,
+  Map<
+    string,
+    {
+      amount: number;
+      maxBid: number | null;
+      createdAt: string;
+      bidderName: string;
+      bidderAvatar: string | null;
+    }
+  >
+>();
+
+/**
+ * Fixture go-live fold — the session mirror of the server's sweep pass.
+ * When a scheduled lot's window opens its pending pre-bids become real
+ * ledger rows in commitment order (createdAt ascending — the earliest
+ * wins an equal ceiling, the wire's tie rule). No proxy fight is
+ * simulated: the runtime never invents rival bidders, so each folded
+ * row lands at its committed amount. Cancelled/bought-out lots void
+ * their pending rows instead — a dead lot never opens.
+ */
+function foldFixturePreBids(auction: AuctionMarketItem, nowMs: number): void {
+  const pending = runtimePreBids.get(auction.id);
+  if (!pending || pending.size === 0) return;
+  if (Date.parse(auction.startsAt) > nowMs) return;
+  if (runtimeCancelled.has(auction.id) || runtimeTerminal.has(auction.id)) {
+    runtimePreBids.delete(auction.id);
+    return;
+  }
+  const ordered = [...pending.entries()].sort(
+    (a, b) => Date.parse(a[1].createdAt) - Date.parse(b[1].createdAt),
+  );
+  const state = runtimeBidState.get(auction.id) ?? {
+    currentBid: auction.currentBid,
+    bidCount: auction.bidCount,
+  };
+  for (const [bidderId, record] of ordered) {
+    runtimeBids.push({
+      id: `rb-pre-${Date.now().toString(36)}-${bidderId.slice(0, 8)}`,
+      auctionId: auction.id,
+      bidderId,
+      bidderName: record.bidderName,
+      bidderAvatar: record.bidderAvatar,
+      amount: record.amount,
+      createdAt: record.createdAt,
+    });
+    state.currentBid = Math.max(state.currentBid, record.amount);
+    state.bidCount += 1;
+    if (record.maxBid != null) {
+      runtimeProxyMax.set(auction.id, { bidderId, maxBid: record.maxBid });
+    }
+  }
+  runtimeBidState.set(auction.id, state);
+  runtimePreBids.delete(auction.id);
+}
+
+/** Pending pre-bid count on a lot — fixture-mode rows only; a seeded
+ *  fixture lot carries none, so the number never lies about rivals. */
+function fixturePreBidCount(auctionId: string): number {
+  return runtimePreBids.get(auctionId)?.size ?? 0;
+}
+
+/** The device's own pending fixture pre-bid — the runtime map only ever
+ *  holds rows this session placed, so its single pending row IS the
+ *  viewer's own. `id: -1` marks it local — no server row exists. */
+function fixtureViewerPreBid(
+  auctionId: string,
+): AuctionMarketItem['viewerPreBid'] {
+  const record = runtimePreBids.get(auctionId);
+  const first = record ? [...record.values()][0] : undefined;
+  return first
+    ? {
+        id: -1,
+        amountGbp: first.amount,
+        maxBidGbp: first.maxBid,
+        createdAt: first.createdAt,
+      }
+    : null;
+}
 
 /** The viewer's declared proxy ceiling, if any. `serverMaxBid` is the
  *  detail read's `viewerMaxBidGbp` — the armed ceiling the server holds —
@@ -115,6 +203,13 @@ export function viewerProxyMax(
 
 /** Every auction: session-created first, then the seeded board, overlaid. */
 function allAuctions(): AuctionMarketItem[] {
+  // Go-live fold first — a scheduled lot that just opened turns its
+  // pending pre-bids into ledger rows before the overlays read them
+  // (the sweep's pass-0 grammar, on the session runtime).
+  const nowMs = Date.now();
+  for (const seeded of [...runtimeAuctions, ...AUCTIONS]) {
+    foldFixturePreBids(seeded, nowMs);
+  }
   // Any bid row that ever existed — retracted rows stay in the ledger —
   // withdraws buy-now (the wire's ever-bid flag; a full retraction can
   // zero bidCount while the offer stays dead).
@@ -125,14 +220,28 @@ function allAuctions(): AuctionMarketItem[] {
     const cancelled = runtimeCancelled.has(auction.id);
     const terminal = runtimeTerminal.get(auction.id);
     const buyNowWithdrawn = everBid.has(auction.id);
+    const preBidCount = (auction.preBidCount ?? 0) + fixturePreBidCount(auction.id);
     if (!overlay && extendedEnd == null && !cancelled && !terminal) {
-      return buyNowWithdrawn ? { ...auction, buyNowWithdrawn: true } : auction;
+      return buyNowWithdrawn || preBidCount !== (auction.preBidCount ?? 0)
+        ? {
+            ...auction,
+            buyNowWithdrawn,
+            preBidCount: preBidCount > 0 ? preBidCount : auction.preBidCount,
+          }
+        : auction;
     }
     return {
       ...auction,
       buyNowWithdrawn,
+      preBidCount: preBidCount > 0 ? preBidCount : auction.preBidCount,
       currentBid: overlay?.currentBid ?? auction.currentBid,
       bidCount: overlay?.bidCount ?? auction.bidCount,
+      // The runtime ledger is the extension truth — without this stamp an
+      // extended fixture row still reports extensionCount 0, so the
+      // close-policy copy claims capacity the cap already spent.
+      extensionCount:
+        (auction.extensionCount ?? 0) + (runtimeExtCount.get(auction.id) ?? 0),
+      antiSniping: extendedEnd != null ? (auction.antiSniping ?? { enabled: true }) : auction.antiSniping,
       endsAt:
         terminal != null
           ? new Date(terminal.endsAtMs).toISOString()
@@ -200,8 +309,10 @@ export function recordFixtureBuyNow(
 }
 
 // ============================================================================
-// Clock — starts from the fixture module NOW so SSR and first client render
-// agree, then ticks locally.
+// Clock — live `Date.now()` ticking. SSR and the first client render land
+// a second or more apart by definition, so leaves that render now-derived
+// text carry `suppressHydrationWarning` (the ClientTime contract): the SSR
+// string is a best-effort fallback hydration patches in place.
 // ============================================================================
 
 export function useNowTick(intervalMs = 1000): number {
@@ -783,7 +894,11 @@ export function useAuction(
         return bundle.auction;
       }
       await tick();
-      return allAuctions().find((a) => a.id === id) ?? null;
+      const found = allAuctions().find((a) => a.id === id) ?? null;
+      // The detail read is the only surface that serves the viewer's
+      // own pending pre-bid — the fixture overlay mirrors that scope.
+      // Copy before stamping: unmodified seeds return the shared object.
+      return found ? { ...found, viewerPreBid: fixtureViewerPreBid(id) } : null;
     },
     // Live-grammar poll (native parity): 10s while the hammer is up —
     // rival bids and outbid state land without a reload — 45s while
@@ -1224,9 +1339,14 @@ export function refreshAuctionCaches(
     return;
   }
   qc.setQueryData<AuctionMarketItem[]>(['auctions'], allAuctions());
-  qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], () =>
-    allAuctions().find((a) => a.id === auctionId) ?? null,
-  );
+  qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], () => {
+    const found = allAuctions().find((a) => a.id === auctionId) ?? null;
+    // Same viewer-scope stamp the fixture queryFn applies — a runtime
+    // rewrite must not drop the device's own pending pre-bid row.
+    return found
+      ? { ...found, viewerPreBid: fixtureViewerPreBid(auctionId) }
+      : null;
+  });
   qc.setQueryData<AuctionBid[]>(['auction-bids', auctionId], () =>
     allBids().filter((bid) => bid.auctionId === auctionId),
   );
@@ -1398,6 +1518,110 @@ export function usePlaceBid(auctionId: string) {
       }
       refresh();
     },
+  });
+}
+
+export interface PlacePreBidInput {
+  amount: number;
+  /** Optional proxy ceiling — armed when the pre-bid folds at go-live. */
+  maxBid?: number;
+  idempotencyKey?: string;
+}
+
+/**
+ * Place or raise a pre-bid — POST /auctions/:auctionId/prebids. A
+ * pre-bid is a real commitment on a scheduled lot: it sits in
+ * auction_prebids until go-live, then folds into the ledger in
+ * commitment order through the same proxy resolver. One pending row
+ * per bidder — a repeat write raises it in place (the original
+ * created_at keeps the tie-break).
+ *
+ * Fixture mode records the commitment in the session runtime and folds
+ * it into the local ledger when the lot opens — local simulation only,
+ * never a server-confirmed claim.
+ */
+export function usePlacePreBid(auctionId: string) {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  return useMutation({
+    mutationFn: async (input: PlacePreBidInput) => {
+      if (DATA_MODE === 'live') {
+        return auctionsService.placeAuctionPreBid(auctionId, {
+          amountGbp: input.amount,
+          ...(input.maxBid != null ? { maxBidGbp: input.maxBid } : {}),
+          idempotencyKey:
+            input.idempotencyKey ?? auctionsService.newPreBidAttemptKey(),
+        });
+      }
+      await tick(350);
+      const auction = allAuctions().find((item) => item.id === auctionId);
+      if (!auction) throw new Error('This auction is no longer available');
+      if (user == null) throw new Error('Sign in to place a pre-bid');
+      if (auction.sellerId === user.id) {
+        throw new Error("You can't pre-bid on your own auction");
+      }
+      if (toViewModel(auction, Date.now()).lifecycle !== 'upcoming') {
+        throw new Error('Pre-bids can only be placed while the auction is scheduled');
+      }
+      // Fixture floor — the seeded board's own first-bid rule (the
+      // opening price); the live floor is starting + min_increment and
+      // the route's 400 carries it when a serve projects the field.
+      if (input.amount < auction.startingBid) {
+        const err = new auctionsService.BidError(
+          `Pre-bid must be at least ${formatPrice(auction.startingBid)}`,
+        );
+        err.code = 'PREBID_BELOW_MINIMUM';
+        err.minimumNextBidGbp = auction.startingBid;
+        throw err;
+      }
+      if (input.maxBid != null && input.maxBid < input.amount) {
+        throw new Error("Your maximum can't sit below the pre-bid you're placing");
+      }
+      let perAuction = runtimePreBids.get(auctionId);
+      if (!perAuction) {
+        perAuction = new Map();
+        runtimePreBids.set(auctionId, perAuction);
+      }
+      const existing = perAuction.get(user.id);
+      perAuction.set(user.id, {
+        amount: input.amount,
+        maxBid: input.maxBid ?? null,
+        // A raise keeps the original commitment instant — the earliest
+        // row wins equal ceilings at the fold, matching the wire.
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+        bidderName: user.username,
+        bidderAvatar: user.avatar,
+      });
+      return { ok: true as const, replaced: existing != null, preBidCount: perAuction.size };
+    },
+    onSuccess: () => refreshAuctionCaches(qc, auctionId),
+  });
+}
+
+/**
+ * Withdraw a pending pre-bid — DELETE /auctions/:auctionId/prebids/mine.
+ * Open while the lot is still scheduled (and for cleanup on lots that
+ * died before opening); once live, the folded bid follows the normal
+ * retraction path. Naturally idempotent — a repeat call is a safe no-op.
+ */
+export function useCancelPreBid(auctionId: string) {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  return useMutation({
+    mutationFn: async () => {
+      if (DATA_MODE === 'live') {
+        return auctionsService.cancelAuctionPreBid(auctionId);
+      }
+      await tick(250);
+      if (user == null) throw new Error('Sign in to withdraw a pre-bid');
+      const perAuction = runtimePreBids.get(auctionId);
+      if (!perAuction?.delete(user.id)) {
+        throw new Error('No active pre-bid on this auction');
+      }
+      if (perAuction.size === 0) runtimePreBids.delete(auctionId);
+      return { ok: true as const, preBidCount: perAuction.size };
+    },
+    onSuccess: () => refreshAuctionCaches(qc, auctionId),
   });
 }
 
@@ -1592,6 +1816,8 @@ export function useCancelAuction(auctionId: string) {
       }
       await tick(300);
       runtimeCancelled.add(auctionId);
+      // A cancelled lot never opens — its pending pre-bids die with it.
+      runtimePreBids.delete(auctionId);
       return { ok: true as const, auctionId, cancelledAt: new Date().toISOString() };
     },
     onSuccess: () => invalidateAuctionSurfaces(qc, auctionId),

@@ -21,6 +21,7 @@ const STATIC_ROUTES = [
   '/help',
   '/buyer-protection',
   '/sustainability',
+  '/accessibility',
   '/privacy',
   '/terms',
 ];

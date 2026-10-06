@@ -313,7 +313,7 @@ function VoiceTranscriptRow({
             aria-label="Close transcript"
             className={`pressable -m-1 flex h-7 w-7 items-center justify-center ${tone}`}
           >
-            <Icon name="close" size={13} />
+            <Icon name="close" size={14} />
           </button>
         </span>
       ) : state === 'complete' ? (
@@ -339,7 +339,7 @@ function VoiceTranscriptRow({
                   rating === 'good' ? 'bg-brand-subtle text-brand' : tone
                 }`}
               >
-                <Icon name="check" size={13} />
+                <Icon name="check" size={14} />
               </button>
               <button
                 type="button"
@@ -350,7 +350,7 @@ function VoiceTranscriptRow({
                   rating === 'bad' ? 'bg-danger-subtle text-danger-text' : tone
                 }`}
               >
-                <Icon name="close" size={13} />
+                <Icon name="close" size={14} />
               </button>
               <button
                 type="button"
@@ -358,7 +358,7 @@ function VoiceTranscriptRow({
                 aria-label="Close transcript"
                 className={`pressable flex h-7 w-7 items-center justify-center ${tone}`}
               >
-                <Icon name="chevronUp" size={13} />
+                <Icon name="chevronUp" size={14} />
               </button>
             </span>
           </span>
@@ -388,7 +388,7 @@ function VoiceTranscriptRow({
               aria-label="Close transcript"
               className={`pressable -m-1 flex h-7 w-7 shrink-0 items-center justify-center ${tone}`}
             >
-              <Icon name="close" size={13} />
+              <Icon name="close" size={14} />
             </button>
           )}
         </span>

@@ -205,16 +205,16 @@ export default function OutfitDetailPage() {
 
   if (!hydrated) {
     return (
-      <div className="mx-auto max-w-content" aria-busy aria-label="Loading outfit">
+      <div role="status" className="mx-auto max-w-content" aria-busy aria-label="Loading outfit">
         <BackBar />
         <div className="px-4 pt-2 sm:px-6">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="mt-2 h-4 w-32" />
           <div className="lg:grid lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:gap-10">
-            <Skeleton className="mt-5 aspect-[4/5] w-full max-w-sheet rounded-xl lg:mt-8 lg:max-w-none" />
+            <Skeleton className="mt-5 aspect-product w-full max-w-sheet rounded-xl lg:mt-8 lg:max-w-none" />
             <div className="hidden lg:mt-8 lg:grid lg:grid-cols-2 lg:content-start lg:gap-4 xl:grid-cols-3">
               {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-[3/4] rounded-lg" />
+                <Skeleton key={i} className="aspect-portrait rounded-lg" />
               ))}
             </div>
           </div>

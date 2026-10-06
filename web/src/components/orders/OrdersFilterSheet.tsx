@@ -7,8 +7,8 @@
  */
 
 import { useEffect, useState } from 'react';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Sheet } from '@/components/ui/Sheet';
-import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/Button';
 
 export type OrderRoleFilter = 'all' | 'buying' | 'selling';
@@ -95,7 +95,7 @@ export function OrdersFilterSheet({
       >
         {label}
       </span>
-      {selected ? <Icon name="check" size={18} className="text-text-primary" /> : null}
+      <RadioMark checked={selected} />
     </button>
   );
 

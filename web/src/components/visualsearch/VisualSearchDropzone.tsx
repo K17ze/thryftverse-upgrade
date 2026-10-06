@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { DATA_MODE } from '@/lib/api/client';
 import { ERROR_COPY, MAX_FILE_BYTES } from './visualSearchTypes';
 import type { VisualSearchErrorKind } from './visualSearchTypes';
@@ -36,7 +37,7 @@ interface VisualSearchDropzoneProps {
 const MAX_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
 
 const URL_FIELD =
-  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 export function VisualSearchDropzone({
   error,
@@ -86,7 +87,7 @@ export function VisualSearchDropzone({
   const copy = error ? ERROR_COPY[error] : null;
 
   return (
-    <div className="mx-auto w-full max-w-xl lg:max-w-2xl" onPaste={handlePaste}>
+    <div className="mx-auto w-full max-w-compact lg:max-w-column" onPaste={handlePaste}>
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -101,14 +102,16 @@ export function VisualSearchDropzone({
           if (dragDepth.current <= 0) setDragging(false);
         }}
         onDrop={handleDrop}
-        aria-label="Upload or paste a photo to search"
+        // No aria-label — WCAG 2.5.3: the visible copy ("Drop, paste or
+        // browse a photo") IS the accessible name, so voice control can
+        // call it by what it says.
         className={`pressable flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-6 py-16 text-center transition-colors sm:py-20 ${
           dragging
             ? 'border-text-muted bg-surface-alt'
             : 'border-border bg-surface hover:bg-surface-alt'
         }`}
       >
-        <Icon name="camera" size={30} className="text-text-primary" />
+        <Icon name="camera" size={32} className="text-text-primary" />
         <span className="mt-3.5 text-body-emphasis font-semibold text-text-primary">
           {dragging ? 'Drop to search' : 'Drop, paste or browse a photo'}
         </span>
@@ -140,7 +143,7 @@ export function VisualSearchDropzone({
             onClick={() => setCameraOpen(true)}
             className="pressable flex min-h-11 items-center gap-2 rounded-md px-3 text-body font-medium text-text-secondary hover:text-text-primary"
           >
-            <Icon name="camera" size={17} />
+            <Icon name="camera" size={18} />
             Take a photo
           </button>
         </div>
@@ -175,13 +178,10 @@ export function VisualSearchDropzone({
       </form>
 
       {copy ? (
-        <div className="mt-4 flex items-start gap-3 rounded-lg border border-danger-border bg-danger-subtle px-4 py-3" role="alert">
-          <Icon name="warning" size={18} className="mt-0.5 shrink-0 text-danger-text" />
-          <div className="min-w-0">
-            <p className="text-body font-semibold text-text-primary">{copy.title}</p>
-            <p className="mt-0.5 text-caption text-text-secondary">{copy.body}</p>
-          </div>
-        </div>
+        <Notice tone="danger" icon="warning" role="alert" className="mt-4">
+          <p className="text-body font-semibold text-text-primary">{copy.title}</p>
+          <p className="mt-0.5 text-text-secondary">{copy.body}</p>
+        </Notice>
       ) : null}
 
       <p className="mt-5 flex items-center justify-center gap-1.5 text-caption text-text-muted">
@@ -191,11 +191,13 @@ export function VisualSearchDropzone({
           : 'Analysed on this device — your photo is never uploaded.'}
       </p>
 
-      <VisualSearchCamera
-        open={cameraOpen}
-        onClose={() => setCameraOpen(false)}
-        onCapture={onPick}
-      />
+      {cameraOpen ? (
+        <VisualSearchCamera
+          open
+          onClose={() => setCameraOpen(false)}
+          onCapture={onPick}
+        />
+      ) : null}
     </div>
   );
 }

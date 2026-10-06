@@ -114,7 +114,7 @@ export function FixtureInstallState({ bot }: { bot: AgentBot }) {
             </p>
             <p className="mt-0.5 text-caption text-text-muted">
               {bot.enabled
-                ? `${triggerLabel ? `${triggerLabel} trigger — ` : ''}every action lands in the ledger.`
+                ? `${triggerLabel ? `${triggerLabel} trigger — ` : ''}session-simulated; runs log to this device’s demo ledger.`
                 : 'Installed but not running.'}
             </p>
           </div>

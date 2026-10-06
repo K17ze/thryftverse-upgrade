@@ -10,6 +10,7 @@
  *  - Section subcomponents: PhotosSection, DetailsSection, PriceSection, PostageSection, ReviewSection
  */
 
+import dynamic from 'next/dynamic';
 import { MAX_PHOTOS } from './constants';
 import { SellProgress } from './SellProgress';
 import { PhotosSection } from './PhotosSection';
@@ -17,8 +18,6 @@ import { DetailsSection } from './DetailsSection';
 import { PriceSection } from './PriceSection';
 import { PostageSection } from './PostageSection';
 import { ReviewSection } from './ReviewSection';
-import { SellPreview } from './SellPreview';
-import { SellSuccess } from './SellSuccess';
 import { DraftResumeBanner } from './DraftResumeBanner';
 import { EditListingPicker } from './EditListingPicker';
 import { SellHeader } from './SellHeader';
@@ -29,7 +28,26 @@ import {
 } from './SellStatusStates';
 import { SellFeedPreviewAside } from './SellFeedPreviewAside';
 import { SellMediaSheets } from './SellMediaSheets';
+import { SellTemplates } from './SellTemplates';
 import { useSellFlowWorkflow } from './useSellFlowWorkflow';
+
+// Preview and success are terminal screens behind a submit/publish —
+// client-only islands whose chunks fetch on first entry. The shared
+// loading skeleton reserves the screen meanwhile.
+const SellPreview = dynamic(
+  () => import('./SellPreview').then((m) => m.SellPreview),
+  {
+    ssr: false,
+    loading: () => <SellLoadingSkeleton label="Loading preview" />,
+  },
+);
+const SellSuccess = dynamic(
+  () => import('./SellSuccess').then((m) => m.SellSuccess),
+  {
+    ssr: false,
+    loading: () => <SellLoadingSkeleton label="Finishing up" />,
+  },
+);
 
 export function SellFlow() {
   const {
@@ -135,7 +153,7 @@ export function SellFlow() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-24 sm:px-6 lg:max-w-[1200px]">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-24 sm:px-6 lg:max-w-content">
       <SellHeader
         editing={editing}
         draftSavedAt={draftSavedAt}
@@ -169,6 +187,7 @@ export function SellFlow() {
             }}
             noValidate
           >
+            <SellTemplates draft={draft} onApply={update} />
             <PhotosSection
               photos={draft.photos}
               media={mediaByUrl}

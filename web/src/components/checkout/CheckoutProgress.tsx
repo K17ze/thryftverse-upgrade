@@ -24,7 +24,7 @@ export function CheckoutProgressOverlay({ label }: { label: string }) {
     <div
       role="alert"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 top-16 z-overlay mx-auto max-w-md rounded-xl border border-border-subtle bg-surface px-4 py-2.5 shadow-floating"
+      className="pointer-events-none fixed inset-x-4 top-16 z-overlay mx-auto max-w-dialog rounded-xl border border-border bg-surface px-4 py-2.5 shadow-floating md:top-18"
     >
       <style>{`
         @keyframes checkout-progress-slide {
@@ -66,7 +66,7 @@ function Dot({ complete, label }: { complete: boolean; label: string }) {
         }`}
       />
       <span
-        className={`text-meta font-medium ${
+        className={`text-meta ${
           complete ? 'text-text-primary' : 'text-text-muted'
         }`}
       >

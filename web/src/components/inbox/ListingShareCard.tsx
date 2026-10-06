@@ -17,7 +17,7 @@ import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import { useResolvedUsers } from '@/lib/hooks/home-modules';
-import { MessageActions, MessageReceipt, formatMessageTime } from './MessageBubble';
+import { MessageActions, ReadReceipt, formatMessageTime } from './MessageBubble';
 
 interface ListingShareCardProps {
   message: Message;
@@ -103,7 +103,7 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
             {senderLabel}
           </p>
         ) : null}
-        <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
           {href ? (
             <Link
               href={href}
@@ -162,7 +162,7 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
               format={formatMessageTime}
               className="tnum text-micro"
             />
-            <MessageReceipt status={m.readStatus} readClassName="text-brand" />
+            <ReadReceipt status={m.readStatus} readClassName="text-brand" />
           </div>
         ) : null}
         {mine && showSeen ? (

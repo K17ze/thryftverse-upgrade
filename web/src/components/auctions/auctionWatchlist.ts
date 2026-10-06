@@ -103,9 +103,9 @@ export function useAuctionWatchlist(): {
   watched: ReadonlySet<string>;
   /** Flips the flag and persists it; returns the new state for toasts.
    *  `onSyncError` fires when the live server write fails — the local
-   *  flag stays the optimistic truth (a failed write is not rolled
-   *  back: the next board/detail read re-unions the server-known watches
-   *  via mergeEchoedWatches, so divergence heals on the next visit). */
+   *  flag is rolled back first (the row can't keep claiming a watch the
+   *  server rejected), then the callback runs so the surface can say
+   *  the write didn't land. */
   toggle: (auctionId: string, onSyncError?: () => void) => boolean;
 } {
   const { isGuest } = useSession();
@@ -128,36 +128,54 @@ export function useAuctionWatchlist(): {
       writeSet(next);
 
       if (DATA_MODE === 'live') {
-        // Server-side write — the local flag stays the optimistic truth
-        // since auction rows don't echo a per-viewer watched state. A
-        // failure is signalled, not rolled back: the next watchlist seed
-        // or board read re-unions what the server actually knows.
-        void setAuctionWatched(auctionId, on).catch(() => onSyncError?.());
+        // Server-side write with revert-on-failure — the optimistic
+        // grammar every other toggle in the codebase runs: the local
+        // flag and the echoed `isWatched` rows move now, and a rejected
+        // write rolls both back rather than leaving the UI to diverge
+        // until the next seed happens to heal it.
+        const echo = (value: boolean) => {
+          const mark = (item: AuctionMarketItem) =>
+            item.id === auctionId ? { ...item, isWatched: value } : item;
+          qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], (old) =>
+            old ? mark(old) : old,
+          );
+          qc.setQueriesData<AuctionMarketItem[] | undefined>(
+            { queryKey: ['auctions'] },
+            (old) => (Array.isArray(old) ? old.map(mark) : old),
+          );
+          qc.setQueriesData<
+            InfiniteData<{ items: AuctionMarketItem[]; nextCursor: string | null }> | undefined
+          >({ queryKey: ['auctions', 'board'] }, (old) =>
+            old
+              ? {
+                  ...old,
+                  pages: old.pages.map((p) => ({ ...p, items: p.items.map(mark) })),
+                }
+              : old,
+          );
+        };
+        // Cached rows' echoed `isWatched` flag follows the local write
+        // so a stale echo can't contradict the toggle before the
+        // watched-board re-read lands.
+        echo(on);
+        void setAuctionWatched(auctionId, on).catch(() => {
+          // Roll the row back only while it still holds this toggle's
+          // outcome — a newer toggle of the same lot is the fresher
+          // intent and stands (the coownWatchlist grammar).
+          const cur = readSet();
+          if (cur.has(auctionId) === on) {
+            const reverted = new Set(cur);
+            if (on) reverted.delete(auctionId);
+            else reverted.add(auctionId);
+            writeSet(reverted);
+            echo(!on);
+          }
+          onSyncError?.();
+        });
         // The server-scoped watched board re-reads so the Watching tab
         // reflects the toggle's server truth (the optimistic overlay
-        // already shows the row). Cached rows' echoed `isWatched` flag
-        // follows the local write so a stale echo can't contradict the
-        // toggle before that read lands.
+        // already shows the row).
         void qc.invalidateQueries({ queryKey: ['auctions', 'watched'] });
-        const mark = (item: AuctionMarketItem) =>
-          item.id === auctionId ? { ...item, isWatched: on } : item;
-        qc.setQueryData<AuctionMarketItem | null>(['auction', auctionId], (old) =>
-          old ? mark(old) : old,
-        );
-        qc.setQueriesData<AuctionMarketItem[] | undefined>(
-          { queryKey: ['auctions'] },
-          (old) => (Array.isArray(old) ? old.map(mark) : old),
-        );
-        qc.setQueriesData<
-          InfiniteData<{ items: AuctionMarketItem[]; nextCursor: string | null }> | undefined
-        >({ queryKey: ['auctions', 'board'] }, (old) =>
-          old
-            ? {
-                ...old,
-                pages: old.pages.map((p) => ({ ...p, items: p.items.map(mark) })),
-              }
-            : old,
-        );
       }
       return on;
     },

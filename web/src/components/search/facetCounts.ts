@@ -14,6 +14,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import {
   applyListingFilters,
   CONDITION_OPTIONS,
+  isOnSale,
   listingColourNames,
   type ListingFilters,
 } from '@/components/filters/filterTypes';
@@ -25,7 +26,8 @@ export type FacetGroupKey =
   | 'size'
   | 'condition'
   | 'colour'
-  | 'sold';
+  | 'sold'
+  | 'sale';
 
 export interface FacetOption {
   /** Value written into ListingFilters when selected. */
@@ -83,6 +85,7 @@ function baseExcept(
       const named = listingColourNames(l);
       if (!filters.colours.some((c) => named.includes(c))) return false;
     }
+    if (group !== 'sale' && filters.onSale && !isOnSale(l)) return false;
     return true;
   });
 }
@@ -232,6 +235,18 @@ export function soldFacetCount(
 ): number {
   const base = baseExcept(listings, filters, 'sold');
   return base.filter((l) => l.isSold === true || l.status === 'sold').length;
+}
+
+/**
+ * On-sale count for the "On sale" toggle — the marked-down listings the
+ * relaxed set holds (what selecting "On sale" keeps on this result set).
+ */
+export function saleFacetCount(
+  listings: Listing[],
+  filters: ListingFilters,
+): number {
+  const base = baseExcept(listings, filters, 'sale');
+  return base.filter(isOnSale).length;
 }
 
 /**

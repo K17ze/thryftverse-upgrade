@@ -13,13 +13,13 @@ export function LiveBadge({ className = '' }: { className?: string }) {
   const reducedMotion = useReducedMotion();
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md bg-danger px-2 py-1 text-meta font-bold uppercase tracking-wide text-scrim-text-primary ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md bg-danger px-2 py-1 text-meta font-semibold uppercase tracking-wide text-scrim-text-primary ${className}`}
     >
       <span className="relative flex h-1.5 w-1.5">
         {reducedMotion ? null : (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-scrim-text-primary opacity-80" />
         )}
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-scrim-text-primary" />
       </span>
       Live
     </span>

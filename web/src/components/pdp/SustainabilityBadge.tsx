@@ -64,7 +64,7 @@ export function SustainabilityBadge({ grade }: SustainabilityBadgeProps) {
         className="pressable mt-3 inline-flex items-center gap-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
       >
         How grades are estimated
-        <Icon name="forward" size={13} />
+        <Icon name="forward" size={14} />
       </Link>
     </section>
   );

@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function WalletSkeleton() {
   return (
-    <div aria-busy aria-label="Loading wallet">
+    <div role="status" aria-busy aria-label="Loading wallet">
       <div className="lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-x-12 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:gap-x-16">
         <div>
           <div className="px-4 pt-8 sm:px-6 md:pt-12">

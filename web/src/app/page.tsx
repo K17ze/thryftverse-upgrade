@@ -1,14 +1,18 @@
 'use client';
 
-/** Discovery starts with shoppable content. Stories and catalogue entry
- * points punctuate the feed on every viewport, after the first products. */
+/** Discovery starts with shoppable content — no eyebrow header: at
+ * desktop the canvas leads (Pinterest grammar). The chrome's department
+ * nav already carries the catalogue entry ("Browse everything"), so the
+ * only page furniture is one composed control bar over the feed.
+ * Stories and catalogue entry points punctuate the feed on every
+ * viewport, after the first products. */
 
 import { useId } from 'react';
-import Link from 'next/link';
 import { StoryRail } from '@/components/feed/StoryRail';
 import { FeedControlsProvider } from '@/components/feed/FeedControls';
 import { HomeFeed } from '@/components/home/HomeFeed';
 import { EntryBand } from '@/components/home/modules/EntryBand';
+import { LeadSpotlight } from '@/components/home/modules/LeadSpotlight';
 import { HomeControlBar } from '@/components/home/HomeControlBar';
 import { NewDropsPill } from '@/components/home/NewDropsPill';
 import { BackToTop } from '@/components/home/BackToTop';
@@ -46,15 +50,9 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-shell">
-      <div className="flex items-center justify-between gap-4 px-4 pb-1 pt-5 sm:px-6 sm:pt-7">
-        <h1 className="text-h1 text-text-primary">Discover</h1>
-        <Link
-          href="/browse"
-          className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 text-body font-medium text-text-secondary hover:text-text-primary"
-        >
-          Shop all <span aria-hidden>→</span>
-        </Link>
-      </div>
+      {/* The page keeps an h1 for the document outline, but nothing
+          restates what the surface plainly is. */}
+      <h1 className="sr-only">Discover</h1>
       <HomeControlBar
         mode={mode}
         onSelectMode={setMode}
@@ -67,6 +65,8 @@ export default function HomePage() {
           void activeFeed.refetch();
         }}
         isRefreshing={isRefreshing}
+        newDrops={newDrops}
+        onDismissNewDrops={() => setNewDrops(0)}
         idBase={tabsId}
       />
 
@@ -104,7 +104,12 @@ export default function HomePage() {
           loadMoreError={loadMoreError}
           onLoadMore={loadMore}
           empty={emptyConfig}
-          discoveryBreak={<EntryBand />}
+          lead={
+            <>
+              <LeadSpotlight />
+              <EntryBand />
+            </>
+          }
           storyRail={<StoryRail />}
         />
       </FeedControlsProvider>

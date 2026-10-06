@@ -36,7 +36,7 @@ export function TicketThreadSidebar({
   if (!ticket) return null;
 
   return (
-    <aside className="lg:order-2 lg:sticky lg:top-20 lg:self-start">
+    <aside aria-label="Case details" className="lg:order-2 lg:sticky lg:top-20 lg:self-start">
       {/* Linked context — the order/listing/payout this case is about */}
       {contextLinks.length > 0 ? (
         <ul

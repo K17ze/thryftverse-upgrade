@@ -190,6 +190,13 @@ export function bulkEditable(row: ManagedListingRow): boolean {
   return row.status === 'active' || row.status === 'paused';
 }
 
+/** Rows a liker-offer blast can target — an active listing only (offers
+ *  to likers are per-listing, so the bulk bar enables the action once the
+ *  selection narrows to exactly one eligible row). */
+export function bulkOfferable(row: ManagedListingRow): boolean {
+  return row.status === 'active';
+}
+
 /** Batch-command reason codes → seller-facing copy. Unknown codes fall
  *  back to the raw reason rather than a generic shrug. */
 export function bulkReasonCopy(reason: string | undefined): string {

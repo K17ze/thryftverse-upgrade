@@ -80,13 +80,27 @@ export function SearchField({
           role={listbox ? 'combobox' : undefined}
           aria-autocomplete={listbox ? 'list' : undefined}
           aria-expanded={listbox ? listbox.expanded : undefined}
+          // eBay MIND combobox follows ARIA 1.0 — aria-owns is the
+          // required relationship there; aria-controls stays as the
+          // ARIA 1.2 idiom for parsers that read it.
+          aria-owns={listbox ? listbox.id : undefined}
           aria-controls={listbox ? listbox.id : undefined}
+          // MIND's instruction string — screen readers don't convey
+          // combobox operation, so the role carries the how-to.
+          aria-roledescription={
+            listbox
+              ? 'Use up and down arrow keys to navigate combobox options. Combobox options may change based on input.'
+              : undefined
+          }
           aria-activedescendant={listbox?.activeOptionId}
           placeholder={hint.active ? '' : placeholder}
           aria-label={placeholder}
+          // MIND: keeps the native HTML5 autocomplete overlay from
+          // interfering with the combobox listbox.
+          autoComplete="off"
           autoFocus={autoFocus}
           enterKeyHint="search"
-          className="h-12 w-full rounded-xl border border-border bg-surface pl-12 pr-22 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 w-full rounded-xl border border-border bg-surface pl-12 pr-22 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted [&::-webkit-search-cancel-button]:hidden"
         />
         {/* Rotating idle hint — aligned to the input's text start (pl-12),
             clipped before the clear/submit affordances (pr-22). */}

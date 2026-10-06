@@ -339,10 +339,13 @@ export function useTradeWorkflow({
       const stillSettling =
         code === 'ORDER_STILL_PROCESSING' ||
         (err instanceof ApiRequestError && err.status === 202);
+      // OFFLINE_WRITE_NOT_SUBMITTED fired before any POST left the
+      // client — a definitive "never sent", not an ambiguous outcome.
       const responseLost =
         err instanceof ApiRequestError &&
         !stillSettling &&
         !preCommit &&
+        code !== 'OFFLINE_WRITE_NOT_SUBMITTED' &&
         (err as ApiRequestError & { safeToRetry?: boolean }).safeToRetry !== true &&
         (err.status === undefined || err.status >= 500);
       if (stillSettling || responseLost) {

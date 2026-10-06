@@ -38,7 +38,7 @@ export function StorefrontFeaturedRail({
       </p>
 
       {isLoadingListings ? (
-        <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4" aria-busy>
+        <div role="status" aria-label="Loading featured items" className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4" aria-busy>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="aspect-square w-full rounded-lg" />
           ))}
@@ -80,7 +80,7 @@ export function StorefrontFeaturedRail({
                     <AppImage
                       src={getListingCoverUri(listing.images)}
                       alt={listing.title}
-                      aspectRatio={1}
+                      className="aspect-square"
                       sizes="(min-width: 640px) 160px, 33vw"
                     />
                     {selected ? (

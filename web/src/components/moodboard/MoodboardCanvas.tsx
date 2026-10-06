@@ -176,7 +176,7 @@ export function MoodboardCanvas({
       <div
         ref={canvasRef}
         aria-label={editing ? 'Moodboard canvas — drag items to arrange' : 'Moodboard canvas'}
-        className="relative aspect-[4/3] w-full select-none overflow-hidden rounded-xl"
+        className="relative aspect-landscape w-full select-none overflow-hidden rounded-xl"
         style={{ backgroundColor: theme.backgroundColor }}
         onPointerDown={(e) => {
           // Tap bare canvas clears selection.
@@ -264,7 +264,7 @@ export function MoodboardCanvas({
           role="toolbar"
           aria-label={`Editing ${selected.listing.title}`}
         >
-          <span className="clamp-1 mr-2 max-w-50 text-meta font-medium text-text-secondary">
+          <span className="clamp-1 mr-2 max-w-50 text-meta text-text-secondary">
             {selected.listing.title}
           </span>
           <ToolButton
@@ -333,12 +333,11 @@ function ToolButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={label}
       className={`pressable flex h-11 w-11 items-center justify-center rounded-md ${
         danger ? 'text-danger-text' : 'text-text-secondary hover:text-text-primary'
       }`}
     >
-      <Icon name={icon} size={17} />
+      <Icon name={icon} size={18} />
     </button>
   );
 }

@@ -19,6 +19,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { fetchSavedList, writeSavedList } from '@/lib/api/services/saved';
 import { setLookLiked, setLookSaved } from '@/lib/api/services/social';
 import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 interface BagItem {
   listingId: string;
@@ -258,6 +259,33 @@ export const useStore = create<AppState>()(
     },
   ),
 );
+
+/**
+ * Cross-tab sync — the bag and saved lists persist under one localStorage
+ * key shared by every open tab, so a write in tab A reaches tab B via the
+ * shared crossTabSync listener (add to bag in one tab → the other tab's
+ * bag page + nav badge moved live).
+ *
+ * A removed key (or a full clear — key === null) means the owning tab
+ * wiped account state; mirror the same account-owned reset
+ * resetAccountSlices applies rather than resurrecting the last snapshot.
+ * `hasSeenOnboarding` is deliberately NOT in the reset — it's a
+ * device-level flag, not account-owned state.
+ */
+syncStoreAcrossTabs({
+  store: useStore,
+  onCleared: () =>
+    useStore.setState({
+      wishlist: [],
+      saved: [],
+      bag: [],
+      likedLooks: [],
+      savedLooks: [],
+      listingBumps: {},
+      savedSyncError: null,
+      savedListsStale: false,
+    }),
+});
 
 /**
  * True once the component has mounted on the client. Persisted store values

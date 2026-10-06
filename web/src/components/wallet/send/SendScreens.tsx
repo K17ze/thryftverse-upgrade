@@ -21,7 +21,7 @@ import { transferStateDescription, transferStateLabel } from './sendModel';
 
 export function SendSkeleton() {
   return (
-    <div aria-busy aria-label="Loading send money" className="mx-auto w-full max-w-xl lg:max-w-2xl">
+    <div role="status" aria-busy aria-label="Loading send money" className="mx-auto w-full max-w-compact lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-7 w-32" />
@@ -30,7 +30,7 @@ export function SendSkeleton() {
         <Skeleton className="h-3 w-36" />
         <Skeleton className="mt-3 h-12 w-52" />
         <Skeleton className="mt-6 h-24 w-full rounded-lg" />
-        <Skeleton className="mt-8 h-[52px] w-full rounded-md" />
+        <Skeleton className="mt-8 h-13 w-full rounded-md" />
       </div>
     </div>
   );
@@ -46,7 +46,7 @@ export function SendingScreen({
   sameCurrency: boolean;
 }) {
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         {/* Back is disabled while the write is in flight — the key handler
             keeps this button inert rather than a dead affordance. */}
@@ -84,18 +84,18 @@ export function SendReceipt({
   const sentLabel = formatMinorAmount(transfer.sourceAmountMinor, transfer.sourceCurrency);
   const targetLabel = formatMinorAmount(transfer.targetAmountMinor, transfer.targetCurrency);
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={onDone} />
         <h1 className="text-screen-title text-text-primary">Transfer</h1>
       </div>
 
       <div className="flex flex-col items-center px-4 pt-10 text-center sm:px-6">
-        <Icon name="send" size={36} className="text-text-secondary" />
+        <Icon name="send" size={40} className="text-text-secondary" />
         <h2 className="mt-4 text-screen-title text-text-primary">
           {transferStateLabel(transfer.state)}
         </h2>
-        <p className="mt-1 max-w-md text-body text-text-secondary">
+        <p className="mt-1 max-w-dialog text-body text-text-secondary">
           {transferStateDescription(transfer.state)}
         </p>
       </div>

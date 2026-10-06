@@ -44,7 +44,7 @@ export function DistributionsView() {
 
   if (!loading && isGuest) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+      <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
         <EmptyState
           icon="payout"
           title="Sign in to see your income"
@@ -58,7 +58,7 @@ export function DistributionsView() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+      <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
         <Skeleton className="h-8 w-52" />
         <div className="mt-8 grid grid-cols-3 gap-6" aria-hidden="true">
           {[0, 1, 2].map((i) => (
@@ -76,7 +76,7 @@ export function DistributionsView() {
 
   if (assetsQ.isError || receiptsQ.isError || !receiptsQ.data) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="payout"
           title="Income history unavailable"
@@ -119,7 +119,7 @@ export function DistributionsView() {
       .sort((a, b) => Date.parse(a.exDate) - Date.parse(b.exDate))[0] ?? null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+    <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Distributions</h1>
@@ -218,7 +218,7 @@ export function DistributionsView() {
           <section className="mt-8" aria-label="Income history">
             <div
               aria-hidden="true"
-              className="hidden gap-4 border-b border-border-subtle px-1 pb-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_5rem_6rem_7rem_7rem_6.5rem]"
+              className="hidden gap-4 border-b border-border-subtle px-1 pb-2 text-label tracking-label text-text-muted md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_5rem_6rem_7rem_7rem_6.5rem]"
             >
               <span>Asset</span>
               <span className="text-right">Per unit</span>

@@ -44,7 +44,7 @@ export function SearchAutocompleteDropdown({
       id={id}
       role="listbox"
       aria-label="Search suggestions"
-      className="no-scrollbar absolute inset-x-0 top-full z-dropdown mt-1.5 max-h-[min(60vh,368px)] overflow-y-auto rounded-xl border border-border-subtle bg-surface-elevated py-1 shadow-floating"
+      className="no-scrollbar absolute inset-x-0 top-full z-dropdown mt-1.5 max-h-[min(60vh,368px)] overflow-y-auto rounded-xl border border-border bg-surface-elevated py-1 shadow-floating"
     >
       {rows.map((s, i) => {
         const { before, match, after } = s.submit
@@ -64,6 +64,10 @@ export function SearchAutocompleteDropdown({
               role="option"
               id={optionId(i)}
               aria-selected={i === activeSug}
+              // Combobox grammar keeps focus in the textbox — options
+              // highlight via aria-activedescendant and never enter the
+              // tab order (same contract as layout/SearchSuggestions).
+              tabIndex={-1}
               // Keep input focus while the row is pressed — blur
               // dismissal belongs to leaving the field region.
               onMouseDown={(e) => e.preventDefault()}

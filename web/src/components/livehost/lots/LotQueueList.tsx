@@ -33,7 +33,7 @@ export function LotQueueList({
           {queue.map((lot) => (
             <li
               key={lot.id}
-              className="flex items-center gap-3 border border-border-subtle px-3 py-2.5"
+              className="flex items-center gap-3 border border-border px-3 py-2.5"
             >
               <AppImage
                 src={lot.imageUrl}
@@ -54,7 +54,7 @@ export function LotQueueList({
                   type="button"
                   onClick={() => pinLot(lot)}
                   disabled={tableBusy}
-                  className="pressable rounded-md border border-border px-2 py-1 text-meta font-semibold text-text-secondary transition-colors hover:bg-brand-subtle disabled:opacity-50"
+                  className="pressable rounded-md border border-border px-2 py-1 text-meta font-semibold text-text-secondary transition-colors hover:bg-surface-alt disabled:opacity-50"
                 >
                   Pin
                 </button>
@@ -63,7 +63,7 @@ export function LotQueueList({
                     type="button"
                     onClick={() => startBidding(lot)}
                     disabled={tableBusy}
-                    className="pressable rounded-md bg-brand px-2 py-1 text-meta font-semibold text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
+                    className="pressable rounded-md bg-brand px-2 py-1 text-meta font-semibold text-text-inverse transition-colors hover:bg-brand-pressed disabled:opacity-50"
                   >
                     Start bidding
                   </button>
@@ -75,7 +75,7 @@ export function LotQueueList({
                   aria-label={`Cancel lot ${lot.lotNumber}`}
                   className="pressable relative flex h-7 w-7 items-center justify-center rounded-md after:absolute after:-inset-2 after:content-[''] text-text-muted transition-colors hover:bg-surface-alt hover:text-danger-text disabled:opacity-50"
                 >
-                  <Icon name="trash" size={13} />
+                  <Icon name="trash" size={14} />
                 </button>
               </div>
             </li>

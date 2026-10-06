@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { OfferToLikers } from './OfferToLikers';
+import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
 
 interface PdpActionsProps {
@@ -51,6 +52,9 @@ export function PdpActions({
   showToast,
 }: PdpActionsProps) {
   const router = useRouter();
+  // Sold/unavailable CTAs deep-link the item's real category — never a
+  // generic /explore dead end when the taxonomy knows where this lives.
+  const similarHref = useSimilarBrowseHref(listing);
 
   if (isOwner) {
     return (
@@ -70,12 +74,15 @@ export function PdpActions({
     return (
       <div className="mt-5 flex flex-col gap-2">
         <Badge variant="neutral" className="self-start">
-          Sold {timeAgo(listing.createdAt) ? `· listed ${timeAgo(listing.createdAt)}` : ''}
+          Sold{' '}
+          <span suppressHydrationWarning>
+            {timeAgo(listing.createdAt) ? `· listed ${timeAgo(listing.createdAt)}` : ''}
+          </span>
         </Badge>
         <p className="text-caption text-text-secondary">
           This item has sold — similar pieces are below.
         </p>
-        <Button variant="secondary" size="lg" fullWidth onClick={() => router.push('/explore')}>
+        <Button variant="secondary" size="lg" fullWidth onClick={() => router.push(similarHref)}>
           Browse similar items
         </Button>
       </div>
@@ -84,7 +91,7 @@ export function PdpActions({
 
   if (sellerTrustPending) {
     return (
-      <div className="mt-5 flex flex-col gap-2" aria-busy aria-label="Checking availability">
+      <div role="status" className="mt-5 flex flex-col gap-2" aria-busy aria-label="Checking availability">
         <Skeleton className="h-12 w-full rounded-md" />
         <Skeleton className="h-12 w-full rounded-md" />
       </div>
@@ -102,7 +109,7 @@ export function PdpActions({
           {effectiveStateCopy.label}
         </Badge>
         <p className="text-caption text-text-secondary">{effectiveStateCopy.subtitle}</p>
-        <Button variant="secondary" size="lg" fullWidth onClick={() => router.push('/explore')}>
+        <Button variant="secondary" size="lg" fullWidth onClick={() => router.push(similarHref)}>
           Browse similar items
         </Button>
         {canMessage && !sellerBlocked ? (
@@ -133,7 +140,7 @@ export function PdpActions({
 
       <div className="flex gap-2">
         {activeOffer ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border-subtle px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border px-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="tnum text-body font-semibold text-text-primary">
                 Your offer · {formatPrice(activeOffer.amount)}

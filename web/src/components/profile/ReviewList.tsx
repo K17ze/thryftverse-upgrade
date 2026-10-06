@@ -22,6 +22,7 @@ import { formatDate } from '@/lib/utils/format';
 import { RatingStars } from './RatingStars';
 import { ReviewReportSheet } from './ReviewReportSheet';
 import { ReviewResponseSheet } from './ReviewResponseSheet';
+import { ReviewPhotoStrip } from '@/components/review/ReviewPhotoStrip';
 import { reviewerHref } from './profileViewModel';
 
 /**
@@ -69,17 +70,17 @@ export function ReviewSummary({
         <p className="tnum text-display leading-none text-text-primary">
           {avg.toFixed(1)}
         </p>
-        <RatingStars rating={avg} size={13} className="mt-2" />
+        <RatingStars rating={avg} size={14} className="mt-2" />
         <p className="mt-1.5 text-meta text-text-muted">
           {total} review{total === 1 ? '' : 's'}
         </p>
       </div>
-      <div className="max-w-xs flex-1 space-y-1.5" aria-label="Rating distribution">
+      <div className="max-w-bubble flex-1 space-y-1.5" aria-label="Rating distribution">
         {buckets.map(({ star, count }) => (
           <div key={star} className="flex items-center gap-2">
             <span className="tnum w-3 text-right text-meta text-text-secondary">{star}</span>
-            <Icon name="star" filled size={11} className="text-rating-star" aria-hidden />
-            <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-surface-alt">
+            <Icon name="star" filled size={12} className="text-rating-star" aria-hidden />
+            <span className="h-0.75 flex-1 overflow-hidden rounded-full bg-surface-alt">
               <span
                 className="block h-full rounded-full bg-brand"
                 style={{ width: `${distTotal > 0 ? Math.round((count / distTotal) * 100) : 0}%` }}
@@ -133,7 +134,7 @@ function ReviewRow({
           <time className="shrink-0 text-meta text-text-muted">{formatDate(review.date)}</time>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <RatingStars rating={review.rating} size={13} />
+          <RatingStars rating={review.rating} size={14} />
         </div>
         <p
           className={`mt-1.5 text-body ${
@@ -142,18 +143,15 @@ function ReviewRow({
         >
           {review.text}
         </p>
-        {/* Buyer photo evidence — moderated URLs from review_media. */}
+        {/* Buyer photo evidence — moderated URLs from review_media; the
+            shared strip opens the MediaLightbox paged on the tapped
+            thumb, so a windowed set still pages fully. */}
         {review.photoUrls && review.photoUrls.length > 0 ? (
-          <div className="mt-2 flex gap-2">
-            {review.photoUrls.slice(0, 4).map((src, i) => (
-              <span
-                key={i}
-                className="relative h-14 w-14 overflow-hidden rounded-md bg-surface-alt"
-              >
-                <AppImage src={src} alt="" fill sizes="56px" className="h-full w-full" />
-              </span>
-            ))}
-          </div>
+          <ReviewPhotoStrip
+            photoUrls={review.photoUrls}
+            senderLabel={review.reviewerName}
+            reviewDate={review.date}
+          />
         ) : null}
         {/* Listing context — the order this review was for. */}
         {review.listing ? (
@@ -190,7 +188,7 @@ function ReviewRow({
             <button
               type="button"
               onClick={onRespond}
-              className="pressable inline-flex items-center gap-1 text-meta font-medium text-brand hover:underline"
+              className="pressable inline-flex items-center gap-1 text-meta text-brand hover:underline"
             >
               <Icon name="chat" size={12} aria-hidden />
               Respond
@@ -214,7 +212,7 @@ function ReviewRow({
 
 export function ReviewListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="px-4 sm:px-6" aria-busy aria-label="Loading reviews">
+    <div role="status" className="px-4 sm:px-6" aria-busy aria-label="Loading reviews">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex gap-3 border-b border-border-subtle py-4 last:border-0">
           <Skeleton className="h-10 w-10 shrink-0 rounded-full" />

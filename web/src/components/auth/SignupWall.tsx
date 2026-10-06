@@ -59,7 +59,7 @@ const ACTION_COPY: Record<SignupAction, { title: string; body: string; icon: App
   },
   place_bid: {
     title: 'Join ThryftVerse to place bids',
-    body: 'Bid on live auctions and win the pieces everyone is watching.',
+    body: 'Bid on live auctions and track every lot in My Bids.',
     icon: 'trending',
   },
   purchase: {
@@ -69,7 +69,7 @@ const ACTION_COPY: Record<SignupAction, { title: string; body: string; icon: App
   },
   create_listing: {
     title: 'Join ThryftVerse to sell',
-    body: 'List your own pieces and reach thousands of buyers.',
+    body: 'List your pieces, set the price, and manage sales from Seller Hub.',
     icon: 'store',
   },
   create_board: {

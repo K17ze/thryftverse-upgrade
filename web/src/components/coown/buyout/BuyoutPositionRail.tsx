@@ -20,7 +20,7 @@ export function BuyoutPositionRail({
   remainingUnits,
 }: BuyoutPositionRailProps) {
   return (
-    <aside className="min-w-0 lg:order-2 lg:col-start-2">
+    <aside aria-label="Your position" className="min-w-0 lg:order-2 lg:col-start-2">
       {/* Asset context */}
       <div className="mt-6 flex items-center gap-3.5 border-b border-border-subtle pb-5 lg:mt-0">
         <AssetThumb src={asset.imageUrl} alt={asset.title} className="w-14" />

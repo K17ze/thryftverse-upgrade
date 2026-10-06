@@ -137,7 +137,7 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
       <div className="flex max-h-[60dvh] flex-col">
         <div className="min-h-24 flex-1 overflow-y-auto px-5 pb-3" aria-live="polite">
           {isLoading ? (
-            <div className="space-y-4 py-2" aria-busy>
+            <div role="status" aria-label="Loading comments" className="space-y-4 py-2" aria-busy>
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex gap-3">
                   <Skeleton className="h-9 w-9 rounded-full" />
@@ -187,7 +187,7 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
                           <Icon
                             name="verified"
                             filled
-                            size={11}
+                            size={12}
                             className="ml-1 inline text-commerce-trust"
                           />
                         ) : null}
@@ -212,7 +212,7 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
                         >
                           <Icon
                             name="heart"
-                            size={13}
+                            size={14}
                             filled={liked}
                             className={liked ? 'text-danger-text' : undefined}
                           />
@@ -253,7 +253,7 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
                 placeholder="Add a comment…"
                 aria-label="Add a comment"
                 maxLength={500}
-                className="h-10 min-w-0 flex-1 rounded-full bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+                className="h-10 min-w-0 flex-1 rounded-md bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
               />
               <IconButton
                 name="send"

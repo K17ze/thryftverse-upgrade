@@ -127,6 +127,7 @@ export const en = {
       "aboutThryftverse": "About ThryftVerse",
       "inviteEarn": "Invite & earn",
       "sustainability": "Sustainability",
+      "accessibility": "Accessibility",
       "buyerProtection": "Buyer protection",
       "helpCentre": "Help centre",
       "supportCentre": "Support centre",
@@ -139,13 +140,12 @@ export const en = {
       "outfitBuilder": "Outfit builder"
     },
     "header": {
-      "searchPlaceholder": "Search for anything",
+      "searchPlaceholder": "Search items, brands, members",
       "notifications": "Notifications",
       "inbox": "Inbox",
       "bag": "Bag",
       "departments": "Departments",
-      "sellNow": "Sell now",
-      "create": "Create"
+      "sellNow": "Sell now"
     },
     "footer": {
       "tagline": "The marketplace for pre-loved fashion.",

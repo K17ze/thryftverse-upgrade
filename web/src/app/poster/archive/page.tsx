@@ -22,7 +22,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { BackBar } from '@/components/profile/BackBar';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
   ArchiveHighlightCard,
   ArchiveStoryCard,
@@ -156,25 +156,25 @@ export default function PosterArchivePage() {
   // truth. The BackBar sits outside the gate — it renders in every state.
   if (isLoading || isError || (isLive && sessionLoading)) {
     return (
-      <div className="mx-auto max-w-[1200px] pb-16">
+      <div className="mx-auto max-w-content pb-16">
         <BackBar />
         <StateGate
           domain="profile"
           isLoading={isLoading || (isLive && sessionLoading)}
           isError={isError}
           skeleton={
-            <div aria-busy aria-label="Loading archive">
+            <div role="status" aria-busy aria-label="Loading archive">
               <div className="flex items-center justify-between px-4 pt-2 sm:px-6">
                 <Skeleton className="h-8 w-44" />
                 <Skeleton className="h-9 w-32" />
               </div>
               <div className="mt-5 px-4 sm:px-6">
-                <Skeleton className="h-9 w-72 rounded-full" />
+                <Skeleton className="h-9 w-72 rounded-md" />
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
                   <div key={i}>
-                    <Skeleton className="aspect-[9/16] w-full rounded-lg" />
+                    <Skeleton className="aspect-story w-full rounded-lg" />
                     <Skeleton className="mt-2 h-3.5 w-16" />
                   </div>
                 ))}
@@ -195,7 +195,7 @@ export default function PosterArchivePage() {
 
   if (isGuest) {
     return (
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-content">
         <BackBar />
         <EmptyState
           icon="images"
@@ -226,7 +226,7 @@ export default function PosterArchivePage() {
         : 'Poster stories you publish appear here for 24h, then move to the archive.';
 
   return (
-    <div className="mx-auto max-w-[1200px] pb-16">
+    <div className="mx-auto max-w-content pb-16">
       <BackBar
         actions={
           <Button
@@ -266,14 +266,14 @@ export default function PosterArchivePage() {
       {filter !== 'highlights' ? (
         <div className="mt-3 px-4 sm:px-6">
           {/* Search stays a field, not a stretched sheet edge-to-edge. */}
-          <div className="flex h-11 items-center gap-2 rounded-lg border border-border bg-input px-3 lg:max-w-md">
+          <div className="flex h-11 items-center gap-2 rounded-lg border border-border bg-input px-3 lg:max-w-dialog">
             <Icon name="search" size={18} className="shrink-0 text-text-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search stories"
               aria-label="Search stories"
-              className="min-w-0 flex-1 bg-transparent text-body text-input-text outline-none placeholder:text-text-muted"
+              className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted"
             />
             {query.length > 0 ? (
               <button

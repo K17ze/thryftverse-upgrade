@@ -35,7 +35,7 @@ export function CropRotateControls({
             type="button"
             aria-pressed={cropAspect === p.aspect}
             onClick={() => onPickAspect(p.aspect, p.label)}
-            className={`pressable h-9 rounded-full px-4 text-body font-medium ${
+            className={`pressable h-9 rounded-md px-4 text-body font-medium ${
               cropAspect === p.aspect
                 ? 'bg-brand text-text-inverse'
                 : 'bg-surface-alt text-text-primary hover:bg-surface-raised'

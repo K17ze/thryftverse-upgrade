@@ -19,12 +19,14 @@
  */
 
 import { useState } from 'react';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Sheet } from '@/components/ui/Sheet';
 import { Icon } from '@/components/ui/Icon';
 import {
   etaLabelFor,
   type CheckoutDeliveryQuote,
 } from '@/lib/data/fixtures-checkout';
+import { SELLER_COVERED_POSTAGE_LABEL } from './checkoutViewModel';
 import { formatPrice } from '@/lib/utils/format';
 
 /** Per-parcel view-model — the page resolves quotes (fixture catalogue or
@@ -43,6 +45,19 @@ export interface ParcelDeliveryVm {
   quotes: CheckoutDeliveryQuote[];
   /** The quote the parcel is priced on (null only when sellerCovered). */
   selected: CheckoutDeliveryQuote | null;
+  /** Live only — how many items the parcel's postage is billed for.
+   *  Orders are per item, so an N-item parcel is charged N× the quote;
+   *  absent in fixture mode (one flat charge per parcel). */
+  chargedItemCount?: number;
+  /** Live only — quoteId → the Σ-per-item charge that option bills the
+   *  parcel (the figure the order writes will sum to). Entries absent
+   *  while any item's quote is unresolved — render '—', never the
+   *  per-item price as if it were the charge. */
+  optionChargesGbp?: Record<string, number>;
+  /** Live only — the parcel's quote fetch is still in flight. */
+  quotePending?: boolean;
+  /** Live only — the parcel's quote fetch failed (retry lives below the list). */
+  quoteFailed?: boolean;
 }
 
 function quoteMeta(quote: CheckoutDeliveryQuote): string {
@@ -107,11 +122,29 @@ export function DeliveryPicker({
           const switchable = !parcel.sellerCovered && parcel.quotes.length > 1;
           const quote = parcel.selected;
           const parcelName = parcel.sellerName ? `@${parcel.sellerName}` : 'Seller';
+          const itemCountLabel =
+            parcel.chargedItemCount && parcel.chargedItemCount > 1
+              ? `${parcel.chargedItemCount} items`
+              : null;
+          // Live parcels are billed per item — the price rendered is the
+          // option's parcel charge (Σ per-item), '—' while unresolved,
+          // never the single-item quote price.
+          const chargeLabel = quote
+            ? parcel.optionChargesGbp
+              ? parcel.optionChargesGbp[quote.quoteId] != null
+                ? formatPrice(parcel.optionChargesGbp[quote.quoteId]!)
+                : '—'
+              : formatPrice(quote.priceFromGbp)
+            : null;
           const label = parcel.sellerCovered
-            ? `${parcel.count > 1 ? `Parcel ${parcel.index} — ` : ''}${parcelName}: seller covers postage`
+            ? `${parcel.count > 1 ? `Parcel ${parcel.index} — ` : ''}${parcelName}: ${SELLER_COVERED_POSTAGE_LABEL}`
             : quote
-              ? `${parcel.count > 1 ? `Parcel ${parcel.index} — ` : ''}${parcelName}: ${quoteTitle(quote)}, ${quoteMeta(quote)}, ${formatPrice(quote.priceFromGbp)}`
-              : `${parcelName}: no delivery option`;
+              ? `${parcel.count > 1 ? `Parcel ${parcel.index} — ` : ''}${parcelName}: ${quoteTitle(quote)}, ${quoteMeta(quote)}, ${chargeLabel ?? ''}`
+              : parcel.quotePending
+                ? `${parcelName}: resolving delivery quote`
+                : parcel.quoteFailed
+                  ? `${parcelName}: delivery quote unavailable`
+                  : `${parcelName}: no delivery option`;
           const row = (
             <>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
@@ -121,24 +154,26 @@ export function DeliveryPicker({
                 <span className="clamp-1 text-body font-medium text-text-primary">
                   {parcel.count > 1 ? `Parcel ${parcel.index} · ` : ''}
                   {parcel.sellerCovered
-                    ? 'Free delivery'
+                    ? SELLER_COVERED_POSTAGE_LABEL
                     : quote
                       ? quoteTitle(quote)
                       : 'Delivery'}
                 </span>
                 <span className="clamp-1 text-caption text-text-secondary">
                   {parcel.sellerCovered
-                    ? `${parcelName} covers postage`
-                    : quote
-                      ? `${parcelName} · ${quoteMeta(quote)}`
-                      : parcelName}
+                    ? parcelName
+                    : parcel.quotePending
+                      ? `${parcelName} · resolving quote…`
+                      : quote
+                        ? `${parcelName}${itemCountLabel ? ` · ${itemCountLabel}` : ''} · ${quoteMeta(quote)}`
+                        : parcel.quoteFailed
+                          ? `${parcelName} · quote unavailable`
+                          : parcelName}
                 </span>
               </span>
-              {parcel.sellerCovered ? (
-                <span className="shrink-0 text-body font-semibold text-text-primary">Free</span>
-              ) : quote ? (
+              {!parcel.sellerCovered && quote ? (
                 <span className="tnum shrink-0 text-body font-semibold text-text-primary">
-                  {formatPrice(quote.priceFromGbp)}
+                  {chargeLabel}
                 </span>
               ) : null}
               {switchable ? (
@@ -190,13 +225,20 @@ export function DeliveryPicker({
               {active.quotes.map((quote) => {
                 const selected = quote.quoteId === active.selected?.quoteId;
                 const meta = quoteMeta(quote);
+                // Live: the price the parcel is actually billed for this
+                // option — Σ per-item. Absent while unresolved → '—'.
+                const optionCharge = active.optionChargesGbp
+                  ? active.optionChargesGbp[quote.quoteId] != null
+                    ? formatPrice(active.optionChargesGbp[quote.quoteId]!)
+                    : '—'
+                  : formatPrice(quote.priceFromGbp);
                 return (
                   <button
                     key={quote.quoteId}
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    aria-label={`${quoteTitle(quote)}, ${formatPrice(quote.priceFromGbp)}, ${meta}${selected ? ', selected' : ''}`}
+                    aria-label={`${quoteTitle(quote)}, ${optionCharge}, ${meta}${selected ? ', selected' : ''}`}
                     tabIndex={selected || active.quotes[0]?.quoteId === quote.quoteId ? 0 : -1}
                     onClick={() => {
                       onSelect(active.sellerId, quote);
@@ -206,14 +248,7 @@ export function DeliveryPicker({
                       selected ? 'bg-brand-subtle' : ''
                     }`}
                   >
-                    <span
-                      aria-hidden
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                        selected ? 'border-brand bg-brand' : 'border-border'
-                      }`}
-                    >
-                      {selected ? <Icon name="check" size={12} className="text-text-inverse" /> : null}
-                    </span>
+                    <RadioMark checked={selected} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body text-text-primary">
                         {quoteTitle(quote)}
@@ -221,15 +256,17 @@ export function DeliveryPicker({
                       <span className="block text-meta text-text-secondary">{meta}</span>
                     </span>
                     <span className="tnum shrink-0 text-body-emphasis font-semibold text-text-primary">
-                      {formatPrice(quote.priceFromGbp)}
+                      {optionCharge}
                     </span>
                   </button>
                 );
               })}
             </div>
             <p className="flex items-center justify-center gap-1.5 border-t border-border-subtle py-2.5 text-meta text-text-muted">
-              <Icon name="info" size={13} />
-              Delivery price updates the order total
+              <Icon name="info" size={14} />
+              {active.chargedItemCount && active.chargedItemCount > 1
+                ? `Postage is charged per item — ${active.chargedItemCount} items in this parcel`
+                : 'Delivery price updates the order total'}
             </p>
           </div>
         ) : null}

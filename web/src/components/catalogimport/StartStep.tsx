@@ -21,7 +21,13 @@ import {
 
 interface StartStepProps {
   draftsCount: number;
-  onSourceReady: (batch: ImportBatch, rows: ImportRow[]) => void;
+  /** The payload carries the source bytes — live mode uploads them as the
+   *  seller package; fixture mode only reads the parsed rows. */
+  onSourceReady: (
+    batch: ImportBatch,
+    rows: ImportRow[],
+    payload?: { name: string; blob: Blob },
+  ) => void;
   onViewDrafts: () => void;
 }
 
@@ -54,7 +60,11 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
           setFileError('No listings found — check the format below.');
           return;
         }
-        onSourceReady({ source: 'csv', fileName: file.name, truncated }, rows);
+        onSourceReady(
+          { source: 'csv', fileName: file.name, truncated },
+          rows,
+          { name: file.name, blob: file },
+        );
       } catch {
         setFileError("Couldn't read that file. Try again.");
       } finally {
@@ -73,7 +83,14 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
       setPasteError('No listings found — check the format above.');
       return;
     }
-    onSourceReady({ source: 'paste', fileName: null, truncated }, rows);
+    onSourceReady(
+      { source: 'paste', fileName: null, truncated },
+      rows,
+      {
+        name: 'pasted-listings.csv',
+        blob: new Blob([text], { type: 'text/csv' }),
+      },
+    );
   }, [pasteText, onSourceReady]);
 
   return (
@@ -81,7 +98,7 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
       <h1 className="text-screen-title text-text-primary">
         Bring your shop to ThryftVerse
       </h1>
-      <p className="mt-2 max-w-md text-body text-text-secondary">
+      <p className="mt-2 max-w-dialog text-body text-text-secondary">
         We turn your catalogue into private drafts. You decide what goes live.
       </p>
 
@@ -100,7 +117,7 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
         <span className="mt-3 text-body-emphasis font-medium text-text-primary">
           {reading ? 'Reading file…' : 'Drop a CSV file, or browse'}
         </span>
-        <span className="mt-1.5 max-w-sm text-meta text-text-muted">{CSV_FORMAT_NOTE}</span>
+        <span className="mt-1.5 max-w-copy text-meta text-text-muted">{CSV_FORMAT_NOTE}</span>
         <input
           type="file"
           accept=".csv,text/csv,text/plain"
@@ -143,7 +160,7 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
         aria-label="Paste listings — one per line"
         aria-invalid={!!pasteError}
         spellCheck={false}
-        className={`mt-4 w-full resize-y rounded-md border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted focus:outline-none ${
+        className={`mt-4 w-full resize-y rounded-md border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted ${
           pasteError ? 'border-danger-border' : 'border-border focus:border-text-muted'
         }`}
       />

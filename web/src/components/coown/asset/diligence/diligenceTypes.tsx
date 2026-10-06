@@ -59,7 +59,7 @@ export function humaniseEventType(eventType: string): string {
 export function DossierRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-6 py-2">
-      <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">{label}</dt>
+      <dt className="text-label text-text-muted">{label}</dt>
       <dd className="text-right text-body text-text-primary">{value}</dd>
     </div>
   );
@@ -68,7 +68,7 @@ export function DossierRow({ label, value }: { label: string; value: string }) {
 export function DossierText({ label, value }: { label: string; value: string }) {
   return (
     <div className="py-2">
-      <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">{label}</dt>
+      <dt className="text-label text-text-muted">{label}</dt>
       <dd className="mt-1 text-body text-text-primary">{value}</dd>
     </div>
   );
@@ -104,6 +104,6 @@ export function RuleHead({
 }
 
 export const FIELD_CLASS =
-  'mt-1.5 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text outline-none focus:ring-2 focus:ring-text-primary';
+  'mt-1.5 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary';
 export const LABEL_CLASS =
-  'text-meta font-semibold uppercase tracking-wide text-text-muted';
+  'text-label text-text-muted';

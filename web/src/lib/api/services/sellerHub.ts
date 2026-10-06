@@ -377,6 +377,76 @@ export async function submitStandardsAppeal(
   return { appealId: res.appealId, alreadyOpen: res.alreadyOpen === true };
 }
 
+// ── Seller programme (GET /seller-hub/programme) ────────────────────────────
+// The backend-owned performance-programme qualification: current tier,
+// per-criterion pass/fail with threshold vs actual, and the tier ladder's
+// thresholds — all projected verbatim from PROGRAM_CRITERIA in
+// lib/sellerPerformance. The client never derives or invents thresholds;
+// `measured:false` means no committed orders in the 90-day window.
+
+export interface SellerProgrammeCriterionCount {
+  met: boolean;
+  value: number;
+  required: number;
+}
+
+export interface SellerProgrammeCriteria {
+  lifetimeOrders: SellerProgrammeCriterionCount;
+  orders90d: SellerProgrammeCriterionCount;
+  sales90d: SellerProgrammeCriterionCount;
+  shipTime90d: { met: boolean; value: number; requiredHours: number };
+  cancellationRate90d: { met: boolean; value: number; maxRate: number };
+  returnCaseRate90d: { met: boolean; value: number; maxRate: number };
+}
+
+export interface SellerProgramme {
+  /** False when the seller has no committed orders in the 90-day window —
+   *  the UI renders the unmeasured state, never zeroed "facts". */
+  measured: boolean;
+  tier: SellerStandardsTier;
+  qualified: boolean;
+  evaluatedAt: string;
+  nextEvaluationAt: string;
+  metrics: {
+    lifetimeOrders: number;
+    orders90d: number;
+    sales90dGbp: number;
+    averageShipTimeHours90d: number;
+    cancellationRate90d: number;
+    returnCaseRate90d: number;
+  } | null;
+  criteria: SellerProgrammeCriteria;
+  thresholds: {
+    /** The five base criteria for the Performer tier. */
+    performer: {
+      lifetimeOrders: number;
+      orders90d: number;
+      sales90dGbp: number;
+      maxShipTimeHours: number;
+      maxCancellationRate: number;
+      maxReturnCaseRate: number;
+    };
+    /** The additional (tighter) criteria the Top performer tier requires —
+     *  on top of the full base set staying met. */
+    topPerformer: {
+      lifetimeOrders: number;
+      maxShipTimeHours: number;
+      maxCancellationRate: number;
+    };
+  };
+}
+
+export async function fetchSellerProgramme(
+  signal?: AbortSignal,
+): Promise<SellerProgramme> {
+  const res = await fetchJson<{ ok: boolean; programme: SellerProgramme }>(
+    '/seller-hub/programme',
+    undefined,
+    { signal },
+  );
+  return res.programme;
+}
+
 // ── Batch command (mobile sellerHubApi.submitSellerHubBatchCommand) ─────────
 // POST /seller-hub/batch-command — durable per-item receipts; a partial batch
 // is a truthful result, never rolled back on the client.
@@ -456,8 +526,11 @@ export interface SellerPromotion {
   chargedTodayMinor: number;
   pausedReason?: string | null;
   startsAt: string;
-  endsAt: string;
+  /** NULL for Boost-shop enrolments — they run while the boost is on. */
+  endsAt: string | null;
   createdAt: string;
+  /** Set when the promotion was created by a Boost shop enrolment. */
+  shopBoostId?: string | null;
   listingTitle?: string | null;
   listingImageUrl?: string | null;
   totalSpendMinor?: number;
@@ -561,6 +634,106 @@ export async function fetchPromotionStats(
     { signal },
   );
   return payload.stats;
+}
+
+// ── Boost shop (migration 350) — whole-shop promotion scope ─────────────────
+// One toggle boosts every live listing. Billing is unchanged: each boosted
+// listing carries its own flat per-day fee at the boost's per-listing budget,
+// so the honest daily cost is per-listing budget × boosted listings. Every
+// figure here is real posted state — no estimates, no fee-on-sale.
+
+/** One live enrolment row under Boost shop — the per-listing breakdown
+ *  behind the aggregate rollup. Every figure is real posted state. */
+export interface ShopBoostEnrolment {
+  listingId: string;
+  /** NULL when the listing row can't be joined — the UI falls back, never
+   *  fabricates a title. */
+  title: string | null;
+  thumb: string | null;
+  /** This enrolment's flat daily fee — the boost's per-listing budget. */
+  dailyBudgetMinor: number;
+  /** Posted for the current UTC day — 0 when today's fee hasn't billed. */
+  spendTodayMinor: number;
+  /** Lifetime posted spend under this enrolment. */
+  totalSpendMinor: number;
+  status: PromotionStatus;
+}
+
+export interface ShopBoostStatus {
+  id: string;
+  status: 'active' | 'ended';
+  perListingDailyBudgetMinor: number;
+  perListingDailyBudgetGbp: number;
+  startedAt: string;
+  endedAt: string | null;
+  /** Listings currently serving under the boost. */
+  boostedListings: number;
+  pausedListings: number;
+  /** Enrolments that stopped because the payable balance ran out. */
+  exhaustedListings: number;
+  /** Committed per-day cost if every active enrolment charges. */
+  dailyTotalMinor: number;
+  dailyTotalGbp: number;
+  /** Actually posted for the current UTC day. */
+  chargedTodayMinor: number;
+  /** Lifetime posted spend under this boost. */
+  totalSpendMinor: number;
+  totalSpendGbp: number;
+  impressions: number;
+  clicks: number;
+  /** Per-listing breakdown — live enrolments only (ended rows drop out),
+   *  top spenders first, bounded server-side at 500. Optional so a
+   *  pre-breakdown payload still parses. */
+  enrolments?: ShopBoostEnrolment[];
+}
+
+export interface ShopBoostEnrolmentReport {
+  enrolled: number;
+  chargedToday: number;
+  /** Enrolments whose listing-day fee already posted under another
+   *  promotion — same-day coverage is never billed twice. */
+  coveredToday?: number;
+  exhaustedToday: number;
+  unservableToday: number;
+}
+
+export interface ShopBoostEnableResult {
+  ok: boolean;
+  shopBoost: ShopBoostStatus;
+  enrolment?: ShopBoostEnrolmentReport;
+  code?: string;
+  error?: string;
+}
+
+export async function fetchShopBoost(
+  signal?: AbortSignal,
+): Promise<ShopBoostStatus | null> {
+  const payload = await fetchJson<{ ok: boolean; shopBoost: ShopBoostStatus | null }>(
+    '/seller/shop-boost',
+    undefined,
+    { signal },
+  );
+  return payload.shopBoost ?? null;
+}
+
+export function enableShopBoost(input: {
+  perListingDailyBudgetMinor: number;
+}): Promise<ShopBoostEnableResult> {
+  return fetchJson<ShopBoostEnableResult>('/seller/shop-boost', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ perListingDailyBudgetMinor: input.perListingDailyBudgetMinor }),
+  });
+}
+
+export function endShopBoost(): Promise<{
+  ok: boolean;
+  shopBoost: { id: string; status: 'ended'; endedAt: string | null };
+  endedListings: number;
+  code?: string;
+  error?: string;
+}> {
+  return fetchJson('/seller/shop-boost/end', { method: 'POST' });
 }
 
 // ── Account preferences (mobile accountApi.ts) ───────────────────────────────

@@ -120,13 +120,13 @@ export function CoOwnOnboardingGate() {
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-modal flex flex-col bg-background outline-none"
+      className="fixed inset-0 z-modal flex flex-col bg-background"
       role="dialog"
       aria-modal="true"
       aria-label="Co-Own introduction"
     >
       {/* Header — back/close, progress, skip */}
-      <div className="mx-auto flex w-full max-w-xl items-center justify-between px-4 pt-4 sm:px-6">
+      <div className="mx-auto flex w-full max-w-compact items-center justify-between px-4 pt-4 sm:px-6">
         {index > 0 ? (
           <IconButton
             name="back"
@@ -157,22 +157,16 @@ export function CoOwnOnboardingGate() {
       </div>
 
       {/* Hero slide */}
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-6">
+      <div className="mx-auto flex w-full max-w-compact flex-1 flex-col items-center justify-center px-6">
         <Icon name={slide.icon} size={64} className="text-brand" />
 
-        {index === 0 ? (
-          <span className="mt-4 rounded-full bg-brand-subtle px-2.5 py-1 text-micro font-semibold uppercase tracking-[0.08em] text-brand">
-            Co-Own investing
-          </span>
-        ) : null}
-
         <h1 className="mt-5 text-center text-editorial-display text-text-primary">{slide.title}</h1>
-        <p className="mt-3 max-w-md text-center text-body leading-relaxed text-text-secondary">
+        <p className="mt-3 max-w-dialog text-center text-body leading-relaxed text-text-secondary">
           {slide.body}
         </p>
 
         {index === 0 ? (
-          <ul className="mt-7 w-full max-w-sm space-y-2.5 rounded-md border border-border-subtle p-4">
+          <ul className="mt-7 w-full max-w-copy space-y-2.5 border-y border-border-subtle py-4">
             <li className="text-body-emphasis font-semibold text-text-primary">
               What you&apos;ll learn
             </li>
@@ -187,12 +181,12 @@ export function CoOwnOnboardingGate() {
       </div>
 
       {/* Footer — dots + primary action */}
-      <div className="mx-auto w-full max-w-xl px-6 pb-10">
+      <div className="mx-auto w-full max-w-compact px-6 pb-10">
         <div className="mb-6 flex items-center justify-center gap-2" aria-hidden="true">
           {SLIDES.map((_, i) => (
             <span
               key={i}
-              className={`h-1.5 rounded-sm transition-all ${
+              className={`h-1.5 rounded-sm transition-[width,background-color] ${
                 i === index ? 'w-6 bg-brand' : 'w-1.5 bg-surface-alt'
               }`}
             />

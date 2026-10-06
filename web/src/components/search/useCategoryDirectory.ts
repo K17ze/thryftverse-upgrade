@@ -31,6 +31,8 @@ export interface CategoryDirectoryResult {
   categories: BrowseCategory[];
   /** True while the first live fetch is in flight — seed already applied. */
   isLoading: boolean;
+  /** Live counts/covers are authoritative only after the request succeeds. */
+  isResolved: boolean;
   /** slug → category lookup. */
   bySlug: (slug: string) => BrowseCategory | undefined;
 }
@@ -38,6 +40,7 @@ export interface CategoryDirectoryResult {
 export function useCategoryDirectory(): CategoryDirectoryResult {
   const [categories, setCategories] = useState<BrowseCategory[]>(currentCategories());
   const [isLoading, setIsLoading] = useState(() => !isDirectoryResolved());
+  const [isResolved, setIsResolved] = useState(isDirectoryResolved);
 
   useEffect(() => {
     if (isDirectoryResolved() && categories === currentCategories()) return;
@@ -45,6 +48,7 @@ export function useCategoryDirectory(): CategoryDirectoryResult {
     void ensureCategoryDirectory().then((cats) => {
       if (!mounted) return;
       setCategories(cats);
+      setIsResolved(isDirectoryResolved());
       setIsLoading(false);
     });
     return () => {
@@ -56,6 +60,7 @@ export function useCategoryDirectory(): CategoryDirectoryResult {
   return {
     categories,
     isLoading,
+    isResolved,
     bySlug: (slug) =>
       categories.find(
         (c) => c.slug === slug || c.name.toLowerCase() === slug.toLowerCase(),

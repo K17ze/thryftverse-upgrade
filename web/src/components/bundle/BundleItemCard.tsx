@@ -48,10 +48,9 @@ export function BundleItemCard({ listing, selected, inBag, onToggle }: BundleIte
           <AppImage
             src={getListingCoverUri(listing.images)}
             alt={listing.title}
-            aspectRatio={0.8}
             focalPoint={getCategoryFocalPoint(listing.category)}
             sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 46vw"
-            className="w-full"
+            className="aspect-product w-full"
           />
         </span>
         <span

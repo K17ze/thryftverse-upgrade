@@ -5,15 +5,19 @@
  * a search field, the "Your moodboards" rail (create tile + owned
  * boards), and the public discovery masonry with curator rows.
  *
- * Owned boards merge fixture MOODBOARDS with member-created overlays;
+ * Both lists paginate on the wire's {items, hasMore, nextOffset}
+ * contract (limit+1 server-side; the fixture pools slice into the same
+ * shape) — the rail grows via a rail-end Load more, the masonry via a
+ * quiet tail action, and an exhausted feed says so. In fixture mode the
+ * owned rail merges fixture MOODBOARDS with member-created overlays;
  * discovery resolves PUBLIC_MOODBOARDS from the content fixtures.
  */
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
   OwnedBoardCard,
@@ -23,15 +27,17 @@ import {
 } from '@/components/moodboard/MoodboardBoardCard';
 import { CreateMoodboardSheet } from '@/components/moodboard/CreateMoodboardSheet';
 import { useMasonryColumns } from '@/components/feed/MasonryGrid';
-import { boardsForOwner } from '@/components/profile/fixtures';
+import type { ProfileBoard } from '@/components/profile/fixtures';
 import { useBoardPrefs } from '@/components/profile/boardPrefs';
-import { PUBLIC_MOODBOARDS } from '@/lib/data/fixtures-content';
-import { listingById, USERS } from '@/lib/data/fixtures';
+import { listingById } from '@/lib/data/fixtures';
+import type { Moodboard } from '@/lib/contracts/domain';
 import { useMoodboardEdits } from '@/lib/store/moodboards';
-import { useHydrated } from '@/lib/store/useStore';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
-import { fetchMoodboards, fetchMyMoodboards } from '@/lib/api/services/social';
+import {
+  useMyMoodboards,
+  usePublicMoodboards,
+} from '@/lib/hooks/moodboard-queries';
 import { useOnlineStatus } from '@/lib/offline/useOnlineStatus';
 
 const LIVE = DATA_MODE === 'live';
@@ -57,7 +63,7 @@ function DiscoverSkeleton({ columns }: { columns: number }) {
   const cols: string[][] = Array.from({ length: columns }, () => []);
   ratios.forEach((r, i) => cols[i % columns].push(r));
   return (
-    <div
+    <div role="status"
       className="mt-3 grid items-start gap-3"
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}
       aria-busy
@@ -100,10 +106,8 @@ function distributeBoards<T extends { aspectRatio: number }>(
 export default function MoodboardsPage() {
   const router = useRouter();
   const { user, isGuest, sessionLoading } = useSession();
-  const hydrated = useHydrated();
   const { isOffline } = useOnlineStatus();
   const columns = useMasonryColumns();
-  const createdBoards = useBoardPrefs((s) => s.createdMoodboards);
   const privacyPrefs = useBoardPrefs((s) => s.boards);
   const renames = useMoodboardEdits((s) => s.boards);
   const [query, setQuery] = useState('');
@@ -111,25 +115,30 @@ export default function MoodboardsPage() {
 
   const q = query.trim().toLowerCase();
 
-  // Live mode: owned boards from GET /me/moodboards (auth-gated — guests
-  // have none), discovery from GET /moodboards (public boards). No local
-  // overlay merges — the server is the source of truth.
-  const myBoardsQuery = useQuery({
-    queryKey: ['moodboards', 'mine'],
-    queryFn: ({ signal }) => fetchMyMoodboards(signal),
-    enabled: LIVE && !isGuest,
-    staleTime: 60_000,
+  // Both lists paginate on the same {items, hasMore, nextOffset}
+  // contract — GET /me/moodboards (auth-gated — guests have none) and
+  // GET /moodboards (public boards) in live mode, the sliced fixture
+  // pools otherwise. Pages walk nextOffset; search stays a filter over
+  // what's loaded. In live mode no local overlay merges — the server is
+  // the source of truth.
+  const myBoardsQuery = useMyMoodboards({
+    enabled: LIVE ? !isGuest : true,
+    ownerId: user?.id ?? 'me',
   });
-  const publicBoardsQuery = useQuery({
-    queryKey: ['moodboards', 'public'],
-    queryFn: ({ signal }) => fetchMoodboards(signal),
-    enabled: LIVE,
-    staleTime: 60_000,
-  });
+  const publicBoardsQuery = usePublicMoodboards();
+
+  const myBoardRows = useMemo(
+    () => (myBoardsQuery.data?.pages ?? []).flatMap((p) => p.items),
+    [myBoardsQuery.data],
+  );
+  const publicBoardRows = useMemo(
+    () => (publicBoardsQuery.data?.pages ?? []).flatMap((p) => p.items),
+    [publicBoardsQuery.data],
+  );
 
   const ownedBoards = useMemo<OwnedBoardCardData[]>(() => {
     if (LIVE) {
-      return (myBoardsQuery.data ?? [])
+      return (myBoardRows as Moodboard[])
         .filter((b) => !q || b.title.toLowerCase().includes(q))
         .map((b) => ({
           id: b.id,
@@ -144,14 +153,7 @@ export default function MoodboardsPage() {
               : [],
         }));
     }
-    const base = boardsForOwner(user?.id ?? 'me', true).filter(
-      (b) => b.kind === 'moodboard',
-    );
-    const merged = [
-      ...base,
-      ...(hydrated ? createdBoards : []),
-    ].filter((b, i, arr) => arr.findIndex((x) => x.id === b.id) === i);
-    return merged
+    return (myBoardRows as ProfileBoard[])
       .map((b) => ({
         id: b.id,
         title: renames[b.id]?.title ?? b.title,
@@ -164,51 +166,27 @@ export default function MoodboardsPage() {
       }))
       .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
       .filter((b) => !q || b.title.toLowerCase().includes(q));
-  }, [user?.id, hydrated, createdBoards, renames, privacyPrefs, q, myBoardsQuery.data]);
+  }, [myBoardRows, renames, privacyPrefs, q]);
 
   const publicBoards = useMemo<PublicBoardCardData[]>(() => {
-    if (LIVE) {
-      return (publicBoardsQuery.data ?? [])
-        .filter(
-          (b) =>
-            !q ||
-            b.title.toLowerCase().includes(q) ||
-            (b.description ?? '').toLowerCase().includes(q) ||
-            (b.curator ?? '').toLowerCase().includes(q),
-        )
-        .map((b) => ({
-          id: b.id,
-          title: b.title,
-          coverUri: b.coverUri,
-          aspectRatio: b.aspectRatio ?? 4 / 3,
-          curator: b.curator ?? null,
-          curatorAvatar: b.curatorAvatar ?? null,
-          itemCount: b.itemCount ?? b.thumbs?.length ?? 0,
-        }));
-    }
-    return PUBLIC_MOODBOARDS.filter(
-      (b) =>
-        !q ||
-        b.title.toLowerCase().includes(q) ||
-        (b.description ?? '').toLowerCase().includes(q) ||
-        (USERS.find((u) => u.id === b.ownerId)?.username ?? '')
-          .toLowerCase()
-          .includes(q),
-    )
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((b) => {
-        const owner = USERS.find((u) => u.id === b.ownerId);
-        return {
-          id: b.id,
-          title: b.title,
-          coverUri: b.coverUri,
-          aspectRatio: b.aspectRatio,
-          curator: owner?.username ?? null,
-          curatorAvatar: owner?.avatar ?? null,
-          itemCount: b.itemIds.length,
-        };
-      });
-  }, [q, publicBoardsQuery.data]);
+    return publicBoardRows
+      .filter(
+        (b) =>
+          !q ||
+          b.title.toLowerCase().includes(q) ||
+          (b.description ?? '').toLowerCase().includes(q) ||
+          (b.curator ?? '').toLowerCase().includes(q),
+      )
+      .map((b) => ({
+        id: b.id,
+        title: b.title,
+        coverUri: b.coverUri,
+        aspectRatio: b.aspectRatio ?? 4 / 3,
+        curator: b.curator ?? null,
+        curatorAvatar: b.curatorAvatar ?? null,
+        itemCount: b.itemCount ?? b.thumbs?.length ?? 0,
+      }));
+  }, [q, publicBoardRows]);
 
   // Balanced masonry tracks the shared feed column rhythm, capped at 5 —
   // the 1200px canvas keeps tiles ~230px at the top end.
@@ -237,7 +215,7 @@ export default function MoodboardsPage() {
             type="search"
             placeholder="Search boards"
             aria-label="Search moodboards"
-            className="h-10 w-full rounded-full bg-surface-alt pl-9 pr-3 text-body text-text-primary outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+            className="h-10 w-full rounded-md bg-surface-alt pl-9 pr-3 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
           />
         </div>
       </header>
@@ -248,7 +226,7 @@ export default function MoodboardsPage() {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="pressable text-meta font-medium text-text-secondary hover:text-text-primary"
+            className="pressable text-meta text-text-secondary hover:text-text-primary"
           >
             New board
           </button>
@@ -262,7 +240,7 @@ export default function MoodboardsPage() {
             className="pressable block w-40 shrink-0 sm:w-44 lg:w-48"
           >
             <span className="flex aspect-square items-center justify-center rounded-lg border border-dashed border-border bg-surface text-text-muted transition-colors hover:text-text-primary">
-              <Icon name="plus" size={26} />
+              <Icon name="plus" size={32} />
             </span>
             <span className="block pt-2 text-left text-body font-semibold text-text-secondary">
               New moodboard
@@ -272,7 +250,7 @@ export default function MoodboardsPage() {
             </span>
           </button>
 
-          {LIVE && (sessionLoading || myBoardsQuery.isLoading) ? (
+          {myBoardsQuery.isLoading || (LIVE && sessionLoading) ? (
             <RailSkeleton />
           ) : LIVE && myBoardsQuery.isError ? (
             <div className="flex w-40 shrink-0 flex-col items-start justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 sm:w-44">
@@ -293,7 +271,7 @@ export default function MoodboardsPage() {
             <button
               type="button"
               onClick={() => router.push('/auth')}
-              className="pressable flex w-40 shrink-0 flex-col items-start justify-center gap-1 rounded-lg border border-border-subtle px-4 py-6 text-left sm:w-44"
+              className="pressable flex w-40 shrink-0 flex-col items-start justify-center gap-1 rounded-lg border border-border px-4 py-6 text-left sm:w-44"
             >
               <span className="text-meta font-semibold text-text-primary">Sign in</span>
               <span className="text-meta text-text-muted">
@@ -301,7 +279,40 @@ export default function MoodboardsPage() {
               </span>
             </button>
           ) : (
-            ownedBoards.map((b) => <OwnedBoardCard key={b.id} board={b} />)
+            <>
+              {ownedBoards.map((b) => <OwnedBoardCard key={b.id} board={b} />)}
+              {/* Rail-end pagination — the wire's nextOffset walks by
+                  hand (a deliberate step, not a scroll trap). The dashed
+                  frame is this rail's affordance-tile grammar (see the
+                  create tile); a failed append becomes an inline retry,
+                  an exhausted list ends with a quiet cap once paging
+                  actually happened. */}
+              {myBoardsQuery.hasNextPage ||
+              myBoardsQuery.isFetchNextPageError ? (
+                <div className="w-40 shrink-0 self-start sm:w-44 lg:w-48">
+                  <button
+                    type="button"
+                    onClick={() => void myBoardsQuery.fetchNextPage()}
+                    disabled={myBoardsQuery.isFetchingNextPage}
+                    aria-busy={myBoardsQuery.isFetchingNextPage}
+                    className="pressable flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-border px-3 text-center text-meta font-semibold text-text-secondary transition-colors hover:text-text-primary"
+                  >
+                    {myBoardsQuery.isFetchingNextPage
+                      ? 'Loading…'
+                      : myBoardsQuery.isFetchNextPageError
+                        ? 'Couldn’t load — try again'
+                        : 'Load more'}
+                  </button>
+                </div>
+              ) : (myBoardsQuery.data?.pages.length ?? 0) > 1 ? (
+                <div className="flex w-24 shrink-0 flex-col items-center justify-center gap-2 self-stretch">
+                  <span className="h-8 w-px bg-border-subtle" aria-hidden />
+                  <p className="text-center text-meta text-text-muted">
+                    That’s all your boards
+                  </p>
+                </div>
+              ) : null}
+            </>
           )}
         </div>
       </section>
@@ -313,8 +324,8 @@ export default function MoodboardsPage() {
         </h2>
         <StateGate
           domain="search"
-          isLoading={LIVE && publicBoardsQuery.isLoading}
-          isError={LIVE && publicBoardsQuery.isError}
+          isLoading={publicBoardsQuery.isLoading}
+          isError={publicBoardsQuery.isError}
           isEmpty={publicBoards.length === 0}
           filtered={Boolean(q)}
           skeleton={<DiscoverSkeleton columns={discoveryColumns} />}
@@ -342,6 +353,47 @@ export default function MoodboardsPage() {
             ))}
           </div>
         </StateGate>
+
+        {/* Discovery pagination — Load more walks the wire's nextOffset
+            by hand (a deliberate step, not a scroll trap). A failed
+            append disarms to an inline retry; an exhausted feed ends
+            with the same quiet marker the home/explore tails use. */}
+        {publicBoardsQuery.hasNextPage ||
+        publicBoardsQuery.isFetchNextPageError ? (
+          <div className="flex flex-col items-center gap-2 pt-8">
+            {publicBoardsQuery.isFetchNextPageError ? (
+              <button
+                type="button"
+                onClick={() => void publicBoardsQuery.fetchNextPage()}
+                className="pressable rounded-md px-3 py-2 text-caption font-semibold text-brand"
+              >
+                Couldn&apos;t load more — try again
+              </button>
+            ) : publicBoardsQuery.isFetchingNextPage ? (
+              <>
+                <Icon
+                  name="refresh"
+                  size={18}
+                  className="animate-spin text-text-muted"
+                />
+                <p className="sr-only" role="status">
+                  Loading more boards
+                </p>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void publicBoardsQuery.fetchNextPage()}
+                className="pressable min-h-11 rounded-md px-4 text-body font-semibold text-brand"
+              >
+                Load more
+              </button>
+            )}
+          </div>
+        ) : publicBoardsQuery.hasNextPage === false &&
+          publicBoards.length > 0 ? (
+          <ListEnd />
+        ) : null}
       </section>
 
       <CreateMoodboardSheet

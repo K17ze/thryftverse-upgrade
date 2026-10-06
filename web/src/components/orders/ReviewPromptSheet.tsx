@@ -70,7 +70,7 @@ export function ReviewPromptSheet({
         {itemTitle || itemImage ? (
           <div className="mb-4 flex items-center gap-3 rounded-lg bg-surface-alt p-3">
             <span className="w-12 shrink-0 overflow-hidden rounded-md">
-              <AppImage src={itemImage} alt={itemTitle ?? 'Order item'} aspectRatio={1} sizes="48px" />
+              <AppImage src={itemImage} alt={itemTitle ?? 'Order item'} className="aspect-square" sizes="48px" />
             </span>
             <p className="clamp-2 text-body font-medium text-text-primary">
               {itemTitle ?? 'Your item'}
@@ -93,7 +93,7 @@ export function ReviewPromptSheet({
               <Icon
                 name="star"
                 filled={shownRating >= star}
-                size={34}
+                size={32}
                 className={shownRating >= star ? 'text-rating-star' : 'text-text-muted'}
               />
             </button>

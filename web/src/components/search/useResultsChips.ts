@@ -33,12 +33,13 @@ export function useResultsChips({
     const dropValue = (list: string[], v: string) =>
       list.filter((x) => x.toLowerCase() !== v.toLowerCase());
 
-    // Group-aware accessible names — "Remove size filter: M" names what
-    // the button does, not just the glyph it carries.
+    // Facet-group context rides inside the chip-text node the remove
+    // button's aria-describedby reads — a bare value like "Good" still
+    // announces which filter it belongs to.
     const out: ResultsChip[] = filters.conditions.map((c) => ({
       key: `condition:${c}`,
       label: c,
-      ariaLabel: `Remove condition filter: ${c}`,
+      context: 'condition filter',
       onRemove: () =>
         set({ conditions: filters.conditions.filter((x) => x !== c) }),
     }));
@@ -53,7 +54,7 @@ export function useResultsChips({
       out.push({
         key: 'price',
         label,
-        ariaLabel: `Remove price filter: ${label}`,
+        context: 'price filter',
         onRemove: () => set({ priceMin: null, priceMax: null }),
       });
     }
@@ -63,7 +64,7 @@ export function useResultsChips({
       out.push({
         key: `category:${slug}`,
         label: name,
-        ariaLabel: `Remove category filter: ${name}`,
+        context: 'category filter',
         onRemove: () => set({ categories: dropValue(filters.categories, slug) }),
       });
     }
@@ -73,7 +74,7 @@ export function useResultsChips({
       out.push({
         key: `size:${s.toLowerCase()}`,
         label: `Size ${s.trim()}`,
-        ariaLabel: `Remove size filter: ${s.trim()}`,
+        context: 'size filter',
         onRemove: () => set({ sizes: dropValue(filters.sizes, s) }),
       });
     }
@@ -83,7 +84,7 @@ export function useResultsChips({
       out.push({
         key: `brand:${b.toLowerCase()}`,
         label: b.trim(),
-        ariaLabel: `Remove brand filter: ${b.trim()}`,
+        context: 'brand filter',
         onRemove: () => set({ brands: dropValue(filters.brands, b) }),
       });
     }
@@ -93,7 +94,7 @@ export function useResultsChips({
         key: `colour:${c.toLowerCase()}`,
         label: c,
         swatch: COLOUR_SWATCHES.get(c) ?? undefined,
-        ariaLabel: `Remove colour filter: ${c}`,
+        context: 'colour filter',
         onRemove: () => set({ colours: dropValue(filters.colours, c) }),
       });
     }
@@ -102,8 +103,17 @@ export function useResultsChips({
       out.push({
         key: 'sold',
         label: 'Sold items',
-        ariaLabel: 'Remove sold items filter',
+        context: 'sold items filter',
         onRemove: () => set({ includeSold: false }),
+      });
+    }
+
+    if (filters.onSale) {
+      out.push({
+        key: 'sale',
+        label: 'On sale',
+        context: 'on-sale filter',
+        onRemove: () => set({ onSale: false }),
       });
     }
 

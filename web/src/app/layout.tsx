@@ -88,12 +88,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
         {/* Keyboard/AT path past the sticky chrome — visually hidden until
             focused (the left offset is the hiding mechanism, not sr-only,
-            so the link stays in the focus order without layout churn). */}
+            so the link stays in the focus order without layout churn).
+            Fixed, not absolute: the reveal lands in the viewport even
+            when Tab is pressed part-way down a scrolled page. */}
         <a
           href="#main-content"
-          className="absolute -left-2499.75 top-3 z-toast rounded-md border border-border bg-surface-elevated px-4 py-3 text-body font-semibold text-text-primary shadow-floating focus:left-4"
+          className="fixed -left-2499.75 top-3 z-toast rounded-md border border-border bg-surface-elevated px-4 py-3 text-body font-semibold text-text-primary shadow-floating focus:left-4"
         >
-          Skip to content
+          Skip to main content
         </a>
         <AccessibilityPrefs />
         <Providers>

@@ -18,6 +18,7 @@ import { useParams } from 'next/navigation';
 import { AppImage } from '@/components/ui/AppImage';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePosterWorkflow } from '@/components/poster/viewer/usePosterWorkflow';
 import { PosterTopChrome } from '@/components/poster/viewer/PosterTopChrome';
@@ -32,8 +33,8 @@ export function PosterClient() {
 
   if (w.isLoading) {
     return (
-      <div
-        className="flex h-[calc(100dvh-4rem-76px)] items-center justify-center md:h-[calc(100dvh-4rem)]"
+      <div role="status"
+        className="flex h-[calc(100dvh-4rem-76px)] items-center justify-center md:h-[calc(100dvh-4.5rem)]"
         aria-busy
         aria-label="Loading poster"
       >
@@ -55,27 +56,27 @@ export function PosterClient() {
   }
 
   return (
-    <div className="relative flex h-[calc(100dvh-4rem-76px)] justify-center overflow-hidden bg-black md:h-[calc(100dvh-4rem)]">
+    <div className="relative flex h-[calc(100dvh-4rem-76px)] justify-center overflow-hidden bg-scrim-ink md:h-[calc(100dvh-4.5rem)]">
       {/* Desktop frame arrows */}
       {w.frameCount > 1 && w.frame > 0 ? (
-        <button
-          type="button"
+        <IconButton
+          name="back"
+          onMediaFilled
           onClick={w.prev}
           aria-label="Previous frame"
-          className="pressable absolute left-5 top-1/2 z-elevated hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity hover:opacity-80 lg:flex"
-        >
-          <Icon name="back" size={20} />
-        </button>
+          size={20}
+          className="absolute left-5 top-1/2 z-elevated -translate-y-1/2 max-lg:hidden"
+        />
       ) : null}
       {w.frameCount > 1 && w.frame < w.frameCount - 1 ? (
-        <button
-          type="button"
+        <IconButton
+          name="forward"
+          onMediaFilled
           onClick={w.next}
           aria-label="Next frame"
-          className="pressable absolute right-5 top-1/2 z-elevated hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity hover:opacity-80 lg:flex"
-        >
-          <Icon name="forward" size={20} />
-        </button>
+          size={20}
+          className="absolute right-5 top-1/2 z-elevated -translate-y-1/2 max-lg:hidden"
+        />
       ) : null}
 
       <div className="relative h-full w-full max-w-compact lg:max-w-160">
@@ -120,7 +121,7 @@ export function PosterClient() {
 
         {w.paused ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-overlay px-3 py-1.5 text-meta font-medium text-scrim-text-secondary">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-overlay px-3 py-1.5 text-meta text-scrim-text-secondary">
               <Icon name="pause" size={14} />
               Paused
             </span>

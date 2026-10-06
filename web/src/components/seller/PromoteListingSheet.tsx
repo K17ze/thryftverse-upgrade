@@ -81,6 +81,10 @@ export function PromoteListingSheet({ open, listing, onClose }: PromoteListingSh
           “{listing?.title}” sits in sponsored slots for a flat daily fee, debited from your
           payable balance — pause or end it anytime.
         </p>
+        <p className="mt-1.5 text-meta text-text-muted">
+          Stats count served impressions and taps on your listing — sales aren’t attributed to a
+          promotion.
+        </p>
 
         {existing ? (
           <p className="mt-4 rounded-md bg-surface-alt px-3 py-2.5 text-body text-text-secondary">
@@ -107,10 +111,10 @@ export function PromoteListingSheet({ open, listing, onClose }: PromoteListingSh
                   value={budget}
                   onChange={(e) => setBudget(e.target.value.replace(/[^0-9.]/g, ''))}
                   placeholder="1.00"
-                  className="tnum h-11 w-full rounded-md border border-border bg-surface pl-7 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+                  className="tnum h-11 w-full rounded-md border border-border bg-surface pl-7 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
                 />
               </div>
-              <p className="mt-1.5 text-meta text-text-muted">
+              <p className="tnum mt-1.5 text-meta text-text-muted">
                 {formatPrice(PROMOTION_MIN_DAILY_BUDGET_MINOR / 100)}–
                 {formatPrice(PROMOTION_MAX_DAILY_BUDGET_MINOR / 100)} per day
               </p>

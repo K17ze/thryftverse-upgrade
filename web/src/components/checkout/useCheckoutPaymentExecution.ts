@@ -18,7 +18,9 @@ import * as checkoutService from '@/lib/api/services/checkout';
 import { parseApiError } from '@/lib/api/http';
 import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import { intentSettlement, waitForPaymentSettlement } from '@/lib/commerce/payments';
+import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
+import { pickItemShippingQuote } from './checkoutViewModel';
 
 interface UseCheckoutPaymentExecutionOptions {
   canPay: boolean;
@@ -68,6 +70,15 @@ export function useCheckoutPaymentExecution({
   const [payOutcome, setPayOutcome] = useState<'unknown' | null>(null);
   const idemRef = useRef<string | null>(null);
 
+  /** A live multi-item checkout's per-order state — hoisted so the outer
+   *  catch can cancel orders that were created but never reached a
+   *  payment attempt when the run aborts unexpectedly. */
+  type CreatedOrder = {
+    id: string;
+    item: Listing;
+    outcome: 'unpaid' | 'settled' | 'pending' | 'failed';
+  };
+
   const deliveryChoices = () => {
     const out: Record<string, { carrierId: string; serviceName: string; priceGbp: number }> = {};
     for (const parcel of parcels) {
@@ -89,6 +100,9 @@ export function useCheckoutPaymentExecution({
     setPayOutcome(null);
 
     if (DATA_MODE === 'live') {
+      // Multi-item checkout order state — populated by phase 1 so the
+      // outer catch can cancel created-but-unpaid orders on abort.
+      const createdOrders: CreatedOrder[] = [];
       try {
         const buyerId = user?.id;
         if (!buyerId) throw new Error('not signed in');
@@ -111,10 +125,10 @@ export function useCheckoutPaymentExecution({
           if (!boundItem || !boundParcel) throw new Error('order item unavailable');
           const wantedCarrier = boundParcel.selected?.carrierId;
           const cached = liveQuotes[boundItem.id] ?? [];
+          // The shared per-item pick — the ledger in checkoutViewModel
+          // projects the charge with this exact rule.
           let bound: { quoteId: string; carrierId: string } | null =
-            cached.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
-            cached.find((q) => q.quoteId) ??
-            null;
+            pickItemShippingQuote(cached, wantedCarrier);
 
           const postageFee = boundParcel.sellerCovered
             ? 0
@@ -139,7 +153,8 @@ export function useCheckoutPaymentExecution({
                 addressId: orderAddressId,
                 destinationPostcode: selectedAddress?.postcode,
                 preferredCarrierId: wantedCarrier,
-                declaredValueGbp: boundOrder.subtotalGbp ?? undefined,
+                // Gross item value — subtotalGbp is net of any bundle saving.
+                declaredValueGbp: boundOrder.listSubtotalGbp ?? boundOrder.subtotalGbp ?? undefined,
               });
               const fresh =
                 res.quotes.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
@@ -152,13 +167,42 @@ export function useCheckoutPaymentExecution({
                   : null;
             }
             if (!bound?.quoteId) throw new Error('no shipping quote');
-            await commerceService.completeOrderCheckout(boundOrder.id, {
+            const rebound = await commerceService.completeOrderCheckout(boundOrder.id, {
               addressId: orderAddressId,
               paymentMethodId: numericPaymentId,
               shippingQuoteId: bound.quoteId,
               shippingCarrierId: bound.carrierId,
               verificationRequested: verification,
             });
+            // The PATCH response carries the server-repriced breakdown —
+            // write it into the bound-order cache NOW so the displayed
+            // payable total is the total the intent will charge. A dropped
+            // sibling shrinks the bundle saving server-side; previously the
+            // response was discarded and the ledger lagged the charge.
+            qc.setQueryData<CommerceOrder | null>(
+              ['order', boundOrder.id],
+              (prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      addressId: rebound.checkout.addressId,
+                      paymentMethodId: rebound.checkout.paymentMethodId,
+                      shippingCarrierId: rebound.checkout.shippingCarrierId,
+                      verificationRequested: rebound.checkout.verificationRequested,
+                      subtotalGbp: rebound.checkout.subtotalGbp,
+                      listSubtotalGbp: rebound.checkout.listSubtotalGbp,
+                      bundleDiscountGbp: rebound.checkout.bundleDiscountGbp,
+                      bundleDiscountPct: rebound.checkout.bundleDiscountPct,
+                      buyerProtectionFeeGbp: rebound.checkout.platformChargeGbp,
+                      postageFeeGbp: rebound.checkout.postageFeeGbp,
+                      // W30-A: the server-authoritative postage breakdown
+                      // — the receipt/summary render these verbatim.
+                      postageModel: rebound.checkout.postageModel,
+                      postage: rebound.checkout.postage ?? null,
+                      totalPrice: rebound.checkout.totalGbp,
+                    }
+                  : prev,
+            );
           }
 
           setPayStage('opening_payment');
@@ -190,34 +234,57 @@ export function useCheckoutPaymentExecution({
           return;
         }
 
-        // Multi-item / standard buy now
-        const created: string[] = [];
+        // Multi-item / standard buy now.
+        //
+        // W26-B (review-B M5): create EVERY order before paying any.
+        // Bundle evidence is a real sibling order, so each write only
+        // counts the siblings already created — and paying inline meant
+        // a later failure stranded a paid order whose discount was
+        // priced on siblings that were never purchased. Paying after all
+        // creates also lets the payment-time re-validation see the true
+        // sibling set. When a charge fails the order is cancelled
+        // immediately: an unpaid 'created' row keeps a live reservation
+        // that would otherwise hold the listing AND keep serving as
+        // bundle evidence for up to the reservation TTL.
         const settled: string[] = [];
         const pendingOrders: string[] = [];
         const failed: string[] = [];
         // Order-create responses lost mid-flight — the order may exist
         // server-side even though the client never saw the ack.
         const unknownItems: string[] = [];
+        // The first definitive create rejection, kept for the all-failed
+        // summary so the server's reason reaches the buyer.
+        let firstCreateError: string | null = null;
 
+        // Phase 1 — one order per item.
         for (const item of items) {
           try {
             const parcel = parcels.find((p) => p.sellerId === item.sellerId);
             const wantedCarrier = parcel?.selected?.carrierId;
             const cached = liveQuotes[item.id] ?? [];
+            // The shared per-item pick — the ledger projects the charge
+            // with this exact rule (W27-D: postage is billed per item).
             let bound: { quoteId: string; carrierId: string } | null =
-              cached.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
-              cached.find((q) => q.quoteId) ??
-              null;
+              pickItemShippingQuote(cached, wantedCarrier);
             if (!bound) {
-              const res = await checkoutService.fetchCheckoutShippingQuote({
-                buyerId,
-                listingId: item.id,
-                sellerId: item.sellerId,
-                addressId: orderAddressId,
-                destinationPostcode: selectedAddress?.postcode,
-                preferredCarrierId: wantedCarrier,
-                declaredValueGbp: item.price > 0 ? item.price : undefined,
-              });
+              // A dropped quote READ is a definitive per-item failure —
+              // never let it fall through to the outer catch where a lost
+              // money WRITE reads as an ambiguous outcome.
+              let res;
+              try {
+                res = await checkoutService.fetchCheckoutShippingQuote({
+                  buyerId,
+                  listingId: item.id,
+                  sellerId: item.sellerId,
+                  addressId: orderAddressId,
+                  destinationPostcode: selectedAddress?.postcode,
+                  preferredCarrierId: wantedCarrier,
+                  declaredValueGbp: item.price > 0 ? item.price : undefined,
+                });
+              } catch {
+                failed.push(item.title);
+                continue;
+              }
               const fresh =
                 res.quotes.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
                 (res.recommendedQuote?.quoteId ? res.recommendedQuote : null) ??
@@ -228,9 +295,18 @@ export function useCheckoutPaymentExecution({
                   ? { quoteId: fresh.quoteId, carrierId: fresh.carrierId }
                   : null;
             }
-            if (!bound) throw new Error('no shipping quote');
+            if (!bound) {
+              failed.push(item.title);
+              continue;
+            }
             let id: string;
             try {
+              // W26-B: declare the same-seller siblings this checkout is
+              // buying — the server validates each against real order
+              // evidence before it counts toward the bundle discount.
+              const sameSellerIds = items
+                .filter((sibling) => sibling.sellerId === item.sellerId)
+                .map((sibling) => sibling.id);
               ({ orderId: id } = await checkoutService.createCheckoutOrder({
                 listingId: item.id,
                 buyerId,
@@ -241,6 +317,7 @@ export function useCheckoutPaymentExecution({
                 shippingCarrierId: bound.carrierId,
                 paymentGatewayId: useOneze ? 'oneze_internal' : undefined,
                 verificationRequested: verification || undefined,
+                bundleListingIds: sameSellerIds.length > 1 ? sameSellerIds : undefined,
               }));
             } catch (orderErr) {
               // The money write's response may have been lost after the
@@ -249,39 +326,60 @@ export function useCheckoutPaymentExecution({
                 unknownItems.push(item.title);
                 continue;
               }
-              throw orderErr;
+              // A definitive rejection marks this item but does not abort
+              // the batch — created siblings still proceed to payment.
+              firstCreateError ??= parseApiError(
+                orderErr,
+                'Payment could not be completed — check your payment method and try again.',
+              ).message;
+              failed.push(item.title);
+              continue;
             }
-            created.push(id);
+            createdOrders.push({ id, item, outcome: 'unpaid' });
             if (!itemId) removeFromBag(item.id);
-
-            try {
-              setPayStage('opening_payment');
-              const intent = await commerceService.createCommercePaymentIntent({
-                orderId: id,
-                idempotencyKey: useOneze
-                  ? `oneze_payment_${id}`
-                  : `web-pay-${id}-${idemRef.current}`,
-                gatewayId: useOneze ? 'oneze_internal' : undefined,
-              });
-              const immediate = intentSettlement(intent.status);
-              const outcome =
-                immediate === 'open' ? await waitForPaymentSettlement(intent.id) : immediate;
-              if (outcome === 'succeeded') settled.push(id);
-              else if (outcome === 'failed') failed.push(item.title);
-              else pendingOrders.push(id);
-            } catch {
-              pendingOrders.push(id);
-            }
           } catch {
             failed.push(item.title);
           }
         }
 
-        if (created.length > 0) {
-          void qc.invalidateQueries({ queryKey: ['orders'] });
-          void qc.invalidateQueries({ queryKey: ['listing'] });
-          void qc.invalidateQueries({ queryKey: ['listings'] });
+        // Phase 2 — pay each created order in turn.
+        for (const created of createdOrders) {
+          try {
+            setPayStage('opening_payment');
+            const intent = await commerceService.createCommercePaymentIntent({
+              orderId: created.id,
+              idempotencyKey: useOneze
+                ? `oneze_payment_${created.id}`
+                : `web-pay-${created.id}-${idemRef.current}`,
+              gatewayId: useOneze ? 'oneze_internal' : undefined,
+            });
+            const immediate = intentSettlement(intent.status);
+            const outcome =
+              immediate === 'open' ? await waitForPaymentSettlement(intent.id) : immediate;
+            if (outcome === 'succeeded') {
+              created.outcome = 'settled';
+              settled.push(created.id);
+            } else if (outcome === 'failed') {
+              created.outcome = 'failed';
+              failed.push(created.item.title);
+              // The failed charge leaves a 'created' order holding a live
+              // reservation — cancel it so it stops evidencing sibling
+              // discounts and frees the listing. Best-effort: a genuinely
+              // in-flight provider attempt 409s and keeps the row.
+              await commerceService.cancelOrder(created.id).catch(() => {});
+            } else {
+              // 'pending' — the payment may still settle (3DS/SCA); the
+              // order is a real purchase candidate and stays evidence.
+              created.outcome = 'pending';
+              pendingOrders.push(created.id);
+            }
+          } catch {
+            created.outcome = 'pending';
+            pendingOrders.push(created.id);
+          }
         }
+
+        if (createdOrders.length > 0) invalidateListingSurfaces(qc);
         // Unknown outranks every summary — orders may exist that the
         // client never confirmed; check them before any retry.
         if (unknownItems.length > 0) {
@@ -303,7 +401,11 @@ export function useCheckoutPaymentExecution({
           router.replace(`/orders/${pendingOrders[0]!}`);
           return;
         }
-        if (created.length > 0) {
+        // Any cancelled order can never be replayed — a retry must mint a
+        // fresh idempotency key so the next attempt creates new orders
+        // instead of re-serving the cancelled rows.
+        if (failed.length > 0) idemRef.current = null;
+        if (createdOrders.length > 0) {
           const notes: string[] = [];
           if (failed.length > 0) {
             notes.push(
@@ -315,11 +417,25 @@ export function useCheckoutPaymentExecution({
           }
           setPayError(notes.join(' '));
         } else {
-          setPayError('Payment could not be completed — no order was placed. Check your payment method and try again.');
+          setPayError(
+            firstCreateError ??
+              'Payment could not be completed — no order was placed. Check your payment method and try again.',
+          );
         }
         setPayStage(null);
         return;
       } catch (error) {
+        // The run aborted mid-checkout — cancel every order that was
+        // created but never reached a payment outcome so it stops
+        // holding the listing's reservation and serving as bundle
+        // evidence. Paid orders can't be cancelled server-side (409) and
+        // pending ones are shielded by their in-flight intent, so this
+        // lands only on truly unpaid 'created' rows. Best-effort.
+        for (const created of createdOrders) {
+          if (created.outcome === 'unpaid') {
+            await commerceService.cancelOrder(created.id).catch(() => {});
+          }
+        }
         // A dropped POST or a 5xx leaves the order/payment commit
         // indistinguishable — the honest state is unknown, not failure.
         if (isOutcomeAmbiguous(error)) {
@@ -346,19 +462,22 @@ export function useCheckoutPaymentExecution({
     setPayStage('opening_payment');
     await new Promise((r) => setTimeout(r, 350));
 
-    const orders = recordOrder(items, {
-      delivery: deliveryChoices(),
-      verificationRequested: verification,
-    });
-    if (useOneze) debitOnezePocket(onezeRequired);
+    try {
+      const orders = recordOrder(items, {
+        delivery: deliveryChoices(),
+        verificationRequested: verification,
+      });
+      if (useOneze) debitOnezePocket(onezeRequired);
 
-    void qc.invalidateQueries({ queryKey: ['orders'] });
-    void qc.invalidateQueries({ queryKey: ['listing'] });
-    void qc.invalidateQueries({ queryKey: ['listings'] });
-    void qc.invalidateQueries({ queryKey: ['feed'] });
-    if (!itemId) items.forEach((l) => removeFromBag(l.id));
-    setPayStage(null);
-    setOrderId(orders[0]?.id ?? null);
+      invalidateListingSurfaces(qc);
+      if (!itemId) items.forEach((l) => removeFromBag(l.id));
+      setOrderId(orders[0]?.id ?? null);
+    } catch {
+      setPayError('Payment could not be completed — no order was placed.');
+      setPayOutcome(null);
+    } finally {
+      setPayStage(null);
+    }
   };
 
   /** 'Check status' recovery — re-reads the orders entity the write

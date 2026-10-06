@@ -137,8 +137,8 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
 
       {tags.length === 0 ? (
         <div className="absolute inset-x-0 bottom-4 flex justify-center">
-          <span className="flex items-center gap-1.5 rounded-full bg-media-overlay-scrim px-3 py-1.5 text-caption text-scrim-text-secondary">
-            <Icon name="pricetag" size={13} className="text-scrim-text-secondary" />
+          <span className="flex items-center gap-1.5 rounded-md bg-media-overlay-scrim px-3 py-1.5 text-caption text-scrim-text-secondary">
+            <Icon name="pricetag" size={14} className="text-scrim-text-secondary" />
             Tag pieces below — each pin lands on the photo
           </span>
         </div>
@@ -227,7 +227,6 @@ export function LookTagCanvas({ tags, resolveListing, disabled, onMove, onRemove
               disabled={disabled}
               aria-label={`${tag.label ?? 'Listing'} pin`}
               aria-describedby="look-pin-hint"
-              title="Drag to reposition"
               onPointerDown={beginDrag}
               onPointerMove={trackDrag}
               onPointerUp={endDrag}

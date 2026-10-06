@@ -12,6 +12,7 @@
 
 import {
   ANTI_SNIPING_EXTENSION_MS,
+  ANTI_SNIPING_MAX_EXTENSIONS,
   ANTI_SNIPING_WINDOW_MS,
   type AuctionMarketItem,
 } from '@/lib/contracts/auction';
@@ -29,7 +30,9 @@ export interface AuctionClosePolicy {
   extensionMs: number;
   /** Extensions already applied — null when the wire didn't report it. */
   extensionsUsed: number | null;
-  /** Server cap on extensions — null when unreported or uncapped. */
+  /** Server cap on extensions — the per-auction wire value when
+   *  reported, else the platform default (create-route `default(10)`,
+   *  fixture-enforced). 0 under a fixed close. */
   maxExtensions: number | null;
 }
 
@@ -56,8 +59,13 @@ export function resolveClosePolicy(auction: AuctionMarketItem): AuctionClosePoli
     typeof wire?.extensionSeconds === 'number' && wire.extensionSeconds > 0
       ? wire.extensionSeconds * 1000
       : ANTI_SNIPING_EXTENSION_MS;
+  // An unreported cap resolves to the platform default, not "unknown" —
+  // the create route writes maxExtensions 10 and the fixture runtime
+  // enforces the same number, so an absent field means 10, not "no cap".
   const maxExtensions =
-    typeof wire?.maxExtensions === 'number' ? wire.maxExtensions : null;
+    typeof wire?.maxExtensions === 'number'
+      ? wire.maxExtensions
+      : ANTI_SNIPING_MAX_EXTENSIONS;
 
   return {
     mode: wire != null ? 'extends' : 'default',
@@ -102,7 +110,7 @@ export function formatExtensionStep(ms: number): string {
 }
 
 /** "2 minutes" / "30 seconds" — the window phrasing for sentence copy. */
-function formatWindowWords(ms: number): string {
+export function formatWindowWords(ms: number): string {
   const seconds = Math.round(ms / 1000);
   if (seconds % 60 === 0) {
     const m = seconds / 60;
@@ -130,7 +138,12 @@ export function closePolicyCopy(auction: AuctionMarketItem): string {
     return 'The extension limit is reached — this auction ends on time.';
   }
   const base = `Bids in the last ${formatWindowWords(policy.windowMs)} extend the close by ${formatExtensionStep(policy.extensionMs)}.`;
-  return policy.extensionsUsed != null && policy.extensionsUsed > 0
-    ? `${base} Extended ${policy.extensionsUsed}× so far.`
-    : base;
+  // Extension budget in used/max form when both are known — the same
+  // "ext 2/5" grammar the lot dock publishes.
+  if (policy.extensionsUsed != null && policy.extensionsUsed > 0) {
+    return policy.maxExtensions != null
+      ? `${base} Extended ${policy.extensionsUsed}/${policy.maxExtensions} so far.`
+      : `${base} Extended ${policy.extensionsUsed}× so far.`;
+  }
+  return base;
 }

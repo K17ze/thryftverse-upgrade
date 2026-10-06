@@ -9,9 +9,13 @@
  * Postage honesty: the fixture postage model is one flat charge per
  * seller parcel (lib/commerce/postage) — each parcel in the manifest
  * shows its own real postage, free only when every item in it is
- * seller-covered. The carrier name renders when the whole parcel agrees
- * on one shippingMethod; per-item ETA/dispatch truth lives on the PDP
- * delivery block and the dispatch line beside the Pay button, not here.
+ * seller-covered. Live mode is billed per ITEM (one order per listing,
+ * each binding its own shipping quote), so a parcel's postage line is
+ * the Σ over its items — "2 × £3.49" when the rates agree — never one
+ * figure per parcel (W27-D). The carrier name renders when the whole
+ * parcel agrees on one shippingMethod; per-item ETA/dispatch truth
+ * lives on the PDP delivery block and the dispatch line beside the Pay
+ * button, not here.
  */
 
 import Link from 'next/link';
@@ -20,8 +24,18 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { BUNDLE_RULE_LABEL, sellerGroups, type SellerGroup } from '@/lib/data/fixtures';
 import { type CheckoutTotals } from '@/lib/commerce/postage';
+import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
 import {
+  liveBundleLedgerLabel,
+  type LiveBundleSellerLine,
+} from '@/lib/commerce/bundlePricing';
+import {
+  COMBINED_POSTAGE_LABEL,
+  SELLER_COVERED_POSTAGE_LABEL,
+  parcelPostageCharged,
   parcelQuote,
+  parcelSellerCovered,
+  postagePendingFor,
   type DeliverySelection,
 } from '@/components/checkout/checkoutViewModel';
 import { formatPrice } from '@/lib/utils/format';
@@ -34,7 +48,7 @@ function sharedCarrier(group: SellerGroup): string | null {
   return first && group.items.every((i) => i.shippingMethod === first) ? first : null;
 }
 
-function SummaryLineItem({ item }: { item: Listing }) {
+function SummaryLineItem({ item, live }: { item: Listing; live?: boolean }) {
   return (
     <li className="flex items-center gap-3">
       <Link
@@ -45,10 +59,9 @@ function SummaryLineItem({ item }: { item: Listing }) {
         <AppImage
           src={getListingCoverUri(item.images)}
           alt={item.title}
-          aspectRatio={0.8}
           focalPoint={getCategoryFocalPoint(item.category)}
           sizes="48px"
-          className="w-full"
+          className="aspect-product w-full"
         />
       </Link>
       <div className="min-w-0 flex-1">
@@ -58,6 +71,14 @@ function SummaryLineItem({ item }: { item: Listing }) {
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {/* W30-A: the server bills this line £0 postage — the exact product
+            label, live mode only (the fixture parcel model has no per-item
+            postage to explain). */}
+        {live && item.shippingPayer === 'seller' ? (
+          <p className="clamp-1 text-caption font-medium text-success-text">
+            {SELLER_COVERED_POSTAGE_LABEL}
+          </p>
+        ) : null}
       </div>
       <span className="tnum shrink-0 text-body font-semibold text-text-primary">
         {formatPrice(item.price)}
@@ -75,25 +96,43 @@ function SellerParcel({
   index,
   count,
   bundleCharged = true,
+  liveBundleLine = null,
+  liveDelivery = false,
+  postagePerItem = null,
+  postageCombined = false,
 }: {
   group: SellerGroup;
-  /** The parcel's own postage — the per-seller charge, or "Free" when the
-   *  seller covers it. */
+  /** The parcel's own postage — the per-seller charge (fixture) or the
+   *  Σ-per-item charge (live), or "Free" when the seller covers it. */
   postageLabel: string;
+  /** Live only — the parcel's postage is the group's max single-item
+   *  quote (the seller opted into combined postage) — the line names
+   *  it exactly. */
+  postageCombined?: boolean;
+  /** Live only — appended to the postage label so the per-item charge
+   *  reads as billed: "· 2 × £3.49" when rates agree, "· 2 items" when
+   *  they differ. */
+  postagePerItem?: string | null;
   /** The chosen delivery service (carrier + service name) — wins over the
    *  listings' static shippingMethod when the buyer picked a quote. */
   serviceLabel?: string | null;
   /** 1-based parcel position — the manifest reads "Parcel 1 of 2". */
   index: number;
   count: number;
-  /** Fixture-only: when false (live mode) the −£ bundle line is omitted —
-   *  the backend charges listing price in full; the "post together"
-   *  header copy above remains the truthful bundle benefit. */
+  /** Fixture-only: when false (live mode) the BUNDLE_RULE line is omitted —
+   *  live savings render from liveBundleLine instead. */
   bundleCharged?: boolean;
+  /** Live mode only — this seller's server-priced discount (the pct the
+   *  order write applies), or null when the group earns no saving. */
+  liveBundleLine?: LiveBundleSellerLine | null;
+  /** Live mode — postage is billed per item, so "combined"/"post
+   *  together" copy (which implies one merged charge) never renders. */
+  liveDelivery?: boolean;
 }) {
   const username = group.seller?.username ?? null;
   const carrier = serviceLabel ?? sharedCarrier(group);
-  const combined = group.items.length > 1;
+  // "Combined" language is fixture-only — live orders bill per item.
+  const combined = !liveDelivery && group.items.length > 1;
 
   return (
     <section aria-label={username ? `Parcel from @${username}` : 'Parcel'}>
@@ -112,25 +151,42 @@ function SellerParcel({
       </h3>
       <ul className="mt-2.5 flex flex-col gap-3">
         {group.items.map((item) => (
-          <SummaryLineItem key={item.id} item={item} />
+          <SummaryLineItem key={item.id} item={item} live={liveDelivery} />
         ))}
       </ul>
       <dl className="mt-2.5 flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between gap-3 text-caption">
           <dt className="text-text-secondary">
-            Postage{combined ? ' — combined' : ''}
+            {/* W30-A: "Combined postage" names the server-confirmed group
+                rate — only ever when the seller's opt-in priced it. */}
+            {postageCombined ? COMBINED_POSTAGE_LABEL : 'Postage'}
+            {combined ? ' — combined' : ''}
             {carrier ? ` · ${carrier}` : ''}
+            {postagePerItem ? ` · ${postagePerItem}` : ''}
           </dt>
           <dd className="tnum text-text-primary">{postageLabel}</dd>
         </div>
         {bundleCharged && group.qualifies ? (
           <div className="flex items-baseline justify-between gap-3 text-caption">
             <dt className="flex items-center gap-1 text-text-secondary">
-              <Icon name="pricetag" size={13} className="text-success-text" />
+              <Icon name="pricetag" size={14} className="text-success-text" />
               Bundle discount ({BUNDLE_RULE_LABEL})
             </dt>
             <dd className="tnum shrink-0 font-semibold text-success-text">
               −{formatPrice(group.discount)}
+            </dd>
+          </div>
+        ) : null}
+        {/* Live: the server-priced saving — only ever a figure the order
+            write will actually charge. */}
+        {liveBundleLine ? (
+          <div className="flex items-baseline justify-between gap-3 text-caption">
+            <dt className="flex items-center gap-1 text-text-secondary">
+              <Icon name="pricetag" size={14} className="text-success-text" />
+              Bundle saving ({liveBundleLine.pct}% off)
+            </dt>
+            <dd className="tnum shrink-0 font-semibold text-success-text">
+              −{formatPrice(liveBundleLine.savingGbp)}
             </dd>
           </div>
         ) : null}
@@ -143,28 +199,54 @@ export function OrderSummary({
   items,
   totals,
   bundleDiscount = 0,
+  bundleBySeller = null,
   delivery = {},
   verificationLabel,
   bundleCharged = true,
+  liveQuotes,
+  liveDelivery = false,
+  combinedPostage,
 }: {
   items: Listing[];
   totals: CheckoutTotals;
-  /** Total per-seller bundle deduction (BUNDLE_RULE) — itemized before the total. */
+  /** Total per-seller bundle deduction — fixture BUNDLE_RULE or the live
+   *  server-priced saving; itemized before the total. */
   bundleDiscount?: number;
+  /** Live mode — sellerId → the server-priced bundle line for that
+   *  parcel (each carries the seller's own pct). Fixture passes null. */
+  bundleBySeller?: ReadonlyMap<string, LiveBundleSellerLine> | null;
   /** Chosen delivery quote per parcel (sellerId → quote) — prices the
    *  postage lines with the buyer's pick, not the flat default. */
   delivery?: DeliverySelection;
   /** When set, an "Item verification" ledger line renders with this value
    *  ("Free" — the backend exposes no verification price). */
   verificationLabel?: string;
-  /** Fixture-only switch — false in live mode so no −£ bundle line
-   *  renders anywhere (parcel or ledger); the discount isn't real on
-   *  the wire. */
+  /** Fixture-only switch — gates the BUNDLE_RULE parcel chrome. Live
+   *  savings render from bundleBySeller regardless. */
   bundleCharged?: boolean;
+  /** Live mode — the per-item quote map (listingId → quotes). Live
+   *  postage is billed per item, so each parcel's postage line is the
+   *  Σ over its items and unresolved items render "Calculating…"
+   *  rather than a fabricated per-parcel figure (W27-D). */
+  liveQuotes?: Record<string, CheckoutDeliveryQuote[]>;
+  /** Live mode — unresolved parcels have no selection entry; their
+   *  postage renders "Calculating…" and the total reads "—" rather
+   *  than carrying a fabricated flat-fee figure. */
+  liveDelivery?: boolean;
+  /** Live mode — sellerId → the seller's server-published
+   *  combined-postage opt-in; the "Combined postage" label renders only
+   *  when this map confirms the group rate applies. */
+  combinedPostage?: ReadonlyMap<string, boolean>;
 }) {
-  const payableTotal =
-    Math.round((totals.total - (bundleCharged ? bundleDiscount : 0)) * 100) / 100;
   const groups = sellerGroups(items);
+  const postagePending =
+    liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);
+  const payableTotal =
+    Math.round((totals.total - bundleDiscount) * 100) / 100;
+  // Live ledger label — one qualifying seller names its pct; several
+  // sellers (each with their own pct) read flat "Bundle saving".
+  const liveBundleLabel =
+    liveDelivery && bundleBySeller ? liveBundleLedgerLabel(bundleBySeller) : null;
 
   return (
     <div>
@@ -174,22 +256,54 @@ export function OrderSummary({
 
       <div className="mt-3 flex flex-col gap-5 border-b border-border-subtle pb-4">
         {groups.map((group, i) => {
-          const quote = parcelQuote(group, delivery);
+          const quote = parcelQuote(group, delivery, {
+            allowDefault: !liveDelivery,
+          });
+          // Live: seller-covered groups still resolve a quote (the label
+          // is still bound at order-write) — the selection entry carries
+          // the carrier when parcelQuote bows out.
+          const shownQuote =
+            quote ?? (liveDelivery ? (delivery[group.sellerId] ?? null) : null);
+          // Live: what the parcel's orders will actually bill — seller-
+          // covered items £0, buyer-paid items their own quote, or the
+          // group's max quote when the seller opted into combined postage
+          // (null while any buyer-paid item's quote is unresolved).
+          const charge = liveDelivery
+            ? parcelPostageCharged(group, delivery, { liveQuotes, combinedPostage })
+            : null;
           return (
             <SellerParcel
               key={group.sellerId}
               group={group}
               postageLabel={
-                quote
-                  ? quote.live
-                    ? formatPrice(quote.priceFromGbp)
-                    : `Est. ${formatPrice(quote.priceFromGbp)}`
-                  : 'Free — seller pays'
+                parcelSellerCovered(group)
+                  ? SELLER_COVERED_POSTAGE_LABEL
+                  : liveDelivery
+                    ? charge
+                      ? formatPrice(charge.totalGbp)
+                      : 'Calculating…'
+                    : quote
+                      ? quote.live
+                        ? formatPrice(quote.priceFromGbp)
+                        : `Est. ${formatPrice(quote.priceFromGbp)}`
+                      : 'Calculating…'
               }
-              serviceLabel={quote ? `${quote.carrierId} ${quote.serviceName}` : null}
+              postageCombined={liveDelivery && charge?.combinedApplied === true}
+              postagePerItem={
+                liveDelivery && charge && !charge.combinedApplied && charge.itemCount > 1
+                  ? charge.eachGbp != null
+                    ? `${charge.itemCount} × ${formatPrice(charge.eachGbp)}`
+                    : `${charge.itemCount} items`
+                  : null
+              }
+              serviceLabel={
+                shownQuote ? `${shownQuote.carrierId} ${shownQuote.serviceName}` : null
+              }
               index={i + 1}
               count={groups.length}
               bundleCharged={bundleCharged}
+              liveBundleLine={liveDelivery ? (bundleBySeller?.get(group.sellerId) ?? null) : null}
+              liveDelivery={liveDelivery}
             />
           );
         })}
@@ -202,9 +316,16 @@ export function OrderSummary({
         </div>
         <div className="flex justify-between text-body text-text-secondary">
           <dt>
-            Postage{totals.parcels > 1 ? ` · ${totals.parcels} parcels` : ''}
+            {liveDelivery
+              ? // Live bills postage per item — the label names items,
+                // not parcels, so a multi-item seller group never reads
+                // as one merged charge.
+                `Postage${items.length > 1 ? ` · ${items.length} items` : ''}`
+              : `Postage${totals.parcels > 1 ? ` · ${totals.parcels} parcels` : ''}`}
           </dt>
-          <dd className="tnum text-text-primary">{formatPrice(totals.shippingFee)}</dd>
+          <dd className={postagePending ? 'text-text-muted' : 'tnum text-text-primary'}>
+            {postagePending ? 'Calculating…' : formatPrice(totals.shippingFee)}
+          </dd>
         </div>
         <div className="flex justify-between text-body text-text-secondary">
           <dt>Buyer Protection fee</dt>
@@ -216,11 +337,13 @@ export function OrderSummary({
             <dd className="text-text-primary">{verificationLabel}</dd>
           </div>
         ) : null}
-        {bundleCharged && bundleDiscount > 0 ? (
+        {/* The discount line renders whenever a real saving exists —
+            fixture rule in preview, server-priced pct in live. */}
+        {bundleDiscount > 0 ? (
           <div className="flex justify-between text-body text-text-secondary">
             <dt className="flex items-center gap-1.5">
-              <Icon name="pricetag" size={15} className="text-success-text" />
-              Bundle discount ({BUNDLE_RULE_LABEL})
+              <Icon name="pricetag" size={16} className="text-success-text" />
+              {liveBundleLabel ?? `Bundle discount (${BUNDLE_RULE_LABEL})`}
             </dt>
             <dd className="tnum font-semibold text-success-text">−{formatPrice(bundleDiscount)}</dd>
           </div>
@@ -228,7 +351,7 @@ export function OrderSummary({
         <div className="mt-1 flex justify-between border-t border-border-subtle pt-3">
           <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
           <dd className="tnum text-price-list font-bold text-text-primary">
-            {formatPrice(payableTotal)}
+            {postagePending ? '—' : formatPrice(payableTotal)}
           </dd>
         </div>
       </dl>

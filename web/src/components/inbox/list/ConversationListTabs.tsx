@@ -1,9 +1,11 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { Tabs } from '@/components/ui/Tabs';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import {
+  INBOX_SURFACE_LINKS,
   SECONDARY_LABELS,
   SECONDARY_TABS,
   type Tab,
@@ -42,6 +44,7 @@ export function ConversationListTabs({
   idBase,
   panelId,
 }: ConversationListTabsProps) {
+  const router = useRouter();
   return (
     <>
       {/* Segment rail — the mobile primary grammar (All / Buying /
@@ -83,8 +86,19 @@ export function ConversationListTabs({
         <div
           className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5"
           role="group"
-          aria-label="More inbox filters"
+          aria-label="More inbox sections"
         >
+          {/* Surface links first — they leave the list rather than filter
+              it, so they can't sit inside the Tab union. */}
+          {INBOX_SURFACE_LINKS.map((link) => (
+            <Chip
+              key={link.key}
+              icon="offer"
+              onClick={() => router.push(link.href)}
+            >
+              {link.label}
+            </Chip>
+          ))}
           {SECONDARY_TABS.map((key) => (
             <Chip
               key={key}

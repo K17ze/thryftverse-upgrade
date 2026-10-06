@@ -8,9 +8,11 @@ import type { Listing } from '@/lib/contracts/domain';
 
 export function protectionFeeGbp(priceGbp: number): number {
   if (!Number.isFinite(priceGbp) || priceGbp <= 0) return 0;
-  const charge = priceGbp * 0.05 + 0.7;
-  const minimum = priceGbp * 0.02;
-  return Number(Math.max(charge, minimum).toFixed(2));
+  // Integer-pence mirror of backend platformChargePence — 5% + £0.70,
+  // floor 2%, round-half-up — so the displayed fee equals the charged fee.
+  const pence = Math.max(0, Math.round(priceGbp * 100));
+  if (pence <= 0) return 0;
+  return Math.round(Math.max(pence * 0.05 + 70, pence * 0.02)) / 100;
 }
 
 export function parsePriceInput(raw: string): number | null {

@@ -48,7 +48,7 @@ export function DocumentsAuditAccordions({
             <ul className="divide-y divide-border-subtle pb-4">
               {docs.map((doc) => (
                 <li key={doc.id} className="flex items-center gap-3 py-2.5 first:pt-0">
-                  <Icon name="document" size={17} className="shrink-0 text-text-muted" />
+                  <Icon name="document" size={18} className="shrink-0 text-text-muted" />
                   <div className="min-w-0 flex-1">
                     <p className="clamp-1 text-body text-text-primary">{doc.title}</p>
                     <p className="mt-0.5 text-meta text-text-muted">
@@ -76,14 +76,14 @@ export function DocumentsAuditAccordions({
                     rel="noopener noreferrer"
                     className="pressable flex items-center gap-3 py-2.5 first:pt-0"
                   >
-                    <Icon name="document" size={17} className="shrink-0 text-text-muted" />
+                    <Icon name="document" size={18} className="shrink-0 text-text-muted" />
                     <div className="min-w-0 flex-1">
                       <p className="clamp-1 text-body text-text-primary">{link.label}</p>
                       <p className="mt-0.5 text-meta text-text-muted">
                         Filed terms — opens externally
                       </p>
                     </div>
-                    <Icon name="forward" size={15} className="shrink-0 text-text-muted" />
+                    <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
                   </a>
                 </li>
               ))}

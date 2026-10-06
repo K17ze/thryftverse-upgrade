@@ -34,7 +34,7 @@ export const HISTORY_GRID =
   'lg:grid-cols-[minmax(0,1.6fr)_4.5rem_5.5rem_5rem_6rem_auto_5.5rem]';
 
 export const HEAD_CELL =
-  'text-micro font-semibold uppercase tracking-[0.08em] text-text-muted';
+  'text-label tracking-label text-text-muted';
 
 export function historySide(item: MarketHistoryItem): 'buy' | 'sell' | null {
   return item.action === 'buy-units' ? 'buy' : item.action === 'sell-units' ? 'sell' : null;

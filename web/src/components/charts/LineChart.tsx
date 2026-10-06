@@ -114,7 +114,7 @@ export function LineChart({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="h-auto w-full outline-none"
+        className="h-auto w-full"
         role="img"
         aria-label={`${ariaLabel}. ${summary}`}
         tabIndex={0}

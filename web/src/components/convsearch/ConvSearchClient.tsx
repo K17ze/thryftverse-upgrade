@@ -84,6 +84,9 @@ async function resolveIntentResults(
     // Not a wire facet — narrowed client-side below.
     colours: [],
     includeSold: false,
+    // Client-only facet — intents never set it; the field exists so the
+    // wire shape stays a complete ListingFilters.
+    onSale: false,
   };
   const terms = [
     ...intent.itemTerms,
@@ -280,7 +283,7 @@ export function ConvSearchClient() {
   const empty = turns.length === 0 && !isTyping;
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-8.75rem)] w-full max-w-3xl flex-col px-4 sm:px-6 md:h-[calc(100dvh-4rem)] xl:max-w-4xl">
+    <div className="mx-auto flex h-[calc(100dvh-8.75rem)] w-full max-w-page flex-col px-4 sm:px-6 md:h-[calc(100dvh-4.5rem)] xl:max-w-224">
       {/* Header — title, honest capability note, text-search escape */}
       <div className="flex items-center justify-between gap-3 pt-5">
         <h1 className="text-section-title font-semibold text-text-primary">

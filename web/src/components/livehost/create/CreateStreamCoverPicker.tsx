@@ -26,7 +26,7 @@ export function CreateStreamCoverPicker({
   return (
     <fieldset>
       <legend className={FIELD_LABEL}>Cover</legend>
-      <div className="relative mt-3 aspect-[16/10] w-full overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative mt-3 aspect-hero w-full overflow-hidden rounded-lg bg-surface-alt">
         {cover ? (
           <AppImage
             src={cover.uri}
@@ -45,7 +45,7 @@ export function CreateStreamCoverPicker({
           aria-label="Upload a cover photo"
         >
           <Icon name="camera" size={20} />
-          <span className="text-micro font-medium">Upload</span>
+          <span className="text-micro">Upload</span>
         </button>
         <input
           ref={fileRef}
@@ -74,8 +74,8 @@ export function CreateStreamCoverPicker({
               >
                 <AppImage src={option.uri} alt="" fill sizes="72px" className="h-full w-full" />
                 {selected ? (
-                  <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-scrim-text-primary text-black">
-                    <Icon name="check" size={11} />
+                  <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-scrim-text-primary text-scrim-ink">
+                    <Icon name="check" size={12} />
                   </span>
                 ) : null}
               </button>

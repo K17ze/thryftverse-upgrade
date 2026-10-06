@@ -78,7 +78,7 @@ export function TradeTape({
                     ? (
                         <Icon
                           name={tick === 'up' ? 'deltaUp' : 'deltaDown'}
-                          size={10}
+                          size={12}
                           filled
                           className="mr-1 inline-block -translate-y-px"
                         />

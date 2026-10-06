@@ -94,7 +94,7 @@ export function ProfileCompletionNudge({
   };
 
   return (
-    <div className="mx-4 mt-4 flex items-center gap-3 rounded-xl border border-border-subtle bg-surface-alt px-4 py-3 sm:mx-6">
+    <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-border bg-surface-alt px-4 py-3 sm:mx-6">
       <Icon name={icon} size={18} className="shrink-0 text-text-muted" />
       <p className="min-w-0 flex-1 text-body text-text-secondary">{text}</p>
       <Link

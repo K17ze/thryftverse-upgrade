@@ -20,6 +20,9 @@ import {
   sellerPromotions,
   createSellerPromotion,
   setSellerPromotionStatus,
+  sellerShopBoost,
+  enableSellerShopBoost,
+  endSellerShopBoost,
   sellerStandardsFixture,
   sellerTodos,
   markJobPosted,
@@ -47,6 +50,7 @@ import {
   type SellerDailyPoint,
   type SellerMetric,
   type SellerPromotionFixture,
+  type SellerShopBoostFixture,
   type SellerStandardsFixture,
   type SellerTodo,
 } from '@/lib/data/fixtures-seller';
@@ -1121,6 +1125,75 @@ export function useCreatePromotion() {
   });
 }
 
+/**
+ * Boost shop — the whole-shop toggle. Live mode reads /seller/shop-boost
+ * (the endpoint runs the enrolment settle first, so counts are real);
+ * fixture mode reads the session-local demo boost — the `demo` marker
+ * keeps the disclosure honest (no spend, no delivered placement).
+ */
+export type ShopBoostRow =
+  | { kind: 'live'; boost: sellerHubService.ShopBoostStatus }
+  | { kind: 'demo'; boost: SellerShopBoostFixture };
+
+export function useShopBoost() {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ['seller', 'shop-boost', DATA_MODE, user?.id],
+    queryFn: async (): Promise<ShopBoostRow | null> => {
+      if (DATA_MODE === 'live' && user?.id) {
+        const boost = await sellerHubService.fetchShopBoost();
+        return boost ? { kind: 'live', boost } : null;
+      }
+      await tick(180);
+      const boost = sellerShopBoost();
+      return boost ? { kind: 'demo', boost } : null;
+    },
+    enabled: DATA_MODE !== 'live' || Boolean(user?.id),
+  });
+}
+
+/** Enable (per-listing daily budget) / end — live hits the real
+ *  /seller/shop-boost endpoints; fixture mutates the demo store. Live
+ *  failures (402 balance, 409 already-on) surface as thrown errors so the
+ *  caller can show the backend's own copy. */
+export function useShopBoostMutation() {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  return useMutation({
+    mutationFn: async (
+      input:
+        | { action: 'enable'; perListingDailyBudgetGbp: number }
+        | { action: 'end' },
+    ) => {
+      if (DATA_MODE === 'live' && user?.id) {
+        if (input.action === 'enable') {
+          return sellerHubService.enableShopBoost({
+            perListingDailyBudgetMinor: Math.round(
+              input.perListingDailyBudgetGbp * 100,
+            ),
+          });
+        }
+        return sellerHubService.endShopBoost();
+      }
+      await tick(240);
+      if (input.action === 'enable') {
+        return enableSellerShopBoost({
+          perListingDailyBudgetGbp: input.perListingDailyBudgetGbp,
+        });
+      }
+      return endSellerShopBoost();
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['seller', 'shop-boost'] });
+      void qc.invalidateQueries({ queryKey: ['seller', 'promotions'] });
+      void qc.invalidateQueries({ queryKey: ['seller', 'promotion-stats'] });
+      void qc.invalidateQueries({ queryKey: ['my-listings'] });
+      // Enrolment changes which listings occupy paid slots.
+      void qc.invalidateQueries({ queryKey: ['listings'] });
+    },
+  });
+}
+
 // ============================================================================
 // PER-LISTING STATS + SELLER STANDARDS
 // ============================================================================
@@ -1243,7 +1316,25 @@ export function useSubmitStandardsAppeal() {
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['seller', 'standards'] });
+      // An appeal outcome doesn't change the programme evaluation, but the
+      // criteria projection shares the standards read cadence.
+      void qc.invalidateQueries({ queryKey: ['seller', 'programme'] });
     },
+  });
+}
+
+/**
+ * Seller programme — GET /seller-hub/programme. Live-only: the programme
+ * evaluates real order/carrier facts server-side, so fixture mode never
+ * fabricates criteria progress — the section keeps rendering the standards
+ * metric list when this query is disabled or errors.
+ */
+export function useSellerProgramme() {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ['seller', 'programme', DATA_MODE, user?.id],
+    queryFn: () => sellerHubService.fetchSellerProgramme(),
+    enabled: DATA_MODE === 'live' && Boolean(user?.id),
   });
 }
 

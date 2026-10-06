@@ -17,6 +17,10 @@ import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
+import {
+  BUNDLE_DISCOUNT_MIN_ITEMS,
+  liveBundlePlan,
+} from '@/lib/commerce/bundlePricing';
 import { formatPrice } from '@/lib/utils/format';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 import { BUNDLE_MIN_ITEMS } from './bundleRules';
@@ -29,37 +33,76 @@ interface BundleTrayProps {
   /** The bundle as it stands — staged picks + this seller's bagged items. */
   items: Listing[];
   baggedIds: ReadonlySet<string>;
+  /** W26-B live: the seller's server-published bundle pct (0 = no offer —
+   *  no savings line renders). Fixture ignores it and uses BUNDLE_RULE. */
+  bundlePct?: number;
+  /** The seller's published minimum — the projection never shows a saving
+   *  below this threshold (server stays authoritative). */
+  bundleMinItems?: number;
   /** Per-item remove — the same toggle the grid tiles drive. */
   onRemove: (listing: Listing) => void;
   onSubmit: () => void;
 }
 
-export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: BundleTrayProps) {
+export function BundleTray({
+  username,
+  items,
+  baggedIds,
+  bundlePct = 0,
+  bundleMinItems = BUNDLE_DISCOUNT_MIN_ITEMS,
+  onRemove,
+  onSubmit,
+}: BundleTrayProps) {
   const progress = bundleProgressFor(items);
   const totals = checkoutTotals(items);
-  // Live: no server-applied bundle discount exists, and postage can't be
-  // quoted without a delivery address — the tray defers it like /bag.
+  // W26-B live: the seller's real pct prices the projection through the
+  // same integer-pence math the order write runs — the figure here is
+  // the figure checkout charges. 0 means no discount exists to claim.
+  const livePlan =
+    LIVE && bundlePct > 0
+      ? liveBundlePlan(
+          items,
+          new Map([[items[0]?.sellerId ?? '', bundlePct]]),
+          bundleMinItems,
+        )
+      : null;
+  const liveDiscount = livePlan?.discountGbp ?? 0;
+  const livePctLabel = `${bundlePct}%`;
+  // Live: postage can't be quoted without a delivery address — the tray
+  // defers it like /bag.
   const livePostageDeferred = LIVE && totals.shippingFee > 0;
-  const discount = LIVE ? 0 : progress.discount;
+  const discount = LIVE ? liveDiscount : progress.discount;
+  const protectionFee =
+    LIVE && livePlan && liveDiscount > 0
+      ? livePlan.protectionFeeGbp
+      : totals.protectionFee;
   const payable = Math.round(
     (livePostageDeferred
-      ? totals.items + totals.protectionFee
-      : totals.total - discount) * 100,
+      ? totals.items + protectionFee - discount
+      : totals.items + protectionFee + totals.shippingFee - discount) * 100,
   ) / 100;
   const freshCount = items.filter((l) => !baggedIds.has(l.id)).length;
   const canSubmit = progress.count >= BUNDLE_MIN_ITEMS;
 
   // One honest line covering both thresholds — the 2-item parcel first,
-  // then the BUNDLE_RULE tier (fixture only — live has no discount to
-  // promise). No copy once the discount applies; the ledger says it.
+  // then the discount tier. Fixture reads BUNDLE_RULE; live reads the
+  // seller's own pct — and only when the seller actually offers one.
+  const liveMissing = Math.max(0, bundleMinItems - progress.count);
+  // "Posts as one parcel"/"post together" is fixture copy — live orders
+  // bill postage per item, so merged-parcel wording would imply a
+  // combined charge the server never makes (W27-D).
   const hint =
     progress.count === 0
       ? null
       : !canSubmit
-        ? `Select ${BUNDLE_MIN_ITEMS - progress.count} more — items from @${username} post together`
+        ? LIVE
+          ? `Select ${BUNDLE_MIN_ITEMS - progress.count} more from @${username}`
+          : `Select ${BUNDLE_MIN_ITEMS - progress.count} more — items from @${username} post together`
         : !LIVE && !progress.qualifies
           ? `Posts as one parcel — add ${progress.missing} more for ${pctLabel} off`
-          : null;
+          : LIVE && bundlePct > 0 && liveMissing > 0
+            ? `Add ${liveMissing} more for ${livePctLabel} off`
+            : null;
 
   const ctaLabel = !canSubmit
     ? `Select ${BUNDLE_MIN_ITEMS}+ items`
@@ -81,10 +124,9 @@ export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: B
               <AppImage
                 src={getListingCoverUri(l.images)}
                 alt={l.title}
-                aspectRatio={0.8}
                 focalPoint={getCategoryFocalPoint(l.category)}
                 sizes="48px"
-                className="w-12 rounded-md"
+                className="aspect-product w-12 rounded-md"
               />
               <button
                 type="button"
@@ -93,7 +135,7 @@ export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: B
                 className="pressable absolute -right-2 -top-2 flex h-9 w-9 items-start justify-end"
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-full border border-border bg-surface-elevated text-text-secondary">
-                  <Icon name="close" size={11} />
+                  <Icon name="close" size={12} />
                 </span>
               </button>
             </li>
@@ -122,13 +164,15 @@ export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: B
           </div>
           <div className="flex justify-between text-body text-text-secondary">
             <dt>Buyer Protection fee</dt>
-            <dd className="tnum text-text-primary">{formatPrice(totals.protectionFee)}</dd>
+            <dd className="tnum text-text-primary">{formatPrice(protectionFee)}</dd>
           </div>
           {discount > 0 ? (
             <div className="flex justify-between text-body text-text-secondary">
               <dt className="flex items-center gap-1.5">
-                <Icon name="pricetag" size={15} className="text-success-text" />
-                Bundle discount ({BUNDLE_RULE_LABEL})
+                <Icon name="pricetag" size={16} className="text-success-text" />
+                {LIVE
+                  ? `Bundle saving (${livePctLabel} off)`
+                  : `Bundle discount (${BUNDLE_RULE_LABEL})`}
               </dt>
               <dd className="tnum font-semibold text-success-text">
                 −{formatPrice(discount)}
@@ -143,7 +187,12 @@ export function BundleTray({ username, items, baggedIds, onRemove, onSubmit }: B
       ) : (
         <p className="mt-3 text-body text-text-secondary">
           Pick {BUNDLE_MIN_ITEMS}+ items — everything from @{username} posts together
-          in one parcel{LIVE ? '' : `, and ${BUNDLE_RULE_LABEL} applies automatically`}.
+          in one parcel
+          {LIVE
+            ? bundlePct > 0
+              ? `, and ${livePctLabel} off applies automatically`
+              : ''
+            : `, and ${BUNDLE_RULE_LABEL} applies automatically`}.
         </p>
       )}
 

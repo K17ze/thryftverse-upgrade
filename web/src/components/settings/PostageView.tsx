@@ -19,8 +19,8 @@ import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { Switch } from './Switch';
 import { usePostagePrefs, type PostagePrefs } from './usePostagePrefs';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useManagedAddresses } from '@/lib/hooks/instrument-queries';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -92,14 +92,7 @@ function CarrierRow({
           <span className="tnum">{carrierMeta(carrier)}</span>
         </span>
       </span>
-      <span
-        aria-hidden
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-          selected ? 'border-brand bg-brand' : 'border-border'
-        }`}
-      >
-        {selected ? <Icon name="check" size={12} className="text-text-inverse" /> : null}
-      </span>
+      <RadioMark checked={selected} />
     </button>
   );
 }
@@ -161,6 +154,8 @@ export function PostageView() {
         carrierKey: postage.carrierKey || null,
         freeShipping: postage.freeShipping,
         bundleDiscount: postage.bundleDiscount,
+        bundleDiscountPct: postage.bundleDiscountPct ?? 0,
+        combinedPostage: postage.combinedPostage === true,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -193,6 +188,12 @@ export function PostageView() {
       ...(patch.bundleDiscount !== undefined
         ? { bundleDiscount: patch.bundleDiscount }
         : {}),
+      ...(patch.bundleDiscountPct !== undefined
+        ? { bundleDiscountPct: patch.bundleDiscountPct }
+        : {}),
+      ...(patch.combinedPostage !== undefined
+        ? { combinedPostage: patch.combinedPostage }
+        : {}),
     })
       .then(() => void qc.invalidateQueries({ queryKey: ['postage-preferences'] }))
       .catch((error) => {
@@ -215,7 +216,7 @@ export function PostageView() {
     (syncs && (postageQuery.isLoading || capabilitiesQuery.isLoading))
   ) {
     return (
-      <div aria-busy aria-label="Loading postage preferences" className="mt-2 space-y-px">
+      <div role="status" aria-busy aria-label="Loading postage preferences" className="mt-2 space-y-px">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-14 w-full rounded-none" />
         ))}
@@ -289,14 +290,66 @@ export function PostageView() {
           }}
         />
         <ToggleRow
-          label="Bundle discount on postage"
-          sub="Save on multi-item orders"
+          label="Bundle discount"
+          sub="Reward buyers who take 2+ items in one order"
           checked={prefs.bundleDiscount}
           onChange={(v) => {
             applyPostage({ bundleDiscount: v });
-            show(v ? 'Bundle postage discount on' : 'Bundle postage discount off', 'success');
+            show(v ? 'Bundle discount on' : 'Bundle discount off', 'success');
           }}
         />
+        {/* W30-A: the seller's combined-postage opt-in — a buyer checking
+            out 2+ of this seller's items pays one postage (the max single
+            quote) instead of the per-item sum. Priced server-side; the
+            switch is the intent, never the charge itself. */}
+        <ToggleRow
+          label="Combined postage"
+          sub="Buyers pay one postage when they take 2+ items in one order"
+          checked={prefs.combinedPostage}
+          onChange={(v) => {
+            applyPostage({ combinedPostage: v });
+            show(v ? 'Combined postage on' : 'Combined postage off', 'success');
+          }}
+        />
+        {/* The rate the server prices — only meaningful while the switch
+            is on. 0% is stored but discounts nothing; the row guides the
+            seller to a real figure. Same flat chip grammar as the carrier
+            list, never a custom control. */}
+        {prefs.bundleDiscount ? (
+          <div className="px-4 py-3.5 sm:px-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-caption text-text-secondary">
+                Discount per item in a bundle
+                {prefs.bundleDiscountPct <= 0 ? (
+                  <span className="block text-text-muted">
+                    Pick a rate — 0% discounts nothing
+                  </span>
+                ) : null}
+              </p>
+              <div className="flex shrink-0 items-center gap-1.5" role="radiogroup" aria-label="Bundle discount percent">
+                {[5, 10, 15, 20, 25].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    role="radio"
+                    aria-checked={prefs.bundleDiscountPct === pct}
+                    onClick={() => {
+                      applyPostage({ bundleDiscountPct: pct });
+                      show(`${pct}% bundle discount set`, 'success');
+                    }}
+                    className={`pressable tnum min-h-9 rounded-md px-2.5 text-caption font-semibold ${
+                      prefs.bundleDiscountPct === pct
+                        ? 'bg-surface-raised text-text-primary'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection title="Delivery">

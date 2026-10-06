@@ -46,7 +46,7 @@ export function StorefrontPreviewAside({
   ].filter((p) => p.text);
 
   return (
-    <aside className="sticky top-24 hidden lg:block" aria-label="Shop preview">
+    <aside className="sticky top-26 hidden lg:block" aria-label="Shop preview">
       <p className="text-label text-text-muted">Shop preview</p>
       <div className="mt-3 border-y border-border-subtle">
         {/* Shop head — the identity buyers land on. */}
@@ -85,9 +85,8 @@ export function StorefrontPreviewAside({
                   <AppImage
                     src={getListingCoverUri(listing.images)}
                     alt={listing.title}
-                    aspectRatio={1}
                     sizes="80px"
-                    className="rounded-md"
+                    className="aspect-square rounded-md"
                   />
                   <p className="clamp-1 mt-1 text-caption text-text-secondary">
                     {listing.title}

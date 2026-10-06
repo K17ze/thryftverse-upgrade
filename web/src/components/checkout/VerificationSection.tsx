@@ -48,7 +48,7 @@ export function VerificationSection({
         <div className="min-w-0 flex-1 pt-1">
           <p className="flex items-center gap-2 text-meta font-semibold text-text-primary">
             Item verification
-            <span className="text-meta font-semibold uppercase tracking-wide text-success-text">
+            <span className="text-label text-success-text">
               {autoIncluded ? 'Included' : 'Free'}
             </span>
           </p>
@@ -61,8 +61,8 @@ export function VerificationSection({
       </div>
 
       {on && !autoIncluded ? (
-        <p className="flex items-center gap-1.5 rounded-md bg-success-subtle px-2.5 py-1.5 text-meta font-medium text-success-text">
-          <Icon name="shieldCheck" size={13} className="shrink-0" />
+        <p className="flex items-center gap-1.5 rounded-md bg-success-subtle px-2.5 py-1.5 text-meta text-success-text">
+          <Icon name="shieldCheck" size={14} className="shrink-0" />
           Verification requested — a record is added to your order
         </p>
       ) : null}

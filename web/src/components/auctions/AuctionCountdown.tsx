@@ -39,7 +39,9 @@ export function AuctionCountdownChip({
   return (
     <MediaBadge>
       <Icon name="clock" size={12} className="text-scrim-text-primary drop-scrim" />
-      <span className={`tnum drop-scrim ${CHIP_TONE[urgency]}`}>{label}</span>
+      <span suppressHydrationWarning className={`tnum drop-scrim ${CHIP_TONE[urgency]}`}>
+        {label}
+      </span>
     </MediaBadge>
   );
 }
@@ -84,6 +86,11 @@ function absoluteLabel(iso: string | undefined): string | null {
  * danger only inside the final five minutes. The visible digits are
  * aria-hidden while the sr-only live region re-renders at whole-minute
  * granularity.
+ *
+ * `ms` derives from the ticking clock, so SSR and hydration can legitimately
+ * land a second apart — `suppressHydrationWarning` (the ClientTime contract)
+ * lets hydration patch the text node rather than remounting the lockup. The
+ * absolute line is TZ-dependent for the same reason.
  */
 export function AuctionCountdownClock({
   ms,
@@ -116,14 +123,18 @@ export function AuctionCountdownClock({
 
   return (
     <div className="flex flex-col gap-0.5" role="timer">
-      <span className="sr-only" aria-live="polite">
+      <span className="sr-only" aria-live="polite" suppressHydrationWarning>
         {ended ? 'Auction ended' : `${live ? 'Ends' : 'Starts'} in ${minutes}m`}
       </span>
-      <span aria-hidden className={tone}>
+      <span aria-hidden className={tone} suppressHydrationWarning>
         {ended ? 'Ended' : `${live ? 'Ends in' : 'Starts in'} ${colonCountdown(ms)}`}
       </span>
       {at != null ? (
-        <span aria-hidden className="tnum text-meta text-text-muted">
+        <span
+          aria-hidden
+          className="tnum text-meta text-text-muted"
+          suppressHydrationWarning
+        >
           {ended ? at : `${live ? 'Ends' : 'Starts'} ${at}`}
         </span>
       ) : null}

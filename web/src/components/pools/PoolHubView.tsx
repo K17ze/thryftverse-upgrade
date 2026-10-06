@@ -61,7 +61,7 @@ function rank(s: Syndicate, asset: CoOwnAsset): number {
 
 function HubSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <div className="skeleton h-9 w-44 rounded-sm" aria-hidden="true" />
       <div className="mt-2 skeleton h-4 w-72 rounded-sm" aria-hidden="true" />
       <div className="mt-10 space-y-4" aria-hidden="true">
@@ -119,7 +119,7 @@ export function PoolHubView() {
 
   if (syndicatesQ.isError || !syndicatesQ.data) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="people"
           title="Pools unavailable"
@@ -141,11 +141,11 @@ export function PoolHubView() {
   const isEmpty = yourRows.length === 0 && discoverRows.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Pools</h1>
-          <p className="mt-2 max-w-md text-meta text-text-secondary">
+          <p className="mt-2 max-w-dialog text-meta text-text-secondary">
             Pool funds with other members to share ownership of one asset.
           </p>
         </div>
@@ -184,7 +184,7 @@ export function PoolHubView() {
             <section aria-labelledby="pools-yours" className="mt-8">
               <h2
                 id="pools-yours"
-                className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+                className="text-label tracking-label text-text-muted"
               >
                 Your pools
               </h2>
@@ -201,7 +201,7 @@ export function PoolHubView() {
             <section aria-labelledby="pools-open" className="mt-10">
               <h2
                 id="pools-open"
-                className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+                className="text-label tracking-label text-text-muted"
               >
                 Open pools
               </h2>

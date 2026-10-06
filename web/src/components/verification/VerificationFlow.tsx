@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated } from '@/lib/store/useStore';
 import { Icon } from '@/components/ui/Icon';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   documentFileError,
   identityErrors,
@@ -58,13 +59,13 @@ const STEP_TITLES: Partial<Record<VerificationStep, string>> = {
 function VerificationSkeleton() {
   return (
     <div aria-hidden>
-      <div className="skeleton h-6 w-2/3 rounded-md" />
+      <Skeleton className="h-6 w-2/3" />
       <div className="mt-7 space-y-3">
-        <div className="skeleton h-16 w-full rounded-lg" />
-        <div className="skeleton h-16 w-full rounded-lg" />
-        <div className="skeleton h-16 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full rounded-lg" />
       </div>
-      <div className="skeleton mt-8 h-13 w-full rounded-md" />
+      <Skeleton className="mt-8 h-13 w-full" />
     </div>
   );
 }
@@ -259,7 +260,7 @@ export function VerificationFlow() {
       ) : (
         <>
           <div className="flex items-center gap-2 pb-5 pt-2 text-caption text-text-muted">
-            <Icon name="shieldCheck" size={15} />
+            <Icon name="shieldCheck" size={16} />
             {STEP_TITLES[step]}
           </div>
           <VerificationProgress current={step} onSelect={goTo} />

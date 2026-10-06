@@ -190,7 +190,7 @@ export function ContributionComposer({
           onBlur={() => setTouched(true)}
           placeholder={gbp(syndicate.minContributionGbp).replace('£', '')}
           aria-invalid={touched && issue != null}
-          className="h-11 w-full rounded-md border border-border bg-input pl-8 pr-3.5 text-body tnum text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+          className="h-11 w-full rounded-md border border-border bg-input pl-8 pr-3.5 text-body tnum text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
         />
       </div>
       <p className="mt-1.5 text-meta text-text-muted">
@@ -201,7 +201,7 @@ export function ContributionComposer({
 
       {touched && issue != null && amount != null ? (
         <p className="mt-2 flex items-start gap-1.5 text-meta text-danger-text" role="alert">
-          <Icon name="alert" size={13} className="mt-0.5 shrink-0" />
+          <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
           {issueText}
         </p>
       ) : null}

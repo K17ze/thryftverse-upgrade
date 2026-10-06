@@ -67,7 +67,7 @@ export function RecoveryCodesView() {
 
   if (!isLive && !hydrated) {
     return (
-      <div aria-busy aria-label="Loading recovery codes">
+      <div role="status" aria-busy aria-label="Loading recovery codes">
         <Skeleton className="h-13 w-full rounded-none" />
         <Skeleton className="mt-px h-40 w-full rounded-none" />
       </div>
@@ -81,7 +81,7 @@ export function RecoveryCodesView() {
         <p className="mt-3 text-body-emphasis font-medium text-text-primary">
           Recovery codes need two-factor authentication
         </p>
-        <p className="mt-1 max-w-sm text-body text-text-secondary">
+        <p className="mt-1 max-w-copy text-body text-text-secondary">
           Codes are issued when you turn on two-factor — they’re the one-time
           fallback for signing in without your authenticator.
         </p>
@@ -108,7 +108,7 @@ export function RecoveryCodesView() {
         <p className="mt-3 text-body-emphasis font-medium text-text-primary">
           Two-factor is on — codes can’t be shown again
         </p>
-        <p className="mt-1 max-w-sm text-body text-text-secondary">
+        <p className="mt-1 max-w-copy text-body text-text-secondary">
           Your recovery codes were shown once when you set up two-factor;
           the platform stores only their hashes, so there’s nothing to
           display or regenerate here. If you’ve lost them, turn two-factor
@@ -161,7 +161,7 @@ export function RecoveryCodesView() {
           <p className="mt-3 text-body-emphasis font-medium text-text-primary">
             No codes on this device
           </p>
-          <p className="mt-1 max-w-sm text-body text-text-secondary">
+          <p className="mt-1 max-w-copy text-body text-text-secondary">
             Two-factor is on, but no recovery codes were issued here. Generate
             a set and store it somewhere safe.
           </p>

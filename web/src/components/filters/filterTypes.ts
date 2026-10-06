@@ -11,7 +11,7 @@
  * conv-search hand-off, so all three writers agree on the wire shape:
  *
  *   ?category=women,men&condition=Good|Very good&brand=Levi's&size=M,UK%209
- *   &colour=Black,Navy&min=10&max=80&sold=1
+ *   &colour=Black,Navy&min=10&max=80&sold=1&sale=1
  *
  * Multi-value params are comma-joined with each value individually
  * URI-encoded, so a value containing a literal comma still round-trips.
@@ -99,6 +99,10 @@ export interface ListingFilters {
   colours: string[];
   /** Sold listings are excluded unless this is on — eBay "Sold items". */
   includeSold: boolean;
+  /** Depop "On sale" — keep only marked-down listings (originalPrice
+   *  above the current price). Client-only like `colours`: no backend
+   *  facet exists, so it narrows the loaded set, never the wire. */
+  onSale: boolean;
 }
 
 export const EMPTY_FILTERS: ListingFilters = {
@@ -110,6 +114,7 @@ export const EMPTY_FILTERS: ListingFilters = {
   brands: [],
   colours: [],
   includeSold: false,
+  onSale: false,
 };
 
 /** Badge count on the filter entry point — one per selected value. */
@@ -121,7 +126,8 @@ export function countActiveFilters(f: ListingFilters): number {
     f.sizes.length +
     f.brands.length +
     f.colours.length +
-    (f.includeSold ? 1 : 0)
+    (f.includeSold ? 1 : 0) +
+    (f.onSale ? 1 : 0)
   );
 }
 
@@ -167,6 +173,13 @@ export function listingColourNames(l: Listing): string[] {
   ).map((c) => c.name);
 }
 
+/** On-sale predicate — a real compare-at baseline above the current
+ *  price (the same evidence the "was £X" strike-through and the
+ *  discount-desc sort read). */
+export function isOnSale(l: Listing): boolean {
+  return l.originalPrice != null && l.originalPrice > l.price;
+}
+
 export function applyListingFilters(
   listings: Listing[],
   f: ListingFilters,
@@ -204,6 +217,9 @@ export function applyListingFilters(
       const named = listingColourNames(l);
       if (!f.colours.some((c) => named.includes(c))) return false;
     }
+    // On sale = a real markdown — the listing carries a was-price that
+    // exceeds its current price. No baseline, no discount claim.
+    if (f.onSale && !isOnSale(l)) return false;
     return true;
   });
 }
@@ -296,6 +312,7 @@ export const FILTER_PARAM_KEYS = [
   'min',
   'max',
   'sold',
+  'sale',
 ] as const;
 
 /** ','-joined list where each item was encodeURIComponent'd — a literal
@@ -346,6 +363,7 @@ export function filtersFromParams(
     priceMin: min != null && !Number.isNaN(Number(min)) ? Number(min) : null,
     priceMax: max != null && !Number.isNaN(Number(max)) ? Number(max) : null,
     includeSold: params.get('sold') === '1' || params.get('sold') === 'true',
+    onSale: params.get('sale') === '1' || params.get('sale') === 'true',
   };
 }
 
@@ -369,6 +387,7 @@ export function writeFilterParams(
   if (f.priceMin != null) sp.set('min', String(f.priceMin));
   if (f.priceMax != null) sp.set('max', String(f.priceMax));
   if (f.includeSold) sp.set('sold', '1');
+  if (f.onSale) sp.set('sale', '1');
 }
 
 /**
@@ -404,5 +423,6 @@ export function coerceFilters(raw: unknown): ListingFilters {
     brands: strArr(r.brands ?? r.brand),
     colours: strArr(r.colours),
     includeSold: r.includeSold === true,
+    onSale: r.onSale === true,
   };
 }

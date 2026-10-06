@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon } from '@/components/ui/Icon';
+import { CheckMark } from '@/components/ui/CheckMark';
 import type { FormErrors } from './CreateAuctionPrimitives';
 
 interface AuctionPricingFieldsProps {
@@ -50,7 +50,7 @@ export function AuctionPricingFields({
             inputMode="decimal"
             placeholder="0"
             aria-invalid={!!errors.startingBid}
-            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text outline-none placeholder:text-text-muted focus:border-text-muted"
+            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
         </div>
         {errors.startingBid ? (
@@ -70,17 +70,12 @@ export function AuctionPricingFields({
       <div className="flex flex-col gap-2">
         <button
           type="button"
-          aria-pressed={buyNowOn}
+          role="checkbox"
+          aria-checked={buyNowOn}
           onClick={onToggleBuyNow}
           className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
         >
-          <span
-            className={`flex h-5 w-5 items-center justify-center rounded-sm border ${
-              buyNowOn ? 'border-brand bg-brand text-text-inverse' : 'border-border'
-            }`}
-          >
-            {buyNowOn ? <Icon name="check" size={13} /> : null}
-          </span>
+          <CheckMark checked={buyNowOn} />
           Buy now price
           <span className="text-meta font-normal text-text-muted">optional</span>
         </button>
@@ -96,7 +91,7 @@ export function AuctionPricingFields({
               placeholder="0"
               aria-label="Buy now price in pounds"
               aria-invalid={!!errors.buyNow}
-              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text outline-none placeholder:text-text-muted focus:border-text-muted"
+              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
         ) : null}
@@ -114,17 +109,12 @@ export function AuctionPricingFields({
       <div className="flex flex-col gap-2">
         <button
           type="button"
-          aria-pressed={reserveOn}
+          role="checkbox"
+          aria-checked={reserveOn}
           onClick={onToggleReserve}
           className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
         >
-          <span
-            className={`flex h-5 w-5 items-center justify-center rounded-sm border ${
-              reserveOn ? 'border-brand bg-brand text-text-inverse' : 'border-border'
-            }`}
-          >
-            {reserveOn ? <Icon name="check" size={13} /> : null}
-          </span>
+          <CheckMark checked={reserveOn} />
           Reserve price
           <span className="text-meta font-normal text-text-muted">optional</span>
         </button>
@@ -140,7 +130,7 @@ export function AuctionPricingFields({
               placeholder="0"
               aria-label="Reserve price in pounds"
               aria-invalid={!!errors.reserve}
-              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text outline-none placeholder:text-text-muted focus:border-text-muted"
+              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
         ) : null}

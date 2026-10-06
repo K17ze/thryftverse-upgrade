@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
-import { MessageActions, MessageReceipt, formatMessageTime, Highlight } from './MessageBubble';
+import { MessageActions, ReadReceipt, formatMessageTime, Highlight } from './MessageBubble';
 
 const STATUS_VARIANT: Record<
   OfferStatus,
@@ -112,7 +112,7 @@ export function OfferCard({
       }`}
     >
       <div className="relative w-full max-w-75">
-        <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
           {itemImage || itemTitle ? (
             <div className="flex items-center gap-2.5 border-b border-border-subtle p-3">
               {itemImage ? (
@@ -200,7 +200,7 @@ export function OfferCard({
                 (mobile's "Offer sent · Waiting" row with withdraw). */}
             {live && ownMove ? (
               <p className="mt-2 flex items-center gap-1.5 text-meta text-text-muted">
-                <Icon name="send" size={11} />
+                <Icon name="send" size={12} />
                 <span className="min-w-0 flex-1">
                   {status === 'countered'
                     ? 'Counter sent · waiting for a response'
@@ -227,7 +227,7 @@ export function OfferCard({
                   format={formatMessageTime}
                   className="text-micro tnum"
                 />
-                <MessageReceipt status={m.readStatus} readClassName="text-brand" />
+                <ReadReceipt status={m.readStatus} readClassName="text-brand" />
               </div>
             ) : null}
           </div>

@@ -35,7 +35,7 @@ const FILTERS: Array<{ value: CategoryFilter; label: string }> = [
 
 function HubSkeleton() {
   return (
-    <div aria-busy aria-label="Loading agents">
+    <div role="status" aria-busy aria-label="Loading agents">
       <div className="mt-8 px-4 sm:px-6">
         <Skeleton className="h-4 w-32" />
         {Array.from({ length: 2 }).map((_, i) => (
@@ -169,18 +169,24 @@ export function AgentsHub() {
               </p>
             ) : null}
           </div>
-          <div className="mt-3 divide-y divide-border-subtle border-y border-border-subtle xl:grid xl:grid-cols-2 xl:gap-x-8">
+          {/* divide-y only stacks in one column — at xl the grid carries
+              its own hairlines per cell so row-1 col-2 never draws a top
+              border with nothing above it, and the container's bottom
+              border drops away so the last row's cell borders are the
+              single hairline (same grammar as MemberResults). */}
+          <div className="mt-3 divide-y divide-border-subtle border-y border-border-subtle xl:grid xl:grid-cols-2 xl:gap-x-8 xl:divide-y-0 xl:border-b-0">
             {yours.length > 0 ? (
               yours.map((bot) => (
-                <BotRow
-                  key={bot.id}
-                  bot={bot}
-                  variant="installed"
-                  onToggle={handleToggle(bot)}
-                />
+                <div key={bot.id} className="xl:border-b xl:border-border-subtle">
+                  <BotRow
+                    bot={bot}
+                    variant="installed"
+                    onToggle={handleToggle(bot)}
+                  />
+                </div>
               ))
             ) : (
-              <div className="px-4 py-8 text-center sm:px-6 xl:col-span-2">
+              <div className="px-4 py-8 text-center sm:px-6 xl:col-span-2 xl:border-b xl:border-border-subtle">
                 <p className="text-body text-text-secondary">No agents of your own yet.</p>
                 <p className="mt-1 text-caption text-text-muted">
                   <Link href="/agents/builder" className="text-text-primary underline underline-offset-2">
@@ -205,11 +211,15 @@ export function AgentsHub() {
               </Chip>
             ))}
           </div>
-          <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle xl:grid xl:grid-cols-2 xl:gap-x-8">
+          <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle xl:grid xl:grid-cols-2 xl:gap-x-8 xl:divide-y-0 xl:border-b-0">
             {directory.length > 0 ? (
-              directory.map((bot) => <BotRow key={bot.id} bot={bot} variant="directory" />)
+              directory.map((bot) => (
+                <div key={bot.id} className="xl:border-b xl:border-border-subtle">
+                  <BotRow bot={bot} variant="directory" />
+                </div>
+              ))
             ) : (
-              <p className="px-4 py-8 text-center text-body text-text-muted sm:px-6 xl:col-span-2">
+              <p className="px-4 py-8 text-center text-body text-text-muted sm:px-6 xl:col-span-2 xl:border-b xl:border-border-subtle">
                 No agents in this specialty yet.
               </p>
             )}
@@ -219,7 +229,7 @@ export function AgentsHub() {
 
       {/* Oversight — ledger + feed tuning; a sticky rail at lg, in-flow on
           mobile where the section order is unchanged. */}
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside aria-label="Oversight" className="lg:sticky lg:top-24 lg:self-start">
         <section aria-label="Oversight" className="mt-10 lg:mt-0">
           <h2 className="hidden px-4 pb-2 text-label text-text-muted lg:block lg:px-5">
             Oversight

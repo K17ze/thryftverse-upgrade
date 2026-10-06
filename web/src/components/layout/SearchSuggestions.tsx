@@ -110,7 +110,7 @@ export function SearchSuggestions({
   );
 
   return (
-    <div className="absolute left-0 right-0 top-full z-dropdown mt-2 overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-subtle">
+    <div className="absolute left-0 right-0 top-full z-dropdown mt-2 overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-floating">
       {/* ARIA APG: a listbox's children must be options or groups of
           options — the pinned navigation link lives outside it. */}
       <div

@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -63,9 +64,7 @@ export function LanguageSheet({ open, onClose }: SheetProps) {
                 {l.dir === 'rtl' ? (
                   <span className="text-meta text-text-muted">RTL</span>
                 ) : null}
-                {selected ? (
-                  <Icon name="check" size={18} className="text-text-primary" />
-                ) : null}
+                <RadioMark checked={selected} />
               </button>
             </li>
           );
@@ -91,7 +90,7 @@ export function VerificationSheet({ open, onClose }: SheetProps) {
     return (
       <Sheet open={open} onClose={onClose} title="Verification" maxWidth={480}>
         <div className="flex flex-col items-center px-5 py-8 text-center">
-          <Icon name="shieldCheck" size={26} className="text-text-muted" />
+          <Icon name="shieldCheck" size={32} className="text-text-muted" />
           <p className="mt-3 text-body-emphasis font-medium text-text-primary">
             Sign in to verify
           </p>
@@ -206,7 +205,7 @@ export function ReportSheet({ open, onClose }: SheetProps) {
           onChange={(e) => setText(e.target.value)}
           rows={5}
           placeholder="Describe the problem…"
-          className="mt-3 w-full resize-none rounded-lg border border-border bg-input p-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+          className="mt-3 w-full resize-none rounded-lg border border-border bg-input p-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
         />
         <Button
           variant="primary"

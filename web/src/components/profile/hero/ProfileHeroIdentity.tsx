@@ -129,7 +129,7 @@ export function ProfileHeroIdentity({
             key: 'loc',
             node: (
               <>
-                <Icon name="location" size={13} />
+                <Icon name="location" size={14} />
                 {location}
               </>
             ),
@@ -146,14 +146,15 @@ export function ProfileHeroIdentity({
 
   return (
     <div
-      className={`flex items-start gap-4 sm:gap-6 lg:gap-10 ${
+      className={`flex items-start gap-4 sm:gap-6 lg:flex-col lg:gap-5 ${
         hasCoverBand ? '-mt-12 lg:mt-0' : 'pt-6 lg:pt-8'
       }`}
     >
       {/* Avatar pair + edit badge share one wrapper — the badge positions
           off whichever size is visible (the hidden sibling carries no
-          layout). */}
-      <div className={`relative shrink-0 ${hasCoverBand ? 'lg:-mt-18.75' : ''}`}>
+          layout). The lg cover overlap lives on the rail element in
+          ProfileHero, so the sticky box top is what pins. */}
+      <div className="relative shrink-0">
         <Avatar
           src={user.avatar}
           name={user.username}
@@ -185,7 +186,10 @@ export function ProfileHeroIdentity({
         ) : null}
       </div>
 
-      <div className={`min-w-0 flex-1 ${hasCoverBand ? 'lg:pt-5' : ''}`}>
+      {/* lg: the rail is a vertical stack — the text column fills the
+          280px rail width; spacing comes from the column gap, not the
+          old row alignment padding. */}
+      <div className="min-w-0 flex-1 lg:w-full">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <h1 className="text-item-title font-bold text-text-primary sm:text-screen-title lg:text-hero">
             {displayName ?? user.username}

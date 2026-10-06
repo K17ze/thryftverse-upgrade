@@ -62,24 +62,24 @@ function useLook(id: string, initialData?: LookWithCounts) {
 
 export function LookSkeleton() {
   return (
-    <div
+    <div role="status"
       className="mx-auto w-full max-w-page px-4 pt-4 sm:px-6 lg:max-w-measure"
       aria-busy
       aria-label="Loading look"
     >
       {/* Mirrors the lg two-pane: media left, identity/actions right. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:items-start lg:gap-10">
-        <Skeleton className="aspect-[3/4] max-h-[75dvh] w-full rounded-xl lg:max-w-compact" />
+        <Skeleton className="aspect-portrait max-h-[75dvh] w-full rounded-xl lg:max-w-compact" />
         <div className="mt-4 lg:mt-0">
           <div className="flex items-center gap-3">
             <Skeleton className="h-10 w-10 rounded-full" />
             <Skeleton className="h-4 w-36" />
-            <Skeleton className="ml-auto h-9 w-24 rounded-full" />
+            <Skeleton className="ml-auto h-9 w-24 rounded-md" />
           </div>
           <Skeleton className="mt-4 h-4 w-2/3" />
           <div className="mt-6 grid grid-cols-3 gap-3 lg:grid-cols-2">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="aspect-[3/4] rounded-lg" />
+              <Skeleton key={i} className="aspect-portrait rounded-lg" />
             ))}
           </div>
         </div>
@@ -182,13 +182,15 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
         <span className="flex items-center gap-1.5 text-body-emphasis font-semibold text-text-primary">
           <span className="clamp-1">@{creatorName ?? 'creator'}</span>
           {creatorVerified ? (
-            <Icon name="verified" size={15} className="shrink-0 text-commerce-trust" filled />
+            <Icon name="verified" size={16} className="shrink-0 text-commerce-trust" filled />
           ) : null}
         </span>
-        <span className="block text-meta text-text-muted">
+        <span className="tnum block text-meta text-text-muted">
           {creatorMeta}
           {creatorMeta && look.createdAt ? ' · ' : null}
-          {look.createdAt ? timeAgo(look.createdAt) : null}
+          <span suppressHydrationWarning>
+            {look.createdAt ? timeAgo(look.createdAt) : null}
+          </span>
         </span>
       </span>
     </>
@@ -203,12 +205,17 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
   const handleLike = () => {
     if (!requireAuth('save_item')) return;
     // The store writes through to /looks/:id/like itself (optimistic with
-    // revert) — no fire-and-forget service call beside it.
-    toggleLikedLook(id);
+    // revert) — no fire-and-forget service call beside it. A rolled-back
+    // write surfaces honestly.
+    void toggleLikedLook(id).then((ok) => {
+      if (!ok) show("Couldn't update the like — try again", 'error');
+    });
   };
   const handleSave = () => {
     if (!requireAuth('save_item')) return;
-    toggleSavedLook(id);
+    void toggleSavedLook(id).then((ok) => {
+      if (!ok) show("Couldn't update the save — try again", 'error');
+    });
     show(saved ? 'Removed from saved' : 'Look saved', 'info');
   };
   // One share grammar across surfaces — native sheet → clipboard (useShare).
@@ -256,10 +263,12 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
             <Button
               variant={following ? 'secondary' : 'primary'}
               size="sm"
-              className="ml-auto rounded-full"
+              className="ml-auto"
               onClick={() => {
                 if (!requireAuth('follow_seller')) return;
-                toggleFollow(look.creatorId);
+                void toggleFollow(look.creatorId).then((ok) => {
+                  if (!ok) show("Couldn't update follow — try again", 'error');
+                });
               }}
             >
               {following ? 'Following' : 'Follow'}
@@ -332,7 +341,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-2">
                 {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="aspect-[3/4] rounded-lg" />
+                  <Skeleton key={i} className="aspect-portrait rounded-lg" />
                 ))}
               </div>
             </section>

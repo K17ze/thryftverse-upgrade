@@ -52,7 +52,7 @@ export function NewMessageDetailsStage({
 
         <div className="px-4 pb-2 pt-2">
           <label className="block">
-            <span className="mb-1.5 block text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <span className="mb-1.5 block text-label text-text-muted">
               Group name
             </span>
             <input
@@ -63,14 +63,14 @@ export function NewMessageDetailsStage({
               aria-label="Group name"
               maxLength={80}
               autoFocus
-              className="h-11 w-full rounded-lg border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+              className="h-11 w-full rounded-lg border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </label>
         </div>
 
         <div className="px-4 pb-2 pt-1">
           <label className="block">
-            <span className="mb-1.5 block text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <span className="mb-1.5 block text-label text-text-muted">
               Description (optional)
             </span>
             <textarea
@@ -80,7 +80,7 @@ export function NewMessageDetailsStage({
               aria-label="Group description"
               maxLength={MAX_DESCRIPTION}
               rows={2}
-              className="w-full resize-none rounded-lg border border-border bg-surface-alt px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+              className="w-full resize-none rounded-lg border border-border bg-surface-alt px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </label>
           <p className="mt-1 text-right text-meta text-text-muted">
@@ -89,7 +89,7 @@ export function NewMessageDetailsStage({
         </div>
 
         <div className="px-4 pb-4 pt-1">
-          <p className="mb-1.5 text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <p className="mb-1.5 text-label text-text-muted">
             {selected.length + 1} members
           </p>
           {selected.map((u) => (
@@ -101,7 +101,7 @@ export function NewMessageDetailsStage({
                     {u.username}
                   </span>
                   {u.isVerified ? (
-                    <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+                    <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
                   ) : null}
                 </span>
                 <span className="clamp-1 block text-meta text-text-muted">{u.location}</span>

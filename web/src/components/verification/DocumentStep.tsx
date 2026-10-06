@@ -10,6 +10,7 @@
 import { useRef, useState } from 'react';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { VerificationNote } from './VerificationNote';
 import {
@@ -99,9 +100,7 @@ export function DocumentStep({
                 >
                   {kycDocumentTypeLabel(type)}
                 </span>
-                {selected ? (
-                  <Icon name="check" filled size={18} className="text-text-primary" />
-                ) : null}
+                <RadioMark checked={selected} />
               </button>
             </li>
           );
@@ -132,7 +131,7 @@ export function DocumentStep({
             <AppImage
               src={file.url}
               alt={`Uploaded ${kycDocumentTypeNoun(documentType)} preview`}
-              aspectRatio={1.6}
+              className="aspect-hero"
               sizes="(max-width: 720px) 100vw, 720px"
             />
             <div className="flex items-center gap-3 px-4 py-3">
@@ -162,7 +161,7 @@ export function DocumentStep({
               dragging ? 'border-text-muted bg-surface-alt' : 'border-border hover:border-text-muted'
             }`}
           >
-            <Icon name="document" size={28} className="text-text-muted" />
+            <Icon name="document" size={32} className="text-text-muted" />
             <span className="px-4 text-body-emphasis font-medium text-text-primary">
               Add a photo of your {kycDocumentTypeNoun(documentType)}
             </span>

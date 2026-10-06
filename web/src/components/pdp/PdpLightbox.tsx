@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * PdpLightbox — fullscreen photo viewer, dependency-free. Backdrop click
+ * PdpLightbox — fullscreen media viewer, dependency-free. Backdrop click
  * and Escape close; ←/→ keys, arrow buttons and horizontal drag/swipe
- * page through photos; a synced thumbnail rail and index counter sit in
+ * page through entries; a synced thumbnail rail and index counter sit in
  * the bottom chrome — the iOS-Photos grammar the mobile
  * FullscreenMediaViewer uses.
  *
@@ -11,6 +11,8 @@
  * zoom control) to zoom 2.5× anchored at the pointer, drag to pan, arrows
  * pan while zoomed, Escape/−/0 or click returns to fit. The zoom-in cursor
  * is honest now — it maps to actual magnification, not just enlargement.
+ * Video entries page like photos but play through the native player —
+ * no zoom chrome, the controls own the stage.
  */
 
 import { createPortal } from 'react-dom';
@@ -46,6 +48,7 @@ export function PdpLightbox({
     stageRef,
     current,
     count,
+    currentIsVideo,
     dragX,
     dragging,
     zoomed,
@@ -71,25 +74,27 @@ export function PdpLightbox({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`${title} — photo ${current + 1} of ${count}${
+      aria-label={`${title} — ${currentIsVideo ? 'video' : 'photo'} ${current + 1} of ${count}${
         zoomed ? ', zoomed in' : ''
       }`}
       tabIndex={-1}
-      className="fixed inset-0 z-modal flex flex-col bg-overlay outline-none"
+      className="fixed inset-0 z-modal flex flex-col bg-overlay lg:bg-scrim-ink"
       onClick={onClose}
     >
-      <IconButton
-        name={zoomed ? 'remove' : 'plus'}
-        aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-        aria-pressed={zoomed}
-        onMedia
-        onClick={(e) => {
-          e.stopPropagation();
-          if (zoomed) resetZoom();
-          else zoomInAt();
-        }}
-        className="absolute right-14 top-2 z-elevated sm:right-16 sm:top-4"
-      />
+      {!currentIsVideo ? (
+        <IconButton
+          name={zoomed ? 'remove' : 'plus'}
+          aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
+          aria-pressed={zoomed}
+          onMedia
+          onClick={(e) => {
+            e.stopPropagation();
+            if (zoomed) resetZoom();
+            else zoomInAt();
+          }}
+          className="absolute right-14 top-2 z-elevated sm:right-16 sm:top-4"
+        />
+      ) : null}
       <IconButton
         name="close"
         aria-label="Close photo viewer"
@@ -101,19 +106,26 @@ export function PdpLightbox({
       {/* Stage — box matches the media ratio so the photo is never
           cropped; width is capped by both viewport edges and the height
           budget left above the thumbnail chrome. overflow-hidden clips the
-          magnified frame inside the box. */}
+          magnified frame inside the box. Video entries render the native
+          player instead — same box, controls own the stage, and the
+          swipe/arrow paging stays live (the zoom handlers no-op for
+          video inside the workflow hook). */}
       <div className="flex min-h-0 flex-1 items-center justify-center px-4 py-4 sm:px-16">
         <div
           ref={stageRef}
           className={`select-none overflow-hidden ${
-            zoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
-          } ${zoomed ? 'touch-none' : 'touch-pan-y'}`}
+            currentIsVideo
+              ? ''
+              : zoomed
+                ? 'cursor-zoom-out'
+                : 'cursor-zoom-in'
+          } ${!currentIsVideo && zoomed ? 'touch-none' : 'touch-pan-y'}`}
           style={{
             width: `min(92vw, max(240px, calc((100dvh - 12rem) * ${aspectRatio})))`,
             transform: !zoomed && dragX ? `translateX(${dragX}px)` : undefined,
             transition: dragging
               ? 'none'
-              : 'transform 180ms var(--ease-standard)',
+              : 'transform 200ms var(--ease-standard)',
           }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -124,27 +136,42 @@ export function PdpLightbox({
           onDragStart={(e) => e.preventDefault()}
           onClick={(e) => e.stopPropagation()}
         >
-          <div
-            style={{
-              transform: zoomed
-                ? `translate(${pan.x}px, ${pan.y}px) scale(${ZOOM_SCALE})`
-                : undefined,
-              transformOrigin: `${zoomOrigin.x}px ${zoomOrigin.y}px`,
-              transition: dragging
-                ? 'none'
-                : 'transform 200ms var(--ease-standard)',
-            }}
-          >
-            <AppImage
+          {currentIsVideo ? (
+            <video
               src={images[current]}
-              alt={`${title} — photo ${current + 1} of ${count}`}
-              aspectRatio={aspectRatio}
-              focalPoint={focalPoint}
-              sizes="92vw"
-              quality={90}
-              className="w-full rounded-lg"
+              controls
+              autoPlay
+              muted
+              loop
+              playsInline
+              aria-label={`${title} — video ${current + 1} of ${count}`}
+              className="h-full w-full rounded-lg lg:bg-scrim-ink"
+              style={{ aspectRatio: String(aspectRatio) }}
             />
-          </div>
+          ) : (
+            <div
+              style={{
+                transform: zoomed
+                  ? `translate(${pan.x}px, ${pan.y}px) scale(${ZOOM_SCALE})`
+                  : undefined,
+                transformOrigin: `${zoomOrigin.x}px ${zoomOrigin.y}px`,
+                transition: dragging
+                  ? 'none'
+                  : 'transform 200ms var(--ease-standard)',
+              }}
+            >
+              <AppImage
+                src={images[current]}
+                alt={`${title} — photo ${current + 1} of ${count}`}
+                aspectRatio={aspectRatio}
+                fit="contain"
+                focalPoint={focalPoint}
+                sizes="92vw"
+                quality={90}
+                className="w-full rounded-lg lg:bg-scrim-ink"
+              />
+            </div>
+          )}
         </div>
       </div>
 

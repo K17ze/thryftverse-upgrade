@@ -100,7 +100,7 @@ export function BeneficiariesSection({
       </div>
 
       {isLoading ? (
-        <div aria-busy className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
+        <div role="status" aria-label="Loading beneficiaries" aria-busy className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
           {[0, 1].map((i) => (
             <div key={i} className="flex items-baseline justify-between py-3">
               <Skeleton className="h-4 w-[40%]" />
@@ -165,7 +165,7 @@ export function BeneficiariesSection({
                             {beneficiary.displayName}
                           </span>
                           {selected ? (
-                            <Icon name="check" size={15} className="shrink-0 text-brand" filled />
+                            <Icon name="check" size={16} className="shrink-0 text-brand" filled />
                           ) : null}
                         </span>
                         <span className="mt-0.5 block text-meta text-text-muted">

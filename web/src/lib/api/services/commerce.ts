@@ -16,10 +16,12 @@ import type {
   Order,
   OrderAuthentication,
   OrderAuthenticationStatus,
+  OrderSaleReceipt,
   OrderTrackingEvent,
   ReturnCase,
   ReturnRemedy,
 } from '@/lib/contracts/domain';
+import type { ParcelRecommendation } from '@/lib/parcel/recommendation';
 
 /** Live-API offer row — the wire shape from /users/me/offers +
  *  /listings/:id/offers (mirrors mobile listingOffersApi.ListingOffer). */
@@ -276,8 +278,25 @@ export interface OrderCheckoutConfirmation {
   shippingQuoteId: string;
   verificationRequested: boolean;
   subtotalGbp: number;
+  /** W26-B: the server-applied bundle discount — subtotalGbp is already
+   *  net of it; listSubtotalGbp is the gross listing price. */
+  bundleDiscountGbp: number;
+  bundleDiscountPct: number;
+  listSubtotalGbp: number;
   platformChargeGbp: number;
   postageFeeGbp: number;
+  /** W30-A: the postage classification + frozen group breakdown the
+   *  re-bind priced — render "Combined postage"/seller-covered lines
+   *  from these, never a client guess. */
+  postageModel?: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member';
+  postage?: {
+    model: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member';
+    shippingPayer: 'buyer' | 'seller' | null;
+    itemPostageGbp: number;
+    groupListingIds?: string[];
+    groupPostageGbp?: number;
+    payerListingId?: string | null;
+  } | null;
   totalGbp: number;
   quoteVersion: string;
   quoteHash: string;
@@ -504,6 +523,37 @@ export async function fetchOrderAuthentication(
       : null,
     updatedAt: auth.request?.updatedAt,
   };
+}
+
+// ── Live sale receipt (W28-A) ────────────────────────────────────────────────
+//
+// GET /orders/:orderId/sale-receipt is party-gated (buyer, seller, admin)
+// and returns the sale-moment timeline plus the bounded clip segment for
+// orders won during a live show. `receipt: null` means the order was not a
+// live sale — an honest absence, not an error. A non-party read is a 403
+// the caller maps to null (the section simply stays hidden).
+
+export async function fetchOrderSaleReceipt(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<OrderSaleReceipt | null> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; receipt?: OrderSaleReceipt | null }>(
+      `/orders/${encodeURIComponent(orderId)}/sale-receipt`,
+      undefined,
+      { signal },
+    );
+    if (!payload.ok) return null;
+    return payload.receipt ?? null;
+  } catch (error) {
+    if (
+      error instanceof ApiRequestError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 // ── Offers (listingOffersApi.ts) ─────────────────────────────────────────────
@@ -1126,6 +1176,73 @@ export async function generateShippingLabel(orderId: string): Promise<{
 }
 
 export type { DispatchExtension };
+
+// ── Drop-off code + parcel recommendation (W28-C — seller-only) ─────────────
+
+/**
+ * GET /orders/:id/dropoff-code — the scannable drop-off payload for an
+ * order with a tracking artifact. `codeSource` is the honesty flag:
+ * 'carrier_issued' means the carrier produced the code itself;
+ * 'platform_reference' means we encoded the order + tracking reference —
+ * the UI scopes its copy accordingly. 409 NO_SHIPPING_ARTIFACT until the
+ * label exists.
+ */
+export async function fetchDropoffCode(orderId: string): Promise<{
+  orderId: string;
+  trackingNumber: string;
+  carrierId: string | null;
+  carrierLabel: string | null;
+  codeSource: 'carrier_issued' | 'platform_reference';
+  payload: string;
+  live: boolean;
+  shippingLabelUrl: string | null;
+}> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    orderId: string;
+    trackingNumber: string;
+    carrierId?: string | null;
+    carrierLabel?: string | null;
+    codeSource: 'carrier_issued' | 'platform_reference';
+    payload: string;
+    live?: boolean;
+    shippingLabelUrl?: string | null;
+  }>(`/orders/${encodeURIComponent(orderId)}/dropoff-code`);
+  return {
+    orderId: payload.orderId,
+    trackingNumber: payload.trackingNumber,
+    carrierId: payload.carrierId ?? null,
+    carrierLabel: payload.carrierLabel ?? null,
+    codeSource: payload.codeSource,
+    payload: payload.payload,
+    live: payload.live === true,
+    shippingLabelUrl: payload.shippingLabelUrl ?? null,
+  };
+}
+
+/**
+ * GET /orders/:id/parcel-recommendation — a recommended parcel-size band
+ * derived from listing data (weight/dimensions when recorded, else the
+ * category defaults table). Always an estimate — `isRecommendation` is
+ * literally true; never present it as a measurement.
+ */
+export async function fetchParcelRecommendation(orderId: string): Promise<{
+  orderId: string;
+  listingId: string | null;
+  recommendation: ParcelRecommendation;
+}> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    orderId: string;
+    listingId?: string | null;
+    recommendation: ParcelRecommendation;
+  }>(`/orders/${encodeURIComponent(orderId)}/parcel-recommendation`);
+  return {
+    orderId: payload.orderId,
+    listingId: payload.listingId ?? null,
+    recommendation: payload.recommendation,
+  };
+}
 
 // ── Parcel events (commerceApi.ts — GET /orders/:orderId/parcel/events) ──────
 //

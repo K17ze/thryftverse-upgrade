@@ -166,7 +166,7 @@ export function PhotoEditSheet({
                 type="button"
                 aria-pressed={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`pressable h-9 rounded-full px-4 text-body font-medium ${
+                className={`pressable h-9 rounded-md px-4 text-body font-medium ${
                   tab === t.id
                     ? 'bg-brand text-text-inverse'
                     : 'bg-surface-alt text-text-primary hover:bg-surface-raised'

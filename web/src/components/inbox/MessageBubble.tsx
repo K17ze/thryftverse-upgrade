@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 // Re-exported primitives for external consumers (OfferCard, ListingShareCard, ChatPanel)
 export {
   formatMessageTime,
-  MessageReceipt,
+  ReadReceipt,
   Highlight,
   DeletedMessageTombstone,
   MessageText,
@@ -33,7 +33,7 @@ export {
 
 import {
   formatMessageTime,
-  MessageReceipt,
+  ReadReceipt,
   DeletedMessageTombstone,
   MessageText,
   MessageActions,
@@ -221,7 +221,7 @@ function MessageBubbleImpl({
               format={formatMessageTime}
               className="text-micro"
             />
-            {mine && !failed ? <MessageReceipt status={m.readStatus} /> : null}
+            {mine && !failed ? <ReadReceipt status={m.readStatus} /> : null}
           </div>
         </div>
 

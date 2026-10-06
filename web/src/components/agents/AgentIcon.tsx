@@ -39,7 +39,7 @@ export function resolveAgentIcon(
 export function AgentIcon({
   category,
   name,
-  size = 21,
+  size = 22,
   className,
 }: {
   category?: string;

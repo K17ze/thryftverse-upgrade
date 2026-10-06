@@ -2,13 +2,17 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueries } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import { useStore } from '@/lib/store/useStore';
 import { useBagListings } from '@/lib/store/useBagListings';
 import { DATA_MODE } from '@/lib/api/client';
+import * as listingsService from '@/lib/api/services/listings';
 import { sellerGroups } from '@/lib/data/fixtures';
 import { bundleSuggestions } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
+import { liveBundlePlan } from '@/lib/commerce/bundlePricing';
+import { useSellerBundlePcts } from '@/lib/hooks/pdp-queries';
 import type { BundleSuggestionGroup } from './BagBundleSuggestions';
 
 export function useBagWorkflow() {
@@ -40,16 +44,56 @@ export function useBagWorkflow() {
     isLoading: listingsLoading,
   } = useBagListings(bag);
 
-  const totals = useMemo(() => checkoutTotals(items), [items]);
   const groups = useMemo(() => sellerGroups(items), [items]);
+
+  // Sellers already in the bag — resolved early so the bundle reads can
+  // key off them (the stock rail uses the same list below).
+  const bagIds = useMemo(() => new Set(items.map((l) => l.id)), [items]);
+  const bagSellerIds = useMemo(
+    () => [...new Set(items.map((l) => l.sellerId))],
+    [items],
+  );
+
+  // W26-B: the live bundle ledger — each seller's authoritative pct comes
+  // from GET /sellers/:id; liveBundlePlan runs the same integer-pence
+  // math POST /orders applies (per-item discount, fee on the net). A
+  // seller who offers nothing emits no line anywhere.
+  const { pctBySeller: bundlePcts, minItemsBySeller: bundleMinItems } =
+    useSellerBundlePcts(bagSellerIds);
+  const liveBundle = useMemo(
+    () =>
+      DATA_MODE === 'live'
+        ? // Per-seller published min-item thresholds gate each line.
+          liveBundlePlan(items, bundlePcts, bundleMinItems)
+        : null,
+    [items, bundlePcts, bundleMinItems],
+  );
+
+  const totals = useMemo(() => {
+    const t = checkoutTotals(items);
+    // When a real discount prices, Buyer Protection charges on the
+    // discounted subtotal — server parity, not a second estimate.
+    if (DATA_MODE === 'live' && liveBundle && liveBundle.discountGbp > 0) {
+      return {
+        ...t,
+        protectionFee: liveBundle.protectionFeeGbp,
+        total: Math.round((t.items + liveBundle.protectionFeeGbp + t.shippingFee) * 100) / 100,
+      };
+    }
+    return t;
+  }, [items, liveBundle]);
   const bundleDiscount = useMemo(
-    () => groups.reduce((sum, g) => sum + g.discount, 0),
-    [groups],
+    () =>
+      DATA_MODE === 'live'
+        ? (liveBundle?.discountGbp ?? 0)
+        : groups.reduce((sum, g) => sum + g.discount, 0),
+    [groups, liveBundle],
   );
 
   // Live honesty: promo codes are fixture-demo only (POST /orders carries
-  // no promo field) and the backend applies no bundle discount, so the
-  // live payable total is exactly the sum of real order totals.
+  // no promo field). The bundle discount IS real in live now — the seller's
+  // bundle_discount_pct (migration 346) prices through the shared
+  // server-side function, so the figure above is the charge, not a claim.
   const promoDiscount = useMemo(
     () =>
       DATA_MODE !== 'live' && appliedPromo
@@ -59,11 +103,12 @@ export function useBagWorkflow() {
   );
 
   // Live honesty: postage can't be quoted without a delivery address
-  // (POST /shipping/quote binds one), so a payable parcel's postage is
+  // (POST /shipping/quote binds one), so a payable bag's postage is
   // deferred to checkout — the bag total is items + protection only,
-  // mirroring the native "Calculated at checkout" grammar. Seller-covered
-  // parcels contribute 0 either way.
-  const postageDeferred = DATA_MODE === 'live' && totals.shippingFee > 0;
+  // mirroring the native "Calculated at checkout" grammar. W27-D: every
+  // item defers — the order write bills postage per item regardless of
+  // shipping_payer, so a seller-covered bag showing £0.00 would be a lie.
+  const postageDeferred = DATA_MODE === 'live' && items.length > 0;
 
   const payableTotal = Math.max(
     0,
@@ -71,23 +116,39 @@ export function useBagWorkflow() {
       ((postageDeferred
         ? totals.items + totals.protectionFee
         : totals.total) -
-        (DATA_MODE === 'live' ? 0 : bundleDiscount) -
+        bundleDiscount -
         promoDiscount) * 100,
     ) / 100,
   );
 
-  // Sellers already in the bag with more stock — the bundle hint.
-  const bagIds = useMemo(() => new Set(items.map((l) => l.id)), [items]);
+  // Live mode sources the same rail from the seller's public active
+  // listings (mobile parity: the storefront feed) — one read per bagged
+  // seller, excluding rows already in the bag or no longer buyable.
+  const sellerStock = useQueries({
+    queries:
+      DATA_MODE === 'live'
+        ? bagSellerIds.map((sellerId) => ({
+            queryKey: ['seller-listings', 'bundle', sellerId] as const,
+            queryFn: ({ signal }: { signal: AbortSignal }) =>
+              listingsService.fetchSellerListings(sellerId, { limit: 16 }, signal),
+            staleTime: 60_000,
+          }))
+        : [],
+  });
   const bundleGroups = useMemo<BundleSuggestionGroup[]>(() => {
-    const sellerIds = [...new Set(items.map((l) => l.sellerId))];
-    return sellerIds
-      .map((sellerId) => ({
+    return bagSellerIds
+      .map((sellerId, i) => ({
         sellerId,
         username: items.find((l) => l.sellerId === sellerId)?.seller?.username ?? null,
-        suggestions: bundleSuggestions(sellerId, bagIds),
+        suggestions:
+          DATA_MODE === 'live'
+            ? (sellerStock[i]?.data?.items ?? [])
+                .filter((l) => !bagIds.has(l.id) && l.status === 'active')
+                .slice(0, 8)
+            : bundleSuggestions(sellerId, bagIds),
       }))
       .filter((g) => g.suggestions.length > 0);
-  }, [items, bagIds]);
+  }, [items, bagIds, bagSellerIds, sellerStock]);
 
   // Urgency notice: a bagged listing that is under active live auction
   const liveAuctionCount = useMemo(
@@ -152,6 +213,8 @@ export function useBagWorkflow() {
     liveAuctionCount,
     totals,
     bundleDiscount,
+    bundlePcts,
+    liveBundle,
     promoDiscount,
     postageDeferred,
     payableTotal,

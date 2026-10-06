@@ -43,7 +43,7 @@ export function CoOwnOrdersView() {
 
   if (sessionLoading) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-board px-4 py-8 sm:px-6">
         <Skeleton className="h-7 w-44" />
         <Skeleton className="mt-4 h-4 w-72" />
         <Skeleton className="mt-8 h-40 w-full" />
@@ -53,7 +53,7 @@ export function CoOwnOrdersView() {
 
   if (live && (isGuest || !user)) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-board px-4 py-8 sm:px-6">
         <EmptyState
           icon="lock"
           title="Sign in to see your orders"
@@ -66,7 +66,7 @@ export function CoOwnOrdersView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-300">
+    <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-content">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Your orders</h1>
@@ -114,7 +114,7 @@ export function CoOwnOrdersView() {
               <p className="text-meta text-text-muted tnum">{openOrders.length} resting</p>
             </div>
             {ordersQ.isLoading ? (
-              <div className="mt-3 flex flex-col gap-2" aria-busy>
+              <div role="status" aria-label="Loading orders" className="mt-3 flex flex-col gap-2" aria-busy>
                 {[0, 1].map((i) => (
                   <Skeleton key={i} className="h-14 w-full" />
                 ))}
@@ -151,7 +151,7 @@ export function CoOwnOrdersView() {
             </h2>
           </div>
           {historyQ.isPending && ordersQ.isLoading ? (
-            <div className="mt-3 flex flex-col gap-2" aria-busy>
+            <div role="status" aria-label="Loading order history" className="mt-3 flex flex-col gap-2" aria-busy>
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
@@ -223,7 +223,9 @@ export function CoOwnOrdersView() {
               {historyItems.length > 0 ? (
                 <ul
                   className={`divide-y divide-border-subtle border-b border-border-subtle ${
-                    terminalOrders.length === 0 ? 'mt-3 border-t lg:mt-0 lg:border-t-0' : ''
+                    terminalOrders.length === 0
+                      ? 'mt-3 border-t border-border-subtle lg:mt-0 lg:border-t-0'
+                      : ''
                   }`}
                 >
                   {historyItems.map((item) => (

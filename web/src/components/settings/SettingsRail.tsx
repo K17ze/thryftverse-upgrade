@@ -167,7 +167,7 @@ export function SettingsRail() {
       aria-label={isIndex ? 'Settings sections' : 'Settings'}
       className="hidden lg:block"
     >
-      <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pb-10 pr-1">
+      <div className="sticky top-26 max-h-[calc(100dvh-7.5rem)] overflow-y-auto pb-10 pr-1">
         {isIndex ? (
           <div className="space-y-px">
             {groups.map((g) => {

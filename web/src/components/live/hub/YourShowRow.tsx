@@ -18,7 +18,7 @@ export function YourShowRow({ session }: { session: LiveSession }) {
       <Link
         href={`/live/host/${session.id}`}
         aria-label={`Manage “${session.title}” — host console`}
-        className="pressable -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-surface-alt"
+        className="pressable -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-row"
       >
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
           <AppImage
@@ -44,7 +44,7 @@ export function YourShowRow({ session }: { session: LiveSession }) {
         {session.status === 'live' ? (
           <LiveBadge className="shrink-0" />
         ) : (
-          <span className="shrink-0 rounded-md bg-surface-alt px-2 py-1 text-meta font-semibold uppercase tracking-wide text-text-secondary">
+          <span className="shrink-0 rounded-md bg-surface-alt px-2 py-1 text-label text-text-secondary">
             {session.status === 'upcoming' ? 'Scheduled' : 'Replay'}
           </span>
         )}

@@ -102,7 +102,7 @@ export function ReviewStep({
           <AppImage
             src={file.url}
             alt="Uploaded document preview"
-            aspectRatio={2.4}
+            className="aspect-video"
             sizes="(max-width: 720px) 100vw, 720px"
           />
           <div className="flex items-center gap-2.5 px-4 py-3">

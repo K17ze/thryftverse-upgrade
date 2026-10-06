@@ -47,6 +47,11 @@ export function PromotionListRow({
   const dailyBudget = live ? live.dailyBudgetGbp : demo!.dailyBudgetGbp;
   const totalSpend = live?.totalSpendGbp;
   const endsAt = live ? live.endsAt : demo!.endsAt;
+  // Boost-shop enrolments are open-ended (endsAt null) — they run while
+  // the toggle is on, so the row says that instead of a date.
+  const boostRow = live ? live.shopBoostId != null : demo!.shopBoostId != null;
+  const endLabel =
+    endsAt != null ? `ends ${fmtDay(endsAt)}` : 'runs while Boost shop is on';
 
   return (
     // Below lg the row is the mobile flex line; at lg it becomes a table
@@ -75,10 +80,17 @@ export function PromotionListRow({
         <p className="tnum mt-1 text-meta text-text-secondary lg:hidden">
           {formatPrice(dailyBudget)}/day
           {totalSpend != null ? ` · spent ${formatPrice(totalSpend)}` : ''}
-          {` · ends ${fmtDay(endsAt)}`}
+          {/* endsAt is null on open-ended boost rows — say so, never a blank date. */}
+          {` · ${endLabel}`}
         </p>
         <p className="tnum mt-1 hidden text-meta text-text-muted lg:block">
-          Ends {fmtDay(endsAt)}
+          {boostRow ? 'Boost shop' : null}
+          {boostRow && endsAt != null ? ' · ' : ''}
+          {endsAt != null
+            ? `Ends ${fmtDay(endsAt)}`
+            : boostRow
+              ? ''
+              : 'Ongoing'}
         </p>
         {live ? (
           <div className="lg:hidden">
@@ -89,7 +101,7 @@ export function PromotionListRow({
       <div className="hidden min-w-0 lg:block">
         <p className="tnum text-body font-semibold text-text-primary">
           {formatPrice(dailyBudget)}
-          <span className="text-meta font-medium text-text-muted">/day</span>
+          <span className="text-meta text-text-muted">/day</span>
         </p>
         <p className="tnum mt-0.5 text-meta text-text-muted">
           {totalSpend != null ? `${formatPrice(totalSpend)} spent` : 'No spend recorded'}
@@ -112,7 +124,7 @@ export function PromotionListRow({
             type="button"
             disabled={pending}
             onClick={() => onAction(row.promotion.id, 'pause')}
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle disabled:opacity-50"
+            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt disabled:opacity-50"
             aria-label={`Pause promotion for ${title}`}
           >
             <Icon name="pause" size={14} />
@@ -124,7 +136,7 @@ export function PromotionListRow({
             type="button"
             disabled={pending}
             onClick={() => onAction(row.promotion.id, 'resume')}
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle disabled:opacity-50"
+            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt disabled:opacity-50"
             aria-label={`Resume promotion for ${title}`}
           >
             <Icon name="play" size={14} />

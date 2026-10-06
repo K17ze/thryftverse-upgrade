@@ -7,9 +7,12 @@
  * Truthful-by-construction: when the item came from the server-ranked
  * serve, the reasons are the serve's own component scores / reason codes
  * and the confidence label derives from the item's utility score. On the
- * baseline or fixture feed there is no ranking decision to cite — the
- * sheet says so and lists only the local signals that genuinely applied
- * (a saved brand, a followed seller), never invented reasons.
+ * composed serve (/feed/discover) the per-item score is a composition
+ * score, not match confidence — the sheet names the placement instead
+ * ("Suggested for you" / "Sponsored placement"). On the baseline or
+ * fixture feed there is no ranking decision to cite — the sheet says so
+ * and lists only the local signals that genuinely applied (a saved
+ * brand, a followed seller), never invented reasons.
  *
  * Actions (mobile parity): "See more like this", "Show less like this",
  * "Remove this topic", "Not interested". The two topic-level tunes write
@@ -252,7 +255,21 @@ export function FeedExplanationSheet({
         : (serveMode ? SERVE_MODE_NOTE[serveMode as ServeMode] : undefined) ??
           'Ranked for you from your recent activity.';
 
-  const confidence = meta ? confidenceFromScore(meta.score) : null;
+  // The composed serve's score is a deterministic freshness/diversity
+  // composition score — not a match measure. Rendering it through
+  // confidenceFromScore would print "Strong match" on a feed that never
+  // ran personalisation, so composed units state their placement instead:
+  // 'paid_placement' is the sponsored slot (the disclosure the server
+  // stamps on the tile), everything else is a plain suggestion. No bar —
+  // there is no confidence to visualise.
+  const placementLabel =
+    meta?.policy === 'composed'
+      ? meta.reasonCodes.includes('paid_placement')
+        ? 'Sponsored placement'
+        : 'Suggested for you'
+      : null;
+  const confidence =
+    meta && meta.policy !== 'composed' ? confidenceFromScore(meta.score) : null;
   const cover = getListingCoverUri(listing.images);
 
   return (
@@ -261,7 +278,7 @@ export function FeedExplanationSheet({
         {/* Item identity */}
         <div className="flex items-center gap-3">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-alt">
-            <AppImage src={cover} alt="" aspectRatio={1} className="h-full w-full" sizes="64px" />
+            <AppImage src={cover} alt="" className="aspect-square h-full w-full" sizes="64px" />
           </div>
           <div className="min-w-0">
             <p className="clamp-2 text-body-emphasis font-semibold text-text-primary">
@@ -271,21 +288,28 @@ export function FeedExplanationSheet({
           </div>
         </div>
 
-        {/* Confidence — only when a real serve score backs it. */}
-        {confidence ? (
+        {/* Confidence — only when a real ranked-serve score backs it;
+            composed units show their placement label, with no bar. */}
+        {confidence || placementLabel ? (
           <div className="rounded-lg border border-border p-3.5">
-            <div className="mb-2 flex items-center gap-2">
-              <Icon name={CONFIDENCE_ICON[confidence]} size={17} className="text-text-primary" />
+            <div className={`flex items-center gap-2${confidence ? ' mb-2' : ''}`}>
+              <Icon
+                name={confidence ? CONFIDENCE_ICON[confidence] : 'compass'}
+                size={18}
+                className="text-text-primary"
+              />
               <span className="text-body-emphasis font-semibold text-text-primary">
-                {confidence}
+                {confidence ?? placementLabel}
               </span>
             </div>
-            <div className="h-1 overflow-hidden rounded-full bg-border">
-              <div
-                className="h-full rounded-full bg-text-primary"
-                style={{ width: `${Math.round(CONFIDENCE_BAR[confidence] * 100)}%` }}
-              />
-            </div>
+            {confidence ? (
+              <div className="h-1 overflow-hidden rounded-full bg-border">
+                <div
+                  className="h-full rounded-full bg-text-primary"
+                  style={{ width: `${Math.round(CONFIDENCE_BAR[confidence] * 100)}%` }}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 

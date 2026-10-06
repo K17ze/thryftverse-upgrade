@@ -8,6 +8,7 @@
  * Costs stay honest: nothing is quoted here, checkout prices it.
  */
 
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import {
   SHIPPING_METHOD_OPTIONS,
@@ -55,9 +56,7 @@ function OptionRow({ label, hint, icon, selected, onSelect }: OptionRowProps) {
           <span className="mt-0.5 block text-caption text-text-muted">{hint}</span>
         </span>
       </span>
-      {selected ? (
-        <Icon name="check" size={16} className="mt-0.5 shrink-0 text-success-text" />
-      ) : null}
+      <RadioMark checked={selected} className="mt-0.5" />
     </button>
   );
 }

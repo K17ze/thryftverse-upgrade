@@ -2,7 +2,7 @@
 
 /**
  * Mobile tab bar — 1:1 port of TabNavigator: 5 slots, center Create
- * action button, labels visible, glass backdrop, badges.
+ * action button, labels visible, opaque canvas + top hairline, badges.
  * Rendered below md; content scrolls behind it.
  */
 
@@ -47,14 +47,16 @@ export function MobileTabBar() {
     /** Account-bound destinations pass their wall action — a guest tap
      *  raises the signup wall instead of navigating. */
     gate?: SignupAction,
-    /** When the accessible name differs from the visible label (badges). */
-    ariaLabel?: string,
   ) => (
     <Link
       key={href}
       href={href}
       aria-current={active ? 'page' : undefined}
-      aria-label={ariaLabel ?? label}
+      // The visible label IS the name (WCAG 2.4.4). The unread count used to
+      // be folded into a composed aria-label while its badge was
+      // aria-hidden — visible chrome the accessible name contradicted, which
+      // axe reports as label-content-name-mismatch. The badge carries its own
+      // label now, exactly like the unread markers in an inbox row.
       onClick={(e) => {
         if (gate && !requireAuth(gate)) e.preventDefault();
       }}
@@ -63,7 +65,7 @@ export function MobileTabBar() {
       }`}
     >
       {content}
-      <span className="text-meta font-medium leading-none">{label}</span>
+      <span className="text-meta leading-none">{label}</span>
     </Link>
   );
 
@@ -72,7 +74,7 @@ export function MobileTabBar() {
   return (
     <>
     <nav
-      className="fixed inset-x-0 bottom-0 z-sticky border-t border-border-subtle bg-header/85 backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-sticky border-t border-border-subtle bg-header md:hidden"
       aria-label={t('chrome.aria.primaryNav')}
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
@@ -107,24 +109,32 @@ export function MobileTabBar() {
         {item(
           '/inbox',
           t('chrome.tabs.inbox'),
-          <span className="relative" aria-hidden>
+          <span className="relative">
             <Icon name="inbox" filled={isActive('/inbox')} size={24} />
             {/* Unread badge (charter §35.6): a single unread thread is a
                 bare dot — no numeral chrome; multiple unread is the
-                18px full-radius count pill capped at "99+". */}
+                18px full-radius count pill capped at "99+". The marker is
+                labelled the same way an inbox row labels its unread marker,
+                so the count reaches assistive tech as part of the tab's own
+                name instead of a label written over the visible text. */}
             {unread === 1 ? (
-              <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full border border-surface bg-danger" />
+              <span
+                className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full border border-surface bg-danger"
+                role="img"
+                aria-label="Unread"
+              />
             ) : unread > 1 ? (
-              <span className="absolute -right-2 -top-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary">
+              <span
+                className="absolute -right-2 -top-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary"
+                role="img"
+                aria-label={`${unread > 99 ? '99+' : unread} unread`}
+              >
                 {unread > 99 ? '99+' : unread}
               </span>
             ) : null}
           </span>,
           isActive('/inbox'),
           'message_seller',
-          unread > 0
-            ? `${t('chrome.tabs.inbox')}, ${unread} unread`
-            : t('chrome.tabs.inbox'),
         )}
 
         {item(

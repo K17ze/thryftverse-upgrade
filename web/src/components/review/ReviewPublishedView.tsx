@@ -6,10 +6,10 @@
  * existing-review block; the back action returns to the order.
  */
 
-import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { RatingStars } from '@/components/profile/RatingStars';
+import { ReviewPhotoStrip } from './ReviewPhotoStrip';
 import { formatDate } from '@/lib/utils/format';
 import { tagLabelFor } from './reviewModel';
 
@@ -39,7 +39,7 @@ export function ReviewPublishedView({
   return (
     <div className="flex flex-col gap-4 py-2">
       {justPublished ? (
-        <Icon name="check" filled size={30} className="text-success-text" />
+        <Icon name="check" filled size={32} className="text-success-text" />
       ) : null}
       <h2 className="text-item-title font-semibold text-text-primary sm:text-screen-title">
         {justPublished ? 'Review published' : 'Your review'}
@@ -61,7 +61,7 @@ export function ReviewPublishedView({
           {tags.map((key) => (
             <span
               key={key}
-              className="inline-flex h-8 items-center rounded-full bg-surface-alt px-3.5 text-caption font-medium text-text-primary"
+              className="inline-flex h-8 items-center rounded-md bg-surface-alt px-3.5 text-caption font-medium text-text-primary"
             >
               {tagLabelFor(key)}
             </span>
@@ -69,18 +69,13 @@ export function ReviewPublishedView({
         </div>
       ) : null}
       {photoUrls && photoUrls.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {photoUrls.map((uri, i) => (
-            <AppImage
-              key={uri}
-              src={uri}
-              alt={`Review photo ${i + 1}`}
-              aspectRatio={1}
-              sizes="64px"
-              className="h-16 w-16 shrink-0 rounded-md"
-            />
-          ))}
-        </div>
+        <ReviewPhotoStrip
+          photoUrls={photoUrls}
+          senderLabel="Your review"
+          reviewDate={date ?? undefined}
+          size={64}
+          wrapClassName="flex flex-wrap gap-2"
+        />
       ) : null}
       {justPublished ? (
         <p className="text-caption leading-relaxed text-text-muted">

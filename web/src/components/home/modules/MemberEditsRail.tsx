@@ -19,7 +19,7 @@ import { useMemberEdits } from '@/lib/hooks/home-modules';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { BoardCard } from '@/components/profile/BoardGrid';
 import { ModuleSection } from './ModuleSection';
-import { Rail } from './Rail';
+import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
 

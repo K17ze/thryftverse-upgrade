@@ -69,7 +69,7 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
           </Link>
         </li>
         <li aria-hidden>
-          <Icon name="forward" size={11} className="text-border" />
+          <Icon name="forward" size={12} className="text-border" />
         </li>
         <li>
           <Link
@@ -82,7 +82,7 @@ export function PdpBreadcrumb({ listing }: PdpBreadcrumbProps) {
         {sub ? (
           <>
             <li aria-hidden>
-              <Icon name="forward" size={11} className="text-border" />
+              <Icon name="forward" size={12} className="text-border" />
             </li>
             <li>
               {subNode ? (

@@ -53,7 +53,7 @@ export function SupportMessageRow({
           >
             {time ? <span className="text-micro">{time}</span> : null}
             {mine && message.status === 'sending' ? (
-              <Icon name="clock" size={11} aria-label="Sending" />
+              <Icon name="clock" size={12} aria-label="Sending" />
             ) : null}
           </div>
         </div>

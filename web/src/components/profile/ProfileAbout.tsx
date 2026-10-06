@@ -44,7 +44,7 @@ function AboutRow({
 }) {
   return (
     <div className={`py-3.5 ${last ? '' : 'border-b border-border-subtle'}`}>
-      <p className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+      <p className="text-label text-text-muted">
         {label}
       </p>
       <p className="mt-1 text-body text-text-primary">{value}</p>
@@ -78,13 +78,13 @@ export function ProfileAbout({ user, variant, policies }: ProfileAboutProps) {
   return (
     // Text surface — a reading column on wide canvases, not a sheet of
     // hairline rows stretched edge-to-edge.
-    <div className="px-4 pb-8 sm:px-6 lg:max-w-2xl">
+    <div className="px-4 pb-8 sm:px-6 lg:max-w-column">
       {bio ? (
         <div className="pt-4">
-          <h3 className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <h3 className="text-label text-text-muted">
             About
           </h3>
-          <p className="mt-2 max-w-xl text-body text-text-primary">{bio}</p>
+          <p className="mt-2 max-w-compact text-body text-text-primary">{bio}</p>
         </div>
       ) : null}
 
@@ -95,7 +95,7 @@ export function ProfileAbout({ user, variant, policies }: ProfileAboutProps) {
           rel="noopener noreferrer"
           className="pressable -mx-1 block rounded-md px-1 py-3.5"
         >
-          <p className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <p className="text-label text-text-muted">
             Website
           </p>
           <p className="mt-1 flex items-center gap-1.5 text-body text-text-primary">
@@ -108,7 +108,7 @@ export function ProfileAbout({ user, variant, policies }: ProfileAboutProps) {
       {/* Shop policies — canonical home for the platform buyer terms,
           mirroring the mobile fallback copy. */}
       <div className="pt-5">
-        <h3 className="pb-1 text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <h3 className="pb-1 text-label text-text-muted">
           Shop policies
         </h3>
         <AboutRow label="Payments" value="Secure checkout with buyer protection" />

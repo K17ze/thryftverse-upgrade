@@ -17,6 +17,7 @@ import type {
   MyBidStatus,
 } from '@/lib/contracts/auction';
 import { AppImage } from '@/components/ui/AppImage';
+import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO } from '@/lib/utils/media';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
@@ -180,7 +181,7 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
         <AppImage
           src={auction.image}
           alt={auction.title}
-          aspectRatio={3 / 4}
+          aspectRatio={DEFAULT_LISTING_MEDIA_ASPECT_RATIO}
           priority={priority}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1440px) 20vw, 16vw"
           className="media-zoom"
@@ -206,15 +207,18 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
           {label}
         </p>
 
-        <h3 className="clamp-1 mt-0.5 text-body font-medium text-text-primary">
+        {/* C2 (audit §8.11): the lot name is the dominant text object on
+            this tile — item-title, the same role the discovery tile uses.
+            The status line stays at caption weight beneath it. */}
+        <p className="clamp-1 mt-0.5 text-item-title text-text-primary">
           {auction.title}
-        </h3>
+        </p>
 
         <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
           {auction.lifecycle === 'upcoming' ? (
             <span className="text-meta text-text-muted">Opening bid</span>
           ) : null}
-          <span className="tnum text-body-large font-bold text-text-primary">
+          <span className="tnum text-price-list text-text-primary">
             {formatPrice(
               auction.lifecycle === 'upcoming' ? auction.startingBid : auction.currentBid,
             )}
@@ -222,6 +226,13 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
           {auction.lifecycle !== 'upcoming' ? (
             <span className="tnum text-meta text-text-muted">
               · {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
+            </span>
+          ) : (auction.preBidCount ?? 0) > 0 ? (
+            // Absentee demand — the count is all the wire publishes;
+            // amounts stay private until the fold.
+            <span className="tnum text-meta text-text-muted">
+              · {auction.preBidCount}{' '}
+              {auction.preBidCount === 1 ? 'pre-bid' : 'pre-bids'}
             </span>
           ) : null}
           {viewerStatus ? (
@@ -233,7 +244,7 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
 
         {reserveState ? (
           <p
-            className={`mt-0.5 text-meta font-medium ${
+            className={`mt-0.5 text-meta ${
               reserveState === 'met' ? 'text-success-text' : 'text-warning-text'
             }`}
           >
@@ -241,7 +252,14 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
           </p>
         ) : null}
 
-        {auction.buyNowPrice != null && live ? (
+        {/* Buy-now line — only while the offer can actually still fire:
+            the first bid ever withdraws it (buyNowWithdrawn strictly
+            covers bidCount > 0 — a full retraction can zero the count
+            while the offer stays dead). */}
+        {auction.buyNowPrice != null &&
+        live &&
+        auction.buyNowWithdrawn !== true &&
+        auction.bidCount === 0 ? (
           <p className="tnum mt-0.5 text-meta text-text-muted">
             Buy now {formatPrice(auction.buyNowPrice)}
           </p>

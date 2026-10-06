@@ -37,6 +37,7 @@ import { ReviewList, ReviewListSkeleton, ReviewSummary } from '@/components/prof
 import { ProfileAbout } from '@/components/profile/ProfileAbout';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { useListingIds } from '@/lib/hooks/listing-resolution';
 
 type TabKey = 'listings' | 'looks' | 'boards' | 'saved' | 'about' | 'reviews';
@@ -96,7 +97,7 @@ export default function ProfilePage() {
 
   // Stat seams scroll the tabbed content into view — the stat that only
   // vibrates is a dead affordance (mobile FRESH-06). scroll-mt clears the
-  // sticky header + tab rail (~112px).
+  // sticky header + tab rail (~112px below md, ~120px at md+).
   const tabContentRef = useRef<HTMLDivElement>(null);
   const onStatPress = (stat: ProfileStatKey) => {
     setTab(stat === 'reviews' ? 'reviews' : 'listings');
@@ -123,56 +124,63 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="mx-auto max-w-300">
-      <div ref={heroRef}>
-        <ProfileHero
-          user={user}
-          listingCount={listingsLoading ? user.listingCount : listings.length}
-          variant="self"
-          onStatPress={onStatPress}
-        />
-      </div>
-
-      {/* Mobile MyProfileScreen order: away state → utility rail → the
-          curated shop window, all between the identity hero and tabs
-          (highlights rail removed per product call). Each rail self-hides
-          when its data is absent. */}
-      <OwnerAwayBanner />
-      <ProfileUtilityRail />
-      <ShopRail ownerId={user.id} isOwner listings={listings} />
-
-      <div className="mt-5">
-        <ProfileTabs
-          tabs={tabs}
-          active={tab}
-          onChange={setTab}
-          idBase={tabsId}
-          identity={{
-            user,
-            action: (
-              <Button
-                variant="outline"
-                size="sm"
-                icon="edit"
-                onClick={() => router.push('/profile/edit')}
-              >
-                Edit
-              </Button>
-            ),
-          }}
-          identityVisible={scrolledOut}
-        />
-      </div>
-
-      {/* tabpanel for the tablist above — paired with the active tab by
-          id (the shared Tabs primitive owns the tab ids). */}
-      <div
-        className="scroll-mt-28 py-4"
-        ref={tabContentRef}
-        role="tabpanel"
-        id={tabPanelId(tabsId, tab)}
-        aria-labelledby={tabId(tabsId, tab)}
+    <div className="mx-auto max-w-content">
+      {/* Desktop two-pane grammar: the hero's identity stack pins as a
+          280px rail at lg; everything below flows in the content
+          column. Below lg the same children stack in the original
+          MyProfileScreen order — no mobile regression. */}
+      <ProfileHero
+        user={user}
+        listingCount={listingsLoading ? user.listingCount : listings.length}
+        variant="self"
+        onStatPress={onStatPress}
+        identityRef={heroRef}
+        railNav={<ProfileUtilityRail layout="rail" />}
       >
+        {/* Mobile MyProfileScreen order: away state → utility rail → the
+            curated shop window, all between the identity hero and tabs
+            (highlights rail removed per product call). Each rail self-hides
+            when its data is absent. The tile row is the <lg form of the
+            quick links — at lg the same destinations render as the
+            identity rail's nav list (railNav above). */}
+        <OwnerAwayBanner />
+        <div className="lg:hidden">
+          <ProfileUtilityRail />
+        </div>
+        <ShopRail ownerId={user.id} isOwner listings={listings} />
+
+        <div className="mt-5">
+          <ProfileTabs
+            tabs={tabs}
+            active={tab}
+            onChange={setTab}
+            idBase={tabsId}
+            identity={{
+              user,
+              action: (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="edit"
+                  onClick={() => router.push('/profile/edit')}
+                >
+                  Edit
+                </Button>
+              ),
+            }}
+            identityVisible={scrolledOut}
+          />
+        </div>
+
+        {/* tabpanel for the tablist above — paired with the active tab
+            by id (the shared Tabs primitive owns the tab ids). */}
+        <div
+          className="scroll-mt-28 py-4 md:scroll-mt-30"
+          ref={tabContentRef}
+          role="tabpanel"
+          id={tabPanelId(tabsId, tab)}
+          aria-labelledby={tabId(tabsId, tab)}
+        >
         {tab === 'listings' ? (
           <ClosetListingsSection
             items={listings}
@@ -184,19 +192,26 @@ export default function ProfilePage() {
             onAction={() => router.push('/sell')}
             editable
             stickyToolbar
+            footer={<ListEnd />}
           />
         ) : null}
 
         {tab === 'looks' ? (
-          <LooksGrid
-            looks={looks}
-            emptyTitle="No looks yet"
-            emptySubtitle="Looks you create will appear here."
-          />
+          <>
+            <LooksGrid
+              looks={looks}
+              emptyTitle="No looks yet"
+              emptySubtitle="Looks you create will appear here."
+            />
+            {looks.length > 0 ? <ListEnd /> : null}
+          </>
         ) : null}
 
         {tab === 'boards' ? (
-          <OwnerBoardsPanel boards={boards} onNewBoard={() => setCreateBoardOpen(true)} />
+          <>
+            <OwnerBoardsPanel boards={boards} onNewBoard={() => setCreateBoardOpen(true)} />
+            {boards.length > 0 ? <ListEnd /> : null}
+          </>
         ) : null}
 
         {tab === 'saved' ? (
@@ -226,6 +241,7 @@ export default function ProfilePage() {
                 actionLabel="Explore"
                 onAction={() => router.push('/explore')}
               />
+              {savedListings.length > 0 ? <ListEnd /> : null}
             </>
           )
         ) : null}
@@ -236,13 +252,14 @@ export default function ProfilePage() {
           reviewsLoading ? (
             <ReviewListSkeleton />
           ) : (
-            <div className="px-4 sm:px-6 lg:max-w-3xl">
+            <div className="px-4 sm:px-6 lg:max-w-page">
               {(reviews ?? []).length > 0 ? (
                 <>
                   {/* Same aggregate block as the public profile — one
                       reviews grammar across both surfaces. */}
                   <ReviewSummary reviews={reviews ?? []} summary={reviewSummary} />
                   <ReviewList reviews={reviews ?? []} />
+                  <ListEnd />
                 </>
               ) : (
                 <EmptyState
@@ -255,7 +272,8 @@ export default function ProfilePage() {
             </div>
           )
         ) : null}
-      </div>
+        </div>
+      </ProfileHero>
 
       {/* Completion nudge sits below the tabbed content — the mobile
           CompletionGrowthPanel's position, flattened to one quiet row. */}

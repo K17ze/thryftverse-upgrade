@@ -198,7 +198,7 @@ export function MediaSection({
 
       {/* Avatar — 1:1 identity mark; same pick grammar as cover. */}
       <div className="mt-4 flex items-center gap-4">
-        <label className="relative block size-20 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border-subtle bg-surface-alt focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 focus-within:ring-offset-surface">
+        <label className="relative block size-20 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border bg-surface-alt focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 focus-within:ring-offset-surface">
           <input
             ref={avatarInputRef}
             type="file"

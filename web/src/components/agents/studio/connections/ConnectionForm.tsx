@@ -5,7 +5,7 @@ import { Chip } from '@/components/ui/Chip';
 
 const INPUT_CLS =
   'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text ' +
-  'placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'placeholder:text-text-muted focus:border-text-muted';
 
 interface ConnectionFormProps {
   provider: 'openai' | 'custom';

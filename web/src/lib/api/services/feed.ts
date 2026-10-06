@@ -1,7 +1,9 @@
 /**
  * Web feed service — mirrors frontend/src/services/feedApi.ts.
- * `/feed/home`, `/feed/following`, `/feed/trending` return
- * `{ items, nextCursor }` where units can be listing | poster | look rows.
+ * `/feed/home`, `/feed/discover`, `/feed/following`, `/feed/trending`
+ * return `{ items, nextCursor }` where units are type-discriminated
+ * envelopes (`{ type, rank, data }`; `/feed/discover` additionally stamps
+ * `mediaAspectRatio` and an inspectable `decision` block).
  */
 
 import { fetchJson } from '../http';
@@ -10,23 +12,63 @@ import {
   mapBackendListings,
   type BackendListingRow,
 } from '../mappers';
-import type { Listing, Look, Poster } from '@/lib/contracts/domain';
+import type { Listing, Look, Moodboard, Poster } from '@/lib/contracts/domain';
+
+/** The /feed/discover `decision` block — the composition serve's
+ *  inspectable metadata (candidate source, deterministic score in
+ *  [0, 1], and the reason codes the SlateOptimizer stamped on the unit). */
+export interface FeedUnitDecision {
+  /** Which candidate source produced this unit (e.g.
+   *  'listing_recent_keyset', 'promotion_slot'). */
+  source: string;
+  score: number;
+  reasonCodes: string[];
+}
+
+/**
+ * Composition-serve attribution — the discover decision block normalised
+ * to the shape FeedExplanationSheet and the feedback writes consume
+ * (ServeItemMeta-compatible). Honest fields only: `model` stays empty —
+ * no ranker ran — and `policy` is 'composed', not the bandit's
+ * explore/exploit; `componentScores` is empty so the sheet renders the
+ * real reason codes.
+ */
+export interface ComposedFeedMeta {
+  score: number;
+  model: string;
+  policy: 'composed';
+  position: number;
+  reasonCodes: string[];
+  componentScores: Record<string, number>;
+}
 
 export interface FeedUnit {
-  kind: 'listing' | 'poster' | 'look';
+  kind: 'listing' | 'poster' | 'look' | 'moodboard';
   listing?: Listing;
   poster?: Poster;
   look?: Look;
+  moodboard?: Moodboard;
+  /** 1-based composed position when the serve stamps it
+   *  (/feed/discover); absent on feeds that don't rank units. */
+  rank?: number;
+  decision?: FeedUnitDecision;
 }
 
 interface FeedRow {
   kind?: string;
   type?: string;
   entityType?: string;
-  /** The wire envelope: `{id: 'listing:x', type, rank, data}` — `data`
-   *  carries the entity payload. Older flat rows put fields at top level;
-   *  both unwrap to the same entity. */
+  /** The wire envelope: `{id: 'listing:x', type, rank, data}` —
+   *  `/feed/discover` uses `{id, type, rank, mediaAspectRatio, decision,
+   *  data}`. `data` carries the entity payload in both; older flat rows
+   *  put fields at top level — both unwrap to the same entity. */
   data?: Record<string, unknown> | null;
+  rank?: number;
+  decision?: {
+    source?: unknown;
+    score?: unknown;
+    reasonCodes?: unknown;
+  } | null;
   listing?: BackendListingRow | null;
   poster?: Poster | null;
   look?: Look | null;
@@ -46,17 +88,35 @@ function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v : null;
 }
 
+function num(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
 function mapFeedRow(row: FeedRow): FeedUnit | null {
   const kind = row.kind ?? row.type ?? row.entityType ?? 'listing';
-  // The envelope's `data` is the entity — every /feed/home row wraps its
-  // payload there. Reading `row.listing`/`row.look` off the envelope
-  // returned null for every unit and silently emptied the live feed.
+  // The envelope's `data` is the entity — every /feed/home and
+  // /feed/discover row wraps its payload there. Reading `row.listing`/
+  // `row.look` off the envelope returned null for every unit and
+  // silently emptied the live feed.
   const data = (row.data ?? row) as Record<string, unknown>;
+  const rank = num(row.rank) ?? undefined;
+  const decision: FeedUnitDecision | undefined =
+    row.decision && typeof row.decision === 'object'
+      ? {
+          source: str(row.decision.source) ?? '',
+          score: num(row.decision.score) ?? 0,
+          reasonCodes: Array.isArray(row.decision.reasonCodes)
+            ? (row.decision.reasonCodes.filter(
+                (c): c is string => typeof c === 'string',
+              ) as string[])
+            : [],
+        }
+      : undefined;
   if (kind === 'listing') {
     const listing = mapBackendListingToListing(
       (row.listing ?? data) as unknown as BackendListingRow,
     );
-    return listing ? { kind: 'listing', listing } : null;
+    return listing ? { kind: 'listing', listing, rank, decision } : null;
   }
   if (kind === 'poster') {
     const src = (row.poster ?? data) as Record<string, unknown>;
@@ -74,7 +134,7 @@ function mapFeedRow(row: FeedRow): FeedUnit | null {
       authorUsername: str(src.creatorUsername),
       authorAvatar: str(src.creatorAvatarUrl),
     };
-    return { kind: 'poster', poster };
+    return { kind: 'poster', poster, rank, decision };
   }
   if (kind === 'look') {
     const src = (row.look ?? data) as Record<string, unknown>;
@@ -91,7 +151,31 @@ function mapFeedRow(row: FeedRow): FeedUnit | null {
       creatorUsername: str(src.creatorUsername),
       creatorAvatar: str(src.creatorAvatarUrl),
     };
-    return { kind: 'look', look };
+    return { kind: 'look', look, rank, decision };
+  }
+  if (kind === 'moodboard') {
+    // /feed/discover is the only feed that composes moodboards — the
+    // MoodboardSummary payload maps onto the domain board the tile unit
+    // consumes (`aspectRatio` stays null: the serve emits a 1.0
+    // placeholder, not measured geometry).
+    const src = (row.moodboard ?? data) as Record<string, unknown>;
+    const id = str(src.id);
+    const coverUri = str(src.coverImageUrl) ?? str(src.coverUri);
+    if (!id || !coverUri) return null;
+    const moodboard: Moodboard = {
+      id,
+      ownerId: str(src.creatorId) ?? str(src.ownerId) ?? '',
+      title: str(src.title) ?? '',
+      description: str(src.description),
+      coverUri,
+      curator: str(src.creatorUsername) ?? str(src.curator),
+      curatorAvatar: str(src.creatorAvatarUrl) ?? str(src.curatorAvatar),
+      aspectRatio: null,
+      itemCount: num(src.itemCount),
+      createdAt: str(src.createdAt) ?? undefined,
+      updatedAt: str(src.updatedAt) ?? undefined,
+    };
+    return { kind: 'moodboard', moodboard, rank, decision };
   }
   return null;
 }
@@ -100,6 +184,10 @@ export interface FeedPage {
   units: FeedUnit[];
   listings: Listing[];
   nextCursor: string | null;
+  /** listingId → composition meta, present only when the serve stamped a
+   *  decision block (/feed/discover). Feeds the "Why am I seeing this?"
+   *  sheet — empty for surfaces whose backend doesn't compose. */
+  metaByListing: Record<string, ComposedFeedMeta>;
 }
 
 async function fetchFeed(path: string, signal?: AbortSignal, params?: { cursor?: string; limit?: number }): Promise<FeedPage> {
@@ -111,15 +199,36 @@ async function fetchFeed(path: string, signal?: AbortSignal, params?: { cursor?:
   const units = (payload.items ?? [])
     .map(mapFeedRow)
     .filter((u): u is FeedUnit => u !== null);
+  const metaByListing: Record<string, ComposedFeedMeta> = {};
+  units.forEach((u, index) => {
+    if (u.kind !== 'listing' || !u.listing || !u.decision) return;
+    metaByListing[u.listing.id] = {
+      score: u.decision.score,
+      model: '',
+      policy: 'composed',
+      position: u.rank ?? index + 1,
+      reasonCodes: u.decision.reasonCodes,
+      componentScores: {},
+    };
+  });
   return {
     units,
     listings: units.filter((u): u is FeedUnit & { listing: Listing } => u.kind === 'listing' && !!u.listing).map((u) => u.listing),
     nextCursor: payload.nextCursor ?? null,
+    metaByListing,
   };
 }
 
 export function fetchHomeFeed(signal?: AbortSignal, params?: { cursor?: string; limit?: number }) {
   return fetchFeed('/feed/home', signal, params);
+}
+
+/** GET /feed/discover — the SlateOptimizer-composed discovery serve:
+ *  heterogeneous typed units (listings, looks, posters, moodboards)
+ *  under max-3-consecutive-type / 30%-seller-cap / freshness-floor
+ *  constraints, each carrying an inspectable decision block. */
+export function fetchDiscoverFeed(signal?: AbortSignal, params?: { cursor?: string; limit?: number }) {
+  return fetchFeed('/feed/discover', signal, params);
 }
 
 export function fetchTrendingFeed(signal?: AbortSignal, params?: { cursor?: string; limit?: number }) {

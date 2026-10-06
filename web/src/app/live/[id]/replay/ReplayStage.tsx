@@ -27,22 +27,22 @@ export function ReplayStage({
   return (
     <div
       ref={stageRef}
-      className="relative aspect-video w-full overflow-hidden rounded-xl bg-black"
+      className="relative aspect-video w-full overflow-hidden rounded-xl bg-scrim-ink"
     >
       {playbackFailed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-          <Icon name="warning" size={28} className="text-scrim-text-secondary" />
+          <Icon name="warning" size={32} className="text-scrim-text-secondary" />
           <p className="text-body-emphasis font-semibold text-scrim-text-primary">
             Couldn’t play this replay
           </p>
-          <p className="max-w-xs text-caption text-scrim-text-secondary">
+          <p className="max-w-bubble text-caption text-scrim-text-secondary">
             The recording link may have expired — fetching it again usually
             fixes it.
           </p>
           <button
             type="button"
             onClick={onRetryPlayback}
-            className="pressable mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-scrim-text-primary px-5 text-caption font-semibold text-black"
+            className="pressable mt-1 inline-flex h-10 items-center gap-2 rounded-md bg-scrim-text-primary px-5 text-caption font-semibold text-scrim-ink"
           >
             <Icon name="refresh" size={14} />
             Retry

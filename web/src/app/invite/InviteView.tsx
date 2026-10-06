@@ -138,7 +138,7 @@ export function InviteView() {
 
   if (isGuest || !user) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-10">
+      <div className="mx-auto max-w-compact px-4 py-10">
         <h1 className="text-screen-title text-text-primary">Invite &amp; earn</h1>
         <p className="mt-3 text-body text-text-secondary">
           Invite friends to ThryftVerse — the marketplace for second-hand fashion.
@@ -152,9 +152,9 @@ export function InviteView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-6 sm:px-0 lg:max-w-5xl lg:px-6 lg:py-10">
+    <div className="mx-auto w-full max-w-compact px-4 py-6 sm:px-0 lg:max-w-board lg:px-6 lg:py-10">
       <h1 className="text-screen-title text-text-primary">Invite &amp; earn</h1>
-      <p className="mt-2 max-w-md text-body text-text-secondary lg:max-w-lg">
+      <p className="mt-2 max-w-dialog text-body text-text-secondary lg:max-w-sheet">
         Invite friends to ThryftVerse — the marketplace for second-hand fashion.
         Friends who sign up with your code count toward your referrer tier.
       </p>
@@ -166,7 +166,7 @@ export function InviteView() {
       <div>
       {/* Referral code */}
       <section className="mt-8 border-t border-border-subtle pt-5" aria-labelledby="invite-code">
-        <h2 id="invite-code" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <h2 id="invite-code" className="text-label tracking-label text-text-muted">
           Your referral code
         </h2>
         {LIVE && codeQuery.isPending ? (
@@ -184,7 +184,7 @@ export function InviteView() {
         ) : code ? (
           <>
             <div className="mt-2 flex items-center justify-between gap-3">
-              <code className="select-all text-price-list tracking-[0.2em] text-text-primary">{code}</code>
+              <code className="select-all text-price-list tracking-widest text-text-primary">{code}</code>
               <Button variant="outline" size="sm" icon={copied === 'code' ? 'check' : 'document'} onClick={() => copy(code, 'code')}>
                 {copied === 'code' ? 'Copied' : 'Copy'}
               </Button>
@@ -201,14 +201,14 @@ export function InviteView() {
       {/* Invite link — only exists once a real code is issued */}
       {link ? (
         <section className="mt-8 border-t border-border-subtle pt-5" aria-labelledby="invite-link">
-          <h2 id="invite-link" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <h2 id="invite-link" className="text-label tracking-label text-text-muted">
             Your invite link
           </h2>
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="min-w-0 flex-1 truncate text-body text-text-secondary">{link}</p>
             <IconButton name="link" aria-label="Copy invite link" onClick={() => copy(link, 'link')} />
           </div>
-          <Button variant="primary" className="mt-3 w-full lg:w-auto lg:min-w-[200px]" icon="share" onClick={share}>
+          <Button variant="primary" className="mt-3 w-full lg:w-auto lg:min-w-50" icon="share" onClick={share}>
             Share invite
           </Button>
         </section>
@@ -246,7 +246,7 @@ export function InviteView() {
               <Stat value={stats.rewarded} label="Rewarded" accent />
             </div>
             {stats.creditsBalance > 0 ? (
-              <p className="mt-3 text-center text-body font-semibold text-success-text">
+              <p className="tnum mt-3 text-center text-body font-semibold text-success-text">
                 {formatPrice(stats.creditsBalance)} credit earned
               </p>
             ) : null}

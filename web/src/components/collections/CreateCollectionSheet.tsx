@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { useCollectionActions } from '@/lib/hooks/collections-queries';
 import type { UserCollection } from '@/lib/data/fixtures-collections';
@@ -93,13 +94,41 @@ export function CreateCollectionSheet({
           placeholder="e.g. Winter capsule"
           maxLength={60}
           autoFocus
-          className="mt-2 h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+          className="mt-2 h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
         />
 
         <p className="mt-5 text-label text-text-muted">
           Privacy
         </p>
-        <div role="radiogroup" aria-label="Collection privacy">
+        {/* APG radiogroup: one tab stop (the checked option), arrows and
+            Home/End select AND focus the next option (automatic
+            activation — the pattern the checkout SelectionList uses). */}
+        <div
+          role="radiogroup"
+          aria-label="Collection privacy"
+          onKeyDown={(e) => {
+            const idx = PRIVACY_OPTIONS.findIndex((o) => o.key === privacy);
+            let next = -1;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+              next = (idx + 1) % PRIVACY_OPTIONS.length;
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+              next = idx <= 0 ? PRIVACY_OPTIONS.length - 1 : idx - 1;
+            } else if (e.key === 'Home') {
+              next = 0;
+            } else if (e.key === 'End') {
+              next = PRIVACY_OPTIONS.length - 1;
+            } else {
+              return;
+            }
+            e.preventDefault();
+            const opt = PRIVACY_OPTIONS[next];
+            if (!opt) return;
+            setPrivacy(opt.key);
+            e.currentTarget
+              .querySelectorAll<HTMLElement>('[role="radio"]')
+              [next]?.focus();
+          }}
+        >
           {PRIVACY_OPTIONS.map((opt) => {
             const selected = privacy === opt.key;
             return (
@@ -108,6 +137,9 @@ export function CreateCollectionSheet({
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                // One tab stop — the checked radio (privacy always
+                // resolves to an option, so exactly one is tabbable).
+                tabIndex={selected ? 0 : -1}
                 onClick={() => setPrivacy(opt.key)}
                 className="pressable flex w-full items-center justify-between gap-3 border-b border-border-subtle py-3.5 text-left last:border-b-0"
               >
@@ -124,11 +156,7 @@ export function CreateCollectionSheet({
                     <span className="block text-meta text-text-muted">{opt.subtitle}</span>
                   </span>
                 </span>
-                {selected ? (
-                  <Icon name="check" filled size={22} className="text-brand" />
-                ) : (
-                  <span className="h-[22px] w-[22px] rounded-full border border-border" aria-hidden />
-                )}
+                <RadioMark checked={selected} />
               </button>
             );
           })}

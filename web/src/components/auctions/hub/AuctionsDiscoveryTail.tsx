@@ -11,7 +11,7 @@
 
 import { AppImage } from '@/components/ui/AppImage';
 import { ModuleSection } from '@/components/home/modules/ModuleSection';
-import { Rail } from '@/components/home/modules/Rail';
+import { Rail } from '@/components/ui/Rail';
 import { AuctionResultRow } from '@/components/auctions';
 import type { AuctionCategoryWorld } from '@/lib/api/services/auctions';
 import type { AuctionViewModel, MyBidStatus } from '@/lib/contracts/auction';
@@ -46,11 +46,10 @@ export function AuctionsDiscoveryTail({
                 <button
                   type="button"
                   onClick={() => onSelectCategory(world.categoryKey)}
-                  aria-label={
-                    world.availableCount
-                      ? `${world.displayName} — ${world.availableCount} auction${world.availableCount === 1 ? '' : 's'}`
-                      : `${world.displayName} — browse the category`
-                  }
+                  // The tile prints the category name and its live count; that
+                  // text is the button's name. The composed
+                  // "{name} — {n} auctions" label said the same thing in a
+                  // different order, which axe reads as a WCAG 2.4.4 mismatch.
                   className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-48"
                 >
                   {world.representativeImageUrl ? (

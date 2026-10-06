@@ -40,6 +40,7 @@ import {
   type LocaleMeta,
   type TParams,
 } from './locales';
+import { syncStoreAcrossTabs } from '@/lib/store/crossTabSync';
 
 interface LocaleState {
   locale: Locale;
@@ -74,6 +75,11 @@ export const useLocaleStore = create<LocaleState>()(
     },
   ),
 );
+
+// Cross-tab sync — a language change in one tab re-renders every other
+// open tab in the new locale (PlatformRuntime re-mirrors lang/dir on
+// the rehydrate).
+syncStoreAcrossTabs({ store: useLocaleStore });
 
 export interface UseLocale {
   locale: Locale;

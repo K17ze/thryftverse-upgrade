@@ -18,7 +18,15 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { formatPrice } from '@/lib/utils/format';
-import { OfferToLikersSheet, type OfferToLikersSendParams } from './OfferToLikersSheet';
+import dynamic from 'next/dynamic';
+import type { OfferToLikersSendParams } from './OfferToLikersSheet';
+
+// The composer mounts only behind the owner's CTA — its chunk fetches on
+// first open instead of riding every owner PDP.
+const OfferToLikersSheet = dynamic(
+  () => import('./OfferToLikersSheet').then((m) => m.OfferToLikersSheet),
+  { ssr: false },
+);
 
 interface OfferToLikersProps {
   listing: Listing;
@@ -147,13 +155,15 @@ export function OfferToLikers({ listing }: OfferToLikersProps) {
       >
         Offer to {likerCount} {likerCount === 1 ? 'liker' : 'likers'}
       </Button>
-      <OfferToLikersSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        listing={listing}
-        sending={sending}
-        onSend={handleSend}
-      />
+      {sheetOpen ? (
+        <OfferToLikersSheet
+          open
+          onClose={() => setSheetOpen(false)}
+          listing={listing}
+          sending={sending}
+          onSend={handleSend}
+        />
+      ) : null}
     </>
   );
 }

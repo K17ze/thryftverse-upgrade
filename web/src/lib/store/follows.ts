@@ -14,6 +14,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { DATA_MODE } from '@/lib/api/client';
 import { fetchFollowingIds, followUser, unfollowUser } from '@/lib/api/services/users';
 import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 /** Demo-session seed — fixture mode only. Seeding a live account with
  *  fixture ids would mark strangers "followed" who the member never
@@ -23,7 +24,11 @@ const FIXTURE_SEED = ['u3', 'u5'];
 interface FollowsState {
   /** User ids the session follows. */
   followingIds: string[];
-  toggleFollow: (userId: string) => void;
+  /** Optimistic toggle — resolves true once the state is durable
+   *  (fixture: immediately; live: after the write lands). False means
+   *  the write failed and the local change was rolled back, so callers
+   *  can toast the real outcome instead of silence. */
+  toggleFollow: (userId: string) => Promise<boolean>;
   isFollowing: (userId: string) => boolean;
   /** Live-mode seed — union server-observed "viewer follows" edges into
    *  the persisted set (follow lists carry per-row isFollowing). Union-
@@ -38,18 +43,31 @@ export const useFollows = create<FollowsState>()(
     (set, get) => ({
       followingIds: DATA_MODE === 'live' ? [] : FIXTURE_SEED,
       toggleFollow: (userId) => {
-        const before = get().followingIds;
-        const nowFollowing = !before.includes(userId);
-        set({
+        const nowFollowing = !get().followingIds.includes(userId);
+        set((s) => ({
           followingIds: nowFollowing
-            ? [...before, userId]
-            : before.filter((id) => id !== userId),
-        });
-        if (DATA_MODE !== 'live') return;
-        // Optimistic mirror — a failed write reverts to the pre-toggle set.
-        void (nowFollowing ? followUser(userId) : unfollowUser(userId)).catch(() =>
-          set({ followingIds: before }),
-        );
+            ? [...s.followingIds, userId]
+            : s.followingIds.filter((id) => id !== userId),
+        }));
+        if (DATA_MODE !== 'live') return Promise.resolve(true);
+        // Optimistic mirror — a failed write rolls the row back only
+        // while it still holds this toggle's outcome; a newer toggle of
+        // the same user is the fresher intent and stands (the
+        // coownWatchlist grammar — never a whole-list snapshot, which
+        // would stomp concurrent toggles of other users).
+        return (nowFollowing ? followUser(userId) : unfollowUser(userId))
+          .then(() => true)
+          .catch(() => {
+            set((s) => ({
+              followingIds:
+                s.followingIds.includes(userId) === nowFollowing
+                  ? nowFollowing
+                    ? s.followingIds.filter((id) => id !== userId)
+                    : [...s.followingIds, userId]
+                  : s.followingIds,
+            }));
+            return false;
+          });
       },
       isFollowing: (userId) => get().followingIds.includes(userId),
       seedFollowing: (userIds) => {
@@ -68,6 +86,12 @@ export const useFollows = create<FollowsState>()(
     },
   ),
 );
+
+// Cross-tab sync — a follow toggled in one tab reflects in every other
+// tab's Follow buttons; a storage wipe resets to the cold-load initial
+// (the fixture seed in fixture mode, empty in live, where
+// hydrateFollows re-arms the server read anyway).
+syncStoreAcrossTabs({ store: useFollows });
 
 /**
  * Live mode: pull the server-authoritative following list once the session

@@ -97,7 +97,7 @@ export function SmartSellCard({ listingId, listingPrice }: SmartSellCardProps) {
           Sign in to manage Smart Sell on this listing.
         </p>
       ) : stateQuery.isLoading ? (
-        <div className="mt-4" aria-busy aria-label="Loading Smart Sell settings">
+        <div role="status" className="mt-4" aria-busy aria-label="Loading Smart Sell settings">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-2 h-11 w-full max-w-55 rounded-md" />
         </div>

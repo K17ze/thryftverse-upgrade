@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
@@ -132,7 +133,7 @@ export function Dac7Section() {
       </div>
 
       {open ? (
-        <div className="mt-4 rounded-lg border border-border-subtle bg-surface p-4">
+        <div className="mt-4 rounded-lg border border-border bg-surface p-4">
           <div className="mb-4 flex items-center justify-between">
             <p className="text-section-title font-semibold text-text-primary">Tax details</p>
             <button
@@ -171,7 +172,7 @@ export function Dac7Section() {
             placeholder="Your TIN / National Insurance number"
             autoCapitalize="characters"
             autoComplete="off"
-            className="h-11 w-full rounded-md border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className="h-11 w-full rounded-md border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
 
           <p className="mb-1.5 mt-4 text-caption font-semibold text-text-secondary">
@@ -197,16 +198,7 @@ export function Dac7Section() {
             onClick={() => setSelfDeclared((v) => !v)}
             className="pressable mt-4 flex min-h-11 w-full items-center gap-3 rounded-md py-2 text-left"
           >
-            <span
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${
-                selfDeclared ? 'border-brand bg-brand' : 'border-border'
-              }`}
-              aria-hidden
-            >
-              {selfDeclared ? (
-                <Icon name="check" size={14} className="text-text-inverse" />
-              ) : null}
-            </span>
+            <CheckMark checked={selfDeclared} />
             <span className="flex-1 text-body text-text-secondary">
               I confirm this tax information is accurate and complete
             </span>

@@ -7,7 +7,7 @@
  * truthful count of what's in view.
  */
 
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type {
   ListingSortKey,
   ListingStatus,

@@ -26,11 +26,13 @@ import { isQuietHoursActive, useSettingsPrefs } from '@/lib/store/settingsPrefs'
 import { Button } from '@/components/ui/Button';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { NotificationRow } from '@/components/notifications/NotificationRow';
 import { NotificationFilterSheet } from '@/components/notifications/NotificationFilterSheet';
+import { NotificationsFilterRail } from '@/components/notifications/NotificationsFilterRail';
 import { NotificationsSkeleton } from '@/components/notifications/NotificationsSkeleton';
 import {
   aggregateNotificationEntries,
@@ -41,6 +43,7 @@ import {
   notificationFilterEmpty,
   serverNotificationFilterCounts,
   NOTIFICATION_FILTERS,
+  NOTIFICATION_OVERFLOW_FILTERS,
   type NotificationFilter,
   type NotificationRowModel,
 } from '@/components/notifications/viewModel';
@@ -53,8 +56,11 @@ export default function NotificationsPage() {
   // Load more paginates within the filter, client-side pass-through in
   // fixture mode (filterNotifications below still applies it).
   const [filter, setFilter] = useState<NotificationFilter>('all');
-  // Tab↔panel pairing base — the filter tabs own the feed region below.
+  // Tab↔panel pairing bases — the horizontal tabs (<lg) own the panel id;
+  // the desktop rail (lg+) owns the tab ids the panel is labelled by. Both
+  // resolve at every viewport: hidden elements still name via accName.
   const tabsId = useId();
+  const railId = useId();
   const {
     data: feed,
     isLoading,
@@ -190,10 +196,10 @@ export default function NotificationsPage() {
   };
 
   return (
-    // Centered feed column — widened at lg so rows can carry real
-    // columns (icon | copy | entity thumb | time/actions) instead of
-    // staying a phone-width strip.
-    <div className="mx-auto w-full max-w-column px-4 py-8 sm:px-6 lg:max-w-page">
+    // Two-pane at lg: a sticky filter rail (the complete vocabulary the
+    // <lg funnel sheet lists) beside the feed stream — the feed stops
+    // reading as a phone-width strip and uses the viewport honestly.
+    <div className="mx-auto w-full max-w-column px-4 py-8 sm:px-6 lg:max-w-wide">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h1 className="text-screen-title text-text-primary">
           Notifications
@@ -209,25 +215,27 @@ export default function NotificationsPage() {
               Mark all read
             </Button>
           ) : null}
+          {/* Overflow funnel — below lg the sheet carries the tail
+              filters; at lg the rail already lists the complete set. */}
           <IconButton
             name="filter"
             aria-label="Filter notifications"
             aria-haspopup="dialog"
             aria-expanded={filterSheetOpen}
             size={20}
+            className="lg:hidden"
             onClick={() => setFilterSheetOpen(true)}
           />
           {/* Preferences shortcut — the mobile NotificationHeaderActions
               gear; a pure destination, so a real link with the icon-button
               chrome (44px transparent target) rather than a button that
               pushes a route. */}
-          <Link
+          <IconButton
+            name="settings"
             href="/settings/notifications"
             aria-label="Notification settings"
-            className="pressable inline-flex h-11 w-11 items-center justify-center rounded-full text-text-primary hover:bg-brand-subtle"
-          >
-            <Icon name="settings" size={20} />
-          </Link>
+            size={20}
+          />
         </div>
       </div>
 
@@ -247,10 +255,11 @@ export default function NotificationsPage() {
         </Link>
       ) : null}
 
-      {/* Section tabs — All / Unread / Orders. Text tabs on the hairline
-          baseline, counts from the dataset's own per-filter derivation. */}
+      {/* Section tabs — the primary six filters as text tabs on the
+          hairline baseline. Below lg only; at lg the left rail owns the
+          complete filter vocabulary and this strip leaves the a11y tree. */}
       <Tabs
-        className="-mx-4 mt-3 sm:-mx-6"
+        className="-mx-4 mt-3 sm:-mx-6 lg:hidden"
         railClassName="px-1 sm:px-3"
         tabs={NOTIFICATION_FILTERS.map((f) => ({
           key: f.key,
@@ -263,6 +272,20 @@ export default function NotificationsPage() {
         idBase={tabsId}
       />
 
+      {/* lg two-pane — facet rail | feed stream. The rail carries every
+          filter (NOTIFICATION_OVERFLOW_FILTERS) with honest counts; the
+          stream keeps the sectioned row board. Below lg the rail is
+          hidden and the stream fills the column as before. */}
+      <div className="lg:mt-4 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-x-12">
+      <NotificationsFilterRail
+        filters={NOTIFICATION_OVERFLOW_FILTERS}
+        active={filter}
+        counts={filterCounts}
+        onSelect={setFilter}
+        idBase={railId}
+        panelId={tabPanelId(tabsId, filter)}
+      />
+
       {/* StateGate resolves loading/error/offline from the notifications
           registry entry (offline reads "You're offline"); the per-filter
           empties stay bespoke — notificationFilterEmpty carries context
@@ -271,7 +294,8 @@ export default function NotificationsPage() {
       <div
         role="tabpanel"
         id={tabPanelId(tabsId, filter)}
-        aria-labelledby={tabId(tabsId, filter)}
+        aria-labelledby={tabId(railId, filter)}
+        className="min-w-0"
       >
       <StateGate
         domain="notifications"
@@ -303,7 +327,7 @@ export default function NotificationsPage() {
             <section key={g.label} aria-label={g.label} className="mt-6">
               <div className="flex items-center gap-2 px-2">
                 {g.attention ? (
-                  <Icon name="alert" size={13} className="text-danger-text" aria-hidden />
+                  <Icon name="alert" size={14} className="text-danger-text" aria-hidden />
                 ) : null}
                 <h2
                   className={`text-label ${
@@ -339,8 +363,8 @@ export default function NotificationsPage() {
           </div>
 
           {/* Feed pagination — the service's nextCursor drives Load more;
-              a failed page gets an honest retry, an exhausted feed ends
-              quietly. */}
+              a failed page gets an honest retry, an exhausted feed signs
+              off with the shared end marker. */}
           {hasNextPage || isFetchingNextPage || isFetchNextPageError ? (
             <div className="mt-6 flex justify-center">
               <Button
@@ -356,10 +380,13 @@ export default function NotificationsPage() {
                     : 'Load more'}
               </Button>
             </div>
-          ) : null}
+          ) : (
+            <ListEnd />
+          )}
         </>
       )}
       </StateGate>
+      </div>
       </div>
 
       <NotificationFilterSheet

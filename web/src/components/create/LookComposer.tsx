@@ -248,7 +248,7 @@ export function LookComposer({ draft, initialFile, onDraftSaved, onBack }: LookC
             rows={3}
             placeholder="Tell the story behind the fit…"
             disabled={busy}
-            className="w-full rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+            className="w-full rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
           />
         </SellField>
 

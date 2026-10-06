@@ -50,7 +50,7 @@ export function AuctionRunwayCard({
 
   return (
     <article className="group relative flex h-full flex-col">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-alt sm:aspect-[16/10] lg:aspect-auto lg:min-h-80 lg:flex-1">
+      <div className="relative aspect-landscape w-full overflow-hidden rounded-xl bg-surface-alt sm:aspect-hero lg:aspect-auto lg:min-h-80 lg:flex-1">
         <AppImage
           src={auction.image}
           alt={auction.title}
@@ -80,16 +80,16 @@ export function AuctionRunwayCard({
 
       <div className="flex items-end justify-between gap-4 px-1 pt-3">
         <div className="min-w-0">
-          <h3 className="clamp-1 text-item-title font-semibold text-text-primary">
+          <p className="clamp-1 text-item-title font-semibold text-text-primary">
             {auction.title}
-          </h3>
+          </p>
           <div className="mt-1 flex items-center gap-1.5 text-text-secondary">
             {/* Live payloads without a seller projection render no row —
                 "@seller" would fabricate attribution. */}
             {seller ? (
               <>
                 <Avatar src={seller.avatar} name={seller.username} size={20} />
-                <span className="clamp-1 text-meta font-medium">
+                <span className="clamp-1 text-meta">
                   @{seller.username}
                 </span>
               </>
@@ -98,7 +98,7 @@ export function AuctionRunwayCard({
                 carries no verification field, so the badge stays off
                 rather than being assumed. */}
             {seller && 'isVerified' in seller && seller.isVerified ? (
-              <Icon name="verified" size={11} className="text-commerce-trust" />
+              <Icon name="verified" size={12} className="text-commerce-trust" />
             ) : null}
           </div>
         </div>
@@ -155,9 +155,9 @@ export function AuctionSupportingTile({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="clamp-2 text-body-emphasis font-medium text-text-primary">
+        <p className="clamp-2 text-body-emphasis font-medium text-text-primary">
           {auction.title}
-        </h3>
+        </p>
         <p
           className={`tnum mt-1 text-meta font-semibold ${
             urgency === 'final'

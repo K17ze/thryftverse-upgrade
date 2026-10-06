@@ -19,13 +19,13 @@
  */
 
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useCollectionEdits, type CollectionOverlay } from '@/lib/store/collectionEdits';
 import { useMoodboardEdits, type MoodboardOverlay } from '@/lib/store/moodboards';
 import { useHydrated } from '@/lib/store/useStore';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
-import { fetchMyMoodboards } from '@/lib/api/services/social';
+import type { Moodboard } from '@/lib/contracts/domain';
+import { useMyMoodboards } from '@/lib/hooks/moodboard-queries';
 import { useUserCollections } from '@/lib/hooks/collections-queries';
 import { boardsForOwner, type ProfileBoard } from './fixtures';
 import { useBoardPrefs } from './boardPrefs';
@@ -45,15 +45,18 @@ const LIVE = DATA_MODE === 'live';
 const EMPTY_MOODBOARD_EDITS: Record<string, MoodboardOverlay> = {};
 const EMPTY_COLLECTION_EDITS: Record<string, CollectionOverlay> = {};
 
-/** The session member's live moodboards — the same query key the
- *  /moodboards hub uses, so both surfaces share one cache. */
-function useMyLiveMoodboards(enabled: boolean) {
-  return useQuery({
-    queryKey: ['moodboards', 'mine'],
-    queryFn: ({ signal }) => fetchMyMoodboards(signal),
-    enabled,
-    staleTime: 60_000,
-  });
+/** The session member's live moodboards — the same paginated read the
+ *  /moodboards hub runs (one cache, one page grammar); the grid flattens
+ *  the loaded pages. */
+function useMyLiveMoodboards(enabled: boolean, sessionUserId?: string) {
+  const query = useMyMoodboards({ enabled, ownerId: sessionUserId });
+  const boards = useMemo(
+    // Enabled is live-gated — loaded pages always carry Moodboard rows.
+    () =>
+      (query.data?.pages ?? []).flatMap((p) => p.items) as Moodboard[],
+    [query.data],
+  );
+  return { ...query, data: boards };
 }
 
 export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBoard[] {
@@ -74,7 +77,10 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
   // don't fire it for guests or when deriving someone else's profile.
   const { data: collections } = useUserCollections({ enabled: !!user });
   // Live moodboards resolve only for the session member's own profile.
-  const { data: liveMoodboards } = useMyLiveMoodboards(LIVE && !!user && ownerId === user.id);
+  const { data: liveMoodboards } = useMyLiveMoodboards(
+    LIVE && !!user && ownerId === user.id,
+    user?.id,
+  );
 
   return useMemo(() => {
     const byId = new Map<string, OwnerBoard>();
@@ -98,7 +104,7 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
       // Live moodboards — the list wire carries title/cover/thumbs/counts,
       // not membership, so itemIds stay empty and cards render the wire's
       // itemCount + thumbs instead of a fabricated "0 items".
-      for (const b of liveMoodboards ?? []) {
+      for (const b of liveMoodboards) {
         if (byId.has(b.id)) continue;
         byId.set(b.id, {
           id: b.id,

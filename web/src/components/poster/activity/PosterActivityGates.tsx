@@ -30,7 +30,7 @@ export function PosterActivityGates({
 }) {
   if (isLoading || (isLive && sessionLoading)) {
     return (
-      <div
+      <div role="status"
         className="mx-auto max-w-narrow pb-16 lg:max-w-content"
         aria-busy
         aria-label="Loading story activity"

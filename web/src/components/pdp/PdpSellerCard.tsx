@@ -52,7 +52,7 @@ export function PdpSellerCard({
             @{sellerUsername}
           </Link>
           {seller?.verified === true || sellerTrust?.verified === true ? (
-            <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" />
+            <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />
           ) : null}
         </p>
         {typeof seller?.rating === 'number' || typeof sellerTrust?.rating === 'number' ? (

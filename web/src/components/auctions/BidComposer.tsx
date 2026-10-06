@@ -13,6 +13,7 @@ import { useState } from 'react';
 import type { AuctionViewModel } from '@/lib/contracts/auction';
 import { BID_INCREMENT_RATE } from '@/lib/contracts/auction';
 import { Button } from '@/components/ui/Button';
+import { SwitchMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatPrice } from '@/lib/utils/format';
@@ -37,6 +38,12 @@ interface BidComposerProps {
   ladder: number[];
   isGuest: boolean;
   pending: boolean;
+  /** The viewer's own pending pre-bid — served only to the bidder, only
+   *  on a scheduled lot. Amounts are theirs alone; everyone else sees
+   *  the count. */
+  pendingPreBid?: { amountGbp: number; maxBidGbp: number | null } | null;
+  withdrawingPreBid?: boolean;
+  onWithdrawPreBid?: () => void;
   leading: boolean;
   outbid: boolean;
   proxyMax: number | null;
@@ -52,6 +59,9 @@ export function BidComposer({
   ladder,
   isGuest,
   pending,
+  pendingPreBid = null,
+  withdrawingPreBid = false,
+  onWithdrawPreBid,
   leading,
   outbid,
   proxyMax,
@@ -78,6 +88,36 @@ export function BidComposer({
 
   return (
     <div className="flex flex-col gap-2.5">
+      {pendingPreBid ? (
+        // The bidder's own queued commitment — the only place an absentee
+        // amount is ever rendered, and only to its owner.
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-lg border border-border bg-surface-alt p-3"
+        >
+          <Icon name="clock" size={18} className="shrink-0 text-text-secondary" />
+          <div className="min-w-0 flex-1">
+            <p className="text-caption font-semibold text-text-primary">Pre-bid queued</p>
+            <p className="tnum text-caption text-text-secondary">
+              {formatPrice(pendingPreBid.amountGbp)} enters when bidding opens
+              {pendingPreBid.maxBidGbp != null
+                ? ` · max ${formatPrice(pendingPreBid.maxBidGbp)}`
+                : ''}
+            </p>
+          </div>
+          {onWithdrawPreBid ? (
+            <button
+              type="button"
+              onClick={onWithdrawPreBid}
+              disabled={withdrawingPreBid}
+              className="pressable min-h-11 shrink-0 px-2 text-caption font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+            >
+              {withdrawingPreBid ? 'Withdrawing…' : 'Withdraw'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {leading ? (
         <div
           role="status"
@@ -136,16 +176,21 @@ export function BidComposer({
             inputMode="decimal"
             autoComplete="off"
             placeholder={amountPlaceholder(minimum)}
-            aria-label={`Your bid in pounds — minimum ${formatPrice(minimum)}`}
+            aria-label={
+              upcoming
+                ? `Your pre-bid in pounds — minimum ${formatPrice(minimum)}`
+                : `Your bid in pounds — minimum ${formatPrice(minimum)}`
+            }
             aria-invalid={invalid}
-            disabled={upcoming}
-            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text outline-none placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
+            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
           />
         </div>
 
         {invalid ? (
           <p className="text-caption text-danger-text" role="alert">
-            Bid at least {formatPrice(minimum)} — the current bid plus {INCREMENT_PCT}%.
+            {upcoming
+              ? `Pre-bid at least ${formatPrice(minimum)} — the opening price plus the increment.`
+              : `Bid at least ${formatPrice(minimum)} — the current bid plus ${INCREMENT_PCT}%.`}
           </p>
         ) : null}
 
@@ -160,17 +205,9 @@ export function BidComposer({
             setMaxBidOn((on) => !on);
             if (maxBidOn) setMaxBidInput('');
           }}
-          disabled={upcoming}
           className="pressable flex min-h-11 items-center gap-2.5 self-start py-1 text-caption font-medium text-text-primary disabled:opacity-50"
         >
-          <span
-            aria-hidden
-            className={`flex h-5 w-5 items-center justify-center rounded-sm border ${
-              maxBidOn ? 'border-brand bg-brand text-text-inverse' : 'border-border'
-            }`}
-          >
-            {maxBidOn ? <Icon name="check" size={13} /> : null}
-          </span>
+          <SwitchMark checked={maxBidOn} />
           Set maximum bid
           <span className="text-meta font-normal text-text-muted">optional</span>
         </button>
@@ -188,8 +225,7 @@ export function BidComposer({
                 placeholder={amountPlaceholder(stepFrom(intent || minimum))}
                 aria-label="Maximum bid in pounds (optional)"
                 aria-invalid={maxInvalid}
-                disabled={upcoming}
-                className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text outline-none placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
+                className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
               />
             </div>
             {maxInvalid ? (
@@ -198,9 +234,13 @@ export function BidComposer({
               </p>
             ) : (
               <p className="text-meta text-text-muted">
-                {LIVE
-                  ? 'We’ll bid the minimum needed to keep you in the lead — up to your max. Other bidders can’t see it.'
-                  : 'The most you’d pay — this demo doesn’t place automatic bids for you. Other bidders can’t see it.'}
+                {upcoming
+                  ? LIVE
+                    ? 'We’ll bid the minimum needed to keep you in the lead once bidding opens — up to your max. Nobody else can see it.'
+                    : 'The most you’d pay — queued on this device; the demo doesn’t place automatic bids. Nobody else can see it.'
+                  : LIVE
+                    ? 'We’ll bid the minimum needed to keep you in the lead — up to your max. Other bidders can’t see it.'
+                    : 'The most you’d pay — this demo doesn’t place automatic bids for you. Other bidders can’t see it.'}
               </p>
             )}
           </>
@@ -211,25 +251,36 @@ export function BidComposer({
           variant="primary"
           size="lg"
           fullWidth
-          disabled={upcoming || pending || maxInvalid}
+          className="tnum"
+          disabled={pending || maxInvalid}
         >
           {isGuest
-            ? 'Sign in to bid'
+            ? upcoming
+              ? 'Sign in to pre-bid'
+              : 'Sign in to bid'
             : pending
-              ? 'Placing bid…'
-              : inputEmpty
-                ? `Place bid · ${formatPrice(minimum)}`
-                : `Bid ${formatPrice(intent)}`}
+              ? upcoming
+                ? 'Placing pre-bid…'
+                : 'Placing bid…'
+              : upcoming
+                ? inputEmpty
+                  ? `Place pre-bid · ${formatPrice(minimum)}`
+                  : `Pre-bid ${formatPrice(intent)}`
+                : inputEmpty
+                  ? `Place bid · ${formatPrice(minimum)}`
+                  : `Bid ${formatPrice(intent)}`}
         </Button>
 
         {upcoming ? (
           <p className="text-caption text-text-secondary">
-            Bidding opens when the auction goes live.
+            {LIVE
+              ? 'Pre-bids enter the book when bidding opens — equal maxes go to the earlier one.'
+              : 'Pre-bids enter the book when bidding opens — queued on this device in the demo.'}
           </p>
         ) : null}
       </form>
 
-      {!upcoming ? (
+      {(
         // Quick increments — the rungs above the floor (the floor itself
         // is already the empty-input submit label, so the first ladder
         // step would only restate it). One quiet chip grammar, equal
@@ -239,16 +290,16 @@ export function BidComposer({
             <button
               key={amount}
               type="button"
-              disabled={upcoming || pending}
+              disabled={pending}
               onClick={() => onQuickBid(amount)}
-              aria-label={`Bid ${formatPrice(amount)}`}
+              aria-label={upcoming ? `Pre-bid ${formatPrice(amount)}` : `Bid ${formatPrice(amount)}`}
               className="pressable h-11 flex-1 rounded-md bg-surface-alt text-caption font-semibold tnum text-text-primary hover:bg-surface-raised disabled:opacity-50"
             >
               {formatPrice(amount)}
             </button>
           ))}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

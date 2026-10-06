@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import type { PosterArchiveStory } from '@/lib/data/fixtures-posters';
 
 interface PosterBottomScrimProps {
@@ -65,16 +65,20 @@ export function PosterBottomScrim({
             placeholder={`Reply to @${authorUsername ?? 'author'}…`}
             aria-label={`Reply to @${authorUsername ?? 'author'}`}
             maxLength={500}
-            className="h-10 min-w-0 flex-1 rounded-full bg-overlay px-4 text-body text-scrim-text-primary outline-none placeholder:text-scrim-text-secondary focus:ring-1 focus:ring-white/60"
+            className="h-10 min-w-0 flex-1 rounded-md bg-overlay px-4 text-body text-scrim-text-primary outline-none placeholder:text-scrim-text-secondary focus-visible:ring-2 focus-visible:ring-scrim-text-primary/60"
           />
-          <button
+          {/* Send converges on the live-chat grammar: inside a scrim the
+              control is transparent + drop-scrim, not a filled circle —
+              fills are only for controls on bare media. */}
+          <IconButton
+            name="send"
             type="submit"
+            onMedia
             disabled={!replyDraft.trim() || sendingReply}
             aria-label="Send reply"
-            className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity disabled:opacity-50"
-          >
-            <Icon name="send" size={17} />
-          </button>
+            size={18}
+            className="shrink-0"
+          />
         </form>
       ) : null}
     </div>

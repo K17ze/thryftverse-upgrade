@@ -30,7 +30,9 @@ export function ReminderToggle({ session, className = '' }: ReminderToggleProps)
     <button
       type="button"
       onClick={() => {
-        const willRemind = toggle(session);
+        const willRemind = toggle(session, () =>
+          show("Couldn't update the reminder — try again", 'error'),
+        );
         // Mode-honest copy — live mode posts a real reminder through the
         // service; fixture mode only keeps the flag on this surface. The
         // host name resolves from the room's own projection first (live
@@ -47,7 +49,7 @@ export function ReminderToggle({ session, className = '' }: ReminderToggleProps)
         );
       }}
       aria-pressed={isReminded}
-      className={`pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-caption font-semibold ${
+      className={`pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-caption font-semibold ${
         isReminded
           ? 'bg-brand-subtle text-text-primary'
           : 'bg-surface-alt text-text-primary hover:bg-surface-raised'

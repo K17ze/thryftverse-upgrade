@@ -27,7 +27,7 @@ export function SummaryStep({ outcome, onReviewDrafts, onRestart }: SummaryStepP
       <h1 className="text-screen-title text-text-primary">
         {nothingImported ? 'Nothing was imported' : 'Import complete'}
       </h1>
-      <p className="mt-2 max-w-md text-body text-text-secondary">
+      <p className="mt-2 max-w-dialog text-body text-text-secondary">
         {nothingImported
           ? 'Every row was skipped — fix the file and try again.'
           : `${outcome.importedCount} draft${outcome.importedCount === 1 ? '' : 's'} created from ${origin} — private until you publish.`}

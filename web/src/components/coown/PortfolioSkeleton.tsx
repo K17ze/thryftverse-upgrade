@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 /** Portfolio skeleton — mirrors summary, positions and orders geometry. */
 export function PortfolioSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading portfolio">
+    <div role="status" aria-busy="true" aria-label="Loading portfolio">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Skeleton className="h-9 w-44" />
         <Skeleton className="h-5 w-24" />

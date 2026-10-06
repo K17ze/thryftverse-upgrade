@@ -58,7 +58,7 @@ function ClosetRow({ member }: { member: ClosetRowData }) {
                 <Icon
                   name="verified"
                   filled
-                  size={13}
+                  size={14}
                   className="shrink-0 text-commerce-trust"
                 />
               ) : null}

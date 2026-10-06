@@ -30,6 +30,8 @@ import {
 } from '@/lib/data/fixtures-commerce';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 import type { Listing } from '@/lib/contracts/domain';
+import type { ShopBoostEnrolment } from '@/lib/api/services/sellerHub';
+import { getListingCoverUri } from '@/lib/utils/media';
 
 const img = (id: string, w = 400) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
@@ -382,6 +384,23 @@ function saleRecordFor(
 }
 
 const coverFor = (listingId: string) => saleRecordFor(listingId)?.image ?? '';
+
+/**
+ * Category/subcategory lookup across active + archived seller listings
+ * (W28-C) — the fixture parcel-size recommendation stays category-grounded
+ * for queue jobs whose listing has already archived (ml4, ml6).
+ */
+export function saleListingTaxonomyFor(
+  listingId: string,
+): { category: string | null; subcategory: string | null } | null {
+  const active = MY_LISTINGS.find((l) => l.id === listingId);
+  if (active) {
+    return { category: active.category, subcategory: active.subcategory ?? null };
+  }
+  const sold = ARCHIVE_SALES.find((s) => s.id === listingId);
+  if (sold) return { category: sold.category, subcategory: null };
+  return null;
+}
 
 /**
  * The dispatch queue. ml1/ml2 carry open orders — the listing stays live
@@ -1009,8 +1028,11 @@ export interface SellerPromotionFixture {
   dailyBudgetGbp: number;
   durationDays: number;
   startsAt: string;
-  endsAt: string;
+  /** NULL for shop-boost enrolments — they run while the boost is on. */
+  endsAt: string | null;
   createdAt: string;
+  /** Id of the demo Boost shop row that enrolled this promotion. */
+  shopBoostId?: string;
   /** Always true — the manage surface renders the demo disclosure. */
   demo: true;
 }
@@ -1020,9 +1042,13 @@ const SELLER_PROMOTIONS: SellerPromotionFixture[] = [];
 export function sellerPromotions(): SellerPromotionFixture[] {
   // Retire rows whose window has passed — same truth rule as the backend,
   // which ends a promotion at ends_at rather than leaving it 'active'.
+  // Boost-shop rows are open-ended (endsAt null) and only end with the
+  // boost or an explicit End.
   const now = Date.now();
   for (const p of SELLER_PROMOTIONS) {
-    if (p.status !== 'ended' && Date.parse(p.endsAt) <= now) p.status = 'ended';
+    if (p.status !== 'ended' && p.endsAt && Date.parse(p.endsAt) <= now) {
+      p.status = 'ended';
+    }
   }
   return [...SELLER_PROMOTIONS].sort(
     (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
@@ -1068,7 +1094,7 @@ export function setSellerPromotionStatus(
   if (action === 'pause' && row.status === 'active') row.status = 'paused';
   if (action === 'resume' && row.status === 'paused') {
     // A resumable window is an honest one — ended promotions stay ended.
-    if (Date.parse(row.endsAt) <= Date.now()) row.status = 'ended';
+    if (row.endsAt && Date.parse(row.endsAt) <= Date.now()) row.status = 'ended';
     else row.status = 'active';
   }
   if (action === 'end' && row.status !== 'ended') row.status = 'ended';
@@ -1079,6 +1105,129 @@ export function setSellerPromotionStatus(
     );
   }
   return row;
+}
+
+// ── Boost shop — session-local mirror of /seller/shop-boost ──────────────
+// Demo-mode counterpart of the live whole-shop toggle: enabling enrols
+// every promotable fixture listing as a `shopBoost` demo row at the chosen
+// per-listing daily budget, so the honest daily cost reads
+// per-listing-budget × boosted listings. No spend is debited and no
+// placement is delivered — the surface discloses demo state.
+
+export interface SellerShopBoostFixture {
+  id: string;
+  perListingDailyBudgetGbp: number;
+  startedAt: string;
+  /** Live count — derived from the enrolment rows, never stored. */
+  boostedListings: number;
+  /** boostedListings × per-listing budget — the committed per-day total. */
+  dailyTotalGbp: number;
+  /** The per-listing breakdown the live payload carries — derived from the
+   *  same enrolment rows. Spend is honestly zero: the demo debits nothing. */
+  enrolments: ShopBoostEnrolment[];
+  demo: true;
+}
+
+let SELLER_SHOP_BOOST: {
+  id: string;
+  perListingDailyBudgetGbp: number;
+  startedAt: string;
+} | null = null;
+let shopBoostSeq = 0;
+
+export function sellerShopBoost(): SellerShopBoostFixture | null {
+  if (!SELLER_SHOP_BOOST) return null;
+  const boostId = SELLER_SHOP_BOOST.id;
+  const boostedListings = SELLER_PROMOTIONS.filter(
+    (p) => p.shopBoostId === boostId && p.status === 'active',
+  ).length;
+  // Same breakdown shape as the live payload — live enrolments only,
+  // resolved against the real fixture listings for title/thumb. No spend
+  // is ever debited in demo, so the honest spend figures are zero.
+  const enrolments: ShopBoostEnrolment[] = SELLER_PROMOTIONS.filter(
+    (p) => p.shopBoostId === boostId && p.status !== 'ended',
+  ).map((p) => {
+    const listing = MY_LISTINGS.find((l) => l.id === p.listingId);
+    return {
+      listingId: p.listingId,
+      title: listing?.title ?? null,
+      thumb: listing ? getListingCoverUri(listing.images) || null : null,
+      dailyBudgetMinor: Math.round(p.dailyBudgetGbp * 100),
+      spendTodayMinor: 0,
+      totalSpendMinor: 0,
+      status: p.status,
+    };
+  });
+  return {
+    ...SELLER_SHOP_BOOST,
+    boostedListings,
+    dailyTotalGbp: round2(
+      SELLER_SHOP_BOOST.perListingDailyBudgetGbp * boostedListings,
+    ),
+    enrolments,
+    demo: true,
+  };
+}
+
+export function enableSellerShopBoost(input: {
+  perListingDailyBudgetGbp: number;
+}): SellerShopBoostFixture {
+  // A fresh boost id per enable — mirrors the backend, where re-enabling
+  // creates a new shop_boosts row and prior enrolments keyed to the old
+  // id do not block re-enrolment.
+  shopBoostSeq += 1;
+  SELLER_SHOP_BOOST = {
+    id: `boost-local-${shopBoostSeq}`,
+    perListingDailyBudgetGbp: round2(input.perListingDailyBudgetGbp),
+    startedAt: new Date().toISOString(),
+  };
+  const boostId = SELLER_SHOP_BOOST.id;
+  // Enrol like the backend sweep: every active listing without a live
+  // promotion and without a prior enrolment under THIS boost gets its
+  // own open-ended shop-boost row.
+  for (const listing of MY_LISTINGS) {
+    if (listing.status !== 'active' || listing.isSold) continue;
+    const covered = SELLER_PROMOTIONS.some(
+      (p) =>
+        p.listingId === listing.id &&
+        (p.status !== 'ended' || p.shopBoostId === boostId),
+    );
+    if (covered) continue;
+    SELLER_PROMOTIONS.unshift({
+      id: `promo-boost-${boostId}-${listing.id}`,
+      listingId: listing.id,
+      status: 'active',
+      dailyBudgetGbp: SELLER_SHOP_BOOST.perListingDailyBudgetGbp,
+      durationDays: 0,
+      startsAt: SELLER_SHOP_BOOST.startedAt,
+      endsAt: null,
+      createdAt: SELLER_SHOP_BOOST.startedAt,
+      shopBoostId: boostId,
+      demo: true,
+    });
+    listing.promoted = true;
+  }
+  return sellerShopBoost()!;
+}
+
+export function endSellerShopBoost(): number {
+  if (!SELLER_SHOP_BOOST) return 0;
+  const boostId = SELLER_SHOP_BOOST.id;
+  let ended = 0;
+  for (const p of SELLER_PROMOTIONS) {
+    if (p.shopBoostId === boostId && p.status !== 'ended') {
+      p.status = 'ended';
+      ended += 1;
+      const listing = MY_LISTINGS.find((l) => l.id === p.listingId);
+      if (listing) {
+        listing.promoted = SELLER_PROMOTIONS.some(
+          (q) => q.listingId === p.listingId && q.status === 'active',
+        );
+      }
+    }
+  }
+  SELLER_SHOP_BOOST = null;
+  return ended;
 }
 
 // ============================================================================

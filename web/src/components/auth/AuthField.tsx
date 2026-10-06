@@ -31,7 +31,7 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function A
           id={inputId}
           aria-invalid={!!error}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={`h-11 w-full rounded-md border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none ${
+          className={`h-11 w-full rounded-md border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted ${
             error ? 'border-danger-border' : 'border-border'
           } ${trailing ? 'pr-12' : ''} ${className}`}
           {...rest}

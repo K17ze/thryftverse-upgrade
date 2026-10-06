@@ -49,7 +49,7 @@ export function IssueStepper({ current, onSelect, enabled = true }: IssueStepper
               } ${selectable ? '' : 'cursor-default'}`}
             >
               {done ? (
-                <Icon name="check" size={13} className="text-success-text" />
+                <Icon name="check" size={14} className="text-success-text" />
               ) : (
                 <span className="tnum text-meta">{i + 1}</span>
               )}

@@ -47,7 +47,7 @@ export function FeesRightsRisksAccordions({
         {open === 'fees' ? (
           <dl className="divide-y divide-border-subtle pb-4">
             <div className="flex items-baseline justify-between gap-6 py-2">
-              <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">Trading fee</dt>
+              <dt className="text-label text-text-muted">Trading fee</dt>
               <dd className="text-right text-body text-text-primary">
                 <span className="tnum">{feePct}</span>
                 <span className="text-text-secondary"> — added to buys, deducted from sale proceeds</span>
@@ -55,7 +55,7 @@ export function FeesRightsRisksAccordions({
             </div>
             {feeScheduleRows.map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-6 py-2">
-                <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+                <dt className="text-label text-text-muted">
                   {row.label}
                 </dt>
                 <dd className="text-right text-body text-text-primary tnum">
@@ -64,7 +64,7 @@ export function FeesRightsRisksAccordions({
               </div>
             ))}
             <div className="flex items-baseline justify-between gap-6 py-2">
-              <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">Settlement</dt>
+              <dt className="text-label text-text-muted">Settlement</dt>
               <dd className="text-right text-body text-text-primary">
                 1ZE — single-price clearing
                 {dossier?.settlementEtaHours != null ? (
@@ -89,7 +89,7 @@ export function FeesRightsRisksAccordions({
             <dl className="divide-y divide-border-subtle pb-4">
               {rights.tbcReason || rights.tbcEtaDate ? (
                 <div className="py-2">
-                  <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+                  <dt className="text-label text-text-muted">
                     To be confirmed
                   </dt>
                   <dd className="mt-1 text-body text-text-secondary">

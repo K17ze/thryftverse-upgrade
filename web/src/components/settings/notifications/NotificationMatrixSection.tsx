@@ -15,10 +15,10 @@ function ColumnHeader({ hasPush, hasEmail }: { hasPush: boolean; hasEmail: boole
   return (
     <div className="flex items-center gap-2 border-b border-border-subtle px-4 pb-1.5 pt-2 sm:px-5">
       <span className="flex-1" />
-      <span className="w-11 shrink-0 text-center text-meta font-semibold uppercase tracking-wide text-text-muted">
+      <span className="w-11 shrink-0 text-center text-label text-text-muted">
         {hasPush ? 'Push' : ''}
       </span>
-      <span className="w-11 shrink-0 text-center text-meta font-semibold uppercase tracking-wide text-text-muted">
+      <span className="w-11 shrink-0 text-center text-label text-text-muted">
         {hasEmail ? 'Email' : ''}
       </span>
     </div>

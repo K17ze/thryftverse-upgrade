@@ -105,11 +105,11 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
           aria-label="Moodboard name"
           maxLength={60}
           autoFocus
-          className="h-11 w-full rounded-lg bg-input px-3.5 text-body text-input-text outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+          className="h-11 w-full rounded-lg bg-input px-3.5 text-body text-input-text outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
         />
 
         <fieldset className="mt-4">
-          <legend className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <legend className="text-label text-text-muted">
             Canvas theme
           </legend>
           <div
@@ -124,7 +124,6 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
                 role="radio"
                 aria-checked={themeId === t.id}
                 aria-label={t.label}
-                title={t.label}
                 onClick={() => setThemeId(t.id)}
                 className="pressable flex h-11 w-11 items-center justify-center"
               >

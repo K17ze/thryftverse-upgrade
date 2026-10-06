@@ -15,7 +15,7 @@
  * server-side no-op and the read answers what actually happened.
  *
  * Reference pattern: StateGate's CenteredState (flat canvas, single icon,
- * type-driven hierarchy, role=status — unknown is not an alert).
+ * type-driven hierarchy, role="status" — unknown is not an alert).
  */
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -82,7 +82,7 @@ export function UnknownOutcomeState({
     >
       <Icon
         name="warning"
-        size={compact ? 22 : 28}
+        size={compact ? 22 : 32}
         className={`${compact ? 'mb-3' : 'mb-4'} text-warning-text`}
       />
       <h2
@@ -92,7 +92,7 @@ export function UnknownOutcomeState({
       >
         We&apos;re not sure that went through
       </h2>
-      <p className="mt-1.5 max-w-sm text-body text-text-secondary">{body}</p>
+      <p className="mt-1.5 max-w-copy text-body text-text-secondary">{body}</p>
       <div className={`mt-5 flex items-center gap-2 ${compact ? 'flex-col' : ''}`}>
         {onCheckStatus ? (
           <Button

@@ -104,15 +104,14 @@ function DemandRow({ demand, isLast }: { demand: SellerVerificationDemand; isLas
           ) : null}
         </div>
 
+        {/* Pending hint — a flat meta line, not a filled strip: the row
+            itself is the respond affordance, so the hint only needs the
+            status colour, not a panel. */}
         {demand.status === 'pending' ? (
-          <div
-            className={`ml-14 mt-2 flex items-center gap-1.5 rounded-md px-2 py-1.5 ${
-              overdue ? 'bg-danger-subtle' : 'bg-surface-alt'
-            }`}
-          >
+          <div className="ml-14 mt-2 flex items-center gap-1.5">
             <Icon
               name={overdue ? 'warning' : 'forward'}
-              size={15}
+              size={16}
               className={overdue ? 'text-danger-text' : 'text-text-primary'}
             />
             <span
@@ -135,7 +134,7 @@ function DemandRow({ demand, isLast }: { demand: SellerVerificationDemand; isLas
 
 function DemandListSkeleton() {
   return (
-    <div aria-busy aria-label="Loading verification requests">
+    <div role="status" aria-busy aria-label="Loading verification requests">
       <div className="flex items-center justify-center gap-10 py-5">
         <Skeleton className="h-12 w-24 rounded-md" />
         <Skeleton className="h-12 w-24 rounded-md" />
@@ -214,14 +213,14 @@ export function DemandList() {
               >
                 {pending.length}
               </p>
-              <p className="mt-1 text-meta tracking-wide text-text-muted">
+              <p className="mt-1 text-meta text-text-muted">
                 {pending.length === 1 ? 'pending request' : 'pending requests'}
               </p>
             </div>
             <span className="h-8 w-px bg-border-subtle" aria-hidden />
             <div className="text-center">
               <p className="tnum text-price-hero font-bold text-text-primary">{all.length}</p>
-              <p className="mt-1 text-meta tracking-wide text-text-muted">total</p>
+              <p className="mt-1 text-meta text-text-muted">total</p>
             </div>
           </div>
 

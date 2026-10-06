@@ -91,7 +91,7 @@ export function ConvertReviewSheet({
           )}
         </div>
         <p className="mt-4 flex items-start gap-1.5 text-caption text-text-muted">
-          <Icon name="info" size={13} className="mt-px shrink-0" />
+          <Icon name="info" size={14} className="mt-px shrink-0" />
           {isLive
             ? direction === 'gbp_to_ize'
               ? `This debits your ${pocketCurrency} balance and mints 1ZE. Fee and rate are estimates — the receipt shows the executed breakdown.`

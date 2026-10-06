@@ -61,6 +61,10 @@ interface ListingsQueryParams {
   sustainableOnly?: boolean;
   sort?: string;
   cursor?: string;
+  /** Bookmarkable page anchor (`?page=N` deep links) — the server reads
+   *  it as an OFFSET; the keyset `nextCursor` still drives forward
+   *  continuation. Never sent together with `cursor`. */
+  page?: number;
   limit?: number;
   sellerId?: string;
 }
@@ -72,10 +76,11 @@ export async function fetchListings(
   params: ListingsQueryParams = {},
   signal?: AbortSignal,
 ): Promise<ListingPage> {
-  const { categories, brands, sizes, conditions, includeSold, sustainableOnly, ...rest } = params;
+  const { categories, brands, sizes, conditions, includeSold, sustainableOnly, page, ...rest } = params;
   const payload = await fetchJson<ListResponse & { total?: number | null }>(
     `/listings${toQuery({
       ...rest,
+      page: page && page > 1 ? page : undefined,
       categories: categories?.length ? categories.join(',') : undefined,
       brands: brands?.length ? brands.join(',') : undefined,
       sizes: sizes?.length ? sizes.join(',') : undefined,
@@ -141,6 +146,97 @@ export async function searchListings(
     items,
     nextCursor: items.length >= limit ? String(page + 1) : null,
     total: typeof payload.total === 'number' ? payload.total : null,
+  };
+}
+
+/**
+ * GET /search/price-histogram — the price facet's real distribution
+ * (W29-B): integer-pence buckets over the filtered set, so the range
+ * slider can draw the spread instead of a bare track. Accepts the union
+ * of the /listings and /search/listings filter params; the caller strips
+ * the price bounds so the domain never collapses while a bound is
+ * applied. An empty or degenerate set returns `buckets: []` — the honest
+ * signal to render the plain slider; nothing is fabricated client-side.
+ */
+export interface PriceHistogramBucket {
+  /** Inclusive integer-pence bounds — /100 for the pound domain. */
+  startPence: number;
+  endPence: number;
+  count: number;
+}
+
+export interface PriceHistogramResult {
+  minPence: number | null;
+  maxPence: number | null;
+  bucketWidthPence: number | null;
+  buckets: PriceHistogramBucket[];
+  /** Present when the trgm/substring leg served the distribution. */
+  fallback?: boolean;
+}
+
+export async function fetchPriceHistogram(
+  params: {
+    q?: string;
+    category?: string;
+    categories?: string[];
+    subcategory?: string;
+    brands?: string[];
+    sizes?: string[];
+    conditions?: string[];
+    minPrice?: number;
+    maxPrice?: number;
+    includeSold?: boolean;
+    sustainableOnly?: boolean;
+    buckets?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<PriceHistogramResult | null> {
+  const payload = await fetchJson<{
+    ok?: boolean;
+    minPence?: number | null;
+    maxPence?: number | null;
+    bucketWidthPence?: number | null;
+    buckets?: { startPence?: unknown; endPence?: unknown; count?: unknown }[];
+    fallback?: boolean;
+  }>(
+    `/search/price-histogram${toQuery({
+      q: params.q,
+      category: params.category,
+      categories: params.categories?.length ? params.categories.join(',') : undefined,
+      subcategory: params.subcategory,
+      brands: params.brands?.length ? params.brands.join(',') : undefined,
+      sizes: params.sizes?.length ? params.sizes.join(',') : undefined,
+      conditions: params.conditions?.length ? params.conditions.join(',') : undefined,
+      minPrice: params.minPrice,
+      maxPrice: params.maxPrice,
+      includeSold: params.includeSold || undefined,
+      sustainableOnly: params.sustainableOnly || undefined,
+      buckets: params.buckets,
+    })}`,
+    undefined,
+    { signal },
+  );
+  if (!payload.ok || !Array.isArray(payload.buckets)) return null;
+  const buckets = payload.buckets
+    .map((b) => ({
+      startPence: Number(b.startPence),
+      endPence: Number(b.endPence),
+      count: Number(b.count),
+    }))
+    .filter(
+      (b) =>
+        Number.isInteger(b.startPence) &&
+        Number.isInteger(b.endPence) &&
+        Number.isInteger(b.count) &&
+        b.count >= 0,
+    );
+  return {
+    minPence: typeof payload.minPence === 'number' ? payload.minPence : null,
+    maxPence: typeof payload.maxPence === 'number' ? payload.maxPence : null,
+    bucketWidthPence:
+      typeof payload.bucketWidthPence === 'number' ? payload.bucketWidthPence : null,
+    buckets,
+    fallback: payload.fallback === true ? true : undefined,
   };
 }
 
@@ -414,7 +510,7 @@ export async function fetchSellerListings(
  *  fetchUserListingsFromApi). No status filter: the owner reads drafts,
  *  paused and sold rows, not just the public 'active' set. */
 export async function fetchMyListings(
-  params: { cursor?: string; limit?: number } = {},
+  params: { cursor?: string; limit?: number; status?: string } = {},
   signal?: AbortSignal,
 ): Promise<ListingPage> {
   const session = await getAuthSession();

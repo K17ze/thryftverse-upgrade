@@ -80,71 +80,74 @@ export function ProfileClient() {
     >
       {user ? (
         <div className="mx-auto max-w-content">
-          <div ref={heroRef}>
-            <ProfileHero
-              user={user}
-              listingCount={closetTotal}
-              forSaleCount={forSaleTotal}
-              soldCount={soldTotal}
-              variant="public"
-              onStatPress={onStatPress}
-              closetMedia={closetMediaPool}
-              viewer={aggregate ?? undefined}
-              sellerTrust={sellerTrust}
-            />
-          </div>
-
-          <ProfileInfoBanners
+          {/* Desktop two-pane grammar: the hero's identity stack pins as
+              a 280px rail at lg; banners, tabs and panels flow in the
+              content column. Below lg the same children stack in the
+              original UserProfileScreen order. */}
+          <ProfileHero
             user={user}
-            aggregate={aggregate}
-            closetVisible={closetVisible}
-            closetItemCount={closetTotal}
+            listingCount={closetTotal}
             forSaleCount={forSaleTotal}
-            closetThumbs={closetThumbs}
-            showMosaic={showMosaic}
-          />
-
-          <div className="mt-5">
-            <ProfileTabs
-              tabs={tabs}
-              active={activeTab}
-              onChange={setTab}
-              idBase={tabsId}
-              identity={{
-                user,
-                action: <FollowButton userId={user.id} size="sm" />,
-              }}
-              identityVisible={scrolledOut}
-            />
-          </div>
-
-          {/* tabpanel for the tablist above — paired with the active tab
-              by id (the shared Tabs primitive owns the tab ids). */}
-          <div
-            className="scroll-mt-28 py-4"
-            ref={tabContentRef}
-            role="tabpanel"
-            id={tabPanelId(tabsId, activeTab)}
-            aria-labelledby={tabId(tabsId, activeTab)}
+            soldCount={soldTotal}
+            variant="public"
+            onStatPress={onStatPress}
+            closetMedia={closetMediaPool}
+            viewer={aggregate ?? undefined}
+            sellerTrust={sellerTrust}
+            identityRef={heroRef}
           >
-            <ProfileTabPanels
-              activeTab={activeTab}
+            <ProfileInfoBanners
               user={user}
-              forSale={forSale}
-              soldListings={soldListings}
-              listingsLoading={listingsLoading}
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              isFetchNextPageError={isFetchNextPageError}
-              onFetchNextPage={() => void fetchNextPage()}
-              looks={looks}
-              boards={boards}
-              reviewRows={reviewRows}
-              reviewSummary={reviewSummary}
-              reviewsLoading={reviewsLoading}
-              storefrontPolicies={storefront?.policies}
+              aggregate={aggregate}
+              closetVisible={closetVisible}
+              closetItemCount={closetTotal}
+              forSaleCount={forSaleTotal}
+              closetThumbs={closetThumbs}
+              showMosaic={showMosaic}
             />
-          </div>
+
+            <div className="mt-5">
+              <ProfileTabs
+                tabs={tabs}
+                active={activeTab}
+                onChange={setTab}
+                idBase={tabsId}
+                identity={{
+                  user,
+                  action: <FollowButton userId={user.id} size="sm" />,
+                }}
+                identityVisible={scrolledOut}
+              />
+            </div>
+
+            {/* tabpanel for the tablist above — paired with the active
+                tab by id (the shared Tabs primitive owns the tab ids). */}
+            <div
+              className="scroll-mt-28 py-4 md:scroll-mt-30"
+              ref={tabContentRef}
+              role="tabpanel"
+              id={tabPanelId(tabsId, activeTab)}
+              aria-labelledby={tabId(tabsId, activeTab)}
+            >
+              <ProfileTabPanels
+                activeTab={activeTab}
+                user={user}
+                forSale={forSale}
+                soldListings={soldListings}
+                listingsLoading={listingsLoading}
+                hasNextPage={hasNextPage}
+                isFetchingNextPage={isFetchingNextPage}
+                isFetchNextPageError={isFetchNextPageError}
+                onFetchNextPage={() => void fetchNextPage()}
+                looks={looks}
+                boards={boards}
+                reviewRows={reviewRows}
+                reviewSummary={reviewSummary}
+                reviewsLoading={reviewsLoading}
+                storefrontPolicies={storefront?.policies}
+              />
+            </div>
+          </ProfileHero>
         </div>
       ) : null}
     </ProfileGates>

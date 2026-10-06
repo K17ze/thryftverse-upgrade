@@ -123,7 +123,7 @@ export function Tabs<T extends string>({
       <>
         {t.label}
         {typeof t.count === 'number' && t.count > 0 ? (
-          <span className="tnum text-meta font-medium text-text-muted">{t.count}</span>
+          <span className="tnum text-meta text-text-muted">{t.count}</span>
         ) : null}
         {isActive ? (
           <span

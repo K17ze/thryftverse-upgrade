@@ -142,7 +142,7 @@ export function ConversationAgentsSection({
     const pending = pendingBotId === bot.id;
     return (
       <div key={bot.id}>
-        <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+        <div className="flex min-h-13 items-center gap-3 px-4 py-2.5">
           <span
             aria-hidden
             className="flex w-8 shrink-0 items-center justify-center text-text-secondary"
@@ -185,7 +185,7 @@ export function ConversationAgentsSection({
           )}
         </div>
         {!isLast ? (
-          <div className="ml-[60px] border-b border-border-subtle" />
+          <div className="ml-15 border-b border-border-subtle" />
         ) : null}
       </div>
     );
@@ -193,11 +193,11 @@ export function ConversationAgentsSection({
 
   return (
     <section className="mt-6 first:mt-0" aria-label="Chat agents">
-      <h2 className="px-4 pb-1.5 text-meta font-semibold uppercase tracking-wide text-text-muted">
+      <h2 className="px-4 pb-1.5 text-label text-text-muted">
         Chat agents
       </h2>
       {isLoading ? (
-        <div aria-busy aria-label="Loading agents">
+        <div role="status" aria-busy aria-label="Loading agents">
           {[0, 1].map((i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-2.5">
               <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
@@ -229,7 +229,7 @@ export function ConversationAgentsSection({
         <>
           {connected.length > 0 ? (
             <div>
-              <p className="px-4 pb-1 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <p className="px-4 pb-1 text-label tracking-label text-text-muted">
                 Connected
               </p>
               {connected.map((bot, i) =>
@@ -239,7 +239,7 @@ export function ConversationAgentsSection({
           ) : null}
           {available.length > 0 ? (
             <div className={connected.length > 0 ? 'mt-4' : ''}>
-              <p className="px-4 pb-1 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <p className="px-4 pb-1 text-label tracking-label text-text-muted">
                 Available
               </p>
               {available.map((bot, i) =>

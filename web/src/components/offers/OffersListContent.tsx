@@ -1,9 +1,11 @@
 import React from 'react';
 import type { User } from '@/lib/contracts/domain';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { RowSkeleton } from '@/components/orders/RowSkeleton';
 import {
   OfferRow,
+  OFFER_ROW_GRID,
   type OfferRowAction,
 } from '@/components/orders/OfferRow';
 import type { CommerceOffer } from '@/lib/data/fixtures-commerce';
@@ -39,7 +41,7 @@ export function OffersListContent({
   onNavigateExplore: () => void;
 }) {
   if (sessionLoading) {
-    return <RowSkeleton />;
+    return <RowSkeleton variant="offer" />;
   }
 
   if (!user) {
@@ -66,7 +68,7 @@ export function OffersListContent({
         />
       );
     }
-    return <RowSkeleton />;
+    return <RowSkeleton variant="offer" />;
   }
 
   if (visible.length === 0) {
@@ -88,9 +90,27 @@ export function OffersListContent({
   }
 
   return (
-    // The standing set mutates under the reader (accept / decline /
-    // counter / expire) — polite announcements keep the negotiation's
-    // state honest without a focus steal.
+    <>
+    {/* Board column header — desktop table grammar; shares the row grid
+        so labels sit over their columns. The list's border-t supplies
+        the hairline under it. Visual signpost only. */}
+    <div
+      aria-hidden="true"
+      className={`hidden lg:grid ${OFFER_ROW_GRID} lg:gap-x-5 lg:pb-2`}
+    >
+      <span />
+      <span className="text-label text-text-muted">Item</span>
+      <span className="text-label text-text-muted">
+        {tab === 'received' ? 'From' : 'To'}
+      </span>
+      <span className="text-right text-label text-text-muted">Offer</span>
+      <span className="text-right text-label text-text-muted">Status</span>
+      <span />
+    </div>
+
+    {/* The standing set mutates under the reader (accept / decline /
+        counter / expire) — polite announcements keep the negotiation's
+        state honest without a focus steal. */}
     <ul
       className="divide-y divide-border-subtle border-y border-border-subtle"
       role="list"
@@ -110,5 +130,11 @@ export function OffersListContent({
         />
       ))}
     </ul>
+
+    {/* Non-paginated board — sign the standing set off rather than
+        letting it die into whitespace; browsing stays the one real
+        forward step (same destination the empty state offers). */}
+    <ListEnd action={{ href: '/explore', label: 'Browse items' }} />
+    </>
   );
 }

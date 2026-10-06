@@ -20,7 +20,7 @@ interface GalleriaHeroProps {
 export function GalleriaHero({ editorial, onOpen }: GalleriaHeroProps) {
   return (
     <section aria-label="Featured editorial" className="relative">
-      <div className="relative h-[72dvh] min-h-[440px] w-full overflow-hidden">
+      <div className="relative h-[72dvh] min-h-110 w-full overflow-hidden">
         <AppImage
           src={editorial.heroUri}
           alt={editorial.title.replace('\n', ' ')}
@@ -31,10 +31,10 @@ export function GalleriaHero({ editorial, onOpen }: GalleriaHeroProps) {
           sizes="100vw"
         />
         {/* Media scrim — allowed gradient, keeps type legible */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-scrim-ink/75 via-scrim-ink/25 to-scrim-ink/10" />
 
         {/* Masthead chrome — issue line up top */}
-        <div className="absolute inset-x-0 top-0 mx-auto flex w-full max-w-[1440px] items-center justify-between px-4 pt-5 sm:px-6">
+        <div className="absolute inset-x-0 top-0 mx-auto flex w-full max-w-shell items-center justify-between px-4 pt-5 sm:px-6">
           <p className="text-label text-scrim-text-primary">
             The Galleria
           </p>
@@ -43,19 +43,19 @@ export function GalleriaHero({ editorial, onOpen }: GalleriaHeroProps) {
           </p>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-[1440px] px-4 pb-10 sm:px-6 sm:pb-14">
+        <div className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-shell px-4 pb-10 sm:px-6 sm:pb-14">
           <p className="text-label text-scrim-text-secondary">
             {editorial.kicker}
           </p>
-          <h1 className="mt-3 max-w-2xl whitespace-pre-line font-serif text-display-large text-scrim-text-primary sm:text-editorial-hero">
+          <h1 className="mt-3 max-w-column whitespace-pre-line font-serif text-display-large text-scrim-text-primary sm:text-editorial-hero">
             {editorial.title}
           </h1>
-          <p className="mt-4 max-w-md text-body-large text-scrim-text-secondary">{editorial.dek}</p>
+          <p className="mt-4 max-w-dialog text-body-large text-scrim-text-secondary">{editorial.dek}</p>
 
           {/* Byline — author, read time, date. Hairline grammar, no chrome. */}
           <div className="mt-6 flex items-center gap-2.5">
             <Avatar src={editorial.author.avatarUri} name={editorial.author.name} size={24} />
-            <span className="text-meta font-medium text-scrim-text-primary">
+            <span className="text-meta text-scrim-text-primary">
               {editorial.author.name}
             </span>
             <span className="text-scrim-text-tertiary" aria-hidden>

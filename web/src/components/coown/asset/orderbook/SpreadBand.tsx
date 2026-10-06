@@ -41,7 +41,7 @@ export function SpreadBand({
       <div
         className={`px-1.5 py-2 ${bestBid != null ? 'bg-coown-up-subtle' : ''}`}
       >
-        <p className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <p className="text-label tracking-label text-text-muted">
           Bid
         </p>
         <p
@@ -86,7 +86,7 @@ export function SpreadBand({
       <div
         className={`px-1.5 py-2 text-right ${bestAsk != null ? 'bg-coown-down-subtle' : ''}`}
       >
-        <p className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <p className="text-label tracking-label text-text-muted">
           Ask
         </p>
         <p

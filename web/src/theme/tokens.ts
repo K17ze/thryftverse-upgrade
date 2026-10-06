@@ -49,6 +49,9 @@ export const DARK_COLORS = {
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
   scrimTextTertiary: 'rgba(255,255,255,0.40)',
+  /** Scrim ink — dark half of the on-media pair: scrim gradient/fill base
+   *  at authored alphas, text inverting scrimTextPrimary chips, media stage. */
+  scrimInk: '#000000',
   mediaOverlayText: '#FFFFFF',
   mediaOverlayTextMuted: 'rgba(255,255,255,0.7)',
   mediaOverlayScrim: 'rgba(0,0,0,0.6)',
@@ -104,6 +107,7 @@ export const LIGHT_COLORS = {
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
   scrimTextTertiary: 'rgba(255,255,255,0.40)',
+  scrimInk: '#000000',
   mediaOverlayText: '#FFFFFF',
   mediaOverlayTextMuted: 'rgba(255,255,255,0.7)',
   mediaOverlayScrim: 'rgba(0,0,0,0.6)',

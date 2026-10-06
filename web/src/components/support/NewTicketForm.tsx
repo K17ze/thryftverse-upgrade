@@ -33,7 +33,7 @@ import {
 import { useSupportActions } from './useSupportTickets';
 
 const FIELD_CLASS =
-  'w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 interface OrderOption {
   id: string;

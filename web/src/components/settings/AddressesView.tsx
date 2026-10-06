@@ -46,7 +46,7 @@ function AddressRow({
         <p className="flex items-center gap-2 text-body-emphasis font-medium text-text-primary">
           {address.name}
           {address.isDefault ? (
-            <span className="text-meta font-medium text-text-muted">Default</span>
+            <span className="text-meta text-text-muted">Default</span>
           ) : null}
         </p>
         <p className="mt-0.5 text-body text-text-secondary">{address.street}</p>
@@ -94,7 +94,7 @@ export function AddressesView() {
 
   if (!hydrated || isLoading) {
     return (
-      <div aria-busy aria-label="Loading addresses" className="mt-2 space-y-px">
+      <div role="status" aria-busy aria-label="Loading addresses" className="mt-2 space-y-px">
         {[0, 1].map((i) => (
           <Skeleton key={i} className="h-22 w-full rounded-none" />
         ))}

@@ -170,8 +170,8 @@ export default function PosterHighlightPage({
         isLoading={isLoading}
         isError={isError}
         skeleton={
-          <div
-            className="flex h-[calc(100dvh-4rem-76px)] items-center justify-center md:h-[calc(100dvh-4rem)]"
+          <div role="status"
+            className="flex h-[calc(100dvh-4rem-76px)] items-center justify-center md:h-[calc(100dvh-4.5rem)]"
             aria-busy
             aria-label="Loading highlight"
           >
@@ -198,28 +198,28 @@ export default function PosterHighlightPage({
   const isSingle = frameCount <= 1;
 
   return (
-    <div className="relative flex h-[calc(100dvh-4rem-76px)] justify-center overflow-hidden bg-black md:h-[calc(100dvh-4rem)]">
+    <div className="relative flex h-[calc(100dvh-4rem-76px)] justify-center overflow-hidden bg-scrim-ink md:h-[calc(100dvh-4.5rem)]">
       {/* Desktop frame arrows — same grammar as the poster viewer:
           visible pointer affordance at the stage edges, ends suppressed. */}
       {!isSingle && frame > 0 ? (
-        <button
-          type="button"
+        <IconButton
+          name="back"
+          onMediaFilled
           onClick={prev}
           aria-label="Previous frame"
-          className="pressable absolute left-5 top-1/2 z-elevated hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity hover:opacity-80 lg:flex"
-        >
-          <Icon name="back" size={20} />
-        </button>
+          size={20}
+          className="absolute left-5 top-1/2 z-elevated -translate-y-1/2 max-lg:hidden"
+        />
       ) : null}
       {!isSingle && !isLast ? (
-        <button
-          type="button"
+        <IconButton
+          name="forward"
+          onMediaFilled
           onClick={next}
           aria-label="Next frame"
-          className="pressable absolute right-5 top-1/2 z-elevated hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-overlay text-scrim-text-primary transition-opacity hover:opacity-80 lg:flex"
-        >
-          <Icon name="forward" size={20} />
-        </button>
+          size={20}
+          className="absolute right-5 top-1/2 z-elevated -translate-y-1/2 max-lg:hidden"
+        />
       ) : null}
       <div className="relative h-full w-full max-w-compact lg:max-w-160">
         <AppImage
@@ -259,7 +259,7 @@ export default function PosterHighlightPage({
 
         {paused ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-overlay px-3 py-1.5 text-meta font-medium text-scrim-text-secondary">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-overlay px-3 py-1.5 text-meta text-scrim-text-secondary">
               <Icon name="pause" size={14} />
               Paused
             </span>
@@ -292,10 +292,10 @@ export default function PosterHighlightPage({
               {frames.map((f, i) => (
                 <span
                   key={f.frameId}
-                  className="h-0.75 flex-1 overflow-hidden rounded-full bg-white/30"
+                  className="h-0.75 flex-1 overflow-hidden rounded-full bg-scrim-text-primary/30"
                 >
                   <span
-                    className="block h-full rounded-full bg-white"
+                    className="block h-full rounded-full bg-scrim-text-primary"
                     style={{
                       width:
                         i < frame

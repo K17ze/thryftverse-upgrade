@@ -99,7 +99,6 @@ export function MoodboardEditToolbar({
                   role="radio"
                   aria-checked={themeId === t.id}
                   aria-label={`${t.label} theme`}
-                  title={t.label}
                   onClick={() => onSelectTheme(t.id)}
                   className="pressable flex h-11 w-11 items-center justify-center"
                 >

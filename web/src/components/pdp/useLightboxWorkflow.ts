@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { lockBodyScroll } from '@/lib/a11y/scrollLock';
 import { restoreFocus, trapTabKey } from '@/lib/a11y/focus';
+import { isVideoUri } from '@/lib/utils/media';
 
 /** Horizontal travel (px) that commits a page change on release. */
 const SWIPE_THRESHOLD = 56;
@@ -47,6 +48,10 @@ export function useLightboxWorkflow({
 
   const count = images.length;
   const current = Math.min(Math.max(index, 0), Math.max(0, count - 1));
+  /** Video entries page like photos (arrows, keys, swipe, rail) but the
+   *  magnification grammar is photo-only — a zoomed video is a broken
+   *  player, so every zoom path no-ops while one is on stage. */
+  const currentIsVideo = isVideoUri(images[current] ?? '');
 
   const step = useCallback(
     (dir: 1 | -1) => {
@@ -131,7 +136,10 @@ export function useLightboxWorkflow({
         else onClose();
         return;
       }
-      if (e.key === '+' || e.key === '=' || e.key === 'z' || e.key === 'Z') {
+      if (
+        !currentIsVideo &&
+        (e.key === '+' || e.key === '=' || e.key === 'z' || e.key === 'Z')
+      ) {
         zoomInAt();
         return;
       }
@@ -161,7 +169,7 @@ export function useLightboxWorkflow({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, step, zoomed, zoomInAt, resetZoom, clampPan]);
+  }, [onClose, step, zoomed, zoomInAt, resetZoom, clampPan, currentIsVideo]);
 
   // Keep the active thumbnail inside the rail's viewport.
   useEffect(() => {
@@ -205,7 +213,10 @@ export function useLightboxWorkflow({
     setDragging(false);
     setDragX(0);
     if (!g.moved) {
-      // A click, not a drag — toggle magnification anchored at the pointer.
+      // A click, not a drag — toggle magnification anchored at the
+      // pointer. Video keeps its native controls instead: the click
+      // belongs to the player, never the zoom.
+      if (currentIsVideo) return;
       const box = stageRef.current?.getBoundingClientRect();
       if (box) {
         toggleZoomAt({ x: e.clientX - box.left, y: e.clientY - box.top });
@@ -218,6 +229,7 @@ export function useLightboxWorkflow({
   };
 
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (currentIsVideo) return;
     if (e.deltaY < 0 && !zoomed) {
       const box = stageRef.current?.getBoundingClientRect();
       if (box) zoomInAt({ x: e.clientX - box.left, y: e.clientY - box.top });
@@ -227,6 +239,7 @@ export function useLightboxWorkflow({
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (currentIsVideo) return;
     const box = stageRef.current?.getBoundingClientRect();
     if (box) zoomInAt({ x: e.clientX - box.left, y: e.clientY - box.top });
   };
@@ -237,6 +250,7 @@ export function useLightboxWorkflow({
     stageRef,
     current,
     count,
+    currentIsVideo,
     dragX,
     dragging,
     zoomed,

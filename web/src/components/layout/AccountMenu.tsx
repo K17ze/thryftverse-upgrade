@@ -99,7 +99,7 @@ export function AccountMenu() {
           <Link
             href="/profile"
             role="menuitem"
-            className="flex items-center gap-3 px-4 py-3 hover:bg-row focus:bg-row focus:outline-none"
+            className="flex items-center gap-3 px-4 py-3 hover:bg-row focus:bg-row"
           >
             <Avatar src={user?.avatar} name={user?.username} size={40} />
             <span className="min-w-0">
@@ -119,9 +119,9 @@ export function AccountMenu() {
               key={d.href}
               href={d.href}
               role="menuitem"
-              className="flex items-center gap-3 px-4 py-2.5 text-body text-text-primary hover:bg-row focus:bg-row focus:outline-none"
+              className="flex items-center gap-3 px-4 py-2.5 text-body text-text-primary hover:bg-row focus:bg-row"
             >
-              <Icon name={d.icon} size={19} className="text-text-secondary" />
+              <Icon name={d.icon} size={20} className="text-text-secondary" />
               {t(`chrome.${d.labelKey}`)}
             </Link>
           ))}
@@ -136,9 +136,9 @@ export function AccountMenu() {
               signOut();
               router.push('/');
             }}
-            className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-text-primary hover:bg-row focus:bg-row focus:outline-none"
+            className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-text-primary hover:bg-row focus:bg-row"
           >
-            <Icon name="exit" size={19} className="text-text-secondary" />
+            <Icon name="exit" size={20} className="text-text-secondary" />
             {t('chrome.account.signOut')}
           </button>
         </div>

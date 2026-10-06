@@ -62,6 +62,10 @@ export function PromoteComposerSheet({
           Flat daily fee debited from your payable balance while it runs — you can pause or end it
           anytime.
         </p>
+        <p className="mt-1.5 text-meta text-text-muted">
+          Stats count served impressions and taps on your listing — sales aren’t attributed to a
+          promotion.
+        </p>
 
         <div className="mt-5">
           <label
@@ -115,7 +119,7 @@ export function PromoteComposerSheet({
               aria-describedby="promote-budget-hint"
             />
           </div>
-          <p id="promote-budget-hint" className="mt-1.5 text-meta text-text-muted">
+          <p id="promote-budget-hint" className="tnum mt-1.5 text-meta text-text-muted">
             {formatPrice(PROMOTION_MIN_DAILY_BUDGET_MINOR / 100)}–
             {formatPrice(PROMOTION_MAX_DAILY_BUDGET_MINOR / 100)} per day
           </p>

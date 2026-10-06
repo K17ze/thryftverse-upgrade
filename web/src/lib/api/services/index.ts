@@ -20,6 +20,7 @@ export * as search from './search';
 export * as visualSearchService from './visualSearch';
 export * as uploads from './uploads';
 export * as listingIntelligence from './listingIntelligence';
+export * as listingTemplates from './listingTemplates';
 export * as agents from './agents';
 export * as verification from './verification';
 export * as smartSell from './smartSell';

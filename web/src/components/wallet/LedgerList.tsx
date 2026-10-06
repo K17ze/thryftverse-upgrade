@@ -73,37 +73,43 @@ export function LedgerRow({
   };
   const positive = entry.amount > 0;
   // lg:grid never doubles up with lg:flex — the two display utilities
-  // would be order-dependent, so the class resolves once here.
-  const display = desktopOnly
-    ? table
-      ? 'hidden lg:grid'
-      : 'hidden lg:flex'
-    : 'flex';
+  // would be order-dependent, so the class resolves once here. Desktop-only
+  // rows are hidden on the <li>, not on the row box, so a hidden row is a
+  // hidden list item instead of a list item holding an orphaned control.
+  const display = table ? 'flex lg:grid' : 'flex';
 
+  // Two nodes, two jobs. The <li> is the ledger row as a list item — the
+  // thing a screen reader counts ("7 items in this month"). The element
+  // inside it is the control that opens the transaction sheet. Carrying
+  // role="button" on the <li> itself removed the row from its list (axe
+  // `list`: a <ul> may not have a [role=button] child) and its aria-label
+  // replaced the row's own words (axe label-content-name-mismatch / WCAG
+  // 2.4.4). The row already prints the description, the signed amount and
+  // the running balance, so its name comes from that text.
   return (
-    <li
-      onClick={() => onSelect?.(entry)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect?.(entry);
+    <li className={desktopOnly ? 'hidden lg:block' : undefined}>
+      <div
+        role={onSelect ? 'button' : undefined}
+        tabIndex={onSelect ? 0 : undefined}
+        onClick={onSelect ? () => onSelect(entry) : undefined}
+        onKeyDown={
+          onSelect
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect(entry);
+                }
+              }
+            : undefined
         }
-      }}
-      tabIndex={onSelect ? 0 : undefined}
-      role={onSelect ? 'button' : undefined}
-      aria-label={`${entry.description}, ${signedLedgerMoney(
-        entry.amount,
-        entry.currency,
-        entry.asset,
-      )}`}
-      className={`group ${display} items-center gap-3.5 px-4 py-3.5 sm:px-6 transition-colors ${
-        table ? `lg:grid ${LEDGER_GRID} lg:items-center lg:gap-x-5` : ''
-      } ${
-        onSelect
-          ? 'cursor-pointer hover:bg-surface-raised/70 active:bg-surface-raised focus:outline-none focus:bg-surface-raised/50'
-          : ''
-      }`}
-    >
+        className={`group ${display} items-center gap-3.5 px-4 py-3.5 sm:px-6 transition-colors ${
+          table ? `lg:grid ${LEDGER_GRID} lg:items-center lg:gap-x-5` : ''
+        } ${
+          onSelect
+            ? 'cursor-pointer hover:bg-row active:bg-row-pressed focus:bg-surface-raised/50'
+            : ''
+        }`}
+      >
       {/* Date — the month group carries month + year, so the cell stays
           a bare day number. Table mode only: `lg:w-full` would seize the
           whole flex row in the compact preview and push siblings
@@ -165,6 +171,7 @@ export function LedgerRow({
           <Icon name="forward" size={14} />
         </span>
       ) : null}
+      </div>
     </li>
   );
 }
@@ -225,7 +232,7 @@ export function LedgerList({
         return (
           <section key={month} aria-label={formatMonthLabel(month)}>
             {/* Sticky month rail — rides under the global header */}
-            <h3 className="sticky top-16 z-sticky flex items-baseline justify-between gap-3 border-b border-border-subtle bg-background px-4 pb-2 pt-4 sm:px-6">
+            <h3 className="sticky top-16 z-sticky flex items-baseline justify-between gap-3 border-b border-border-subtle bg-background px-4 pb-2 pt-4 sm:px-6 md:top-18">
               <span className="text-label text-text-muted">
                 {formatMonthLabel(month)}
               </span>

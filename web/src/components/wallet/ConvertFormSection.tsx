@@ -96,7 +96,7 @@ export function ConvertFormSection({
             aria-label={
               direction === 'ize_to_gbp' ? 'Amount in 1ZE' : `Amount in ${pocketCurrency}`
             }
-            className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted focus:outline-none"
+            className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted"
           />
           <span className="shrink-0 text-body-emphasis font-bold text-text-primary">
             {direction === 'ize_to_gbp' ? '1ZE' : pocketCurrency}
@@ -111,7 +111,7 @@ export function ConvertFormSection({
               type="button"
               onClick={() => onSetPercentage(pct)}
               disabled={maxAmount <= 0}
-              className="pressable h-8 flex-1 rounded border border-border-subtle bg-surface-alt text-caption font-medium text-text-secondary hover:bg-surface-raised hover:text-text-primary transition-colors disabled:opacity-40"
+              className="pressable h-8 flex-1 rounded border border-border bg-surface-alt text-caption font-medium text-text-secondary hover:bg-surface-raised hover:text-text-primary transition-colors disabled:opacity-40"
             >
               {pct === 1.0 ? 'Max' : `${pct * 100}%`}
             </button>
@@ -138,9 +138,9 @@ export function ConvertFormSection({
       </div>
 
       {isLive && !directionSupported ? (
-        <div className="rounded-lg border border-border-subtle bg-surface-alt p-4">
+        <div className="rounded-lg border border-border bg-surface-alt p-4">
           <div className="flex items-start gap-2.5">
-            <Icon name="info" size={15} className="mt-0.5 shrink-0 text-text-muted" />
+            <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-muted" />
             <div>
               <p className="text-body font-medium text-text-primary">
                 {pocketsQueryError

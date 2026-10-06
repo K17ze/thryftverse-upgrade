@@ -60,7 +60,7 @@ export function StickyFooter({ actions, layout = 'stack', className = '' }: Stic
           disabled={action.disabled || action.loading}
           aria-busy={action.loading || undefined}
           onClick={action.onClick}
-          className={isRow ? 'flex-1' : ''}
+          className={isRow ? 'tnum flex-1' : 'tnum'}
         >
           {action.loading ? '…' : action.label}
         </Button>

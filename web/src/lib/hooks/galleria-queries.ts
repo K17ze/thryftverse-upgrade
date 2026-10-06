@@ -19,7 +19,14 @@ const isLive = DATA_MODE === 'live';
 /** The current cover story — null in fixture mode (callers use the
  *  bundled hero), and in live mode null for guests, errors and empty
  *  issues. */
-export function useGalleriaCover(): { cover: GalleriaEditorial | null } {
+export function useGalleriaCover(): {
+  cover: GalleriaEditorial | null;
+  /** True while the live cover is still resolving — fixture mode and
+   *  guests report false (nothing is in flight). Lets a hero hold its
+   *  skeleton until the answer is real instead of collapsing then
+   *  popping back in when the cover lands. */
+  isLoading: boolean;
+} {
   const { isGuest } = useSession();
   const query = useQuery({
     queryKey: ['galleria', 'cover'],
@@ -28,5 +35,5 @@ export function useGalleriaCover(): { cover: GalleriaEditorial | null } {
     staleTime: 5 * 60_000,
     retry: 1,
   });
-  return { cover: isLive ? (query.data ?? null) : null };
+  return { cover: isLive ? (query.data ?? null) : null, isLoading: query.isPending };
 }

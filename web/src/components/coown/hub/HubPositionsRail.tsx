@@ -49,7 +49,7 @@ export function HubPositionsRail({ positions, assets }: HubPositionsRailProps) {
         </h2>
         <Link
           href="/co-own/portfolio"
-          className="text-meta font-medium text-text-secondary hover:text-text-primary"
+          className="text-meta text-text-secondary hover:text-text-primary"
         >
           Portfolio · <span className="tnum">{gbp(totalValue)}</span>
         </Link>

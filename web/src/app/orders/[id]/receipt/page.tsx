@@ -32,14 +32,14 @@ const EMPTY_IDS: string[] = [];
 
 function ReceiptSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-160 px-4 pb-16 pt-8 sm:px-6 lg:max-w-measure" aria-busy aria-label="Loading receipt">
+    <div role="status" className="mx-auto w-full max-w-160 px-4 pb-16 pt-8 sm:px-6 lg:max-w-measure" aria-busy aria-label="Loading receipt">
       <Skeleton className="h-5 w-24" />
       {/* Document left, action rail right — mirrors the composed layout. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-x-10">
-      <div className="mt-6 min-w-0 rounded-lg border border-border-subtle p-5 sm:p-6">
+      <div className="mt-6 min-w-0 rounded-lg border border-border p-5 sm:p-6">
         <div className="flex items-center justify-between">
           <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-20 rounded-md" />
         </div>
         <div className="mt-4 flex flex-col gap-2.5">
           <Skeleton className="h-4 w-3/4" />

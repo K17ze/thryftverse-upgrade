@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { OrderRow } from '@/components/orders/OrderRow';
+import { ListEnd } from '@/components/ui/ListEnd';
+import { OrderRow, ORDER_ROW_GRID } from '@/components/orders/OrderRow';
 import { RowSkeleton } from '@/components/orders/RowSkeleton';
 import type { OrdersTab } from '@/components/orders/OrdersTabRail';
 import type { CommerceOrder, User } from '@/lib/contracts/domain';
@@ -111,6 +112,23 @@ export function OrdersListContent({
         />
       ) : (
         <>
+          {/* Board column header — desktop table grammar; shares the row
+              grid so labels sit over their columns. The first lane's
+              border-t supplies the hairline under it. Visual signpost
+              only — the month sections carry the real grouping. */}
+          <div
+            aria-hidden="true"
+            className={`hidden lg:grid ${ORDER_ROW_GRID} lg:gap-x-5 lg:pb-2`}
+          >
+            <span />
+            <span className="text-label text-text-muted">Item</span>
+            <span className="text-label text-text-muted">Member</span>
+            <span className="text-label text-text-muted">Order</span>
+            <span className="text-right text-label text-text-muted">Status</span>
+            <span className="text-right text-label text-text-muted">Total</span>
+            <span />
+          </div>
+
           {/* Needs-attention lane — collapses entirely when nothing is in the viewer's court */}
           {tab === 'all' && attentionItems.length > 0 ? (
             <section>
@@ -153,7 +171,8 @@ export function OrdersListContent({
             </section>
           ))}
 
-          {/* Pagination controls */}
+          {/* Pagination controls — an exhausted board signs off with the
+              shared end marker instead of trailing into whitespace. */}
           {hasNextPage || isFetchingNextPage || isFetchNextPageError ? (
             <div className="mt-6 flex justify-center">
               <Button
@@ -169,7 +188,9 @@ export function OrdersListContent({
                     : 'Load more'}
               </Button>
             </div>
-          ) : null}
+          ) : (
+            <ListEnd />
+          )}
         </>
       )}
     </StateGate>

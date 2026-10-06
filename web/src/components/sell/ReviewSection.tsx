@@ -70,7 +70,7 @@ export function ReviewSection({ draft, editing, onPreview }: ReviewSectionProps)
                 className="flex items-center justify-between gap-4 border-b border-border-subtle py-2.5 last:border-b-0"
               >
                 <dt className="shrink-0 text-caption text-text-muted">{label}</dt>
-                <dd className="clamp-1 text-right text-body text-text-primary">{value}</dd>
+                <dd className="tnum clamp-1 text-right text-body text-text-primary">{value}</dd>
               </div>
             ))}
           </dl>

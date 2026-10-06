@@ -39,7 +39,7 @@ export default function CategoriesPage() {
             name={cat.name}
             image={cat.image}
             count={cat.count}
-            className="aspect-[4/3] w-full"
+            className="aspect-landscape w-full"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
             priority={i < 4}
           />

@@ -70,7 +70,7 @@ export function TransactionList({ transactions, currency }: TransactionListProps
                     className="flex items-center gap-3.5 px-4 py-3.5 sm:px-6"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-                      <Icon name={meta.icon} size={19} className={meta.iconClass} />
+                      <Icon name={meta.icon} size={20} className={meta.iconClass} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="clamp-1 text-body text-text-primary">{t.description}</p>

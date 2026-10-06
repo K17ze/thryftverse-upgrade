@@ -36,7 +36,7 @@ const CATEGORIES: { value: CoOwnIssueCategory; label: string; icon: AppIconName 
 
 function IssueSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-column">
       <div className="skeleton h-4 w-24 rounded-sm" aria-hidden="true" />
       <div className="mt-4 skeleton h-9 w-56 rounded-sm" aria-hidden="true" />
       <div className="mt-8 space-y-4" aria-hidden="true">
@@ -76,7 +76,7 @@ export function ReportIssueView({ id }: { id: string }) {
   // anyway, so the wall beats a dead-end error.
   if (isGuest && DATA_MODE === 'live') {
     return (
-      <div className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-compact px-4 py-8 sm:px-6">
         <EmptyState
           icon="alert"
           title="Sign in to report an issue"
@@ -90,7 +90,7 @@ export function ReportIssueView({ id }: { id: string }) {
 
   if (isError || !asset) {
     return (
-      <div className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-compact px-4 py-8 sm:px-6">
         <EmptyState
           icon="alert"
           title="Asset unavailable"
@@ -152,7 +152,7 @@ export function ReportIssueView({ id }: { id: string }) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-column">
       <Link
         href={`/co-own/${asset.id}`}
         className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"
@@ -170,13 +170,13 @@ export function ReportIssueView({ id }: { id: string }) {
         /* Submitted — real case reference + thread link for follow-up. */
         <section className="mt-10 flex flex-col items-center pt-6 text-center" aria-live="polite">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success text-text-inverse">
-            <Icon name="check" size={28} />
+            <Icon name="check" size={32} />
           </span>
           <h2 className="mt-5 text-section-title font-semibold text-text-primary">Case submitted</h2>
           <p className="mt-1.5 text-body font-semibold text-text-secondary tnum">
             Reference #{submitted.ref}
           </p>
-          <p className="mt-3 max-w-sm text-body text-text-muted">
+          <p className="mt-3 max-w-copy text-body text-text-muted">
             {submitted.id
               ? 'Your report opened a support case — replies and updates appear on the case thread.'
               : 'Your report was filed with the team — keep the reference for follow-up.'}
@@ -202,7 +202,7 @@ export function ReportIssueView({ id }: { id: string }) {
       ) : (
         <>
           {/* Asset context — the report is anchored to one item. */}
-          <div className="mt-6 flex items-center gap-3 rounded-lg border border-border-subtle bg-surface-alt p-3">
+          <div className="mt-6 flex items-center gap-3 rounded-lg border border-border bg-surface-alt p-3">
             <AssetThumb src={asset.imageUrl} alt={asset.title} className="w-11" />
             <span className="text-meta text-text-muted">Item:</span>
             <span className="min-w-0 flex-1 truncate text-body font-semibold text-text-primary">
@@ -276,7 +276,7 @@ export function ReportIssueView({ id }: { id: string }) {
               maxLength={4000}
               rows={5}
               placeholder="Describe what happened and what you need…"
-              className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+              className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
             />
             {descriptionError ? (
               <p role="alert" className="mt-1.5 text-meta text-danger-text">
@@ -286,7 +286,7 @@ export function ReportIssueView({ id }: { id: string }) {
           </div>
 
           {/* How it works — honest fixture-mode note */}
-          <div className="mt-6 flex items-start gap-3 rounded-lg border border-border-subtle bg-surface-alt p-4">
+          <div className="mt-6 flex items-start gap-3 rounded-lg border border-border bg-surface-alt p-4">
             <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
             <div>
               <p className="text-body font-semibold text-text-primary">How this works</p>

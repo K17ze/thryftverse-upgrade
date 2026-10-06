@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useListing } from '@/lib/hooks/queries';
-import { useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
+import { useSellerBundlePcts, useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
+import { liveBundlePlan } from '@/lib/commerce/bundlePricing';
 import { useStore } from '@/lib/store/useStore';
 import { useBagListings } from '@/lib/store/useBagListings';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -23,6 +24,7 @@ import {
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 import { listingCapabilities } from '@/lib/commerce/capabilities';
 import { DATA_MODE } from '@/lib/api/client';
+import { withReturnTo } from '@/components/auth/returnTo';
 import * as commerceService from '@/lib/api/services/commerce';
 import type { Address, Listing, PaymentMethod } from '@/lib/contracts/domain';
 import { useCheckoutAutoSeeding } from '@/components/checkout/useCheckoutAutoSeeding';
@@ -43,7 +45,16 @@ export function useCheckoutWorkflow() {
 
   const bag = useStore((s) => s.bag);
   const removeFromBag = useStore((s) => s.removeFromBag);
-  const { user } = useSession();
+  const { user, isGuest, sessionLoading } = useSession();
+
+  // Guest wall — orders are account-bound, so guests route to auth before
+  // the payment step like /profile and the conversation panel do. The
+  // checkout URL rides ?next= so sign-in lands back on the same basket.
+  useEffect(() => {
+    if (sessionLoading || !isGuest) return;
+    const qs = params.toString();
+    router.replace(withReturnTo('/auth', qs ? `/checkout?${qs}` : '/checkout'));
+  }, [isGuest, sessionLoading, params, router]);
 
   const {
     addresses,
@@ -98,6 +109,33 @@ export function useCheckoutWorkflow() {
 
   const groups = useMemo(() => sellerGroups(items), [items]);
 
+  // W26-B: the live bundle ledger — each seller's pct comes from
+  // GET /sellers/:id (server-authoritative); liveBundlePlan projects the
+  // exact integer-pence math POST /orders runs, so the displayed saving
+  // is the number the order write will charge. A seller with no pct
+  // emits no line at all.
+  const itemSellerIds = useMemo(
+    () => items.map((l) => l.sellerId),
+    [items],
+  );
+  const {
+    pctBySeller: bundlePcts,
+    minItemsBySeller: bundleMinItems,
+    // W30-A: the seller-level combined-postage opt-ins — the ledger's
+    // "Combined postage" lines only exist off this server-published map.
+    combinedBySeller,
+  } = useSellerBundlePcts(itemSellerIds);
+  const liveBundle = useMemo(
+    () =>
+      DATA_MODE === 'live'
+        ? // Each seller's published min-item threshold gates its line —
+          // the projection never claims a saving below the seller's own
+          // tier (the server stays the authority at order-write).
+          liveBundlePlan(items, bundlePcts, bundleMinItems)
+        : null,
+    [items, bundlePcts, bundleMinItems],
+  );
+
   const [addressId, setAddressId] = useState<string | null>(null);
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [delivery, setDelivery] = useState<DeliverySelection>({});
@@ -129,6 +167,7 @@ export function useCheckoutWorkflow() {
     liveAddressNumericId,
     boundOrder,
     delivery,
+    combinedPostage: combinedBySeller,
   });
 
   const instrumentsReady = DATA_MODE === 'live' ? !instrumentsLoading : hydrated;
@@ -151,22 +190,53 @@ export function useCheckoutWorkflow() {
       : !hydrated || bagResolved.isLoading || instrumentsLoading;
 
   const totals = useMemo(() => {
-    const t = checkoutTotalsWithDelivery(items, effectiveDelivery);
-    if (!boundOrder) return t;
-    const itemsSum = boundOrder.subtotalGbp ?? t.items;
-    const protectionFee = boundOrder.buyerProtectionFeeGbp ?? t.protectionFee;
-    return {
-      ...t,
-      items: itemsSum,
-      protectionFee,
-      total: round(itemsSum + protectionFee + t.shippingFee),
-    };
-  }, [items, effectiveDelivery, boundOrder]);
+    const t = checkoutTotalsWithDelivery(items, effectiveDelivery, {
+      allowDefault: DATA_MODE !== 'live',
+      // W27-D + W30-A: live postage is billed per item (one order per
+      // listing, each binding its own quote) — seller-covered items
+      // bill £0 and a combined-postage group bills its max single-item
+      // quote, exactly as lib/orderPricing.ts prices the order write.
+      liveQuotes: DATA_MODE === 'live' ? liveQuotes : undefined,
+      combinedPostage: combinedBySeller,
+    });
+    if (boundOrder) {
+      // The bound order's subtotal is NET of any bundle discount — the
+      // items line shows the gross list price so the discount stays a
+      // visible deduction, not a quietly lower subtotal.
+      const itemsSum =
+        boundOrder.listSubtotalGbp ??
+        (typeof boundOrder.subtotalGbp === 'number'
+          ? round(boundOrder.subtotalGbp + (boundOrder.bundleDiscountGbp ?? 0))
+          : t.items);
+      const protectionFee = boundOrder.buyerProtectionFeeGbp ?? t.protectionFee;
+      return {
+        ...t,
+        items: itemsSum,
+        protectionFee,
+        total: round(itemsSum + protectionFee + t.shippingFee),
+      };
+    }
+    // Live + real seller pct: the protection fee prices on the discounted
+    // subtotal (server parity — lib/orderPricing.ts).
+    if (DATA_MODE === 'live' && liveBundle && liveBundle.discountGbp > 0) {
+      return {
+        ...t,
+        protectionFee: liveBundle.protectionFeeGbp,
+        total: round(t.items + liveBundle.protectionFeeGbp + t.shippingFee),
+      };
+    }
+    return t;
+  }, [items, effectiveDelivery, boundOrder, liveBundle, liveQuotes]);
 
-  const bundleDiscount = useMemo(
-    () => (DATA_MODE === 'live' ? 0 : bundleDiscountFor(items)),
-    [items],
-  );
+  // The discount the server will price — a bound order carries its own
+  // persisted amount; a live multi-item checkout projects the seller's
+  // published pct; fixture keeps the demo BUNDLE_RULE. Never a client
+  // guess.
+  const bundleDiscount = useMemo(() => {
+    if (boundOrder) return boundOrder.bundleDiscountGbp ?? 0;
+    if (DATA_MODE === 'live') return liveBundle?.discountGbp ?? 0;
+    return bundleDiscountFor(items);
+  }, [boundOrder, items, liveBundle]);
   const payableTotal = round(totals.total - bundleDiscount);
 
   const autoVerified = items.some((l) => l.price >= AUTHENTICATION_THRESHOLD_GBP);
@@ -323,7 +393,12 @@ export function useCheckoutWorkflow() {
     autoVerified,
     totals,
     bundleDiscount,
+    bundleBySeller: liveBundle?.bySeller ?? null,
+    // W30-A: the server-published combined-postage opt-ins — OrderSummary
+    // and BreakdownSheet render "Combined postage" only off this map.
+    combinedBySeller,
     effectiveDelivery,
+    liveQuotes,
     verification,
     canPay,
     paying,

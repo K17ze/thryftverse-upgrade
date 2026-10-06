@@ -11,8 +11,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function SellLoadingSkeleton({ label }: { label: string }) {
   return (
-    <div
-      className="mx-auto w-full max-w-[720px] px-4 pb-24 sm:px-6"
+    <div role="status"
+      className="mx-auto w-full max-w-narrow px-4 pb-24 sm:px-6"
       aria-busy
       aria-label={label}
     >
@@ -33,12 +33,12 @@ interface SellTargetNotFoundProps {
 
 export function SellTargetNotFound({ title, description }: SellTargetNotFoundProps) {
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col items-center px-4 py-24 text-center sm:px-6">
+    <div className="mx-auto flex w-full max-w-narrow flex-col items-center px-4 py-24 text-center sm:px-6">
       <span className="flex h-14 w-14 items-center justify-center rounded-full border border-border text-text-muted">
         <Icon name="edit" size={22} />
       </span>
       <h1 className="mt-5 text-screen-title text-text-primary">{title}</h1>
-      <p className="mt-2 max-w-sm text-body text-text-secondary">{description}</p>
+      <p className="mt-2 max-w-copy text-body text-text-secondary">{description}</p>
       <Link
         href="/sell"
         className="pressable mt-6 text-body font-semibold text-text-primary underline-offset-4 hover:underline"

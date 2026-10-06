@@ -273,6 +273,11 @@ export function useWalletTransactions(asset: WalletLedgerAssetFilter = 'ALL') {
  *  must seed the wallet cache before debiting — never fabricates funds:
  *  the returned data is the same projection useWalletData reads. */
 export async function fetchWallet(userId?: string): Promise<WalletData> {
+  // Live mode must never materialize fixture funds — a missing userId is an
+  // error, not a silent demo-balance read.
+  if (DATA_MODE === 'live' && !userId) {
+    throw new Error('wallet requires a signed-in user');
+  }
   if (DATA_MODE === 'live' && userId) {
     // The balance read fails soft inside Promise.all — a null carries the
     // error forward as `balanceError` so surfaces render error+retry

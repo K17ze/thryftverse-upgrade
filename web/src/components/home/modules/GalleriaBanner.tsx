@@ -61,12 +61,12 @@ export function GalleriaBanner() {
             <p className="text-label text-scrim-text-secondary">
               {isLive ? `The Galleria · ${kicker}` : kicker}
             </p>
-            <h3 className="mt-1.5 whitespace-pre-line text-editorial-display leading-[1.08] text-scrim-text-primary">
+            <p className="mt-1.5 whitespace-pre-line text-editorial-display text-scrim-text-primary">
               {headline}
-            </h3>
+            </p>
             <span className="mt-3 flex items-center gap-1 text-caption font-semibold text-scrim-text-primary">
               Read the issue
-              <Icon name="forward" size={13} />
+              <Icon name="forward" size={14} />
             </span>
           </div>
         </div>

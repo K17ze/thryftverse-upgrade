@@ -43,7 +43,7 @@ const PHASE_LINE: Record<string, string | null> = {
 
 function DetailSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <div className="skeleton h-4 w-24 rounded-sm" aria-hidden="true" />
       <div className="mt-4 skeleton h-9 w-64 rounded-sm" aria-hidden="true" />
       <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -67,7 +67,7 @@ export function PoolDetailView({ id }: { id: string }) {
 
   if (isError) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="people"
           title="Pool unavailable"
@@ -81,7 +81,7 @@ export function PoolDetailView({ id }: { id: string }) {
 
   if (!syndicate || !asset) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="people"
           title="Pool not found"
@@ -103,7 +103,7 @@ export function PoolDetailView({ id }: { id: string }) {
   const sharePct = member ? sharePctOfPool(member.contributionGbp, syndicate, asset) : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <Link
         href="/co-own/pools"
         className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"
@@ -135,7 +135,7 @@ export function PoolDetailView({ id }: { id: string }) {
         {/* ── Left: target, members, order history ── */}
         <div className="min-w-0">
           <section aria-labelledby="pool-target">
-            <h2 id="pool-target" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+            <h2 id="pool-target" className="text-label tracking-label text-text-muted">
               Target
             </h2>
             <Link
@@ -189,7 +189,7 @@ export function PoolDetailView({ id }: { id: string }) {
           <section aria-labelledby="pool-members" className="mt-10 border-t border-border-subtle pt-6">
             <h2
               id="pool-members"
-              className="flex items-baseline justify-between text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+              className="flex items-baseline justify-between text-label tracking-label text-text-muted"
             >
               Members
               <span className="tnum normal-case tracking-normal">
@@ -200,7 +200,7 @@ export function PoolDetailView({ id }: { id: string }) {
           </section>
 
           <section aria-labelledby="pool-history" className="mt-10 border-t border-border-subtle pt-6">
-            <h2 id="pool-history" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+            <h2 id="pool-history" className="text-label tracking-label text-text-muted">
               Order history
             </h2>
             <ExecutionList syndicate={syndicate} />
@@ -208,8 +208,8 @@ export function PoolDetailView({ id }: { id: string }) {
         </div>
 
         {/* ── Right: composer rail ── */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-lg border border-border-subtle bg-surface-alt p-4 sm:p-5">
+        <aside aria-label="Pool contribution" className="lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-lg border border-border bg-surface-alt p-4 sm:p-5">
             <h2 className="text-label text-text-muted">
               {phase === 'open' ? (member ? 'Your position' : 'Join the pool') : 'Pool status'}
             </h2>

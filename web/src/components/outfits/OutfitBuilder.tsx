@@ -150,17 +150,17 @@ export function OutfitBuilder() {
 
   if (!hydrated) {
     return (
-      <div
+      <div role="status"
         className="mx-auto max-w-content px-4 pb-16 pt-5 sm:px-6"
         aria-busy
         aria-label="Loading outfit builder"
       >
         <Skeleton className="h-7 w-32" />
         <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
-          <Skeleton className="aspect-[4/5] w-full max-w-compact rounded-xl" />
+          <Skeleton className="aspect-product w-full max-w-compact rounded-xl" />
           <div className="grid grid-cols-3 gap-2">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-[4/5] rounded-lg" />
+              <Skeleton key={i} className="aspect-product rounded-lg" />
             ))}
           </div>
         </div>

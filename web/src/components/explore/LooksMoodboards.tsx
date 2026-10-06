@@ -15,6 +15,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { fetchLooks, fetchMoodboards, type LookWithCounts } from '@/lib/api/services/social';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
+import { Rail } from '@/components/ui/Rail';
 import { ModuleSection } from '@/components/home/modules/ModuleSection';
 
 const LIVE = DATA_MODE === 'live';
@@ -44,7 +45,7 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
   const creator = lookCreator(look);
   const title = look.title ?? 'Look';
   return (
-    <div role="listitem" className={itemClass}>
+    <div role="listitem" aria-roledescription="slide" className={itemClass}>
     <Link
       href={`/look/${look.id}`}
       aria-label={`${title} — look by ${creator?.name ?? 'member'}`}
@@ -82,7 +83,7 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
 function MoodboardCard({ board }: { board: Moodboard }) {
   const pieces = board.itemCount ?? 0;
   return (
-    <div role="listitem" className={itemClass}>
+    <div role="listitem" aria-roledescription="slide" className={itemClass}>
     <Link
       href={`/moodboard/${board.id}`}
       aria-label={`${board.title} — moodboard${pieces > 0 ? `, ${pieces} pieces` : ''}`}
@@ -127,14 +128,16 @@ export function LooksMoodboards() {
   });
   const boardsQuery = useQuery({
     queryKey: ['explore', 'moodboards', 'band'],
-    queryFn: ({ signal }) => fetchMoodboards(signal),
+    // The band renders one board — a small page leaves room for the
+    // coverless-board drop rule without pulling the default 24.
+    queryFn: ({ signal }) => fetchMoodboards({ limit: 6 }, signal),
     enabled: LIVE,
     staleTime: 5 * 60_000,
   });
 
   const looks = LIVE ? (looksQuery.data ?? []) : LOOKS;
   const boards = LIVE
-    ? (boardsQuery.data ?? []).filter((b) => b.coverUri)
+    ? (boardsQuery.data?.items ?? []).filter((b) => b.coverUri)
     : MOODBOARDS;
 
   // Authored alternation: look → moodboard → look.
@@ -145,15 +148,17 @@ export function LooksMoodboards() {
 
   return (
     <ModuleSection title="Looks & moodboards">
-      <div
-        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 sm:grid sm:grid-cols-3 sm:overflow-visible sm:scroll-px-6 sm:px-6"
-        role="list"
-        aria-label="Looks and moodboards"
+      {/* Snap-scroll rail below sm, three-up grid from sm — the Rail's
+          edge fades/chevrons only ever engage while it actually clips. */}
+      <Rail
+        label="Looks and moodboards"
+        count={[firstLook, board, secondLook].filter(Boolean).length}
+        scrollerClassName="snap-x snap-mandatory scroll-px-4 gap-2.5 px-4 sm:grid sm:grid-cols-3 sm:overflow-visible sm:scroll-px-6 sm:px-6"
       >
         {firstLook ? <LookCard look={firstLook} /> : null}
         {board ? <MoodboardCard board={board} /> : null}
         {secondLook ? <LookCard look={secondLook} /> : null}
-      </div>
+      </Rail>
     </ModuleSection>
   );
 }

@@ -27,7 +27,7 @@ export function StepRail({ step }: { step: CreatePoolStep }) {
               aria-current={active ? 'step' : undefined}
             >
               {done ? (
-                <Icon name="check" size={13} className="text-coown-up" />
+                <Icon name="check" size={14} className="text-coown-up" />
               ) : (
                 <span
                   className={`tnum text-micro font-semibold ${
@@ -38,7 +38,7 @@ export function StepRail({ step }: { step: CreatePoolStep }) {
                 </span>
               )}
               <span
-                className={`text-meta font-semibold uppercase tracking-wide ${
+                className={`text-label ${
                   active ? 'text-text-primary' : 'text-text-muted'
                 }`}
               >

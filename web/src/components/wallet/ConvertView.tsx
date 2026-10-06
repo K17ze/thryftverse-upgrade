@@ -29,7 +29,7 @@ import { useConvertWorkflow } from './useConvertWorkflow';
 
 function ConvertSkeleton() {
   return (
-    <div aria-busy aria-label="Loading convert" className="mx-auto w-full max-w-xl lg:max-w-2xl">
+    <div role="status" aria-busy aria-label="Loading convert" className="mx-auto w-full max-w-compact lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-7 w-32" />
@@ -46,7 +46,7 @@ function ConvertSkeleton() {
       <div className="mt-8 px-4 sm:px-6">
         <Skeleton className="h-12 w-full rounded-lg" />
         <Skeleton className="mt-6 h-24 w-full rounded-lg" />
-        <Skeleton className="mt-6 h-[52px] w-full rounded-md" />
+        <Skeleton className="mt-6 h-13 w-full rounded-md" />
       </div>
     </div>
   );
@@ -100,7 +100,7 @@ export function ConvertView() {
 
   if (workflow.step === 'unknown') {
     return (
-      <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+      <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
         <UnknownOutcomeState
           body="The confirmation was lost — the conversion may have completed. Check your balances before converting again; resubmitting replays the same request safely."
           onCheckStatus={() => void workflow.checkConvertStatus()}
@@ -128,7 +128,7 @@ export function ConvertView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={() => router.push('/wallet')} />
         <div>

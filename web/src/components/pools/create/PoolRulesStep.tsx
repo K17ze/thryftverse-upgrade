@@ -8,7 +8,7 @@ import { SYNDICATE_LIMITS } from '@/lib/contracts/syndicate';
 import type { CoOwnAsset } from '@/lib/contracts/coown';
 
 const FIELD =
-  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body tnum text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body tnum text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted';
 
 function Field({
   label,
@@ -203,7 +203,7 @@ export function PoolRulesStep({
             maxLength={SYNDICATE_LIMITS.termsMaxLength}
             rows={3}
             placeholder="e.g. Holding to spring 2027 resale window. Exits by member vote."
-            className="w-full rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+            className="w-full rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
           />
         </Field>
       </div>
@@ -241,7 +241,7 @@ export function PoolRulesStep({
                   key={e}
                   className="flex items-start gap-1.5 text-meta text-danger-text"
                 >
-                  <Icon name="alert" size={13} className="mt-0.5 shrink-0" />
+                  <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
                   {e}
                 </li>
               ))}

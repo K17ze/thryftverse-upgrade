@@ -62,8 +62,11 @@ export function AuctionsLiveScope({
           ))}
         </div>
       </div>
+      {/* Same ladder as the hub's BOARD_GRID — the continuation band is
+          full-width, so it must not reflow at different widths than the
+          board beside it. */}
       {continuation.length > 0 ? (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-8 border-t border-border-subtle pt-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 min-360:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 border-t border-border-subtle pt-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {continuation.map((auction) => (
             <AuctionCard
               key={auction.id}

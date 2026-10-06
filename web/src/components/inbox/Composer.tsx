@@ -232,7 +232,7 @@ export function Composer({
       }}
       className="shrink-0 border-t border-border-subtle bg-background"
     >
-      <div className="mx-auto w-full lg:max-w-3xl">
+      <div className="mx-auto w-full lg:max-w-page">
         <ComposerBanners
           activeEdit={activeEdit}
           onCancelEdit={cancelEdit}

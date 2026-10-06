@@ -24,7 +24,7 @@ export function CreatePoolView() {
   const workflow = useCreatePoolWorkflow();
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-column">
       <Link
         href="/co-own/pools"
         className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"

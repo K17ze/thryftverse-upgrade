@@ -60,7 +60,7 @@ export function ForwardSheet({ open, onClose, targets, onSelect }: ForwardSheetP
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search conversations"
             aria-label="Search conversations"
-            className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted"
           />
         </div>
         {/* Action picker, not a selection — list semantics with plain
@@ -76,7 +76,7 @@ export function ForwardSheet({ open, onClose, targets, onSelect }: ForwardSheetP
                   type="button"
                   onClick={() => onSelect(c.id)}
                   aria-label={`Forward to ${title}`}
-                  className="pressable flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-row-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="pressable flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   {isGroup ? (
                     <GroupAvatarMosaic

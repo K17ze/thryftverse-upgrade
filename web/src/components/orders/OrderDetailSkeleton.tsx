@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function OrderDetailSkeleton() {
   return (
-    <div className="mx-auto max-w-narrow px-4 py-8 sm:px-6 lg:max-w-measure" aria-busy aria-label="Loading order">
+    <div role="status" className="mx-auto max-w-narrow px-4 py-8 sm:px-6 lg:max-w-measure" aria-busy aria-label="Loading order">
       {/* Header */}
       <Skeleton className="h-5 w-40" />
       <Skeleton className="mt-3 h-8 w-56" />

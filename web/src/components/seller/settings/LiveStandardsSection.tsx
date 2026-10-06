@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useSubmitStandardsAppeal } from '@/lib/hooks/seller-queries';
-import type { StandardsAppealGrounds } from '@/lib/api/services/sellerHub';
+import type { SellerProgramme, StandardsAppealGrounds } from '@/lib/api/services/sellerHub';
+import { SellerProgrammeCriteria } from './SellerProgrammeCriteria';
 
 const TIER_COPY: Record<string, { label: string; variant: 'success' | 'warning' | 'neutral' }> = {
   top_performer: { label: 'Top performer', variant: 'success' },
@@ -45,9 +47,18 @@ interface LiveStandardsSectionProps {
     defects: { metric: string; threshold: number; actual: number; gap: number }[];
     appealsAvailable: boolean;
   };
+  /**
+   * GET /seller-hub/programme payload — when present, the raw metric list
+   * is replaced by per-criterion progress (threshold vs actual) plus the
+   * gap to the next tier. Same numbers, progress semantics; the defect list
+   * is suppressed because the criteria rows already carry the failures the
+   * appeal flow operates on.
+   */
+  programme?: SellerProgramme | null;
+  programmeLoading?: boolean;
 }
 
-export function LiveStandardsSection({ standards }: LiveStandardsSectionProps) {
+export function LiveStandardsSection({ standards, programme, programmeLoading }: LiveStandardsSectionProps) {
   const { show } = useToast();
   const submitAppeal = useSubmitStandardsAppeal();
   const tier = TIER_COPY[standards.tier] ?? TIER_COPY.standard;
@@ -91,7 +102,22 @@ export function LiveStandardsSection({ standards }: LiveStandardsSectionProps) {
       <div className="flex items-center gap-2">
         <Badge variant={tier.variant}>{tier.label}</Badge>
       </div>
-      {m ? (
+      {programmeLoading ? (
+        <div role="status"
+          className="mt-3 divide-y divide-border-subtle border-y border-border-subtle"
+          aria-busy="true"
+          aria-label="Loading programme criteria"
+        >
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex items-center justify-between py-3">
+              <div className="h-4 w-28 animate-pulse rounded-sm bg-surface-alt" />
+              <div className="h-4 w-14 animate-pulse rounded-sm bg-surface-alt" />
+            </div>
+          ))}
+        </div>
+      ) : programme ? (
+        <SellerProgrammeCriteria programme={programme} />
+      ) : m ? (
         <dl className="mt-3 divide-y divide-border-subtle border-y border-border-subtle">
           {(
             [
@@ -113,7 +139,10 @@ export function LiveStandardsSection({ standards }: LiveStandardsSectionProps) {
           Not enough completed orders yet — the program measures you once your first sales settle.
         </p>
       )}
-      {defects.length ? (
+      {/* When the criteria progress renders, unmet rows already carry the
+          failures — the defect list would restate them. The appeal flow
+          below still reads `defects` directly, so nothing is lost. */}
+      {defects.length && !(programme && programme.measured) ? (
         <ul className="mt-4 space-y-2" aria-label="Standards issues">
           {defects.map((d) => (
             <li
@@ -172,9 +201,7 @@ export function LiveStandardsSection({ standards }: LiveStandardsSectionProps) {
                       >
                         {defectLabel(d.metric)}
                       </span>
-                      {selectedMetric === d.metric ? (
-                        <Icon name="check" size={14} className="shrink-0 text-brand" />
-                      ) : null}
+                      <RadioMark checked={selectedMetric === d.metric} />
                     </button>
                   ))}
                 </div>
@@ -206,9 +233,7 @@ export function LiveStandardsSection({ standards }: LiveStandardsSectionProps) {
                     >
                       {g.label}
                     </span>
-                    {appealGrounds === g.key ? (
-                      <Icon name="check" size={14} className="shrink-0 text-brand" />
-                    ) : null}
+                    <RadioMark checked={appealGrounds === g.key} />
                   </button>
                 ))}
               </div>
@@ -225,7 +250,7 @@ export function LiveStandardsSection({ standards }: LiveStandardsSectionProps) {
                 maxLength={2000}
                 disabled={submitAppeal.isPending}
                 placeholder="Keep it factual — what the metric got wrong."
-                className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+                className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
               />
             </label>
 

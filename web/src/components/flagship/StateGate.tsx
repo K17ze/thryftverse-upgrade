@@ -58,7 +58,7 @@ const DOMAIN_ICONS: Record<StateCopyDomain, AppIconName> = {
  *  Screens with predictable layout should pass a real `skeleton` instead. */
 function DefaultSkeleton() {
   return (
-    <div className="flex flex-col gap-3 px-4 py-6" aria-busy aria-label="Loading">
+    <div role="status" className="flex flex-col gap-3 px-4 py-6" aria-busy aria-label="Loading">
       <Skeleton className="h-6 w-2/5" />
       {['h-14 w-full', 'h-14 w-full', 'h-14 w-full', 'h-14 w-4/5'].map((c) => (
         <Skeleton key={c} className={c} />
@@ -102,9 +102,9 @@ function CenteredState({
       role={assertive ? 'alert' : 'status'}
       aria-live={assertive ? 'assertive' : 'polite'}
     >
-      <Icon name={icon} size={28} className={`mb-4 ${toneClass}`} />
+      <Icon name={icon} size={32} className={`mb-4 ${toneClass}`} />
       <h2 className="text-section-title font-semibold text-text-primary">{title}</h2>
-      {body ? <p className="mt-1.5 max-w-sm text-body text-text-secondary">{body}</p> : null}
+      {body ? <p className="mt-1.5 max-w-copy text-body text-text-secondary">{body}</p> : null}
       {actionLabel && onAction ? (
         <Button variant="secondary" size="md" className="mt-5" onClick={onAction}>
           {actionLabel}
@@ -227,10 +227,10 @@ export function StateGate({
   return (
     <div className={className}>
       {(stale || isOffline) && (copy.stale || copy.offline) ? (
-        <div className="mb-3 flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-alt px-3 py-2">
+        <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-3 py-2">
           <Icon
             name={isOffline ? 'warning' : 'refresh'}
-            size={13}
+            size={14}
             className={isOffline ? 'text-warning-text' : 'text-text-muted'}
           />
           <p className="flex-1 text-meta text-text-secondary">

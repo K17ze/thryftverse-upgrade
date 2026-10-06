@@ -1317,6 +1317,16 @@ export interface CommerceUserOrderApi {
   buyerProtectionFeeGbp?: number;
   /** Same value under the settlement-ledger name — detail read only. */
   platformChargeGbp?: number;
+  /** W26-B bundle discount — the applied seller-funded amount, the pct
+   *  snapshot, and the reconstructed gross item price (detail read). */
+  bundleDiscountGbp?: number;
+  bundleDiscountPct?: number;
+  listSubtotalGbp?: number;
+  /** W30-A: how postage_fee_gbp was priced + the frozen group breakdown
+   *  (quote_snapshot.postage) — receipts render these verbatim; absent on
+   *  orders written before postage model v2. */
+  postageModel?: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member';
+  postage?: CommerceOrder['postage'];
   totalGbp: number;
   trackingNumber: string | null;
   shippingProvider?: string | null;
@@ -1385,6 +1395,11 @@ export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
     subtotalGbp: o.subtotalGbp,
     postageFeeGbp: o.postageFeeGbp,
     buyerProtectionFeeGbp: o.buyerProtectionFeeGbp ?? o.platformChargeGbp,
+    bundleDiscountGbp: o.bundleDiscountGbp,
+    bundleDiscountPct: o.bundleDiscountPct,
+    listSubtotalGbp: o.listSubtotalGbp,
+    postageModel: o.postageModel ?? 'per_item',
+    postage: o.postage ?? null,
     shippingProvider: o.shippingProvider ?? null,
     shippingLabelUrl: o.shippingLabelUrl ?? null,
     paidAt: o.paidAt ?? null,

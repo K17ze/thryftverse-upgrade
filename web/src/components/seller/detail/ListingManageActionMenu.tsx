@@ -48,14 +48,14 @@ export function ListingManageActionMenu({
         </Button>
         <Link
           href={`/item/${listing.id}`}
-          className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-caption font-medium text-text-primary hover:bg-brand-subtle"
+          className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-caption font-medium text-text-primary hover:bg-surface-alt"
         >
           <Icon name="eye" size={16} />
           Preview
         </Link>
         <Link
           href={`/sell?edit=${listing.id}`}
-          className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-caption font-medium text-text-primary hover:bg-brand-subtle"
+          className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-caption font-medium text-text-primary hover:bg-surface-alt"
         >
           <Icon name="edit" size={16} />
           Edit

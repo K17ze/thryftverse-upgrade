@@ -8,7 +8,7 @@ import { CuratedRailSkeleton } from './CuratedRail';
 
 export function CollectionsGridSkeleton() {
   return (
-    <div
+    <div role="status"
       className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5"
       aria-busy
       aria-label="Loading your collections"
@@ -26,7 +26,7 @@ export function CollectionsGridSkeleton() {
 
 export function CollectionsPageSkeleton() {
   return (
-    <div aria-busy aria-label="Loading collections">
+    <div role="status" aria-busy aria-label="Loading collections">
       <div className="flex items-center justify-between px-4 pt-5 sm:px-6">
         <Skeleton className="h-8 w-44" />
         <Skeleton className="h-9 w-36" />

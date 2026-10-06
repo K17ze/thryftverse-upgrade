@@ -76,7 +76,7 @@ export default function OrdersPage() {
   } = workflow;
 
   return (
-    <div className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-wide">
+    <div className="mx-auto max-w-205 px-4 py-8 sm:px-6 lg:max-w-shell">
       <Suspense fallback={null}>
         <TabFromUrl onTab={setTab} />
       </Suspense>

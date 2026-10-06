@@ -16,6 +16,7 @@ import * as usersService from '@/lib/api/services/users';
 import * as chatService from '@/lib/api/services/chat';
 import { uploadImageFile } from '@/lib/api/services/uploads';
 import { isLocalMediaUri } from '@/lib/utils/media';
+import { useDebouncedValue } from './useDebouncedValue';
 import { useSessionIdentity } from '@/lib/session/SessionProvider';
 import type { ListingFilters, SortKey } from '@/components/filters/filterTypes';
 import { useHydrated } from '@/lib/store/useStore';
@@ -28,9 +29,13 @@ import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
  * contract (`data.listings` routes browse→/listings, query→/search/
  * listings and synthesises the cursor either way). `filters`, `sort` and
  * `subcategory` are part of the query key AND the wire request, so every
- * refinement is server-side and cached under its own key. `select`
- * flattens pages to `{items, total}` — `total` is the backend's
- * catalogue-wide match count (null when the surface can't know it).
+ * refinement is server-side and cached under its own key. `anchorPage`
+ * is the `?page=N` deep-link anchor — the first fetch of the keyed set
+ * requests that page directly (both live contracts support it); each
+ * anchor keeps its own cache entry so back/forward restores the exact
+ * accumulated run. `select` flattens pages to `{items, total, pageCount}`
+ * — `total` is the backend's catalogue-wide match count (null when the
+ * surface can't know it), `pageCount` the number of pages actually held.
  */
 export function useListings(
   category?: string,
@@ -41,19 +46,28 @@ export function useListings(
     filters?: ListingFilters;
     sort?: SortKey;
     subcategory?: string;
+    /** Deep-link entry page (`?page=N`) — sent as `page` on the first
+     *  fetch only; the cursor owns every page after it. */
+    anchorPage?: number;
   },
 ) {
   const limit = opts?.limit;
+  const anchor = opts?.anchorPage && opts.anchorPage > 1 ? opts.anchorPage : 1;
   // Facets join the key serialised — object identity is per-render, the
   // value is what caches.
   const facetsKey = `${opts?.sort ?? ''}|${opts?.subcategory ?? ''}|${JSON.stringify(opts?.filters ?? null)}`;
   return useInfiniteQuery({
-    queryKey: ['listings', category ?? 'all', query ?? '', limit ?? 0, facetsKey],
+    queryKey: ['listings', category ?? 'all', query ?? '', limit ?? 0, anchor, facetsKey],
     queryFn: ({ pageParam, signal }) =>
       data.listings({
         category,
         query,
         cursor: pageParam,
+        // The anchor rides the first fetch only — pageParam is the
+        // server's own cursor for every continuation. Page 1 is just a
+        // bare read, so it's never sent (fixture mode treats an explicit
+        // page as opt-in slicing).
+        page: pageParam === undefined && anchor > 1 ? anchor : undefined,
         limit,
         signal,
         filters: opts?.filters,
@@ -70,6 +84,7 @@ export function useListings(
     select: (d) => ({
       items: d.pages.flatMap((p) => p.items),
       total: d.pages[0]?.total ?? null,
+      pageCount: d.pages.length,
     }),
   });
 }
@@ -78,6 +93,69 @@ export function useFeed() {
   return useQuery({
     queryKey: ['feed'],
     queryFn: ({ signal }) => data.feed(undefined, signal),
+  });
+}
+
+/**
+ * Price-histogram facet (W29-B) — the range slider's distribution read.
+ * The request carries the surface's server scope (query/category/sub)
+ * plus the facet state MINUS the price bounds, so the bars always show
+ * the full domain. `enabled` is the caller's opt-in: surfaces without a
+ * server scope (or a histogram contract) leave it off and keep the
+ * plain slider. The key is serialized scalar state — the debounce keeps
+ * a facet toggle storm from minting a fetch per click; a failed or
+ * empty read resolves null and the field degrades, never fabricates.
+ */
+export function usePriceHistogram(
+  scope: { query?: string; category?: string; subcategory?: string } | undefined,
+  filters: ListingFilters | undefined,
+  enabled: boolean,
+) {
+  const key = useMemo(
+    () =>
+      JSON.stringify({
+        q: scope?.query ?? '',
+        c: scope?.category ?? '',
+        s: scope?.subcategory ?? '',
+        ca: filters?.categories ?? [],
+        co: filters?.conditions ?? [],
+        b: filters?.brands ?? [],
+        si: filters?.sizes ?? [],
+        so: filters?.includeSold ?? false,
+      }),
+    [
+      scope?.query,
+      scope?.category,
+      scope?.subcategory,
+      filters?.categories,
+      filters?.conditions,
+      filters?.brands,
+      filters?.sizes,
+      filters?.includeSold,
+    ],
+  );
+  const debouncedKey = useDebouncedValue(key, 250);
+  return useQuery({
+    queryKey: ['price-histogram', debouncedKey],
+    queryFn: async ({ signal }) => {
+      try {
+        return await data.priceHistogram(
+          {
+            query: scope?.query,
+            category: scope?.category,
+            subcategory: scope?.subcategory,
+            filters,
+          },
+          signal,
+        );
+      } catch {
+        // Progressive enhancement — a failed histogram read degrades to
+        // the plain slider rather than erroring the facet.
+        return null;
+      }
+    },
+    enabled,
+    staleTime: 30_000,
   });
 }
 
@@ -233,6 +311,33 @@ export function useMarkConversationRead() {
         c.unread || (c.unreadCount ?? 0) > 0
           ? { ...c, unread: false, unreadCount: 0 }
           : c;
+      // Live-only rollback context — the target row's prior unread flags
+      // in every cache that carries it, captured BEFORE the optimistic
+      // write. Scoped to this row: a whole-list snapshot would stomp
+      // realtime message merges that land mid-flight.
+      const priors: {
+        key: readonly unknown[];
+        list: boolean;
+        unread: boolean;
+        unreadCount: number | undefined;
+      }[] = [];
+      if (DATA_MODE === 'live') {
+        for (const [key, rows] of qc.getQueriesData<Conversation[]>({
+          queryKey: ['conversations'],
+        })) {
+          const row = rows?.find((c) => c.id === conversationId);
+          if (row) {
+            priors.push({ key, list: true, unread: row.unread, unreadCount: row.unreadCount });
+          }
+        }
+        for (const [key, convo] of qc.getQueriesData<Conversation | null>({
+          queryKey: ['conversation', conversationId],
+        })) {
+          if (convo) {
+            priors.push({ key, list: false, unread: convo.unread, unreadCount: convo.unreadCount });
+          }
+        }
+      }
       // Optimistic badge write — prefix keys cover every session variant.
       qc.setQueriesData<Conversation[]>({ queryKey: ['conversations'] }, (old) =>
         old?.map((c) => (c.id === conversationId ? applyRead(c) : c)),
@@ -242,12 +347,30 @@ export function useMarkConversationRead() {
         (old) => (old ? applyRead(old) : old),
       );
       if (DATA_MODE === 'live') {
-        // Idempotent server edge — a failed post leaves the optimistic
-        // state until the 15s thread poll re-syncs server truth.
+        // Idempotent server edge — a failed post restores the row's
+        // prior unread flags (scoped revert) and re-reads so the badge
+        // can't keep counting a thread the server still holds unread.
         void chatService
           .markConversationRead(conversationId)
           .then(() => qc.invalidateQueries({ queryKey: ['conversations'] }))
-          .catch(() => {});
+          .catch(() => {
+            for (const p of priors) {
+              if (p.list) {
+                qc.setQueryData<Conversation[]>(p.key, (old) =>
+                  old?.map((c) =>
+                    c.id === conversationId
+                      ? { ...c, unread: p.unread, unreadCount: p.unreadCount }
+                      : c,
+                  ),
+                );
+              } else {
+                qc.setQueryData<Conversation | null>(p.key, (old) =>
+                  old ? { ...old, unread: p.unread, unreadCount: p.unreadCount } : old,
+                );
+              }
+            }
+            void qc.invalidateQueries({ queryKey: ['conversations'] });
+          });
         return;
       }
       const convo = CONVERSATIONS.find((c) => c.id === conversationId);

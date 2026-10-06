@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -54,7 +55,7 @@ const VOTE_WORD: Record<VoteChoice, string> = {
 
 function VoteSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-2xl" aria-busy="true" aria-label="Loading ballot">
+    <div role="status" className="mx-auto w-full max-w-compact px-4 pb-20 pt-6 sm:px-6 lg:max-w-column" aria-busy="true" aria-label="Loading ballot">
       <Skeleton className="h-11 w-11 rounded-full" />
       <Skeleton className="mt-6 h-4 w-36" />
       <Skeleton className="mt-3 h-7 w-64" />
@@ -107,7 +108,7 @@ export function CorporateActionVoteView({
 
   if (!action) {
     return (
-      <div className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-compact px-4 py-8 sm:px-6">
         <EmptyState
           icon="document"
           title="Action not found"
@@ -172,18 +173,18 @@ export function CorporateActionVoteView({
   // ── Ballot receipt — the recorded vote, durable across reloads ──────
   if (receipt) {
     return (
-      <div className="mx-auto w-full max-w-xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-2xl">
+      <div className="mx-auto w-full max-w-compact px-4 pb-20 pt-6 sm:px-6 lg:max-w-column">
         <div className="flex flex-col items-center pt-10 text-center">
-          <Icon name="check" filled size={56} className="text-success-text" />
+          <Icon name="check" filled size={48} className="text-success-text" />
           <h1 className="mt-4 text-screen-title text-text-primary">
             Vote recorded
           </h1>
-          <p className="mt-1 text-body text-text-secondary">
+          <p className="tnum mt-1 text-body text-text-secondary">
             {VOTE_WORD[receipt.vote].charAt(0).toUpperCase() + VOTE_WORD[receipt.vote].slice(1)} ·{' '}
             {receipt.votingPowerUnits.toLocaleString()}{' '}
             {receipt.votingPowerUnits === 1 ? 'unit' : 'units'} of voting power
           </p>
-          <p className="mt-3 max-w-sm text-meta text-text-muted">
+          <p className="mt-3 max-w-copy text-meta text-text-muted">
             Counted toward the {action.title} tally{open ? ' — you can change it until the deadline' : ''}.
           </p>
         </div>
@@ -204,7 +205,7 @@ export function CorporateActionVoteView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact px-4 pb-20 pt-6 sm:px-6 lg:max-w-column">
       <div className="flex items-center gap-1">
         <IconButton
           name="back"
@@ -288,12 +289,7 @@ export function CorporateActionVoteView({
                           : 'border-border bg-transparent hover:border-text-muted'
                       }`}
                     >
-                      <Icon
-                        name={active ? 'check' : 'remove'}
-                        size={18}
-                        className={active ? 'shrink-0 text-brand' : 'shrink-0 text-text-muted'}
-                        aria-hidden="true"
-                      />
+                      <RadioMark checked={active} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-body-emphasis font-semibold text-text-primary">
                           {opt.label}
@@ -315,7 +311,7 @@ export function CorporateActionVoteView({
               <Button
                 size="lg"
                 fullWidth
-                className="mt-6"
+                className="tnum mt-6"
                 disabled={!selected || submitting}
                 onClick={submit}
               >

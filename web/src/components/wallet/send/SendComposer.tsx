@@ -13,6 +13,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { Spinner } from '@/components/ui/Spinner';
 import {
@@ -190,7 +191,7 @@ export function SendComposer(props: SendComposerProps) {
               inputMode="decimal"
               placeholder="0"
               aria-label={`Amount in ${sourceCurrency ?? 'source currency'}`}
-              className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted focus:outline-none"
+              className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted"
             />
             <span className="shrink-0 text-body-emphasis font-bold text-text-primary">
               {sourceCurrency ?? ''}
@@ -206,7 +207,7 @@ export function SendComposer(props: SendComposerProps) {
         {/* Conversion preview — cross-currency only, straight off the wire */}
         {needsQuote && amountMajor > 0 && !exceedsBalance ? (
           <div className="mt-5">
-            <div className="rounded-lg border border-border-subtle bg-surface-alt p-4">
+            <div className="rounded-lg border border-border bg-surface-alt p-4">
               {isFetchingQuote ? (
                 <div className="flex items-center gap-2 py-1.5">
                   <Spinner size={16} tone="neutral" />
@@ -271,18 +272,15 @@ export function SendComposer(props: SendComposerProps) {
 
         {sameCurrency && amountMajor > 0 && !exceedsBalance && beneficiary ? (
           <p className="mt-4 flex items-start gap-1.5 text-caption text-text-muted">
-            <Icon name="info" size={13} className="mt-px shrink-0" />
+            <Icon name="info" size={14} className="mt-px shrink-0" />
             {beneficiary.displayName} receives{' '}
             {formatMinorAmount(amountMinorStr, targetCurrency as string)} — no conversion needed.
           </p>
         ) : null}
 
         {showError ? (
-          <div
-            role="alert"
-            className="mt-4 rounded-md border border-danger-border bg-danger-subtle px-4 py-3"
-          >
-            <p className="text-caption text-danger-text">{errorMessage}</p>
+          <Notice tone="danger" role="alert" className="mt-4">
+            <p>{errorMessage}</p>
             <div className="mt-3 flex gap-2">
               <Button variant="secondary" size="sm" onClick={onRetrySend}>
                 Try again
@@ -291,7 +289,7 @@ export function SendComposer(props: SendComposerProps) {
                 Edit transfer
               </Button>
             </div>
-          </div>
+          </Notice>
         ) : null}
 
         <Button
@@ -359,7 +357,7 @@ export function SendComposer(props: SendComposerProps) {
             />
           ) : null}
           <p className="mt-4 flex items-start gap-1.5 text-caption text-text-muted">
-            <Icon name="info" size={13} className="mt-px shrink-0" />
+            <Icon name="info" size={14} className="mt-px shrink-0" />
             This debits your {sourceCurrency} pocket now. The transfer is funded immediately and
             stays Processing until the payout completes.
           </p>

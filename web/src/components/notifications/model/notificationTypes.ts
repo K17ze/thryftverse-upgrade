@@ -133,6 +133,7 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     // bucket is the filter grouping they belong to (no co-own filter
     // exists).
     'coown_buyout_accepted',
+    'coown_verification_demanded',
     'coown_verification_responded',
     'coown_price_alert_triggered',
     'coown_drip_receipt',

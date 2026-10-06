@@ -23,6 +23,14 @@ interface Props {
   estimatedDeliveryAt: string | null;
   serviceName: string | null;
   events: OrderTrackingEvent[];
+  /** Carrier-scan fetch state — 'ready' in fixture mode and after a
+   *  successful load. Loading and failure get their own honest lines;
+   *  an empty trail is stated, never silent. */
+  eventsState?: 'loading' | 'error' | 'ready';
+  /** The purchased service's tracking flag — shapes the empty copy
+   *  (untracked postage vs scans-pending). */
+  trackingIncluded?: boolean | null;
+  onRetryTracking?: () => void;
   onCopyTracking?: () => void;
 }
 
@@ -46,6 +54,9 @@ export function OrderTrackingSection({
   estimatedDeliveryAt,
   serviceName,
   events,
+  eventsState = 'ready',
+  trackingIncluded = null,
+  onRetryTracking,
   onCopyTracking,
 }: Props) {
   const ordered = useMemo(
@@ -89,7 +100,11 @@ export function OrderTrackingSection({
             <div>
               <p className="tnum text-body font-medium text-text-primary">{trackingNumber}</p>
               <p className="text-caption text-text-secondary">
-                {[carrier ?? serviceName, service].filter(Boolean).join(' · ')}
+                {/* serviceName already is the full label — appending the
+                    short service under it would double-print. */}
+                {[carrier ?? serviceName, carrier ? service : null]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             </div>
           </div>
@@ -120,6 +135,38 @@ export function OrderTrackingSection({
         <p className="clamp-1 text-caption text-text-muted">
           Latest: {latest.label}
           {latest.location ? ` — ${latest.location}` : ''} · {eventTimeLabel(latest.at)}
+        </p>
+      ) : null}
+
+      {/* Scan-trail states — loading, failure and empty are three
+          different truths and never collapse into silence. The trail
+          itself renders below whenever events exist. */}
+      {eventsState === 'error' ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-caption text-text-muted">
+            <Icon name="alert" size={14} className="shrink-0" />
+            Tracking couldn’t be loaded — the order itself is unaffected.
+          </p>
+          {onRetryTracking ? (
+            <Button variant="quiet" size="sm" onClick={onRetryTracking}>
+              Retry
+            </Button>
+          ) : null}
+        </div>
+      ) : eventsState === 'loading' && ordered.length === 0 ? (
+        <p className="flex items-center gap-2 text-caption text-text-muted">
+          <Icon name="clock" size={14} className="shrink-0" />
+          Loading tracking…
+        </p>
+      ) : ordered.length === 0 ? (
+        <p className="text-caption text-text-muted">
+          {trackingNumber
+            ? isInTransitStatus(status)
+              ? 'Tracking number issued — waiting for the carrier’s first scan.'
+              : 'The carrier’s scan history isn’t available for this order.'
+            : trackingIncluded === false
+              ? 'This delivery doesn’t include tracking.'
+              : 'No tracking reference yet.'}
         </p>
       ) : null}
 

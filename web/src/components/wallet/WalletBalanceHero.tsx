@@ -10,6 +10,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { formatPrice } from '@/lib/utils/format';
 import { CURRENCIES } from '@/lib/constants/currencies';
 import { usePayoutAccounts } from './withdraw/usePayoutAccounts';
@@ -66,9 +67,8 @@ export function WalletBalanceHero({
           <button
             type="button"
             onClick={onTogglePrivacy}
-            className="pressable flex h-9 w-9 items-center justify-center rounded-full text-text-muted hover:text-text-primary focus:outline-none"
+            className="pressable flex h-9 w-9 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
             aria-label={balanceHidden ? 'Show balance' : 'Hide balance'}
-            title={balanceHidden ? 'Show balance' : 'Hide balance'}
           >
             <Icon name={balanceHidden ? 'eyeOff' : 'eye'} size={18} />
           </button>
@@ -106,12 +106,9 @@ export function WalletBalanceHero({
 
       {/* Pending Delivery Clearance Notice */}
       {pending > 0 && !balanceHidden ? (
-        <div className="mt-3 flex items-center gap-2 rounded-md border border-warning-border/30 bg-warning-subtle/20 px-3 py-2 text-caption text-warning-text">
-          <Icon name="clock" size={15} className="shrink-0 text-warning-text" />
-          <span>
-            <strong className="tnum font-semibold">{formatPrice(pending, currency)}</strong> pending — clears into available balance upon delivery confirmation
-          </span>
-        </div>
+        <Notice tone="warning" icon="clock" className="mt-3">
+          <strong className="tnum font-semibold">{formatPrice(pending, currency)}</strong> pending — clears into available balance upon delivery confirmation
+        </Notice>
       ) : null}
 
       {/* Quick Action Button Bar */}
@@ -132,7 +129,7 @@ export function WalletBalanceHero({
             onClick={onTopUp}
             className="pressable flex h-11 items-center justify-center gap-2 rounded-md bg-brand font-semibold text-text-inverse transition-transform active:scale-[0.98]"
           >
-            <Icon name="plus" size={19} />
+            <Icon name="plus" size={20} />
             <span className="text-body-emphasis font-medium">Add money</span>
           </button>
         ) : null}
@@ -141,7 +138,7 @@ export function WalletBalanceHero({
           onClick={onWithdraw}
           className="pressable flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
         >
-          <Icon name="payout" size={19} />
+          <Icon name="payout" size={20} />
           <span className="text-body-emphasis font-medium">Withdraw</span>
         </button>
         {onConvert ? (
@@ -150,7 +147,7 @@ export function WalletBalanceHero({
             onClick={onConvert}
             className="pressable flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
           >
-            <Icon name="sort" size={19} />
+            <Icon name="sort" size={20} />
             <span className="text-body-emphasis font-medium">Convert</span>
           </button>
         ) : null}

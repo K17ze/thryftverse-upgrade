@@ -26,7 +26,7 @@ export function SellFeedPreviewAside({
   onPreview,
 }: SellFeedPreviewAsideProps) {
   return (
-    <aside className="sticky top-20 hidden lg:block" aria-label="Listing preview">
+    <aside className="sticky top-22 hidden lg:block" aria-label="Listing preview">
       <p className="text-label text-text-muted">In the feed</p>
       <div className="mt-3">
         <SellPreviewCard draft={draft} seller={seller} mediaOf={mediaOf} />

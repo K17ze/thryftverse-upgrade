@@ -39,7 +39,7 @@ export function TwoFactorSection() {
 
   if (!isLive && !hydrated) {
     return (
-      <div aria-busy aria-label="Loading sign-in protection">
+      <div role="status" aria-busy aria-label="Loading sign-in protection">
         <Skeleton className="h-13 w-full rounded-none" />
       </div>
     );
@@ -185,7 +185,7 @@ export function TwoFactorSection() {
               {error && !secret ? (
                 <p className="mt-4 text-caption text-danger-text">{error}</p>
               ) : secret ? (
-                <div className="mt-4 rounded-lg border border-border-subtle px-3 py-2.5">
+                <div className="mt-4 rounded-lg border border-border px-3 py-2.5">
                   <p className="text-label text-text-muted">Manual key</p>
                   <p className="mt-1 select-all break-all font-mono text-body-emphasis text-text-primary">
                     {secret}

@@ -160,7 +160,7 @@ export function ReviewReportSheet({ open, onClose, reviewId }: ReviewReportSheet
                 maxLength={1000}
                 rows={3}
                 placeholder="Add context that helps the moderation team."
-                className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+                className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
               />
             </div>
           ) : null}

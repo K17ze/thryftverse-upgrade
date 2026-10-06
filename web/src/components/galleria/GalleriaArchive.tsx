@@ -21,9 +21,8 @@ export function GalleriaArchive({ issues }: { issues: GalleriaArchiveIssue[] }) 
               src={issue.coverUri}
               alt={`${issue.issueLabel} — ${issue.title}`}
               fill
-              aspectRatio={4 / 5}
               focalPoint={issue.focalPoint}
-              className="h-full w-full"
+              className="aspect-product h-full w-full"
               sizes="(max-width: 1024px) 50vw, 25vw"
             />
           </div>

@@ -86,7 +86,7 @@ function RecourseBody({
       {agreement ? (
         <>
           <div className="flex items-baseline justify-between gap-6 py-2">
-            <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <dt className="text-label text-text-muted">
               Agreement
             </dt>
             <dd className="text-right text-body text-text-primary">
@@ -97,7 +97,7 @@ function RecourseBody({
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-6 py-2">
-            <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <dt className="text-label text-text-muted">
               Max liability
             </dt>
             <dd className="text-right text-body text-text-primary tnum">
@@ -109,7 +109,7 @@ function RecourseBody({
           </div>
           {agreement.status !== 'active' && agreement.triggeredReason ? (
             <div className="flex items-baseline justify-between gap-6 py-2">
-              <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+              <dt className="text-label text-text-muted">
                 Triggered
               </dt>
               <dd className="text-right text-body text-text-primary">
@@ -122,7 +122,7 @@ function RecourseBody({
           ) : null}
           {agreement.settledAmountGbp != null ? (
             <div className="flex items-baseline justify-between gap-6 py-2">
-              <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+              <dt className="text-label text-text-muted">
                 Settled
               </dt>
               <dd className="text-right text-body text-text-primary tnum">
@@ -143,7 +143,7 @@ function RecourseBody({
       )}
       {sellerLiability ? (
         <div className="flex items-baseline justify-between gap-6 py-2">
-          <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <dt className="text-label text-text-muted">
             Seller profile
           </dt>
           <dd className="text-right text-body text-text-primary">
@@ -155,7 +155,7 @@ function RecourseBody({
         </div>
       ) : null}
       <div className="flex items-baseline justify-between gap-6 py-2">
-        <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <dt className="text-label text-text-muted">
           Verification demands
         </dt>
         <dd className="text-right text-body text-text-primary">
@@ -165,7 +165,7 @@ function RecourseBody({
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-6 py-2">
-        <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <dt className="text-label text-text-muted">
           Recourse events
         </dt>
         <dd className="text-right text-body text-text-primary">

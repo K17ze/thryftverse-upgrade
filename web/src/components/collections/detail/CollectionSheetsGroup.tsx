@@ -269,7 +269,7 @@ export function CollectionSheetsGroup({
                       className="h-full w-full"
                     />
                     {active ? (
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/40">
+                      <span className="absolute inset-0 flex items-center justify-center bg-scrim-ink/40">
                         <Icon
                           name="check"
                           size={20}

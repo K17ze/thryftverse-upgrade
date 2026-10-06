@@ -13,6 +13,12 @@ export { AuctionRunwayCard, AuctionSupportingTile } from './AuctionRunwayCard';
 export { AuctionWatchButton } from './AuctionWatchButton';
 export { AuctionBidDock } from './AuctionBidDock';
 export { BidPanel } from './BidPanel';
+export {
+  BidContractLegend,
+  auctionContractRows,
+  liveLotContractRows,
+  type BidContractRow,
+} from './BidContractLegend';
 export { BidHistory } from './BidHistory';
 export { RetractBidSheet } from './RetractBidSheet';
 export { MyBidRow } from './MyBidRow';

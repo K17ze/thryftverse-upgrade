@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { Spinner } from '@/components/ui/Spinner';
 import type {
@@ -55,7 +56,7 @@ export function PermissionsSection({
 
   return (
     <section className="mt-6">
-      <h2 className="px-4 pb-1.5 text-meta font-semibold uppercase tracking-wide text-text-muted">
+      <h2 className="px-4 pb-1.5 text-label text-text-muted">
         Permissions
       </h2>
       <div className="border-y border-border-subtle">
@@ -121,9 +122,7 @@ export function PermissionsSection({
                           >
                             {option === 'everyone' ? 'Everyone' : 'Admins only'}
                           </span>
-                          {selected ? (
-                            <Icon name="check" size={18} className="text-text-primary" />
-                          ) : null}
+                          <RadioMark checked={selected} />
                         </button>
                       );
                     })}

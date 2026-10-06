@@ -25,7 +25,7 @@ export function DeadlineBadge({ demand }: { demand: SellerVerificationDemand }) 
         : `${days} days remaining`;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta font-medium ${
+      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta ${
         overdue ? 'bg-danger-subtle text-danger-text' : 'bg-surface-alt text-text-secondary'
       }`}
     >
@@ -75,9 +75,8 @@ export function EvidenceGrid({
           <AppImage
             src={item.uri}
             alt={`Evidence photo ${i + 1}`}
-            aspectRatio={1}
             sizes="88px"
-            className="h-22 w-22 rounded-md"
+            className="aspect-square h-22 w-22 rounded-md"
             imgClassName={item.uploading ? 'opacity-60' : undefined}
           />
           {item.uploading ? (

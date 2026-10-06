@@ -9,6 +9,9 @@
  * - Each chip removes exactly one constraint; the write goes through
  *   the URL-owned filter set, so the facet control that set it unticks
  *   in the same render.
+ * - Reset rule (eBay): "Clear all" renders only when two or more
+ *   filters are active. A single constraint is removed by its own chip
+ *   — a bulk action beside it is noise, not a shortcut.
  * - "Clear all" is a separate control pinned at the row's end — a
  *   sibling of the chip list, never an item in its reading order.
  * - Keyboard removal keeps focus in the surface: the removed chip's
@@ -19,15 +22,17 @@
  */
 
 import { useLayoutEffect, useRef } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { Chip } from '@/components/ui/Chip';
 
 export interface ResultsChip {
   key: string;
   label: string;
   /** Colour chips carry the vocabulary swatch. */
   swatch?: string;
-  /** Group-aware accessible name — e.g. "Remove size filter: M". */
-  ariaLabel?: string;
+  /** Facet-group context appended to the label inside the chip-text node
+   *  the remove button's aria-describedby reads — screen readers hear
+   *  e.g. "M — size filter" while the visible chip stays terse. */
+  context?: string;
   onRemove: () => void;
 }
 
@@ -82,41 +87,52 @@ export function ActiveFilterChips({
             >
               {chips.map((chip, i) => (
                 <div key={chip.key} role="listitem" className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
+                  {/* Shared Chip removable-token mode: its label node is
+                      what the remove button's aria-describedby reads, so
+                      the swatch stays aria-hidden and the facet context
+                      rides inside the same described node as sr-only —
+                      AT still hears which filter group a bare value like
+                      "Good" belongs to. The index records which control
+                      asked for removal so the layout effect hands focus
+                      to whatever slid into that slot. */}
+                  <Chip
+                    onRemove={() => {
                       pendingFocus.current = i;
                       chip.onRemove();
                     }}
-                    aria-label={chip.ariaLabel ?? `Remove filter: ${chip.label}`}
-                    className="pressable inline-flex h-8 items-center gap-1 rounded-full bg-surface-alt pl-3 pr-2 text-caption font-semibold text-text-primary hover:bg-surface-raised"
                   >
                     {chip.swatch ? (
                       <span
                         aria-hidden
-                        className="h-3 w-3 shrink-0 rounded-full border border-border-subtle"
+                        className="mr-1 inline-block h-3 w-3 rounded-full border border-border align-middle"
                         style={{ backgroundColor: chip.swatch }}
                       />
                     ) : null}
-                    <span className="max-w-44 truncate">{chip.label}</span>
-                    <Icon name="close" size={13} className="shrink-0 text-text-muted" />
-                  </button>
+                    {chip.label}
+                    {chip.context ? (
+                      <span className="sr-only"> — {chip.context}</span>
+                    ) : null}
+                  </Chip>
                 </div>
               ))}
             </div>
             {/* Outside the list's reading order — a distinct bulk action,
                 not another removable constraint. Stays pinned while the
-                chips scroll on narrow viewports. */}
-            <button
-              type="button"
-              onClick={() => {
-                pendingFocus.current = chips.length;
-                onClearAll();
-              }}
-              className="pressable h-8 shrink-0 px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
-            >
-              Clear all
-            </button>
+                chips scroll on narrow viewports. Exists only when two or
+                more filters are active (eBay reset rule — a lone chip
+                removes itself). */}
+            {chips.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  pendingFocus.current = chips.length;
+                  onClearAll();
+                }}
+                className="pressable h-8 shrink-0 px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
+              >
+                Clear all
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

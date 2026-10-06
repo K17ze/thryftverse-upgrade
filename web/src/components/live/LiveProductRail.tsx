@@ -19,6 +19,7 @@ import { useSessionPins } from './livePins';
 import { useLiveLots } from './useLiveLots';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useStore, useHydrated } from '@/lib/store/useStore';
@@ -92,10 +93,10 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
   };
 
   return (
-    <div
-      role="list"
-      aria-label="Featured in this show"
-      className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5"
+    <Rail
+      label="Featured in this show"
+      count={items.length}
+      scrollerClassName="gap-2 pb-0.5"
     >
       {items.map((l, i) => {
         const sold = l.sold;
@@ -111,7 +112,7 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
               aria-label={`${l.title} — ${formatPrice(l.price)}`}
               className="pressable flex min-w-0 flex-1 items-center gap-2.5"
             >
-              <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-white/10">
+              <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
                 <AppImage
                   src={l.image}
                   alt={l.title}
@@ -124,7 +125,7 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
                     className="absolute left-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm bg-overlay text-scrim-text-primary"
                     title="Pinned now"
                   >
-                    <Icon name="pin" filled size={10} />
+                    <Icon name="pin" filled size={12} />
                   </span>
                 ) : null}
               </span>
@@ -138,7 +139,7 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
               </span>
             </Link>
             {sold ? (
-              <span className="shrink-0 rounded-md bg-white/10 px-2 py-1.5 text-meta font-semibold text-scrim-text-tertiary">
+              <span className="shrink-0 rounded-md bg-scrim-text-primary/10 px-2 py-1.5 text-meta font-semibold text-scrim-text-tertiary">
                 Sold
               </span>
             ) : (
@@ -150,8 +151,8 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
                 }
                 className={`pressable h-8 shrink-0 rounded-md px-2.5 text-caption font-semibold ${
                   inBag
-                    ? 'bg-white/15 text-scrim-text-primary'
-                    : 'bg-scrim-text-primary text-black'
+                    ? 'bg-scrim-text-primary/15 text-scrim-text-primary'
+                    : 'bg-scrim-text-primary text-scrim-ink'
                 }`}
               >
                 {inBag ? 'In bag' : 'Bag'}
@@ -161,6 +162,6 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
         );
       })}
       {wall}
-    </div>
+    </Rail>
   );
 }

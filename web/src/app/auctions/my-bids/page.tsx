@@ -11,6 +11,7 @@ import { useId, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Chip } from '@/components/ui/Chip';
 import type { AppIconName } from '@/components/ui/Icon';
@@ -93,19 +94,20 @@ export default function MyBidsPage() {
     refetch: refetchBoard,
   } = useWatchedAuctionBoard(watched, { enabled: tab === 'watching' });
 
-  // Active = outbid + winning + unresolved 'active' bids merged. Outbid
-  // rows always lead — they are the alerts — then the leads, then the
-  // bids whose lead the serve couldn't resolve; each group sorted the
-  // same way.
+  // Default order prioritizes outbid alerts, newest bids first within
+  // each status. An explicit ending-soonest choice orders the full set
+  // by deadline, regardless of the viewer's current position.
   const activeRows = useMemo<MyBidRowModel[]>(() => {
     const byEnd = (a: MyBidRowModel, b: MyBidRowModel) => a.auction.msToEnd - b.auction.msToEnd;
     const placed = (a: MyBidRowModel, b: MyBidRowModel) =>
       Date.parse(b.placedAt) - Date.parse(a.placedAt);
-    const sort = endingSoonest ? byEnd : placed;
+    if (endingSoonest) {
+      return [...board.outbid, ...board.winning, ...board.active].sort(byEnd);
+    }
     return [
-      ...[...board.outbid].sort(sort),
-      ...[...board.winning].sort(sort),
-      ...[...board.active].sort(sort),
+      ...[...board.outbid].sort(placed),
+      ...[...board.winning].sort(placed),
+      ...[...board.active].sort(placed),
     ];
   }, [board, endingSoonest]);
 
@@ -207,7 +209,10 @@ export default function MyBidsPage() {
               onClick: () => router.push('/auctions'),
             }}
           >
-            <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {/* BOARD_GRID's ladder, and the same one AuctionBoardSkeleton
+                renders — a watching board and its skeleton must not
+                disagree on column count or the swap shifts the grid. */}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {watchingRows.map((auction) => (
                 <AuctionCard
                   key={auction.id}
@@ -279,11 +284,19 @@ export default function MyBidsPage() {
               type="button"
               onClick={fetchMoreBids}
               disabled={fetchingMoreBids}
-              className="rounded-full border border-border-default px-5 py-2 text-label font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary disabled:opacity-50"
+              className="rounded-md border border-border px-5 py-2 text-label font-medium text-text-secondary transition-colors hover:border-text-muted hover:text-text-primary disabled:opacity-50"
             >
               {fetchingMoreBids ? 'Loading…' : 'Load older bids'}
             </button>
           </div>
+        ) : tab === 'watching' ? (
+          hydrated && !watchedLoading && !boardError && watchingRows.length > 0 ? (
+            <ListEnd action={{ href: '/auctions', label: 'Browse live auctions' }} />
+          ) : null
+        ) : !isLoading && !isError && rows.length > 0 ? (
+          /* Exhausted short board — the marker signs the list off and
+             carries the surface's one real forward step: the live board. */
+          <ListEnd action={{ href: '/auctions', label: 'Browse live auctions' }} />
         ) : null}
       </div>
     </div>

@@ -14,7 +14,7 @@ import { Chip } from '@/components/ui/Chip';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useCoOwnAssets, useMarketTape } from '@/lib/hooks/coown-queries';
 import { gbp } from './format';
@@ -36,8 +36,8 @@ function tapeTime(iso: string): string {
 
 function TapeSkeleton() {
   return (
-    <div
-      className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360"
+    <div role="status"
+      className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell"
       aria-busy="true"
       aria-label="Loading market tape"
     >
@@ -93,7 +93,7 @@ export function MarketTapeView() {
 
   if (isError || !entries) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="trending"
           title="Tape unavailable"
@@ -112,7 +112,7 @@ export function MarketTapeView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Market tape</h1>
@@ -241,7 +241,7 @@ export function MarketTapeView() {
               ) : tick === 'up' || tick === 'down' ? (
                 <Icon
                   name={tick === 'up' ? 'deltaUp' : 'deltaDown'}
-                  size={10}
+                  size={12}
                   filled
                   className="inline-block -translate-y-px"
                 />
@@ -280,7 +280,7 @@ export function MarketTapeView() {
                 <span className={`shrink-0 text-body font-medium tnum lg:hidden ${tone}`}>
                   {sideLabel} {gbp(t.unitPriceGbp)}
                 </span>
-                <span className={`hidden text-meta font-medium lg:block ${tone}`}>
+                <span className={`hidden text-meta lg:block ${tone}`}>
                   {sideLabel}
                 </span>
                 <span className="hidden text-right text-body font-medium tnum lg:block">

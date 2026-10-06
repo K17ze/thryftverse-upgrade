@@ -172,7 +172,7 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
               setOpen(false);
             }
           }}
-          className="absolute right-0 top-[calc(100%+4px)] z-dropdown min-w-52 rounded-lg border border-border-subtle bg-surface-elevated py-1 shadow-floating"
+          className="absolute right-0 top-[calc(100%+4px)] z-dropdown min-w-52 rounded-lg border border-border bg-surface-elevated py-1 shadow-floating"
         >
           {options.map((o, i) => {
             // Without a query the 'most-liked' row is folded into the

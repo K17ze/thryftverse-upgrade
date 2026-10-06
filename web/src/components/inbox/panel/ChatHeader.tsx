@@ -42,7 +42,7 @@ export function ChatHeader({
   onInfo,
 }: ChatHeaderProps) {
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b border-border-subtle px-2 py-2 md:px-3">
+    <header className="flex shrink-0 items-center gap-2 border-b border-border-subtle px-2 py-2 md:px-4">
       <IconButton
         name="back"
         aria-label="Back to inbox"
@@ -51,10 +51,12 @@ export function ChatHeader({
       />
 
       {/* Header identity — tapping opens the info surface, matching the
-          mobile header → conversation-info navigation. */}
+          mobile header → conversation-info navigation. Name from content: the
+          header prints the peer or group name, so that text is the link name;
+          the destination is added as screen-reader text after it rather than
+          replacing it (WCAG 2.4.4 / 2.5.6, axe `label-content-name-mismatch`). */}
       <Link
         href={`/inbox/${conversationId}/info`}
-        aria-label={`${isGroup ? 'Group' : 'Chat'} details — ${title}`}
         className="pressable -my-1 flex min-w-0 flex-1 items-center gap-2 py-1"
       >
         <span className="relative shrink-0">
@@ -100,6 +102,9 @@ export function ChatHeader({
             <p className="text-meta text-text-muted">{subtitle}</p>
           ) : null}
         </div>
+        <span className="sr-only">
+          {isGroup ? ' — open group details' : ' — open conversation details'}
+        </span>
       </Link>
 
       <IconButton

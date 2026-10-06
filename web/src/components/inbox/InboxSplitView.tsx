@@ -3,8 +3,8 @@
 /**
  * InboxSplitView — the shared inbox shell for /inbox and /inbox/[id]
  * (Messenger/WhatsApp-web grammar). From md up it's master-detail: the
- * conversation rail (~340px, widening to 380px at lg per the desktop
- * contract) sits beside the thread, or beside an empty-state pane when
+ * conversation rail (~340px, widening to 380px at lg and 400px at xl per
+ * the desktop contract) sits beside the thread, or beside an empty-state pane when
  * no conversation is open. Mobile keeps the list → chat navigation:
  * /inbox is the list page, /inbox/[id] the thread page.
  *
@@ -21,7 +21,7 @@
  * archived tab.
  *
  * The open-thread variant fixes the shell to the viewport minus the
- * 64px shared header so the stream scrolls inside the pane; the list-
+ * 72px shared header so the stream scrolls inside the pane; the list-
  * only variant only fixes height from md up so mobile keeps page scroll.
  */
 
@@ -32,6 +32,7 @@ import { ConversationListPane } from './ConversationList';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useConversations } from '@/lib/hooks/queries';
 import { useInboxRealtime } from '@/lib/hooks/chat-realtime';
+import { useInboxTypingEvents } from '@/lib/hooks/inbox-typing';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useInboxPrefs } from '@/lib/store/inboxPrefs';
 import { useMediaQuery } from '@/components/filters/useMediaQuery';
@@ -89,9 +90,14 @@ export function InboxSplitView({ activeId }: { activeId?: string }) {
   // arrivals there never bump the row. Guests/fixtures never connect;
   // the 45s useConversations poll stays the baseline.
   useInboxRealtime(openId);
+  // Row typing dots — the same conversation topics the stream already
+  // rides; the shared map feeds useConversationTyping in each row (the
+  // mobile useInboxTypingEvents grammar — zero extra topics, zero extra
+  // connections).
+  useInboxTypingEvents();
   return (
     <div
-      className={`mx-auto w-full max-w-shell md:flex md:h-[calc(100dvh-4rem)] ${
+      className={`mx-auto w-full max-w-shell md:flex md:h-[calc(100dvh-4.5rem)] ${
         activeId ? 'flex h-[calc(100dvh-4rem)]' : ''
       }`}
     >

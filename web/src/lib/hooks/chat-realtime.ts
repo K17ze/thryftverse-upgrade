@@ -843,8 +843,11 @@ export function useConversationRealtime({
 // ── Inbox list ───────────────────────────────────────────────────────────
 
 /** Cap the per-conversation topic fan-out — the most recent rows carry
- *  the live previews; deeper rows converge on the REST poll cadence. */
-const INBOX_TOPIC_CAP = 40;
+ *  the live previews; deeper rows converge on the REST poll cadence.
+ *  Exported: the single source for the cap — inbox-typing.ts subscribes
+ *  the identical topic set (the shared stream union dedupes it), so both
+ *  consumers must cap at the same depth or they'd drift on list churn. */
+export const INBOX_TOPIC_CAP = 40;
 
 /**
  * The inbox's realtime surface — `chat.user:{userId}` carries the

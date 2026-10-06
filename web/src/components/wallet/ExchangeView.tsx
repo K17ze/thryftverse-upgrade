@@ -69,7 +69,7 @@ export function ExchangeView() {
 
   if (workflow.step === 'unknown') {
     return (
-      <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+      <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
         <UnknownOutcomeState
           body="The confirmation was lost while confirming the exchange — it may have completed. Check the quote status before trying again; if it didn't go through nothing moved."
           onCheckStatus={() => void workflow.checkExchangeStatus()}
@@ -91,7 +91,7 @@ export function ExchangeView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={workflow.handleBack} />
         <div>
@@ -102,7 +102,7 @@ export function ExchangeView() {
 
       {isOffline && (
         <p className="mx-4 mt-4 flex items-center gap-2 border-b border-border-subtle bg-danger-subtle px-4 py-3 text-caption text-text-primary sm:mx-6">
-          <Icon name="warning" size={15} className="shrink-0 text-danger-text" />
+          <Icon name="warning" size={16} className="shrink-0 text-danger-text" />
           You&apos;re offline — exchange is unavailable until you reconnect.
         </p>
       )}

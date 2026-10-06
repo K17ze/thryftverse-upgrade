@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
@@ -200,7 +201,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
               onChange={(e) => setLocation(e.target.value)}
               placeholder="e.g. https://thryftverse.com/item/… or @username"
               aria-label="Location of the content"
-              className="mt-3 h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+              className="mt-3 h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
 
@@ -229,7 +230,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
                 maxLength={MAX_DSA_DETAILS}
                 rows={4}
                 placeholder="Be as precise as you can — what the content is, which law or right it breaks, and how you found it."
-                className="w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+                className="w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
               />
               <p className="mt-1 text-right text-meta text-text-muted">
                 {details.length}/{MAX_DSA_DETAILS}
@@ -251,7 +252,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
                 placeholder="name@example.com"
                 aria-invalid={emailError != null}
                 aria-describedby={emailError ? 'dsa-email-error' : undefined}
-                className="h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+                className="h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
               />
               {emailError ? (
                 <p id="dsa-email-error" className="mt-1 text-meta text-danger-text">
@@ -287,7 +288,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="pressable flex min-h-11 w-full items-center gap-2 rounded-md border border-border px-3 py-2.5 text-left hover:bg-brand-subtle"
+                    className="pressable flex min-h-11 w-full items-center gap-2 rounded-md border border-border px-3 py-2.5 text-left hover:bg-surface-alt"
                   >
                     <Icon name="camera" size={18} className="shrink-0 text-text-secondary" />
                     <span className="flex-1 text-body text-text-primary">
@@ -307,16 +308,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
                 onClick={() => setGoodFaith((v) => !v)}
                 className="pressable mt-5 flex min-h-11 w-full items-start gap-3 rounded-md py-2 text-left"
               >
-                <span
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${
-                    goodFaith ? 'border-brand bg-brand' : 'border-border'
-                  }`}
-                  aria-hidden
-                >
-                  {goodFaith ? (
-                    <Icon name="check" size={14} className="text-text-inverse" />
-                  ) : null}
-                </span>
+                <CheckMark checked={goodFaith} className="mt-0.5" />
                 <span className="flex-1 text-caption leading-relaxed text-text-secondary">
                   I believe in good faith that the information in this notice is
                   accurate and complete.

@@ -117,7 +117,7 @@ export function BookSide({
   return (
     <div>
       <p
-        className={`px-1.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] ${
+        className={`px-1.5 pb-1 pt-2 text-label tracking-label ${
           bid ? 'text-coown-up' : 'text-coown-down'
         }`}
       >

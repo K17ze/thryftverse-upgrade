@@ -46,6 +46,12 @@ export interface AuctionMarketItem {
   currentBid: number;
   bidCount: number;
   buyNowPrice?: number;
+  /** Buy-now disarm — true once ANY bid row ever existed on the run,
+   *  retracted rows included (the buy-now route 409s BUY_NOW_WITHDRAWN
+   *  past that point). Strictly covers bidCount > 0: a full retraction
+   *  can return the count to zero while the offer stays dead, so gates
+   *  must read this flag, not just the count. Detail emit. */
+  buyNowWithdrawn?: boolean;
   /** Reserve floor — the hammer must reach it or nothing sells. Never
    *  surfaced as a number; only the met/not-met state is public. */
   reservePrice?: number;
@@ -79,6 +85,17 @@ export interface AuctionMarketItem {
   /** Server clock at response time (ISO) — stamped on live detail/board
    *  rows so countdown surfaces can correct device-clock skew. */
   serverNow?: string;
+  /** Pending absentee commitments on a scheduled lot — the public COUNT
+   *  only; amounts stay private until the fold. Board + detail emit. */
+  preBidCount?: number;
+  /** The viewer's own pending pre-bid — the only party ever served an
+   *  amount; sellers and spectators get null. Detail read. */
+  viewerPreBid?: {
+    id: number;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  } | null;
   /** Per-auction close policy — detail read only; absent rows resolve
    *  to the platform default via resolveClosePolicy (fixtures honour it:
    *  the runtime genuinely extends endsAt on a late bid). */
@@ -160,4 +177,9 @@ export const BID_INCREMENT_RATE = 0.05;
 /** Anti-sniping: a bid inside this window extends the end by the same. */
 export const ANTI_SNIPING_WINDOW_MS = 2 * 60 * 1000;
 export const ANTI_SNIPING_EXTENSION_MS = 2 * 60 * 1000;
+/** Anti-sniping extension cap — the create route's default
+ *  (backend/api/src/index.ts antiSniping.maxExtensions `.default(10)`)
+ *  and the fixture runtime's enforced limit (auction-queries
+ *  FIXTURE_MAX_EXTENSIONS). A per-auction wire value always wins. */
+export const ANTI_SNIPING_MAX_EXTENSIONS = 10;
 export const AUCTION_WINDOW_MS = 6 * 60 * 60 * 1000;

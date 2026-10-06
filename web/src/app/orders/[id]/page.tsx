@@ -66,6 +66,9 @@ export default function OrderDetailPage() {
     detail,
     enrichment,
     trackingEvents,
+    trackingState,
+    trackingIncluded,
+    retryTracking,
     returnCase,
     openTicket,
     sellerReview,
@@ -213,6 +216,9 @@ export default function OrderDetailPage() {
             pendingExtension={pendingExtension}
             canRespondExtension={caps.canRespondExtension}
             trackingEvents={trackingEvents}
+            trackingState={trackingState}
+            trackingIncluded={trackingIncluded}
+            onRetryTracking={retryTracking}
             authentication={authentication}
             isAuthenticationError={isAuthenticationError}
             returnCase={returnCase}
@@ -228,7 +234,7 @@ export default function OrderDetailPage() {
           />
         </div>
 
-        <aside className="lg:sticky lg:top-20 lg:flex lg:flex-col lg:self-start">
+        <aside aria-label="Order summary and actions" className="lg:sticky lg:top-20 lg:flex lg:flex-col lg:self-start">
           <OrderInstrumentFactsRail
             order={order}
             isBuyer={isBuyer}

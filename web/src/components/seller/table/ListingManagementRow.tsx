@@ -1,5 +1,14 @@
 'use client';
 
+/**
+ * Listing-management row cells — one renderer per DataTable column.
+ * The semantic `<td>`/`<th>` elements live in ui/DataTable; these
+ * components provide only the cell contents, preserving the row's
+ * responsive grammar: below each column's fold breakpoint its values
+ * stay reachable inside the item cell's meta line (status word, price,
+ * stats), exactly as the old flex row folded them.
+ */
+
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Badge } from '@/components/ui/Badge';
@@ -18,38 +27,34 @@ import {
 import { RowCheckbox } from './RowCheckbox';
 import { statusBadge, statusWord } from './ListingStatusBadge';
 
-interface ListingManagementRowProps {
+interface RowCellProps {
   row: ManagedListingRow;
-  bumpedAt: string | undefined;
-  now: number;
-  selected: boolean;
-  onToggleSelected: (row: ManagedListingRow) => void;
-  /** Absent when the backend has no bump mechanic — no dead affordance. */
-  onBump?: (row: ManagedListingRow) => void;
-  onRequestMarkSold: (row: ManagedListingRow) => void;
-  onRequestDelete: (row: ManagedListingRow) => void;
-  /** Absent in live mode — 'sold' is a terminal status; relist can't run. */
-  onRelist?: (row: ManagedListingRow) => void;
-  onResume: (row: ManagedListingRow) => void;
-  onViewStats: (row: ManagedListingRow) => void;
 }
 
-export function ListingManagementRow({
+export function ListingSelectCell({
   row,
-  bumpedAt,
-  now,
   selected,
   onToggleSelected,
-  onBump,
-  onRequestMarkSold,
-  onRequestDelete,
-  onRelist,
-  onResume,
-  onViewStats,
-}: ListingManagementRowProps) {
+}: RowCellProps & {
+  selected: boolean;
+  onToggleSelected: (row: ManagedListingRow) => void;
+}) {
+  const { listing } = row;
+  return (
+    <RowCheckbox
+      checked={selected}
+      label={`Select ${listing.title || 'untitled draft'}`}
+      onToggle={() => onToggleSelected(row)}
+    />
+  );
+}
+
+/** Item — the row-identity column (scope="row"): thumb, title, the meta
+ *  line that absorbs the folded columns on small screens, plus the
+ *  draft-completeness and discovery-gap warnings. */
+export function ListingItemCell({ row }: RowCellProps) {
   const { listing } = row;
   const draft = row.status === 'draft';
-  const cooldown = bumpCooldownRemaining(bumpedAt, now);
   const meta: string[] = [];
   if (listing.brand) meta.push(listing.brand);
   if (listing.size) meta.push(`Size ${listing.size}`);
@@ -71,12 +76,7 @@ export function ListingManagementRow({
   );
 
   return (
-    <li className={`flex items-center gap-3.5 py-3 ${selected ? 'bg-surface-alt/60' : ''}`}>
-      <RowCheckbox
-        checked={selected}
-        label={`Select ${listing.title || 'untitled draft'}`}
-        onToggle={() => onToggleSelected(row)}
-      />
+    <div className="flex min-w-0 items-center gap-3.5">
       {draft ? (
         thumb
       ) : (
@@ -138,141 +138,189 @@ export function ListingManagementRow({
           </p>
         ) : null}
       </div>
+    </div>
+  );
+}
 
-      {/* Stats — own column from md up; it's also the stats-sheet entry
-          (the numbers are the affordance). Drafts aren't public yet, so
-          there's no engagement to report. */}
-      {draft ? (
-        <div className="tnum hidden w-24 shrink-0 text-meta text-text-muted md:block">—</div>
-      ) : (
+/** Stats — the stacked engagement cluster; itself the entry to the
+ *  per-listing stats sheet (the numbers are the affordance). Drafts
+ *  aren't public yet, so there's no engagement to report. */
+export function ListingStatsCell({
+  row,
+  onViewStats,
+}: RowCellProps & { onViewStats: (row: ManagedListingRow) => void }) {
+  const { listing } = row;
+  if (row.status === 'draft') {
+    return <span className="tnum text-meta text-text-muted">—</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onViewStats(row)}
+      aria-label={`Stats for ${listing.title}`}
+      className="pressable tnum w-full rounded-md px-1 py-1 text-left text-meta text-text-secondary transition-colors hover:bg-surface-alt hover:text-text-primary"
+    >
+      <p>{formatCount(row.views)} views</p>
+      <p className="mt-0.5">{formatCount(row.likes)} likes</p>
+      <p className="mt-0.5">{formatCount(row.watchers)} watching</p>
+    </button>
+  );
+}
+
+/** Status — badge(s) plus the listing age line. */
+export function ListingStatusCell({ row }: RowCellProps) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <span className="flex items-center gap-1.5">
+        {statusBadge(row.status)}
+        {row.imported ? <Badge variant="neutral">Imported</Badge> : null}
+      </span>
+      <span className="tnum text-meta text-text-muted">
+        {row.status === 'draft' ? 'Saved' : 'Listed'} {timeAgo(row.effectiveCreatedAt)}
+      </span>
+    </div>
+  );
+}
+
+/** Price — numeric column (right-aligned, tnum via the td). */
+export function ListingPriceCell({ row }: RowCellProps) {
+  const { listing } = row;
+  return (
+    <span className="tnum text-body-emphasis font-semibold text-text-primary">
+      {listing.price > 0 ? formatPrice(listing.price) : '—'}
+    </span>
+  );
+}
+
+/** Actions — Bump (24h cooldown, honest countdown), Edit, Pause/Resume,
+ *  Mark sold / Relist, plus the compact View/Stats affordances. */
+export function ListingActionsCell({
+  row,
+  bumpedAt,
+  now,
+  onBump,
+  onRequestMarkSold,
+  onRequestDelete,
+  onRelist,
+  onResume,
+  onViewStats,
+}: RowCellProps & {
+  bumpedAt: string | undefined;
+  now: number;
+  /** Absent when the backend has no bump mechanic — no dead affordance. */
+  onBump?: (row: ManagedListingRow) => void;
+  onRequestMarkSold: (row: ManagedListingRow) => void;
+  onRequestDelete: (row: ManagedListingRow) => void;
+  /** Absent in live mode — 'sold' is a terminal status; relist can't run. */
+  onRelist?: (row: ManagedListingRow) => void;
+  onResume: (row: ManagedListingRow) => void;
+  onViewStats: (row: ManagedListingRow) => void;
+}) {
+  const { listing } = row;
+  const draft = row.status === 'draft';
+  const cooldown = bumpCooldownRemaining(bumpedAt, now);
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1">
+      {row.status === 'active' && onBump ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="trending"
+          onClick={() => onBump(row)}
+          disabled={cooldown > 0}
+          title={cooldown > 0 ? 'One bump per item every 24 hours' : 'Resurface this listing in feeds'}
+          aria-label={
+            cooldown > 0
+              ? `${bumpCooldownLabel(cooldown)} for ${listing.title}`
+              : `Bump ${listing.title}`
+          }
+        >
+          {cooldown > 0 ? bumpCooldownLabel(cooldown) : 'Bump'}
+        </Button>
+      ) : null}
+
+      {row.status === 'active' || row.status === 'paused' ? (
+        <Link
+          href={`/sell?edit=${listing.id}`}
+          className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`Edit ${listing.title}`}
+        >
+          Edit
+        </Link>
+      ) : null}
+
+      {row.status === 'active' ? (
         <button
           type="button"
-          onClick={() => onViewStats(row)}
-          aria-label={`Stats for ${listing.title}`}
-          className="pressable tnum hidden w-24 shrink-0 rounded-md px-1 py-1 text-left text-meta text-text-secondary transition-colors hover:bg-surface-alt hover:text-text-primary md:block"
+          onClick={() => onRequestMarkSold(row)}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`Mark ${listing.title} as sold`}
         >
-          <p>{formatCount(row.views)} views</p>
-          <p className="mt-0.5">{formatCount(row.likes)} likes</p>
-          <p className="mt-0.5">{formatCount(row.watchers)} watching</p>
+          Mark sold
         </button>
-      )}
+      ) : null}
 
-      <div className="hidden shrink-0 flex-col items-start gap-1 sm:flex lg:w-40">
-        <span className="flex items-center gap-1.5">
-          {statusBadge(row.status)}
-          {row.imported ? <Badge variant="neutral">Imported</Badge> : null}
-        </span>
-        <span className="tnum text-meta text-text-muted">
-          {row.status === 'draft' ? 'Saved' : 'Listed'} {timeAgo(row.effectiveCreatedAt)}
-        </span>
-      </div>
+      {row.status === 'paused' ? (
+        <button
+          type="button"
+          onClick={() => onResume(row)}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`Resume ${listing.title} — back on sale`}
+        >
+          Resume
+        </button>
+      ) : null}
 
-      {/* Price — own column at lg (it leaves the meta line there). */}
-      <span className="tnum hidden w-24 shrink-0 text-right text-body-emphasis font-semibold text-text-primary lg:block">
-        {listing.price > 0 ? formatPrice(listing.price) : '—'}
-      </span>
+      {row.status === 'sold' && onRelist ? (
+        <button
+          type="button"
+          onClick={() => onRelist(row)}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`Relist ${listing.title}`}
+        >
+          Relist
+        </button>
+      ) : null}
 
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 lg:w-70">
-        {row.status === 'active' && onBump ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="trending"
-            onClick={() => onBump(row)}
-            disabled={cooldown > 0}
-            title={cooldown > 0 ? 'One bump per item every 24 hours' : 'Resurface this listing in feeds'}
-            aria-label={
-              cooldown > 0
-                ? `${bumpCooldownLabel(cooldown)} for ${listing.title}`
-                : `Bump ${listing.title}`
-            }
-          >
-            {cooldown > 0 ? bumpCooldownLabel(cooldown) : 'Bump'}
-          </Button>
-        ) : null}
-
-        {row.status === 'active' || row.status === 'paused' ? (
+      {draft ? (
+        <>
           <Link
-            href={`/sell?edit=${listing.id}`}
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
-            aria-label={`Edit ${listing.title}`}
-          >
-            Edit
-          </Link>
-        ) : null}
-
-        {row.status === 'active' ? (
-          <button
-            type="button"
-            onClick={() => onRequestMarkSold(row)}
-            className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
-            aria-label={`Mark ${listing.title} as sold`}
-          >
-            Mark sold
-          </button>
-        ) : null}
-
-        {row.status === 'paused' ? (
-          <button
-            type="button"
-            onClick={() => onResume(row)}
-            className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
-            aria-label={`Resume ${listing.title} — back on sale`}
+            href={`/sell?draft=${listing.id}`}
+            className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+            aria-label={`Resume draft ${listing.title || 'untitled'}`}
           >
             Resume
-          </button>
-        ) : null}
-
-        {row.status === 'sold' && onRelist ? (
+          </Link>
+          <IconButton
+            name="trash"
+            size={16}
+            aria-label={`Delete draft ${listing.title || 'untitled'}`}
+            onClick={() => onRequestDelete(row)}
+            className="text-danger-text hover:bg-danger-subtle"
+          />
+        </>
+      ) : (
+        <>
+          {/* Below md the stats column folds away — keep the sheet one
+              tap deep on small screens too. */}
+          <Link
+            href={`/item/${listing.id}`}
+            className="pressable inline-flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-alt hover:text-text-primary"
+            aria-label={`View ${listing.title}`}
+          >
+            <Icon name="forward" size={16} />
+          </Link>
           <button
             type="button"
-            onClick={() => onRelist(row)}
-            className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
-            aria-label={`Relist ${listing.title}`}
+            onClick={() => onViewStats(row)}
+            aria-label={`Stats for ${listing.title}`}
+            className="pressable inline-flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-alt hover:text-text-primary md:hidden"
           >
-            Relist
+            <Icon name="analytics" size={16} />
           </button>
-        ) : null}
-
-        {draft ? (
-          <>
-            <Link
-              href={`/sell?draft=${listing.id}`}
-              className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
-              aria-label={`Resume draft ${listing.title || 'untitled'}`}
-            >
-              Resume
-            </Link>
-            <IconButton
-              name="trash"
-              size={16}
-              aria-label={`Delete draft ${listing.title || 'untitled'}`}
-              onClick={() => onRequestDelete(row)}
-              className="text-danger-text hover:bg-danger-subtle"
-            />
-          </>
-        ) : (
-          <>
-            {/* Below md the stats column folds away — keep the sheet one
-                tap deep on small screens too. */}
-            <Link
-              href={`/item/${listing.id}`}
-              className="pressable inline-flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-brand-subtle hover:text-text-primary"
-              aria-label={`View ${listing.title}`}
-            >
-              <Icon name="forward" size={16} />
-            </Link>
-            <button
-              type="button"
-              onClick={() => onViewStats(row)}
-              aria-label={`Stats for ${listing.title}`}
-              className="pressable inline-flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-brand-subtle hover:text-text-primary md:hidden"
-            >
-              <Icon name="analytics" size={16} />
-            </button>
-          </>
-        )}
-      </div>
-    </li>
+        </>
+      )}
+    </div>
   );
 }

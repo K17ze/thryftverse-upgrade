@@ -49,7 +49,7 @@ export default function PulsePage() {
       copy={{
         error: "Couldn't load Pulse",
         errorRecovery: 'Check your connection and try again.',
-        empty: 'The marketplace is quiet — check back soon for live auctions, fresh drops and new creator posts.',
+        empty: 'Live auctions, fresh drops and creator posts land here as they happen.',
       }}
       emptyAction={{ label: 'Browse all', onClick: () => router.push('/explore') }}
     >

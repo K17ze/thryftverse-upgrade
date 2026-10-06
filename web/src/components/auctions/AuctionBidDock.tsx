@@ -46,7 +46,7 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
   const watch = () => {
     if (!requireAuth('save_item')) return;
     const on = toggle(auction.id, () =>
-      show("Couldn't sync your watchlist — will retry on next visit", 'error'),
+      show("Couldn't update your watchlist — try again", 'error'),
     );
     show(
       on ? 'Watching — you can find it in your watchlist' : 'Removed from watchlist',
@@ -74,7 +74,7 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
                   : 'text-text-muted'
             }`}
           >
-            {auctionChipLabel(auction)}
+            <span suppressHydrationWarning>{auctionChipLabel(auction)}</span>
             {' · '}
             {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
           </p>

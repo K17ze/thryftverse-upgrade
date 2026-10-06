@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { DATA_MODE } from '@/lib/api/client';
@@ -49,7 +50,7 @@ function currentMonthKey(): string {
 
 function HistorySkeleton() {
   return (
-    <div aria-busy aria-label="Loading activity" className="mx-auto w-full max-w-page lg:max-w-shell">
+    <div role="status" aria-busy aria-label="Loading activity" className="mx-auto w-full max-w-page lg:max-w-shell">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-7 w-28" />
@@ -301,7 +302,7 @@ export function HistoryView() {
       </div>
 
       {/* Metrics Summary Strip (Polymarket / eBay financial standard) —
-          flat hairline cells at lg. */}
+          flat hairline cells, no card chrome. */}
       <HistoryMetricsStrip
         moneyInByCurrency={moneyInByCurrency}
         moneyOutByCurrency={moneyOutByCurrency}
@@ -370,6 +371,10 @@ export function HistoryView() {
                     : 'Load more transactions'}
               </Button>
             </div>
+          ) : visible.length > 0 ? (
+            /* The whole ledger is on the table — sign it off quietly
+               rather than letting the filtered set die into whitespace. */
+            <ListEnd />
           ) : null}
         </div>
       </div>

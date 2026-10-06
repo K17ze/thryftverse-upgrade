@@ -19,7 +19,7 @@ interface IntroStepProps {
 export function IntroStep({ onStart, onDismiss }: IntroStepProps) {
   return (
     <div>
-      <p className="max-w-md text-body-large text-text-secondary">
+      <p className="max-w-dialog text-body-large text-text-secondary">
         Confirm who you are to build trust with buyers and unlock selling
         features across ThryftVerse.
       </p>
@@ -36,7 +36,7 @@ export function IntroStep({ onStart, onDismiss }: IntroStepProps) {
         ))}
       </ul>
 
-      <p className="mt-6 text-caption font-medium uppercase tracking-wide text-text-muted">
+      <p className="mt-6 text-label text-text-muted">
         What you&apos;ll need
       </p>
       <p className="mt-1.5 text-body text-text-secondary">

@@ -171,7 +171,7 @@ export function SortablePhotoStrip({
               }`}
             >
               {photo.kind === 'video' ? (
-                <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-alt">
+                <div className="relative aspect-product w-full overflow-hidden bg-surface-alt">
                   {photo.poster ? (
                     // A client-rendered poster frame stays inside <img> —
                     // blob:/data: sources bypass next/image, remote ones
@@ -179,9 +179,8 @@ export function SortablePhotoStrip({
                     <AppImage
                       src={photo.poster}
                       alt={`Listing video ${i + 1} poster`}
-                      aspectRatio={0.8}
                       sizes="(max-width: 640px) 33vw, 168px"
-                      className={busy ? 'opacity-60' : undefined}
+                      className={`aspect-product ${busy ? 'opacity-60' : ''}`}
                     />
                   ) : (
                     // No poster yet — the element decodes its first frame
@@ -203,13 +202,13 @@ export function SortablePhotoStrip({
                 <AppImage
                   src={photo.src}
                   alt={`Listing photo ${i + 1}`}
-                  aspectRatio={0.8}
+                  className="aspect-product"
                   sizes="(max-width: 640px) 33vw, 168px"
                   imgClassName={busy ? 'opacity-60' : undefined}
                 />
               )}
               {isCover ? (
-                <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-[0.08em]">
+                <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-wide">
                   Cover
                 </MediaBadge>
               ) : null}
@@ -255,7 +254,7 @@ export function SortablePhotoStrip({
             type="button"
             onClick={onAdd}
             aria-label="Add more photos"
-            className={`pressable flex aspect-[4/5] flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed transition-colors ${
+            className={`pressable flex aspect-product flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed transition-colors ${
               fileDragActive
                 ? 'border-text-muted bg-surface-alt'
                 : 'border-border text-text-muted hover:border-text-muted hover:text-text-secondary'

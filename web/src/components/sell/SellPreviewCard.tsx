@@ -36,7 +36,7 @@ export function SellPreviewCard({ draft, seller, mediaOf }: SellPreviewCardProps
         <AppImage
           src={summary.images[0] ?? null}
           alt={summary.title}
-          aspectRatio={0.75}
+          className="aspect-portrait"
           sizes="300px"
           fallbackIcon="image"
         />

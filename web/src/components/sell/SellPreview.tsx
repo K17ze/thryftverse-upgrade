@@ -200,7 +200,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
               <p className="flex items-center gap-1 text-body-emphasis text-text-primary">
                 <span className="clamp-1">@{seller.username}</span>
                 {seller.isVerified ? (
-                  <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" />
+                  <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />
                 ) : null}
               </p>
               <p className="mt-0.5 flex items-center gap-1 text-meta text-text-secondary">
@@ -257,7 +257,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
                 {sustainabilityLabels.map((t) => (
                   <li
                     key={t.id}
-                    className="rounded-full bg-success-subtle px-3 py-1 text-caption font-medium text-success-text"
+                    className="rounded-md bg-success-subtle px-3 py-1 text-caption font-medium text-success-text"
                   >
                     {t.label}
                   </li>
@@ -279,7 +279,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
                   {seller.location ? ` · from ${seller.location}` : ''}
                 </p>
                 <p className="mt-0.5 text-caption text-text-secondary">
-                  {freeShipping ? 'Free delivery — the seller covers postage' : 'Delivery calculated at checkout'}
+                  {freeShipping ? 'Free delivery — covered by seller' : 'Delivery calculated at checkout'}
                 </p>
               </div>
             </div>

@@ -38,7 +38,7 @@ export function ChatComposer({ value, onChange, onSubmit, disabled }: ChatCompos
           enterKeyHint="send"
           autoComplete="off"
           disabled={disabled}
-          className="h-12 w-full rounded-xl border border-border bg-surface px-4 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none disabled:opacity-60"
+          className="h-12 w-full rounded-xl border border-border bg-surface px-4 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-60"
         />
       </label>
       <button
@@ -49,7 +49,7 @@ export function ChatComposer({ value, onChange, onSubmit, disabled }: ChatCompos
           canSend ? 'bg-brand text-text-inverse' : 'bg-surface-alt text-text-muted'
         }`}
       >
-        <Icon name="send" size={19} />
+        <Icon name="send" size={20} />
       </button>
     </form>
   );

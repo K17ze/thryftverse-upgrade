@@ -11,6 +11,7 @@
 
 import type { CommerceOrder } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import type { OrderDetailInfo } from '@/lib/data/fixtures-commerce';
 import { formatDate } from '@/lib/utils/format';
 import { isCarrierFailureStatus, isCancelledStatus, normaliseOrderStatus } from './orderCapabilities';
@@ -48,25 +49,27 @@ export function OrderTimeline({ order, detail }: { order: CommerceOrder; detail:
   if (isCancelledStatus(order.status)) {
     const key = normaliseOrderStatus(order.status);
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-danger-subtle px-4 py-3 text-body text-danger-text">
-        <Icon name="alert" size={16} />
-        {key === 'refunded'
-          ? 'This order was refunded.'
-          : key === 'refunding'
-            ? 'A refund is in progress for this order.'
-            : 'This order was cancelled.'}
-      </div>
+      <Notice tone="danger" icon="alert" role="status">
+        <span className="text-body">
+          {key === 'refunded'
+            ? 'This order was refunded.'
+            : key === 'refunding'
+              ? 'A refund is in progress for this order.'
+              : 'This order was cancelled.'}
+        </span>
+      </Notice>
     );
   }
 
   if (isCarrierFailureStatus(order.status)) {
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-danger-subtle px-4 py-3 text-body text-danger-text">
-        <Icon name="warning" size={16} />
-        {normaliseOrderStatus(order.status) === 'returned'
-          ? 'The parcel was returned to the seller.'
-          : 'Delivery was attempted but failed.'}
-      </div>
+      <Notice tone="danger" icon="warning" role="status">
+        <span className="text-body">
+          {normaliseOrderStatus(order.status) === 'returned'
+            ? 'The parcel was returned to the seller.'
+            : 'Delivery was attempted but failed.'}
+        </span>
+      </Notice>
     );
   }
 
@@ -79,9 +82,10 @@ export function OrderTimeline({ order, detail }: { order: CommerceOrder; detail:
         ? 1
         : 0;
 
-  // Milestone dates must be real evidence, not echoes: payment is
-  // captured at order placement so createdAt is honest for ordered/paid,
-  // but shipped/delivered only render a date when the contract carries a
+  // Milestone dates must be real evidence, not echoes: ordered stamps
+  // createdAt and paid prefers the server's capture stamp (paidAt),
+  // falling back to createdAt on older rows that never carried it.
+  // Shipped/delivered only render a date when the contract carries a
   // real stamp (shippedAt/deliveredAt) or an authored timeline entry.
   // The derived detail fallback stamps createdAt on reached milestones —
   // an entry equal to createdAt on a post-ordered step is that echo, not
@@ -89,8 +93,9 @@ export function OrderTimeline({ order, detail }: { order: CommerceOrder; detail:
   const stampFor = (stepKey: StepKey, authored: string | null | undefined): string | null => {
     switch (stepKey) {
       case 'ordered':
-      case 'paid':
         return order.createdAt;
+      case 'paid':
+        return order.paidAt ?? order.createdAt;
       case 'shipped':
         return order.shippedAt ?? (authored && authored !== order.createdAt ? authored : null);
       case 'delivered':

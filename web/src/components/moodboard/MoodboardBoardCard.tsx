@@ -12,6 +12,7 @@
 
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
+import { PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
@@ -143,7 +144,7 @@ export function PublicBoardCard({ board }: { board: PublicBoardCardData }) {
           src={board.coverUri}
           alt={board.title}
           aspectRatio={board.aspectRatio}
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          sizes={PRODUCT_TILE_SIZES}
           className="media-zoom"
           fallbackIcon="images"
         />

@@ -36,11 +36,11 @@ function StageNote({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center">
-      <Icon name={icon} size={28} className="text-scrim-text-secondary" />
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-scrim-ink px-6 text-center">
+      <Icon name={icon} size={32} className="text-scrim-text-secondary" />
       <p className="text-body-emphasis font-semibold text-scrim-text-primary">{title}</p>
       {body ? (
-        <p className="max-w-xs text-caption text-scrim-text-secondary">{body}</p>
+        <p className="max-w-bubble text-caption text-scrim-text-secondary">{body}</p>
       ) : null}
       {children}
     </div>
@@ -66,7 +66,7 @@ export function LivePlayer({
           playsInline
           preload="metadata"
           poster={session.coverUri || undefined}
-          className="absolute inset-0 h-full w-full bg-black object-contain"
+          className="absolute inset-0 h-full w-full bg-scrim-ink object-contain"
         />
       );
     }
@@ -126,7 +126,7 @@ export function LivePlayer({
         autoPlay
         playsInline
         aria-label={`${session.title} — live video`}
-        className={`absolute inset-0 h-full w-full bg-black object-cover ${
+        className={`absolute inset-0 h-full w-full bg-scrim-ink object-cover ${
           state === 'watching' ? '' : 'invisible'
         }`}
       />
@@ -140,7 +140,7 @@ export function LivePlayer({
         >
           <Link
             href="/auth/login"
-            className="pressable mt-1 h-10 rounded-full bg-scrim-text-primary px-5 text-caption font-semibold leading-10 text-black"
+            className="pressable mt-1 h-10 rounded-md bg-scrim-text-primary px-5 text-caption font-semibold leading-10 text-scrim-ink"
           >
             Sign in
           </Link>
@@ -168,7 +168,7 @@ export function LivePlayer({
           <button
             type="button"
             onClick={onRetry}
-            className="pressable mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-scrim-text-primary px-5 text-caption font-semibold text-black"
+            className="pressable mt-1 inline-flex h-10 items-center gap-2 rounded-md bg-scrim-text-primary px-5 text-caption font-semibold text-scrim-ink"
           >
             <Icon name="refresh" size={14} />
             Retry

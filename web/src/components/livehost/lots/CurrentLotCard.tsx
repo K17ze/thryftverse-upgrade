@@ -41,7 +41,7 @@ export function CurrentLotCard({
   }
 
   return (
-    <div className="mt-3 border border-border-subtle">
+    <div className="mt-3 border border-border">
       <div className="flex items-center gap-3 border-b border-border-subtle px-3 py-2.5">
         <AppImage
           src={onTable.imageUrl}
@@ -61,7 +61,7 @@ export function CurrentLotCard({
               : `Starts at ${formatPrice(onTable.startPrice)}`}
           </p>
         </div>
-        <span className="shrink-0 rounded-md bg-surface-alt px-1.5 py-0.5 text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <span className="shrink-0 rounded-md bg-surface-alt px-1.5 py-0.5 text-label text-text-muted">
           {STATUS_LABEL[tableStatus ?? 'scheduled']}
         </span>
       </div>

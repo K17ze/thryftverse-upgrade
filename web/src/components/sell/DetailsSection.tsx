@@ -152,7 +152,7 @@ export function DetailsSection({
               aria-describedby={
                 errors.description ? 'sell-field-description-error' : undefined
               }
-              className={`w-full resize-y rounded-md border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none ${
+              className={`w-full resize-y rounded-md border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted ${
                 errors.description ? 'border-danger-border' : 'border-border'
               }`}
             />

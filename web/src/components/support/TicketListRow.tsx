@@ -29,7 +29,7 @@ export function TicketListRow({ ticket }: { ticket: SupportTicket }) {
       <span className="flex h-9 w-9 shrink-0 items-center justify-center">
         <Icon
           name={meta.icon}
-          size={19}
+          size={20}
           className={
             ticket.status === 'resolved'
               ? 'text-success-text'

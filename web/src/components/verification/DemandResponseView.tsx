@@ -53,7 +53,7 @@ export function DemandResponseView({ demandId }: { demandId: number }) {
   if (isLoading) {
     return (
       <DemandShell>
-        <div className="mt-4" aria-busy aria-label="Loading verification request">
+        <div role="status" className="mt-4" aria-busy aria-label="Loading verification request">
           <Skeleton className="h-24 w-full rounded-lg" />
           <Skeleton className="mt-6 h-4 w-40" />
           <div className="mt-3 flex gap-2">

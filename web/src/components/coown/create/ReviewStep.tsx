@@ -29,7 +29,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-6 border-b border-border-subtle py-2.5 last:border-b-0">
       <span className="shrink-0 text-caption text-text-muted">{label}</span>
-      <span className="min-w-0 text-right text-body text-text-primary">{value}</span>
+      <span className="tnum min-w-0 text-right text-body text-text-primary">{value}</span>
     </div>
   );
 }

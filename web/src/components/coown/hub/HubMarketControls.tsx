@@ -45,7 +45,7 @@ export function HubMarketControls({
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder={view === 'offerings' ? 'Search offerings' : 'Search markets'}
           aria-label="Search markets"
-          className="h-9 w-full rounded-full border border-border-subtle bg-transparent pl-8 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+          className="h-9 w-full rounded-md border border-border bg-transparent pl-8 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
         />
       </div>
       <div
@@ -63,7 +63,7 @@ export function HubMarketControls({
         value={sort}
         onChange={(e) => onSortChange(e.target.value as HubSortKey)}
         aria-label="Sort markets"
-        className="h-9 rounded-full border border-border-subtle bg-transparent px-3 text-meta font-medium text-text-secondary focus:border-text-muted focus:outline-none"
+        className="h-9 rounded-md border border-border bg-transparent px-3 text-meta text-text-secondary focus:border-text-muted"
       >
         {HUB_SORTS.map((s) => (
           <option key={s.value} value={s.value}>

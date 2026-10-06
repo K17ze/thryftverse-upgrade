@@ -19,6 +19,7 @@ import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { StateGate } from '@/components/flagship/StateGate';
 import {
   useFulfilmentCounts,
+  useSellerProgramme,
   useSellerStandards,
   useShopAway,
 } from '@/lib/hooks/seller-queries';
@@ -31,6 +32,10 @@ export default function SellerSettingsPage() {
   const counts = useFulfilmentCounts();
   const away = useShopAway();
   const standards = useSellerStandards();
+  // The programme evaluation (tier, per-criterion progress, next-tier gaps).
+  // Live-only — fixture mode can't evaluate it, so the standards metric
+  // list stays the fallback until the wire lands.
+  const programme = useSellerProgramme();
 
   return (
     <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
@@ -56,7 +61,7 @@ export default function SellerSettingsPage() {
           <section aria-label="Seller standards" className="mt-10 lg:mt-8">
             <h2 className="text-section-title font-semibold text-text-primary">Seller standards</h2>
             {standards.isLoading ? (
-              <div className="mt-3 space-y-2" aria-busy aria-label="Loading seller standards">
+              <div role="status" className="mt-3 space-y-2" aria-busy aria-label="Loading seller standards">
                 <div className="h-11 w-full animate-pulse rounded-sm bg-surface-alt" />
                 <div className="h-11 w-full animate-pulse rounded-sm bg-surface-alt" />
               </div>
@@ -73,7 +78,11 @@ export default function SellerSettingsPage() {
                 .
               </p>
             ) : standards.data?.kind === 'live' ? (
-              <LiveStandardsSection standards={standards.data.standards} />
+              <LiveStandardsSection
+                standards={standards.data.standards}
+                programme={programme.data ?? null}
+                programmeLoading={programme.isLoading}
+              />
             ) : standards.data?.kind === 'demo' ? (
               <DemoStandardsSection standards={standards.data.standards} />
             ) : null}

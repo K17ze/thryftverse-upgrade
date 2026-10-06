@@ -122,7 +122,7 @@ export function StudioApprovalsSection({
 
   return (
     <div>
-      <p className="px-4 text-label uppercase tracking-[0.08em] text-text-muted sm:px-6">
+      <p className="px-4 text-label uppercase tracking-label text-text-muted sm:px-6">
         Pending approvals
       </p>
       <p className="mt-1 px-4 text-caption text-text-muted sm:px-6">
@@ -145,7 +145,7 @@ export function StudioApprovalsSection({
       ) : null}
 
       {loading ? (
-        <div className="mt-3 border-y border-border-subtle px-4 sm:px-6" aria-busy>
+        <div role="status" aria-label="Loading approvals" className="mt-3 border-y border-border-subtle px-4 sm:px-6" aria-busy>
           {[0, 1].map((i) => (
             <div key={i} className="py-4">
               <Skeleton className="h-4 w-44" />

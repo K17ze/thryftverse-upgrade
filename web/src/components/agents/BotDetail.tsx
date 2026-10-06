@@ -29,7 +29,7 @@ import { BotPermissionsSection } from './detail/BotPermissionsSection';
 
 function DetailSkeleton() {
   return (
-    <div className="px-4 pt-2 sm:px-6" aria-busy aria-label="Loading agent">
+    <div role="status" className="px-4 pt-2 sm:px-6" aria-busy aria-label="Loading agent">
       <div className="flex items-center gap-3.5">
         <Skeleton className="h-12 w-12 rounded-full" />
         <div className="flex-1">
@@ -130,7 +130,7 @@ export function BotDetail({ botId }: { botId: string }) {
       {/* Identity */}
       <div className="flex items-center gap-3.5 px-4 pt-2 sm:px-6 lg:col-start-1">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center text-text-primary">
-          <AgentIcon category={bot.category} name={bot.name} size={26} />
+          <AgentIcon category={bot.category} name={bot.name} size={24} />
         </span>
         <div className="min-w-0">
           <p className="text-body-emphasis font-medium text-text-primary">{bot.purpose}</p>

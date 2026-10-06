@@ -20,7 +20,7 @@
  */
 
 import { useState } from 'react';
-import { DepthChart } from '@/components/charts';
+import dynamic from 'next/dynamic';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type {
@@ -31,6 +31,17 @@ import { gbp } from '../format';
 import { TradeTape } from './TradeLedger';
 import { SpreadBand } from './orderbook/SpreadBand';
 import { BookSide, cumulative } from './orderbook/BookSide';
+
+// Depth view is a click-away island — the canvas chart's chunk fetches on
+// first switch instead of riding every book render. The fallback reserves
+// the chart's exact 170px frame so the view swap doesn't shift layout.
+const DepthChart = dynamic(
+  () => import('@/components/charts').then((m) => m.DepthChart),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-42.5 w-full rounded-lg" />,
+  },
+);
 
 const MAX_LEVELS = 6;
 const TAPE_ROWS = 8;
@@ -190,7 +201,7 @@ export function OrderBookPanel({
         <div className="mt-3">
           <div
             aria-hidden="true"
-            className="grid grid-cols-[5.5rem_4.5rem_minmax(0,1fr)] gap-3 border-b border-border-subtle px-1.5 pb-1.5 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+            className="grid grid-cols-[5.5rem_4.5rem_minmax(0,1fr)] gap-3 border-b border-border-subtle px-1.5 pb-1.5 text-label tracking-label text-text-muted"
           >
             <span>Price</span>
             <span className="text-right">Units</span>

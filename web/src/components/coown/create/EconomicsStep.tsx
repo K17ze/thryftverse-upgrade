@@ -133,7 +133,7 @@ export function EconomicsStep({
           <span className="tnum font-semibold text-text-primary">
             {formatPrice(impliedGbp)}
           </span>{' '}
-          <span className="text-text-muted">
+          <span className="tnum text-text-muted">
             · {units} × {formatPrice(unitPrice)}
           </span>
         </p>

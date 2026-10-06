@@ -156,11 +156,6 @@ export function HostViewerPanel({
                       : `Mute ${chatter.userName}`
                   }
                   aria-pressed={isMuted}
-                  title={
-                    isMuted
-                      ? 'Unmute — they can chat again'
-                      : 'Mute — they can watch but not chat'
-                  }
                   className={actionBtn}
                 >
                   <Icon name={isMuted ? 'lockOpen' : 'ban'} size={14} />
@@ -172,7 +167,6 @@ export function HostViewerPanel({
                   }
                   disabled={busy}
                   aria-label={`Remove ${chatter.userName} from the stream`}
-                  title="Remove from stream"
                   className={actionBtn}
                 >
                   <Icon name="personRemove" size={14} />
@@ -206,7 +200,6 @@ export function HostViewerPanel({
                   }
                   disabled={pendingUser === v.userId}
                   aria-label={`Unmute ${labelFor(v.userId)}`}
-                  title="Unmute — they can chat again"
                   className={actionBtn}
                 >
                   <Icon name="lockOpen" size={14} />

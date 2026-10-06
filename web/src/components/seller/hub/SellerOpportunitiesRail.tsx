@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
+import { Rail } from '@/components/ui/Rail';
 import type { SellerOpportunity } from '@/lib/hooks/seller-queries';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -26,22 +27,34 @@ export function SellerOpportunitiesRail({ opportunities, currency }: SellerOppor
           View all
         </Link>
       </div>
-      <ul className="no-scrollbar -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
+      {/* li → div: the shared Rail renders role="list" on a plain
+          scroller, so each item carries the role explicitly. */}
+      <Rail
+        label="Views, no sales yet"
+        count={opportunities.length}
+        scrollerClassName="-mx-4 mt-3 gap-4 px-4 sm:-mx-6 sm:px-6"
+      >
         {opportunities.map((o) => (
-          <li key={o.listingId} className="w-28 shrink-0">
+          <div key={o.listingId} role="listitem" className="w-28 shrink-0">
             <Link
               href={`/seller-hub/listings/${o.listingId}`}
-              className="pressable block rounded-md focus-visible:outline-2 focus-visible:outline-text-primary"
-              aria-label={`${o.title} — ${o.views30d} views in 30 days, no sales`}
+              className="pressable group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              /* WCAG 2.5.3 — the name leads with the exact visible text
+                 (title + price + view count), then adds the "no sales"
+                 context the tile implies. */
+              aria-label={`${o.title} ${o.priceGbp != null ? `${formatPrice(o.priceGbp, currency)} · ` : ''}${o.views30d} views — in 30 days, no sales`}
             >
-              <AppImage
-                src={o.imageUrl}
-                alt={o.title}
-                aspectRatio={1}
-                className="rounded-md"
-                sizes="112px"
-                fallbackIcon="tag"
-              />
+              {/* The frame clips the media-zoom edge — same grammar as
+                  the other listing tiles. */}
+              <div className="overflow-hidden rounded-md">
+                <AppImage
+                  src={o.imageUrl}
+                  alt={o.title}
+                  className="aspect-square rounded-md media-zoom"
+                  sizes="112px"
+                  fallbackIcon="tag"
+                />
+              </div>
               <span className="clamp-1 mt-2 block text-caption font-medium text-text-primary">
                 {o.title}
               </span>
@@ -52,9 +65,9 @@ export function SellerOpportunitiesRail({ opportunities, currency }: SellerOppor
                 {o.views30d} views
               </span>
             </Link>
-          </li>
+          </div>
         ))}
-      </ul>
+      </Rail>
     </section>
   );
 }

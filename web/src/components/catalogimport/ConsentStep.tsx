@@ -8,7 +8,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
+import { CheckMark } from '@/components/ui/CheckMark';
 import type { ImportSource } from './core';
 
 interface ConsentStepProps {
@@ -19,7 +19,7 @@ interface ConsentStepProps {
 
 const DOES_ROWS = [
   'Creates one private draft per row',
-  'You review and edit every row first',
+  'You review every row before anything publishes',
 ];
 
 const NEVER_ROWS = [
@@ -44,7 +44,7 @@ export function ConsentStep({ source, fileName, onContinue }: ConsentStepProps) 
   return (
     <div>
       <h1 className="text-screen-title text-text-primary">Send your catalogue</h1>
-      <p className="mt-2 max-w-md text-body text-text-secondary">
+      <p className="mt-2 max-w-dialog text-body text-text-secondary">
         We&apos;ll prepare private drafts{origin}. Nothing goes live until you approve it.
       </p>
 
@@ -95,14 +95,7 @@ export function ConsentStep({ source, fileName, onContinue }: ConsentStepProps) 
               }
               className="pressable flex min-h-11 items-center gap-3 py-2 text-left"
             >
-              <span
-                aria-hidden
-                className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border ${
-                  checked ? 'border-brand bg-brand text-text-inverse' : 'border-border text-transparent'
-                }`}
-              >
-                <Icon name="check" size={16} />
-              </span>
+              <CheckMark checked={checked} />
               <span className="flex-1 text-body text-text-primary">{label}</span>
             </button>
           );

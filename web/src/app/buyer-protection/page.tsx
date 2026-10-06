@@ -2,6 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
+import {
+  RETURN_WINDOW_LABEL,
+  SELLER_RESPONSE_WINDOW_LABEL,
+} from '@/lib/commerce/marketplaceWindows';
 
 export const metadata: Metadata = {
   title: 'Buyer Protection',
@@ -22,7 +26,7 @@ const STEPS: { icon: AppIconName; title: string; body: string }[] = [
   {
     icon: 'shieldCheck',
     title: 'It arrives — or we refund',
-    body: 'Funds release only on confirmed delivery. Not as described? Report it within 2 days and get every penny back.',
+    body: `Funds release only on confirmed delivery. Not as described? Report it within ${RETURN_WINDOW_LABEL} and get every penny back.`,
   },
 ];
 
@@ -58,7 +62,7 @@ export default function BuyerProtectionPage() {
             </span>
             <div>
               <p className="flex items-center gap-2 text-body-emphasis font-semibold text-text-primary">
-                <Icon name={s.icon} size={17} className="text-text-secondary" />
+                <Icon name={s.icon} size={18} className="text-text-secondary" />
                 {s.title}
               </p>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{s.body}</p>
@@ -86,10 +90,11 @@ export default function BuyerProtectionPage() {
 
       <Section title="How to make a claim">
         <p>
-          Open the order, tap “Report a problem” within 2 days of the
-          delivery scan, and add photos. Keep the item exactly as it arrived.
-          Most claims resolve within 3 working days; if a return is needed we
-          supply the label.
+          Open the order, tap “Report a problem” within{' '}
+          {RETURN_WINDOW_LABEL} of the delivery scan, and add photos. Keep the
+          item exactly as it arrived.
+          Sellers have {SELLER_RESPONSE_WINDOW_LABEL} to respond before you can
+          ask us to step in; if a return is needed we supply the label.
         </p>
       </Section>
 

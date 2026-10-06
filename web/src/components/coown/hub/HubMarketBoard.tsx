@@ -13,7 +13,7 @@ import {
 
 function WatchlistRowsSkeleton() {
   return (
-    <ul className="divide-y divide-border-subtle" aria-busy="true" aria-label="Loading watchlist">
+    <ul role="status" className="divide-y divide-border-subtle" aria-busy="true" aria-label="Loading watchlist">
       {Array.from({ length: 4 }).map((_, i) => (
         <li key={i} className="flex items-center gap-4 px-1 py-4">
           <Skeleton className="h-12 w-12 shrink-0 rounded-lg" />

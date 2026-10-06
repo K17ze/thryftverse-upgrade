@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import {
   SearchSuggestions,
   useSuggestionOptions,
@@ -137,7 +137,7 @@ export function HeaderSearchForm() {
   };
 
   return (
-    <form onSubmit={submit} role="search" className="mx-auto hidden w-full min-w-0 max-w-2xl flex-1 md:block">
+    <form onSubmit={submit} role="search" className="mx-auto hidden w-full min-w-0 max-w-column flex-1 md:block">
       <Suspense fallback={null}>
         <SearchQuerySync onChange={setQ} />
       </Suspense>
@@ -185,7 +185,17 @@ export function HeaderSearchForm() {
             aria-label={searchPlaceholder}
             role="combobox"
             aria-expanded={suggestionsVisible}
-            aria-controls={SEARCH_LISTBOX_ID}
+            // eBay MIND combobox follows ARIA 1.0 — aria-owns is the
+            // required relationship there; aria-controls stays as the
+            // ARIA 1.2 idiom for parsers that read it. Both idrefs are
+            // emitted only while the listbox is actually mounted — a
+            // dangling reference is worse than none (same ruling as
+            // SearchField/Tabs) and axe can't resolve one either.
+            aria-owns={suggestionsVisible ? SEARCH_LISTBOX_ID : undefined}
+            aria-controls={suggestionsVisible ? SEARCH_LISTBOX_ID : undefined}
+            // MIND's instruction string — screen readers don't convey
+            // combobox operation, so the role carries the how-to.
+            aria-roledescription="Use up and down arrow keys to navigate combobox options. Combobox options may change based on input."
             aria-haspopup="listbox"
             aria-autocomplete="list"
             aria-activedescendant={
@@ -194,16 +204,16 @@ export function HeaderSearchForm() {
                 : undefined
             }
             autoComplete="off"
-            className="h-11 w-full rounded-full border border-transparent bg-surface-alt pl-4 pr-12 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised focus:outline-none"
+            className="h-11 w-full rounded-md border border-transparent bg-surface-alt pl-4 pr-12 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised"
           />
         </label>
-        <button
+        <IconButton
+          name="search"
           type="submit"
           aria-label="Search"
-          className="pressable absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-full text-text-primary hover:text-brand"
-        >
-          <Icon name="search" size={20} />
-        </button>
+          size={20}
+          className="absolute right-0 top-0 hover:text-brand"
+        />
         {suggestionsVisible ? (
           <SearchSuggestions
             listboxId={SEARCH_LISTBOX_ID}

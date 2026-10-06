@@ -28,10 +28,7 @@ import {
   type HostSummaryStats,
 } from './hostStreams';
 import { HostGate } from './HostGate';
-import { HostBroadcastConsole } from './HostBroadcastConsole';
-import { HostLiveRoom } from './HostLiveRoom';
-import { HostScheduledRoom } from './HostScheduledRoom';
-import { HostSummary } from './HostSummary';
+import dynamic from 'next/dynamic';
 
 interface HostConsoleProps {
   streamId: string;
@@ -39,18 +36,40 @@ interface HostConsoleProps {
 
 function ConsoleSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6" aria-busy aria-label="Loading host console">
+    <div role="status" className="mx-auto w-full max-w-shell px-4 pt-4 sm:px-6" aria-busy aria-label="Loading host console">
       <div className="skeleton h-7 w-64 rounded-md" />
       <div className="mt-4 flex flex-col gap-6 lg:flex-row">
         <div className="min-w-0 flex-1">
-          <div className="skeleton aspect-[16/9] w-full rounded-xl" />
+          <div className="skeleton aspect-video w-full rounded-xl" />
           <div className="skeleton mt-6 h-20 w-full rounded-lg" />
         </div>
-        <div className="skeleton h-64 w-full rounded-lg lg:w-[340px]" />
+        <div className="skeleton h-64 w-full rounded-lg lg:w-85" />
       </div>
     </div>
   );
 }
+
+// Every console body is a client-only phase island — the live broadcast
+// stack (session probe, media pipeline) never loads under fixture mode
+// and vice-versa, and each fixture phase fetches only when reached.
+// The shared console skeleton reserves the room's frame meanwhile.
+const roomLoading = () => <ConsoleSkeleton />;
+const HostBroadcastConsole = dynamic(
+  () => import('./HostBroadcastConsole').then((m) => m.HostBroadcastConsole),
+  { ssr: false, loading: roomLoading },
+);
+const HostLiveRoom = dynamic(
+  () => import('./HostLiveRoom').then((m) => m.HostLiveRoom),
+  { ssr: false, loading: roomLoading },
+);
+const HostScheduledRoom = dynamic(
+  () => import('./HostScheduledRoom').then((m) => m.HostScheduledRoom),
+  { ssr: false, loading: roomLoading },
+);
+const HostSummary = dynamic(
+  () => import('./HostSummary').then((m) => m.HostSummary),
+  { ssr: false, loading: roomLoading },
+);
 
 export function HostConsole({ streamId }: HostConsoleProps) {
   // Live mode resolves the real session row and runs the real broadcast
@@ -114,12 +133,12 @@ function FixtureHostConsole({ streamId }: HostConsoleProps) {
 
   if (!stream) {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col items-center px-4 py-24 text-center sm:px-6">
+      <div className="mx-auto flex w-full max-w-dialog flex-col items-center px-4 py-24 text-center sm:px-6">
         <Icon name="videocam" size={32} className="text-text-muted" />
         <h1 className="mt-5 text-screen-title text-text-primary">
           This console isn&apos;t available
         </h1>
-        <p className="mt-2 max-w-sm text-body text-text-secondary">
+        <p className="mt-2 max-w-copy text-body text-text-secondary">
           Demo streams live for the session — a reload or another device won&apos;t carry them.
         </p>
         <div className="mt-7 flex flex-col items-center gap-3">

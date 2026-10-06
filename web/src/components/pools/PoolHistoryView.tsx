@@ -85,7 +85,7 @@ function eventText(e: SyndicateExecution): React.ReactNode {
 
 function HistorySkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <div className="skeleton h-4 w-24 rounded-sm" aria-hidden="true" />
       <div className="mt-4 skeleton h-9 w-40 rounded-sm" aria-hidden="true" />
       <div className="mt-8 flex gap-2" aria-hidden="true">
@@ -132,7 +132,7 @@ export function PoolHistoryView() {
 
   if (syndicatesQ.isError || assetsQ.isError) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="receipt"
           title="Activity unavailable"
@@ -150,7 +150,7 @@ export function PoolHistoryView() {
   const visible = rows.filter((r) => inFilter(r.execution, filter));
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <Link
         href="/co-own/pools"
         className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"

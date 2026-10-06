@@ -8,6 +8,7 @@ import {
   colourFacets,
   conditionFacets,
   optionsWithSelected,
+  saleFacetCount,
   soldFacetCount,
   type FacetOption,
 } from '@/components/search/facetCounts';
@@ -94,6 +95,10 @@ export function useFilterSheetWorkflow(
     () => soldFacetCount(listings, filters),
     [listings, filters],
   );
+  const saleCount = useMemo(
+    () => saleFacetCount(listings, filters),
+    [listings, filters],
+  );
 
   const toggleCondition = (c: ListingCondition) => {
     const on = filters.conditions.includes(c);
@@ -105,15 +110,6 @@ export function useFilterSheetWorkflow(
     });
   };
 
-  const setPrice = (key: 'priceMin' | 'priceMax', raw: string) => {
-    if (raw === '') {
-      onChange({ ...filters, [key]: null });
-      return;
-    }
-    const n = Number(raw);
-    if (!Number.isNaN(n) && n >= 0) onChange({ ...filters, [key]: n });
-  };
-
   return {
     categoryOptions,
     canonicalCategory,
@@ -123,7 +119,7 @@ export function useFilterSheetWorkflow(
     colourOptions,
     conditionCounts,
     soldCount,
+    saleCount,
     toggleCondition,
-    setPrice,
   };
 }

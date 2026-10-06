@@ -34,6 +34,9 @@ interface VisualSearchResultsProps {
   phase: AnalysisPhase;
   results: Listing[];
   honestNote: string;
+  /** W26-G: which framed object produced each item's best match —
+   *  only present for multi-object queries. */
+  objectIndexById?: Record<string, number> | null;
   hasRemovedAttributes: boolean;
   onRestoreAttributes: () => void;
   /** Member-added filters are live — the empty state's first recovery is
@@ -57,6 +60,7 @@ export function VisualSearchResults({
   phase,
   results,
   honestNote,
+  objectIndexById,
   hasRemovedAttributes,
   onRestoreAttributes,
   hasManualFilters,
@@ -162,6 +166,7 @@ export function VisualSearchResults({
       <VisualSearchResultsGrid
         results={results}
         columns={columns}
+        objectIndexById={objectIndexById ?? null}
         onFileItem={handleFileItem}
       />
       <SaveToBoardSheet

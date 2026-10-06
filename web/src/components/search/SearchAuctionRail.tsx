@@ -12,6 +12,7 @@
 
 import Link from 'next/link';
 import { AuctionCard } from '@/components/auctions';
+import { Rail } from '@/components/ui/Rail';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuctionSearchRail } from '@/lib/hooks/auction-queries';
 
@@ -28,7 +29,7 @@ export function SearchAuctionRail({ query }: { query: string }) {
 
   if (isLoading) {
     return (
-      <section
+      <section role="status"
         aria-label="Auctions"
         aria-roledescription="carousel"
         aria-busy
@@ -38,7 +39,7 @@ export function SearchAuctionRail({ query }: { query: string }) {
         <div role="list" className="mt-3 flex gap-3 overflow-hidden">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} role="listitem" aria-roledescription="slide" className="flex w-36 shrink-0 flex-col gap-2 sm:w-44">
-              <Skeleton className="aspect-[0.8] w-full rounded-lg" />
+              <Skeleton className="aspect-product w-full rounded-lg" />
               <Skeleton className="h-4 w-4/5" />
               <Skeleton className="h-4 w-20" />
             </div>
@@ -51,11 +52,7 @@ export function SearchAuctionRail({ query }: { query: string }) {
   if (auctions.length === 0) return null;
 
   return (
-    <section
-      aria-label={`Auctions, ${railAuctions.length} ${railAuctions.length === 1 ? 'item' : 'items'}`}
-      aria-roledescription="carousel"
-      className="px-4 pb-4 sm:px-6"
-    >
+    <section aria-label="Auctions" className="px-4 pb-4 sm:px-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-section-title font-semibold text-text-primary">Auctions</h2>
         <Link
@@ -65,10 +62,12 @@ export function SearchAuctionRail({ query }: { query: string }) {
           See all auctions
         </Link>
       </div>
-      <div
-        role="list"
-        aria-label="Auctions"
-        className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6"
+      {/* Bleed rail: the scroller runs edge-to-edge under the section
+          gutter (-mx + px), so the shared geometry is replaced. */}
+      <Rail
+        label="Auctions"
+        count={railAuctions.length}
+        scrollerClassName="-mx-4 mt-3 snap-x snap-mandatory gap-3 px-4 pb-1 sm:-mx-6 sm:px-6"
       >
         {railAuctions.map((auction, index) => (
           <div
@@ -80,7 +79,7 @@ export function SearchAuctionRail({ query }: { query: string }) {
             <AuctionCard auction={auction} priority={index < 2} />
           </div>
         ))}
-      </div>
+      </Rail>
     </section>
   );
 }

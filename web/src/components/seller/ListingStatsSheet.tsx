@@ -62,7 +62,7 @@ export function ListingStatsSheet({
     >
       <div className="px-5 py-5">
         {stats.isLoading ? (
-          <div aria-busy aria-label="Loading listing stats" className="space-y-3">
+          <div role="status" aria-busy aria-label="Loading listing stats" className="space-y-3">
             <Skeleton className="h-5 w-40" />
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />

@@ -59,7 +59,7 @@ export function ChatComposerSlot({
           the last event so a stale "typing…" never lingers. */}
       {peerTyping ? (
         <div className="shrink-0 px-4 pb-1" aria-live="polite">
-          <div className="mx-auto flex w-full items-center gap-1.5 lg:max-w-3xl">
+          <div className="mx-auto flex w-full items-center gap-1.5 lg:max-w-page">
             {[0, 1, 2].map((i) => (
               <span
                 key={i}
@@ -75,7 +75,7 @@ export function ChatComposerSlot({
 
       {pendingRequest ? null : counterpartyBlocked ? (
         <div className="shrink-0 border-t border-border-subtle px-4 py-3">
-          <div className="mx-auto flex w-full items-center justify-between gap-3 lg:max-w-3xl">
+          <div className="mx-auto flex w-full items-center justify-between gap-3 lg:max-w-page">
             <p className="text-meta text-text-muted">
               You blocked {title} — unblock to send messages.
             </p>
@@ -90,7 +90,7 @@ export function ChatComposerSlot({
         </div>
       ) : groupReadOnly ? (
         <div className="shrink-0 border-t border-border-subtle px-4 py-3.5">
-          <p className="mx-auto w-full text-center text-meta text-text-muted lg:max-w-3xl">
+          <p className="mx-auto w-full text-center text-meta text-text-muted lg:max-w-page">
             Only admins can send messages in this group.
           </p>
         </div>

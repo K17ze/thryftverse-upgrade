@@ -34,7 +34,7 @@ export function WithdrawConfirmCard({
   const amountLabel = formatPrice(numericAmount, 'GBP');
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to edit" onClick={onBack} />
         <h1 className="text-screen-title text-text-primary">Confirm withdrawal</h1>

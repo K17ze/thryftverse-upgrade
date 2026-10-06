@@ -16,7 +16,7 @@ export default function ConversationInfoPage() {
   const { id } = useParams<{ id: string }>();
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-shell">
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-shell md:h-[calc(100dvh-4.5rem)]">
       <div className="hidden h-full md:block">
         <ConversationListPane activeId={id} />
       </div>

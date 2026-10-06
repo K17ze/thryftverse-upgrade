@@ -36,15 +36,15 @@ import {
 
 function PayoutsSkeleton() {
   return (
-    <div aria-busy aria-label="Loading payout methods" className="mx-auto w-full max-w-xl lg:max-w-[1440px]">
+    <div role="status" aria-busy aria-label="Loading payout methods" className="mx-auto w-full max-w-compact lg:max-w-shell">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-7 w-44" />
       </div>
       <div className="mt-8 px-4 sm:px-6">
         <Skeleton className="h-3 w-32" />
-        <Skeleton className="mt-3 h-[52px] w-full" />
-        <Skeleton className="mt-px h-[52px] w-full" />
+        <Skeleton className="mt-3 h-13 w-full" />
+        <Skeleton className="mt-px h-13 w-full" />
       </div>
       <div className="mt-10 px-4 sm:px-6">
         <Skeleton className="h-3 w-36" />
@@ -80,7 +80,7 @@ export function PayoutsView() {
   // seeds belong to the demo identity, never to a guest.
   if (!sessionLoading && isGuest) {
     return (
-      <div className="mx-auto w-full max-w-xl pb-16">
+      <div className="mx-auto w-full max-w-compact pb-16">
         <EmptyState
           icon="wallet"
           title="Sign in to manage payouts"
@@ -120,7 +120,7 @@ export function PayoutsView() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-[1440px]">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-shell">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={() => router.push('/wallet')} />
         <h1 className="text-screen-title text-text-primary">Payout methods</h1>
@@ -139,7 +139,7 @@ export function PayoutsView() {
         </h2>
 
         {isError ? (
-          <div className="mt-3 rounded-lg border border-border-subtle px-4 py-4">
+          <div className="mt-3 rounded-lg border border-border px-4 py-4">
             <p className="text-body text-text-secondary">
               Your payout methods couldn&rsquo;t be loaded.
             </p>
@@ -227,7 +227,7 @@ export function PayoutsView() {
               <button
                 type="button"
                 onClick={openAddFlow}
-                className="pressable flex min-h-[52px] w-full items-center gap-3 py-2.5 text-left"
+                className="pressable flex min-h-13 w-full items-center gap-3 py-2.5 text-left"
               >
                 <span className="flex h-11 w-9 shrink-0 items-center text-brand">
                   <Icon name="plus" size={18} />

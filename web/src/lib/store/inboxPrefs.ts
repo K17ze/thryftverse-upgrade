@@ -28,6 +28,7 @@ export type RequestResolution = 'accepted' | 'declined';
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { syncStoreAcrossTabs } from './crossTabSync';
 
 interface InboxPrefsState {
   /** convId → muted intent. Absent = follow server / unmuted. */
@@ -122,3 +123,8 @@ export const useInboxPrefs = create<InboxPrefsState>()(
     },
   ),
 );
+
+// Cross-tab sync — mute/archive/pin overrides written in one tab apply
+// in every other tab's inbox rows (the live edges still post from the
+// writing tab; this only keeps the local mirrors from diverging).
+syncStoreAcrossTabs({ store: useInboxPrefs });

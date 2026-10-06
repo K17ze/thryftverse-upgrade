@@ -1,16 +1,56 @@
 import React from 'react';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import dynamic from 'next/dynamic';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { MoodboardEditToolbar } from '@/components/moodboard/detail/MoodboardEditToolbar';
-import { MoodboardCanvas } from '@/components/moodboard/MoodboardCanvas';
-import { EditableMoodboardGrid } from '@/components/moodboard/EditableMoodboardGrid';
-import { MasonryGrid } from '@/components/feed/MasonryGrid';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { MasonrySkeleton } from '@/components/ui/Skeleton';
+import { useMasonryColumns } from '@/components/feed/masonry/useMasonryColumns';
 import { DATA_MODE } from '@/lib/api/client';
 import { itemMovedBefore, movedItem } from '@/lib/store/moodboards';
 import type { DiscoveryFeedUnit, DiscoveryListingSummary, Listing } from '@/lib/contracts/domain';
 import type { MoodboardItemPosition } from '@/lib/data/fixtures-content';
 
 const LIVE = DATA_MODE === 'live';
+
+// The three view bodies are mutually exclusive islands — each rides its
+// own chunk instead of all three landing in the board's main bundle.
+// Canvas keeps SSR (it's the default first-paint surface); the edit grid
+// and items grid are interaction-gated alternates.
+const MoodboardCanvas = dynamic(
+  () => import('@/components/moodboard/MoodboardCanvas').then((m) => m.MoodboardCanvas),
+  {
+    loading: () => (
+      <div
+        className="skeleton aspect-landscape w-full rounded-xl"
+        aria-hidden
+      />
+    ),
+  },
+);
+const EditableMoodboardGrid = dynamic(
+  () =>
+    import('@/components/moodboard/EditableMoodboardGrid').then(
+      (m) => m.EditableMoodboardGrid,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="skeleton h-64 w-full rounded-lg" aria-hidden />
+    ),
+  },
+);
+/** Chunk fallback — reads the real column count so the placeholder
+ *  doesn't re-flow when the grid module lands. */
+function MasonryGridFallback() {
+  const columns = useMasonryColumns();
+  return <MasonrySkeleton columns={columns} />;
+}
+const MasonryGrid = dynamic(
+  () => import('@/components/feed/MasonryGrid').then((m) => m.MasonryGrid),
+  {
+    loading: () => <MasonryGridFallback />,
+  },
+);
 
 export function MoodboardViewArea({
   boardId,

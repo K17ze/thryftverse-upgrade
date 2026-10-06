@@ -3,6 +3,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import type { SellerVerificationDemand } from '@/lib/contracts/verification';
 import {
   MAX_EVIDENCE_NOTES,
@@ -75,7 +76,7 @@ export function DemandEvidenceForm({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="pressable mt-3 flex min-h-11 w-full items-center gap-2 rounded-md border border-border px-3 py-2.5 text-left hover:bg-brand-subtle"
+              className="pressable mt-3 flex min-h-11 w-full items-center gap-2 rounded-md border border-border px-3 py-2.5 text-left hover:bg-surface-alt"
             >
               <Icon name="camera" size={18} className="shrink-0 text-text-secondary" />
               <span className="flex-1 text-body text-text-primary">
@@ -94,7 +95,7 @@ export function DemandEvidenceForm({
         <label htmlFor="evidence-notes" className="text-label text-text-muted">
           Notes (optional)
         </label>
-        <div className="mt-1.5 rounded-md border border-border-subtle bg-surface p-3">
+        <div className="mt-1.5 rounded-md border border-border bg-surface p-3">
           <textarea
             id="evidence-notes"
             value={notes}
@@ -102,7 +103,7 @@ export function DemandEvidenceForm({
             maxLength={MAX_EVIDENCE_NOTES}
             rows={4}
             placeholder="Add context about your evidence — serial numbers, certificates, dates, etc."
-            className="w-full resize-y bg-transparent text-body text-input-text placeholder:text-text-muted focus:outline-none"
+            className="w-full resize-y bg-transparent text-body text-input-text placeholder:text-text-muted"
           />
           <p className="text-right text-meta text-text-muted">
             {notes.length}/{MAX_EVIDENCE_NOTES}
@@ -111,13 +112,12 @@ export function DemandEvidenceForm({
       </div>
 
       {/* Liability warning — the recourse posture */}
-      <div className="mt-7 flex items-start gap-3 rounded-lg border border-warning-border bg-warning-subtle px-4 py-3.5">
-        <Icon name="lock" size={18} className="mt-0.5 shrink-0 text-warning-text" />
-        <p className="text-caption leading-relaxed text-text-secondary">
+      <Notice tone="warning" icon="lock" className="mt-7">
+        <p className="leading-relaxed text-text-secondary">
           Your personal liability guarantee is active. Failure to provide satisfactory
           evidence may trigger recourse proceedings.
         </p>
-      </div>
+      </Notice>
 
       <div className="mt-6">
         <Button

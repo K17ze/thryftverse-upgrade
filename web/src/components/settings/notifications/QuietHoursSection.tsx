@@ -16,7 +16,7 @@ export function QuietHoursSection({
   onSyncQuietHours,
 }: QuietHoursSectionProps) {
   const selectClass =
-    'h-11 rounded-md border border-border bg-input px-2 text-body text-input-text focus:border-text-muted focus:outline-none';
+    'h-11 rounded-md border border-border bg-input px-2 text-body text-input-text focus:border-text-muted';
 
   return (
     <SettingsSection title="Quiet hours">

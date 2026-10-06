@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import type { User } from '@/lib/contracts/domain';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { MemberListSkeleton } from './NewMessagePrimitives';
@@ -56,7 +57,7 @@ export function NewMessageMembersStage({
             autoFocus
             autoCapitalize="none"
             autoCorrect="off"
-            className="h-10 w-full rounded-full border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border focus:outline-none"
+            className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
           />
         </label>
       </div>
@@ -70,7 +71,7 @@ export function NewMessageMembersStage({
               type="button"
               onClick={() => onToggleMember(u)}
               aria-label={`Remove ${u.username} from selection`}
-              className="pressable flex shrink-0 items-center gap-1.5 rounded-full bg-surface-alt py-1 pl-1 pr-2.5"
+              className="pressable flex shrink-0 items-center gap-1.5 rounded-md bg-surface-alt py-1 pl-1 pr-2.5"
             >
               <Avatar src={u.avatar} name={u.username} size={22} />
               <span className="max-w-24 truncate text-meta text-text-primary">
@@ -108,7 +109,7 @@ export function NewMessageMembersStage({
                 onClick={() => onToggleMember(u)}
                 aria-pressed={isSelected}
                 aria-label={`${isSelected ? 'Deselect' : 'Select'} ${u.username}`}
-                className="pressable flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-row-pressed"
+                className="pressable flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-alt"
               >
                 <Avatar src={u.avatar} name={u.username} size={40} />
                 <span className="min-w-0 flex-1">
@@ -117,23 +118,14 @@ export function NewMessageMembersStage({
                       {u.username}
                     </span>
                     {u.isVerified ? (
-                      <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+                      <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
                     ) : null}
                   </span>
                   <span className="clamp-1 block text-meta text-text-muted">
                     {u.location}
                   </span>
                 </span>
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                    isSelected
-                      ? 'border-brand bg-brand text-text-inverse'
-                      : 'border-border text-transparent'
-                  }`}
-                  aria-hidden
-                >
-                  <Icon name="check" size={14} />
-                </span>
+                <CheckMark checked={isSelected} />
               </button>
             );
           })

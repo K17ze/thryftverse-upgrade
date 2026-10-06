@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { DATA_MODE } from '@/lib/api/client';
 
 interface BagPromoCodeInputProps {
@@ -44,22 +45,24 @@ export function BagPromoCodeInput({
 
   if (appliedPromo) {
     return (
-      <div className="flex items-center justify-between rounded-md border border-success-border bg-success-subtle px-3 py-2 text-caption">
-        <div className="flex items-center gap-2">
-          <Icon name="pricetag" size={14} className="text-success-text" />
-          <span className="font-semibold text-success-text">
-            {appliedPromo.code} ({Math.round(appliedPromo.discountPct * 100)}% off)
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onRemovePromo}
-          className="pressable text-caption font-medium text-text-muted hover:text-danger-text"
-          aria-label="Remove promo code"
-        >
-          Remove
-        </button>
-      </div>
+      <Notice
+        tone="success"
+        icon="pricetag"
+        action={
+          <button
+            type="button"
+            onClick={onRemovePromo}
+            className="pressable text-caption font-medium text-text-muted hover:text-danger-text"
+            aria-label={`Remove promo code ${appliedPromo.code}`}
+          >
+            Remove
+          </button>
+        }
+      >
+        <span className="font-semibold">
+          {appliedPromo.code} ({Math.round(appliedPromo.discountPct * 100)}% off)
+        </span>
+      </Notice>
     );
   }
 
@@ -88,7 +91,7 @@ export function BagPromoCodeInput({
                 if (error) setError(null);
               }}
               placeholder="e.g. WELCOME10"
-              className="min-w-0 flex-1 rounded-md border border-border-subtle bg-surface-alt px-3 py-1.5 text-caption uppercase text-text-primary placeholder:normal-case placeholder:text-text-muted focus:border-brand focus:outline-none"
+              className="min-w-0 flex-1 rounded-md border border-border bg-surface-alt px-3 py-1.5 text-caption uppercase text-text-primary placeholder:normal-case placeholder:text-text-muted outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-brand"
               autoFocus
             />
             <button

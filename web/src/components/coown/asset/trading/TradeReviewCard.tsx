@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { DATA_MODE } from '@/lib/api/client';
 import type { CoOwnAsset, OrderDuration, OrderType, TradeSide } from '@/lib/contracts/coown';
@@ -255,7 +256,7 @@ export function TradeReviewCard({
             </div>
           ) : null}
           <div className="flex items-baseline justify-between">
-            <dt className="text-text-secondary">
+            <dt className="tnum text-text-secondary">
               Platform fee ({Number((prepared.preview.feeRate * 100).toFixed(2))}%)
             </dt>
             <dd className="text-text-primary tnum">{gbp(prepared.preview.fee)}</dd>
@@ -313,7 +314,7 @@ export function TradeReviewCard({
         </p>
       ) : null}
       <p className="mt-3 flex items-start gap-1.5 text-caption text-text-muted">
-        <Icon name="info" size={13} className="mt-px shrink-0" />
+        <Icon name="info" size={14} className="mt-px shrink-0" />
         Orders settle in 1ZE — buyer funds are held in escrow until the
         trade settles, and seller proceeds release after settlement.
       </p>
@@ -323,7 +324,11 @@ export function TradeReviewCard({
             type="checkbox"
             checked={riskAccepted}
             onChange={(e) => onRiskAcceptedChange(e.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+            className="peer sr-only"
+          />
+          <CheckMark
+            checked={riskAccepted}
+            className="mt-0.5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface"
           />
           <span className="text-meta text-text-secondary">
             I&rsquo;ve read and accept the{' '}

@@ -24,7 +24,7 @@ import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/profile/FollowButton';
 import { formatCount } from '@/lib/utils/format';
 import { ModuleSection } from './ModuleSection';
-import { Rail } from './Rail';
+import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -57,14 +57,14 @@ function SellerCell({ seller }: { seller: SellerCardData }) {
             @{seller.username}
           </span>
           {seller.verified ? (
-            <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+            <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
           ) : null}
         </span>
         {seller.rating !== null ? (
           <span className="mt-1 flex items-center gap-1 text-meta text-text-secondary">
-            <Icon name="star" filled size={11} className="text-rating-star" />
+            <Icon name="star" filled size={12} className="text-rating-star" />
             <span className="tnum font-medium">{seller.rating.toFixed(1)}</span>
-            <span className="text-text-muted">· {formatCount(seller.reviewCount)} reviews</span>
+            <span className="tnum text-text-muted">· {formatCount(seller.reviewCount)} reviews</span>
           </span>
         ) : null}
         <span className="tnum mt-0.5 block text-meta text-text-muted">

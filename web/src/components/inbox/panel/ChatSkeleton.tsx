@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function ChatSkeleton() {
   return (
-    <div
+    <div role="status"
       className="flex h-full flex-col"
       aria-busy
       aria-label="Loading conversation"

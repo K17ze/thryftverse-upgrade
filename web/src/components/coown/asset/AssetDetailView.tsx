@@ -11,18 +11,18 @@
  */
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
-import { CreateAlertSheet } from '../CreateAlertSheet';
-import { ActivityTab } from './ActivityTab';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { AssetActionsMenu } from './AssetActionsMenu';
 import { AssetDetailSkeleton } from './AssetDetailSkeleton';
 import { MarketHeader } from './MarketHeader';
 import { OrderBookPanel } from './OrderBookPanel';
 import { OverviewTab } from './OverviewTab';
-import { OwnershipTab } from './OwnershipTab';
 import { PricePanel } from './PricePanel';
 import { RelatedAssets } from './RelatedAssets';
 import { RiskDisclosure } from './RiskDisclosure';
@@ -30,6 +30,33 @@ import { DelistedPanel, PausedNotice, PreviewPanel, TradePanel } from './TradePa
 import { TABS, useAssetDetailWorkflow } from './useAssetDetailWorkflow';
 import { AssetRestingOrders } from './AssetRestingOrders';
 import { AssetMobileTradeDock } from './AssetMobileTradeDock';
+
+// Tab panels are below-fold, click-gated islands — each chunk fetches on
+// first activation; the fallback is the panel's rough row rhythm.
+// Overview stays static: it's the default tab and part of first paint.
+const ActivityTab = dynamic(() => import('./ActivityTab').then((m) => m.ActivityTab), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-2" aria-hidden>
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="h-10 w-full rounded-md" />
+      ))}
+    </div>
+  ),
+});
+const OwnershipTab = dynamic(
+  () => import('./OwnershipTab').then((m) => m.OwnershipTab),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-40 w-full rounded-lg" />,
+  },
+);
+// The alert composer mounts only behind the bell's Sheet — children of a
+// closed Sheet never render, so the chunk defers to first open.
+const CreateAlertSheet = dynamic(
+  () => import('../CreateAlertSheet').then((m) => m.CreateAlertSheet),
+  { ssr: false },
+);
 
 export function AssetDetailView({ id }: { id: string }) {
   const workflow = useAssetDetailWorkflow(id);
@@ -78,7 +105,7 @@ export function AssetDetailView({ id }: { id: string }) {
 
   if (isError || !asset) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="alert"
           title="Asset not found"
@@ -107,7 +134,7 @@ export function AssetDetailView({ id }: { id: string }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-44 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:max-w-360">
+    <div className="mx-auto w-full max-w-replay px-4 pb-44 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:max-w-shell">
       <MarketHeader
         asset={asset}
         alertActive={hasAlert}
@@ -119,32 +146,26 @@ export function AssetDetailView({ id }: { id: string }) {
 
       {/* Per-surface state strips — offline and book reconciliation */}
       {isOffline ? (
-        <p
-          role="status"
-          className="mt-4 flex items-start gap-2 border-y border-warning-border bg-warning-subtle px-3 py-2.5 text-meta text-warning-text"
-        >
-          <Icon name="warning" size={14} className="mt-0.5 shrink-0" />
-          You&rsquo;re offline — prices and the order book are the last
-          snapshot, and orders can&rsquo;t be placed until you reconnect.
-        </p>
+        <Notice edge="band" tone="warning" icon="warning" role="status" className="mt-4">
+          <span className="text-meta">
+            You&rsquo;re offline — prices and the order book are the last
+            snapshot, and orders can&rsquo;t be placed until you reconnect.
+          </span>
+        </Notice>
       ) : book?.reconciliationState === 'reconciling' ? (
-        <p
-          role="status"
-          className="mt-4 flex items-start gap-2 border-y border-warning-border bg-warning-subtle px-3 py-2.5 text-meta text-warning-text"
-        >
-          <Icon name="warning" size={14} className="mt-0.5 shrink-0" />
-          The book is reconciling — the ladder below may be a few seconds
-          behind live fills.
-        </p>
+        <Notice edge="band" tone="warning" icon="warning" role="status" className="mt-4">
+          <span className="text-meta">
+            The book is reconciling — the ladder below may be a few seconds
+            behind live fills.
+          </span>
+        </Notice>
       ) : book?.reconciliationState === 'break' ? (
-        <p
-          role="status"
-          className="mt-4 flex items-start gap-2 border-y border-danger-border bg-danger-subtle px-3 py-2.5 text-meta text-danger-text"
-        >
-          <Icon name="warning" size={14} className="mt-0.5 shrink-0" />
-          Live updates dropped — the book is resyncing from the server.
-          Treat the ladder below as indicative until it reconnects.
-        </p>
+        <Notice edge="band" tone="danger" icon="warning" role="status" className="mt-4">
+          <span className="text-meta">
+            Live updates dropped — the book is resyncing from the server.
+            Treat the ladder below as indicative until it reconnects.
+          </span>
+        </Notice>
       ) : null}
 
       {/* Contract trading surface: chart/book column + sticky trade rail */}
@@ -177,7 +198,7 @@ export function AssetDetailView({ id }: { id: string }) {
           />
         </div>
 
-        <aside className="hidden min-w-0 md:block">
+        <aside aria-label="Trading" className="hidden min-w-0 md:block">
           <div className="lg:sticky lg:top-24">{tradePanel}</div>
         </aside>
       </div>
@@ -220,7 +241,7 @@ export function AssetDetailView({ id }: { id: string }) {
 
       {/* Concierge line */}
       <p className="mt-8 flex items-start gap-2 text-meta text-text-muted">
-        <Icon name="chat" size={15} className="mt-0.5 shrink-0" />
+        <Icon name="chat" size={16} className="mt-0.5 shrink-0" />
         <span>
           Questions about this market?{' '}
           <Link

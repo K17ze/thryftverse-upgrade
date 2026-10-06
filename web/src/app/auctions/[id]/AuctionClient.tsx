@@ -146,17 +146,32 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
     // prefer it over re-deriving from a 50-row bid window (a deeper
     // bidder history would silently truncate the lead below currentBid).
     if (typeof auction?.viewerHighestBid === 'number') return auction.viewerHighestBid;
-    const mine = (bids ?? []).filter((bid) => bid.bidderId === viewerId);
+    // Withdrawn rows can never feed the viewer's standing max — the
+    // serve already filters them out of viewerHighestBid, so the
+    // fallback over the ledger window must match.
+    const mine = (bids ?? []).filter(
+      (bid) => bid.bidderId === viewerId && !bid.retractedAt,
+    );
     return mine.length ? Math.max(...mine.map((bid) => bid.amount)) : undefined;
   }, [auction?.viewerHighestBid, bids, viewerId]);
 
   const topBidderName = useMemo(() => {
     if (!bids?.length) return null;
-    const top = [...bids].sort(
+    // Only standing rows can name the winner — a retracted bid still
+    // tops the amount sort but can never be "Sold to". When the server
+    // bound a winner their identity wins over the amount order (their
+    // live row may sit below a dead higher one).
+    const standing = bids.filter((bid) => !bid.retractedAt);
+    const winnerRows =
+      auction?.winnerBidderId != null
+        ? standing.filter((bid) => bid.bidderId === auction.winnerBidderId)
+        : [];
+    const pool = winnerRows.length > 0 ? winnerRows : standing;
+    const top = [...pool].sort(
       (a, b) => b.amount - a.amount || Date.parse(b.createdAt) - Date.parse(a.createdAt),
     )[0];
     return top?.bidderName ?? null;
-  }, [bids]);
+  }, [bids, auction?.winnerBidderId]);
 
   if (isLoading || isError) {
     // A failed fetch is not a missing auction — StateGate names a dead
@@ -314,7 +329,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
                     <span className="flex items-center gap-1 text-body-emphasis font-semibold text-text-primary">
                       <span className="clamp-1">@{seller.username}</span>
                       {seller.isVerified ? (
-                        <Icon name="verified" size={13} className="text-commerce-trust" />
+                        <Icon name="verified" size={14} className="text-commerce-trust" />
                       ) : null}
                     </span>
                     <span className="tnum text-meta text-text-muted">
@@ -334,7 +349,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
                       disabled={createConversation.isPending}
                       className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 text-caption font-semibold text-text-secondary hover:text-text-primary disabled:opacity-50"
                     >
-                      <Icon name="chat" size={15} />
+                      <Icon name="chat" size={16} />
                       Message seller
                     </button>
                   ) : null}
@@ -356,6 +371,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
             never trap the composer below the fold. */}
         <aside
           id="bid"
+          aria-label="Bidding"
           className="min-w-0 scroll-mt-24 lg:col-start-2 lg:row-start-1 lg:row-span-2"
         >
           <div className="lg:sticky lg:top-20">
@@ -478,7 +494,7 @@ function Fact({ label, value, tnum }: { label: string; value: string | null; tnu
   if (!value) return null;
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <dt className="text-meta font-semibold uppercase tracking-wide text-text-muted">{label}</dt>
+      <dt className="text-label text-text-muted">{label}</dt>
       <dd className={`text-right text-body text-text-primary ${tnum ? 'tnum' : ''}`}>{value}</dd>
     </div>
   );

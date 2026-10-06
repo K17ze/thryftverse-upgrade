@@ -5,7 +5,7 @@ import { usePromotionStats } from '@/lib/hooks/seller-queries';
 import { formatDate } from '@/lib/utils/format';
 
 export const INPUT_CLASS =
-  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted';
 
 export type StatusTone = 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -48,7 +48,12 @@ export function PromotionStatsLine({ promotionId }: { promotionId: string }) {
   const stats = usePromotionStats(promotionId);
   if (stats.isLoading) {
     return (
-      <p className="mt-1.5 flex items-center gap-2 text-meta text-text-muted" aria-busy>
+      <p
+        role="status"
+        aria-busy
+        aria-label="Loading promotion stats"
+        className="mt-1.5 flex items-center gap-2 text-meta text-text-muted"
+      >
         <Skeleton className="h-3 w-40" />
       </p>
     );
@@ -92,7 +97,7 @@ export function PromotionStatsCells({ promotionId }: { promotionId: string }) {
 
 export function PromotionsSkeleton() {
   return (
-    <div className="mt-8 space-y-4" aria-busy aria-label="Loading promotions">
+    <div role="status" className="mt-8 space-y-4" aria-busy aria-label="Loading promotions">
       {[0, 1].map((i) => (
         <div key={i} className="flex items-center gap-3.5 py-3">
           <Skeleton className="h-14 w-14 rounded-md" />

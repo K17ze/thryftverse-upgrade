@@ -55,7 +55,7 @@ const POLICY_FIELDS: Array<{
 export function ShopSection({ status, fields, disabled, onChange, onRetry }: ShopSectionProps) {
   return (
     <section aria-label="Shop">
-      <h2 className="text-label uppercase tracking-[0.08em] text-text-muted">Shop</h2>
+      <h2 className="text-label tracking-label text-text-muted">Shop</h2>
       {status === 'error' ? (
         <div className="mt-3 flex min-h-11 items-center justify-between gap-4">
           <p className="text-caption text-text-muted">Couldn&rsquo;t load your shop details.</p>

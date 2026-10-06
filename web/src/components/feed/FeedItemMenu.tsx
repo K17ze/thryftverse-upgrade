@@ -183,7 +183,7 @@ export function FeedItemMenu({ item }: { item: DiscoveryListingSummary }) {
         aria-controls={open ? menuId : undefined}
         className="pressable flex h-11 w-11 items-center justify-center"
       >
-        <Icon name="more" size={19} className="text-scrim-text-primary drop-scrim" />
+        <Icon name="more" size={20} className="text-scrim-text-primary drop-scrim" />
       </button>
       {open && coords
         ? createPortal(
@@ -248,7 +248,7 @@ export function FeedItemMenu({ item }: { item: DiscoveryListingSummary }) {
                     mi.onSelect();
                   }}
                 >
-                  <Icon name={mi.icon} size={17} className="shrink-0 text-text-secondary" />
+                  <Icon name={mi.icon} size={18} className="shrink-0 text-text-secondary" />
                   {mi.label}
                 </button>
               ))}

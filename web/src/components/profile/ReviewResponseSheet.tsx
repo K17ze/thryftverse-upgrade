@@ -97,7 +97,7 @@ export function ReviewResponseSheet({
             rows={4}
             autoFocus
             placeholder="Thank the buyer or address their feedback."
-            className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className="mt-2 w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
           <p
             className={`mt-1 text-right text-meta ${

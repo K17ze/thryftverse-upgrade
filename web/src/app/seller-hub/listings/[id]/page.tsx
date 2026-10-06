@@ -185,7 +185,7 @@ export default function ManageListingPage({
         isError={isError}
         isEmpty={!listing}
         skeleton={
-          <div className="mt-6" aria-busy aria-label="Loading listing">
+          <div role="status" className="mt-6" aria-busy aria-label="Loading listing">
             <div className="flex gap-2">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-40 w-32 shrink-0 rounded-md" />

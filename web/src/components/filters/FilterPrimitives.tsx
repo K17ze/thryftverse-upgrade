@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { Chip } from '@/components/ui/Chip';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import type { FacetOption } from '@/components/search/facetCounts';
 
 export const FIELD =
-  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 export const MAX_CHIP_OPTIONS = 8;
 
@@ -52,12 +53,14 @@ export function FacetChips({
             {o.swatch ? (
               <span
                 aria-hidden
-                className="h-3 w-3 rounded-full border border-border-subtle"
+                className="h-3 w-3 rounded-full border border-border"
                 style={{ backgroundColor: o.swatch }}
               />
             ) : null}
             {o.label}
-            <span className="tnum opacity-60">{o.count}</span>
+            {/* Counter appended as "(12)" — eBay chip grammar: the
+                numeral rides the label, never "12 selected". */}
+            <span className="tnum opacity-60">({o.count})</span>
           </Chip>
         ))}
       </div>
@@ -69,7 +72,7 @@ export function FacetChips({
           className="pressable relative mt-2 flex h-8 items-center gap-1 rounded-md px-1 text-caption font-semibold text-text-secondary after:absolute after:-inset-y-1.5 after:content-[''] hover:text-text-primary"
         >
           {expanded ? 'Show less' : `Show ${hidden} more`}
-          <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={13} />
+          <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={14} />
         </button>
       ) : null}
     </div>
@@ -96,15 +99,7 @@ export function CheckRow({
       onClick={onToggle}
       className="pressable flex h-11 w-full items-center gap-3 text-left"
     >
-      <span
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${
-          checked
-            ? 'border-brand bg-brand text-text-inverse'
-            : 'border-border bg-surface'
-        }`}
-      >
-        {checked ? <Icon name="check" size={14} /> : null}
-      </span>
+      <CheckMark checked={checked} />
       <span className="min-w-0 flex-1 text-body text-text-primary">
         {label}
       </span>

@@ -55,25 +55,37 @@ export function passesManualFilters(
  * excluded — affinity needs the photo's feature vector against the
  * fixture colour table, which live listings don't have; in live mode the
  * colour chip already narrows candidates server-side via facets.color.
+ *
+ * `attributeSets` is one set per framed object — W26-G repair (M1): a
+ * dimension constrains only when at least one object detected a value for
+ * it, and a listing passes when it matches ANY object's term. That mirrors
+ * the backend's plural wire fields (`categories`/`brands`/`facets.colors`
+ * pool OR-wise), so the post-filter can't drop items a secondary region
+ * legitimately surfaced. A single-element array is the unchanged
+ * single-object contract.
  */
 export function passesDetectedConstraints(
   listing: Listing,
-  attributes: DetectedAttribute[],
+  attributeSets: readonly DetectedAttribute[][],
   inactive: ReadonlySet<DetectedAttribute['kind']>,
 ): boolean {
-  const categoryAttr = attributes.find((a) => a.kind === 'category');
-  const brandAttr = attributes.find((a) => a.kind === 'brand');
+  const categoryTerms = attributeSets.flatMap((attrs) =>
+    attrs.filter((a) => a.kind === 'category').map((a) => a.value),
+  );
+  const brandTerms = attributeSets.flatMap((attrs) =>
+    attrs.filter((a) => a.kind === 'brand').map((a) => a.value),
+  );
   if (
-    categoryAttr &&
     !inactive.has('category') &&
-    !categoryMatches(listing, categoryAttr.value)
+    categoryTerms.length > 0 &&
+    !categoryTerms.some((v) => categoryMatches(listing, v))
   ) {
     return false;
   }
   if (
-    brandAttr &&
     !inactive.has('brand') &&
-    (listing.brand ?? '').toLowerCase() !== brandAttr.value
+    brandTerms.length > 0 &&
+    !brandTerms.some((v) => (listing.brand ?? '').toLowerCase() === v)
   ) {
     return false;
   }

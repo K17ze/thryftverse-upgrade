@@ -44,7 +44,7 @@ export function ProfileInfoBanners({
           away source (mobile UserProfileHeader grammar). Informational;
           buy/offer CTAs are gated at the listing level. */}
       {away?.holidayMode === true ? (
-        <div className="mx-4 mt-4 flex items-start gap-2.5 rounded-xl border border-border-subtle bg-surface-alt px-4 py-3 sm:mx-6">
+        <div className="mx-4 mt-4 flex items-start gap-2.5 rounded-lg border border-border bg-surface-alt px-4 py-3 sm:mx-6">
           <Icon name="pause" size={18} className="mt-0.5 shrink-0 text-text-muted" />
           <div className="min-w-0">
             <p className="text-body-emphasis font-semibold text-text-primary">

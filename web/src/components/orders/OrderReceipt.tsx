@@ -230,10 +230,9 @@ export function OrderReceipt({
             <AppImage
               src={getListingCoverUri(listing?.images)}
               alt={listing?.title ?? 'Order item'}
-              aspectRatio={0.8}
               focalPoint={getCategoryFocalPoint(listing?.category)}
               sizes="56px"
-              className="w-full"
+              className="aspect-product w-full"
             />
           </span>
           <span className="min-w-0 flex-1">
@@ -261,11 +260,33 @@ export function OrderReceipt({
         </p>
         <dl className="mt-1">
           <Row label="Item" value={formatPrice(detail.itemPrice)} />
+          {/* W26-B: the persisted seller-funded bundle discount — printed
+              on the receipt like any other charge line. */}
+          {detail.bundleDiscount > 0 ? (
+            <Row
+              label={`Bundle saving${
+                detail.bundleDiscountPct > 0 ? ` (${detail.bundleDiscountPct}% off)` : ''
+              }`}
+              value={
+                <span className="font-semibold text-success-text">
+                  −{formatPrice(detail.bundleDiscount)}
+                </span>
+              }
+            />
+          ) : null}
           {detail.protectionFee > 0 ? (
             <Row label="Buyer protection" value={formatPrice(detail.protectionFee)} />
           ) : null}
+          {/* W30-A: the postage line names its pricing model — the exact
+              "covered by seller" wording for seller-paid lines, "Combined
+              postage" when this order billed inside a combined group. */}
           <Row
-            label={`Postage${
+            label={`${
+              order.postageModel === 'combined_payer' ||
+              order.postageModel === 'combined_member'
+                ? 'Combined postage'
+                : 'Postage'
+            }${
               carrierName
                 ? ` · ${
                     serviceName &&
@@ -275,7 +296,13 @@ export function OrderReceipt({
                   }`
                 : ''
             }`}
-            value={detail.shippingFee > 0 ? formatPrice(detail.shippingFee) : 'Included'}
+            value={
+              order.postageModel === 'seller_covered'
+                ? 'Free delivery — covered by seller'
+                : detail.shippingFee > 0
+                  ? formatPrice(detail.shippingFee)
+                  : 'Included'
+            }
           />
           <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-border-subtle pt-3">
             <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
@@ -313,12 +340,12 @@ export function OrderReceipt({
         <Divider />
 
         <p className="flex items-start gap-1.5 text-caption text-text-muted">
-          <Icon name="lock" size={13} className="mt-0.5 shrink-0" />
+          <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
           This receipt is an immutable record of the order.
         </p>
         {!isFinal ? (
           <p className="mt-1.5 flex items-start gap-1.5 text-caption text-text-muted">
-            <Icon name="clock" size={13} className="mt-0.5 shrink-0" />
+            <Icon name="clock" size={14} className="mt-0.5 shrink-0" />
             This order is still in progress — the receipt updates as it advances.
           </p>
         ) : null}
@@ -327,7 +354,7 @@ export function OrderReceipt({
 
       {/* Screen-only actions — centred under the document on mobile,
           a hairline rail beside it at lg. */}
-      <aside className="lg:sticky lg:top-20 lg:self-start print:hidden">
+      <aside aria-label="Receipt actions" className="lg:sticky lg:top-20 lg:self-start print:hidden">
       <div className="mt-6 flex flex-col items-center gap-1 lg:mt-0 lg:items-stretch lg:gap-0 lg:divide-y lg:divide-border-subtle lg:border-y lg:border-border-subtle">
         <Link
           href={`/orders/${order.id}`}

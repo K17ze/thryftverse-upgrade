@@ -14,6 +14,7 @@ import type { StagedMediaReceipt } from '@/lib/api/services/creator';
 import { parseApiError } from '@/lib/api/http';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { isCameraCaptureSupported } from '@/lib/media/cameraSupport';
 import { CreateCameraSheet } from './CreateCameraSheet';
 
@@ -171,7 +172,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
           {media.mediaType === 'video' ? (
             <video
               src={media.previewUrl}
-              className="aspect-[4/5] w-full object-cover"
+              className="aspect-product w-full object-cover"
               muted
               playsInline
               controls={!media.uploading}
@@ -183,9 +184,8 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
             <AppImage
               src={media.previewUrl}
               alt="Selected media preview"
-              aspectRatio={0.8}
               sizes="(max-width: 640px) 100vw, 560px"
-              className="w-full"
+              className="aspect-product w-full"
             />
           )}
 
@@ -207,24 +207,22 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
 
           {!media.uploading ? (
             <div className="absolute right-2 top-2 flex gap-1.5">
-              <button
-                type="button"
+              <IconButton
+                name="camera"
+                onMediaFilled
                 onClick={() => inputRef.current?.click()}
                 disabled={disabled}
                 aria-label="Replace media"
-                className="pressable flex h-11 w-11 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary"
-              >
-                <Icon name="camera" size={17} />
-              </button>
-              <button
-                type="button"
+                size={18}
+              />
+              <IconButton
+                name="close"
+                onMediaFilled
                 onClick={onClear}
                 disabled={disabled}
                 aria-label="Remove media"
-                className="pressable flex h-11 w-11 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary"
-              >
-                <Icon name="close" size={17} />
-              </button>
+                size={18}
+              />
             </div>
           ) : null}
         </figure>
@@ -234,9 +232,9 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={disabled}
-            className="pressable flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-surface-alt/60 text-text-secondary transition-colors hover:border-text-muted hover:text-text-primary"
+            className="pressable flex aspect-product w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-surface-alt/60 text-text-secondary transition-colors hover:border-text-muted hover:text-text-primary"
           >
-            <Icon name="camera" size={26} />
+            <Icon name="camera" size={32} />
             <span className="text-body-emphasis font-medium">Add photo or video</span>
             <span className="text-caption text-text-muted">Uploaded securely before publishing</span>
           </button>

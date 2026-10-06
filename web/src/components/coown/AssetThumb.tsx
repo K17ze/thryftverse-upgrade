@@ -14,9 +14,8 @@ export function AssetThumb({
     <AppImage
       src={src}
       alt={alt}
-      aspectRatio={1}
       sizes="96px"
-      className={`rounded-lg ${className}`}
+      className={`aspect-square rounded-lg ${className}`}
     />
   );
 }

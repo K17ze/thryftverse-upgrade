@@ -175,7 +175,7 @@ export function PortfolioView() {
   // read the demo identity's holdings.
   if (isGuest) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+      <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
         <EmptyState
           icon="layers"
           title="Sign in to see your portfolio"
@@ -189,7 +189,7 @@ export function PortfolioView() {
 
   if (assetsQ.isError || !assetsQ.data) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+      <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
         <EmptyState
           icon="wallet"
           title="Portfolio unavailable"
@@ -221,7 +221,7 @@ export function PortfolioView() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+    <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-editorial-display text-text-primary">Portfolio</h1>
@@ -274,7 +274,7 @@ export function PortfolioView() {
           sticky 360px rail; the sections form the main column. The rail
           is DOM-first so mobile keeps its summary → sections flow. */}
       <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-x-12">
-        <aside className="lg:sticky lg:top-24 lg:mt-10 lg:self-start">
+        <aside aria-label="Portfolio summary" className="lg:sticky lg:top-24 lg:mt-10 lg:self-start">
           {hasPositions ? <PortfolioSummary {...summary} /> : null}
           <nav
             aria-label="Portfolio sections"

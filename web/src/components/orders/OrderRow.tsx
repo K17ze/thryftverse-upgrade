@@ -35,6 +35,13 @@ import {
   type OrderRole,
 } from './orderCapabilities';
 
+/** The lg board grid — thumb | item | member | order | status | total |
+ *  chevron. Status/total are FIXED tracks so every row's columns align
+ *  (auto tracks would size per-row and break the board); exported so the
+ *  list's column header shares the template — the LedgerList grammar. */
+export const ORDER_ROW_GRID =
+  'lg:grid-cols-[3.5rem_minmax(0,1fr)_11rem_8.5rem_9.5rem_6rem_1.25rem]';
+
 export function OrderStatusBadge({
   status,
   needsAttention = false,
@@ -172,16 +179,15 @@ export function OrderRow({
     <li>
       <Link
         href={href}
-        className="pressable flex items-center gap-3 py-[var(--density-row-py)] hover:bg-row-pressed sm:gap-4 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_11rem_8.5rem_auto_auto_1.25rem] lg:gap-x-5"
+        className={`pressable flex items-center gap-3 py-[var(--density-row-py)] hover:bg-row active:bg-row-pressed sm:gap-4 lg:grid ${ORDER_ROW_GRID} lg:gap-x-5`}
       >
         <span className="w-14 shrink-0 overflow-hidden rounded-md">
           <AppImage
             src={imageUri}
             alt={title}
-            aspectRatio={0.8}
             focalPoint={getCategoryFocalPoint(category)}
             sizes="56px"
-            className="w-full"
+            className="aspect-product w-full"
           />
         </span>
         <span className="min-w-0 flex-1">
@@ -211,7 +217,7 @@ export function OrderRow({
               }`}
             >
               {captionTone === 'muted' && hasReview && !reviewIsAuto ? (
-                <Icon name="star" size={11} filled className="text-warning-text" />
+                <Icon name="star" size={12} filled className="text-warning-text" />
               ) : null}
               {caption}
             </span>

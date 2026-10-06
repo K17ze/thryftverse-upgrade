@@ -33,7 +33,7 @@ import { AgentsSignInWall, useAgentsAccess } from './AgentsGate';
 
 function MemorySkeleton() {
   return (
-    <div className="mt-8 px-4 sm:px-6" aria-busy aria-label="Loading agent memory">
+    <div role="status" className="mt-8 px-4 sm:px-6" aria-busy aria-label="Loading agent memory">
       <Skeleton className="h-4 w-24" />
       {Array.from({ length: 2 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3.5 border-b border-border-subtle py-4">

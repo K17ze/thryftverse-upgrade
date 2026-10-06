@@ -38,9 +38,11 @@ export function onRovingKeyDown(e: KeyboardEvent<HTMLElement>): void {
 
   const current = items.indexOf(document.activeElement as HTMLElement);
   let next = -1;
-  if (e.key === forward || e.key === 'ArrowDown') {
+  // Horizontal groups only move on Left/Right — ArrowUp/ArrowDown fall
+  // through to page scroll (APG horizontal-composite grammar).
+  if (e.key === forward) {
     next = (current + 1) % items.length;
-  } else if (e.key === backward || e.key === 'ArrowUp') {
+  } else if (e.key === backward) {
     // current is -1 when focus sits outside the row — step back to the
     // last item rather than skipping to length-2.
     next = current <= 0 ? items.length - 1 : current - 1;

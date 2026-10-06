@@ -61,7 +61,7 @@ export function OverviewTab({
           {provenance.map((row) =>
             row.value ? (
               <div key={row.label} className="flex items-baseline justify-between gap-6 py-3">
-                <dt className="shrink-0 text-meta font-semibold uppercase tracking-wide text-text-muted">
+                <dt className="shrink-0 text-label text-text-muted">
                   {row.label}
                 </dt>
                 <dd className="text-right text-body text-text-primary">{row.value}</dd>

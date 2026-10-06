@@ -78,7 +78,7 @@ function CreateAuctionPageInner() {
         isError={isError}
         skeleton={
           <div className="mx-auto w-full max-w-narrow px-4 pt-6 sm:px-6">
-            <div className="flex flex-col gap-4" aria-busy aria-label="Loading your listings">
+            <div role="status" className="flex flex-col gap-4" aria-busy aria-label="Loading your listings">
               <div className="skeleton h-7 w-56 rounded-md" />
               <div className="flex gap-3">
                 <div className="skeleton h-24 w-24 rounded-lg" />

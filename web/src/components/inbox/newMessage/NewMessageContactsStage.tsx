@@ -56,7 +56,7 @@ export function NewMessageContactsStage({
             autoFocus
             autoCapitalize="none"
             autoCorrect="off"
-            className="h-10 w-full rounded-full border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border focus:outline-none"
+            className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
           />
         </label>
       </div>
@@ -94,7 +94,7 @@ export function NewMessageContactsStage({
           />
         ) : (
           <div>
-            <p className="px-4 pb-1 pt-3 text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <p className="px-4 pb-1 pt-3 text-label text-text-muted">
               Recent
             </p>
             {recentContacts.length === 0 ? (
@@ -109,7 +109,7 @@ export function NewMessageContactsStage({
                   disabled={isCreating}
                   onClick={() => onOpenDm(c.userId)}
                   aria-label={`Message ${c.name}`}
-                  className="pressable flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-row-pressed"
+                  className="pressable flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-alt"
                 >
                   <Avatar src={c.avatar} name={c.name} size={40} />
                   <span className="min-w-0 flex-1">
@@ -118,7 +118,7 @@ export function NewMessageContactsStage({
                         {c.name}
                       </span>
                       {c.verified ? (
-                        <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+                        <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
                       ) : null}
                     </span>
                     <span className="block text-meta text-text-muted">

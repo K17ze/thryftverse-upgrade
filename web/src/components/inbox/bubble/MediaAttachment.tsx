@@ -35,7 +35,7 @@ export function MediaAttachment({
               src={m.mediaUri}
               poster={m.posterUri}
               preload="metadata"
-              className="pointer-events-none mb-1 max-h-72 w-full max-w-bubble rounded-xl bg-black"
+              className="pointer-events-none mb-1 max-h-72 w-full max-w-bubble rounded-xl bg-scrim-ink"
             />
             <span
               aria-hidden="true"
@@ -52,9 +52,8 @@ export function MediaAttachment({
           <AppImage
             src={m.mediaUri}
             alt="Shared media"
-            aspectRatio={4 / 3}
             sizes="320px"
-            className={`${mediaOnly ? '' : 'mb-1'} rounded-xl`}
+            className={`aspect-landscape ${mediaOnly ? '' : 'mb-1'} rounded-xl`}
           />
         )}
       </button>
@@ -68,7 +67,7 @@ export function MediaAttachment({
         poster={m.posterUri}
         controls
         preload="metadata"
-        className="mb-1 max-h-72 w-full max-w-bubble rounded-xl bg-black"
+        className="mb-1 max-h-72 w-full max-w-bubble rounded-xl bg-scrim-ink"
       />
     );
   }
@@ -79,9 +78,8 @@ export function MediaAttachment({
     <AppImage
       src={m.mediaUri}
       alt="Shared media"
-      aspectRatio={4 / 3}
       sizes="320px"
-      className={`${mediaOnly ? '' : 'mb-1'} rounded-xl`}
+      className={`aspect-landscape ${mediaOnly ? '' : 'mb-1'} rounded-xl`}
     />
   );
 }

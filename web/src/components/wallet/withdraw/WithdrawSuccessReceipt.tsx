@@ -22,14 +22,14 @@ export function WithdrawSuccessReceipt({ result, isLive }: WithdrawSuccessReceip
   const router = useRouter();
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-16 lg:max-w-2xl">
+    <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <IconButton name="back" aria-label="Back to wallet" onClick={() => router.push('/wallet')} />
         <h1 className="text-screen-title text-text-primary">Withdraw</h1>
       </div>
 
       <div className="flex flex-col items-center px-4 pt-10 text-center sm:px-6">
-        <Icon name="check" filled size={56} className="text-success-text" />
+        <Icon name="check" filled size={48} className="text-success-text" />
         <h2 className="mt-4 text-screen-title text-text-primary">
           Withdrawal requested
         </h2>

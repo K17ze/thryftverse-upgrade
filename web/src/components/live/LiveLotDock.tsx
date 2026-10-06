@@ -21,6 +21,10 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
 import * as liveService from '@/lib/api/services/live';
 import { useLiveLots } from './useLiveLots';
+import {
+  BidContractLegend,
+  liveLotContractRows,
+} from '@/components/auctions/BidContractLegend';
 import { formatPrice } from '@/lib/utils/format';
 
 /** The bid the server will accept next — high bid + the enforced
@@ -66,7 +70,11 @@ function LotCountdown({
       aria-label={`Closes in ${mm}:${ss}. ${
         capReached
           ? 'The extension limit is reached — the lot ends on time.'
-          : `Bids in the last ${LOT_SNIPE_WINDOW_MS / 1000} seconds extend the close by ${LOT_SNIPE_STEP_S} seconds.`
+          : `Bids in the last ${LOT_SNIPE_WINDOW_MS / 1000} seconds extend the close by ${LOT_SNIPE_STEP_S} seconds.${
+              extensionCount > 0
+                ? ` Extension ${extensionCount} of ${LOT_MAX_EXTENSIONS} used.`
+                : ''
+            }`
       }`}
       className={`tnum inline-flex items-center gap-1 text-meta font-semibold ${
         leftMs < LOT_SNIPE_WINDOW_MS
@@ -74,7 +82,7 @@ function LotCountdown({
           : 'text-scrim-text-secondary'
       }`}
     >
-      <Icon name="clock" size={11} />
+      <Icon name="clock" size={12} />
       {mm}:{ss}
       {extensionCount > 0 ? (
         <span
@@ -83,7 +91,7 @@ function LotCountdown({
             capReached ? 'text-danger-text' : 'text-scrim-text-secondary'
           }`}
         >
-          · {capReached ? 'final' : `ext ${extensionCount}×`}
+          · {capReached ? 'final' : `ext ${extensionCount}/${LOT_MAX_EXTENSIONS}`}
         </span>
       ) : null}
     </span>
@@ -99,6 +107,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
   const { user } = useSession();
   const { requireAuth, wall } = useSignupWall();
   const [bidding, setBidding] = useState(false);
+  const [contractOpen, setContractOpen] = useState(false);
 
   if (!realShow) return null;
   if (currentLot == null && queue.length === 0) return null;
@@ -136,106 +145,133 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
   };
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-      {/* Flat grammar — solid scrim backing + hairline, no blur chrome. */}
-      {currentLot != null ? (
-        <div className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-media-overlay-scrim p-2.5 sm:max-w-90">
-          {currentLot.imageUrl ? (
-            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-white/10">
-              <AppImage
-                src={currentLot.imageUrl}
-                alt={currentLot.title || `Lot ${currentLot.lotNumber}`}
-                fill
-                sizes="56px"
-                className="h-full w-full"
-              />
-            </span>
-          ) : null}
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-meta font-semibold uppercase tracking-wide text-scrim-text-secondary">
-              Lot {currentLot.lotNumber}
-              {currentLot.status === 'open' || currentLot.status === 'closing' ? (
-                <>
-                  <span className="text-danger-text">
-                    {currentLot.status === 'closing' ? 'Closing' : 'On the table'}
-                  </span>
-                  {currentLot.closesAt != null ? (
-                    <LotCountdown
-                      closesAt={currentLot.closesAt}
-                      extensionCount={currentLot.extensionCount}
-                    />
-                  ) : null}
-                </>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        {/* Flat grammar — solid scrim backing + hairline, no blur chrome. */}
+        {currentLot != null ? (
+          <div className="flex w-full items-center gap-3 rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim p-2.5 sm:max-w-90">
+            {currentLot.imageUrl ? (
+              <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
+                <AppImage
+                  src={currentLot.imageUrl}
+                  alt={currentLot.title || `Lot ${currentLot.lotNumber}`}
+                  fill
+                  sizes="56px"
+                  className="h-full w-full"
+                />
+              </span>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-label text-scrim-text-secondary">
+                Lot {currentLot.lotNumber}
+                {currentLot.status === 'open' || currentLot.status === 'closing' ? (
+                  <>
+                    <span className="text-danger-text">
+                      {currentLot.status === 'closing' ? 'Closing' : 'On the table'}
+                    </span>
+                    {currentLot.closesAt != null ? (
+                      <LotCountdown
+                        closesAt={currentLot.closesAt}
+                        extensionCount={currentLot.extensionCount}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+              </p>
+              <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
+                {currentLot.title || `Lot ${currentLot.lotNumber}`}
+              </p>
+              <p className="tnum mt-0.5 text-caption font-semibold text-scrim-text-primary">
+                {currentLot.status === 'sold'
+                  ? `Sold · ${formatPrice(currentLot.highBid)}`
+                  : currentLot.status === 'passed' || currentLot.status === 'cancelled'
+                    ? 'Passed'
+                    : currentLot.highBid > 0
+                      ? `${formatPrice(currentLot.highBid)}${
+                          currentLot.bidCount != null
+                            ? ` · ${currentLot.bidCount} ${
+                                currentLot.bidCount === 1 ? 'bid' : 'bids'
+                              }`
+                            : ''
+                        }`
+                      : `Opens at ${formatPrice(currentLot.startPrice)}`}
+                {user != null &&
+                currentLot.highBidderId === user.id &&
+                (currentLot.status === 'open' || currentLot.status === 'closing')
+                  ? ' · You’re winning'
+                  : ''}
+              </p>
+              {currentLot.reservePrice != null &&
+              currentLot.highBid > 0 &&
+              currentLot.highBid < currentLot.reservePrice &&
+              (currentLot.status === 'open' || currentLot.status === 'closing') ? (
+                <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
               ) : null}
-            </p>
-            <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
-              {currentLot.title || `Lot ${currentLot.lotNumber}`}
-            </p>
-            <p className="tnum mt-0.5 text-caption font-semibold text-scrim-text-primary">
-              {currentLot.status === 'sold'
-                ? `Sold · ${formatPrice(currentLot.highBid)}`
-                : currentLot.status === 'passed' || currentLot.status === 'cancelled'
-                  ? 'Passed'
-                  : currentLot.highBid > 0
-                    ? `${formatPrice(currentLot.highBid)}${
-                        currentLot.bidCount != null
-                          ? ` · ${currentLot.bidCount} ${
-                              currentLot.bidCount === 1 ? 'bid' : 'bids'
-                            }`
-                          : ''
-                      }`
-                    : `Opens at ${formatPrice(currentLot.startPrice)}`}
-              {user != null &&
-              currentLot.highBidderId === user.id &&
-              (currentLot.status === 'open' || currentLot.status === 'closing')
-                ? ' · You’re winning'
-                : ''}
-            </p>
-            {currentLot.reservePrice != null &&
-            currentLot.highBid > 0 &&
-            currentLot.highBid < currentLot.reservePrice &&
-            (currentLot.status === 'open' || currentLot.status === 'closing') ? (
-              <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
+            </div>
+            {currentLot.status === 'open' || currentLot.status === 'closing' ? (
+              <button
+                type="button"
+                disabled={bidding}
+                onClick={() => void bid(currentLot)}
+                aria-label={`Bid ${formatPrice(nextBid(currentLot))} on lot ${currentLot.lotNumber}`}
+                className="pressable tnum h-11 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-scrim-ink disabled:opacity-50"
+              >
+                {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
+              </button>
             ) : null}
           </div>
-          {currentLot.status === 'open' || currentLot.status === 'closing' ? (
-            <button
-              type="button"
-              disabled={bidding}
-              onClick={() => void bid(currentLot)}
-              aria-label={`Bid ${formatPrice(nextBid(currentLot))} on lot ${currentLot.lotNumber}`}
-              className="pressable h-11 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-black disabled:opacity-50"
-            >
-              {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
 
-      {upNext != null ? (
-        <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-media-overlay-scrim px-2.5 py-2 sm:max-w-70">
-          {upNext.imageUrl ? (
-            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-white/10">
-              <AppImage
-                src={upNext.imageUrl}
-                alt={upNext.title || `Lot ${upNext.lotNumber}`}
-                fill
-                sizes="40px"
-                className="h-full w-full"
-              />
-            </span>
-          ) : null}
-          <div className="min-w-0">
-            <p className="text-meta font-semibold uppercase tracking-wide text-scrim-text-secondary">
-              Up next · Lot {upNext.lotNumber}
-            </p>
-            <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
-              {upNext.title || `Lot ${upNext.lotNumber}`}
-            </p>
-            <p className="tnum text-meta text-scrim-text-secondary">
-              Opens at {formatPrice(upNext.startPrice)}
-            </p>
+        {upNext != null ? (
+          <div className="flex items-center gap-2.5 rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim px-2.5 py-2 sm:max-w-70">
+            {upNext.imageUrl ? (
+              <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
+                <AppImage
+                  src={upNext.imageUrl}
+                  alt={upNext.title || `Lot ${upNext.lotNumber}`}
+                  fill
+                  sizes="40px"
+                  className="h-full w-full"
+                />
+              </span>
+            ) : null}
+            <div className="min-w-0">
+              <p className="text-label text-scrim-text-secondary">
+                Up next · Lot {upNext.lotNumber}
+              </p>
+              <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
+                {upNext.title || `Lot ${upNext.lotNumber}`}
+              </p>
+              <p className="tnum text-meta text-scrim-text-secondary">
+                Opens at {formatPrice(upNext.startPrice)}
+              </p>
+            </div>
           </div>
+        ) : null}
+      </div>
+
+      {/* The published lot contract — collapsed behind a quiet text row
+          so the dock stays one tap deep; every figure is the engine's
+          own (30s window / +30s step / 5-extension cap). */}
+      {currentLot != null &&
+      (currentLot.status === 'open' || currentLot.status === 'closing') ? (
+        <div className="sm:max-w-90">
+          <button
+            type="button"
+            aria-expanded={contractOpen}
+            onClick={() => setContractOpen((open) => !open)}
+            className="pressable inline-flex min-h-8 items-center gap-1 text-meta font-medium text-scrim-text-secondary"
+          >
+            How bidding works
+            <Icon name={contractOpen ? 'chevronUp' : 'chevronDown'} size={14} />
+          </button>
+          {contractOpen ? (
+            <BidContractLegend
+              onMedia
+              rows={liveLotContractRows(currentLot, nextBid(currentLot))}
+              className="mt-1 border-t border-scrim-text-primary/10 pt-2"
+            />
+          ) : null}
         </div>
       ) : null}
 

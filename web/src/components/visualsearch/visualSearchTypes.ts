@@ -40,6 +40,8 @@ export interface VisualSearchRegion {
 export const MIN_REGION_FRACTION = 0.04;
 /** Tap without a drag lands a focus box this size, centred on the tap. */
 export const TAP_FOCUS_FRACTION = 0.42;
+/** Max framed objects per query — matches the backend regions cap. */
+export const MAX_REGIONS = 4;
 
 /** Upload constraints — validated before a blob URL is ever created. */
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;

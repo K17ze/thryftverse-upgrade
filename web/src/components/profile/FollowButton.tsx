@@ -8,6 +8,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { useSignupWall } from '@/components/auth/SignupWall';
+import { useToast } from '@/components/ui/Toast';
 import { useFollows } from '@/lib/store/follows';
 import { useHydrated } from '@/lib/store/useStore';
 
@@ -29,6 +30,7 @@ export function FollowButton({
   const following = useFollows((s) => s.followingIds.includes(userId));
   const toggleFollow = useFollows((s) => s.toggleFollow);
   const { requireAuth, wall } = useSignupWall();
+  const { show } = useToast();
 
   // Pre-hydration both sides render the unfollowed state — the persisted
   // store lands on hydrate and the button settles.
@@ -43,7 +45,10 @@ export function FollowButton({
         className={className}
         aria-pressed={effective}
         onClick={() => {
-          if (requireAuth('follow_seller')) toggleFollow(userId);
+          if (!requireAuth('follow_seller')) return;
+          void toggleFollow(userId).then((ok) => {
+            if (!ok) show("Couldn't update follow — try again", 'error');
+          });
         }}
       >
         {effective ? 'Following' : 'Follow'}

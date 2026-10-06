@@ -47,7 +47,7 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
                 <Icon name={action.icon} size={22} filled={action.active} />
               )}
             </span>
-            <span className="clamp-1 text-meta font-medium">{action.label}</span>
+            <span className="clamp-1 text-meta">{action.label}</span>
           </button>
         );
       })}

@@ -8,8 +8,11 @@
  *    for-you serve; each item carries score/policy/position/reasonCodes/
  *    componentScores which surface in "Why am I seeing this?" and join
  *    feedback writes back to the serve via requestId.
- *  - live + guest / fixture: `data.feed()` — `/feed/home` (keyset-paginated
- *    in live; single authored page in fixture) rendered as-is.
+ *  - live + guest / fixture: `data.feed()` — `/feed/discover` in live
+ *    (the constrained-composition serve: heterogeneous typed units,
+ *    keyset-paginated, each carrying an inspectable decision block whose
+ *    reasonCodes surface in "Why am I seeing this?"); fixture mode keeps
+ *    the single authored page rendered as-is.
  *
  * Pagination uses `useInfiniteQuery` — `nextCursor` from `/feed/home`
  * pages forward; the recommendations serve is a single page (no cursor in
@@ -35,7 +38,7 @@ import { useFeedPrefs } from '@/lib/feedPrefs';
 /** Where the currently rendered feed order came from — honesty-critical. */
 export type FeedSource =
   | 'recommendations' // server-ranked personalised serve
-  | 'feed' // live baseline feed (/feed/home), recency-ordered
+  | 'feed' // live baseline feed (/feed/discover — composed, non-personalised)
   | 'fixture'; // bundled sample catalogue
 
 /** Per-item serve metadata for a server-ranked item — the attribution the
@@ -43,7 +46,10 @@ export type FeedSource =
 export interface ServeItemMeta {
   score: number;
   model: string;
-  policy: 'exploit' | 'explore';
+  /** 'exploit'/'explore' for the bandit-ranked serve; 'composed' marks a
+   *  deterministic composition serve (/feed/discover) — no explore/
+   *  exploit split exists there, so nothing may claim one. */
+  policy: 'exploit' | 'explore' | 'composed';
   position: number;
   reasonCodes: string[];
   componentScores: Record<string, number>;
@@ -126,7 +132,9 @@ export function useHomeFeed() {
         serveMode: null,
         policyVersion: null,
         trainedModel: false,
-        metaByListing: {},
+        // /feed/discover stamps a decision block per unit — its reason
+        // codes flow into "Why am I seeing this?" unchanged.
+        metaByListing: page.metaByListing ?? {},
       };
     },
     getNextPageParam: (last) => last.nextCursor,
@@ -156,7 +164,7 @@ export function useFollowingFeed(enabled: boolean) {
 
 /**
  * Explore feed — the browse surface's read of the same feed contract as
- * the home fallback (`data.feed` → `/feed/home` in live, the authored
+ * the home fallback (`data.feed` → `/feed/discover` in live, the authored
  * fixture page otherwise). Unlike `useFeed` — the single-page query the
  * other surfaces share — this threads `nextCursor` through
  * `useInfiniteQuery` so the Explore masonry actually paginates. Fixture

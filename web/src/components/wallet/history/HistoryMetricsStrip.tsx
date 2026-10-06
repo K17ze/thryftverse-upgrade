@@ -20,7 +20,8 @@ interface HistoryMetricsStripProps {
   transactionCount: number;
 }
 
-/** One stat cell — boxed below lg, a flat hairline-divided cell at lg. */
+/** One stat cell — flat at every breakpoint; the gap-px grid below
+ *  draws the hairlines, so the cell just needs canvas fill + padding. */
 function StatCell({
   label,
   children,
@@ -29,7 +30,7 @@ function StatCell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border-subtle bg-surface-alt/40 p-3.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-6 lg:py-4">
+    <div className="bg-background px-4 py-3.5 sm:px-6 lg:py-4">
       <p className="text-label text-text-muted">
         {label}
       </p>
@@ -45,9 +46,10 @@ export function HistoryMetricsStrip({
   transactionCount,
 }: HistoryMetricsStripProps) {
   return (
-    // Below lg: three boxed stats. At lg: one flat stat row — hairline
-    // dividers, no card chrome (the hub grammar).
-    <div className="mt-6 grid grid-cols-1 gap-3 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-border-subtle lg:border-y lg:border-border-subtle lg:px-0">
+    // One flat stat strip at every breakpoint — 1px gaps over a
+    // hairline-coloured track draw the dividers (the settings/hub
+    // grammar); cells sit on the page canvas, no card chrome.
+    <div className="mt-6 grid grid-cols-1 gap-px border-y border-border-subtle bg-border-subtle sm:grid-cols-2 lg:grid-cols-4">
       <StatCell label="Money in (Credits)">
         {moneyInByCurrency.length > 0 ? (
           moneyInByCurrency.map((b) => (

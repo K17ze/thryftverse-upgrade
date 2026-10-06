@@ -6,10 +6,10 @@ import type { Listing, User } from '@/lib/contracts/domain';
 import { LISTINGS, USERS } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
 import { searchListings } from '@/lib/api/services/listings';
-import { fetchAutocompleteSuggestions } from '@/lib/api/services/search';
 import { searchUsers } from '@/lib/api/services/users';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import {
+  autocompleteQueryOptions,
   rankBrands,
   useTrendingListings,
   useTrendingSearches,
@@ -138,11 +138,12 @@ export function useSuggestionOptions(
   const deferredQ = useDeferredValue(query.trim());
   const debouncedQ = useDebouncedValue(deferredQ, 220);
   const usable = enabled && debouncedQ.length >= 2;
+  // Shared normalized key + 60s window — a prefix already fetched by the
+  // /search field (or vice versa) resolves here from cache, and same-key
+  // in-flight calls dedupe into one wire request.
   const autocompleteQuery = useQuery({
-    queryKey: ['search-suggest', 'autocomplete', debouncedQ],
-    queryFn: ({ signal }) => fetchAutocompleteSuggestions(debouncedQ, 8, signal),
+    ...autocompleteQueryOptions(debouncedQ),
     enabled: LIVE && usable,
-    staleTime: 30_000,
   });
   const listingsQuery = useQuery({
     queryKey: ['search-suggest', 'listings', debouncedQ],
@@ -176,14 +177,10 @@ export function useSuggestionOptions(
 
     if (q) {
       options.push({ id: 'search-query', kind: 'search', term: q });
-      if (autocompleteQuery.isError) {
-        for (const term of TRENDING_SEARCHES.filter(matches)) {
-          pushText({ id: `suggestion-${term}`, kind: 'suggestion', term });
-        }
-        for (const brand of POPULAR_BRANDS.filter(matches)) {
-          pushText({ id: `suggestion-${brand}`, kind: 'suggestion', term: brand });
-        }
-      } else {
+      // Fail closed: an autocomplete error emits no suggestion rows —
+      // never backfill live results with fixture-authored trending terms
+      // or brands. The search-query row and listings/members still render.
+      if (!autocompleteQuery.isError) {
         for (const s of autocompleteQuery.data?.suggestions ?? []) {
           pushText({ id: `suggestion-${s.text}`, kind: 'suggestion', term: s.text });
         }

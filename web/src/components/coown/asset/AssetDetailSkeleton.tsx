@@ -3,13 +3,13 @@ import { Skeleton } from '@/components/ui/Skeleton';
 /** AssetDetailSkeleton — mirrors the terminal geometry while queries settle. */
 export function AssetDetailSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pt-8 lg:max-w-360" aria-busy="true">
+    <div role="status" aria-label="Loading asset" className="mx-auto w-full max-w-replay px-4 pb-24 pt-6 sm:px-6 md:pt-8 lg:max-w-shell" aria-busy="true">
       <Skeleton className="h-5 w-24" />
 
       <div className="mt-5 flex items-start gap-4">
         <Skeleton className="h-18 w-18 rounded-lg" />
         <div className="flex-1 space-y-2.5 pt-1">
-          <Skeleton className="h-8 w-3/4 max-w-md" />
+          <Skeleton className="h-8 w-3/4 max-w-dialog" />
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-4 w-1/2" />
         </div>
@@ -50,7 +50,7 @@ export function AssetDetailSkeleton() {
 
         <div className="min-w-0">
           <Skeleton className="h-11 w-full rounded-md" />
-          <Skeleton className="mt-4 h-10 w-full rounded-full" />
+          <Skeleton className="mt-4 h-10 w-full rounded-md" />
           <Skeleton className="mt-4 h-11 w-full rounded-lg" />
           <div className="mt-6 space-y-2.5 border-t border-border-subtle pt-5" aria-hidden="true">
             {[0, 1, 2, 3].map((i) => (

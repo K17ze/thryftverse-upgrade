@@ -173,7 +173,7 @@ export function CreateHighlightSheet({
                 placeholder="Highlight name"
                 aria-label="Highlight name"
                 maxLength={MAX_TITLE}
-                className="h-11 min-w-0 flex-1 bg-transparent text-body text-input-text outline-none placeholder:text-text-muted"
+                className="h-11 min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted"
               />
               <span className="tnum text-meta text-text-muted">
                 {title.length}/{MAX_TITLE}
@@ -245,7 +245,7 @@ export function CreateHighlightSheet({
                   className="pressable relative"
                 >
                   <div
-                    className={`relative aspect-[9/16] overflow-hidden rounded-lg bg-surface-alt ${
+                    className={`relative aspect-story overflow-hidden rounded-lg bg-surface-alt ${
                       isPicked ? 'ring-2 ring-brand' : ''
                     }`}
                   >
@@ -258,7 +258,7 @@ export function CreateHighlightSheet({
                     />
                     {isCover ? (
                       <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-overlay py-1 text-micro font-semibold text-scrim-text-primary">
-                        <Icon name="image" size={10} />
+                        <Icon name="image" size={12} />
                         Cover
                       </span>
                     ) : isPicked ? (
@@ -266,7 +266,7 @@ export function CreateHighlightSheet({
                         aria-hidden
                         className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand text-text-inverse"
                       >
-                        <Icon name="check" size={13} />
+                        <Icon name="check" size={14} />
                       </span>
                     ) : null}
                   </div>

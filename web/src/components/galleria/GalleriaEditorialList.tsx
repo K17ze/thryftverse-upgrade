@@ -34,7 +34,7 @@ function EditorialRow({
       aria-label={`Read ${editorial.title} — ${editorial.readMinutes} min read`}
     >
       {/* TOC index */}
-      <span className="tnum w-7 shrink-0 text-meta font-medium text-text-muted">
+      <span className="tnum w-7 shrink-0 text-meta text-text-muted">
         {String(index + 1).padStart(2, '0')}
       </span>
 

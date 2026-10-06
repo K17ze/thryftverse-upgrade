@@ -34,7 +34,12 @@ export function OrderCounterpartyCard({
 }: OrderCounterpartyCardProps) {
   if (!counterparty && DATA_MODE === 'live' && isLoading) {
     return (
-      <section className="flex items-center gap-3 border-b border-border-subtle py-4" aria-busy>
+      <section
+        role="status"
+        aria-busy
+        aria-label={isBuyer ? 'Loading seller details' : 'Loading buyer details'}
+        className="flex items-center gap-3 border-b border-border-subtle py-4"
+      >
         <Skeleton className="h-10 w-10 rounded-full" />
         <div className="flex-1 space-y-1.5">
           <Skeleton className="h-4 w-28" />

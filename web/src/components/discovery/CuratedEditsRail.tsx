@@ -20,7 +20,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { ModuleSection } from '@/components/home/modules/ModuleSection';
-import { Rail } from '@/components/home/modules/Rail';
+import { Rail } from '@/components/ui/Rail';
 import {
   CURATED_COLLECTIONS,
   curatorFor,
@@ -34,8 +34,10 @@ import { useHydrated } from '@/lib/store/useStore';
 const LIVE = DATA_MODE === 'live';
 
 /** Normalized card — fixture curated edits and live Galleria collections
- *  resolve to the same shape so the rail never branches mid-render. */
-interface CuratedEditCardData {
+ *  resolve to the same shape so the rail never branches mid-render.
+ *  Exported for the collection detail's related rail — one card grammar
+ *  for curated edits wherever they continue a browse session. */
+export interface CuratedEditCardData {
   id: string;
   title: string;
   theme: string;
@@ -46,7 +48,7 @@ interface CuratedEditCardData {
   curatorVerified: boolean;
 }
 
-const fixtureCard = (c: CuratedCollection): CuratedEditCardData => {
+export const fixtureCuratedEditCard = (c: CuratedCollection): CuratedEditCardData => {
   const curator = curatorFor(c);
   return {
     id: c.id,
@@ -60,14 +62,14 @@ const fixtureCard = (c: CuratedCollection): CuratedEditCardData => {
   };
 };
 
-function CuratedEditCard({ collection }: { collection: CuratedEditCardData }) {
+export function CuratedEditCard({ collection }: { collection: CuratedEditCardData }) {
   return (
     <Link
       href={`/explore/collection/${collection.id}`}
       aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${
         collection.curatorName ?? 'ThryftVerse'
       }`}
-      className="pressable group relative block aspect-[3/4] w-50 shrink-0 snap-start overflow-hidden rounded-lg bg-surface-alt sm:w-57.5"
+      className="pressable group relative block aspect-portrait w-50 shrink-0 snap-start overflow-hidden rounded-lg bg-surface-alt sm:w-57.5"
     >
       <AppImage
         src={collection.coverUri}
@@ -90,7 +92,7 @@ function CuratedEditCard({ collection }: { collection: CuratedEditCardData }) {
             <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={18} />
             <span className="clamp-1 font-medium">{collection.curatorName}</span>
             {collection.curatorVerified ? (
-              <Icon name="verified" filled size={11} className="text-scrim-text-primary" />
+              <Icon name="verified" filled size={12} className="text-scrim-text-primary" />
             ) : null}
           </div>
         ) : null}
@@ -128,7 +130,7 @@ export function CuratedEditsRail() {
           curatorAvatar: c.curator.avatarUri || null,
           curatorVerified: false,
         }))
-    : CURATED_COLLECTIONS.map(fixtureCard);
+    : CURATED_COLLECTIONS.map(fixtureCuratedEditCard);
 
   // Live empty or failed serve — hide the rail rather than render
   // fixture stand-ins that would link to unresolvable ids.
@@ -149,7 +151,7 @@ export function CuratedEditsRail() {
           ? [0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="skeleton aspect-[3/4] w-50 shrink-0 rounded-lg sm:w-57.5"
+                className="skeleton aspect-portrait w-50 shrink-0 rounded-lg sm:w-57.5"
                 aria-hidden
               />
             ))

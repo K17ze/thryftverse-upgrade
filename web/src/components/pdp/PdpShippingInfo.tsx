@@ -11,6 +11,8 @@ import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
 import { AUTHENTICATION_THRESHOLD_GBP } from '@/lib/data/fixtures-commerce';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
+import { DATA_MODE } from '@/lib/api/client';
+import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 import { formatPrice } from '@/lib/utils/format';
 
 interface PdpShippingInfoProps {
@@ -33,13 +35,24 @@ function formatEtaDay(iso: string): string | null {
 }
 
 function deliveryCostLine(listing: Listing): string {
+  // W30-A: the order write honours listings.shipping_payer — a 'seller'
+  // line bills the buyer £0, so the covered claim is true in live mode.
+  // A bare declared "0 shipping" price is still only a fixture claim.
+  if (DATA_MODE === 'live') {
+    if (listing.shippingPayer === 'seller') {
+      return SELLER_COVERED_POSTAGE_LABEL;
+    }
+    return typeof listing.shippingPrice === 'number' && listing.shippingPrice > 0
+      ? `${formatPrice(listing.shippingPrice)} postage`
+      : 'Postage calculated at checkout';
+  }
   if (listing.shippingPayer === 'seller') {
-    return 'Free postage — the seller covers delivery';
+    return SELLER_COVERED_POSTAGE_LABEL;
   }
   if (typeof listing.shippingPrice === 'number') {
     return listing.shippingPrice > 0
       ? `${formatPrice(listing.shippingPrice)} postage`
-      : 'Free postage — the seller covers delivery';
+      : SELLER_COVERED_POSTAGE_LABEL;
   }
   return 'Postage calculated at checkout';
 }
@@ -50,12 +63,12 @@ function deliveryEtaLine(listing: Listing): string | null {
     ? formatEtaDay(listing.estimatedDeliveryStart)
     : null;
   if (!start && !end) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const _d = new Date();
+  const today = Date.UTC(_d.getUTCFullYear(), _d.getUTCMonth(), _d.getUTCDate());
   const endMs = listing.estimatedDeliveryEnd
     ? Date.parse(listing.estimatedDeliveryEnd)
     : Date.parse(listing.estimatedDeliveryStart ?? '');
-  if (Number.isFinite(endMs) && endMs < today.getTime()) return null;
+  if (Number.isFinite(endMs) && endMs < today) return null;
   if (start && end) return start === end ? `Arrives ${start}` : `Arrives ${start} – ${end}`;
   if (end) return `Arrives by ${end}`;
   return `Arrives from ${start}`;

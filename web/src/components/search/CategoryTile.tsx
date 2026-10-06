@@ -44,26 +44,43 @@ export function CategoryTile({
           : `Browse ${name}`
       }
     >
-      <AppImage
-        src={image}
-        alt={name}
-        fill
-        sizes={sizes}
-        priority={priority}
-        className="h-full w-full"
-        imgClassName="media-zoom"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
-      <span className="absolute bottom-2 left-2.5 right-2.5">
-        <span className="block text-body-emphasis font-semibold text-scrim-text-primary">
-          {name}
-        </span>
-        {count ? (
-          <span className="tnum mt-0.5 block text-caption font-medium text-scrim-text-secondary">
-            {count} item{count === 1 ? '' : 's'}
+      {image ? (
+        <>
+          <AppImage
+            src={image}
+            alt={name}
+            fill
+            sizes={sizes}
+            priority={priority}
+            className="h-full w-full"
+            imgClassName="media-zoom"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
+          <span className="absolute bottom-2 left-2.5 right-2.5">
+            <span className="block text-body-emphasis font-semibold text-scrim-text-primary">
+              {name}
+            </span>
+            {count ? (
+              <span className="tnum mt-0.5 block text-caption font-medium text-scrim-text-secondary">
+                {count} item{count === 1 ? '' : 's'}
+              </span>
+            ) : null}
           </span>
-        ) : null}
-      </span>
+        </>
+      ) : (
+        // No real cover — an honest text tile, not the grey icon slab:
+        // the department name and its live count carry the whole tile.
+        <span className="flex h-full w-full flex-col items-center justify-center bg-surface-alt px-3 text-center">
+          <span className="text-body-emphasis font-semibold text-text-primary">
+            {name}
+          </span>
+          {count ? (
+            <span className="tnum mt-0.5 block text-caption font-medium text-text-muted">
+              {count} item{count === 1 ? '' : 's'}
+            </span>
+          ) : null}
+        </span>
+      )}
     </Link>
     </div>
   );

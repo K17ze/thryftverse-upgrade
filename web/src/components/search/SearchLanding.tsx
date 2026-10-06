@@ -13,6 +13,7 @@ import { ProductTile } from '@/components/cards/ProductTile';
 import { AppImage } from '@/components/ui/AppImage';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import {
   mapListingToDiscoverySummary,
   type DiscoveryListingSummary,
@@ -84,7 +85,7 @@ function GalleriaBanner() {
     <Link
       href="/galleria"
       aria-label={label}
-      className="pressable group mt-8 flex h-28 items-stretch overflow-hidden rounded-xl border border-border-subtle sm:h-30"
+      className="pressable group mt-8 flex h-28 items-stretch overflow-hidden rounded-xl border border-border sm:h-30 lg:mt-6"
     >
       <div className="relative h-full w-28 shrink-0 sm:w-44">
         <AppImage
@@ -116,7 +117,9 @@ function GalleriaBanner() {
   );
 }
 
-/** Category grid card — media tile, then name + live count beneath. */
+/** Category grid card — media tile, then name + live count beneath. A
+ *  department without a real cover renders as a text tile: centered name
+ *  + count, never the grey icon slab. */
 function CategoryCard({
   slug,
   name,
@@ -136,26 +139,41 @@ function CategoryCard({
         count > 0 ? `${name} — ${count} item${count === 1 ? '' : 's'}` : name
       }
     >
-      <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-surface-alt">
-        <AppImage
-          src={image}
-          alt={name}
-          fill
-          sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 12.5vw"
-          className="h-full w-full"
-          imgClassName="media-zoom"
-        />
-      </div>
-      <div className="px-0.5 pt-2">
-        <h3 className="text-body-emphasis font-medium text-text-primary">
-          {name}
-        </h3>
-        {count > 0 ? (
-          <p className="tnum mt-0.5 text-meta text-text-muted">
-            {count} item{count === 1 ? '' : 's'}
-          </p>
-        ) : null}
-      </div>
+      {image ? (
+        <>
+          <div className="relative aspect-landscape overflow-hidden rounded-lg bg-surface-alt">
+            <AppImage
+              src={image}
+              alt={name}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 12.5vw"
+              className="h-full w-full"
+              imgClassName="media-zoom"
+            />
+          </div>
+          <div className="px-0.5 pt-2">
+            <h3 className="text-body-emphasis font-medium text-text-primary">
+              {name}
+            </h3>
+            {count > 0 ? (
+              <p className="tnum mt-0.5 text-meta text-text-muted">
+                {count} item{count === 1 ? '' : 's'}
+              </p>
+            ) : null}
+          </div>
+        </>
+      ) : (
+        <div className="flex aspect-landscape flex-col items-center justify-center rounded-lg bg-surface-alt px-3 text-center">
+          <h3 className="text-body-emphasis font-medium text-text-primary">
+            {name}
+          </h3>
+          {count > 0 ? (
+            <p className="tnum mt-0.5 text-meta text-text-muted">
+              {count} item{count === 1 ? '' : 's'}
+            </p>
+          ) : null}
+        </div>
+      )}
     </Link>
   );
 }
@@ -190,98 +208,114 @@ export function SearchLanding({
 
   return (
     <div className="px-4 pb-10 sm:px-6">
-      {/* Photo-driven discovery — the visual-search entry point. */}
-      <Link
-        href="/search/visual"
-        className="pressable group mt-6 flex min-h-14 items-center gap-3.5 rounded-xl border border-border-subtle px-4 py-3 hover:bg-surface-alt"
-      >
-        <Icon
-          name="camera"
-          size={20}
-          className="shrink-0 text-text-primary"
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block text-body-emphasis font-medium text-text-primary">
-            Search by photo
-          </span>
-          <span className="clamp-1 mt-0.5 block text-caption text-text-muted">
-            Upload a photo to find similar pieces
-          </span>
-        </span>
-        <Icon
-          name="forward"
-          size={16}
-          className="shrink-0 text-text-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-primary"
-        />
-      </Link>
+      {/* Desktop composition — a left query-shortcut column beside the
+          discovery column; the category directory band runs full width
+          below. Below lg the same DOM order renders as the single column
+          it always was. */}
+      <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="min-w-0 lg:border-r lg:border-border-subtle lg:pr-10">
+          {/* Photo-driven discovery — the visual-search entry point. */}
+          <Link
+            href="/search/visual"
+            className="pressable group mt-6 flex min-h-14 items-center gap-3.5 rounded-xl border border-border px-4 py-3 hover:bg-surface-alt"
+          >
+            <Icon
+              name="camera"
+              size={20}
+              className="shrink-0 text-text-primary"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-emphasis font-medium text-text-primary">
+                Search by photo
+              </span>
+              <span className="clamp-1 mt-0.5 block text-caption text-text-muted">
+                Upload a photo to find similar pieces
+              </span>
+            </span>
+            <Icon
+              name="forward"
+              size={16}
+              className="shrink-0 text-text-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-primary"
+            />
+          </Link>
 
-      {recent.length > 0 ? (
-        <section className="mt-6">
-          <div className="flex items-center justify-between">
-            <SectionLabel>Recent</SectionLabel>
-            <button
-              type="button"
-              onClick={onClearRecent}
-              className="pressable -mr-2 rounded-md px-2 py-1 text-caption font-medium text-text-secondary hover:text-text-primary"
-            >
-              Clear
-            </button>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {recent.map((term) => (
-              <span key={term} className="group relative inline-flex">
-                <Chip icon="clock" onClick={() => onSelect(term)}>
-                  {term}
-                </Chip>
-                {/* 44px target, small glyph — reveals on hover AND on
-                    focus/focus-within so keyboard users can reach it. */}
+          {recent.length > 0 ? (
+            <section className="mt-6">
+              <div className="flex items-center justify-between">
+                <SectionLabel>Recent</SectionLabel>
                 <button
                   type="button"
-                  aria-label={`Remove “${term}” from recent searches`}
-                  onClick={() => onRemoveRecent(term)}
-                  className="pressable absolute -right-2 -top-2 flex h-11 w-11 items-start justify-end rounded-full text-text-muted transition-opacity hover:text-text-primary focus-visible:ring-2 focus-visible:ring-text-primary focus-visible:outline-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+                  onClick={onClearRecent}
+                  className="pressable -mr-2 rounded-md px-2 py-1 text-caption font-medium text-text-secondary hover:text-text-primary"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-elevated">
-                    <Icon name="close" size={12} />
-                  </span>
+                  Clear
                 </button>
-              </span>
-            ))}
-          </div>
-        </section>
-      ) : null}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {recent.map((term) => (
+                  <span key={term} className="group relative inline-flex">
+                    <Chip icon="clock" onClick={() => onSelect(term)}>
+                      {term}
+                    </Chip>
+                    {/* 44px target, small glyph — reveals on hover AND on
+                        focus/focus-within so keyboard users can reach it. */}
+                    <button
+                      type="button"
+                      aria-label={`Remove “${term}” from recent searches`}
+                      onClick={() => onRemoveRecent(term)}
+                      className="pressable absolute -right-2 -top-2 flex h-11 w-11 items-start justify-end rounded-full text-text-muted transition-opacity hover:text-text-primary focus-visible:ring-2 focus-visible:ring-text-primary focus-visible:outline-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+                    >
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-elevated">
+                        <Icon name="close" size={12} />
+                      </span>
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
-      {/* One discovery unit — trending chips, a hairline, then the brand
-          scan-line (shared TrendingShortcuts grammar, same as Explore). */}
-      <TrendingShortcuts
-        terms={trendingSearches}
-        brands={brands}
-        onSelect={onSelect}
-        className="mt-6"
-      />
+          {/* One discovery unit — trending chips, a hairline, then the brand
+              scan-line. Docked into the column on lg: the header's gutter
+              bleed collapses so it aligns with the column edge. */}
+          <TrendingShortcuts
+            terms={trendingSearches}
+            brands={brands}
+            onSelect={onSelect}
+            className="mt-6"
+            headerClassName="-mx-4 sm:-mx-6 lg:mx-0 lg:px-0"
+          />
+        </div>
 
-      <GalleriaBanner />
+        <div className="min-w-0">
+          <GalleriaBanner />
 
-      {trendingItems.length > 0 ? (
-        <section className="mt-9">
-          <SectionTitle>Trending this week</SectionTitle>
-          <div
-            className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:gap-4"
-            role="list"
-            aria-label="Most-liked items this week"
-          >
-            {trendingItems.map((item, i) => (
-            <div
-              key={item.id}
-              role="listitem"
-              className="w-37.5 shrink-0 snap-start sm:w-45 lg:w-50"
-            >
-              <ProductTile item={item} priority={i < 2} />
-            </div>
-          ))}
-          </div>
-        </section>
-      ) : null}
+          {trendingItems.length > 0 ? (
+            <section className="mt-9 lg:mt-6">
+              <SectionTitle>Trending this week</SectionTitle>
+              {/* Snap rail below lg, an even grid on desktop — a horizontal
+                  scroll strip stretched across the shelf is the mobile
+                  pattern the audit flagged. The Rail's edge affordances
+                  only engage while it actually clips. */}
+              <Rail
+                label="Most-liked items this week"
+                count={trendingItems.length}
+                scrollerClassName="-mx-4 mt-3 snap-x snap-mandatory scroll-px-4 gap-3 px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0"
+              >
+                {trendingItems.map((item, i) => (
+                <div
+                  key={item.id}
+                  role="listitem"
+                  className="w-37.5 shrink-0 snap-start sm:w-45 lg:w-auto"
+                >
+                  <ProductTile item={item} priority={i < 2} />
+                </div>
+              ))}
+              </Rail>
+            </section>
+          ) : null}
+        </div>
+      </div>
 
       {directory.length > 0 ? (
         <section className="mt-9">

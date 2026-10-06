@@ -28,6 +28,7 @@ import {
   type Density,
   type DensityConfig,
 } from './density';
+import { syncStoreAcrossTabs } from '@/lib/store/crossTabSync';
 
 interface DensityState {
   density: Density;
@@ -50,6 +51,10 @@ export const useDensityStore = create<DensityState>()(
     },
   ),
 );
+
+// Cross-tab sync — a density change in one tab restyles every other
+// open tab (PlatformRuntime re-mirrors data-density on the rehydrate).
+syncStoreAcrossTabs({ store: useDensityStore });
 
 export interface UseDensity {
   density: Density;

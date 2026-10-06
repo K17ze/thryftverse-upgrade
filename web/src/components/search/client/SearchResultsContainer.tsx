@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { RefinedResults } from '@/components/search/RefinedResults';
 import { MemberResults } from '../MemberResults';
 import { SearchAuctionRail } from '../SearchAuctionRail';
+import { BrandFacetChips } from '../BrandFacetChips';
 import { useSaveSearch } from '../useSaveSearch';
 import { DATA_MODE } from '@/lib/api/client';
 import type { Listing } from '@/lib/contracts/domain';
@@ -33,6 +34,14 @@ interface SearchResultsContainerProps {
   isFetchNextPageError: boolean;
   onFetchNextPage: () => void;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
+  /** Bookmarkable `?page=N` state — rendered as the numbered pager
+   *  under the grid. */
+  pagination?: {
+    currentPage: number;
+    totalPages: number | null;
+    hasNextPage: boolean;
+    hrefForPage: (page: number) => string;
+  };
   onRetry: () => void;
 }
 
@@ -56,6 +65,7 @@ export function SearchResultsContainer({
   isFetchNextPageError,
   onFetchNextPage,
   sentinelRef,
+  pagination,
   onRetry,
 }: SearchResultsContainerProps) {
   const router = useRouter();
@@ -76,19 +86,30 @@ export function SearchResultsContainer({
         relevanceScores={relevanceScores}
         serverOrdered={DATA_MODE === 'live'}
         totalCount={totalCount}
+        pagination={pagination}
         query={q}
         sort={sort}
         onSortChange={onSortChange}
         // Auctions rail + member matches sit above the listing grid —
         // the rail runs on its own non-blocking query, so a slow or
         // failed auctions read never holds results (and renders nothing).
+        // The brand strip leads the block under the query header: it
+        // derives from the surfaced result set's own brand facet, so an
+        // empty or still-loading run renders it as nothing.
         preamble={
-          q ? (
-            <>
-              <SearchAuctionRail query={q} />
-              <MemberResults query={q} />
-            </>
-          ) : undefined
+          <>
+            <BrandFacetChips
+              listings={listings}
+              filters={filters}
+              label="Brands"
+            />
+            {q ? (
+              <>
+                <SearchAuctionRail query={q} />
+                <MemberResults query={q} />
+              </>
+            ) : null}
+          </>
         }
         notice={
           isRelaxed && suggestion ? (

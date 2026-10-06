@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function SellerHubSkeleton() {
   return (
-    <div aria-busy aria-label="Loading seller analytics">
+    <div role="status" aria-busy aria-label="Loading seller analytics">
       <Skeleton className="mt-8 h-3 w-28" />
       <Skeleton className="mt-3 h-12 w-48" />
       <div className="mt-6 flex gap-2">

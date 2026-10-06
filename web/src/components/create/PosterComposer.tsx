@@ -202,7 +202,7 @@ export function PosterComposer({ draft, initialFile, onDraftSaved, onBack }: Pos
             rows={3}
             placeholder="New drop, fit check, behind the scenes…"
             disabled={busy}
-            className="w-full rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted focus:outline-none"
+            className="w-full rounded-md border border-border bg-input px-3.5 py-3 text-body text-input-text placeholder:text-text-muted transition-colors focus:border-text-muted"
           />
         </SellField>
 

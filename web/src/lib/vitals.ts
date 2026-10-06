@@ -14,32 +14,43 @@
  * change / pagehide where a fetch can be cancelled. In fixture mode and
  * production-without-API there is nowhere truthful to POST, so the
  * beacon is skipped and development falls back to console.
+ *
+ * Attribution: every beacon carries `surface` — the product surface from
+ * perf-budgets.json's segmentToSurface map (home/discovery/item/…), the
+ * same taxonomy the static bundle gate (scripts/check-perf-budgets.mjs)
+ * enforces — plus `platform` ('web') and the raw `route` pathname. The
+ * backend already lifts `payload.surface` into a queryable column on
+ * analytics_events, so field CWV can be sliced per surface against the
+ * budgets' lcpMs/inpMs/cls targets once a reporting query exists.
  */
 
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from 'web-vitals';
 import { DATA_MODE } from './api/client';
 import { getApiBaseUrl } from './api/http';
+import { surfaceForPathname } from './perf-surfaces';
 
 let armed = false;
 
 function report(metric: Metric): void {
   if (DATA_MODE === 'live') {
     try {
+      const pathname =
+        typeof window !== 'undefined' ? window.location.pathname : null;
       const body = JSON.stringify({
         events: [
           {
             event: 'feature_usage',
             timestamp: new Date().toISOString(),
             payload: {
-              surface: 'web',
+              platform: 'web',
+              surface: pathname ? surfaceForPathname(pathname) : 'unknown',
               feature: 'web_vitals',
               metric: metric.name,
               value: metric.value,
               rating: metric.rating,
               delta: metric.delta,
               metric_id: metric.id,
-              route:
-                typeof window !== 'undefined' ? window.location.pathname : null,
+              route: pathname,
               navigation_type: metric.navigationType,
             },
           },

@@ -132,7 +132,7 @@ export function ListingManageSheets({
           ) : null}
           <label className="mt-4 block">
             <span className="text-label text-text-muted">New price</span>
-            <span className="mt-1.5 flex items-center rounded-md border border-border bg-input px-3 py-2 focus-within:border-text-muted">
+            <span className="mt-1.5 flex items-center rounded-md border border-border bg-input px-3 py-2 focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand">
               <span className="text-body text-text-muted">£</span>
               <input
                 value={priceDraft}

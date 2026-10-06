@@ -126,15 +126,15 @@ export function HeroDelta({
   const up = changeRatio !== null && changeRatio > 0;
   return (
     <span
-      className={`tnum inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-meta font-semibold ${
+      className={`tnum inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-meta font-semibold ${
         onMedia
-          ? 'bg-black/35 text-scrim-text-primary'
+          ? 'bg-scrim-ink/35 text-scrim-text-primary'
           : up
             ? 'bg-brand-subtle text-success-text'
             : 'bg-brand-subtle text-danger-text'
       }`}
     >
-      <Icon name={up ? 'arrowUp' : 'chevronDown'} size={11} />
+      <Icon name={up ? 'arrowUp' : 'chevronDown'} size={12} />
       {label}
       <span className="sr-only">{up ? ' up' : ' down'} vs previous period</span>
     </span>
@@ -143,7 +143,7 @@ export function HeroDelta({
 
 export function AnalyticsSkeleton() {
   return (
-    <div className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
+    <div role="status" className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
       <Skeleton className="h-40 w-full rounded-xl" />
       <div className="space-y-1">
         <Skeleton className="h-4 w-24" />

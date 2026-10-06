@@ -108,6 +108,62 @@ function sortPulseCards(cards: PulseCardModel[]): PulseCardModel[] {
   });
 }
 
+/** Kind labels — the event grammar in words. Used by the card's kicker
+ *  chips and the desktop context rail (queue rows, status lines), so the
+ *  wording lives in one place. */
+export const PULSE_KIND_LABEL: Record<PulseKind, string> = {
+  auction_live: 'Live auction',
+  fresh_drop: 'Fresh drop',
+  price_drop: 'Price drop',
+  creator: 'Post',
+};
+
+/** Urgency tone of a status line — semantic, so each surface maps it to
+ *  its own token (scrim tones on media, text tones on the canvas). */
+export type PulseStatusTone = 'default' | 'warning' | 'danger';
+
+export interface PulseLiveStatus {
+  /** Whether the auction is still under the hammer (auction_live only —
+   *  always false for the other kinds). */
+  running: boolean;
+  meta: string | undefined;
+  tone: PulseStatusTone;
+}
+
+/** The auction_live status line resolved against `now` — shared by the
+ *  card scrim and the desktop context rail so both surfaces tick to the
+ *  same string and the same urgency tone. `now === null` returns the
+ *  build-time meta (the pre-tick first paint); an ended lot drops the
+ *  countdown and reports "Auction ended" rather than wearing a stale
+ *  LIVE line. */
+export function resolvePulseStatus(
+  card: PulseCardModel,
+  now: number | null,
+): PulseLiveStatus {
+  if (card.kind !== 'auction_live') {
+    return { running: false, meta: card.meta, tone: 'default' };
+  }
+  if (card.endsAt == null || now === null) {
+    return { running: true, meta: card.meta, tone: 'default' };
+  }
+  const msLeft = card.endsAt - now;
+  if (msLeft <= 0) {
+    return { running: false, meta: 'Auction ended', tone: 'default' };
+  }
+  // Compact grammar — the LIVE badge carries the signal, so the meta is
+  // countdown + standing bid only. The bid count is a real contract
+  // field; it only appears when the auction actually has bids.
+  return {
+    running: true,
+    meta: `${formatDuration(msLeft)} · ${formatPrice(card.currentBid ?? 0)}${
+      card.bidCount ? ` · ${card.bidCount} ${card.bidCount === 1 ? 'bid' : 'bids'}` : ''
+    }`,
+    // Mobile metaAccent parity — the countdown warms as the lot closes.
+    tone:
+      msLeft < 5 * 60_000 ? 'danger' : msLeft < 60 * 60_000 ? 'warning' : 'default',
+  };
+}
+
 const isShoppable = (l: Listing) =>
   l.images.length > 0 && l.isSold !== true && l.status !== 'sold' && l.status !== 'draft';
 

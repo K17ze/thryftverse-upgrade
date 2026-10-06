@@ -239,7 +239,7 @@ export function AuctionEndedState({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-alt p-4">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-alt p-4">
       <p className="text-body-emphasis font-semibold text-text-primary">
         {outcome === 'cancelled'
           ? isSeller
@@ -319,11 +319,12 @@ export function AuctionEndedState({
       {viewerWon && deadlineLeftMs != null && deadlineLeftMs > 0 ? (
         <p
           role="status"
+          suppressHydrationWarning
           className={`tnum mt-1 flex items-center gap-1.5 text-caption font-semibold ${
             deadlineLeftMs < 60 * 60_000 ? 'text-danger-text' : 'text-warning-text'
           }`}
         >
-          <Icon name="clock" size={13} />
+          <Icon name="clock" size={14} />
           Pay within {formatClock(deadlineLeftMs)}
         </p>
       ) : null}
@@ -363,6 +364,7 @@ export function AuctionEndedState({
             variant="primary"
             size="md"
             fullWidth
+            className="tnum"
             disabled={resolving != null}
             onClick={() => void acceptHighest()}
           >
@@ -416,7 +418,7 @@ export function AuctionEndedState({
               variant="primary"
               size="md"
               fullWidth
-              className="mt-2"
+              className="tnum mt-2"
               disabled={paying}
               onClick={() => void checkout()}
             >

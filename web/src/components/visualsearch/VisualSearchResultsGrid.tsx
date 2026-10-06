@@ -56,10 +56,14 @@ function distribute(items: Listing[], columns: number): Listing[][] {
 const ResultTile = memo(function ResultTile({
   item,
   summary,
+  objectIndex,
   onFile,
 }: {
   item: Listing;
   summary: DiscoveryListingSummary;
+  /** W26-G multi-object: index of the framed region this item best
+   *  matched — rendered as the same number its frame badge shows. */
+  objectIndex?: number;
   onFile: (item: Listing) => void;
 }) {
   const showSustainability =
@@ -71,12 +75,20 @@ const ResultTile = memo(function ResultTile({
   return (
     <div className="group relative">
       <ProductTile item={summary} />
+      {objectIndex !== undefined ? (
+        <span
+          aria-label={`Best match for framed object ${objectIndex + 1}`}
+          title={`Best match for framed object ${objectIndex + 1}`}
+          className="tnum pointer-events-none absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-overlay text-[11px] font-semibold text-scrim-text-primary"
+        >
+          {objectIndex + 1}
+        </span>
+      ) : null}
       {item.isSold ? null : (
         <button
           type="button"
           onClick={() => onFile(item)}
           aria-label={`File ${item.title} to a board`}
-          title="Save to board"
           className={`pressable absolute left-0 flex h-11 w-11 items-center justify-center transition-opacity [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:opacity-0 ${
             cornerBusy ? 'top-9' : 'top-0'
           }`}
@@ -95,6 +107,8 @@ const ResultTile = memo(function ResultTile({
 interface VisualSearchResultsGridProps {
   results: Listing[];
   columns: number;
+  /** W26-G: listing id → framed-object index for multi-object queries. */
+  objectIndexById?: Record<string, number> | null;
   /** File-to-board affordance — opens the board picker for this item. */
   onFileItem: (item: Listing) => void;
 }
@@ -102,6 +116,7 @@ interface VisualSearchResultsGridProps {
 export function VisualSearchResultsGrid({
   results,
   columns,
+  objectIndexById,
   onFileItem,
 }: VisualSearchResultsGridProps) {
   const lanes = useMemo(() => distribute(results, columns), [results, columns]);
@@ -122,6 +137,7 @@ export function VisualSearchResultsGrid({
               key={item.id}
               item={item}
               summary={summaries.get(item.id)!}
+              objectIndex={objectIndexById?.[item.id]}
               onFile={onFileItem}
             />
           ))}

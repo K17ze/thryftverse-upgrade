@@ -182,7 +182,7 @@ export function DeleteAccountRow() {
                 onChange={(e) => setTyped(e.target.value)}
                 placeholder={DELETE_PHRASE}
                 autoComplete="off"
-                className="mt-2 h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+                className="mt-2 h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
               />
 
               {error ? (

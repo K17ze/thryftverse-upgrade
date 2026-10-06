@@ -14,6 +14,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 import { useToast } from '@/components/ui/Toast';
 import { ApiRequestError, isRecord, parseApiError } from '@/lib/api/http';
 import {
@@ -30,7 +31,7 @@ import {
 } from './sendModel';
 
 const inputClass =
-  'h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-brand focus:outline-none';
+  'h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-brand';
 
 /** Server BENEFICIARY_INVALID strings look like 'iban: checksum failed'
  *  or 'sortCode is required' — attach to a field when the leading token
@@ -259,19 +260,16 @@ export function BeneficiaryForm({
       ))}
 
       {formError ? (
-        <div
-          role="alert"
-          className="rounded-md border border-danger-border bg-danger-subtle px-4 py-3"
-        >
-          <p className="text-caption text-danger-text">{formError}</p>
+        <Notice tone="danger" role="alert">
+          <p>{formError}</p>
           {serverErrors.length > 0 ? (
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-meta text-danger-text">
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-meta">
               {serverErrors.map((entry, i) => (
                 <li key={i}>{entry}</li>
               ))}
             </ul>
           ) : null}
-        </div>
+        </Notice>
       ) : null}
 
       <Button

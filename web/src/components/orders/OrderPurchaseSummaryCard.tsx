@@ -46,10 +46,9 @@ export function OrderPurchaseSummaryCard({
           <AppImage
             src={getListingCoverUri(listing?.images)}
             alt={listing?.title ?? 'Order item'}
-            aspectRatio={0.8}
             focalPoint={getCategoryFocalPoint(listing?.category)}
             sizes="64px"
-            className="w-full"
+            className="aspect-product w-full"
           />
         </span>
         <span className="min-w-0 flex-1">
@@ -68,6 +67,20 @@ export function OrderPurchaseSummaryCard({
         <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
       </Link>
       <dl className="mt-3 flex flex-col gap-2">
+        {/* W26-B: the persisted bundle discount — a real charge line the
+            order row carries, netted out of what the seller earned. */}
+        {detail.bundleDiscount > 0 ? (
+          <div className="flex justify-between text-body text-text-secondary">
+            <dt className="flex items-center gap-1.5">
+              <Icon name="pricetag" size={16} className="text-success-text" />
+              Bundle saving
+              {detail.bundleDiscountPct > 0 ? ` (${detail.bundleDiscountPct}% off)` : ''}
+            </dt>
+            <dd className="tnum font-semibold text-success-text">
+              −{formatPrice(detail.bundleDiscount)}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex justify-between text-body text-text-secondary">
           <dt>
             Postage
@@ -88,7 +101,13 @@ export function OrderPurchaseSummaryCard({
             {isBuyer ? 'Total paid' : 'You earned'}
           </dt>
           <dd className="tnum text-price-list font-bold text-text-primary">
-            {formatPrice(isBuyer ? order.totalPrice : detail.itemPrice)}
+            {/* The seller earns the NET subtotal — escrow releases
+                subtotal_gbp, which is itemPrice minus the bundle saving. */}
+            {formatPrice(
+              isBuyer
+                ? order.totalPrice
+                : Math.round((detail.itemPrice - detail.bundleDiscount) * 100) / 100,
+            )}
           </dd>
         </div>
       </dl>

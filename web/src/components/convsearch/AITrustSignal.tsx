@@ -56,7 +56,7 @@ export function AITrustSignal({
     <div
       role="group"
       aria-label={a11y}
-      className="rounded-md border border-border-subtle px-3 py-2.5"
+      className="rounded-md border border-border px-3 py-2.5"
     >
       <div className="flex min-h-6 items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -64,11 +64,11 @@ export function AITrustSignal({
             aria-hidden
             className={`h-2 w-2 shrink-0 rounded-full ${DOT_CLASS[confidence]}`}
           />
-          <span className="clamp-1 text-meta font-medium text-text-secondary">
+          <span className="clamp-1 text-meta text-text-secondary">
             {CONFIDENCE_LABEL[confidence]}
           </span>
           {isDemo ? (
-            <span className="ml-1 shrink-0 rounded-full border border-border bg-surface-alt px-1.5 py-px text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+            <span className="ml-1 shrink-0 rounded-md border border-border bg-surface-alt px-1.5 py-px text-label tracking-label text-text-muted">
               Demo
             </span>
           ) : null}

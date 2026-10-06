@@ -109,7 +109,7 @@ export function ClosetMediaMosaic({
     <Link
       href={`/collection/closet-${ownerId}`}
       aria-label={`Browse @${username}'s closet${itemCount != null ? `, ${itemCount} items` : ''}`}
-      className="group relative left-1/2 block h-40 w-screen -translate-x-1/2 overflow-hidden bg-surface-alt focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text-primary sm:h-52 lg:h-64 xl:h-72"
+      className="group relative left-1/2 block h-40 w-screen -translate-x-1/2 overflow-hidden bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:h-52 lg:h-64 xl:h-72"
     >
       <div className="flex h-full gap-0.5">
         {/* Dominant cell — the lead listing carries the band. */}
@@ -152,11 +152,11 @@ export function ClosetMediaMosaic({
           fade softens the avatar seam (same grammar as the cover band). */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/30 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-scrim-ink/30 to-transparent"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/10 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-scrim-ink/10 to-transparent"
       />
     </Link>
   );

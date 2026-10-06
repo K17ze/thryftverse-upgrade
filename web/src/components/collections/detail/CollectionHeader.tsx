@@ -113,7 +113,7 @@ export function CollectionHeader({
             ) : null}
           </div>
           {description ? (
-            <p className="clamp-2 mt-1.5 max-w-xl text-meta text-scrim-text-secondary">
+            <p className="clamp-2 mt-1.5 max-w-compact text-meta text-scrim-text-secondary">
               {description}
             </p>
           ) : null}
@@ -128,7 +128,7 @@ export function CollectionHeader({
         <h1 className="text-screen-title text-text-primary">{title}</h1>
         {isPrivate ? (
           <span className="inline-flex items-center gap-1 rounded-md bg-surface-alt px-2 py-1 text-meta font-semibold text-text-secondary">
-            <Icon name="lock" size={11} />
+            <Icon name="lock" size={12} />
             Private
           </span>
         ) : null}
@@ -164,7 +164,7 @@ export function CollectionHeader({
         ) : null}
       </div>
       {description ? (
-        <p className="clamp-3 mt-2 max-w-xl text-body text-text-secondary">
+        <p className="clamp-3 mt-2 max-w-compact text-body text-text-secondary">
           {description}
         </p>
       ) : null}

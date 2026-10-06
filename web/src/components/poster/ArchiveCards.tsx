@@ -84,13 +84,14 @@ export function ArchiveStoryCard({
       <Link
         href={`/poster/${story.id}`}
         className="pressable block"
+        suppressHydrationWarning
         aria-label={`Story with ${story.frames.length} ${
           story.frames.length === 1 ? 'frame' : 'frames'
         }${isActive ? `, ${hoursLeft} hours left` : ', archived'}${
           story.viewCount > 0 ? `, ${story.viewCount} views` : ''
         }`}
       >
-        <div className="relative aspect-[9/16] overflow-hidden rounded-lg bg-surface-alt">
+        <div className="relative aspect-story overflow-hidden rounded-lg bg-surface-alt">
           <AppImage
             src={cover}
             alt={story.frames[0]?.caption ?? 'Poster story'}
@@ -102,7 +103,9 @@ export function ArchiveStoryCard({
           <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2">
             {isActive ? (
               <StatusPill>
-                <span className="tnum">{hoursLeft}h left</span>
+                <span suppressHydrationWarning className="tnum">
+                  {hoursLeft}h left
+                </span>
               </StatusPill>
             ) : (
               <StatusPill>Archived</StatusPill>
@@ -112,7 +115,7 @@ export function ArchiveStoryCard({
         </div>
       </Link>
       <div className="flex items-center justify-between pt-1.5">
-        <span className="text-meta text-text-muted">
+        <span suppressHydrationWarning className="text-meta text-text-muted">
           {relativeDate(story.createdAt)}
         </span>
         <span className="-mr-2 -mt-1 flex items-center">
@@ -121,15 +124,16 @@ export function ArchiveStoryCard({
             aria-label={`Story activity — ${formatCount(story.viewCount)} views`}
             className="pressable flex h-11 w-11 items-center justify-center text-text-muted transition-colors hover:text-text-primary"
           >
-            <Icon name="analytics" size={17} />
+            <Icon name="analytics" size={18} />
           </Link>
           <button
             type="button"
             onClick={() => onDelete(story)}
+            suppressHydrationWarning
             aria-label={`Delete story from ${relativeDate(story.createdAt)}`}
             className="pressable flex h-11 w-11 items-center justify-center text-text-muted transition-colors hover:text-danger-text"
           >
-            <Icon name="trash" size={17} />
+            <Icon name="trash" size={18} />
           </button>
         </span>
       </div>
@@ -150,7 +154,7 @@ export function ArchiveHighlightCard({
         highlight.frames.length === 1 ? 'frame' : 'frames'
       }`}
     >
-      <div className="relative aspect-[9/16] overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative aspect-story overflow-hidden rounded-lg bg-surface-alt">
         <AppImage
           src={highlight.coverUri}
           alt={highlight.title}
@@ -161,7 +165,7 @@ export function ArchiveHighlightCard({
         />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2">
           <StatusPill>
-            <Icon name="bookmark" size={11} />
+            <Icon name="bookmark" size={12} />
             Highlight
           </StatusPill>
           <CountPills frames={highlight.frames.length} />

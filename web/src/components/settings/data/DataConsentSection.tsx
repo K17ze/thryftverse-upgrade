@@ -42,7 +42,7 @@ export function DataConsentSection({
 }: DataConsentSectionProps) {
   if (loading) {
     return (
-      <div aria-busy aria-label="Loading privacy controls">
+      <div role="status" aria-busy aria-label="Loading privacy controls">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}

@@ -23,6 +23,7 @@ import { MoodboardCoverHeader } from '@/components/moodboard/detail/MoodboardCov
 import { MoodboardOptionsSheet } from '@/components/moodboard/detail/MoodboardOptionsSheet';
 import { MoodboardSheetsGroup } from '@/components/moodboard/detail/MoodboardSheetsGroup';
 import { MoodboardViewArea } from '@/components/moodboard/detail/MoodboardViewArea';
+import { RelatedMoodboards } from '@/components/moodboard/detail/RelatedMoodboards';
 import { useMoodboardDetailWorkflow } from '@/components/moodboard/detail/useMoodboardDetailWorkflow';
 
 const LIVE = DATA_MODE === 'live';
@@ -112,7 +113,7 @@ export function MoodboardClient() {
   if (!board) {
     if (!hydrated) {
       return (
-        <div className="mx-auto max-w-content" aria-busy>
+        <div role="status" aria-label="Loading board" className="mx-auto max-w-content" aria-busy>
           <BackBar />
         </div>
       );
@@ -273,6 +274,14 @@ export function MoodboardClient() {
         units={units}
         columns={columns}
         setBoardItems={setBoardItems}
+      />
+
+      {/* Continuation — related public boards (real listing overlap /
+          same curator). Self-omits when nothing relates. */}
+      <RelatedMoodboards
+        boardId={board.id}
+        ownerId={board.ownerId}
+        itemIds={itemIds}
       />
 
       <MoodboardSheetsGroup

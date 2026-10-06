@@ -70,6 +70,7 @@ export default function GlobalError({
       </head>
       <body>
         <div
+          role="alert"
           style={{
             minHeight: '60vh',
             display: 'flex',

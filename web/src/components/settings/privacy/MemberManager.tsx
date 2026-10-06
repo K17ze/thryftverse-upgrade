@@ -100,7 +100,7 @@ export function MemberManager({ kind, ids, onAdd, onRemove, emptyText }: MemberM
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`${verb} a member — search username`}
           aria-label={`Search members to ${verb.toLowerCase()}`}
-          className="h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none lg:max-w-110"
+          className="h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted lg:max-w-dialog"
         />
       </div>
 
@@ -143,7 +143,7 @@ export function MemberManager({ kind, ids, onAdd, onRemove, emptyText }: MemberM
                   onRemove(u.id);
                   show(`@${u.username} ${copy.undid}`, 'info');
                 }}
-                className="pressable rounded-md px-2.5 py-1.5 text-caption font-semibold text-text-primary hover:bg-brand-subtle"
+                className="pressable rounded-md px-2.5 py-1.5 text-caption font-semibold text-text-primary hover:bg-surface-alt"
               >
                 {copy.removeVerb}
               </button>
@@ -153,7 +153,7 @@ export function MemberManager({ kind, ids, onAdd, onRemove, emptyText }: MemberM
       ) : (
         <div className="flex flex-col items-center px-5 py-8 text-center">
           <Icon name={copy.emptyIcon} size={24} className="text-text-muted" />
-          <p className="mt-2.5 max-w-xs text-body text-text-secondary">{emptyText}</p>
+          <p className="mt-2.5 max-w-bubble text-body text-text-secondary">{emptyText}</p>
         </div>
       )}
     </div>

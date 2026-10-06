@@ -38,10 +38,13 @@ export function PdpRecentlyViewed({ listing }: { listing: Listing }) {
       <PdpSectionTitle id="pdp-recently-viewed" className="mb-4 px-4 sm:px-6">
         Recently viewed
       </PdpSectionTitle>
-      <PdpRailScroller>
+      <PdpRailScroller label="Recently viewed">
         {items.slice(0, RAIL_CAP).map((item) => (
           <div key={item.id} role="listitem" className="w-37.5 shrink-0 sm:w-45">
-            <ProductTile item={mapListingToDiscoverySummary(item)} />
+            <ProductTile
+              item={mapListingToDiscoverySummary(item)}
+              moduleOrigin="pdp-recently-viewed"
+            />
           </div>
         ))}
       </PdpRailScroller>

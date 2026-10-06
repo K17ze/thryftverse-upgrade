@@ -32,7 +32,7 @@ export function SmartSellDecisionsList({
 
   return (
     <div className="mt-5">
-      <h3 className="text-meta uppercase tracking-wide text-text-secondary">
+      <h3 className="text-label text-text-secondary">
         Recent decisions
       </h3>
       <ul className="mt-1 divide-y divide-border-subtle">

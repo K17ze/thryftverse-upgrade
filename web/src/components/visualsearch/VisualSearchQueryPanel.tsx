@@ -9,10 +9,26 @@
  */
 
 import { useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
-import { VisualSearchRegionPicker } from './VisualSearchRegionPicker';
 import type { VisualSearchRegion } from './visualSearchTypes';
+
+// The region picker is a pointer-canvas island behind "Frame area" —
+// its chunk fetches on first open; the fallback reserves the same 4:5
+// frame the photo preview occupies.
+const VisualSearchRegionPicker = dynamic(
+  () =>
+    import('./VisualSearchRegionPicker').then(
+      (m) => m.VisualSearchRegionPicker,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="skeleton aspect-product w-full rounded-lg" aria-hidden />
+    ),
+  },
+);
 
 interface VisualSearchQueryPanelProps {
   previewUrl: string;
@@ -20,8 +36,9 @@ interface VisualSearchQueryPanelProps {
   fileSize: number;
   framing: boolean;
   onToggleFraming: () => void;
-  region: VisualSearchRegion | null;
-  onCommitRegion: (region: VisualSearchRegion | null) => void;
+  /** W26-G: framed object regions — empty means whole-image search. */
+  regions: VisualSearchRegion[];
+  onChangeRegions: (regions: VisualSearchRegion[]) => void;
   onReplace: (file: File) => void;
   onRemove: () => void;
 }
@@ -37,8 +54,8 @@ export function VisualSearchQueryPanel({
   fileSize,
   framing,
   onToggleFraming,
-  region,
-  onCommitRegion,
+  regions,
+  onChangeRegions,
   onReplace,
   onRemove,
 }: VisualSearchQueryPanelProps) {
@@ -49,8 +66,8 @@ export function VisualSearchQueryPanel({
       {framing ? (
         <VisualSearchRegionPicker
           imageUrl={previewUrl}
-          region={region}
-          onCommit={onCommitRegion}
+          regions={regions}
+          onChange={onChangeRegions}
         />
       ) : (
         // The blob: preview falls back to a plain img inside AppImage —
@@ -58,9 +75,8 @@ export function VisualSearchQueryPanel({
         <AppImage
           src={previewUrl}
           alt="Your photo"
-          aspectRatio={0.8}
           sizes="(max-width: 768px) 100vw, 400px"
-          className="rounded-lg"
+          className="aspect-product rounded-lg"
         />
       )}
 
@@ -74,11 +90,17 @@ export function VisualSearchQueryPanel({
           onClick={onToggleFraming}
           aria-pressed={framing}
           className={`pressable flex h-10 items-center gap-1.5 rounded-md px-2.5 text-caption font-medium ${
-            framing || region ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
+            framing || regions.length > 0 ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
           } hover:bg-surface-alt`}
         >
           <Icon name="scan" size={16} />
-          {framing ? 'Done' : region ? 'Edit frame' : 'Frame area'}
+          {framing
+            ? 'Done'
+            : regions.length > 1
+              ? `${regions.length} objects framed`
+              : regions.length === 1
+                ? 'Edit frame'
+                : 'Frame objects'}
         </button>
         <button
           type="button"

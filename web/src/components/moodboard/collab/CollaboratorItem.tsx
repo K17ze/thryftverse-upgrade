@@ -39,7 +39,7 @@ export function CollaboratorItem({
         </p>
       </div>
       {isOwnerRow || !isOwner ? (
-        <span className="text-meta font-medium text-text-secondary">
+        <span className="text-meta text-text-secondary">
           {ROLE_LABELS[m.role]}
         </span>
       ) : (
@@ -57,7 +57,7 @@ export function CollaboratorItem({
                 e.target.value as Exclude<MoodboardRole, 'owner'>,
               )
             }
-            className="h-9 rounded-md bg-surface-alt px-2 text-meta font-medium text-text-primary outline-none focus:ring-1 focus:ring-brand"
+            className="h-9 rounded-md bg-surface-alt px-2 text-meta text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {INVITE_ROLES.map((r) => (
               <option key={r} value={r}>
@@ -72,7 +72,7 @@ export function CollaboratorItem({
             aria-label={`Remove @${m.name ?? m.userId}`}
             className="pressable flex h-11 w-11 items-center justify-center rounded-md text-text-muted hover:text-danger-text disabled:opacity-50"
           >
-            <Icon name="personRemove" size={17} />
+            <Icon name="personRemove" size={18} />
           </button>
         </div>
       )}

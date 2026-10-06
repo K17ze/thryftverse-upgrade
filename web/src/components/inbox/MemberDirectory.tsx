@@ -57,7 +57,7 @@ export function MemberDirectory({
   return (
     <section className="mt-6">
       <div className="mb-1.5 flex items-center justify-between px-4">
-        <h2 className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <h2 className="text-label text-text-muted">
           {memberCount} member{memberCount === 1 ? '' : 's'}
         </h2>
         <IconButton
@@ -81,7 +81,7 @@ export function MemberDirectory({
               query ? 'border-brand' : 'border-border'
             }`}
           >
-            <Icon name="search" size={15} className="text-text-muted" />
+            <Icon name="search" size={16} className="text-text-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -89,7 +89,7 @@ export function MemberDirectory({
               aria-label="Search members"
               autoFocus
               autoCapitalize="none"
-              className="w-full bg-transparent text-meta text-input-text placeholder:text-text-muted focus:outline-none"
+              className="w-full bg-transparent text-meta text-input-text placeholder:text-text-muted"
             />
             {query ? (
               <button

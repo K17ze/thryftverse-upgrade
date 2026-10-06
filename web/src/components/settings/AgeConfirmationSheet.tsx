@@ -46,7 +46,7 @@ export function AgeConfirmationSheet({ open, onClose }: AgeConfirmationSheetProp
           <p className="text-section-title font-semibold text-text-primary">
             ThryftVerse is 18+
           </p>
-          <p className="mt-2 max-w-xs text-body text-text-secondary">
+          <p className="mt-2 max-w-bubble text-body text-text-secondary">
             This marketplace is only available to members 18 and older.
           </p>
           <button
@@ -90,7 +90,7 @@ export function AgeConfirmationSheet({ open, onClose }: AgeConfirmationSheetProp
           <p className="text-section-title font-semibold leading-snug text-text-primary">
             You must be 18 or older to use ThryftVerse.
           </p>
-          <p className="mt-2 max-w-xs text-caption leading-relaxed text-text-muted">
+          <p className="mt-2 max-w-bubble text-caption leading-relaxed text-text-muted">
             A self-declaration stored on this device. Some features may require
             age verification later.
           </p>

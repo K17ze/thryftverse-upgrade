@@ -226,7 +226,7 @@ export const StreamRow = memo(function StreamRow({
             onClick={(e) => onOpenMenu(e.clientX, e.clientY, m)}
             className="pressable mt-0.5 flex items-center gap-1 text-meta text-danger-text"
           >
-            <Icon name="alert" size={13} aria-hidden /> Not delivered
+            <Icon name="alert" size={14} aria-hidden /> Not delivered
           </button>
         </div>
       ) : null}

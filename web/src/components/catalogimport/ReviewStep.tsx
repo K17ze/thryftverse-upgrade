@@ -10,8 +10,9 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { CONDITION_OPTIONS } from '@/components/sell/constants';
 import { INPUT_CLASS, INPUT_ERROR_CLASS } from '@/components/sell/SellField';
 import type { ListingCondition } from '@/lib/contracts/domain';
@@ -123,13 +124,21 @@ export function ReviewStep({ rows, onRowsChange, onConfirm, onInspect }: ReviewS
           return (
             <li key={row.id} className={`py-4 ${row.excluded ? 'opacity-50' : ''}`}>
               <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={!row.excluded}
-                  onChange={() => patchRow(row.id, { excluded: !row.excluded })}
-                  aria-label={`Include ${rowLabel(row)}`}
-                  className="mt-2.5 h-4 w-4 shrink-0 accent-brand"
-                />
+                {/* Native input owns the state; CheckMark owns the face.
+                    The label wrap keeps the mark itself clickable. */}
+                <label className="mt-2.5 flex shrink-0 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!row.excluded}
+                    onChange={() => patchRow(row.id, { excluded: !row.excluded })}
+                    aria-label={`Include ${rowLabel(row)}`}
+                    className="peer sr-only"
+                  />
+                  <CheckMark
+                    checked={!row.excluded}
+                    className="peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface"
+                  />
+                </label>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
                   {/* ── Item — title input + brand/size meta ── */}
                   <div className="min-w-0 flex-1">
@@ -161,7 +170,7 @@ export function ReviewStep({ rows, onRowsChange, onConfirm, onInspect }: ReviewS
                         className="pressable mt-1.5 inline-flex h-8 items-center gap-1 rounded-md px-1.5 text-caption font-medium text-brand hover:bg-brand-subtle"
                       >
                         Inspect item
-                        <Icon name="forward" size={13} />
+                        <Icon name="forward" size={14} />
                       </button>
                     ) : null}
                   </div>

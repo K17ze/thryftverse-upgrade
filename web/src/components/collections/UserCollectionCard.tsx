@@ -31,11 +31,15 @@ export function UserCollectionCard({
   updatedAt,
 }: UserCollectionCardProps) {
   const cells = thumbs.slice(0, 4);
+  // Name from content: the card prints the collection name, the item count
+  // and (when private) the lock glyph's label. The aria-label this component
+  // used to carry — "{name}, {count} items, private" — duplicated all three
+  // and failed WCAG 2.4.4 (axe label-content-name-mismatch) because the meta
+  // line joins them with a middle dot the composed name never contained.
   return (
     <Link
       href={href}
       className="group block"
-      aria-label={`${name}, ${count} items${isPrivate ? ', private' : ''}`}
     >
       <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-alt">
         {/* Adaptive collage — ≥4 tiles a 2×2, 3 gives the lead item the
@@ -77,7 +81,7 @@ export function UserCollectionCard({
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-text-muted">
-            <Icon name="folder" size={28} />
+            <Icon name="folder" size={32} />
             <span className="text-micro">Empty collection</span>
           </div>
         )}
@@ -86,7 +90,7 @@ export function UserCollectionCard({
         {name}
       </h3>
       <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
-        {isPrivate ? <Icon name="lock" filled size={11} aria-label="Private" /> : null}
+        {isPrivate ? <Icon name="lock" filled size={12} aria-label="Private" /> : null}
         <span className="tnum">
           {count} {count === 1 ? 'item' : 'items'}
         </span>

@@ -694,6 +694,62 @@ export interface OrderAuthentication {
   updatedAt?: string;
 }
 
+// ── Live sale receipt (W28-A) ─────────────────────────────────────────────
+// Party-gated sale-moment receipt for orders won during a live show —
+// mirrors GET /orders/:id/sale-receipt. `receipt: null` on the wire means
+// the order was not a live sale (honest absence, not an error).
+
+/** Clip verdicts the API emits — each non-'available' state is an honest
+ *  reason, never a fabricated clip. */
+export type SaleReceiptClipStatus =
+  | 'available'
+  | 'pending'
+  | 'no_recording'
+  | 'recording_disabled'
+  | 'expired';
+
+/** One sanitized sale-moment entry — 'bid' rows come from the bid ledger,
+ *  'lot.*' rows from the lot event log. */
+export interface SaleReceiptTimelineEntry {
+  type: string;
+  at: string;
+  actorId?: string | null;
+  amountGbp?: number | null;
+  orderId?: string | null;
+  extensionCount?: number | null;
+}
+
+export interface OrderSaleReceipt {
+  orderId: string;
+  lotId: string;
+  sessionId: string;
+  sessionTitle: string;
+  listingId: string;
+  lotNumber: number;
+  soldAt: string;
+  salePriceGbp: number;
+  currency: string;
+  /** Bounded retention deadline — the API withholds the clip past this. */
+  receiptExpiresAt: string | null;
+  expired: boolean;
+  issuedAt?: string | null;
+  clip: {
+    status: SaleReceiptClipStatus;
+    /** Session recording URL — only present when status is 'available'. */
+    url: string | null;
+    /** Lot-open/close offsets inside the session recording (seconds). */
+    startSeconds: number | null;
+    endSeconds: number | null;
+    /** 'session_recording' — the URL is the whole-show recording; the
+     *  bounds mark the sale segment inside it. */
+    source: 'session_recording' | null;
+  };
+  timeline: SaleReceiptTimelineEntry[];
+  /** Client-side marker set only by fixture mode — the simulated receipt is
+   *  always labelled as preview in the UI, never passed off as a clip. */
+  isPreview?: boolean;
+}
+
 export type ReturnRemedy =
   | 'full_refund'
   | 'partial_refund'
@@ -780,6 +836,35 @@ export interface CommerceOrder extends Omit<Order, 'status'> {
   subtotalGbp?: number;
   postageFeeGbp?: number;
   buyerProtectionFeeGbp?: number;
+  /**
+   * W26-B bundle discount (migration 346): the seller-funded amount off
+   * the item subtotal and the percent that priced it. subtotalGbp is the
+   * NET amount — the gross list price is listSubtotalGbp. Absent/zero on
+   * orders written before the discount existed.
+   */
+  bundleDiscountGbp?: number;
+  bundleDiscountPct?: number;
+  listSubtotalGbp?: number;
+  /**
+   * W30-A postage model v2 (migration 354): the server-persisted
+   * classification of postageFeeGbp and the frozen group breakdown from
+   * quote_snapshot.postage — the audit a receipt reads to name WHY a line
+   * was free ("seller_covered") or shared ("combined_*"). null on orders
+   * written before postage model v2.
+   */
+  postageModel?: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member';
+  postage?: {
+    model: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member';
+    /** The listing's shipping_payer frozen at write — 'seller' lines
+     *  bill the buyer £0 regardless of carrier label price. */
+    shippingPayer: 'buyer' | 'seller' | null;
+    /** The line's single-item buyer postage (0 when seller-covered). */
+    itemPostageGbp: number;
+    /** Combined-group facts — present on combined_* models only. */
+    groupListingIds?: string[];
+    groupPostageGbp?: number;
+    payerListingId?: string | null;
+  } | null;
   /** The carrier/service the parcel actually shipped with. */
   shippingProvider?: string | null;
   /** ISO timestamp the buyer's payment captured — anchors the paid

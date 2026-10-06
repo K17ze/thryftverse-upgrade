@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon } from '@/components/ui/Icon';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { FIELD_LABEL, INPUT } from './CreateStreamPrimitives';
 
 interface CreateStreamSchedulePickerProps {
@@ -64,13 +64,7 @@ export function CreateStreamSchedulePicker({
                   <span className="block text-body font-medium text-text-primary">{option.label}</span>
                   <span className="mt-0.5 block text-meta text-text-muted">{option.meta}</span>
                 </span>
-                <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full border ${
-                    selected ? 'border-brand' : 'border-border'
-                  }`}
-                >
-                  {selected ? <Icon name="check" size={13} className="text-text-primary" /> : null}
-                </span>
+                <RadioMark checked={selected} />
               </button>
             );
           })}

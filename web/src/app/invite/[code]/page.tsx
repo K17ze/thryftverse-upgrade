@@ -38,7 +38,7 @@ export default function InviteCodePage() {
   }, [sessionLoading, user, router]);
 
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center sm:py-32">
+    <div className="mx-auto flex max-w-dialog flex-col items-center px-4 py-24 text-center sm:py-32">
       <p className="text-body-emphasis font-bold tracking-tight text-text-primary">ThryftVerse</p>
       <h1 className="mt-8 text-screen-title text-text-primary">You&apos;re invited</h1>
       <p className="mt-3 text-body text-text-secondary">
@@ -48,7 +48,7 @@ export default function InviteCodePage() {
       </p>
       {captured ? (
         <p className="mt-4 text-meta text-text-muted">
-          Referral code <code className="font-semibold tracking-[0.15em] text-text-primary">{captured}</code> saved for signup.
+          Referral code <code className="font-semibold tracking-widest text-text-primary">{captured}</code> saved for signup.
         </p>
       ) : null}
       <div className="mt-8 w-full space-y-2">

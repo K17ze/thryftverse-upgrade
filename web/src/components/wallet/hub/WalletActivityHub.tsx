@@ -65,7 +65,7 @@ export function WalletActivityHub({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search transactions by item or keyword…"
-            className="h-10 w-full rounded-md border border-border bg-input pl-9 pr-3 text-caption text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
+            className="h-10 w-full rounded-md border border-border bg-input pl-9 pr-3 text-caption text-text-primary placeholder:text-text-muted focus:border-brand"
           />
           {searchQuery ? (
             <button
@@ -78,7 +78,12 @@ export function WalletActivityHub({
           ) : null}
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter activity">
+        {/* Filter chips are toggle buttons (aria-pressed inside Chip), not
+            tabs — there is no tabpanel to switch. A role="tablist" here made
+            every chip an illegal child (axe aria-required-children, critical)
+            and promised keyboard semantics the component does not implement.
+            role="group" keeps the label on the control cluster. */}
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter activity">
           {ACTIVITY_QUICK_FILTERS.map((f) => (
             <Chip
               key={f.value}
@@ -117,7 +122,7 @@ export function WalletActivityHub({
           className="pressable inline-flex items-center gap-1.5 text-body-emphasis font-medium text-text-secondary hover:text-text-primary"
         >
           <span>Download official CSV &amp; statements</span>
-          <Icon name="forward" size={15} />
+          <Icon name="forward" size={16} />
         </Link>
       </div>
     </section>

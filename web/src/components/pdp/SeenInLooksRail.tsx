@@ -15,6 +15,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { fetchLooks, type LookWithCounts } from '@/lib/api/services/social';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import { PdpSectionTitle } from './PdpSectionTitle';
 
 const LIVE = DATA_MODE === 'live';
@@ -32,20 +33,24 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
   /* listitem wraps the link — the role on the anchor itself would
      strip its implicit link role (see EntryBand). */
   return (
-    <div role="listitem" className="w-37.5 shrink-0 snap-start sm:w-42.5">
+    <div role="listitem" aria-roledescription="slide" className="w-37.5 shrink-0 snap-start sm:w-42.5">
     <Link
       href={`/look/${look.id}`}
       aria-label={look.title ? `Look: ${look.title}` : 'Look'}
-      className="pressable block"
+      className="pressable group block"
+      {...{ 'data-module-origin': 'pdp-seen-in-looks' }}
     >
-      <AppImage
-        src={look.coverImageUri}
-        alt={look.title ?? `Look by @${creatorName ?? 'creator'}`}
-        aspectRatio={0.8}
-        focalPoint={{ x: 0.5, y: 0.35 }}
-        className="w-full rounded-lg"
-        sizes="170px"
-      />
+      {/* The frame clips the media-zoom edge — same grammar as the other
+          look tiles. */}
+      <div className="overflow-hidden rounded-lg">
+        <AppImage
+          src={look.coverImageUri}
+          alt={look.title ?? `Look by @${creatorName ?? 'creator'}`}
+          focalPoint={{ x: 0.5, y: 0.35 }}
+          className="aspect-product w-full rounded-lg media-zoom"
+          sizes="170px"
+        />
+      </div>
       {look.title ? (
         <p className="clamp-1 mt-1.5 text-caption font-medium text-text-primary">
           {look.title}
@@ -87,15 +92,11 @@ export function SeenInLooksRail({ listing }: SeenInLooksRailProps) {
       <p className="mb-3 mt-0.5 px-4 text-meta text-text-muted sm:px-6">
         Styled by the community
       </p>
-      <div
-        className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6"
-        role="list"
-        aria-label="Looks featuring this item"
-      >
+      <Rail label="Looks featuring this item" count={looks.length}>
         {looks.map((look) => (
           <LookCard key={look.id} look={look} />
         ))}
-      </div>
+      </Rail>
     </section>
   );
 }

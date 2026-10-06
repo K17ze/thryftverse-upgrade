@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 export function ConversationInfoSkeleton({ conversationId }: { conversationId: string }) {
   const router = useRouter();
   return (
-    <div className="flex h-full flex-col bg-background" aria-busy aria-label="Loading details">
+    <div role="status" className="flex h-full flex-col bg-background" aria-busy aria-label="Loading details">
       <header className="flex shrink-0 items-center gap-1 border-b border-border-subtle px-1 py-1">
         <IconButton
           name="back"

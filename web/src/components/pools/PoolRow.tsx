@@ -92,7 +92,7 @@ export function PoolRow({
             <p className="mt-0.5 truncate text-meta text-text-secondary">
               {asset.title} · {syndicate.unitsTarget} units at {gbp(asset.unitPriceGbp)}
             </p>
-            <div className="mt-2.5 max-w-md lg:hidden">
+            <div className="mt-2.5 max-w-dialog lg:hidden">
               <PoolMeter pct={pct} />
             </div>
             <div className="mt-1.5 flex items-center gap-2.5 lg:hidden">

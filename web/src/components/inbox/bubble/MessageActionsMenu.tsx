@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@/components/ui/Icon';
 import { EXTENDED_REACTIONS } from '@/lib/hooks/chat-queries';
 
 /** A reactable emoji + the viewer's current state on it. */
@@ -176,7 +177,7 @@ export function MessageActionsMenu({
   };
 
   const item =
-    'pressable flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-body text-text-primary hover:bg-row-pressed focus-visible:bg-row-pressed focus-visible:outline-none';
+    'pressable flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-body text-text-primary hover:bg-surface-alt focus-visible:bg-row-pressed focus-visible:outline-none';
   const pick = (fn?: () => void) => () => {
     // An item pick is a deliberate dismissal — focus returns to the
     // opener, same as Escape.
@@ -232,7 +233,7 @@ export function MessageActionsMenu({
       role="menu"
       aria-label="Message actions"
       onKeyDown={onKeyDown}
-      className="fixed z-dropdown overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-floating"
+      className="fixed z-dropdown overflow-hidden rounded-lg border border-border bg-surface-elevated py-1 shadow-floating"
       style={{ left, top, width }}
     >
       {reactable ? (
@@ -257,7 +258,7 @@ export function MessageActionsMenu({
                   : 'text-text-muted hover:bg-surface-alt'
               }`}
             >
-              <span aria-hidden>{moreOpen ? '×' : '+'}</span>
+              <Icon name={moreOpen ? 'close' : 'plus'} size={18} />
             </button>
           </div>
           {moreOpen ? (

@@ -47,7 +47,7 @@ export function WalletDisclosureSection({
       <div className="flex items-center gap-2">
         <Icon
           name={statusKnown && safeguarded ? 'verified' : 'shield'}
-          size={17}
+          size={18}
           className={statusKnown && safeguarded ? 'text-coown-up' : 'text-text-muted'}
         />
         <h3 className="text-body-emphasis font-semibold text-text-primary">{title}</h3>
@@ -88,7 +88,7 @@ export function WalletDisclosureSection({
 
       {reconciliationState === 'reconciling' ? (
         <p className="mt-2 flex items-start gap-1.5 text-meta text-text-muted">
-          <Icon name="info" size={13} className="mt-0.5 shrink-0" />
+          <Icon name="info" size={14} className="mt-0.5 shrink-0" />
           1ZE supply reconciliation is in progress — balances remain ledger-reported.
         </p>
       ) : null}

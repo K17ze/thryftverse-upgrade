@@ -30,7 +30,7 @@ export function EditListingPicker({ listings }: EditListingPickerProps) {
         aria-expanded={open}
         className="pressable -my-2 flex items-center gap-1.5 px-1 py-2 text-caption text-text-muted transition-colors hover:text-text-secondary"
       >
-        <Icon name="edit" size={13} />
+        <Icon name="edit" size={14} />
         <span>Editing something you&apos;ve already listed?</span>
         <Icon
           name="chevronDown"

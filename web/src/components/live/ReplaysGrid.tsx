@@ -51,7 +51,7 @@ function ReplayCard({
         aria-label={`Replay ${s.title}${seller?.username ? ` by @${seller.username}` : ''}`}
         className="pressable block w-full text-left"
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-surface-alt">
+        <div className="relative aspect-product w-full overflow-hidden rounded-lg bg-surface-alt">
           <AppImage
             src={s.coverUri}
             alt={s.title}
@@ -59,7 +59,7 @@ function ReplayCard({
             className="h-full w-full"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           />
-          <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full text-scrim-text-primary drop-scrim transition-transform duration-150 group-hover:scale-110">
+          <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full text-scrim-text-primary drop-scrim transition-colors duration-150 group-hover:bg-scrim-text-primary/10">
             <Icon name="play" filled size={20} />
           </span>
           {s.durationMinutes != null ? (
@@ -80,7 +80,7 @@ function ReplayCard({
           type="button"
           onClick={() => onPlay(s)}
           aria-label={`Quick view — ${s.title}`}
-          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-overlay text-scrim-text-primary opacity-0 transition-opacity duration-150 hover:bg-black/80 focus-visible:opacity-100 group-hover:opacity-100"
+          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-overlay text-scrim-text-primary opacity-0 transition-opacity duration-150 hover:bg-scrim-text-primary/10 focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Icon name="eye" size={18} />
         </button>

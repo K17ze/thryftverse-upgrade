@@ -38,10 +38,9 @@ export function FeaturedHero({ asset }: { asset: CoOwnAsset }) {
       <AppImage
         src={asset.imageUrl}
         alt={asset.title}
-        aspectRatio={4 / 3}
         priority
         sizes="(max-width: 768px) 100vw, 58vw"
-        className="rounded-xl md:col-span-7"
+        className="aspect-landscape rounded-xl md:col-span-7"
       />
 
       <div className="md:col-span-5">
@@ -84,7 +83,7 @@ export function FeaturedHero({ asset }: { asset: CoOwnAsset }) {
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border-subtle pt-4 sm:grid-cols-4">
           {stats.map((s) => (
             <div key={s.label}>
-              <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">{s.label}</dt>
+              <dt className="text-label tracking-label text-text-muted">{s.label}</dt>
               <dd className="mt-1 text-body-emphasis text-text-primary tnum">{s.value}</dd>
             </div>
           ))}

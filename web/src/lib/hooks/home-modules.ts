@@ -137,11 +137,11 @@ export function useLooksRail(limit = 12) {
 export function useMemberEdits(limit = 12) {
   const query = useQuery({
     queryKey: ['home', 'member-edits', limit],
-    queryFn: ({ signal }) => fetchMoodboards(signal),
+    queryFn: ({ signal }) => fetchMoodboards({ limit }, signal),
     enabled: LIVE,
     staleTime: 5 * 60_000,
   });
-  const boards = (query.data ?? [])
+  const boards = (query.data?.items ?? [])
     // Public boards only, and only ones with real imagery — an empty
     // collage card is placeholder chrome, so the board stays out.
     .filter(

@@ -70,7 +70,7 @@ export function EmptyThread({ onPick }: { onPick: (prompt: string) => void }) {
       <h2 className="text-item-title font-semibold text-text-primary">
         Describe what you’re after
       </h2>
-      <p className="mt-2 max-w-md text-body text-text-secondary">
+      <p className="mt-2 max-w-dialog text-body text-text-secondary">
         I pull brands, categories, sizes, colours and prices out of plain
         words and match the catalogue — you can remove any keyword I caught.
       </p>
@@ -120,7 +120,7 @@ function ConstraintChipButton({
   onRemove: (chip: ConstraintChip) => void;
 }) {
   return (
-    <span className="inline-flex h-8 items-center gap-1 rounded-full border border-border-subtle bg-surface-alt pl-3 pr-1 text-caption font-medium text-text-primary">
+    <span className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface-alt pl-3 pr-1 text-caption font-medium text-text-primary">
       {chip.label}
       <button
         type="button"
@@ -128,7 +128,7 @@ function ConstraintChipButton({
         aria-label={`Remove ${chip.label}`}
         className="pressable relative flex h-6 w-6 items-center justify-center rounded-full text-text-muted after:absolute after:-inset-2.5 after:content-[''] hover:text-text-primary"
       >
-        <Icon name="close" size={13} />
+        <Icon name="close" size={14} />
       </button>
     </span>
   );
@@ -225,7 +225,7 @@ function AssistantTurn({
               <div
                 key={item.id}
                 role="listitem"
-                className="w-[132px] shrink-0 snap-start sm:w-[150px] lg:w-[168px]"
+                className="w-33 shrink-0 snap-start sm:w-37.5 lg:w-42"
               >
                 <ProductTile item={item} />
               </div>
@@ -235,10 +235,10 @@ function AssistantTurn({
           {intent ? (
             <Link
               href={searchHref(intent, results, turn.rawQuery ?? '')}
-              className="pressable relative mt-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+              className="pressable relative mt-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
             >
               Open these results
-              <Icon name="forward" size={15} />
+              <Icon name="forward" size={16} />
             </Link>
           ) : null}
         </div>

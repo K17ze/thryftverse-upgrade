@@ -18,7 +18,7 @@ import type {
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
-import { ProductTile } from '@/components/cards/ProductTile';
+import { ProductTile, PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
 import { useStore, useHydrated } from '@/lib/store/useStore';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
@@ -44,7 +44,7 @@ function UnitTypeChip({ icon, label }: { icon: AppIconName; label: string }) {
       title={label}
       className="pointer-events-none absolute right-2 top-2 flex h-7 w-7 items-center justify-center text-scrim-text-primary"
     >
-      <Icon name={icon} size={17} className="drop-scrim" />
+      <Icon name={icon} size={18} className="drop-scrim" />
     </span>
   );
 }
@@ -87,7 +87,7 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
           src={unit.coverImageUri}
           alt="Look"
           aspectRatio={unit.coverAspectRatio ?? 0.75}
-          sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 16vw"
+          sizes={PRODUCT_TILE_SIZES}
           priority={priority}
           className="media-zoom"
         />
@@ -139,18 +139,22 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
 
 export function PosterTile({ unit, priority }: { unit: PosterFeedUnit; priority?: boolean }) {
   return (
-    <Link href={`/poster/${unit.storyId}`} className="pressable group block" aria-label="Open poster story">
+    <Link
+      href={`/poster/${unit.storyId}`}
+      className="pressable group block"
+      aria-label={`Open poster story${unit.authorUsername ? ` by @${unit.authorUsername}` : ''}`}
+    >
       <div className="relative overflow-hidden rounded-lg bg-surface-alt">
         <AppImage
           src={unit.coverUri}
           alt="Poster"
           aspectRatio={unit.aspectRatio ?? 0.75}
-          sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 16vw"
+          sizes={PRODUCT_TILE_SIZES}
           priority={priority}
           className="media-zoom"
         />
         <UnitTypeChip icon="play" label="Poster story" />
-        <div className="absolute left-2 top-2 flex items-center gap-1.5">
+        <div className="absolute inset-x-0 top-0 flex items-center gap-1.5 bg-gradient-to-b from-media-overlay-scrim from-40% to-transparent px-2 pb-8 pt-2">
           {unit.authorAvatarUri ? (
             <Avatar src={unit.authorAvatarUri} name={unit.authorUsername} size={20} ring />
           ) : null}
@@ -171,7 +175,7 @@ export function MoodboardTile({ unit, priority }: { unit: MoodboardFeedUnit; pri
           src={unit.coverUri}
           alt={unit.title ?? 'Moodboard'}
           aspectRatio={unit.aspectRatio ?? 0.8}
-          sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 16vw"
+          sizes={PRODUCT_TILE_SIZES}
           priority={priority}
           className="media-zoom"
         />
@@ -204,9 +208,9 @@ export function EditorialTile({ unit, priority }: { unit: EditorialFeedUnit; pri
           </span>
         ) : null}
         {unit.headline ? (
-          <h3 className="clamp-2 mt-1 text-editorial-title text-scrim-text-primary">
+          <p className="clamp-2 mt-1 text-editorial-title text-scrim-text-primary">
             {unit.headline}
-          </h3>
+          </p>
         ) : null}
       </div>
     </div>
@@ -233,12 +237,17 @@ export function RecommendationBreak({ unit }: { unit: RecommendationBreakFeedUni
       aria-label={unit.headline}
       className="border-t border-border-subtle px-2.5 py-5 sm:px-4 sm:py-6"
     >
-      <h3 className="mb-3 text-section-title font-semibold text-text-primary">
+      <p className="mb-3 text-section-title font-semibold text-text-primary">
         {unit.headline}
-      </h3>
+      </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-2">
         {unit.listings.slice(0, 6).map((l) => (
-          <ProductTile key={l.id} item={l} visualOnly />
+          <ProductTile
+            key={l.id}
+            item={l}
+            visualOnly
+            sizes="(max-width: 640px) 45vw, 160px"
+          />
         ))}
       </div>
     </section>

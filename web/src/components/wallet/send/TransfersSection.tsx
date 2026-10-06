@@ -108,7 +108,7 @@ export function TransfersSection({
       </h2>
 
       {isLoading ? (
-        <div aria-busy className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
+        <div role="status" aria-label="Loading transfers" aria-busy className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-baseline justify-between py-3">
               <Skeleton className="h-4 w-[45%]" />

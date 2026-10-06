@@ -23,6 +23,10 @@ interface TrendingShortcutsProps {
   brands: string[];
   onSelect: (term: string) => void;
   className?: string;
+  /** Override for the header's gutter-bleed classes — page hosts need the
+   *  -mx offset (default); a host that docks the block into a grid column
+   *  collapses it at that breakpoint so the title stays on the column edge. */
+  headerClassName?: string;
 }
 
 function formatFrequency(n: number): string {
@@ -36,13 +40,17 @@ export function TrendingShortcuts({
   brands,
   onSelect,
   className = '',
+  headerClassName,
 }: TrendingShortcutsProps) {
   if (terms.length === 0 && brands.length === 0) return null;
   return (
     <section className={className}>
       {/* Hosts pad their own gutter (px-4/sm:px-6) — the negative margin
           lets SectionHeader's built-in padding land the title on it. */}
-      <SectionHeader title="Trending" className="-mx-4 sm:-mx-6" />
+      <SectionHeader
+        title="Trending"
+        className={headerClassName ?? '-mx-4 sm:-mx-6'}
+      />
       {terms.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {terms.map((entry) => {

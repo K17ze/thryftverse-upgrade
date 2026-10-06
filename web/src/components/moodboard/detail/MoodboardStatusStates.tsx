@@ -14,7 +14,7 @@ export function MoodboardSkeleton() {
   return (
     <div className="mx-auto max-w-content">
       <BackBar />
-      <div className="mx-4 mt-1 sm:mx-6" aria-busy>
+      <div role="status" aria-label="Loading board" className="mx-4 mt-1 sm:mx-6" aria-busy>
         <Skeleton className="h-60 w-full rounded-xl sm:h-80" />
         <div className="mt-4 space-y-2 px-1">
           <Skeleton className="h-4 w-40" />

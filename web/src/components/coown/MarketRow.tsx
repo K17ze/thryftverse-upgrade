@@ -128,7 +128,7 @@ export function MarketRow({
             <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-secondary">
               <span className="truncate">@{asset.issuer.username}</span>
               {tier ? (
-                <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" aria-label={tier} />
+                <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" aria-label={tier} />
               ) : null}
             </p>
             {showLifecycleTag ? <LifecycleTag asset={asset} className="mt-1" /> : null}
@@ -164,7 +164,7 @@ export function MarketRow({
             <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-secondary">
               <span className="truncate">@{asset.issuer.username}</span>
               {tier ? (
-                <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" aria-label={tier} />
+                <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" aria-label={tier} />
               ) : null}
               {/* Halted/closed grammar — only when the state carries
                   information the current tab doesn't already assert. */}

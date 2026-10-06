@@ -336,7 +336,7 @@ export function ItemStep({
                   onClick={() => jumpToIssue(issue)}
                   aria-label={`Issue ${i + 1}: ${issue.label}`}
                   aria-pressed={focusField === issue.field}
-                  className={`pressable h-8 rounded-md px-2 text-meta font-medium ${
+                  className={`pressable h-8 rounded-md px-2 text-meta ${
                     issue.level === 'block' ? 'text-danger-text' : 'text-warning-text'
                   } ${focusField === issue.field ? 'bg-surface-alt' : 'hover:bg-surface-alt'}`}
                 >

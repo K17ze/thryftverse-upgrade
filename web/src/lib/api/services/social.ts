@@ -332,24 +332,87 @@ function mapMoodboardRow(row: Record<string, unknown>): Moodboard {
   };
 }
 
-/** GET /moodboards — public discovery boards (visibility='public'). */
-export async function fetchMoodboards(signal?: AbortSignal): Promise<Moodboard[]> {
-  const payload = await fetchJson<{ items?: Array<Record<string, unknown>>; moodboards?: Array<Record<string, unknown>> }>(
-    '/moodboards',
+/** Offset params both list endpoints accept. The route fetches limit+1
+ *  and slices, so the response's `hasMore`/`nextOffset` are truthful
+ *  without a COUNT — `nextOffset` is the next page's `offset`. */
+export interface MoodboardListParams {
+  limit?: number;
+  offset?: number;
+}
+
+export interface MoodboardsPage {
+  items: Moodboard[];
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
+interface MoodboardListPayload {
+  items?: Array<Record<string, unknown>>;
+  moodboards?: Array<Record<string, unknown>>;
+  hasMore?: boolean;
+  nextOffset?: number | null;
+}
+
+async function fetchMoodboardList(
+  path: string,
+  params?: MoodboardListParams,
+  signal?: AbortSignal,
+): Promise<MoodboardsPage> {
+  const usp = new URLSearchParams();
+  if (params?.limit != null) usp.set('limit', String(params.limit));
+  if (params?.offset != null && params.offset > 0) {
+    usp.set('offset', String(params.offset));
+  }
+  const qs = usp.toString() ? `?${usp.toString()}` : '';
+  const payload = await fetchJson<MoodboardListPayload>(
+    `${path}${qs}`,
     undefined,
     { signal },
   );
-  return (payload.items ?? payload.moodboards ?? []).map(mapMoodboardRow);
+  const items = (payload.items ?? payload.moodboards ?? []).map(mapMoodboardRow);
+  // A serve that predates the pagination fields falls back to the same
+  // rule the listings offset path applies: a full page implies another.
+  const hasMore =
+    payload.hasMore ??
+    (params?.limit != null && items.length >= params.limit);
+  const nextOffset =
+    typeof payload.nextOffset === 'number'
+      ? payload.nextOffset
+      : hasMore
+        ? (params?.offset ?? 0) + items.length
+        : null;
+  return { items, hasMore, nextOffset };
+}
+
+/** GET /moodboards — public discovery boards (visibility='public'). */
+export function fetchMoodboards(
+  params?: MoodboardListParams,
+  signal?: AbortSignal,
+): Promise<MoodboardsPage> {
+  return fetchMoodboardList('/moodboards', params, signal);
 }
 
 /** GET /me/moodboards — the caller's own boards (owned + collaborated). */
-export async function fetchMyMoodboards(signal?: AbortSignal): Promise<Moodboard[]> {
-  const payload = await fetchJson<{ items?: Array<Record<string, unknown>>; moodboards?: Array<Record<string, unknown>> }>(
-    '/me/moodboards',
-    undefined,
-    { signal },
+export function fetchMyMoodboards(
+  params?: MoodboardListParams,
+  signal?: AbortSignal,
+): Promise<MoodboardsPage> {
+  return fetchMoodboardList('/me/moodboards', params, signal);
+}
+
+/** GET /moodboards/:id/related — public boards sharing real listing
+ *  overlap or the same curator, ranked server-side. Same page contract
+ *  as the list endpoints. */
+export function fetchRelatedMoodboards(
+  moodboardId: string,
+  params?: MoodboardListParams,
+  signal?: AbortSignal,
+): Promise<MoodboardsPage> {
+  return fetchMoodboardList(
+    `/moodboards/${encodeURIComponent(moodboardId)}/related`,
+    params,
+    signal,
   );
-  return (payload.items ?? payload.moodboards ?? []).map(mapMoodboardRow);
 }
 
 // ── Moodboard detail (GET /moodboards/:id) ────────────────────────────────────

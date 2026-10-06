@@ -46,7 +46,7 @@ export function ConversationListHeader({
           }}
           placeholder="Search messages"
           aria-label="Search messages"
-          className="h-9 w-full rounded-full border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border focus:outline-none"
+          className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
         />
       </label>
     </>

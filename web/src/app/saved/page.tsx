@@ -1,23 +1,26 @@
 'use client';
 
 /**
- * Saved — favourites, saved items, boards and searches in one surface.
- * Underline tabs (profile grammar) with honest per-type counts; item
- * grids unsave in place, and every segment has a designed empty state
- * with a recovery CTA.
+ * Saved — favourites, saved items, boards, searches and followed members
+ * in one surface. Underline tabs (profile grammar) with honest per-type
+ * counts; item grids unsave in place, and every segment has a designed
+ * empty state with a recovery CTA.
  */
 
-import { useId, useMemo, useState } from 'react';
+import { Suspense, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Loading from './loading';
 import { useQuery } from '@tanstack/react-query';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
 import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
+import { FollowedMembers } from '@/components/saved/FollowedMembers';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
 import { boardHref } from '@/components/profile/profileViewModel';
 import { useOwnerBoards, type OwnerBoard } from '@/components/profile/useOwnerBoards';
@@ -26,6 +29,8 @@ import { sortBoards, useBoardPrefs } from '@/components/profile/boardPrefs';
 import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
 import { useListingIds } from '@/lib/hooks/listing-resolution';
 import { useStore, useHydrated } from '@/lib/store/useStore';
+import { useFollows } from '@/lib/store/follows';
+import { USERS } from '@/lib/data/fixtures';
 import {
   useSavedSearches,
   describeFilters,
@@ -41,7 +46,7 @@ import {
 } from '@/lib/api/services/notifications';
 import { timeAgo } from '@/lib/utils/format';
 
-type Segment = 'favourites' | 'saved' | 'boards' | 'searches';
+type Segment = 'favourites' | 'saved' | 'boards' | 'searches' | 'members';
 
 /** Quiet unavailability line — live ids the server couldn't resolve
  *  (deleted listings, failed reads) are dropped from the grid; the count
@@ -74,9 +79,23 @@ function SavedBoardCard({ board }: { board: OwnerBoard }) {
 }
 
 export default function SavedPage() {
+  return <Suspense fallback={<Loading />}><SavedContent /></Suspense>;
+}
+
+function SavedContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, isGuest } = useSession();
-  const [seg, setSeg] = useState<Segment>('favourites');
+  const requestedSection = searchParams.get('section');
+  const seg: Segment = requestedSection === 'saved' || requestedSection === 'boards' || requestedSection === 'searches' || requestedSection === 'members'
+    ? requestedSection : 'favourites';
+  const setSeg = (section: Segment) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (section === 'favourites') params.delete('section');
+    else params.set('section', section);
+    const query = params.toString();
+    router.push(query ? `/saved?${query}` : '/saved', { scroll: false });
+  };
   const tabsId = useId();
   // Store hydration gate — wishlist/saved/searches persist to localStorage.
   const mounted = useHydrated();
@@ -159,15 +178,28 @@ export default function SavedPage() {
   const boards = useMemo(() => sortBoards(boardsRaw, boardSort), [boardsRaw, boardSort]);
   const boardCount = boards.length;
 
+  // Members badge — fixture counts the resolved rows (the persisted
+  // follow set ∩ catalogue); live reads the session's own following
+  // count, the number the profile's Following tab advertises.
+  const followingIds = useFollows((s) => s.followingIds);
+  const memberCount = isGuest
+    ? undefined
+    : DATA_MODE === 'live'
+      ? (user?.following ?? undefined)
+      : mounted
+        ? USERS.filter((u) => followingIds.includes(u.id)).length
+        : undefined;
+
   const tabs: { key: Segment; label: string; count?: number }[] = [
     { key: 'favourites', label: 'Favourites', count: mounted ? wishlist.length : undefined },
     { key: 'saved', label: 'Saved items', count: mounted ? saved.length : undefined },
     { key: 'boards', label: 'Boards', count: boardCount },
     { key: 'searches', label: 'Searches', count: mounted ? searches.length : undefined },
+    { key: 'members', label: 'Members', count: memberCount },
   ];
 
   return (
-    <div className="mx-auto max-w-content">
+    <div className="mx-auto max-w-content lg:max-w-shell">
       <div className="px-4 pt-5 sm:px-6">
         <h1 className="text-screen-title text-text-primary">Saved</h1>
       </div>
@@ -194,7 +226,11 @@ export default function SavedPage() {
               : "Couldn't refresh your saved items — this list may be outdated."}
           </p>
         ) : null}
-        {!mounted ? (
+        {/* Members owns its async itself (live read + store hydrate), so
+            it renders its own row-grammar skeleton rather than the grid's. */}
+        {seg === 'members' ? (
+          <FollowedMembers />
+        ) : !mounted ? (
           <ClosetGridSkeleton />
         ) : seg === 'favourites' ? (
           <StateGate
@@ -213,6 +249,7 @@ export default function SavedPage() {
                 actionLabel="Explore"
                 onAction={() => router.push('/explore')}
               />
+              {favouriteListings.length > 0 ? <ListEnd /> : null}
             </>
           </StateGate>
         ) : seg === 'saved' ? (
@@ -235,6 +272,7 @@ export default function SavedPage() {
                 actionLabel="Explore"
                 onAction={() => router.push('/explore')}
               />
+              {savedListings.length > 0 ? <ListEnd /> : null}
             </>
           </StateGate>
         ) : seg === 'searches' ? (
@@ -286,7 +324,7 @@ export default function SavedPage() {
                       >
                         <Icon
                           name={isVisual ? 'camera' : 'search'}
-                          size={17}
+                          size={18}
                           className="shrink-0 text-text-muted"
                         />
                         <span className="min-w-0">
@@ -322,13 +360,14 @@ export default function SavedPage() {
                         aria-label={`Delete saved search${s.query ? ` “${s.query}”` : ''}`}
                         className="pressable -my-1 flex h-11 w-11 shrink-0 items-center justify-center text-text-muted transition-colors hover:text-danger-text"
                       >
-                        <Icon name="trash" size={17} />
+                        <Icon name="trash" size={18} />
                       </button>
                     </div>
                   </li>
                 );
               })}
             </ul>
+            <ListEnd />
             </>
           )
         ) : isGuest ? (
@@ -366,6 +405,7 @@ export default function SavedPage() {
                 <SavedBoardCard key={b.id} board={b} />
               ))}
             </BoardGrid>
+            <ListEnd />
           </>
         )}
       </div>

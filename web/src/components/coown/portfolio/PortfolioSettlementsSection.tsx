@@ -73,12 +73,12 @@ export function PortfolioSettlementsSection({ assetTitle }: PortfolioSettlements
       {settlements.length > 0 ? (
         <>
           <div className={`${SETTLEMENT_GRID} mt-4 gap-4 border-b border-border-subtle px-1 pb-2`}>
-            <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Asset</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Gross</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Fee</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Net</span>
-            <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Status</span>
-            <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Settled</span>
+            <span className="text-label tracking-label text-text-muted">Asset</span>
+            <span className="text-right text-label tracking-label text-text-muted">Gross</span>
+            <span className="text-right text-label tracking-label text-text-muted">Fee</span>
+            <span className="text-right text-label tracking-label text-text-muted">Net</span>
+            <span className="text-label tracking-label text-text-muted">Status</span>
+            <span className="text-right text-label tracking-label text-text-muted">Settled</span>
           </div>
           <ul className="divide-y divide-border-subtle">
             {settlements.map((s) => {

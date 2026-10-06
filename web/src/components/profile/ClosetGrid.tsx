@@ -27,20 +27,24 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
   const cover = getListingCoverUri(item.images);
   const hasPriceDrop = listingHasPriceDrop(item);
   return (
-    <Link
-      href={`/item/${item.id}`}
-      className="group block"
-      aria-label={`${item.brand ? `${item.brand} — ` : ''}${item.title}, ${formatPrice(item.price)}${hasPriceDrop ? `, was ${formatPrice(item.originalPrice!)}` : ''}, ${formatCount(item.likes)} likes${item.isSold ? ', Sold' : ''}`}
-    >
+    /* Name from content, not an override. The label this tile carried opened
+       with the brand and put the price ahead of the size the meta line prints,
+       so the printed text was not inside the name — WCAG 2.4.4 / 2.5.6, axe
+       4.14 `label-content-name-mismatch`, the same failure the closet tabs,
+       ledger rows and collection cards already removed. The name is now what
+       the tile shows: the cover's alt (the title), "Sold" where SoldOverlay
+       prints it, the price, then brand · size. Likes are the one signal a
+       sighted person only gets on hover, so they stay as a screen-reader
+       suffix after the visible text instead of a replacement for it. */
+    <Link href={`/item/${item.id}`} className="group block">
       <div className="relative overflow-hidden rounded-lg bg-surface-alt">
         <AppImage
           src={cover}
           alt={item.title}
-          aspectRatio={0.75}
           focalPoint={getCategoryFocalPoint(item.category)}
           priority={priority}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 19vw, 185px"
-          className="media-zoom"
+          className="aspect-portrait media-zoom"
         />
         {/* Price drop reads in the meta line as a struck was-price — no
             permanent image-corner percentage badge (design contract). */}
@@ -53,7 +57,7 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
             aria-hidden
           >
             <span className="flex items-center gap-1.5 text-scrim-text-primary">
-              <Icon name="heart" filled size={15} />
+              <Icon name="heart" filled size={16} />
               <span className="tnum text-body-emphasis font-semibold">
                 {formatCount(item.likes)}
               </span>
@@ -85,6 +89,7 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
           </p>
         ) : null}
       </div>
+      <span className="sr-only">{` ${formatCount(item.likes)} likes`}</span>
     </Link>
   );
 }
@@ -169,14 +174,14 @@ function SavedTile({
 
 export function ClosetGridSkeleton({ count = 10 }: { count?: number }) {
   return (
-    <div
-      className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5 xl:grid-cols-6"
+    <div role="status"
+      className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-6 xl:grid-cols-7"
       aria-busy
       aria-label="Loading items"
     >
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <Skeleton className="w-full rounded-lg" style={{ aspectRatio: '0.75' }} />
+          <Skeleton className="aspect-portrait w-full rounded-lg" />
           <Skeleton className="mx-0.5 mt-1.5 h-3 w-2/3" />
         </div>
       ))}
@@ -225,7 +230,7 @@ export function ClosetGrid({
   return (
     // Tile gutter tracks the density preference — 4px floor so compact
     // never welds media together.
-    <div className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-6 xl:grid-cols-7">
       {items.map((item) =>
         unsave ? (
           <SavedTile

@@ -31,7 +31,7 @@ export function HostGate() {
         </Button>
         <Link
           href="/live"
-          className="pressable mt-1 h-11 rounded-md text-body font-medium text-text-primary hover:bg-brand-subtle inline-flex items-center justify-center"
+          className="pressable mt-1 h-11 rounded-md text-body font-medium text-text-primary hover:bg-surface-alt inline-flex items-center justify-center"
         >
           Maybe later
         </Link>

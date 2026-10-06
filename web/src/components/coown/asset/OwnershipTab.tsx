@@ -222,7 +222,7 @@ export function OwnershipTab({
               ) : null}
               {asset.issuer.location ? (
                 <span className="inline-flex items-center gap-1 text-meta text-text-secondary">
-                  <Icon name="location" size={13} />
+                  <Icon name="location" size={14} />
                   {asset.issuer.location}
                 </span>
               ) : null}

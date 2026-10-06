@@ -43,7 +43,7 @@ export function AuctionItemPicker({
             <AppImage
               src={listing.images[0]}
               alt={listing.title}
-              aspectRatio={1}
+              className="aspect-square"
               sizes="160px"
             />
             {listing.id === listingId ? (

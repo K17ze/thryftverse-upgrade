@@ -11,6 +11,7 @@ import type { LiveSession } from '@/lib/data/fixtures-media';
 import { liveSellerOf } from './useLiveSessions';
 import { AppImage } from '@/components/ui/AppImage';
 import { MediaBadge } from '@/components/ui/MediaBadge';
+import { Rail } from '@/components/ui/Rail';
 import { ReminderToggle } from './ReminderToggle';
 
 export function formatScheduled(iso: string): string {
@@ -31,12 +32,19 @@ interface UpcomingRailProps {
 
 export function UpcomingRail({ sessions }: UpcomingRailProps) {
   return (
-    <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
+    /* Bleed rail — the scroller runs edge-to-edge under the section
+       gutter (-mx + px), so the shared geometry is replaced wholesale. */
+    <Rail
+      label="Upcoming shows"
+      count={sessions.length}
+      scrollerClassName="-mx-4 gap-4 px-4 pb-1 sm:-mx-6 sm:px-6"
+    >
       {sessions.map((s) => {
         const seller = liveSellerOf(s);
         return (
-          <article key={s.id} className="w-50 shrink-0 sm:w-55">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-surface-alt">
+          <div key={s.id} role="listitem" className="w-50 shrink-0 sm:w-55">
+          <article>
+            <div className="relative aspect-product w-full overflow-hidden rounded-lg bg-surface-alt">
               <AppImage
                 src={s.coverUri}
                 alt={s.title}
@@ -60,8 +68,9 @@ export function UpcomingRail({ sessions }: UpcomingRailProps) {
               </div>
             </div>
           </article>
+          </div>
         );
       })}
-    </div>
+    </Rail>
   );
 }

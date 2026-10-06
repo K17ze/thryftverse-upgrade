@@ -5,7 +5,7 @@ import { ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
  *  underline tab rail, then the item grid the first tab resolves to. */
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-content" aria-busy aria-label="Loading saved">
+    <div role="status" className="mx-auto max-w-content lg:max-w-shell" aria-busy aria-label="Loading saved">
       <div className="px-4 pt-5 sm:px-6">
         <Skeleton className="h-8 w-24" />
       </div>

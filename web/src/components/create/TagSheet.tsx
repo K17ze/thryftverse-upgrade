@@ -39,9 +39,9 @@ export function TagSheet({ open, onClose, selectedIds, onToggle }: TagSheetProps
           Each pick drops a pin on the cover — drag it onto the piece.
         </p>
         {isLoading ? (
-          <div className="grid grid-cols-3 gap-2" aria-busy aria-label="Loading your listings">
+          <div role="status" className="grid grid-cols-3 gap-2" aria-busy aria-label="Loading your listings">
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="skeleton aspect-[3/4] rounded-md" />
+              <div key={i} className="skeleton aspect-portrait rounded-md" />
             ))}
           </div>
         ) : isError ? (
@@ -75,9 +75,8 @@ export function TagSheet({ open, onClose, selectedIds, onToggle }: TagSheetProps
                     <AppImage
                       src={getListingCoverUri(listing.images)}
                       alt={listing.title}
-                      aspectRatio={0.75}
                       sizes="(max-width: 640px) 30vw, 160px"
-                      className="rounded-md"
+                      className="aspect-portrait rounded-md"
                     />
                     {isPicked ? (
                       <span className="absolute inset-0 flex items-center justify-center rounded-md bg-brand/35 ring-2 ring-inset ring-brand">

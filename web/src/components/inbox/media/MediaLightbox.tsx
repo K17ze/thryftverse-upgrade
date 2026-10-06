@@ -73,14 +73,14 @@ export function MediaLightbox({
       aria-modal="true"
       aria-label={`Shared media ${current + 1} of ${count}`}
       tabIndex={-1}
-      className="fixed inset-0 z-modal flex flex-col bg-overlay outline-none"
+      className="fixed inset-0 z-modal flex flex-col bg-overlay"
       onClick={onClose}
     >
       <div
         className="flex items-center justify-between px-2 py-2 sm:px-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="min-w-0 px-2 text-meta font-medium text-scrim-text-primary">
+        <p className="min-w-0 px-2 text-meta text-scrim-text-primary">
           {item.senderLabel}
           {formatStamp(item.timestamp)
             ? ` · ${formatStamp(item.timestamp)}`

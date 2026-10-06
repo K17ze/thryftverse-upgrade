@@ -1,9 +1,12 @@
 'use client';
 
 /**
- * PdpPriceBlock — brand line, title, price hero with discount text,
- * price-with-protection callout, structured facts grid (Condition, Size, Category),
- * and size guide modal trigger.
+ * PdpPriceBlock — brand line, title, price hero with discount text, the
+ * all-in price total decomposed the Vinted way (item + Buyer Protection
+ * fee = total, all contract numbers — the fee is the server-declared
+ * priceWithProtection minus the row price, never a client-guessed rate),
+ * structured facts grid (Condition, Size, Category), and size guide
+ * modal trigger.
  */
 
 import type { Listing } from '@/lib/contracts/domain';
@@ -39,7 +42,7 @@ export function PdpPriceBlock({
     <div>
       {/* Identity seam */}
       {listing.promoted ? (
-        <span className="text-meta font-medium text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
+        <span className="text-meta text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
       ) : null}
       {listing.brand ? (
         <span className="text-body-emphasis font-semibold text-text-secondary">
@@ -68,21 +71,44 @@ export function PdpPriceBlock({
       </div>
 
       {typeof listing.priceWithProtection === 'number' && !isSold ? (
-        <p className="mt-1.5 flex items-center gap-1.5 text-body text-text-secondary">
-          <Icon name="shieldCheck" size={16} className="shrink-0 text-commerce-trust" />
-          <span>
-            <span className="tnum font-semibold text-text-primary">
-              {formatPrice(listing.priceWithProtection)}
-            </span>{' '}
-            incl. Buyer Protection
-          </span>
-        </p>
+        (() => {
+          // Vinted's all-in pattern: price + protection fee = total. The
+          // fee is only ever the declared total minus the row price —
+          // a zero/negative delta renders the un-decomposed total line.
+          const protectionFee =
+            Math.round((listing.priceWithProtection! - listing.price) * 100) / 100;
+          return (
+            <p className="mt-1.5 flex items-center gap-1.5 text-body text-text-secondary">
+              <Icon name="shieldCheck" size={16} className="shrink-0 text-commerce-trust" />
+              {protectionFee > 0 ? (
+                <span>
+                  <span className="tnum">
+                    {formatPrice(listing.price)} + {formatPrice(protectionFee)}
+                  </span>{' '}
+                  Buyer Protection ={' '}
+                  <span className="tnum font-semibold text-text-primary">
+                    {formatPrice(listing.priceWithProtection)}
+                  </span>
+                </span>
+              ) : (
+                <span>
+                  <span className="tnum font-semibold text-text-primary">
+                    {formatPrice(listing.priceWithProtection)}
+                  </span>{' '}
+                  incl. Buyer Protection
+                </span>
+              )}
+            </p>
+          );
+        })()
       ) : null}
 
       {listing.authenticity?.status === 'verified' ? (
         <p className="mt-1 flex items-center gap-1.5 text-body font-medium text-commerce-trust">
           <Icon name="verified" size={16} className="shrink-0 text-commerce-trust" />
-          <span>{listing.authenticity.label ?? 'Authenticity Guaranteed'}</span>
+          {/* The strong "Authenticity Guaranteed" claim needs the wire's
+              explicit label — an unlabeled verified row just says so. */}
+          <span>{listing.authenticity.label ?? 'Verified'}</span>
         </p>
       ) : null}
 

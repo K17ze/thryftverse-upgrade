@@ -15,7 +15,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { ModuleSection } from '@/components/home/modules/ModuleSection';
-import { Rail } from '@/components/home/modules/Rail';
+import { Rail } from '@/components/ui/Rail';
 import { useCategoryDirectory } from '@/components/search/useCategoryDirectory';
 
 export function CategoryShelf() {

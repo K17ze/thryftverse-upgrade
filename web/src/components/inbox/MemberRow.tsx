@@ -47,7 +47,7 @@ export function MemberRow({
         onClick={onPress}
         disabled={disabled || !onPress}
         aria-label={`${isYou ? `${name}, you` : name}${badgeLabel ? `, ${badgeLabel}` : ''}`}
-        className="pressable flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-row-pressed"
+        className="pressable flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-alt"
       >
         <Avatar src={avatarUrl} name={name} size={40} />
         <span className="min-w-0 flex-1">
@@ -55,18 +55,18 @@ export function MemberRow({
             <span className="clamp-1 text-body-emphasis font-semibold text-text-primary">
               {name}
             </span>
-            {isYou ? <span className="text-meta font-medium text-text-muted">(You)</span> : null}
+            {isYou ? <span className="text-meta text-text-muted">(You)</span> : null}
             {verified ? (
-              <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+              <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
             ) : null}
             {badgeLabel ? (
-              <span className="rounded-sm border border-brand px-1.25 py-px text-micro font-semibold uppercase tracking-label text-brand">
+              <span className="rounded-sm border border-brand px-1.25 py-px text-label tracking-label text-brand">
                 {badgeLabel}
               </span>
             ) : null}
           </span>
           {handle ? (
-            <span className="clamp-1 mt-px block text-meta font-medium text-text-muted">
+            <span className="clamp-1 mt-px block text-meta text-text-muted">
               {handle}
             </span>
           ) : null}

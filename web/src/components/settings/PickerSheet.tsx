@@ -6,8 +6,8 @@
  * and the density/accent rows on the settings index.
  */
 
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Sheet } from '@/components/ui/Sheet';
-import { Icon } from '@/components/ui/Icon';
 
 export interface PickerOption {
   value: string;
@@ -76,7 +76,7 @@ export function PickerSheet({
                     </span>
                   ) : null}
                 </span>
-                {selected ? <Icon name="check" size={18} className="shrink-0 text-text-primary" /> : null}
+                <RadioMark checked={selected} />
               </button>
             </li>
           );

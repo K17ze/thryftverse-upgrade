@@ -85,7 +85,7 @@ export default function ReviewPage() {
   // ── Auth wall — reviews are account-bound ─────────────────────────────
   if (isGuest || !user) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-column px-4 py-8 sm:px-6">
         <IconButton
           name="back"
           aria-label="Back"
@@ -108,7 +108,7 @@ export default function ReviewPage() {
   // because the composer below dereferences the resolved order eagerly.
   if (isLoading || isError || !order) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-column px-4 py-8 sm:px-6">
         <IconButton
           name="back"
           aria-label="Back"
@@ -155,7 +155,7 @@ export default function ReviewPage() {
   // ── Wrong role — sellers don't review their own sale ──────────────────
   if (!isBuyer) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-column px-4 py-8 sm:px-6">
         <IconButton name="back" aria-label="Back to the order" onClick={backToOrder} className="-ml-2" />
         <EmptyState
           icon="profile"
@@ -171,7 +171,7 @@ export default function ReviewPage() {
   // ── Not reviewable yet — pre-delivery orders have nothing to rate ─────
   if (!hasTerminalReview && !reviewable) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-column px-4 py-8 sm:px-6">
         <IconButton name="back" aria-label="Back to the order" onClick={backToOrder} className="-ml-2" />
         <EmptyState
           icon="clock"
@@ -187,7 +187,7 @@ export default function ReviewPage() {
   // ── Published receipt — the review the session just wrote ─────────────
   if (submitted) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-column px-4 py-8 sm:px-6">
         <Header onBack={backToOrder} />
         <ReviewPublishedView
           variant="published"
@@ -205,7 +205,7 @@ export default function ReviewPage() {
   // ── Already reviewed — terminal reviews render read-only ──────────────
   if (hasTerminalReview) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-column px-4 py-8 sm:px-6">
         <Header onBack={backToOrder} />
         <ReviewPublishedView
           variant="existing"
@@ -281,12 +281,14 @@ export default function ReviewPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[720px] px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-narrow px-4 py-8 sm:px-6">
       <Header onBack={backToOrder} />
       <ReviewComposer
         itemTitle={listing?.title ?? null}
         itemImage={listing ? getListingCoverUri(listing.images) : null}
-        orderRef={`Order #${order.id.slice(-8).toUpperCase()}`}
+        // The order contract has no friendly order number — the id is the
+        // ref, printed in full like the order surfaces do.
+        orderRef={`Order ${order.id}`}
         autoReview={hasAutoReview}
         submitting={submitting}
         onSubmit={handleSubmit}

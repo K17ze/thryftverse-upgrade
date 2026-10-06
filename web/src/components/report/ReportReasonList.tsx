@@ -7,6 +7,7 @@
  */
 
 import { Icon } from '@/components/ui/Icon';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { REPORT_REASONS, type ReportReason, type ReportReasonOption } from './reportModel';
 
 interface ReportReasonListProps<K extends string = ReportReason> {
@@ -61,15 +62,7 @@ export function ReportReasonList<K extends string = ReportReason>({
                 {reason.description}
               </span>
             </span>
-            <span
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                isSelected ? 'border-text-primary' : 'border-border'
-              }`}
-            >
-              {isSelected ? (
-                <span className="h-2.5 w-2.5 rounded-full bg-text-primary" />
-              ) : null}
-            </span>
+            <RadioMark checked={isSelected} />
           </button>
         );
       })}

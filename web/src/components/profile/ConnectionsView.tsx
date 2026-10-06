@@ -17,6 +17,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ListEnd } from '@/components/ui/ListEnd';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { BackBar } from '@/components/profile/BackBar';
@@ -53,7 +54,7 @@ function pool(user: User, kind: ConnectionKind, followingIds: string[]): User[] 
  *  skeleton, which belongs to profile surfaces). */
 export function ConnectionsSkeleton({ count = 7 }: { count?: number }) {
   return (
-    <div className="mx-auto w-full max-w-compact px-4 pt-5 sm:px-0 lg:max-w-narrow" aria-busy aria-label="Loading connections">
+    <div role="status" className="mx-auto w-full max-w-compact px-4 pt-5 sm:px-0 lg:max-w-narrow" aria-busy aria-label="Loading connections">
       <Skeleton className="h-6 w-40" />
       <Skeleton className="mt-5 h-10 w-full rounded-none" />
       <div className="mt-2">
@@ -77,7 +78,7 @@ export function ConnectionsSkeleton({ count = 7 }: { count?: number }) {
 
 function RowSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div aria-busy aria-label="Loading list">
+    <div role="status" aria-busy aria-label="Loading list">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
@@ -219,7 +220,7 @@ export function ConnectionsView({ user, kind }: { user: User; kind: ConnectionKi
               placeholder={`Search ${kind}`}
               aria-label={`Search ${kind}`}
               autoComplete="off"
-              className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-9 text-body text-input-text placeholder:text-text-muted focus:border-border focus:outline-none"
+              className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-9 text-body text-input-text placeholder:text-text-muted focus:border-border"
             />
             {query ? (
               <button
@@ -228,7 +229,7 @@ export function ConnectionsView({ user, kind }: { user: User; kind: ConnectionKi
                 aria-label="Clear search"
                 className="pressable absolute right-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-text-muted hover:text-text-primary"
               >
-                <Icon name="close" size={15} />
+                <Icon name="close" size={16} />
               </button>
             ) : null}
           </div>
@@ -283,13 +284,13 @@ export function ConnectionsView({ user, kind }: { user: User; kind: ConnectionKi
                         <Icon
                           name="verified"
                           filled
-                          size={13}
+                          size={14}
                           className="shrink-0 text-commerce-trust"
                           aria-label="Verified member"
                         />
                       ) : null}
                     </span>
-                    <span className="clamp-1 block min-w-0 text-meta text-text-muted">
+                    <span className="tnum clamp-1 block min-w-0 text-meta text-text-muted">
                       {u.subline}
                     </span>
                   </span>
@@ -326,7 +327,9 @@ export function ConnectionsView({ user, kind }: { user: User; kind: ConnectionKi
                     : 'Load more'}
               </Button>
             </div>
-          ) : null}
+          ) : (
+            <ListEnd />
+          )}
         </>
       )}
     </div>

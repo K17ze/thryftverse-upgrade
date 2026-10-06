@@ -2,7 +2,7 @@
 
 /**
  * Search owns the desktop masthead. Departments occupy a separate,
- * scrolling-away row; only the 64px masthead remains sticky.
+ * scrolling-away row; only the 72px masthead remains sticky.
  * Mobile collapses to logo + search entry; tabs live in MobileTabBar.
  */
 
@@ -43,7 +43,7 @@ export function Header() {
   return (
     <>
       <header className="sticky top-0 z-sticky border-b border-border-subtle bg-header">
-        <div className="mx-auto flex h-14 max-w-shell items-center gap-2 px-4 sm:gap-3 md:h-16 md:gap-4 md:px-6">
+        <div className="mx-auto flex h-14 max-w-shell items-center gap-2 px-4 sm:gap-3 md:h-18 md:gap-4 md:px-6">
           <Logo className="shrink-0" />
 
           {/* Search — command-center, grows to fill. Below md it collapses
@@ -66,7 +66,7 @@ export function Header() {
 
       </header>
       {/* Kept outside the sticky header so filters and buy panels retain
-          their 64px anchor. All seven departments and flyouts remain. */}
+          their 72px anchor. All seven departments and flyouts remain. */}
       <div className="relative z-elevated hidden border-b border-border-subtle bg-header md:block">
         <div className="mx-auto max-w-shell lg:px-6">
           <DepartmentNav />

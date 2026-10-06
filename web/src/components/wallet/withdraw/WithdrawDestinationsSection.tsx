@@ -7,6 +7,7 @@
  */
 
 import { Badge } from '@/components/ui/Badge';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import {
   DESTINATION_STATUS_CONFIG,
@@ -49,7 +50,7 @@ export function WithdrawDestinationsSection({
       ) : null}
 
       {payoutsError ? (
-        <div className="mt-3 rounded-lg border border-border-subtle px-4 py-4">
+        <div className="mt-3 rounded-lg border border-border px-4 py-4">
           <p className="text-body text-text-secondary">
             Your payout methods couldn&rsquo;t be loaded.
           </p>
@@ -63,7 +64,7 @@ export function WithdrawDestinationsSection({
         </div>
       ) : destinations.length === 0 ? (
         isLive && payoutAvailability === 'country_unsupported' ? (
-          <div className="mt-3 rounded-lg border border-border-subtle px-4 py-4">
+          <div className="mt-3 rounded-lg border border-border px-4 py-4">
             <p className="text-body-emphasis font-medium text-text-primary">
               {PAYOUT_GATE_COPY.countryUnsupportedTitle}
             </p>
@@ -129,16 +130,7 @@ export function WithdrawDestinationsSection({
                     </span>
                   </span>
                   {selectable ? (
-                    <span
-                      aria-hidden
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                        checked ? 'border-brand bg-brand' : 'border-border'
-                      }`}
-                    >
-                      {checked ? (
-                        <Icon name="check" size={12} className="text-text-inverse" />
-                      ) : null}
-                    </span>
+                    <RadioMark checked={checked} />
                   ) : (
                     <Badge variant={DESTINATION_STATUS_CONFIG[d.status].badge}>
                       {DESTINATION_STATUS_CONFIG[d.status].label}

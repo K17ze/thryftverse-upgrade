@@ -1,0 +1,101 @@
+'use client';
+
+/**
+ * BrandFacetChips — quiet one-line brand refinement strip derived from
+ * the result set's own brand facet (the same relaxed-base tally the
+ * refinement rail runs, busiest first). Each chip is a real link that
+ * merges the value into the current URL's facet set — the query, sort,
+ * scope and every other facet survive untouched; a selected brand's
+ * chip links back to the set with that value removed (facet-toggle
+ * parity with the rail's checkbox).
+ *
+ * The strip renders nothing while there is no result set to derive from
+ * — a loading grid, an empty run and brand-less results are the same
+ * silence. No panel, no header block: one labelled scan-line on the
+ * flat canvas.
+ */
+
+import { useMemo } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Chip } from '@/components/ui/Chip';
+import type { Listing } from '@/lib/contracts/domain';
+import {
+  writeFilterParams,
+  type ListingFilters,
+} from '@/components/filters/filterTypes';
+import { toggleValue } from '@/components/filters/FilterPrimitives';
+import { brandFacets } from './facetCounts';
+
+interface BrandFacetChipsProps {
+  /** The surfaced result set — the only source the strip may offer from. */
+  listings: Listing[];
+  /** The page's facet state — the base counts relax from and the set
+   *  each chip's link merges its toggle into. */
+  filters: ListingFilters;
+  /** Row label — the scan-line lead and the nav's accessible name. */
+  label: string;
+  /** Chip cap — one line, so only the busiest brands show. */
+  limit?: number;
+}
+
+export function BrandFacetChips({
+  listings,
+  filters,
+  label,
+  limit = 8,
+}: BrandFacetChipsProps) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const options = useMemo(
+    () => brandFacets(listings, filters).slice(0, limit),
+    [listings, filters, limit],
+  );
+  if (options.length === 0) return null;
+
+  const isSelected = (value: string) =>
+    filters.brands.some((b) => b.trim().toLowerCase() === value);
+
+  // The same write useFacetParams performs — the facet codec clears and
+  // rewrites every facet key while non-facet params (q, sort,
+  // department, page, sub) ride through untouched.
+  const hrefFor = (brand: string) => {
+    const sp = new URLSearchParams(params.toString());
+    writeFilterParams(sp, {
+      ...filters,
+      brands: toggleValue(filters.brands, brand),
+    });
+    const qs = sp.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  };
+
+  return (
+    <div className="flex items-center px-4 pb-3 pt-2 sm:px-6">
+      <span className="shrink-0 pr-2 text-caption font-medium text-text-muted">
+        {label}
+      </span>
+      <nav
+        aria-label={label}
+        className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
+      >
+        {options.map((o) => {
+          const selected = isSelected(o.value);
+          return (
+            <Chip
+              key={o.value}
+              href={hrefFor(o.label)}
+              selected={selected}
+              // A selected chip navigates to the REMOVED set — the name
+              // must still contain its visible text (WCAG 2.4.4).
+              aria-label={
+                selected ? `Remove ${o.label} brand filter` : undefined
+              }
+              className="whitespace-nowrap"
+            >
+              {o.label}
+            </Chip>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

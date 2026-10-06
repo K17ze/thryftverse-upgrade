@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function ReviewSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6" aria-busy aria-label="Loading review">
+    <div role="status" className="mx-auto max-w-column px-4 py-8 sm:px-6" aria-busy aria-label="Loading review">
       <Skeleton className="h-5 w-40" />
       <Skeleton className="mt-3 h-8 w-32" />
       <div className="mt-6 flex items-center gap-3 border-b border-border-subtle pb-4">
@@ -26,13 +26,13 @@ export function ReviewSkeleton() {
         ))}
       </div>
       <div className="mt-6 flex gap-2">
-        <Skeleton className="h-9 w-32 rounded-full" />
-        <Skeleton className="h-9 w-28 rounded-full" />
-        <Skeleton className="h-9 w-36 rounded-full" />
+        <Skeleton className="h-9 w-32 rounded-md" />
+        <Skeleton className="h-9 w-28 rounded-md" />
+        <Skeleton className="h-9 w-36 rounded-md" />
       </div>
       <Skeleton className="mt-6 h-28 rounded-md" />
       <Skeleton className="mt-6 h-11 rounded-md" />
-      <Skeleton className="mt-4 h-[52px] rounded-md" />
+      <Skeleton className="mt-4 h-13 rounded-md" />
     </div>
   );
 }

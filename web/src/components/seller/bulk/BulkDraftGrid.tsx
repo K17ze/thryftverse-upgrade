@@ -126,13 +126,13 @@ export function BulkDraftGrid({ items, publishing, onEdit, onRemove }: BulkDraft
                   <button
                     type="button"
                     onClick={() => onEdit(item)}
-                    className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-brand-subtle"
+                    className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
                   >
                     Edit
                   </button>
                   <IconButton
                     name="trash"
-                    size={15}
+                    size={16}
                     aria-label={`Remove ${item.title || 'untitled item'}`}
                     onClick={() => onRemove(item)}
                     className="text-danger-text hover:bg-danger-subtle"

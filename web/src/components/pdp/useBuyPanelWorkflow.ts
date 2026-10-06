@@ -193,7 +193,9 @@ export function useBuyPanelWorkflow(listing: Listing) {
           idempotencyKey: `save_${listing.id}`,
         });
       }
-      void toggleSaved(listing.id);
+      void toggleSaved(listing.id).then((ok) => {
+        if (!ok) show('Couldn’t save — try again', 'error');
+      });
     }
     setBoardOpen(true);
   };
@@ -256,6 +258,8 @@ export function useBuyPanelWorkflow(listing: Listing) {
           offerKeyRef.current = null;
           setOfferOpen(false);
           void queryClient.invalidateQueries({ queryKey: ['listing-offer', listing.id] });
+          void queryClient.invalidateQueries({ queryKey: ['offers'] });
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] });
           show(`Offer sent — ${formatPrice(amount)}`, 'success');
           if (offer.conversationId) {
             router.push(`/inbox/${offer.conversationId}`);
@@ -268,6 +272,10 @@ export function useBuyPanelWorkflow(listing: Listing) {
             setOfferOutcome('unknown');
             return;
           }
+          // Definitive refusal — the intent is dead server-side, so the
+          // next attempt mints a fresh key (a different amount under the
+          // old key would trip IDEMPOTENCY_PAYLOAD_MISMATCH).
+          offerKeyRef.current = commerceService.newOfferIdempotencyKey();
           show(
             parseApiError(error, 'Could not send the offer — try again.').message,
             'error',
@@ -297,6 +305,8 @@ export function useBuyPanelWorkflow(listing: Listing) {
         setOfferOutcome(null);
         setOfferOpen(false);
         void queryClient.invalidateQueries({ queryKey: ['listing-offer', listing.id] });
+        void queryClient.invalidateQueries({ queryKey: ['offers'] });
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] });
         show(`Offer sent — ${formatPrice(offer.offerPriceGbp)}`, 'success');
         if (offer.conversationId) {
           router.push(`/inbox/${offer.conversationId}`);

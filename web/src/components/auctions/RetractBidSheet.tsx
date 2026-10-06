@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { RadioMark } from '@/components/ui/CheckMark';
 import type { AuctionBid } from '@/lib/contracts/auction';
 import type { BidRetractionReason } from '@/lib/api/services/auctions';
 import { formatPrice } from '@/lib/utils/format';
@@ -78,16 +79,7 @@ export function RetractBidSheet({
                     onClick={() => setReason(option.value)}
                     className="pressable flex min-h-11 items-center gap-3 text-left text-body text-text-primary"
                   >
-                    <span
-                      aria-hidden
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                        selected ? 'border-brand' : 'border-border'
-                      }`}
-                    >
-                      {selected ? (
-                        <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-                      ) : null}
-                    </span>
+                    <RadioMark checked={selected} />
                     {option.label}
                   </button>
                 );

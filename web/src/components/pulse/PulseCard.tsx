@@ -17,9 +17,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { formatDuration } from '@/lib/data/fixtures-auctions';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import type { PulseCardModel, PulseKind } from './pulseModel';
+import { PULSE_KIND_LABEL, resolvePulseStatus } from './pulseModel';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
@@ -30,14 +30,24 @@ import { formatCount, formatPrice, timeAgo } from '@/lib/utils/format';
 
 /** Kind chips — mirrors the mobile icon/accent map (flame, bag, trending).
  *  auction_live doesn't appear here: it carries the real LIVE badge —
- *  the same red presence chip the live hub stamps on streaming rooms. */
-const KIND_META: Record<
+ *  the same red presence chip the live hub stamps on streaming rooms.
+ *  Exported for the desktop context rail, which reuses the icon/label
+ *  (the `tone` is scrim-specific — the rail maps its own canvas tones). */
+export const KIND_META: Record<
   Exclude<PulseKind, 'creator' | 'auction_live'>,
   { label: string; icon: AppIconName; tone: string }
 > = {
-  fresh_drop: { label: 'Fresh drop', icon: 'bag', tone: 'text-scrim-text-primary' },
-  price_drop: { label: 'Price drop', icon: 'offer', tone: 'text-warning' },
+  fresh_drop: { label: PULSE_KIND_LABEL.fresh_drop, icon: 'bag', tone: 'text-scrim-text-primary' },
+  price_drop: { label: PULSE_KIND_LABEL.price_drop, icon: 'offer', tone: 'text-warning' },
 };
+
+/** Scrim tones for the shared status resolver — on-media microtype only
+ *  has the two scrim text steps plus the semantic accents. */
+const SCRIM_STATUS_TONE = {
+  default: 'text-scrim-text-secondary',
+  warning: 'text-warning',
+  danger: 'text-danger-text',
+} as const;
 
 interface PulseCardProps {
   card: PulseCardModel;
@@ -99,35 +109,16 @@ export function PulseCard({ card, priority, position, total, active = true, foll
     return () => clearInterval(timer);
   }, [card.kind, card.endsAt, active]);
 
-  let meta = card.meta;
-  let metaTone = 'text-scrim-text-secondary';
-  // The LIVE signal rides the chip while the auction is actually running
-  // — an ended lot drops the badge and reports "Auction ended" instead
-  // of wearing a red presence chip that lies.
-  let auctionRunning = card.kind === 'auction_live';
-  if (card.kind === 'auction_live' && card.endsAt != null && now !== null) {
-    const msLeft = card.endsAt - now;
-    auctionRunning = msLeft > 0;
-    if (msLeft > 0) {
-      // Mobile metaAccent parity — the countdown warms as the lot closes.
-      // The bid count is a real contract field; it only appears when the
-      // auction actually has bids. Compact grammar: the chip already
-      // carries the LIVE signal, so the meta is just the countdown +
-      // standing bid (no "Ends in" prefix, no second "LIVE AUCTION").
-      meta = `${formatDuration(msLeft)} · ${formatPrice(
-        card.currentBid ?? 0,
-      )}${card.bidCount ? ` · ${card.bidCount} ${card.bidCount === 1 ? 'bid' : 'bids'}` : ''}`;
-      metaTone =
-        msLeft < 5 * 60_000
-          ? 'text-danger-text'
-          : msLeft < 60 * 60_000
-            ? 'text-warning'
-            : metaTone;
-    } else {
-      meta = 'Auction ended';
-      metaTone = 'text-scrim-text-secondary';
-    }
-  }
+  // Shared status resolution (model owns the string + semantic tone) —
+  // the desktop context rail ticks the same line off the same endsAt, so
+  // the two surfaces can never disagree about whether a lot is running.
+  // The LIVE signal rides the chip only while the auction is actually
+  // running — an ended lot reports "Auction ended" instead of wearing a
+  // red presence chip that lies.
+  const status = resolvePulseStatus(card, now);
+  const meta = status.meta;
+  const metaTone = SCRIM_STATUS_TONE[status.tone];
+  const auctionRunning = status.running;
 
   const handleLike = () => {
     if (likeItemId === null) return;
@@ -232,8 +223,8 @@ export function PulseCard({ card, priority, position, total, active = true, foll
             aria-pressed={followed}
             className={
               followed
-                ? 'pressable h-8 shrink-0 rounded-full border border-scrim-text-primary/50 px-3.5 text-label text-scrim-text-primary'
-                : 'pressable h-8 shrink-0 rounded-full bg-scrim-text-primary px-3.5 text-label text-overlay'
+                ? 'pressable h-8 shrink-0 rounded-md border border-scrim-text-primary/50 px-3.5 text-label text-scrim-text-primary'
+                : 'pressable h-8 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-label text-overlay'
             }
           >
             {followed ? 'Following' : 'Follow'}
@@ -246,14 +237,16 @@ export function PulseCard({ card, priority, position, total, active = true, foll
         {kicker ? (
           <Link
             href={card.href}
-            className="pressable pointer-events-auto mt-3 inline-flex items-center gap-1.5 rounded-full bg-overlay px-3 py-1.5"
+            className="pressable pointer-events-auto mt-3 inline-flex items-center gap-1.5 rounded-md bg-overlay px-3 py-1.5"
           >
-            <Icon name={kicker.icon} size={13} className={kicker.tone} />
+            <Icon name={kicker.icon} size={14} className={kicker.tone} />
             <span className="text-label text-scrim-text-primary">
               {kicker.label}
             </span>
             {meta ? (
-              <span className={`tnum text-meta ${metaTone}`}>· {meta}</span>
+              <span suppressHydrationWarning className={`tnum text-meta ${metaTone}`}>
+                · {meta}
+              </span>
             ) : null}
           </Link>
         ) : null}
@@ -273,12 +266,12 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               <Icon
                 name="heart"
                 filled={liked}
-                size={26}
+                size={24}
                 className={`drop-scrim ${liked ? 'text-danger-text' : 'text-scrim-text-primary'}`}
               />
             </button>
             {likeCount != null ? (
-              <span className="tnum -mt-1 text-meta font-medium text-scrim-text-primary drop-scrim">
+              <span className="tnum -mt-1 text-meta text-scrim-text-primary drop-scrim">
                 {formatCount(likeCount)}
               </span>
             ) : null}
@@ -291,7 +284,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
             aria-label={`${formatCount(card.likeCount)} likes`}
           >
             <Icon name="heart" filled size={14} className="text-scrim-text-primary drop-scrim" />
-            <span className="tnum text-meta font-medium text-scrim-text-primary drop-scrim">
+            <span className="tnum text-meta text-scrim-text-primary drop-scrim">
               {formatCount(card.likeCount)}
             </span>
           </span>
@@ -354,7 +347,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
             {card.kind === 'auction_live' ? (
               <Link
                 href={card.href}
-                className="pressable flex min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-overlay px-3 py-1.5"
+                className="pressable flex min-w-0 shrink-0 items-center gap-1.5 rounded-md bg-overlay px-3 py-1.5"
                 aria-label={
                   auctionRunning
                     ? `Live auction${meta ? ` — ${meta}` : ''} — open the auction`
@@ -363,7 +356,10 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               >
                 {auctionRunning ? <LiveBadge /> : null}
                 {meta ? (
-                  <span className={`tnum clamp-1 text-meta font-semibold ${metaTone}`}>
+                  <span
+                    suppressHydrationWarning
+                    className={`tnum clamp-1 text-meta font-semibold ${metaTone}`}
+                  >
                     {meta}
                   </span>
                 ) : null}
@@ -373,7 +369,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               <Link
                 key={item.id}
                 href={`/item/${item.id}`}
-                className="pressable flex min-w-0 max-w-55 shrink-0 items-center gap-2 rounded-full bg-overlay py-1 pl-1 pr-3"
+                className="pressable flex min-w-0 max-w-55 shrink-0 items-center gap-2 rounded-md bg-overlay py-1 pl-1 pr-3"
                 aria-label={`View ${item.title} — ${formatPrice(item.price)}`}
               >
                 {item.image ? (

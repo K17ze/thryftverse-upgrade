@@ -59,7 +59,7 @@ function TextAction({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`pressable -my-1.5 rounded-sm py-2 text-caption font-medium disabled:opacity-50 ${
+      className={`pressable tnum -my-1.5 rounded-sm py-2 text-caption font-medium disabled:opacity-50 ${
         tone === 'danger'
           ? 'text-danger-text hover:text-danger-text'
           : 'text-text-muted hover:text-text-primary'
@@ -111,7 +111,7 @@ function SellerRowActions({ auction }: { auction: AuctionViewModel }) {
   return (
     /* Indented past the media column — pl-28 tracks the mobile 96px+gap,
        lg the same alignment against the 6rem media track + gap-x-5. */
-    <div className="pb-3 pl-28 lg:pl-[7.25rem]">
+    <div className="pb-3 pl-28 lg:pl-29">
       {confirming == null ? (
         <div className="flex items-center justify-end gap-4">
           {actions.includes('accept_highest_bid') ? (
@@ -260,17 +260,20 @@ export function SellerAuctionRow({ auction }: { auction: AuctionViewModel }) {
             <span className="flex items-end justify-between gap-3">
               <span className="tnum text-price-list font-semibold text-text-primary">
                 {price.prefix ? (
-                  <span className="text-meta font-medium text-text-secondary">{price.prefix}</span>
+                  <span className="text-meta text-text-secondary">{price.prefix}</span>
                 ) : null}
                 {formatPrice(price.amount)}
               </span>
               <span className="inline-flex items-center gap-1 pb-0.5 text-meta text-text-secondary">
                 {presentation.actionLabel}
-                <Icon name="forward" size={13} className="text-text-muted" />
+                <Icon name="forward" size={14} className="text-text-muted" />
               </span>
             </span>
             <span className="mt-1.5 flex items-center justify-between gap-3">
-              <span className={`tnum clamp-1 text-meta ${TONE_CLASS[presentation.leadingTone]}`}>
+              <span
+                suppressHydrationWarning
+                className={`tnum clamp-1 text-meta ${TONE_CLASS[presentation.leadingTone]}`}
+              >
                 {presentation.leadingLabel}
               </span>
               {meta.length > 0 ? (
@@ -296,13 +299,16 @@ export function SellerAuctionRow({ auction }: { auction: AuctionViewModel }) {
         <span className="hidden min-w-0 lg:block">
           <span className="tnum block text-body-emphasis font-semibold text-text-primary">
             {price.prefix ? (
-              <span className="text-meta font-medium text-text-secondary">{price.prefix}</span>
+              <span className="text-meta text-text-secondary">{price.prefix}</span>
             ) : null}
             {formatPrice(price.amount)}
           </span>
         </span>
         <span className="hidden min-w-0 lg:block">
-          <span className={`tnum clamp-1 block text-meta ${TONE_CLASS[presentation.leadingTone]}`}>
+          <span
+            suppressHydrationWarning
+            className={`tnum clamp-1 block text-meta ${TONE_CLASS[presentation.leadingTone]}`}
+          >
             {presentation.leadingLabel}
           </span>
         </span>
@@ -311,7 +317,7 @@ export function SellerAuctionRow({ auction }: { auction: AuctionViewModel }) {
         </span>
         <span className="hidden items-center gap-1 text-meta text-text-secondary lg:flex lg:justify-self-end">
           {presentation.actionLabel}
-          <Icon name="forward" size={13} className="text-text-muted" />
+          <Icon name="forward" size={14} className="text-text-muted" />
         </span>
       </Link>
       <SellerRowActions auction={auction} />

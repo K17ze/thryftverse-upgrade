@@ -23,6 +23,8 @@ import { BagEmptyRecovery } from '@/components/bag/BagEmptyRecovery';
 import { BagBundleSuggestions } from '@/components/bag/BagBundleSuggestions';
 import { BagOrderSummary } from '@/components/bag/BagOrderSummary';
 import { useBagWorkflow } from '@/components/bag/useBagWorkflow';
+import { liveBundleLedgerLabel } from '@/lib/commerce/bundlePricing';
+import { DATA_MODE } from '@/lib/api/client';
 
 export default function BagPage() {
   const router = useRouter();
@@ -41,11 +43,16 @@ export default function BagPage() {
       <>
         <EmptyState
           icon="bag"
+          titleAs="h1"
           title={pruned > 0 ? 'Nothing left in your bag' : 'Your bag is empty'}
           subtitle={
             pruned > 0
               ? `${pruned} ${pruned === 1 ? 'item is' : 'items are'} no longer available and ${pruned === 1 ? 'was' : 'were'} removed from view.`
-              : 'Save items to your bag and check out in one go — bundles from the same seller ship together.'
+              : DATA_MODE === 'live'
+                ? // Live bills postage per item — "ship together" would
+                  // imply a combined charge (W27-D).
+                  'Save items to your bag and check out in one go — bundle discounts apply to same-seller orders.'
+                : 'Save items to your bag and check out in one go — bundles from the same seller ship together.'
           }
           actionLabel="Start shopping"
           actionVariant="primary"
@@ -101,6 +108,13 @@ export default function BagPage() {
                 group={group}
                 onRemove={workflow.handleRemoveItem}
                 onSaveForLater={workflow.handleSaveForLater}
+                liveBundlePct={workflow.bundlePcts.get(group.sellerId) ?? 0}
+                liveBundleSaving={
+                  workflow.liveBundle?.bySeller.get(group.sellerId)?.savingGbp ?? 0
+                }
+                liveHasMoreStock={workflow.bundleGroups.some(
+                  (g) => g.sellerId === group.sellerId,
+                )}
               />
             ))}
           </div>
@@ -117,6 +131,7 @@ export default function BagPage() {
           itemsCount={workflow.items.length}
           totals={workflow.totals}
           bundleDiscount={workflow.bundleDiscount}
+          bundleDiscountLabel={liveBundleLedgerLabel(workflow.liveBundle?.bySeller)}
           promoDiscount={workflow.promoDiscount}
           postageDeferred={workflow.postageDeferred}
           payableTotal={workflow.payableTotal}

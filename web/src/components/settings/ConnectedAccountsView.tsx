@@ -90,7 +90,7 @@ export function ConnectedAccountsView() {
 
   if (isLive ? liveAccounts.isLoading : !hydrated) {
     return (
-      <div aria-busy aria-label="Loading connected accounts">
+      <div role="status" aria-busy aria-label="Loading connected accounts">
         {[0, 1].map((i) => (
           <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}

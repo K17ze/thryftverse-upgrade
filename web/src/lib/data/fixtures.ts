@@ -64,7 +64,9 @@ export const USERS: User[] = [
     following: 12,
     isVerified: true,
     badges: [],
-    lastSeen: 'Just now',
+    // Authored relative time only — 'Just now'/'Now' render as the
+    // realtime claim "Active now", which fixture presence can't make.
+    lastSeen: '12 minutes ago',
     listingCount: 15,
     bio: 'Menswear, archival workwear and the occasional grail.',
     trustLevel: 'identity',
@@ -153,7 +155,7 @@ export const USERS: User[] = [
     following: 214,
     isVerified: true,
     badges: [],
-    lastSeen: 'Now',
+    lastSeen: '26 minutes ago',
     listingCount: 6,
     bio: 'Buying more than I sell.',
     trustLevel: 'identity',
@@ -862,7 +864,8 @@ export const CONVERSATIONS: Conversation[] = [
     lastMessage: 'Can do £135 if you take it today',
     lastMessageTime: '2m',
     unread: true,
-    isOnline: true,
+    // No fixture presence — isOnline is a realtime signal demo data can't
+    // truthfully claim, so the row renders no online dot / "Active now".
     listing: {
       id: 'l4',
       title: 'Nike Air Jordan 1 Retro High OG',
@@ -1322,17 +1325,19 @@ export const SIZE_GUIDES: SizeGuide[] = [
  * purchases from a single seller.
  *
  * Provenance: the mobile app ships no percentage bundle discount — its
- * BundleBagScreen explicitly declines to fabricate tiers, and the only
- * seller control is a "bundle discount on postage" toggle
- * (postagePreferences.bundleDiscount). For the web fixture build we adopt
- * one honest, Vinted-style tier: 10% off item prices when a seller group
- * reaches 3+ in-bag items. The discount applies to that group's item
+ * BundleBagScreen explicitly declines to fabricate tiers. The real seller
+ * controls are the "bundle discount" switch plus a 0–50% rate
+ * (users.bundle_discount_pct, migration 346) priced server-side with a
+ * 2-item minimum. For the web fixture build we adopt one honest tier that
+ * mirrors that policy: 10% off item prices when a seller group reaches
+ * 2+ in-bag items. The discount applies to that group's item
  * subtotal only — Buyer Protection and shipping are untouched — and is
  * rounded to pence.
  */
 export const BUNDLE_RULE = {
-  /** Minimum in-bag items from one seller before the discount applies. */
-  minItems: 3,
+  /** Minimum in-bag items from one seller before the discount applies —
+   *  server canon (lib/orderPricing.ts BUNDLE_DISCOUNT_MIN_ITEMS). */
+  minItems: 2,
   /** Fraction off the seller group's item subtotal (0.10 = 10%). */
   discountPct: 0.1,
 } as const;

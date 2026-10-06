@@ -33,7 +33,7 @@ export function DispatchExtensionBanner({
 
   if (isBuyer && canRespondExtension) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-4">
+      <div className="rounded-lg border border-border bg-surface-alt p-4">
         <div className="flex items-start gap-2.5">
           <Icon name="clock" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
           <div className="min-w-0 flex-1">

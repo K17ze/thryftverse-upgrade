@@ -16,6 +16,7 @@ import type { Conversation } from '@/lib/contracts/domain';
 import { formatPrice } from '@/lib/utils/format';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useReadReceiptsEnabled } from '@/lib/store/chatPrefs';
+import { useConversationTyping } from '@/lib/hooks/inbox-typing';
 import { Avatar } from '@/components/ui/Avatar';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
@@ -48,16 +49,16 @@ function DeliveryGlyph({ status }: { status: InboxDeliveryStatus }) {
   if (effective === 'read') {
     return (
       <span className="inline-flex shrink-0 text-brand" role="img" aria-label="Read">
-        <Icon name="check" size={13} />
-        <Icon name="check" size={13} className="-ml-2.5" />
+        <Icon name="check" size={14} />
+        <Icon name="check" size={14} className="-ml-2.5" />
       </span>
     );
   }
   // sent + delivered — muted single/double check
   return (
     <span className="inline-flex shrink-0 text-text-muted" role="img" aria-label={effective === 'delivered' ? 'Delivered' : 'Sent'}>
-      <Icon name="check" size={13} />
-      {effective === 'delivered' ? <Icon name="check" size={13} className="-ml-2.5" /> : null}
+      <Icon name="check" size={14} />
+      {effective === 'delivered' ? <Icon name="check" size={14} className="-ml-2.5" /> : null}
     </span>
   );
 }
@@ -94,6 +95,11 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
   // Mobile parity (InboxRow → deriveInboxCommerceBadge): money in flight
   // surfaces beside the listing title — order > offer > listing terminal.
   const commerceBadge = deriveInboxCommerceBadge(c);
+  // Per-row typing (mobile InboxConversationRow isTyping): someone typing
+  // in this conversation replaces the preview with phase-offset dots —
+  // fed by the shared inbox typing map, so it costs no per-row
+  // subscription and re-renders this row alone.
+  const typing = useConversationTyping(c.id);
   const commerceToneClass: Record<CommerceBadgeTone, string> = {
     brand: 'text-brand',
     success: 'text-success-text',
@@ -102,25 +108,21 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
     neutral: 'text-text-muted',
   };
 
+  // No aria-label on the row. It already prints everything a label would
+  // summarise — the name, the timestamp, the member count, the Draft marker,
+  // the deal chip, the unread markers (their glyphs carry their own labels),
+  // the muted and pinned glyphs. A composed label over that content is a
+  // duplicate and, the moment the two drift, a WCAG 2.4.4 violation: the
+  // visible text has to be part of the accessible name. State that is *not*
+  // visible stays available to assistive tech as sr-only text instead — here
+  // the typing state.
   return (
     <Link
       href={`/inbox/${c.id}`}
       data-conversation-row
       aria-current={active ? 'page' : undefined}
-      aria-label={[
-        title,
-        group && count ? `group, ${count} members` : null,
-        draft ? `Draft: ${draft}` : preview || null,
-        formatInboxTimestamp(c.lastMessageTime),
-        c.listing ? `about ${c.listing.title}` : null,
-        commerceBadge ? commerceBadge.label : null,
-        unread ? 'unread' : null,
-        muted ? 'muted' : null,
-      ]
-        .filter(Boolean)
-        .join(', ')}
       className={`pressable flex min-h-[var(--density-row-height)] items-center gap-3 px-4 py-[var(--density-row-py)] focus-visible:bg-row-pressed focus-visible:outline-none ${
-        active ? 'bg-surface-alt' : 'hover:bg-row-pressed'
+        active ? 'bg-surface-alt' : 'hover:bg-row active:bg-row-pressed'
       }`}
     >
       <div className="relative shrink-0">
@@ -161,13 +163,13 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
               {title}
             </span>
             {!group && c.participantVerified ? (
-              <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+              <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
             ) : null}
             {muted ? (
-              <Icon name="notificationsOff" size={13} className="shrink-0 text-text-muted" aria-label="Muted" />
+              <Icon name="notificationsOff" size={14} className="shrink-0 text-text-muted" aria-label="Muted" />
             ) : null}
             {pinned ? (
-              <Icon name="pin" size={13} className="shrink-0 text-text-muted" aria-label="Pinned" />
+              <Icon name="pin" size={14} className="shrink-0 text-text-muted" aria-label="Pinned" />
             ) : null}
           </span>
           <span
@@ -190,17 +192,38 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
             </span>
           ) : null}
           {delivery ? <DeliveryGlyph status={delivery} /> : null}
-          <span
-            className={`clamp-1 flex-1 text-body ${
-              draft
-                ? 'text-text-secondary'
-                : unread
-                  ? 'font-semibold text-text-primary'
-                  : 'text-text-secondary'
-            }`}
-          >
-            {preview}
-          </span>
+          {typing ? (
+            // Typing dots — the mobile TypingDots grammar (brand, 5px,
+            // phase-offset pulse) taking the preview's slot; the dots are
+            // presentational and the sr-only text carries the state. The
+            // wrap holds the preview's 20px line height so the row never
+            // jiggles as typing starts/stops, and the global reduced-motion
+            // squash renders them static.
+            <>
+              <span className="flex h-5 flex-1 items-center gap-0.75" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className="h-[5px] w-[5px] animate-pulse rounded-full bg-brand"
+                    style={{ animationDelay: `${i * 200}ms` }}
+                  />
+                ))}
+              </span>
+              <span className="sr-only">{title} is typing</span>
+            </>
+          ) : (
+            <span
+              className={`clamp-1 flex-1 text-body ${
+                draft
+                  ? 'text-text-secondary'
+                  : unread
+                    ? 'font-semibold text-text-primary'
+                    : 'text-text-secondary'
+              }`}
+            >
+              {preview}
+            </span>
+          )}
           {/* Deal context — the commerce badge slot (mobile parity):
               a quiet title · state chip so a marketplace thread reads as
               a deal-in-progress, not chatter. A commerce badge can exist
@@ -251,9 +274,12 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
       </div>
 
       {c.listing?.image ? (
+        // The listing title is already printed one column to the left
+        // (line 235), so the thumbnail repeats a name the row is about —
+        // decorative here, and a duplicate alt is noise on a screen reader.
         <AppImage
           src={c.listing.image}
-          alt={c.listing.title}
+          alt=""
           sizes="40px"
           className="h-10 w-10 shrink-0 rounded-md"
           fallbackIcon="bag"

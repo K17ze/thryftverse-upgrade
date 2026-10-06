@@ -27,7 +27,7 @@ import { useSupportTickets } from './useSupportTickets';
 
 function HubSkeleton() {
   return (
-    <div aria-busy aria-label="Loading support">
+    <div role="status" aria-busy aria-label="Loading support">
       <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-7 w-32" />
@@ -38,7 +38,7 @@ function HubSkeleton() {
           <div key={i} className="flex items-center gap-3.5 border-b border-border-subtle py-4">
             <Skeleton className="h-9 w-9 rounded-full" />
             <Skeleton className="h-4 flex-1" style={{ maxWidth: `${60 - i * 8}%` }} />
-            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-6 w-16 rounded-md" />
           </div>
         ))}
       </div>
@@ -179,7 +179,7 @@ export function SupportHub() {
       {/* Right rail on desktop — articles and contact compose beside
           the case list; on mobile the aside is a plain block so the
           sections keep their authored order. */}
-      <aside className="lg:sticky lg:top-20 lg:self-start">
+      <aside aria-label="Articles and contact" className="lg:sticky lg:top-20 lg:self-start">
 
       {/* Popular articles */}
       <section aria-label="Popular articles" className="mt-10 px-4 sm:px-6 lg:mt-8">

@@ -153,9 +153,11 @@ export function Sheet({
         className="flex max-h-[88dvh] flex-col rounded-t-sheet bg-surface shadow-modal sm:max-h-[85dvh] sm:rounded-lg sm:border sm:border-border"
         style={{
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
-          // Snap-back animates on release; while the finger is down the
-          // panel tracks it with no lag.
-          transition: dragging ? 'none' : 'transform 180ms var(--ease-standard)',
+          // Snap-back animates on release (frame-locked short-3, UPX-1);
+          // while the finger is down the panel tracks it with no lag.
+          transition: dragging
+            ? 'none'
+            : 'transform var(--motion-duration-short-3) var(--ease-standard)',
         }}
       >
         {/* Mobile grab handle — real drag-to-dismiss: pull down ≥96px to

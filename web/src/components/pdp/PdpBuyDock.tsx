@@ -20,12 +20,14 @@ import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
+import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 import { parseApiError } from '@/lib/api/http';
 import * as commerceService from '@/lib/api/services/commerce';
 import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
 import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 import { recordSentOffer } from '@/lib/data/fixtures-commerce';
 import { useMyListingOffer, useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
+import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { formatPrice } from '@/lib/utils/format';
 import dynamic from 'next/dynamic';
 import type { Listing } from '@/lib/contracts/domain';
@@ -84,6 +86,10 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
     !isOwner && !sellerBlocked && caps.canOffer,
   );
 
+  // "Browse similar" lands on the item's real category page when the
+  // taxonomy resolves it — a sold dock never dead-ends on /explore.
+  const similarHref = useSimilarBrowseHref(listing);
+
   if (isOwner) return null;
 
   const handleSendOffer = (amount: number, expiryHours: number) => {
@@ -122,20 +128,25 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
 
   return (
     <div
-      className="fixed inset-x-0 bottom-[68px] z-sticky border-t border-border-subtle bg-background px-4 pb-3 pt-2.5 md:bottom-0 lg:hidden"
+      className="fixed inset-x-0 bottom-17 z-sticky border-t border-border-subtle bg-background px-4 pb-3 pt-2.5 md:bottom-0 lg:hidden"
       role="region"
       aria-label="Purchase"
     >
-      <div className="mx-auto flex max-w-[720px] items-center gap-3">
+      <div className="mx-auto flex max-w-narrow items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-1.5">
             <p className="tnum text-price-list font-bold text-text-primary">
               {listing.price > 0 ? formatPrice(listing.price) : '—'}
             </p>
-            {listing.shippingPayer === 'seller' ||
-            (typeof listing.shippingPrice === 'number' && listing.shippingPrice === 0) ? (
+            {/* W30-A: the order write honours shipping_payer — a 'seller'
+                line bills £0, so the covered claim is true in live mode.
+                A bare "0 shipping" price still isn't a payer flag —
+                fixture only. */}
+            {(listing.shippingPayer === 'seller' ||
+            (DATA_MODE !== 'live' &&
+            typeof listing.shippingPrice === 'number' && listing.shippingPrice === 0)) ? (
               <span className="text-meta text-commerce-trust">
-                Free delivery
+                {SELLER_COVERED_POSTAGE_LABEL}
               </span>
             ) : null}
           </div>
@@ -146,7 +157,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           ) : null}
           {listing.authenticity?.status === 'verified' ? (
             <span className="flex items-center gap-1 text-meta text-commerce-trust">
-              <Icon name="verified" size={11} />
+              <Icon name="verified" size={12} />
               <span>Authentic</span>
             </span>
           ) : null}
@@ -155,7 +166,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           <Button
             variant="secondary"
             size="md"
-            onClick={() => router.push('/explore')}
+            onClick={() => router.push(similarHref)}
           >
             Browse similar
           </Button>
@@ -174,7 +185,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             <Button
               variant="secondary"
               size="md"
-              onClick={() => router.push('/explore')}
+              onClick={() => router.push(similarHref)}
             >
               Browse similar
             </Button>
@@ -210,7 +221,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             <Button
               variant="primary"
               size="lg"
-              className="min-w-[130px]"
+              className="min-w-32.5"
               onClick={() => {
                 if (!requireAuth('purchase')) return;
                 router.push(`/checkout?item=${listing.id}`);
@@ -223,13 +234,18 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
       </div>
       {wall}
 
-      <OfferSheet
-        open={offerOpen}
-        onClose={() => setOfferOpen(false)}
-        listing={listing}
-        busy={offerSending}
-        onSend={handleSendOffer}
-      />
+      {/* Gate on the open flag — an always-mounted dynamic sheet still
+          fetches its chunk eagerly; mounting only while open keeps the
+          composer off the PDP bundle until the Offer CTA fires. */}
+      {offerOpen ? (
+        <OfferSheet
+          open
+          onClose={() => setOfferOpen(false)}
+          listing={listing}
+          busy={offerSending}
+          onSend={handleSendOffer}
+        />
+      ) : null}
     </div>
   );
 }

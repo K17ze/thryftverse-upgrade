@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AppImage } from '@/components/ui/AppImage';
+import { Rail } from '@/components/ui/Rail';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
 import { data } from '@/lib/api/client';
@@ -58,18 +59,13 @@ export function StoryRail() {
   if (sorted.length === 0) return null;
 
   return (
-    /* APG carousel: named group region carries the count, the scroller is
-       the list, each tile announces as a slide. */
-    <div
-      role="group"
-      aria-roledescription="carousel"
-      aria-label={`Poster stories, ${sorted.length} ${sorted.length === 1 ? 'item' : 'items'}`}
+    /* APG carousel + desktop edge affordances come from the shared Rail;
+       the scroller keeps this rail's own tight gap/gutter grammar. */
+    <Rail
+      label="Poster stories"
+      count={sorted.length}
+      scrollerClassName="gap-2 px-4 py-3 sm:px-6"
     >
-      <div
-        className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 sm:px-6"
-        role="list"
-        aria-label="Poster stories"
-      >
       {sorted.map((story, idx) => {
         const isUnwatched = !story.seen;
         // The count badge rides the first unwatched tile (mobile parity).
@@ -82,13 +78,23 @@ export function StoryRail() {
         // in the aria-label.
         const handle = `@${(story.username || 'member').split(/[._-]/, 1)[0] || 'member'}`;
         const nameFits = handle.length <= 8;
+        // WCAG 2.5.3 — the accessible name must open with the text a
+        // sighted voice user actually sees: the truncated handle chip
+        // (when shown) then the "N new" badge. The full handle and the
+        // action trail it.
+        const visibleLabel = [
+          nameFits ? handle : null,
+          showBadge ? `${unwatched} new` : null,
+        ]
+          .filter(Boolean)
+          .join(' ');
         return (
           /* listitem wraps the link — the role on the anchor itself
              would strip its implicit link role (see EntryBand). */
           <div key={story.id} role="listitem" aria-roledescription="slide" className="shrink-0">
           <Link
             href={`/poster/${story.id}`}
-            aria-label={`Open poster story${story.username ? ` by @${story.username}` : ''}${isUnwatched ? ', new' : ''}`}
+            aria-label={`${visibleLabel ? `${visibleLabel} — ` : ''}poster story${story.username ? ` by @${story.username}` : ''}${isUnwatched ? ', new' : ''}`}
             className="pressable group relative block"
           >
             {/* Ring state — solid brand while unwatched, hairline once
@@ -137,7 +143,6 @@ export function StoryRail() {
           </div>
         );
       })}
-      </div>
-    </div>
+    </Rail>
   );
 }

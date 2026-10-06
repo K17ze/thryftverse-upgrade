@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function ConversationListSkeleton() {
   return (
-    <div className="px-4" aria-busy aria-label="Loading conversations">
+    <div role="status" className="px-4" aria-busy aria-label="Loading conversations">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 py-[var(--density-row-py)]">
           <Skeleton className="h-10 w-10 shrink-0 rounded-full" />

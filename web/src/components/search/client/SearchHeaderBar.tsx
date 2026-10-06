@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { SearchField } from '../SearchField';
 import { SearchAutocompleteDropdown } from './SearchAutocompleteDropdown';
 import type { QuerySuggestion } from '../searchMatch';
@@ -47,7 +48,7 @@ export function SearchHeaderBar({
     // global header carries search, so this bar stays a mobile affair.
     <div className={`px-4 pt-4 sm:px-6 ${isLanding ? '' : 'md:hidden'}`}>
       <div
-        className="flex max-w-2xl items-center gap-1"
+        className="flex max-w-column items-center gap-1"
         onBlur={onBlurContainer}
       >
         <div className="relative min-w-0 flex-1">
@@ -76,20 +77,24 @@ export function SearchHeaderBar({
             />
           ) : null}
         </div>
-        {/* Photo-search entry */}
-        <Link
-          href="/search/visual"
-          aria-label="Search by photo"
-          className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-brand-subtle hover:text-text-primary"
-        >
-          <Icon name="camera" size={20} />
-        </Link>
+        {/* Photo-search entry — hidden on the landing, where the body
+            carries the same destination as a labeled row (one surface
+            per control). On a results view this icon is the only entry. */}
+        {isLanding ? null : (
+          <IconButton
+            name="camera"
+            href="/search/visual"
+            aria-label="Search by photo"
+            size={20}
+            className="shrink-0"
+          />
+        )}
       </div>
       <Link
         href={chatHref}
         className="pressable mt-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-caption font-medium text-text-muted hover:text-text-primary"
       >
-        <Icon name="chat" size={13} />
+        <Icon name="chat" size={14} />
         Refine in chat
       </Link>
     </div>

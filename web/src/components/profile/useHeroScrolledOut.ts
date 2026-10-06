@@ -8,7 +8,7 @@
  *
  * Scroll-based rather than IntersectionObserver because the threshold is
  * the hero's bottom edge crossing the sticky site header — 56px below
- * md, 64px from md — which a resize-aware listener reads directly. The
+ * md, 72px from md — which a resize-aware listener reads directly. The
  * ref is a callback so the listeners attach when the hero mounts, not
  * when the component does — the hero can land after an async profile
  * resolve.
@@ -25,7 +25,7 @@ export function useHeroScrolledOut<T extends HTMLElement = HTMLDivElement>() {
   useEffect(() => {
     if (!heroEl) return;
     const update = () => {
-      const headerH = window.matchMedia('(min-width: 768px)').matches ? 64 : 56;
+      const headerH = window.matchMedia('(min-width: 768px)').matches ? 72 : 56;
       setScrolledOut(heroEl.getBoundingClientRect().bottom <= headerH);
     };
     update();

@@ -10,7 +10,7 @@ interface OrdersSearchBarProps {
 
 export function OrdersSearchBar({ query, onChange, onClear }: OrdersSearchBarProps) {
   return (
-    <div className="mt-4 flex h-11 items-center rounded-lg border border-border bg-input px-3.5 focus-within:border-text-muted lg:max-w-md">
+    <div className="mt-4 flex h-11 items-center rounded-lg border border-border bg-input px-3.5 focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand lg:max-w-dialog">
       <Icon name="search" size={16} className="shrink-0 text-text-muted" />
       <input
         type="search"

@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function MemberListSkeleton() {
   return (
-    <div className="px-4" aria-busy aria-label="Loading people">
+    <div role="status" className="px-4" aria-busy aria-label="Loading people">
       {Array.from({ length: 5 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 py-2.5">
           <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
@@ -68,7 +68,7 @@ export function UserResultList({
           disabled={disabled}
           onClick={() => onPick(u)}
           aria-label={`Message ${u.username}`}
-          className="pressable flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-row-pressed"
+          className="pressable flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-alt"
         >
           <Avatar src={u.avatar} name={u.username} size={40} />
           <span className="min-w-0 flex-1">
@@ -77,7 +77,7 @@ export function UserResultList({
                 {u.username}
               </span>
               {u.isVerified ? (
-                <Icon name="verified" filled size={13} className="shrink-0 text-commerce-trust" />
+                <Icon name="verified" filled size={14} className="shrink-0 text-commerce-trust" />
               ) : null}
             </span>
             <span className="clamp-1 block text-meta text-text-muted">

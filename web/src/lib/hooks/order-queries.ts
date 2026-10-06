@@ -14,7 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { data, DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import { allCommerceOrders, orderEnrichmentFor } from '@/lib/data/fixtures-commerce';
-import type { CommerceOrder, OrderAuthentication } from '@/lib/contracts/domain';
+import type { CommerceOrder, OrderAuthentication, OrderSaleReceipt } from '@/lib/contracts/domain';
 import { isTerminalStatus } from '@/components/orders/orderCapabilities';
 
 // Native polling cadence (frontend/src/hooks/orders/useOrderDetail.ts):
@@ -94,5 +94,28 @@ export function useOrderAuthentication(orderId: string) {
             return LIVE_POLL_MS;
           }
         : undefined,
+  });
+}
+
+/**
+ * GET /orders/:id/sale-receipt — the live-sale "video receipt" (W28-A).
+ * Party-gated server-side; `null` is the honest verdict for an order that
+ * was not a live sale (the section stays hidden).
+ *
+ * Fixture mode resolves the authored enrichment receipt and marks it
+ * `isPreview` — the simulated receipt is always labelled, never passed
+ * off as a real clip. No polling: the clip's lifecycle moves with the
+ * session, not the order.
+ */
+export function useOrderSaleReceipt(orderId: string) {
+  return useQuery<OrderSaleReceipt | null>({
+    queryKey: ['order', orderId, 'sale-receipt'],
+    queryFn: async ({ signal }) => {
+      if (DATA_MODE === 'live') {
+        return commerceService.fetchOrderSaleReceipt(orderId, signal);
+      }
+      const receipt = orderEnrichmentFor(orderId).saleReceipt ?? null;
+      return receipt ? { ...receipt, isPreview: true } : null;
+    },
   });
 }

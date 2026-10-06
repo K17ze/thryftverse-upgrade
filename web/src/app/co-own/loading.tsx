@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
  *  title + meta line over hairline rows of unit/ledger data. */
 export default function Loading() {
   return (
-    <div
+    <div role="status"
       className="mx-auto w-full max-w-measure px-4 pb-16 pt-8 sm:px-6"
       aria-busy
       aria-label="Loading co-own"

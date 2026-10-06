@@ -21,12 +21,12 @@ export function DemandTerminalState({ demand }: { demand: SellerVerificationDema
   return (
     <DemandShell>
       <div className="flex flex-col items-center py-12 text-center" aria-live="polite">
-        <Icon name={meta.icon} size={36} className="text-text-muted" />
+        <Icon name={meta.icon} size={40} className="text-text-muted" />
         <h2 className="mt-5 text-section-title font-semibold text-text-primary">
           {demand.status === 'expired' ? 'Deadline passed' : meta.label}
         </h2>
-        <p className="mt-1.5 max-w-sm text-body text-text-secondary">{copy}</p>
-        <div className="mt-8 flex w-full max-w-sm flex-col gap-2.5">
+        <p className="mt-1.5 max-w-copy text-body text-text-secondary">{copy}</p>
+        <div className="mt-8 flex w-full max-w-copy flex-col gap-2.5">
           <Button
             variant="secondary"
             size="md"

@@ -26,7 +26,7 @@ export function InfoSection({
     <section className="mt-6 first:mt-0">
       {title ? (
         <h2
-          className={`px-4 pb-1.5 text-meta font-semibold uppercase tracking-wide ${
+          className={`px-4 pb-1.5 text-label ${
             danger ? 'text-danger-text' : 'text-text-muted'
           }`}
         >
@@ -103,7 +103,7 @@ export function InfoRow({
         <Spinner size={16} tone="neutral" label="Working" />
       ) : null}
       {detail ? (
-        <span className="clamp-1 max-w-[38%] shrink-0 text-right text-meta text-text-muted">
+        <span className="tnum clamp-1 max-w-[38%] shrink-0 text-right text-meta text-text-muted">
           {detail}
         </span>
       ) : null}
@@ -120,7 +120,7 @@ export function InfoRow({
         <Link
           href={href}
           aria-label={ariaLabel ?? label}
-          className="pressable block hover:bg-row-pressed"
+          className="pressable block hover:bg-row active:bg-row-pressed"
         >
           {body}
         </Link>
@@ -130,7 +130,7 @@ export function InfoRow({
           onClick={onPress}
           disabled={busy}
           aria-label={ariaLabel ?? label}
-          className="pressable block w-full text-left hover:bg-row-pressed"
+          className="pressable block w-full text-left hover:bg-row active:bg-row-pressed"
         >
           {body}
         </button>

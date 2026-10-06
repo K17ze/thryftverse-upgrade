@@ -85,7 +85,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search boards"
             aria-label="Search boards"
-            className="min-w-0 flex-1 bg-transparent text-body text-text-primary outline-none placeholder:text-text-muted"
+            className="min-w-0 flex-1 bg-transparent text-body text-text-primary placeholder:text-text-muted"
           />
         </label>
       </div>
@@ -96,11 +96,11 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
       >
         {recentBoards.length > 0 ? (
           <>
-            <li aria-hidden className="px-3 pb-1 pt-2 text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <li aria-hidden className="px-3 pb-1 pt-2 text-label text-text-muted">
               Recent
             </li>
             {recentBoards.map(renderRow)}
-            <li aria-hidden className="px-3 pb-1 pt-3 text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <li aria-hidden className="px-3 pb-1 pt-3 text-label text-text-muted">
               All boards
             </li>
           </>
@@ -132,7 +132,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
                 placeholder="Board name"
                 aria-label="New board name"
                 maxLength={60}
-                className="h-10 min-w-0 flex-1 rounded-lg bg-surface-alt px-3 text-body text-text-primary outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+                className="h-10 min-w-0 flex-1 rounded-lg bg-surface-alt px-3 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
               />
               <button
                 type="button"
@@ -147,7 +147,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="pressable flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-row"
+              className="pressable flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-alt"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-md border border-dashed border-border text-text-muted">
                 <Icon name="plus" size={20} />

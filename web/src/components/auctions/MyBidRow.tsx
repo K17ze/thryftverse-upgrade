@@ -201,7 +201,7 @@ export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
           {/* Status + bid stack under the title below lg; from lg up they
               lift into their own columns (the meta lines hide there). */}
           <p className={`mt-0.5 flex items-center gap-1 text-caption font-semibold lg:hidden ${info.tone}`}>
-            <Icon name={info.icon} size={13} />
+            <Icon name={info.icon} size={14} />
             {info.label}
           </p>
           <p className="tnum mt-0.5 text-meta text-text-secondary lg:hidden">
@@ -211,7 +211,7 @@ export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
 
         {/* Status column — desktop table cell. */}
         <p className={`hidden w-32 shrink-0 items-center gap-1 text-caption font-semibold lg:flex ${info.tone}`}>
-          <Icon name={info.icon} size={13} />
+          <Icon name={info.icon} size={14} />
           {info.label}
         </p>
 
@@ -221,7 +221,9 @@ export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
         </p>
 
         <div className="flex shrink-0 flex-col items-end gap-1.5 lg:w-44">
-          <span className={endTone}>{endText}</span>
+          <span suppressHydrationWarning className={endTone}>
+            {endText}
+          </span>
           {action}
         </div>
       </div>

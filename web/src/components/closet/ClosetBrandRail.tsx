@@ -10,6 +10,7 @@
  */
 
 import { Chip } from '@/components/ui/Chip';
+import { Rail } from '@/components/ui/Rail';
 import type { ClosetFacet } from './closetFilters';
 
 interface ClosetBrandRailProps {
@@ -35,45 +36,48 @@ export function ClosetBrandRail({
   onTogglePriceDrops,
   padded = true,
 }: ClosetBrandRailProps) {
-  // Carousel semantics bound the strip to a countable object; the chips
-  // keep their native button + aria-pressed semantics (they're filter
-  // toggles, not slides — putting listitem on them would strip that).
+  // Carousel semantics bound the strip to a countable object; each chip
+  // sits in a listitem wrapper so the Chip keeps its native button +
+  // aria-pressed semantics (they're filter toggles — putting listitem on
+  // the chip itself would strip that).
   const chipCount =
     (priceDrops > 0 ? 1 : 0) + (brands.length > 0 ? brands.length + 1 : 0);
   return (
-    <div
-      role="group"
-      className={`no-scrollbar flex gap-1.5 overflow-x-auto whitespace-nowrap pb-3 ${padded ? 'px-4 sm:px-6' : ''}`}
-      aria-roledescription="carousel"
-      aria-label={`Filter this closet, ${chipCount} filter${chipCount === 1 ? '' : 's'}`}
+    <Rail
+      label="Filter this closet"
+      count={chipCount}
+      scrollerClassName={`gap-1.5 whitespace-nowrap pb-3 ${padded ? 'px-4 sm:px-6' : ''}`}
     >
       {priceDrops > 0 ? (
-        <Chip
-          selected={priceDropsSelected}
-          icon="pricetag"
-          aria-label={`Show price drops only — ${priceDrops} item${priceDrops === 1 ? '' : 's'} discounted`}
-          onClick={onTogglePriceDrops}
-        >
-          Price drops
-        </Chip>
+        <div role="listitem" className="shrink-0">
+          <Chip
+            selected={priceDropsSelected}
+            icon="pricetag"
+            aria-label={`Show price drops only — ${priceDrops} item${priceDrops === 1 ? '' : 's'} discounted`}
+            onClick={onTogglePriceDrops}
+          >
+            Price drops
+          </Chip>
+        </div>
       ) : null}
       {brands.length > 0 ? (
-        <>
+        <div role="listitem" className="shrink-0">
           <Chip selected={active === null} onClick={() => onSelect(null)}>
             All
           </Chip>
-          {brands.map((b) => (
-            <Chip
-              key={b.value}
-              selected={active === b.value}
-              aria-label={`Filter by ${b.label}, ${b.count} items`}
-              onClick={() => onSelect(active === b.value ? null : b.value)}
-            >
-              {b.label}
-            </Chip>
-          ))}
-        </>
+        </div>
       ) : null}
-    </div>
+      {brands.map((b) => (
+        <div key={b.value} role="listitem" className="shrink-0">
+          <Chip
+            selected={active === b.value}
+            aria-label={`Filter by ${b.label}, ${b.count} items`}
+            onClick={() => onSelect(active === b.value ? null : b.value)}
+          >
+            {b.label}
+          </Chip>
+        </div>
+      ))}
+    </Rail>
   );
 }

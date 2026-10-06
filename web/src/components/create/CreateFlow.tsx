@@ -113,7 +113,7 @@ export function CreateFlow() {
   // ── Session resolving — skeleton mirrors the entry geometry ────────
   if (sessionLoading) {
     return (
-      <div className="mx-auto w-full max-w-compact px-4 pb-24 pt-6 sm:px-6" aria-busy aria-label="Loading create">
+      <div role="status" className="mx-auto w-full max-w-compact px-4 pb-24 pt-6 sm:px-6" aria-busy aria-label="Loading create">
         <div className="skeleton h-8 w-32 rounded-md" />
         <div className="mt-8 space-y-px">
           <div className="skeleton h-20 w-full rounded-md" />
@@ -127,7 +127,7 @@ export function CreateFlow() {
   if (isGuest || !user) {
     return (
       <div className="mx-auto flex w-full max-w-dialog flex-col items-center px-4 py-24 text-center sm:px-6">
-        <Icon name="create" size={36} className="text-text-muted" />
+        <Icon name="create" size={40} className="text-text-muted" />
         <h1 className="mt-5 text-screen-title text-text-primary">Create on ThryftVerse</h1>
         <p className="mt-2 text-body text-text-secondary">
           Sign in to publish looks and posters — drafts save to your account.
@@ -235,12 +235,12 @@ export function CreateFlow() {
 
       {/* Drafts — real server rows (status:'draft'), resume or discard. */}
       <section aria-labelledby="create-drafts-heading" className="mt-10">
-        <h2 id="create-drafts-heading" className="text-caption font-semibold uppercase tracking-wide text-text-muted">
+        <h2 id="create-drafts-heading" className="text-label text-text-muted">
           Drafts
         </h2>
 
         {draftsQuery.isLoading ? (
-          <div className="mt-3 space-y-3" aria-busy aria-label="Loading drafts">
+          <div role="status" className="mt-3 space-y-3" aria-busy aria-label="Loading drafts">
             {[0, 1].map((i) => (
               <div key={i} className="flex items-center gap-3">
                 <div className="skeleton h-14 w-11 rounded-md" />
@@ -287,7 +287,6 @@ export function CreateFlow() {
                     <AppImage
                       src={draft.mediaUrl}
                       alt=""
-                      aspectRatio={11 / 14}
                       sizes="44px"
                       className="h-14 w-11 shrink-0 rounded-md"
                     />

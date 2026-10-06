@@ -13,7 +13,7 @@
  * switch) to reset the filters.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { AppIconName } from '@/components/ui/Icon';
@@ -42,6 +42,10 @@ interface ClosetListingsSectionProps {
   /** Stick the search/sort/filter toolbar under the profile tab rail so
    *  controls survive scrolling a deep closet. */
   stickyToolbar?: boolean;
+  /** Trailing affordance (e.g. a ListEnd marker) — rendered only when the
+   *  filtered grid actually shows items, so a filtered-empty state never
+   *  carries a "you've reached the end" sign-off under it. */
+  footer?: ReactNode;
 }
 
 export function ClosetListingsSection({
@@ -54,6 +58,7 @@ export function ClosetListingsSection({
   onAction,
   editable = false,
   stickyToolbar = false,
+  footer,
 }: ClosetListingsSectionProps) {
   const [filters, setFilters] = useState<ClosetFilters>(EMPTY_CLOSET_FILTERS);
   const [sort, setSort] = useState<ClosetSortKey>('newest');
@@ -111,6 +116,8 @@ export function ClosetListingsSection({
       ) : (
         <ClosetGrid items={filtered} />
       )}
+
+      {filtered.length > 0 ? footer : null}
     </div>
   );
 }

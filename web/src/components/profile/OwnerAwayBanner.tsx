@@ -25,7 +25,7 @@ export function OwnerAwayBanner() {
   return (
     <Link
       href="/seller-hub/settings"
-      className="pressable mx-4 mt-4 flex items-center gap-2.5 rounded-xl border border-border-subtle bg-surface-alt px-4 py-3 sm:mx-6"
+      className="pressable mx-4 mt-4 flex items-center gap-2.5 rounded-lg border border-border bg-surface-alt px-4 py-3 sm:mx-6"
     >
       <Icon name="pause" size={18} className="shrink-0 text-text-muted" />
       <span className="min-w-0 flex-1">

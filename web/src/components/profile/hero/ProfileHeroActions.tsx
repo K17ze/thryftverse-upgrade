@@ -36,7 +36,9 @@ export function ProfileHeroActions({
   const router = useRouter();
 
   return (
-    <div className="mt-4 flex items-center gap-1">
+    // flex-wrap: at lg the actions live in the 280px identity rail, so
+    // the row folds onto a second line instead of overflowing.
+    <div className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-2">
       {variant === 'self' ? (
         <>
           <Button

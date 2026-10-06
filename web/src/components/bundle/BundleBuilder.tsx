@@ -34,12 +34,14 @@ import { useToast } from '@/components/ui/Toast';
 import { StickyFooter } from '@/components/flagship/StickyFooter';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useSellerListings, useUserByUsername } from '@/lib/hooks/queries';
+import { useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { DATA_MODE } from '@/lib/api/client';
 import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
+import { liveBundlePlan } from '@/lib/commerce/bundlePricing';
 import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
 import { formatCount, formatPrice } from '@/lib/utils/format';
 import { ClosetFilterControls } from '@/components/closet/ClosetFilterControls';
@@ -59,14 +61,14 @@ const LIVE = DATA_MODE === 'live';
 
 export function BundleBuilderSkeleton() {
   return (
-    <div
+    <div role="status"
       className="mx-auto max-w-measure px-4 pt-6 sm:px-6"
       aria-busy
       aria-label="Loading bundle builder"
     >
       <div className="flex items-center justify-between">
         <Skeleton className="h-8 w-44" />
-        <Skeleton className="h-6 w-32 rounded-full" />
+        <Skeleton className="h-6 w-32 rounded-md" />
       </div>
       <div className="mt-4 flex items-center gap-3">
         <Skeleton className="h-10 w-10 rounded-full" />
@@ -79,7 +81,7 @@ export function BundleBuilderSkeleton() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i}>
-              <Skeleton className="w-full rounded-lg" style={{ aspectRatio: '0.8' }} />
+              <Skeleton className="aspect-product w-full rounded-lg" />
               <Skeleton className="mt-2 h-3.5 w-3/4" />
               <Skeleton className="mt-1 h-3 w-1/2" />
             </div>
@@ -118,6 +120,11 @@ export function BundleBuilder({ username }: { username: string }) {
   const { data: sellerListings, isLoading: listingsLoading } = useSellerListings(
     user?.id ?? '',
   );
+  // W26-B: the seller's authoritative bundle offer — GET /sellers/:id
+  // publishes the same pct order pricing applies. 0 = no advertised saving.
+  const { data: sellerTrust } = useSellerTrustSummary(user?.id);
+  const livePct = LIVE ? (sellerTrust?.bundleDiscountPct ?? 0) : 0;
+  const liveMinItems = sellerTrust?.bundleDiscountMinItems ?? 2;
 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const preselectDone = useRef(false);
@@ -183,11 +190,26 @@ export function BundleBuilder({ username }: { username: string }) {
   );
   const progress = useMemo(() => bundleProgressFor(bundleListings), [bundleListings]);
   const totals = useMemo(() => checkoutTotals(bundleListings), [bundleListings]);
-  // Live mirrors the tray/bag: no server bundle discount, postage deferred.
+  // Live mirrors the tray/bag: the seller's published pct prices the same
+  // integer-pence projection the order write runs; postage stays deferred.
+  const livePlan = useMemo(
+    () =>
+      LIVE && livePct > 0 && user?.id
+        ? liveBundlePlan(
+            bundleListings,
+            new Map([[user.id, livePct]]),
+            liveMinItems,
+          )
+        : null,
+    [bundleListings, livePct, liveMinItems, user?.id],
+  );
+  const liveDiscount = livePlan?.discountGbp ?? 0;
   const payable = Math.round(
     (LIVE && totals.shippingFee > 0
-      ? totals.items + totals.protectionFee
-      : totals.total - (LIVE ? 0 : progress.discount)) * 100,
+      ? totals.items +
+        (livePlan && liveDiscount > 0 ? livePlan.protectionFeeGbp : totals.protectionFee) -
+        liveDiscount
+      : totals.total - (LIVE ? liveDiscount : progress.discount)) * 100,
   ) / 100;
   const freshCount = bundleListings.filter((l) => !baggedIds.has(l.id)).length;
   const canSubmit = progress.count >= BUNDLE_MIN_ITEMS;
@@ -264,7 +286,9 @@ export function BundleBuilder({ username }: { username: string }) {
     addManyToBag(bundleListings.map((l) => l.id));
     show(
       LIVE
-        ? `Bundle of ${progress.count} in your bag — posts together`
+        ? liveDiscount > 0
+          ? `Bundle of ${progress.count} in your bag — you save ${formatPrice(liveDiscount)}`
+          : `Bundle of ${progress.count} in your bag — posts together`
         : progress.qualifies
           ? `Bundle of ${progress.count} in your bag — you save ${formatPrice(progress.discount)}`
           : `Added ${freshCount} ${freshCount === 1 ? 'item' : 'items'} — ${progress.missing} more from this seller for ${pctLabel} off`,
@@ -279,9 +303,16 @@ export function BundleBuilder({ username }: { username: string }) {
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-screen-title text-text-primary">Build a bundle</h1>
           {/* The tier chip only exists where the discount is real —
-              live posts together, it does not save a percentage. */}
-          {LIVE ? null : (
-            <span className="shrink-0 rounded-full bg-brand-subtle px-2.5 py-1 text-meta font-medium text-text-primary">
+              fixture reads BUNDLE_RULE; live reads the seller's own
+              published pct and renders nothing when they offer none. */}
+          {LIVE ? (
+            livePct > 0 ? (
+              <span className="shrink-0 rounded-md bg-brand-subtle px-2.5 py-1 text-meta text-text-primary">
+                {livePct}% off {liveMinItems}+ items
+              </span>
+            ) : null
+          ) : (
+            <span className="shrink-0 rounded-md bg-brand-subtle px-2.5 py-1 text-meta text-text-primary">
               {BUNDLE_RULE_LABEL}
             </span>
           )}
@@ -298,7 +329,7 @@ export function BundleBuilder({ username }: { username: string }) {
             <span className="flex items-center gap-1 text-body-emphasis text-text-primary">
               <span className="clamp-1">@{user.username}</span>
               {user.isVerified ? (
-                <Icon name="verified" size={13} className="shrink-0 text-commerce-trust" />
+                <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />
               ) : null}
             </span>
             <span className="mt-0.5 flex items-center gap-1 text-meta text-text-secondary">
@@ -322,15 +353,19 @@ export function BundleBuilder({ username }: { username: string }) {
         </Link>
 
         <p className="mt-3 text-caption text-text-secondary">
-          Select {BUNDLE_MIN_ITEMS} or more items — they post together in one
-          parcel, one postage.
+          {LIVE
+            ? // Live bills postage per item — "one parcel, one postage"
+              // would promise a combined charge the server never makes
+              // (W27-D).
+              `Select ${BUNDLE_MIN_ITEMS} or more items — postage is calculated per item at checkout.`
+            : `Select ${BUNDLE_MIN_ITEMS} or more items — they post together in one parcel, one postage.`}
         </p>
 
         {sellerNotice ? (
           <p className="mt-3 flex items-start gap-2 border-y border-border-subtle py-2.5 text-caption text-text-secondary">
             <Icon
               name={sellerNotice.label === 'Seller away' ? 'clock' : 'warning'}
-              size={15}
+              size={16}
               className="mt-px shrink-0 text-warning-text"
             />
             {sellerNotice.label} — {sellerNotice.subtitle}
@@ -343,7 +378,7 @@ export function BundleBuilder({ username }: { username: string }) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i}>
-                <Skeleton className="w-full rounded-lg" style={{ aspectRatio: '0.8' }} />
+                <Skeleton className="aspect-product w-full rounded-lg" />
                 <Skeleton className="mt-2 h-3.5 w-3/4" />
               </div>
             ))}
@@ -425,6 +460,8 @@ export function BundleBuilder({ username }: { username: string }) {
             username={user.username}
             items={bundleListings}
             baggedIds={baggedIds}
+            bundlePct={livePct}
+            bundleMinItems={liveMinItems}
             onRemove={toggleItem}
             onSubmit={handleSubmit}
           />

@@ -6,11 +6,7 @@
  * Version history sheet, and Version comparison sheet.
  */
 
-import { MoodboardCommentsSheet } from '@/components/moodboard/MoodboardCommentsSheet';
-import { MoodboardCollaboratorsSheet } from '@/components/moodboard/MoodboardCollaboratorsSheet';
-import { MoodboardCompareSheet } from '@/components/moodboard/MoodboardCompareSheet';
-import { MoodboardImportSheet } from '@/components/moodboard/MoodboardImportSheet';
-import { MoodboardVersionsSheet } from '@/components/moodboard/MoodboardVersionsSheet';
+import dynamic from 'next/dynamic';
 import type {
   DiscoveryListingSummary,
   Listing,
@@ -19,6 +15,46 @@ import type {
   MoodboardItemPosition,
   MoodboardVersionRow,
 } from '@/lib/data/fixtures-content';
+
+// Five modal sheets, all client-only and each behind its own open flag —
+// gating the render on the flag keeps the chunks off the board's main
+// bundle entirely until a sheet is actually summoned (Sheet returns null
+// when closed anyway, so the gate is the same semantic as `open`).
+const MoodboardCommentsSheet = dynamic(
+  () =>
+    import('@/components/moodboard/MoodboardCommentsSheet').then(
+      (m) => m.MoodboardCommentsSheet,
+    ),
+  { ssr: false },
+);
+const MoodboardCollaboratorsSheet = dynamic(
+  () =>
+    import('@/components/moodboard/MoodboardCollaboratorsSheet').then(
+      (m) => m.MoodboardCollaboratorsSheet,
+    ),
+  { ssr: false },
+);
+const MoodboardCompareSheet = dynamic(
+  () =>
+    import('@/components/moodboard/MoodboardCompareSheet').then(
+      (m) => m.MoodboardCompareSheet,
+    ),
+  { ssr: false },
+);
+const MoodboardImportSheet = dynamic(
+  () =>
+    import('@/components/moodboard/MoodboardImportSheet').then(
+      (m) => m.MoodboardImportSheet,
+    ),
+  { ssr: false },
+);
+const MoodboardVersionsSheet = dynamic(
+  () =>
+    import('@/components/moodboard/MoodboardVersionsSheet').then(
+      (m) => m.MoodboardVersionsSheet,
+    ),
+  { ssr: false },
+);
 
 interface MoodboardSheetsGroupProps {
   boardId: string;
@@ -80,50 +116,60 @@ export function MoodboardSheetsGroup({
 }: MoodboardSheetsGroupProps) {
   return (
     <>
-      <MoodboardImportSheet
-        open={importOpen}
-        onClose={onCloseImport}
-        candidates={importCandidates}
-        onAdd={onAddItems}
-      />
+      {importOpen ? (
+        <MoodboardImportSheet
+          open
+          onClose={onCloseImport}
+          candidates={importCandidates}
+          onAdd={onAddItems}
+        />
+      ) : null}
 
       {/* Board comments — anchored to a canvas item when opened from a
           selection, otherwise the board-level thread. */}
-      <MoodboardCommentsSheet
-        boardId={boardId}
-        open={commentsOpen}
-        onClose={onCloseComments}
-        anchorItemId={commentAnchor}
-        anchorRowId={anchorRowId}
-        listingIdByRowId={listingIdByRowId}
-        boardItems={boardItems}
-        canModerate={canModerateComments}
-        canComment={canComment}
-      />
+      {commentsOpen ? (
+        <MoodboardCommentsSheet
+          boardId={boardId}
+          open
+          onClose={onCloseComments}
+          anchorItemId={commentAnchor}
+          anchorRowId={anchorRowId}
+          listingIdByRowId={listingIdByRowId}
+          boardItems={boardItems}
+          canModerate={canModerateComments}
+          canComment={canComment}
+        />
+      ) : null}
 
-      <MoodboardCollaboratorsSheet
-        boardId={boardId}
-        open={collabOpen}
-        onClose={onCloseCollab}
-        isOwner={isOwner}
-      />
+      {collabOpen ? (
+        <MoodboardCollaboratorsSheet
+          boardId={boardId}
+          open
+          onClose={onCloseCollab}
+          isOwner={isOwner}
+        />
+      ) : null}
 
-      <MoodboardVersionsSheet
-        boardId={boardId}
-        open={versionsOpen}
-        onClose={onCloseVersions}
-        current={currentSnapshot}
-        onCompare={onCompareVersion}
-        onRestore={onRestoreVersion}
-      />
+      {versionsOpen ? (
+        <MoodboardVersionsSheet
+          boardId={boardId}
+          open
+          onClose={onCloseVersions}
+          current={currentSnapshot}
+          onCompare={onCompareVersion}
+          onRestore={onRestoreVersion}
+        />
+      ) : null}
 
-      <MoodboardCompareSheet
-        open={compareVersion !== null}
-        onClose={onCloseCompare}
-        version={compareVersion}
-        current={currentSnapshot}
-        onRestore={onRestoreVersion}
-      />
+      {compareVersion !== null ? (
+        <MoodboardCompareSheet
+          open
+          onClose={onCloseCompare}
+          version={compareVersion}
+          current={currentSnapshot}
+          onRestore={onRestoreVersion}
+        />
+      ) : null}
     </>
   );
 }

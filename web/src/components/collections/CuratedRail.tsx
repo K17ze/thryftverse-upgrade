@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { Rail } from '@/components/ui/Rail';
 import { Sheet } from '@/components/ui/Sheet';
 import { ProductTile } from '@/components/cards/ProductTile';
 import {
@@ -76,7 +77,7 @@ function CuratedCard({
       className="pressable group block w-55 shrink-0 snap-start text-left sm:w-65 lg:w-75"
       aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${collection.curatorName ?? 'ThryftVerse'}`}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative aspect-portrait w-full overflow-hidden rounded-lg bg-surface-alt">
         <AppImage
           src={collection.coverUri}
           alt={collection.title}
@@ -99,7 +100,7 @@ function CuratedCard({
               <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={18} />
               <span className="clamp-1 font-medium">{collection.curatorName}</span>
               {collection.curatorVerified ? (
-                <Icon name="verified" filled size={11} className="text-scrim-text-primary" />
+                <Icon name="verified" filled size={12} className="text-scrim-text-primary" />
               ) : null}
             </div>
           ) : null}
@@ -185,7 +186,7 @@ function CuratedSheet({
             </div>
           ) : (
             <p className="py-8 text-center text-body text-text-secondary">
-              This edit is being restocked — check back soon.
+              The pieces in this edit have sold or are no longer listed.
             </p>
           )}
         </div>
@@ -230,32 +231,22 @@ export function CuratedRail() {
   if (LIVE && !liveQuery.isLoading && cards.length === 0) return null;
 
   return (
-    <section
-      aria-label={
-        cards.length > 0
-          ? `Curated collections, ${cards.length} ${cards.length === 1 ? 'item' : 'items'}`
-          : 'Curated collections'
-      }
-      aria-roledescription="carousel"
-      className="mt-10"
-    >
+    /* The Rail owns the carousel region (count included) — the section
+       stays a plain landmark wrapping band header + rail + sheet. */
+    <section aria-label="Curated collections" className="mt-10">
       <div className="flex items-baseline justify-between border-b border-border-subtle px-4 pb-3 sm:px-6">
         <h2 className="text-section-title font-semibold text-text-primary">Curated</h2>
         <span className="text-meta text-text-muted">Picked by members</span>
       </div>
 
-      <div
-        role="list"
-        aria-label="Curated collections"
-        className="no-scrollbar mt-5 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:scroll-px-6 sm:px-6"
-      >
+      <Rail label="Curated collections" count={cards.length} className="mt-5 pb-2">
         {LIVE && liveQuery.isLoading
           ? [0, 1, 2, 3].map((i) => (
               <div
                 key={i}
                 role="listitem"
                 aria-roledescription="slide"
-                className="skeleton aspect-[3/4] w-55 shrink-0 rounded-lg sm:w-65 lg:w-75"
+                className="skeleton aspect-portrait w-55 shrink-0 rounded-lg sm:w-65 lg:w-75"
               />
             ))
           : cards.map((c) => (
@@ -271,7 +262,7 @@ export function CuratedRail() {
                 <CuratedCard collection={c} onOpen={setOpen} />
               </div>
             ))}
-      </div>
+      </Rail>
 
       <CuratedSheet collection={open} onClose={() => setOpen(null)} />
     </section>
@@ -281,7 +272,7 @@ export function CuratedRail() {
 /** Rail skeleton — mirrors the card rhythm while curated data resolves. */
 export function CuratedRailSkeleton() {
   return (
-    <section
+    <section role="status"
       aria-label="Curated collections"
       aria-roledescription="carousel"
       className="mt-10"
@@ -296,7 +287,7 @@ export function CuratedRailSkeleton() {
             key={i}
             role="listitem"
             aria-roledescription="slide"
-            className="skeleton aspect-[3/4] w-55 shrink-0 rounded-lg sm:w-65 lg:w-75"
+            className="skeleton aspect-portrait w-55 shrink-0 rounded-lg sm:w-65 lg:w-75"
           />
         ))}
       </div>

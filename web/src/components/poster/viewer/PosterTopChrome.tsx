@@ -46,7 +46,7 @@ export function PosterTopChrome({
         <span className="flex items-center gap-1.5 text-body font-semibold text-scrim-text-primary">
           <span className="clamp-1">@{authorUsername ?? 'author'}</span>
           {author && 'isVerified' in author && author.isVerified ? (
-            <Icon name="verified" size={13} className="shrink-0 text-scrim-text-primary" filled />
+            <Icon name="verified" size={14} className="shrink-0 text-scrim-text-primary" filled />
           ) : null}
         </span>
         {createdAt ? (
@@ -70,9 +70,9 @@ export function PosterTopChrome({
           aria-label={`Frame ${frame + 1} of ${frameCount}`}
         >
           {slides.map((_, i) => (
-            <span key={i} className="h-0.75 flex-1 overflow-hidden rounded-full bg-white/30">
+            <span key={i} className="h-0.75 flex-1 overflow-hidden rounded-full bg-scrim-text-primary/30">
               <span
-                className="block h-full rounded-full bg-white"
+                className="block h-full rounded-full bg-scrim-text-primary"
                 style={{
                   width:
                     i < frame

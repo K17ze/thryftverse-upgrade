@@ -26,7 +26,7 @@ export const EMPTY_COPY: Record<Exclude<ListingStatusFilter, 'all'>, { title: st
 
 export function ListingsSkeleton() {
   return (
-    <ul
+    <ul role="status"
       className="divide-y divide-border-subtle border-y border-border-subtle"
       aria-busy
       aria-label="Loading listings"

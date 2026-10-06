@@ -16,23 +16,22 @@ export function DemandResponseReceipt({ demand }: { demand: SellerVerificationDe
     <DemandShell>
       <div className="flex flex-col items-center py-12 text-center" aria-live="polite">
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-success-subtle">
-          <Icon name="check" filled size={30} className="text-success-text" />
+          <Icon name="check" filled size={32} className="text-success-text" />
         </span>
         <h2 className="mt-5 text-section-title font-semibold text-text-primary">
           Evidence submitted
         </h2>
-        <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+        <p className="mt-1.5 max-w-copy text-body text-text-secondary">
           The buyer has been notified. You&apos;ll be informed of the platform&apos;s verdict.
         </p>
 
         {demand.evidenceUrl ? (
-          <div className="mt-6 flex w-full max-w-sm items-center gap-3 rounded-lg border border-border-subtle bg-surface p-3 text-left">
+          <div className="mt-6 flex w-full max-w-copy items-center gap-3 rounded-lg border border-border bg-surface p-3 text-left">
             <AppImage
               src={demand.evidenceUrl}
               alt="Submitted evidence"
-              aspectRatio={1}
               sizes="56px"
-              className="h-14 w-14 shrink-0 rounded-md"
+              className="aspect-square h-14 w-14 shrink-0 rounded-md"
             />
             <div className="min-w-0">
               <p className="text-label text-text-muted">Evidence submitted</p>
@@ -43,7 +42,7 @@ export function DemandResponseReceipt({ demand }: { demand: SellerVerificationDe
           </div>
         ) : null}
 
-        <div className="mt-8 flex w-full max-w-sm flex-col gap-2.5">
+        <div className="mt-8 flex w-full max-w-copy flex-col gap-2.5">
           <Button
             variant="primary"
             size="md"

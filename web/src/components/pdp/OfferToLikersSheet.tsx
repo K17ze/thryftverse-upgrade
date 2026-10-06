@@ -117,9 +117,8 @@ export function OfferToLikersSheet({
             <AppImage
               src={getListingCoverUri(listing.images)}
               alt={listing.title}
-              aspectRatio={0.8}
               sizes="56px"
-              className="w-full"
+              className="aspect-product w-full"
             />
           </div>
           <div className="min-w-0 flex-1">
@@ -184,7 +183,7 @@ export function OfferToLikersSheet({
                 }
                 placeholder="0.00"
                 aria-label="Custom offer price"
-                className="tnum w-20 bg-transparent text-body font-semibold text-input-text placeholder:text-text-muted focus:outline-none"
+                className="tnum w-20 bg-transparent text-body font-semibold text-input-text placeholder:text-text-muted"
               />
             </span>
           </div>
@@ -270,7 +269,7 @@ export function OfferToLikersSheet({
         </dl>
 
         <p className="flex items-start gap-1.5 text-caption text-text-muted">
-          <Icon name="lock" size={13} className="mt-0.5 shrink-0" />
+          <Icon name="lock" size={14} className="mt-0.5 shrink-0" />
           Each liker receives a private offer. Only one offer per listing at a
           time.
         </p>
@@ -280,6 +279,7 @@ export function OfferToLikersSheet({
           size="lg"
           fullWidth
           icon="send"
+          className="tnum"
           disabled={!valid || sending}
           onClick={handleSend}
         >

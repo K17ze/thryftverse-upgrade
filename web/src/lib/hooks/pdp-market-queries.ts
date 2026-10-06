@@ -26,11 +26,17 @@ import { fetchJson } from '@/lib/api/http';
 import * as listingsService from '@/lib/api/services/listings';
 import type { Listing } from '@/lib/contracts/domain';
 import {
+  ORDERS,
   priceHistoryFor,
   soldComparablesFor,
   type ListingPriceEvent,
   type SoldComparable,
 } from '@/lib/data/fixtures';
+import {
+  AUCTIONS,
+  AUCTION_BIDS,
+  toViewModel,
+} from '@/lib/data/fixtures-auctions';
 import { similarListings } from '@/lib/data/fixtures-commerce';
 
 // ── Price history & sold comparables ────────────────────────────────────────
@@ -57,7 +63,10 @@ interface PriceEventWire {
  * power the "N similar sold £X–£Y" row and the buy panel's signal clause.
  * `items` carries per-sale comp cards and exists only in fixture mode — the
  * live endpoint publishes aggregates, so no card strip can be built from it
- * without fabricating the individual sales.
+ * without fabricating the individual sales. `dateFrom`/`dateTo` are the
+ * payload's own window bounds (live: the endpoint's fields; fixture: the
+ * min/max soldAt of the comp set) — the PDP market panel labels the range
+ * with the real period instead of implying present-tense freshness.
  */
 export interface SoldCompsEvidence {
   count: number;
@@ -65,6 +74,9 @@ export interface SoldCompsEvidence {
   maxPrice: number | null;
   /** Per-item sold comps — fixture dataset only. */
   items?: SoldComparable[];
+  /** The comparables' real window bounds, when the source states them. */
+  dateFrom?: string | null;
+  dateTo?: string | null;
 }
 
 export interface PdpMarketEvidence {
@@ -129,6 +141,8 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
         count: c.sampleSize,
         minPrice: finitePrice(c.minPrice),
         maxPrice: finitePrice(c.maxPrice),
+        dateFrom: c.dateFrom ?? null,
+        dateTo: c.dateTo ?? null,
       };
     },
   });
@@ -137,6 +151,12 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
     if (!listing || live) return { priceEvents: [], soldComps: null };
     const items = soldComparablesFor(listing);
     const prices = items.map((i) => i.soldPrice);
+    // The fixture set's real window — min/max of the sales' own soldAt
+    // stamps, so the period label on the range row is data, not a guess.
+    const soldAts = items
+      .map((i) => i.soldAt)
+      .filter((d): d is string => typeof d === 'string' && d.length > 0)
+      .sort();
     return {
       priceEvents: priceHistoryFor(listing),
       soldComps: items.length
@@ -145,6 +165,8 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
             minPrice: Math.min(...prices),
             maxPrice: Math.max(...prices),
             items,
+            dateFrom: soldAts[0] ?? null,
+            dateTo: soldAts[soldAts.length - 1] ?? null,
           }
         : null,
     };
@@ -164,6 +186,288 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
     priceHistoryStatus: historyQuery.status,
     isPriceHistoryFetching: historyQuery.isFetching,
     retryPriceHistory: () => { void historyQuery.refetch(); },
+  };
+}
+
+// ── Public bid/ask market book ───────────────────────────────────────────────
+//
+// GET /listings/:id/market — the per-listing market book (W27-B). There is
+// no repeatable-SKU catalogue to aggregate across (ThryftVerse listings are
+// one-offs), so the book is the honest per-item equivalent: the current ask,
+// the public bid side (live auction aggregate + a count-only read of open
+// private offers), and the listing's own sale history.
+//
+// The endpoint is public and aggregate-only: pending offer amounts and
+// bidder identity never leave the server, proxy ceilings and reserve prices
+// are never emitted (reserve arrives as a met/not-met boolean). Fixture mode
+// derives the same shape from the bundled auction/order datasets so the
+// composition is exercised without inventing numbers.
+
+/** Wire shape of GET /listings/:id/market — the `book` payload. */
+interface MarketBookWire {
+  listingId?: string;
+  generatedAt?: string;
+  ask?: {
+    status?: string;
+    priceGbp?: number | string;
+    originalPriceGbp?: number | string | null;
+    listedAt?: string;
+  };
+  bid?: {
+    openOfferCount?: number;
+    auctionCount?: number;
+    auction?: {
+      auctionId?: string;
+      status?: string;
+      currentBidGbp?: number | string;
+      bidCount?: number;
+      startingBidGbp?: number | string;
+      buyNowPriceGbp?: number | string | null;
+      reserveMet?: boolean | null;
+      startsAt?: string;
+      endsAt?: string;
+      settledAt?: string | null;
+      paidAt?: string | null;
+    } | null;
+    recentBids?: Array<{
+      amountGbp?: number | string;
+      createdAt?: string;
+      retracted?: boolean;
+    }>;
+  };
+  sales?: {
+    platformSaleCount?: number;
+    lastSale?: { priceGbp?: number | string; soldAt?: string; channel?: string } | null;
+    items?: Array<{ priceGbp?: number | string; soldAt?: string; channel?: string }>;
+    soldOffPlatform?: boolean;
+  };
+}
+
+export interface MarketBookAuction {
+  auctionId: string;
+  status: string;
+  currentBidGbp: number;
+  bidCount: number;
+  startingBidGbp: number;
+  buyNowPriceGbp: number | null;
+  /** null when the seller set no reserve — the floor itself is never known. */
+  reserveMet: boolean | null;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface MarketBookBid {
+  amountGbp: number;
+  createdAt?: string;
+  retracted: boolean;
+}
+
+export interface MarketBookSale {
+  priceGbp: number;
+  soldAt?: string;
+  channel: 'buy_now' | 'auction';
+}
+
+export interface MarketBook {
+  generatedAt?: string;
+  askStatus: string;
+  priceGbp: number;
+  originalPriceGbp: number | null;
+  openOfferCount: number;
+  auction: MarketBookAuction | null;
+  recentBids: MarketBookBid[];
+  platformSaleCount: number;
+  lastSale: MarketBookSale | null;
+  soldOffPlatform: boolean;
+}
+
+export interface PdpMarketBookResult {
+  book: MarketBook | null;
+  isLoading: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  retry: () => void;
+}
+
+function normalizeMarketBook(wire: MarketBookWire | undefined): MarketBook | null {
+  if (!wire) return null;
+  const price = finitePrice(wire.ask?.priceGbp);
+  if (price == null) return null;
+  const auctionWire = wire.bid?.auction ?? null;
+  const auction: MarketBookAuction | null =
+    auctionWire?.auctionId && finitePrice(auctionWire.currentBidGbp) != null
+      ? {
+          auctionId: auctionWire.auctionId,
+          status: auctionWire.status ?? 'live',
+          currentBidGbp: finitePrice(auctionWire.currentBidGbp) ?? 0,
+          bidCount:
+            typeof auctionWire.bidCount === 'number' && auctionWire.bidCount >= 0
+              ? auctionWire.bidCount
+              : 0,
+          startingBidGbp: finitePrice(auctionWire.startingBidGbp) ?? 0,
+          buyNowPriceGbp: finitePrice(auctionWire.buyNowPriceGbp),
+          reserveMet: auctionWire.reserveMet ?? null,
+          startsAt: auctionWire.startsAt ?? '',
+          endsAt: auctionWire.endsAt ?? '',
+        }
+      : null;
+  const recentBids = (wire.bid?.recentBids ?? [])
+    .map((b): MarketBookBid | null => {
+      const amountGbp = finitePrice(b.amountGbp);
+      if (amountGbp == null) return null;
+      return { amountGbp, createdAt: b.createdAt, retracted: b.retracted === true };
+    })
+    .filter((b): b is MarketBookBid => b != null);
+  const sales = (wire.sales?.items ?? [])
+    .map((s): MarketBookSale | null => {
+      const priceGbp = finitePrice(s.priceGbp);
+      if (priceGbp == null) return null;
+      return {
+        priceGbp,
+        soldAt: s.soldAt,
+        channel: s.channel === 'auction' ? 'auction' : 'buy_now',
+      };
+    })
+    .filter((s): s is MarketBookSale => s != null);
+  const lastSaleWire = wire.sales?.lastSale;
+  const lastSale: MarketBookSale | null =
+    finitePrice(lastSaleWire?.priceGbp) != null
+      ? {
+          priceGbp: finitePrice(lastSaleWire?.priceGbp) ?? 0,
+          soldAt: lastSaleWire?.soldAt,
+          channel: lastSaleWire?.channel === 'auction' ? 'auction' : 'buy_now',
+        }
+      : sales[0] ?? null;
+  return {
+    generatedAt: wire.generatedAt,
+    askStatus: wire.ask?.status ?? 'active',
+    priceGbp: price,
+    originalPriceGbp: finitePrice(wire.ask?.originalPriceGbp),
+    openOfferCount:
+      typeof wire.bid?.openOfferCount === 'number' && wire.bid.openOfferCount >= 0
+        ? wire.bid.openOfferCount
+        : 0,
+    auction,
+    recentBids,
+    platformSaleCount:
+      typeof wire.sales?.platformSaleCount === 'number'
+        ? wire.sales.platformSaleCount
+        : sales.length,
+    lastSale,
+    soldOffPlatform: wire.sales?.soldOffPlatform === true,
+  };
+}
+
+/**
+ * Fixture-mode book — derived from the bundled auction + order datasets,
+ * which genuinely model the listing's auction run, its bid ledger and its
+ * completed orders. Offers aren't modelled by the fixture set, so the
+ * bid-depth count is honestly zero rather than invented.
+ */
+function fixtureMarketBook(listing: Listing): MarketBook | null {
+  const auctionItem = AUCTIONS.find((a) => a.listingId === listing.id) ?? null;
+  const vm = auctionItem ? toViewModel(auctionItem, Date.now()) : null;
+  const auction: MarketBookAuction | null =
+    auctionItem && vm
+      ? {
+          auctionId: auctionItem.id,
+          status: vm.lifecycle,
+          currentBidGbp: auctionItem.currentBid,
+          bidCount: auctionItem.bidCount,
+          startingBidGbp: auctionItem.startingBid,
+          buyNowPriceGbp: auctionItem.buyNowPrice ?? null,
+          reserveMet:
+            auctionItem.reservePrice != null
+              ? auctionItem.currentBid >= auctionItem.reservePrice
+              : null,
+          startsAt: auctionItem.startsAt,
+          endsAt: auctionItem.endsAt,
+        }
+      : null;
+  const recentBids: MarketBookBid[] = auctionItem
+    ? AUCTION_BIDS.filter((b) => b.auctionId === auctionItem.id)
+        .slice()
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .slice(0, 10)
+        .map((b) => ({
+          amountGbp: b.amount,
+          createdAt: b.createdAt,
+          retracted: b.retractedAt != null,
+        }))
+    : [];
+  const sales: MarketBookSale[] = ORDERS.filter(
+    (o) =>
+      o.listingId === listing.id &&
+      (o.status === 'shipped' || o.status === 'delivered'),
+  )
+    .slice()
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .map((o) => ({
+      priceGbp: o.totalPrice,
+      soldAt: o.createdAt,
+      channel:
+        auction && (auction.status === 'ended' || auction.status === 'settled')
+          ? 'auction'
+          : 'buy_now',
+    }));
+  const isSold = listing.isSold === true;
+  if (!auction && sales.length === 0 && !isSold) return null;
+  return {
+    askStatus: isSold ? 'sold' : 'active',
+    priceGbp: listing.price,
+    originalPriceGbp: null,
+    openOfferCount: 0,
+    auction,
+    recentBids,
+    platformSaleCount: sales.length,
+    lastSale: sales[0] ?? null,
+    soldOffPlatform: isSold && sales.length === 0 && !auction,
+  };
+}
+
+export function useListingMarketBook(
+  listing: Listing | null | undefined,
+): PdpMarketBookResult {
+  const live = DATA_MODE === 'live';
+  const listingId = listing?.id ?? null;
+
+  const query = useQuery<MarketBook | null>({
+    queryKey: ['listing-market-book', listingId ?? ''],
+    enabled: live && !!listingId,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const payload = await fetchJson<{ ok?: boolean; book?: MarketBookWire }>(
+        `/listings/${encodeURIComponent(listingId ?? '')}/market`,
+        undefined,
+        { signal },
+      );
+      if (payload.ok === false) {
+        throw new Error('Market data is unavailable');
+      }
+      return normalizeMarketBook(payload.book);
+    },
+  });
+
+  const fixture = useMemo(
+    () => (listing && !live ? fixtureMarketBook(listing) : null),
+    [listing, live],
+  );
+
+  if (!live) {
+    return {
+      book: fixture,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      retry: () => undefined,
+    };
+  }
+  return {
+    book: query.data ?? null,
+    isLoading: !!listingId && query.isPending,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    retry: () => { void query.refetch(); },
   };
 }
 

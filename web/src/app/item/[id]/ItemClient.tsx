@@ -27,15 +27,40 @@ import { PdpGallery } from '@/components/pdp/PdpGallery';
 import { BuyPanel } from '@/components/pdp/BuyPanel';
 import { PdpBreadcrumb } from '@/components/pdp/PdpBreadcrumb';
 import { PdpAbout } from '@/components/pdp/PdpAbout';
-import { PdpReviews } from '@/components/pdp/PdpReviews';
 import { SustainabilityBadge } from '@/components/pdp/SustainabilityBadge';
-import { PdpMarket } from '@/components/pdp/PdpMarket';
-import { PdpCoOwn } from '@/components/pdp/PdpCoOwn';
-import { ListingQA } from '@/components/pdp/ListingQA';
-import { PdpRails } from '@/components/pdp/PdpRails';
-import { PdpRecentlyViewed } from '@/components/pdp/PdpRecentlyViewed';
-import { SeenInLooksRail } from '@/components/pdp/SeenInLooksRail';
-import { CuratedCollectionsRail } from '@/components/pdp/CuratedCollectionsRail';
+import dynamic from 'next/dynamic';
+
+/* Below-fold sections — dynamic with SSR kept, so the content still
+   prerenders for SEO/share scrapers but the client bundle splits: the
+   gallery + buy panel hydrate first, these stream in behind. */
+const PdpReviews = dynamic(() =>
+  import('@/components/pdp/PdpReviews').then((m) => m.PdpReviews),
+);
+const PdpMarket = dynamic(() =>
+  import('@/components/pdp/PdpMarket').then((m) => m.PdpMarket),
+);
+const PdpCoOwn = dynamic(() =>
+  import('@/components/pdp/PdpCoOwn').then((m) => m.PdpCoOwn),
+);
+const ListingQA = dynamic(() =>
+  import('@/components/pdp/ListingQA').then((m) => m.ListingQA),
+);
+const PdpRails = dynamic(() =>
+  import('@/components/pdp/PdpRails').then((m) => m.PdpRails),
+);
+const SeenInLooksRail = dynamic(() =>
+  import('@/components/pdp/SeenInLooksRail').then((m) => m.SeenInLooksRail),
+);
+const CuratedCollectionsRail = dynamic(() =>
+  import('@/components/pdp/CuratedCollectionsRail').then(
+    (m) => m.CuratedCollectionsRail,
+  ),
+);
+const PdpRecentlyViewed = dynamic(() =>
+  import('@/components/pdp/PdpRecentlyViewed').then(
+    (m) => m.PdpRecentlyViewed,
+  ),
+);
 import { PdpSkeleton } from '@/components/pdp/PdpSkeleton';
 import { PdpBuyDock } from '@/components/pdp/PdpBuyDock';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -139,7 +164,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
             itself so the CTAs stay pinned under the header for the whole
             page. Without the cap the panel is taller than the viewport and
             sticky never engages. */}
-        <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto">
+        <aside aria-label="Buy panel" className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto">
           <BuyPanel listing={listing} />
         </aside>
 

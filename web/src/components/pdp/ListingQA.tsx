@@ -204,7 +204,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
             maxLength={300}
             placeholder="Ask a question about this item…"
             aria-label="Ask a question"
-            className="max-h-28 min-h-11 flex-1 resize-none rounded-md bg-surface-alt px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-border"
+            className="max-h-28 min-h-11 flex-1 resize-none rounded-md bg-surface-alt px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-border"
           />
           <button
             type="submit"
@@ -219,7 +219,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
 
       {/* Threads — hairline-separated, answers carry a success accent */}
       {questionsQuery.isPending ? (
-        <div className="flex flex-col gap-5 py-2" aria-busy aria-label="Loading questions">
+        <div role="status" className="flex flex-col gap-5 py-2" aria-busy aria-label="Loading questions">
           {[0, 1].map((i) => (
             <div key={i} className="flex flex-col gap-2">
               <div className="flex items-center gap-2.5">
@@ -245,7 +245,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
         </div>
       ) : questions.length === 0 ? (
         <div className="flex flex-col items-center gap-1.5 py-6">
-          <Icon name="chat" size={28} className="text-text-muted" />
+          <Icon name="chat" size={32} className="text-text-muted" />
           <p className="text-body text-text-muted">No questions yet</p>
           <p className="text-meta text-text-muted">
             {isSeller
@@ -278,7 +278,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
               {/* Quarantined rows are author-visible only — label the hold
                   instead of implying the question is public. */}
               {q.moderationState === 'pending_review' ? (
-                <p className="mt-1.5 text-meta font-medium text-text-muted">
+                <p className="mt-1.5 text-meta text-text-muted">
                   Under review — only you can see this for now
                 </p>
               ) : null}
@@ -287,7 +287,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
                 <div className="ml-3 mt-3 border-l-2 border-success pl-3">
                   <div className="mb-1 flex items-center gap-1.5">
                     <Icon name="verified" size={12} className="shrink-0 text-commerce-trust" />
-                    <p className="flex-1 text-meta font-medium text-success-text">
+                    <p className="flex-1 text-meta text-success-text">
                       Seller{q.answer.responderName ? ` · ${q.answer.responderName}` : ''}
                     </p>
                     {q.answer.createdAt ? (
@@ -300,7 +300,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
                     {q.answer.text}
                   </p>
                   {q.answer.moderationState === 'pending_review' ? (
-                    <p className="mt-1.5 text-meta font-medium text-text-muted">
+                    <p className="mt-1.5 text-meta text-text-muted">
                       Under review — only you can see this for now
                     </p>
                   ) : null}
@@ -316,7 +316,7 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
                       autoFocus
                       placeholder="Type your answer…"
                       aria-label="Type your answer"
-                      className="w-full resize-none rounded-md bg-surface-alt px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-border"
+                      className="w-full resize-none rounded-md bg-surface-alt px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-border"
                     />
                     <div className="mt-2 flex items-center justify-end gap-2">
                       <button

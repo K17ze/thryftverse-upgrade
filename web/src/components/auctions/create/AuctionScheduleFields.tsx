@@ -75,7 +75,7 @@ export function AuctionScheduleFields({
             onChange={(event) => onStartAtChange(event.target.value)}
             aria-label="Scheduled start"
             aria-invalid={!!error}
-            className="h-12 w-full rounded-lg border border-border bg-input px-4 text-body text-input-text outline-none focus:border-text-muted"
+            className="h-12 w-full rounded-lg border border-border bg-input px-4 text-body text-input-text focus:border-text-muted"
           />
         ) : null}
         {error ? (

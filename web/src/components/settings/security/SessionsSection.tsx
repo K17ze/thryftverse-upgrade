@@ -45,7 +45,7 @@ function SessionRow({
         </p>
       </div>
       {session.isCurrent ? (
-        <span className="rounded-full bg-success-subtle px-2 py-0.5 text-meta font-semibold text-success-text">
+        <span className="rounded-md bg-success-subtle px-2 py-0.5 text-meta font-semibold text-success-text">
           Current
         </span>
       ) : (
@@ -157,7 +157,7 @@ export function SessionsSection() {
 
   if (isLive ? liveSessions.isLoading : !hydrated) {
     return (
-      <div aria-busy aria-label="Loading sessions">
+      <div role="status" aria-busy aria-label="Loading sessions">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}

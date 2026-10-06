@@ -58,7 +58,7 @@ export function SmartSellAdvancedSection({
         aria-expanded={showAdvanced}
         className="pressable mt-4 flex w-full items-center justify-between border-y border-border-subtle py-2.5 text-left"
       >
-        <span className="text-meta uppercase tracking-wide text-text-secondary">
+        <span className="text-label text-text-secondary">
           Advanced
         </span>
         <Icon

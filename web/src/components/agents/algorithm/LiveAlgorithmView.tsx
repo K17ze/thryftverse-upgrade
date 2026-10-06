@@ -25,7 +25,7 @@ function LiveTopicRow({
   return (
     <li className="flex min-h-14 items-center gap-3 px-4 py-2 sm:px-6">
       <span className="flex h-8 w-6 shrink-0 items-center text-text-muted">
-        <Icon name={topic.removable ? 'heart' : 'lock'} size={15} />
+        <Icon name={topic.removable ? 'heart' : 'lock'} size={16} />
       </span>
       <span className="clamp-1 min-w-0 flex-1 text-body text-text-primary">
         {topic.label}
@@ -46,7 +46,7 @@ function LiveTopicRow({
           aria-label={`Remove ${topic.label}`}
           className="pressable flex h-9 w-9 shrink-0 items-center justify-center text-text-muted hover:text-danger-text disabled:opacity-40"
         >
-          <Icon name="close" size={15} />
+          <Icon name="close" size={16} />
         </button>
       ) : (
         <span className="w-9 shrink-0" />
@@ -71,7 +71,7 @@ export function LiveAlgorithmView() {
       />
 
       {w.access === 'loading' || (w.access === 'ok' && w.isLoading) ? (
-        <div aria-busy aria-label="Loading your signals" className="mt-8 space-y-px">
+        <div role="status" aria-busy aria-label="Loading your signals" className="mt-8 space-y-px">
           {[0, 1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-14 w-full rounded-none" />
           ))}
@@ -94,7 +94,7 @@ export function LiveAlgorithmView() {
       ) : (
         <>
           {w.profile.profileMode === 'non_profiled' ? (
-            <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-180">
+            <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-narrow">
               <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
               <p className="text-meta leading-relaxed text-text-secondary">
                 Personalised recommendations are off on your account — these
@@ -111,7 +111,7 @@ export function LiveAlgorithmView() {
             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
               {/* Add — the inline add row, same grammar as native */}
               <div className="mt-6 px-4 sm:px-6">
-                <div className="flex gap-2 lg:max-w-110">
+                <div className="flex gap-2 lg:max-w-dialog">
                   <input
                     type="text"
                     value={w.query}
@@ -170,7 +170,7 @@ export function LiveAlgorithmView() {
             </div>
 
             {w.derivedTopics.length > 0 ? (
-              <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+              <aside aria-label="From your activity" className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
                 <section aria-label="From your activity" className="mt-10 lg:mt-6">
                   <h2 className="px-4 text-label text-text-muted sm:px-6">
                     From your activity

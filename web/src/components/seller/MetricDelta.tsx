@@ -15,7 +15,7 @@ export function MetricDelta({ delta }: { delta: number | null }) {
         up ? 'text-success-text' : 'text-danger-text'
       }`}
     >
-      <Icon name={up ? 'deltaUp' : 'deltaDown'} size={10} filled />
+      <Icon name={up ? 'deltaUp' : 'deltaDown'} size={12} filled />
       {Math.abs(delta)}%
       <span className="sr-only">{up ? ' up' : ' down'} vs previous period</span>
     </span>

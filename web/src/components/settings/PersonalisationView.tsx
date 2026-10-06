@@ -188,7 +188,7 @@ export function PersonalisationView() {
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2" aria-busy aria-label="Loading audience preferences">
+            <div role="status" className="grid grid-cols-2 gap-2" aria-busy aria-label="Loading audience preferences">
               {[0, 1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-19 w-full rounded-lg" />
               ))}
@@ -223,7 +223,7 @@ export function PersonalisationView() {
             />
           </>
         ) : (
-          <div aria-busy aria-label="Loading discovery preferences">
+          <div role="status" aria-busy aria-label="Loading discovery preferences">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-13 w-full rounded-none" />
             ))}

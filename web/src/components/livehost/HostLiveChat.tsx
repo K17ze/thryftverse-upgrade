@@ -86,7 +86,7 @@ export function HostLiveChat({
 
       <div
         ref={listRef}
-        className="max-h-[42vh] min-h-[220px] flex-1 overflow-y-auto lg:max-h-none"
+        className="max-h-[42vh] min-h-55 flex-1 overflow-y-auto lg:max-h-none"
         role="log"
         aria-label="Viewer messages"
       >
@@ -113,7 +113,7 @@ export function HostLiveChat({
                     {msg.mine || msg.seller ? 'You' : msg.user}
                   </span>
                   {msg.seller ? (
-                    <span className="mr-1.5 rounded-sm bg-surface-alt px-1 py-px text-micro font-semibold uppercase tracking-[0.08em] text-text-secondary">
+                    <span className="mr-1.5 rounded-sm bg-surface-alt px-1 py-px text-label tracking-label text-text-secondary">
                       Host
                     </span>
                   ) : null}
@@ -152,11 +152,6 @@ export function HostLiveChat({
                           : `Mute ${msg.user}`
                       }
                       aria-pressed={mutedIds.has(msg.userId)}
-                      title={
-                        mutedIds.has(msg.userId)
-                          ? 'Unmute — they can chat again'
-                          : 'Mute — they can watch but not chat'
-                      }
                       className={actionBtn}
                     >
                       <Icon
@@ -173,7 +168,6 @@ export function HostLiveChat({
                       }
                       disabled={pendingUser === msg.userId}
                       aria-label={`Remove ${msg.user} from the stream`}
-                      title="Remove from stream"
                       className={actionBtn}
                     >
                       <Icon name="personRemove" size={14} />
@@ -195,7 +189,7 @@ export function HostLiveChat({
             aria-label="Chat message"
             maxLength={200}
             enterKeyHint="send"
-            className="h-10 min-w-0 flex-1 border-b border-border bg-transparent text-body text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-text-secondary"
+            className="h-10 min-w-0 flex-1 border-b border-border bg-transparent text-body text-text-primary transition-colors placeholder:text-text-muted focus:border-text-secondary"
           />
           <button
             type="submit"

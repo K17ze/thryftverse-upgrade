@@ -60,7 +60,7 @@ function MethodRow({
         <p className="flex items-center gap-2 text-body-emphasis font-medium text-text-primary">
           {methodLabel(method)}
           {method.isDefault ? (
-            <span className="text-meta font-medium text-text-muted">Default</span>
+            <span className="text-meta text-text-muted">Default</span>
           ) : null}
         </p>
         <p className="text-caption text-text-muted">
@@ -111,7 +111,7 @@ export function PaymentMethodsView() {
 
   if (!hydrated || isLoading) {
     return (
-      <div aria-busy aria-label="Loading payment methods" className="mt-2 space-y-px">
+      <div role="status" aria-busy aria-label="Loading payment methods" className="mt-2 space-y-px">
         {[0, 1].map((i) => (
           <Skeleton key={i} className="h-16 w-full rounded-none" />
         ))}

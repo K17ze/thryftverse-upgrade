@@ -45,6 +45,7 @@ const COLUMNS: { titleKey: string; links: { href: string; key: string }[] }[] = 
       { href: '/help', key: 'links.helpCentre' },
       { href: '/support', key: 'links.supportCentre' },
       { href: '/settings', key: 'links.settings' },
+      { href: '/accessibility', key: 'links.accessibility' },
       { href: '/privacy', key: 'links.privacy' },
       { href: '/terms', key: 'links.terms' },
     ],
@@ -87,19 +88,29 @@ export function Footer() {
       </div>
 
       {/* Desktop link columns */}
-      <div className="mx-auto hidden max-w-[1440px] px-6 py-12 md:block">
+      <div className="mx-auto hidden max-w-shell px-6 py-12 md:block">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
           <div className="col-span-2 md:col-span-1">
             <Logo />
-            <p className="mt-3 max-w-[220px] text-caption text-text-secondary">
+            <p className="mt-3 max-w-55 text-caption text-text-secondary">
               {t('chrome.footer.tagline')}
             </p>
           </div>
           {COLUMNS.map((col) => (
-            <div key={col.titleKey}>
-              <h3 className="text-label text-text-muted">
+            // Each column is a named nav landmark (GOV.UK footer
+            // grammar) so landmark navigation can jump straight to a
+            // section, not just to the footer boundary.
+            <nav key={col.titleKey} aria-labelledby={`footer-col-${col.titleKey}`}>
+              {/* h2, not h3 — footer columns are peer sections of the
+                  page's own h2 sections, and on surfaces whose last
+                  heading is h1 a column h3 is a skipped level
+                  (heading-order). A decrease is always legal. */}
+              <h2
+                id={`footer-col-${col.titleKey}`}
+                className="text-label text-text-muted"
+              >
                 {t(`chrome.${col.titleKey}`)}
-              </h3>
+              </h2>
               <ul className="mt-3 space-y-2.5">
                 {col.links.map((l) => (
                   <li key={l.href}>
@@ -112,7 +123,7 @@ export function Footer() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
         <div className="mt-10 flex items-center justify-between border-t border-border-subtle pt-6 text-caption text-text-muted">

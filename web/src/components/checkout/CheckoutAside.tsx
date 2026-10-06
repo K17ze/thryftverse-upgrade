@@ -10,11 +10,14 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import type { CheckoutTotals } from '@/lib/commerce/postage';
-import type { DeliverySelection } from './checkoutViewModel';
+import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
+import { postagePendingFor, type DeliverySelection } from './checkoutViewModel';
+import type { LiveBundleSellerLine } from '@/lib/commerce/bundlePricing';
 import { CHECKOUT_STAGE_LABELS, type CheckoutPayStage } from './CheckoutProgress';
 import { OrderSummary } from './OrderSummary';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatIze } from '@/components/wallet/convertViewModel';
@@ -24,7 +27,16 @@ interface CheckoutAsideProps {
   items: Listing[];
   totals: CheckoutTotals;
   bundleDiscount: number;
+  /** Live mode — the server-priced bundle line per seller parcel. */
+  bundleBySeller?: ReadonlyMap<string, LiveBundleSellerLine> | null;
+  /** W30-A: sellerId → the server-published combined-postage opt-in —
+   *  the summary's "Combined postage" lines only exist off this map. */
+  combinedBySeller?: ReadonlyMap<string, boolean>;
   effectiveDelivery: DeliverySelection;
+  /** Live mode — per-item quote map (listingId → quotes). Postage is
+   *  billed per order (one per item), so every parcel/ledger figure is
+   *  derived from this, never once per parcel. */
+  liveQuotes?: Record<string, CheckoutDeliveryQuote[]>;
   verification: boolean;
   autoVerified: boolean;
   canPay: boolean;
@@ -48,7 +60,10 @@ export function CheckoutAside({
   items,
   totals,
   bundleDiscount,
+  bundleBySeller = null,
+  combinedBySeller,
   effectiveDelivery,
+  liveQuotes,
   verification,
   autoVerified,
   canPay,
@@ -75,11 +90,19 @@ export function CheckoutAside({
     payErrorRef.current?.focus();
   }, [payError]);
 
+  // Live parcels still resolving a shipping quote carry no fabricated
+  // figure — the CTA drops its amount until the total is real.
+  const postagePending =
+    DATA_MODE === 'live' &&
+    postagePendingFor(items, effectiveDelivery, liveQuotes, combinedBySeller);
+
   // One commit label shared by the aside CTA and the small-screen commit
   // bar — "Place order" leads so the review step never reads as a
   // confirmation page (Baymard review-step rule).
   const ctaContent = paying ? (
     (payStage ? CHECKOUT_STAGE_LABELS[payStage] : 'Processing…')
+  ) : postagePending ? (
+    'Place order'
   ) : useOneze ? (
     <>Place order · <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
   ) : (
@@ -87,14 +110,18 @@ export function CheckoutAside({
   );
 
   return (
-    <aside className="lg:sticky lg:top-20 lg:self-start">
+    <aside aria-label="Order summary" className="lg:sticky lg:top-20 lg:self-start">
       <OrderSummary
         items={items}
         totals={totals}
         bundleDiscount={bundleDiscount}
+        bundleBySeller={bundleBySeller}
         delivery={effectiveDelivery}
+        liveQuotes={liveQuotes}
+        combinedPostage={combinedBySeller}
         verificationLabel={verification ? (autoVerified ? 'Included' : 'Free') : undefined}
         bundleCharged={DATA_MODE !== 'live'}
+        liveDelivery={DATA_MODE === 'live'}
       />
 
       {/* Itemised ledger modal trigger */}
@@ -105,7 +132,7 @@ export function CheckoutAside({
         aria-label="View the full itemised breakdown"
       >
         <span className="flex items-center gap-1.5">
-          <Icon name="receipt" size={15} />
+          <Icon name="receipt" size={16} />
           Full breakdown
         </span>
         <Icon name="forward" size={14} className="text-text-muted" />
@@ -113,7 +140,7 @@ export function CheckoutAside({
 
       {/* Escrow guarantee — quiet meta row, not a boxed pill */}
       <p className="mt-3.5 flex items-start gap-2 text-meta text-text-secondary">
-        <Icon name="shieldCheck" size={15} className="mt-px shrink-0 text-commerce-trust" />
+        <Icon name="shieldCheck" size={16} className="mt-px shrink-0 text-commerce-trust" />
         <span>
           <span className="font-semibold text-text-primary">ThryftVerse Escrow</span> — payment
           is released to the seller only after delivery is confirmed.
@@ -136,7 +163,7 @@ export function CheckoutAside({
       {/* Unknown outcome — the pay response was lost mid-flight. Not an
           error: the recovery is the orders read, never a blind retry. */}
       {payOutcome === 'unknown' ? (
-        <div className="mt-3 rounded-lg border border-border-subtle">
+        <div className="mt-3 rounded-lg border border-border">
           <UnknownOutcomeState
             compact
             body={payError ?? 'The confirmation was lost — check your orders before trying again.'}
@@ -149,30 +176,29 @@ export function CheckoutAside({
 
       {/* Pay Error Recovery Alert — focused + scrolled to on failure */}
       {payError && payOutcome !== 'unknown' ? (
-        <div
+        <Notice
           ref={payErrorRef}
+          tone="danger"
+          icon="alert"
           role="alert"
           tabIndex={-1}
-          className="mt-3 flex items-start gap-2 rounded-lg bg-danger-subtle px-3.5 py-3"
+          className="mt-3"
         >
-          <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-danger-text" />
-          <div className="min-w-0 flex-1">
-            <p className="text-caption font-medium text-danger-text">{payError}</p>
-            <button
-              type="button"
-              onClick={onPay}
-              disabled={!canPay}
-              className="pressable mt-1.5 text-caption font-semibold text-danger-text underline underline-offset-2"
-            >
-              Try again
-            </button>
-          </div>
-        </div>
+          <p className="font-medium">{payError}</p>
+          <button
+            type="button"
+            onClick={onPay}
+            disabled={!canPay}
+            className="pressable mt-1.5 font-semibold underline underline-offset-2"
+          >
+            Try again
+          </button>
+        </Notice>
       ) : null}
 
       {/* Buyer Protection Trust Disclosure */}
       <p className="mt-4 flex items-start gap-1.5 text-caption text-text-secondary">
-        <Icon name="shieldCheck" size={15} className="mt-px shrink-0 text-commerce-trust" />
+        <Icon name="shieldCheck" size={16} className="mt-px shrink-0 text-commerce-trust" />
         <span>
           Covered by Buyer Protection — your money is held until the item arrives as described,
           then released to the seller. Full refund if it never arrives.
@@ -181,7 +207,7 @@ export function CheckoutAside({
 
       {/* Returns Policy Window */}
       <p className="mt-2 flex items-start gap-1.5 text-caption text-text-secondary">
-        <Icon name="refresh" size={15} className="mt-px shrink-0 text-text-secondary" />
+        <Icon name="refresh" size={16} className="mt-px shrink-0 text-text-secondary" />
         <span>
           Buyer protection covers returns within{' '}
           <span className="tnum font-semibold text-text-primary">14</span> days of delivery.
@@ -190,7 +216,7 @@ export function CheckoutAside({
 
       {/* Dispatch SLA Guarantee */}
       <p className="mt-2 flex items-start gap-1.5 text-caption text-text-secondary">
-        <Icon name="clock" size={15} className="mt-px shrink-0 text-text-secondary" />
+        <Icon name="clock" size={16} className="mt-px shrink-0 text-text-secondary" />
         <span>
           {items.length > 1 ? 'Sellers dispatch' : 'The seller dispatches'} within{' '}
           <span className="tnum font-semibold text-text-primary">{dispatchDays}</span>{' '}
@@ -220,7 +246,11 @@ export function CheckoutAside({
           <p className="shrink-0">
             <span className="block text-meta text-text-muted">Total</span>
             <span className="tnum block text-body-emphasis font-semibold text-text-primary">
-              {useOneze ? `${formatIze(onezeRequired)} 1ZE` : formatPrice(payableTotal)}
+              {postagePending
+                ? '—'
+                : useOneze
+                  ? `${formatIze(onezeRequired)} 1ZE`
+                  : formatPrice(payableTotal)}
             </span>
           </p>
           <div className="min-w-0 flex-1">

@@ -10,6 +10,7 @@
 
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
+import { Rail } from '@/components/ui/Rail';
 import type { GalleriaFeaturedCollection } from '@/lib/data/fixtures-media';
 
 interface GalleriaCollectionRailProps {
@@ -43,11 +44,11 @@ function CollectionCard({
             fill
             aspectRatio={collection.aspectRatio}
             focalPoint={collection.focalPoint}
-            className="h-full w-full"
+            className="h-full w-full media-zoom"
             sizes="(max-width: 640px) 72vw, (max-width: 1024px) 320px, 380px"
           />
           {/* Media scrim */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-scrim-ink/70 via-scrim-ink/15 to-transparent" />
 
           <div className="absolute inset-x-0 bottom-0 p-4">
             <p className="text-label text-scrim-text-secondary">
@@ -83,26 +84,20 @@ function CollectionCard({
 export function GalleriaCollectionRail({ collections, onOpen }: GalleriaCollectionRailProps) {
   if (collections.length === 0) return null;
   return (
-    /* APG carousel: named group region carries the count; the unstyled
-       wrapper keeps the scroller's mt-8 spacing intact. */
-    <div
-      role="group"
-      aria-roledescription="carousel"
-      aria-label={`Featured collections, ${collections.length} items`}
+    /* The Rail owns the carousel region (count included); this rail
+       carries no page gutter — the parent column already pads. */
+    <Rail
+      label="Featured collections"
+      count={collections.length}
+      scrollerClassName="mt-8 snap-x snap-mandatory gap-4"
     >
-      <div
-        role="list"
-        aria-label="Featured collections"
-        className="no-scrollbar mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto"
-      >
-        {collections.map((collection) => (
-          <CollectionCard
-            key={collection.id}
-            collection={collection}
-            onOpen={() => onOpen(collection)}
-          />
-        ))}
-      </div>
-    </div>
+      {collections.map((collection) => (
+        <CollectionCard
+          key={collection.id}
+          collection={collection}
+          onOpen={() => onOpen(collection)}
+        />
+      ))}
+    </Rail>
   );
 }

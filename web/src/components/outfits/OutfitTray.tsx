@@ -110,13 +110,12 @@ export function OutfitTray({
                       <AppImage
                         src={getListingCoverUri(listing.images)}
                         alt={listing.title}
-                        aspectRatio={0.8}
                         sizes="(max-width: 640px) 33vw, 140px"
-                        className="w-full"
+                        className="aspect-product w-full"
                       />
                       {selected ? (
                         <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand text-text-inverse">
-                          <Icon name="check" size={13} />
+                          <Icon name="check" size={14} />
                         </span>
                       ) : null}
                     </div>

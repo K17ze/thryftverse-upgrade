@@ -16,7 +16,7 @@ export function SellerAnalyticsAttentionSection({
 }) {
   if (isLoading) {
     return (
-      <div
+      <div role="status"
         className="mt-10 space-y-3"
         aria-busy
         aria-label="Loading listings needing attention"

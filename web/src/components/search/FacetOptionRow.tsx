@@ -5,7 +5,7 @@
  * Shows selected state, optional colour swatch, label, and result count in tabular numerals.
  */
 
-import { Icon } from '@/components/ui/Icon';
+import { CheckMark } from '@/components/ui/CheckMark';
 import type { FacetOption } from './facetCounts';
 
 interface FacetOptionRowProps {
@@ -24,19 +24,11 @@ export function FacetOptionRow({ option, selected, onToggle }: FacetOptionRowPro
         onClick={onToggle}
         className="pressable flex h-11 w-full items-center gap-2.5 text-left"
       >
-        <span
-          className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-sm border ${
-            selected
-              ? 'border-brand bg-brand text-text-inverse'
-              : 'border-border bg-surface'
-          }`}
-        >
-          {selected ? <Icon name="check" size={12} /> : null}
-        </span>
+        <CheckMark checked={selected} />
         {option.swatch ? (
           <span
             aria-hidden
-            className="h-3.5 w-3.5 shrink-0 rounded-full border border-border-subtle"
+            className="h-3.5 w-3.5 shrink-0 rounded-full border border-border"
             style={{ backgroundColor: option.swatch }}
           />
         ) : null}

@@ -149,7 +149,7 @@ export function SharedMediaGrid({
               )}
               {item.isVideo && !selecting ? (
                 <span className="absolute bottom-1 right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-media-overlay-scrim text-scrim-text-primary">
-                  <Icon name="play" size={10} filled />
+                  <Icon name="play" size={12} filled />
                 </span>
               ) : null}
               {selecting ? (

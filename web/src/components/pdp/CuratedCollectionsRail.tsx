@@ -20,6 +20,7 @@ import { PdpSectionTitle } from './PdpSectionTitle';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
+import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -82,17 +83,17 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
       aria-labelledby="pdp-collections"
     >
       <div className="px-4 sm:px-6">
-        <p className="text-meta uppercase tracking-wide text-text-muted">
+        <p className="text-label text-text-muted">
           Curated by ThryftVerse
         </p>
         <PdpSectionTitle id="pdp-collections" className="mt-1">
           Featured in collections
         </PdpSectionTitle>
       </div>
-      <div
-        className="no-scrollbar mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:scroll-px-6 sm:px-6"
-        role="list"
-        aria-label="Collections featuring this item"
+      <Rail
+        label="Collections featuring this item"
+        count={featured.length}
+        className="mt-4"
       >
         {featured.map((c) => (
           /* listitem wraps the link — the role on the anchor itself
@@ -101,15 +102,17 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
           <Link
             href={LIVE ? `/galleria/collection/${c.id}` : `/collection/${c.id}`}
             aria-label={`${c.title}. ${c.itemCount} pieces`}
-            className="pressable flex min-h-29.5 w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-alt"
+            className="pressable group flex min-h-29.5 w-full overflow-hidden rounded-lg border border-border bg-surface-alt"
+            {...{ 'data-module-origin': 'pdp-collections' }}
           >
-            {/* Media — cover with a quiet pieces-count badge */}
-            <div className="relative w-26 shrink-0">
+            {/* Media — cover with a quiet pieces-count badge; the frame
+                clips the media-zoom edge so it never bleeds over copy. */}
+            <div className="relative w-26 shrink-0 overflow-hidden">
               <AppImage
                 src={c.coverImageUri}
                 alt={c.title}
                 fill
-                className="h-full w-full"
+                className="h-full w-full media-zoom"
                 sizes="104px"
                 fallbackIcon="layers"
               />
@@ -120,7 +123,7 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
             {/* Copy — kicker, title, subtitle, open affordance */}
             <div className="flex min-w-0 flex-1 items-center gap-3 p-3.5">
               <div className="min-w-0 flex-1">
-                <p className="text-meta uppercase tracking-wide text-text-muted">
+                <p className="text-label text-text-muted">
                   Collection
                 </p>
                 <p className="clamp-1 mt-0.5 text-body-emphasis font-semibold text-text-primary">
@@ -132,14 +135,14 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
                   </p>
                 ) : null}
               </div>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-text-primary">
-                <Icon name="forward" size={15} />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-text-primary">
+                <Icon name="forward" size={16} />
               </span>
             </div>
           </Link>
           </div>
         ))}
-      </div>
+      </Rail>
     </section>
   );
 }

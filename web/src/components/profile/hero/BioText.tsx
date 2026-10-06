@@ -41,7 +41,7 @@ export function BioText({ bio }: { bio: string }) {
   const segments = useMemo(() => bioSegments(shown), [shown]);
 
   return (
-    <p className="mt-1.5 max-w-xl text-body text-text-primary">
+    <p className="mt-1.5 max-w-compact text-body text-text-primary">
       {segments.map((seg, i) =>
         seg.kind === 'mention' ? (
           <Link

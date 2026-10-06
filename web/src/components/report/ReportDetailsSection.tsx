@@ -49,7 +49,7 @@ export function ReportDetailsSection({
         maxLength={MAX_REPORT_DETAILS}
         rows={4}
         placeholder="Describe what happened"
-        className="w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+        className="w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
       />
       <p className="mt-1 text-right text-meta text-text-muted">
         {details.length}/{MAX_REPORT_DETAILS}
@@ -83,7 +83,7 @@ export function ReportDetailsSection({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="pressable flex min-h-11 w-full items-center gap-2 rounded-md border border-border px-3 py-2.5 text-left hover:bg-brand-subtle"
+            className="pressable flex min-h-11 w-full items-center gap-2 rounded-md border border-border px-3 py-2.5 text-left hover:bg-surface-alt"
           >
             <Icon name="camera" size={18} className="shrink-0 text-text-secondary" />
             <span className="flex-1 text-body text-text-primary">

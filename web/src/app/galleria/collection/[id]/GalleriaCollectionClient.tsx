@@ -12,7 +12,7 @@
  */
 
 import { useMemo } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
@@ -44,6 +44,7 @@ export function GalleriaCollectionClient({
   initialCollection?: GalleriaFeaturedCollection;
 }) {
   const params = useParams();
+  const router = useRouter();
   const share = useShare();
   const id = String(params.id ?? '');
 
@@ -102,11 +103,11 @@ export function GalleriaCollectionClient({
   // resolved the collection; only the pieces grid is still in flight.
   if (isLive && live.isLoading && !collection) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6" aria-busy aria-label="Loading collection">
+      <div role="status" className="mx-auto max-w-shell px-4 sm:px-6" aria-busy aria-label="Loading collection">
         <Skeleton className="mt-1 h-72 w-full rounded-xl sm:h-96" />
         <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="aspect-[4/5] w-full rounded-lg" />
+            <Skeleton key={i} className="aspect-product w-full rounded-lg" />
           ))}
         </div>
       </div>
@@ -115,7 +116,7 @@ export function GalleriaCollectionClient({
 
   if (!collection) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <BackBar />
         <EmptyState
           icon="layers"
@@ -148,7 +149,7 @@ export function GalleriaCollectionClient({
 
       {/* Cover hero — editorial media with theme kicker and title over a
           legibility scrim, same grammar as the moodboard cover header. */}
-      <div className="relative mx-4 mt-1 overflow-hidden rounded-xl sm:mx-6 2xl:mx-auto 2xl:max-w-[1392px]">
+      <div className="relative mx-4 mt-1 overflow-hidden rounded-xl sm:mx-6 2xl:mx-auto 2xl:max-w-348">
         <div className="relative h-72 sm:h-96">
           <AppImage
             src={collection.coverUri}
@@ -162,13 +163,13 @@ export function GalleriaCollectionClient({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
-            <p className="text-meta font-semibold uppercase tracking-wide text-scrim-text-secondary">
+            <p className="text-label text-scrim-text-secondary">
               {collection.theme}
             </p>
             <h1 className="mt-1 text-screen-title text-scrim-text-primary sm:text-display">
               {collection.title}
             </h1>
-            <p className="mt-1.5 max-w-lg text-body text-scrim-text-secondary">
+            <p className="mt-1.5 max-w-sheet text-body text-scrim-text-secondary">
               {collection.dek}
             </p>
             <div className="mt-3 flex items-center gap-2 text-meta text-scrim-text-secondary">
@@ -190,7 +191,7 @@ export function GalleriaCollectionClient({
       </div>
 
       {/* Pieces — the shoppable grid */}
-      <section aria-label={`Pieces in ${collection.title}`} className="mx-auto mt-8 w-full max-w-[1440px] px-4 sm:px-6">
+      <section aria-label={`Pieces in ${collection.title}`} className="mx-auto mt-8 w-full max-w-shell px-4 sm:px-6">
         {items.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {items.map((item) => (
@@ -202,7 +203,7 @@ export function GalleriaCollectionClient({
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {mediaOnly.map((item) => (
               <figure key={item.id}>
-                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-surface-alt">
+                <div className="relative aspect-product w-full overflow-hidden rounded-lg bg-surface-alt">
                   <AppImage
                     src={item.image}
                     alt={item.title}
@@ -228,18 +229,22 @@ export function GalleriaCollectionClient({
             // listing resolution hasn't landed; hold the grid's shape,
             // never the "restocked" verdict.
             <div
+              role="status"
+              aria-label="Loading collection items"
               className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
               aria-busy
             >
               {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="aspect-[4/5] w-full rounded-lg" />
+                <Skeleton key={i} className="aspect-product w-full rounded-lg" />
               ))}
             </div>
           ) : (
             <EmptyState
               icon="pricetag"
-              title="This edit is being restocked"
-              subtitle="The curator is refreshing the rail — check back soon."
+              title="Nothing shoppable in this edit"
+              subtitle="The pieces here have sold or are no longer listed."
+              actionLabel="Back to the Galleria"
+              onAction={() => router.push('/galleria')}
               compact
             />
           )

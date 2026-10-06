@@ -376,14 +376,14 @@ function MenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`pressable flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-body hover:bg-row-pressed focus:bg-row-pressed focus:outline-none ${
+      className={`pressable flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-body hover:bg-surface-alt focus:bg-row-pressed ${
         danger ? 'text-danger-text' : 'text-text-primary'
       }`}
     >
       <Icon
         name={icon}
         filled={filled}
-        size={15}
+        size={16}
         className={danger ? 'text-danger-text' : 'text-text-muted'}
       />
       {label}

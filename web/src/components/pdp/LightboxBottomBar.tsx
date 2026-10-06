@@ -2,6 +2,8 @@
 
 import { type RefObject } from 'react';
 import { AppImage } from '@/components/ui/AppImage';
+import { MediaBadge } from '@/components/ui/MediaBadge';
+import { isVideoUri } from '@/lib/utils/media';
 import { ZOOM_SCALE } from './useLightboxWorkflow';
 
 interface LightboxBottomBarProps {
@@ -38,7 +40,7 @@ export function LightboxBottomBar({
               key={src + i}
               type="button"
               aria-pressed={i === current}
-              aria-label={`Photo ${i + 1}`}
+              aria-label={isVideoUri(src) ? `Video ${i + 1}` : `Photo ${i + 1}`}
               onClick={() => onSelectIndex(i)}
               className={`pressable relative h-14 w-11 shrink-0 overflow-hidden rounded-md ${
                 i === current
@@ -46,13 +48,26 @@ export function LightboxBottomBar({
                   : 'opacity-60 hover:opacity-100'
               }`}
             >
-              <AppImage
-                src={src}
-                alt=""
-                aspectRatio={0.8}
-                sizes="44px"
-                className="h-full w-full"
-              />
+              {isVideoUri(src) ? (
+                <>
+                  <video
+                    src={src}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    aria-hidden
+                    className="h-full w-full object-cover"
+                  />
+                  <MediaBadge icon="play" className="absolute bottom-0.5 left-0.5" aria-hidden />
+                </>
+              ) : (
+                <AppImage
+                  src={src}
+                  alt=""
+                  sizes="44px"
+                  className="aspect-product h-full w-full"
+                />
+              )}
             </button>
           ))}
         </div>

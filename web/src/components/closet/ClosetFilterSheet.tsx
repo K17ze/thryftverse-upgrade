@@ -9,8 +9,8 @@
 
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
+import { CheckMark } from '@/components/ui/CheckMark';
 import { Chip } from '@/components/ui/Chip';
-import { Icon } from '@/components/ui/Icon';
 import type { ListingCondition } from '@/lib/contracts/domain';
 import {
   EMPTY_CLOSET_FILTERS,
@@ -125,15 +125,7 @@ export function ClosetFilterSheet({
                       onClick={() => toggleCondition(c.value)}
                       className="pressable flex h-11 w-full items-center gap-3 text-left"
                     >
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${
-                          on
-                            ? 'border-brand bg-brand text-text-inverse'
-                            : 'border-border bg-surface'
-                        }`}
-                      >
-                        {on ? <Icon name="check" size={14} /> : null}
-                      </span>
+                      <CheckMark checked={on} />
                       <span className="text-body text-text-primary">{c.label}</span>
                     </button>
                   );

@@ -19,7 +19,15 @@ interface UtilityTile {
   value?: string;
 }
 
-export function ProfileUtilityRail() {
+interface ProfileUtilityRailProps {
+  /** 'tiles' — the mobile quick-link tile row (default, in-flow below
+   *  the hero). 'rail' — the quiet rail-nav list inside the desktop
+   *  identity rail; renders lg-only by contract, so the caller mounts
+   *  it unconditionally and lets the breakpoint decide. */
+  layout?: 'tiles' | 'rail';
+}
+
+export function ProfileUtilityRail({ layout = 'tiles' }: ProfileUtilityRailProps) {
   // The portfolio count is a real read — live mode hits the positions
   // endpoint, fixture mode the persisted holdings. Zero holdings renders a
   // plain tile, never "0 assets".
@@ -36,6 +44,43 @@ export function ProfileUtilityRail() {
       value: holdings > 0 ? `${holdings} ${holdings === 1 ? 'asset' : 'assets'}` : undefined,
     },
   ];
+
+  if (layout === 'rail') {
+    // Rail-nav — same destinations, list grammar instead of the icon
+    // grid: hairline-separated rows, muted glyphs, the honest value as
+    // quiet trailing meta (the /u/[username] link-row idiom).
+    return (
+      <nav
+        aria-label="Marketplace shortcuts"
+        className="mt-6 hidden border-t border-border-subtle lg:block"
+      >
+        <ul className="divide-y divide-border-subtle">
+          {tiles.map((tile) => (
+            <li key={tile.label}>
+              <Link
+                href={tile.href}
+                className="pressable -mx-2 flex items-center gap-3 rounded-sm px-2 py-3"
+              >
+                <Icon
+                  name={tile.icon}
+                  size={18}
+                  className={`shrink-0 ${tile.value ? 'text-brand' : 'text-text-muted'}`}
+                />
+                <span className="min-w-0 flex-1 text-body font-medium text-text-primary">
+                  {tile.label}
+                </span>
+                {tile.value ? (
+                  <span className="tnum shrink-0 text-meta font-semibold text-brand">
+                    {tile.value}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    );
+  }
 
   return (
     <nav aria-label="Marketplace shortcuts" className="mt-6 border-y border-border-subtle">

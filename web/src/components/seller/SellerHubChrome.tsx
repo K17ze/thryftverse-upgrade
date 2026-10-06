@@ -64,7 +64,7 @@ function SellerHubRail() {
 
   return (
     <nav aria-label="Seller hub sections" className="hidden lg:block lg:pt-12">
-      <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pb-10 pr-1">
+      <div className="sticky top-26 max-h-[calc(100dvh-7.5rem)] overflow-y-auto pb-10 pr-1">
         <div className="space-y-px">
           {SECTIONS.map((s) => {
             const active = isActive(s.href);
@@ -88,7 +88,7 @@ function SellerHubRail() {
                 />
                 <span className="clamp-1 min-w-0 flex-1">{s.label}</span>
                 {count > 0 ? (
-                  <span className="tnum text-meta font-medium text-text-muted">
+                  <span className="tnum text-meta text-text-muted">
                     {count}
                   </span>
                 ) : null}

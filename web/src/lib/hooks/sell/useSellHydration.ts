@@ -65,7 +65,7 @@ export function useSellHydration({
   const draftListing = useMemo(() => {
     if (!draftParam || editId) return null;
     return (
-      sellerDraftById(draftParam) ??
+      (DATA_MODE === 'live' ? null : sellerDraftById(draftParam)) ??
       (importDrafts.data ?? []).find((d) => d.id === draftParam) ??
       null
     );

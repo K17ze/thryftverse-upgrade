@@ -204,8 +204,8 @@ export function PhotosSection({
       title="Photos"
       subtitle={
         hasPhotos
-          ? `${photos.length} of ${MAX_PHOTOS} — the first photo is your cover. Drag to reorder.`
-          : `Add up to ${MAX_PHOTOS} photos or a video — the first photo is your cover.`
+          ? `${photos.length} of ${MAX_PHOTOS} — the first photo is your cover, and the image visual search matches on. Drag to reorder.`
+          : `Add up to ${MAX_PHOTOS} photos or a video — the first photo is your cover, and the image visual search matches on.`
       }
     >
       {/* Shot list — count-driven; quiets down once the set can cover

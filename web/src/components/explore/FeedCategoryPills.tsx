@@ -17,7 +17,7 @@
  */
 
 import { Chip } from '@/components/ui/Chip';
-import { Rail } from '@/components/home/modules/Rail';
+import { Rail } from '@/components/ui/Rail';
 import {
   onRovingKeyDown,
   rovingTabIndex,

@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { SwitchMark } from '@/components/ui/CheckMark';
 import { Sheet } from '@/components/ui/Sheet';
 import {
   useSendOfferToLikers,
@@ -145,7 +146,7 @@ export function OfferToLikersSheet({
                 onChange={(e) => setCustom(e.target.value)}
                 placeholder="Or enter a price"
                 aria-label="Custom offer price"
-                className="tnum h-11 w-full rounded-md border border-border bg-surface pl-7 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+                className="tnum h-11 w-full rounded-md border border-border bg-surface pl-7 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
               />
             </div>
             {offerPrice != null ? (
@@ -189,18 +190,7 @@ export function OfferToLikersSheet({
                   Postage comes out of your payout on accepted offers
                 </span>
               </span>
-              <span
-                aria-hidden
-                className={`relative h-6 w-11 rounded-full transition-colors ${
-                  freeShipping ? 'bg-brand' : 'bg-surface-raised'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface transition-transform ${
-                    freeShipping ? 'translate-x-5.5' : 'translate-x-0.5'
-                  }`}
-                />
-              </span>
+              <SwitchMark checked={freeShipping} />
             </button>
 
             <div className="mt-6 flex justify-end gap-2">

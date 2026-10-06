@@ -92,7 +92,7 @@ export function BuyerProtectionSheet({
             Couldn&apos;t load protection details — try again in a moment.
           </p>
         ) : loading || !coverage ? (
-          <div aria-busy aria-label="Loading protection details">
+          <div role="status" aria-busy aria-label="Loading protection details">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="mt-3 h-4 w-full" />
             <Skeleton className="mt-2 h-4 w-3/4" />

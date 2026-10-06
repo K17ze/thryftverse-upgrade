@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { RatingStars } from '@/components/profile/RatingStars';
+import { ReviewPhotoStrip } from '@/components/review/ReviewPhotoStrip';
 import { formatDate } from '@/lib/utils/format';
 
 /** The contract the card renders — OrderReviewRow-shaped, tolerant of the
@@ -25,6 +26,8 @@ export interface OrderReviewView {
   /** Platform-generated feedback — labelled as such, never "Review". */
   isAuto: boolean;
   createdAt?: string;
+  /** Buyer-attached photo evidence (GET /orders/:id/review `photoUrls`). */
+  photoUrls?: string[];
   sellerResponse?: { text: string; createdAt: string } | null;
 }
 
@@ -65,6 +68,14 @@ export function OrderReviewCard({ review, busy = false, onSubmit }: Props) {
             {review.isAuto ? 'Recorded by Thryft — no written review.' : 'No written review.'}
           </p>
         )}
+        {/* Buyer photo evidence — the seller sees exactly what the
+            buyer attached; tap opens the shared viewer. */}
+        {review.photoUrls && review.photoUrls.length > 0 ? (
+          <ReviewPhotoStrip
+            photoUrls={review.photoUrls}
+            reviewDate={review.createdAt}
+          />
+        ) : null}
       </div>
 
       {/* The seller's published response — separated, quieter, a reply. */}

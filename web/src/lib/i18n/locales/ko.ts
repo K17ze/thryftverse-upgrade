@@ -127,6 +127,7 @@ export const ko: DeepPartial<Messages> = {
       "aboutThryftverse": "ThryftVerse 정보",
       "inviteEarn": "초대하고 적립",
       "sustainability": "지속 가능성",
+      "accessibility": "접근성",
       "buyerProtection": "구매자 보호",
       "helpCentre": "도움말 센터",
       "supportCentre": "지원 센터",

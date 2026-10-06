@@ -110,11 +110,11 @@ export function QuickReplyMenu({
               items[next]?.focus();
             }
           }}
-          className="absolute bottom-full left-0 mb-2 w-72 overflow-hidden rounded-xl border border-border-subtle bg-surface py-1 shadow-floating"
+          className="absolute bottom-full left-0 mb-2 w-72 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-floating"
         >
           <p
             id={menuLabelId}
-            className="px-3.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-muted"
+            className="px-3.5 pb-1 pt-2 text-label tracking-label text-text-muted"
           >
             Quick replies
           </p>

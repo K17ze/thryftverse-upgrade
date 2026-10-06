@@ -15,6 +15,7 @@
 
 import dynamic from 'next/dynamic';
 import type { Listing } from '@/lib/contracts/domain';
+import { SwitchMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { formatCount, timeAgo } from '@/lib/utils/format';
 import { PdpPriceBlock } from './PdpPriceBlock';
@@ -22,14 +23,26 @@ import { PdpSellerCard } from './PdpSellerCard';
 import { PdpActions } from './PdpActions';
 import { PdpSignalRow } from './PdpSignalRow';
 import { PdpShippingInfo } from './PdpShippingInfo';
-import { SizeGuideSheet } from './SizeGuideSheet';
 import { BundleUpsellRow } from '@/components/bundle/BundleUpsellRow';
 import { ListingReportMenu } from './ListingReportMenu';
-import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
 import { useBuyPanelWorkflow } from './useBuyPanelWorkflow';
 
 const OfferSheet = dynamic(
   () => import('./OfferSheet').then((m) => m.OfferSheet),
+  { ssr: false },
+);
+
+// Both sheets mount only behind their own triggers — gated dynamic
+// imports keep the chunks off the PDP bundle until first open.
+const SizeGuideSheet = dynamic(
+  () => import('./SizeGuideSheet').then((m) => m.SizeGuideSheet),
+  { ssr: false },
+);
+const SaveToBoardSheet = dynamic(
+  () =>
+    import('@/components/saved/SaveToBoardSheet').then(
+      (m) => m.SaveToBoardSheet,
+    ),
   { ssr: false },
 );
 
@@ -145,19 +158,21 @@ export function BuyPanel({ listing }: BuyPanelProps) {
             <>
               {typeof listing.views === 'number' ? (
                 <span className="flex items-center gap-1">
-                  <Icon name="eye" size={13} />
+                  <Icon name="eye" size={14} />
                   <span className="tnum">{formatCount(listing.views)}</span>
                 </span>
               ) : null}
               {typeof listing.likes === 'number' ? (
                 <span className="flex items-center gap-1">
-                  <Icon name="heart" size={13} />
+                  <Icon name="heart" size={14} />
                   <span className="tnum">{formatCount(listing.likes)}</span>
                 </span>
               ) : null}
             </>
           ) : null}
-          {listing.createdAt ? <span>{timeAgo(listing.createdAt)}</span> : null}
+          {listing.createdAt ? (
+            <span suppressHydrationWarning>{timeAgo(listing.createdAt)}</span>
+          ) : null}
         </span>
         {!isOwner ? (
           <ListingReportMenu
@@ -200,9 +215,7 @@ export function BuyPanel({ listing }: BuyPanelProps) {
             <span className="text-body font-medium text-text-primary">
               {priceAlertEnabled ? 'Price drop alerts on' : 'Notify me if the price drops'}
             </span>
-            {priceAlertEnabled ? (
-              <Icon name="check" size={16} className="ml-auto shrink-0 text-brand" />
-            ) : null}
+            <SwitchMark checked={priceAlertEnabled} className="ml-auto" />
           </button>
         ) : null}
       </PdpShippingInfo>
@@ -211,34 +224,43 @@ export function BuyPanel({ listing }: BuyPanelProps) {
 
       {wall}
 
-      <OfferSheet
-        open={offerOpen}
-        onClose={() => {
-          setOfferOpen(false);
-          setOfferOutcome(null);
-        }}
-        listing={listing}
-        busy={offerSending}
-        outcome={offerOutcome}
-        checking={checkingOfferStatus}
-        onCheckStatus={() => void checkOfferStatus()}
-        onDismissOutcome={() => setOfferOutcome(null)}
-        onSend={handleSendOffer}
-      />
+      {/* Gate on the open flag — an always-mounted dynamic sheet still
+          fetches its chunk eagerly; mounting only while open keeps the
+          composer off the PDP bundle until the Offer CTA fires. */}
+      {offerOpen ? (
+        <OfferSheet
+          open
+          onClose={() => {
+            setOfferOpen(false);
+            setOfferOutcome(null);
+          }}
+          listing={listing}
+          busy={offerSending}
+          outcome={offerOutcome}
+          checking={checkingOfferStatus}
+          onCheckStatus={() => void checkOfferStatus()}
+          onDismissOutcome={() => setOfferOutcome(null)}
+          onSend={handleSendOffer}
+        />
+      ) : null}
 
-      <SizeGuideSheet
-        open={sizeGuideOpen}
-        onClose={() => setSizeGuideOpen(false)}
-        guide={sizeGuide}
-        currentSize={listing.size}
-      />
+      {sizeGuideOpen ? (
+        <SizeGuideSheet
+          open
+          onClose={() => setSizeGuideOpen(false)}
+          guide={sizeGuide}
+          currentSize={listing.size}
+        />
+      ) : null}
 
-      <SaveToBoardSheet
-        open={boardOpen}
-        onClose={() => setBoardOpen(false)}
-        itemId={listing.id}
-        itemLabel={listing.title}
-      />
+      {boardOpen ? (
+        <SaveToBoardSheet
+          open
+          onClose={() => setBoardOpen(false)}
+          itemId={listing.id}
+          itemLabel={listing.title}
+        />
+      ) : null}
     </div>
   );
 }

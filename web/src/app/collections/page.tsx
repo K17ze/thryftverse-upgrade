@@ -175,7 +175,7 @@ export default function CollectionsPage() {
         <div className="flex items-center gap-1">
           <Link
             href="/poster/archive"
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-caption font-medium text-text-primary transition-colors hover:bg-brand-subtle"
+            className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-caption font-medium text-text-primary transition-colors hover:bg-surface-alt"
           >
             <Icon name="images" size={16} />
             Poster archive

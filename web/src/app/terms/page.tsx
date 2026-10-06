@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
+import { RETURN_WINDOW_LABEL } from '@/lib/commerce/marketplaceWindows';
 
 export const metadata: Metadata = {
   title: 'Terms of service',
@@ -53,12 +54,13 @@ export default function TermsPage() {
           Listings must be honest: real photographs of the actual item,
           accurate condition, brand and size, and disclosure of defects.
           Counterfeits, replicas and items infringing third-party rights are
-          prohibited and removed without refund of fees.
+          prohibited and removed.
         </p>
         <p>
           When an item sells you agree to dispatch within {DISPATCH_SLA_DAYS} days using
-          the label we provide. Payment is released to your wallet on
-          confirmed delivery, minus our seller fee shown at listing time.
+          the label we provide. Payment is released to your wallet once
+          delivery is confirmed and the Buyer Protection hold has passed.
+          Sellers keep the full item price — we charge no seller commission.
         </p>
       </Section>
 
@@ -66,7 +68,8 @@ export default function TermsPage() {
         <p>
           Pay only through ThryftVerse checkout — it’s the only way Buyer
           Protection applies. Payment is held until delivery is confirmed;
-          you then have 2 days to report an item that isn’t as described.
+          you then have {RETURN_WINDOW_LABEL} to report an item that isn’t as
+          described.
         </p>
         <p>
           Sales are otherwise final. Agreeing to buy and failing to pay, or
@@ -77,9 +80,9 @@ export default function TermsPage() {
       <Section title="Fees">
         <p>
           Buyers pay a Buyer Protection fee at checkout — shown before you
-          pay, always. Sellers pay a percentage fee on completed sales,
-          deducted from the payout. Fees for promoted listings and optional
-          services are shown where they’re offered.
+          pay, always. Selling is free: sellers keep 100% of the item price.
+          Fees for promoted listings and optional services are shown where
+          they’re offered.
         </p>
       </Section>
 

@@ -152,11 +152,11 @@ export function PriceChart({
       </svg>
       {active ? (
         <div
-          className="pointer-events-none absolute top-2 rounded-md border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-meta text-text-primary shadow-floating"
+          className="pointer-events-none absolute top-2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 text-meta text-text-primary shadow-floating"
           style={{ left: `min(calc(100% - 170px), ${(x(hoverIdx!) / W) * 100}%)` }}
         >
           <span className="tnum font-semibold">£{active.c.toFixed(2)}</span>
-          <span className="ml-2 text-text-muted">
+          <span className="tnum ml-2 text-text-muted">
             {new Date(active.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
           </span>
         </div>

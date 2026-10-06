@@ -88,7 +88,7 @@ export function SizeGuideSheet({ open, onClose, guide, currentSize }: SizeGuideS
                   <span
                     key={col}
                     role="columnheader"
-                    className={`text-meta uppercase tracking-wide text-text-muted ${
+                    className={`text-label text-text-muted ${
                       i === 0 ? 'flex-[0.7]' : 'flex-1'
                     }`}
                   >
@@ -164,11 +164,11 @@ export function SizeGuideSheet({ open, onClose, guide, currentSize }: SizeGuideS
           </>
         ) : (
           <div className="flex flex-col items-center px-2 py-8 text-center">
-            <Icon name="scan" size={28} className="mb-3 text-text-muted" />
+            <Icon name="scan" size={32} className="mb-3 text-text-muted" />
             <p className="text-body-emphasis font-semibold text-text-primary">
               No size guide available
             </p>
-            <p className="mt-1 max-w-xs text-meta leading-relaxed text-text-muted">
+            <p className="mt-1 max-w-bubble text-meta leading-relaxed text-text-muted">
               Size guides are available for tops, bottoms, dresses, shoes and
               outerwear.
             </p>

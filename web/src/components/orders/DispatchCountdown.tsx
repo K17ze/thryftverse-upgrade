@@ -30,7 +30,7 @@ function formatCountdown(ms: number): string {
 }
 
 const TONE: Record<Urgency, { box: string; ink: string }> = {
-  normal: { box: 'bg-surface border-border', ink: 'text-text-primary' },
+  normal: { box: 'bg-surface-alt border-border', ink: 'text-text-primary' },
   warning: { box: 'bg-warning-subtle border-warning-border', ink: 'text-warning-text' },
   urgent: { box: 'bg-danger-subtle border-danger-border', ink: 'text-danger-text' },
   overdue: { box: 'bg-danger-subtle border-danger-border', ink: 'text-danger-text' },
@@ -58,7 +58,7 @@ export function DispatchCountdown({
 
   if (!Number.isFinite(deadlineMs)) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5">
+      <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-4 py-2.5">
         <Icon name="clock" size={14} className="text-text-muted" />
         <p className="text-caption text-text-muted">Dispatch deadline unavailable</p>
       </div>

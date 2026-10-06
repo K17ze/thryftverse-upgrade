@@ -52,6 +52,21 @@ interface ProfileHeroProps {
   /** Live seller-trust summary (GET /sellers/:id) — authoritative tier,
    *  response/dispatch labels, evidence badges. Public variant only. */
   sellerTrust?: SellerTrustSummary | null;
+  /** Right-pane content — banners, featured strip, tab rail and panels.
+   *  At lg the hero recomposes into the desktop two-pane grammar
+   *  (sticky identity rail beside the content column); below lg the
+   *  same nodes stack in the original single-column order. */
+  children?: React.ReactNode;
+  /** Extra content pinned under the identity rail (the owner's
+   *  marketplace rail-nav). Renders inside the rail, so callers gate
+   *  it per breakpoint — the owner keeps its in-flow tile row below
+   *  lg and shows the nav list only where the rail exists. */
+  railNav?: React.ReactNode;
+  /** Scroll-out measure for the condensed tab identity — applied to the
+   *  identity block, whose bottom edge is the same scroll point the
+   *  whole hero used to mark (cover + identity are contiguous). At lg
+   *  the rail is sticky, so the signal naturally stays quiet. */
+  identityRef?: (node: HTMLDivElement | null) => void;
 }
 
 export function ProfileHero({
@@ -64,6 +79,9 @@ export function ProfileHero({
   closetMedia,
   viewer,
   sellerTrust,
+  children,
+  railNav,
+  identityRef,
 }: ProfileHeroProps) {
   const router = useRouter();
   const { show } = useToast();
@@ -102,30 +120,49 @@ export function ProfileHero({
         editable={variant === 'self'}
       />
 
-      <div className="px-4 sm:px-6">
-        <ProfileHeroIdentity
-          user={user}
-          hasCoverBand={hasCoverBand}
-          editable={variant === 'self'}
-          sellerTrust={variant === 'public' ? sellerTrust : undefined}
+      {/* Two-pane recompose at lg (Vinted/Grailed profile grammar): the
+          identity stack becomes a sticky 280px rail and the caller's
+          content — banners, featured strip, tab rail, panels — fills
+          the content column. Below lg the grid collapses and the same
+          nodes stack in the original mobile order. */}
+      <div className="lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-x-10 lg:px-6">
+        {/* Identity rail — sticky at lg. The cover overlap (-mt-18.75)
+            lives on the rail, not the avatar, so the rail's own box top
+            is what pins at top-26: once stuck, the avatar still clears
+            the 72px site header instead of sliding under it. */}
+        <div
+          ref={identityRef}
+          className={`px-4 sm:px-6 lg:sticky lg:top-26 lg:self-start lg:px-0 ${
+            hasCoverBand ? 'lg:-mt-18.75' : ''
+          }`}
         >
-          <ProfileStatsStrip
+          <ProfileHeroIdentity
             user={user}
-            listingCount={listingCount}
-            forSaleCount={forSaleCount}
-            soldCount={soldCount}
-            onStatPress={onStatPress}
-          />
+            hasCoverBand={hasCoverBand}
+            editable={variant === 'self'}
+            sellerTrust={variant === 'public' ? sellerTrust : undefined}
+          >
+            <ProfileStatsStrip
+              user={user}
+              listingCount={listingCount}
+              forSaleCount={forSaleCount}
+              soldCount={soldCount}
+              onStatPress={onStatPress}
+            />
 
-          <ProfileHeroActions
-            user={user}
-            variant={variant}
-            viewer={viewer}
-            isMessagingPending={createConversation.isPending}
-            onMessageUser={() => void messageUser()}
-            onShareProfile={shareProfile}
-          />
-        </ProfileHeroIdentity>
+            <ProfileHeroActions
+              user={user}
+              variant={variant}
+              viewer={viewer}
+              isMessagingPending={createConversation.isPending}
+              onMessageUser={() => void messageUser()}
+              onShareProfile={shareProfile}
+            />
+          </ProfileHeroIdentity>
+          {railNav}
+        </div>
+
+        {children ? <div className="min-w-0">{children}</div> : null}
       </div>
 
       {wall}

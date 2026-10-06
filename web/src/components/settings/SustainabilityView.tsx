@@ -148,6 +148,15 @@ export function SustainabilityView() {
     if (livePrefs.data) setSustainability(livePrefs.data);
   }, [livePrefs.data, setSustainability]);
 
+  // The verified impact ledger — real CO₂e totals materialised per
+  // completed order (same /users/me/impact-ledger contract mobile reads).
+  const impactLedger = useQuery({
+    queryKey: ['users', 'me', 'impact-ledger'],
+    queryFn: ({ signal }) => usersService.fetchMyImpactLedger(signal),
+    enabled: syncs,
+    staleTime: 60_000,
+  });
+
   // Network/server failures carry no user-facing detail beyond "it didn't
   // save" — the offline classifier is the only message worth surfacing.
   const syncError = (error: unknown, fallback: string) => {
@@ -192,28 +201,69 @@ export function SustainabilityView() {
 
   return (
     <>
-      {/* Impact summary — the one dominant panel. Real count; CO₂e honestly
-          disclosed as not connected rather than estimated. */}
+      {/* Impact summary — the one dominant panel. Live + signed-in reads the
+          verified ledger (real CO₂e, honest empty/error states); fixture and
+          guests keep the orders-derived count with an honest disclaimer. */}
       <div className="px-4 pb-4 pt-1 sm:px-5">
         <h2 className="text-body-emphasis font-semibold text-text-primary">Your impact</h2>
         <div className="mt-2.5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-4 py-4">
           <Icon name="leaf" size={20} className="mt-0.5 shrink-0 text-success-text" />
           <div className="min-w-0 flex-1">
-            {keptInCirculation > 0 ? (
-              <p className="text-body-large font-semibold text-text-primary">
-                <span className="tnum">{keptInCirculation}</span>{' '}
-                {keptInCirculation === 1 ? 'item' : 'items'} kept in circulation
-              </p>
+            {syncs && impactLedger.isLoading ? (
+              <Skeleton className="h-6 w-40 rounded-none" />
+            ) : syncs && impactLedger.isError ? (
+              <>
+                <p className="text-body text-text-secondary">
+                  Couldn’t reach the impact ledger right now.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void impactLedger.refetch()}
+                  className="pressable mt-1 inline-flex min-h-11 items-center text-caption font-semibold text-text-primary"
+                >
+                  Try again
+                </button>
+              </>
+            ) : syncs && (impactLedger.data?.itemCount ?? 0) > 0 ? (
+              <>
+                <p className="text-body-large font-semibold text-text-primary">
+                  <span className="tnum">
+                    {Number(impactLedger.data?.totalCo2eAvoidedKg ?? 0).toFixed(1)}
+                  </span>{' '}
+                  kg CO₂e avoided
+                </p>
+                <p className="mt-1 text-caption text-text-muted">
+                  <span className="tnum">{impactLedger.data?.itemCount}</span>{' '}
+                  {impactLedger.data?.itemCount === 1 ? 'item' : 'items'} kept in
+                  circulation — verified by the platform impact ledger.
+                </p>
+              </>
+            ) : keptInCirculation > 0 ? (
+              <>
+                <p className="text-body-large font-semibold text-text-primary">
+                  <span className="tnum">{keptInCirculation}</span>{' '}
+                  {keptInCirculation === 1 ? 'item' : 'items'} kept in circulation
+                </p>
+                <p className="mt-1 text-caption text-text-muted">
+                  {syncs
+                    ? 'Verified CO₂e entries appear here as orders complete.'
+                    : 'Verified CO₂e savings are calculated by the platform impact ledger, which isn’t connected in this preview.'}
+                </p>
+              </>
             ) : (
-              <p className="text-body text-text-secondary">
-                No completed purchases yet — your impact appears here once you
-                buy your first pre-owned item.
-              </p>
+              <>
+                <p className="text-body text-text-secondary">
+                  No completed purchases yet — your impact appears here once you
+                  buy your first pre-owned item.
+                </p>
+                {!syncs ? (
+                  <p className="mt-1 text-caption text-text-muted">
+                    Verified CO₂e savings are calculated by the platform impact
+                    ledger, which isn’t connected in this preview.
+                  </p>
+                ) : null}
+              </>
             )}
-            <p className="mt-1 text-caption text-text-muted">
-              Verified CO₂e savings are calculated by the platform impact
-              ledger, which isn’t connected in this preview.
-            </p>
           </div>
         </div>
       </div>
@@ -248,7 +298,7 @@ export function SustainabilityView() {
             </div>
           </>
         ) : (
-          <div aria-busy aria-label="Loading sustainability goals">
+          <div role="status" aria-busy aria-label="Loading sustainability goals">
             {[0, 1].map((i) => (
               <Skeleton key={i} className="h-18 w-full rounded-none" />
             ))}
@@ -275,7 +325,7 @@ export function SustainabilityView() {
               />
             ))
           ) : (
-            <div aria-busy aria-label={`Loading ${group.section.toLowerCase()}`}>
+            <div role="status" aria-busy aria-label={`Loading ${group.section.toLowerCase()}`}>
               {group.rows.map((row) => (
                 <Skeleton key={row.key} className="h-13 w-full rounded-none" />
               ))}

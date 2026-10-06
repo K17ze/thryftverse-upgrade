@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
  *  seller row, rail) so the populated state lands without a shift. */
 export function ReplaySkeleton() {
   return (
-    <div
+    <div role="status"
       className="mx-auto w-full max-w-replay px-4 pt-5 sm:px-6 md:pt-7"
       aria-busy
       aria-label="Loading replay"
@@ -25,7 +25,7 @@ export function ReplaySkeleton() {
       <div className="mt-3 flex gap-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="w-36 shrink-0 sm:w-44">
-            <Skeleton className="aspect-[4/5] w-full rounded-lg" />
+            <Skeleton className="aspect-product w-full rounded-lg" />
             <Skeleton className="mt-2.5 h-3.5 w-4/5" />
           </div>
         ))}
@@ -114,7 +114,7 @@ export function ReplayPreparingState({ onRefetch }: { onRefetch: () => void }) {
       <EmptyState
         icon="clock"
         title="Replay is being prepared"
-        subtitle="The recording lands here shortly after the show ends — check back in a few minutes."
+        subtitle="The recording lands here a few minutes after the show ends."
         actionLabel="Check again"
         onAction={onRefetch}
       />

@@ -17,7 +17,7 @@ function SectionHeaderSkeleton() {
 
 export function GalleriaSkeleton() {
   return (
-    <div aria-busy aria-label="Loading Galleria" className="pb-20">
+    <div role="status" aria-busy aria-label="Loading Galleria" className="pb-20">
       {/* Hero */}
       <Skeleton className="h-[72dvh] min-h-110 w-full rounded-none" />
 
@@ -28,7 +28,7 @@ export function GalleriaSkeleton() {
           <div className="no-scrollbar mt-8 flex gap-4 overflow-hidden">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="w-[72vw] min-w-60 max-w-80 shrink-0 sm:w-80 lg:w-95 lg:max-w-95">
-                <Skeleton className="aspect-[4/5] w-full rounded-lg" />
+                <Skeleton className="aspect-product w-full rounded-lg" />
                 <div className="mt-2.5 flex items-center gap-2 px-0.5">
                   <Skeleton className="h-5 w-5 rounded-full" />
                   <Skeleton className="h-3 w-28" />
@@ -63,7 +63,7 @@ export function GalleriaSkeleton() {
           <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div key={i}>
-                <Skeleton className="aspect-[4/5] w-full rounded-lg" />
+                <Skeleton className="aspect-product w-full rounded-lg" />
                 <Skeleton className="mt-3 h-3 w-16" />
                 <Skeleton className="mt-2 h-4 w-4/5" />
                 <Skeleton className="mt-2 h-5 w-12" />

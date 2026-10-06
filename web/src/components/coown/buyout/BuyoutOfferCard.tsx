@@ -40,7 +40,7 @@ export function BuyoutOfferCard({
       : null;
 
   return (
-    <li className="rounded-lg border border-border-subtle p-4">
+    <li className="rounded-lg border border-border p-4">
       <div className="flex items-baseline justify-between gap-3 border-b border-border-subtle pb-3">
         <div className="min-w-0">
           <p className="text-body font-semibold text-text-primary tnum">
@@ -81,7 +81,7 @@ export function BuyoutOfferCard({
         <p className="mt-3 text-meta text-text-muted">This is your offer.</p>
       ) : canAccept ? (
         <div className="mt-4">
-          <label htmlFor={`accept-${offer.id}`} className="text-meta text-text-secondary">
+          <label htmlFor={`accept-${offer.id}`} className="tnum text-meta text-text-secondary">
             Units to accept — max {maxAccept.toLocaleString()}
           </label>
           <input
@@ -96,7 +96,7 @@ export function BuyoutOfferCard({
             placeholder={String(maxAccept)}
             className={`mt-1.5 ${FIELD}`}
           />
-          <p className="mt-1.5 text-meta text-text-muted">
+          <p className="tnum mt-1.5 text-meta text-text-muted">
             {receiveGbp != null
               ? `You receive ${gbp(receiveGbp)} for ${units.toLocaleString()} units.`
               : `Enter 1–${maxAccept.toLocaleString()} units, or leave blank for the maximum.`}

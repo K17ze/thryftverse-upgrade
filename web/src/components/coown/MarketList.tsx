@@ -71,7 +71,7 @@ export function MarketList({
         compact
         icon="search"
         title="Nothing in this category yet"
-        subtitle="Check another segment or check back soon."
+        subtitle="Try another segment — new markets land here as offerings open."
       />
     );
   }
@@ -79,14 +79,14 @@ export function MarketList({
   return (
     <section aria-label="Co-Own markets">
       <div className={`${MARKET_GRID} gap-4 border-b border-border-subtle px-1 pb-2`}>
-        <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Market</span>
-        <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">Price</span>
-        <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">7d</span>
-        <span className="hidden text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted lg:block">
+        <span className="text-label tracking-label text-text-muted">Market</span>
+        <span className="text-right text-label tracking-label text-text-muted">Price</span>
+        <span className="text-label tracking-label text-text-muted">7d</span>
+        <span className="hidden text-right text-label tracking-label text-text-muted lg:block">
           Holders
         </span>
-        <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">24h vol</span>
-        <span className="hidden text-micro font-semibold uppercase tracking-[0.08em] text-text-muted lg:block">
+        <span className="text-right text-label tracking-label text-text-muted">24h vol</span>
+        <span className="hidden text-label tracking-label text-text-muted lg:block">
           Allocated
         </span>
         <span className="sr-only">Watch</span>
@@ -117,7 +117,7 @@ export function MarketList({
                 <button
                   type="button"
                   onClick={onLoadMore}
-                  className="pressable -my-1 min-h-11 rounded-full px-4 text-body font-semibold text-brand"
+                  className="pressable -my-1 min-h-11 rounded-md px-4 text-body font-semibold text-brand"
                 >
                   Try again
                 </button>
@@ -133,7 +133,7 @@ export function MarketList({
               <button
                 type="button"
                 onClick={onLoadMore}
-                className="pressable min-h-11 rounded-full px-4 text-body font-semibold text-brand"
+                className="pressable min-h-11 rounded-md px-4 text-body font-semibold text-brand"
               >
                 Load more markets
               </button>

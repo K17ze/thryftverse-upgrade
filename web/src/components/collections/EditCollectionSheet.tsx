@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { SwitchMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
@@ -78,7 +79,7 @@ export function EditCollectionSheet({
     <Sheet open={open} onClose={onClose} title="Edit collection" maxWidth={480}>
       <div className="px-5 pb-5">
         <label className="block">
-          <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <span className="text-label text-text-muted">
             Name
           </span>
           <input
@@ -86,12 +87,12 @@ export function EditCollectionSheet({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={60}
             aria-label="Collection name"
-            className="mt-1.5 h-11 w-full rounded-lg bg-input px-3.5 text-body text-input-text outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+            className="mt-1.5 h-11 w-full rounded-lg bg-input px-3.5 text-body text-input-text placeholder:text-text-muted"
           />
         </label>
 
         <label className="mt-4 block">
-          <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <span className="text-label text-text-muted">
             Description
           </span>
           <textarea
@@ -101,7 +102,7 @@ export function EditCollectionSheet({
             rows={3}
             placeholder="What's this collection for?"
             aria-label="Collection description"
-            className="mt-1.5 w-full resize-none rounded-lg bg-input px-3.5 py-2.5 text-body text-input-text outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+            className="mt-1.5 w-full resize-none rounded-lg bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted"
           />
           {/* Backend allows 500 — the field mirrors the schema cap. */}
           <span className="tnum mt-0.5 block text-right text-micro text-text-muted">
@@ -128,20 +129,7 @@ export function EditCollectionSheet({
                 : 'Anyone with the link can view this board'}
             </span>
           </span>
-          <span
-            aria-hidden
-            className={`relative h-6 w-11 rounded-full transition-colors ${
-              isPrivate ? 'bg-brand' : 'bg-surface-elevated'
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full transition-transform ${
-                isPrivate
-                  ? 'translate-x-[22px] bg-text-inverse'
-                  : 'translate-x-0.5 bg-text-muted'
-              }`}
-            />
-          </span>
+          <SwitchMark checked={isPrivate} />
         </button>
 
         <Button

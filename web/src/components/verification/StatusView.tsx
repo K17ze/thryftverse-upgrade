@@ -42,7 +42,7 @@ function StatusIcon({ icon, tone }: { icon: AppIconName; tone: 'warning' | 'succ
       aria-hidden
       className={`flex h-16 w-16 items-center justify-center rounded-full ${tones[tone]}`}
     >
-      <Icon name={icon} size={30} filled={tone !== 'warning'} />
+      <Icon name={icon} size={32} filled={tone !== 'warning'} />
     </span>
   );
 }
@@ -81,7 +81,7 @@ function Timeline({ rows }: { rows: TimelineRow[] }) {
 function UnlockList() {
   return (
     <>
-      <p className="mt-8 w-full text-left text-caption font-medium uppercase tracking-wide text-text-muted">
+      <p className="mt-8 w-full text-left text-label text-text-muted">
         What it unlocks
       </p>
       <ul className="mt-2 w-full border-y border-border-subtle text-left">
@@ -141,7 +141,7 @@ export function StatusView({
         <h2 className="mt-5 text-section-title font-semibold text-text-primary">
           Checking your details
         </h2>
-        <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+        <p suppressHydrationWarning className="mt-1.5 max-w-copy text-body text-text-secondary">
           We&apos;re reviewing your submission.
           {submittedAt ? ` Sent ${timeAgo(submittedAt).toLowerCase()}.` : ''}
         </p>
@@ -155,7 +155,7 @@ export function StatusView({
           ]}
         />
 
-        <p className="mt-4 max-w-sm text-caption text-text-muted">
+        <p className="mt-4 max-w-copy text-caption text-text-muted">
           Simulated review — this preview approves automatically in a few
           seconds; no real check runs.
         </p>
@@ -181,7 +181,7 @@ export function StatusView({
         <h2 className="mt-5 text-section-title font-semibold text-text-primary">
           Verification wasn&apos;t approved
         </h2>
-        <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+        <p className="mt-1.5 max-w-copy text-body text-text-secondary">
           {rejectionReason ?? 'We couldn’t confirm your identity this time.'}
         </p>
 
@@ -202,7 +202,7 @@ export function StatusView({
     <div className="flex flex-col items-center py-10 text-center" aria-live="polite">
       <StatusIcon icon="verified" tone="success" />
       <h2 className="mt-5 text-section-title font-semibold text-text-primary">Identity verified</h2>
-      <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+      <p suppressHydrationWarning className="mt-1.5 max-w-copy text-body text-text-secondary">
         {alreadyVerified
           ? 'This account is already ID verified — the badge shows on your profile and listings.'
           : `Your details were approved${submittedAt ? ` ${timeAgo(submittedAt).toLowerCase()}` : ''}. Simulated check — no real verification ran.`}

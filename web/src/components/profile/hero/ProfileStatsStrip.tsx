@@ -19,24 +19,41 @@ export function Stat({ value, label }: { value: number; label: string }) {
 }
 
 /** Quiet pressable wrapper for stats that route somewhere — same hover
- *  grammar as the followers/following links. */
+ *  grammar as the followers/following links.
+ *
+ *  Name from content: the button prints the number it is about ("4.8 (123)"),
+ *  so the accessible name has to contain that text. The `aria-label` this
+ *  wrapper used to carry replaced the printed figures with "View reviews" and
+ *  failed WCAG 2.4.4 / 2.5.6 (axe `label-content-name-mismatch`) — the same
+ *  failure the ledger rows and collection cards already removed. The context
+ *  the label was trying to add stays, as a screen-reader suffix after the
+ *  visible text instead of a replacement for it.
+ *
+ *  The press area is horizontal only. It used to carry `-my-2.5` too, and the
+ *  strip does wrap at 1440 with a full set of stats, so that negative margin
+ *  pulled the following row's press box up over the followers/following links.
+ *  Measured on the built page: those links are 96×24 and 83×24 and axe 4.14
+ *  reported 96.5×20 and 83.4×20 as "partially obscured", because the box below
+ *  covers their bottom 4px. A target another target sits on top of is one a
+ *  thumb cannot aim at, so vertical padding no longer borrows height from the
+ *  row above — the wrapped gap comes from the container's row gap. */
 export function StatPress({
   onPress,
-  label,
+  hint,
   children,
 }: {
   onPress: () => void;
-  label: string;
+  hint: string;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onPress}
-      aria-label={label}
-      className="pressable -mx-1.5 -my-2.5 rounded-sm px-1.5 py-2.5 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
+      className="pressable -mx-1.5 rounded-sm px-1.5 py-2.5 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
       {children}
+      <span className="sr-only">{` — ${hint}`}</span>
     </button>
   );
 }
@@ -61,11 +78,11 @@ export function ProfileStatsStrip({
 
   const ratingStat = (
     <span className="flex items-center gap-1.5">
-      <RatingStars rating={user.rating} size={13} />
+      <RatingStars rating={user.rating} size={14} />
       <span className="tnum text-body font-semibold text-text-primary">
         {user.rating.toFixed(1)}
       </span>
-      <span className="text-meta text-text-muted">
+      <span className="tnum text-meta text-text-muted">
         ({formatCount(user.reviewCount)})
       </span>
     </span>
@@ -80,13 +97,13 @@ export function ProfileStatsStrip({
           weight. Seams still land on the closet tabs (FRESH-06). */}
       <Link
         href={`/u/${user.username}/followers`}
-        className="rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
+        className="inline-flex min-h-6 items-center rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <Stat value={user.followers} label="followers" />
       </Link>
       <Link
         href={`/u/${user.username}/following`}
-        className="rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
+        className="inline-flex min-h-6 items-center rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <Stat value={user.following} label="following" />
       </Link>
@@ -95,7 +112,7 @@ export function ProfileStatsStrip({
           reputation. */}
       {user.reviewCount > 0 ? (
         onStatPress ? (
-          <StatPress onPress={() => onStatPress('reviews')} label="View reviews">
+          <StatPress onPress={() => onStatPress('reviews')} hint="open the reviews section">
             {ratingStat}
           </StatPress>
         ) : (
@@ -104,7 +121,7 @@ export function ProfileStatsStrip({
       ) : null}
       <span className="flex items-baseline gap-1.5 text-body text-text-muted">
         {onStatPress ? (
-          <StatPress onPress={() => onStatPress('items')} label="View listings">
+          <StatPress onPress={() => onStatPress('items')} hint="open the listings section">
             <span className="tnum">{itemsText}</span>
           </StatPress>
         ) : (
@@ -116,7 +133,7 @@ export function ProfileStatsStrip({
           <>
             <span aria-hidden>·</span>
             {onStatPress ? (
-              <StatPress onPress={() => onStatPress('sold')} label="View sold items">
+              <StatPress onPress={() => onStatPress('sold')} hint="open the sold items section">
                 <span className="tnum">{`${formatCount(soldCount)} sold`}</span>
               </StatPress>
             ) : (

@@ -48,7 +48,7 @@ export function WeightControl({
 }) {
   return (
     <div
-      className="flex shrink-0 items-center rounded-full border border-border-subtle"
+      className="flex shrink-0 items-center rounded-md border border-border-subtle"
       role="radiogroup"
       aria-label={ariaLabel}
     >
@@ -61,7 +61,7 @@ export function WeightControl({
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(w.value)}
-            className={`pressable h-8 rounded-full px-3 text-meta font-medium ${
+            className={`pressable h-8 rounded-md px-3 text-meta font-medium ${
               selected ? 'bg-brand text-text-inverse' : 'text-text-muted hover:text-text-secondary'
             }`}
           >

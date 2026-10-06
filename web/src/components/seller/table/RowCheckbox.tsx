@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon } from '@/components/ui/Icon';
+import { CheckMark } from '@/components/ui/CheckMark';
 
 /** Visible 18px box inside a 44px hit area — the selection affordance. */
 export function RowCheckbox({
@@ -26,19 +26,7 @@ export function RowCheckbox({
       // spacing doesn't move.
       className="pressable relative -ml-2 flex h-11 w-9 shrink-0 items-center justify-center after:absolute after:-inset-x-1 after:content-['']"
     >
-      <span
-        className={`flex h-4.5 w-4.5 items-center justify-center rounded-sm border transition-colors ${
-          checked || mixed
-            ? 'border-brand bg-brand text-text-inverse'
-            : 'border-border bg-surface hover:border-text-muted'
-        }`}
-      >
-        {mixed ? (
-          <span className="block h-0.5 w-2 rounded-full bg-current" aria-hidden />
-        ) : checked ? (
-          <Icon name="check" size={12} />
-        ) : null}
-      </span>
+      <CheckMark checked={checked} indeterminate={mixed} />
     </button>
   );
 }

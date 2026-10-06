@@ -25,6 +25,7 @@ import {
   type AccentPreset,
   type AccentPresetDefinition,
 } from './accent';
+import { syncStoreAcrossTabs } from '@/lib/store/crossTabSync';
 
 interface AccentState {
   accent: AccentPreset;
@@ -47,6 +48,10 @@ export const useAccentStore = create<AccentState>()(
     },
   ),
 );
+
+// Cross-tab sync — an accent change in one tab retints every other open
+// tab (PlatformRuntime re-mirrors data-accent on the rehydrate).
+syncStoreAcrossTabs({ store: useAccentStore });
 
 export interface UseAccent {
   accent: AccentPreset;

@@ -8,7 +8,7 @@
 
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
 import { ProductTile } from '@/components/cards/ProductTile';
-import { Rail } from './Rail';
+import { Rail } from '@/components/ui/Rail';
 
 interface ListingRailProps {
   items: DiscoveryListingSummary[];
@@ -25,7 +25,7 @@ export function ListingRail({ items, label }: ListingRailProps) {
           role="listitem"
           className="w-45 shrink-0 snap-start sm:w-55"
         >
-          <ProductTile item={item} />
+          <ProductTile item={item} showSeller />
         </div>
       ))}
     </Rail>

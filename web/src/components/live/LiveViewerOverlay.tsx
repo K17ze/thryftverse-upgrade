@@ -139,7 +139,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-overlay bg-black outline-none"
+      className="fixed inset-0 z-overlay bg-scrim-ink"
       role="dialog"
       aria-modal="true"
       aria-label={`${live ? 'Live' : 'Replay'} — ${session.title}`}
@@ -170,7 +170,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
 
       {/* Top chrome — seller identity + follow left; badge, viewers, share,
           close right. Mobile's LiveStreamTopChrome grammar. */}
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 bg-gradient-to-b from-black/60 to-transparent p-3 sm:p-4">
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 bg-gradient-to-b from-scrim-ink/60 to-transparent p-3 sm:p-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar src={seller?.avatar} name={seller?.username} size={32} />
           <div className="min-w-0">
@@ -181,7 +181,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
               ) : null}
             </p>
             {seller?.followers != null ? (
-              <p className="hidden text-meta text-scrim-text-secondary sm:block">
+              <p className="tnum hidden text-meta text-scrim-text-secondary sm:block">
                 {formatCount(seller.followers)} followers
               </p>
             ) : null}
@@ -191,12 +191,14 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
             aria-pressed={following}
             onClick={() => {
               if (!requireAuth('follow_seller')) return;
-              toggleFollow(session.sellerId);
+              void toggleFollow(session.sellerId).then((ok) => {
+                if (!ok) show("Couldn't update follow — try again", 'error');
+              });
             }}
-            className={`pressable ml-1 h-8 shrink-0 rounded-full px-3.5 text-caption font-semibold ${
+            className={`pressable ml-1 h-8 shrink-0 rounded-md px-3.5 text-caption font-semibold ${
               following
-                ? 'bg-white/15 text-scrim-text-primary'
-                : 'bg-scrim-text-primary text-black'
+                ? 'bg-scrim-text-primary/15 text-scrim-text-primary'
+                : 'bg-scrim-text-primary text-scrim-ink'
             }`}
           >
             {following ? 'Following' : 'Follow'}
@@ -227,7 +229,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
 
       {/* Bottom chrome — chat column (desktop), title, product rail, and
           the right action column: chat toggle (mobile) + heart reactions. */}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-4 pt-28 sm:px-6 sm:pb-5">
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim-ink/85 via-scrim-ink/40 to-transparent px-4 pb-4 pt-28 sm:px-6 sm:pb-5">
         <div className="mx-auto max-w-shell">
           <div className="flex items-end gap-4">
             <div className="hidden w-75 shrink-0 self-end md:block lg:w-85">
@@ -272,7 +274,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
       {chatOpen ? (
         <div className="absolute inset-x-0 bottom-0 z-elevated flex max-h-[58dvh] flex-col bg-overlay md:hidden">
           <div className="flex items-center justify-between pb-1 pl-4 pr-1 pt-1.5">
-            <span className="text-meta font-semibold uppercase tracking-wide text-scrim-text-secondary">
+            <span className="text-label text-scrim-text-secondary">
               {live ? 'Live chat' : 'Chat replay'}
             </span>
             <IconButton

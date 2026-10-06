@@ -171,7 +171,7 @@ export const SHIPPING_PAYER_OPTIONS: {
   icon: AppIconName;
 }[] = [
   { value: 'buyer', label: 'Buyer pays', hint: 'Postage is added to their total', icon: 'profile' },
-  { value: 'seller', label: 'Free shipping', hint: 'You cover postage — buyers see “Free delivery”', icon: 'store' },
+  { value: 'seller', label: 'Free shipping', hint: 'You cover postage — buyers see “Free delivery — covered by seller”', icon: 'store' },
 ];
 
 /** One-line postage summary — mirrors mobile's formatShippingSummary. */

@@ -152,10 +152,10 @@ export function OnboardingView() {
       {/* Below lg this inner box is a transparent full-height column —
           wordmark top, welcome block bottom-anchored, exactly the mobile
           composition. At lg it becomes a centered first-run card. */}
-      <div className="flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-[440px] lg:flex-none lg:rounded-xl lg:border lg:border-border-subtle lg:bg-surface-alt lg:px-10 lg:py-9">
+      <div className="flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-dialog lg:flex-none lg:rounded-xl lg:border lg:border-border-subtle lg:bg-surface-alt lg:px-10 lg:py-9">
         <p className="text-body-emphasis font-bold tracking-tight text-text-primary">ThryftVerse</p>
 
-        <div className="mt-auto max-w-sm lg:mt-10 lg:max-w-none">
+        <div className="mt-auto max-w-copy lg:mt-10 lg:max-w-none">
         {!hydrated || !ageConfirmedAt ? (
           /* The 18+ gate renders first — AgeVerificationScreen sits ahead
              of onboarding natively, so this step is the default paint
@@ -167,7 +167,7 @@ export function OnboardingView() {
               <h1 className="text-display font-bold tracking-tight text-text-primary">
                 ThryftVerse is 18+
               </h1>
-              <p className="mt-3 max-w-xs text-body text-text-secondary">
+              <p className="mt-3 max-w-bubble text-body text-text-secondary">
                 This marketplace is only available to members 18 and older.
               </p>
               <button
@@ -183,7 +183,7 @@ export function OnboardingView() {
               <h1 className="text-display font-bold tracking-tight text-text-primary">
                 You must be 18 or older to use ThryftVerse.
               </h1>
-              <p className="mt-3 max-w-xs text-caption leading-relaxed text-text-muted">
+              <p className="mt-3 max-w-bubble text-caption leading-relaxed text-text-muted">
                 A self-declaration stored on this device. Some features may
                 require age verification later.
               </p>

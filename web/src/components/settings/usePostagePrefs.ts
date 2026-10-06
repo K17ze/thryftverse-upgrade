@@ -14,6 +14,13 @@ export interface PostagePrefs {
   carrierKey: string | null;
   freeShipping: boolean;
   bundleDiscount: boolean;
+  /** W26-B: percent off the item subtotal when a buyer bundles 2+ of this
+   *  seller's listings in one checkout. 0 = no discount. Integer 0–50. */
+  bundleDiscountPct: number;
+  /** W30-A: combined postage — bill one group postage (the max single
+   *  item quote) across a same-seller multi-item checkout. Off = the
+   *  historical per-item sum. */
+  combinedPostage: boolean;
 }
 
 const KEY = 'thryftverse.web.postage-prefs';
@@ -22,6 +29,8 @@ const DEFAULTS: PostagePrefs = {
   carrierKey: null,
   freeShipping: false,
   bundleDiscount: false,
+  bundleDiscountPct: 0,
+  combinedPostage: false,
 };
 
 export function usePostagePrefs(): {

@@ -127,6 +127,7 @@ export const fr: DeepPartial<Messages> = {
       "aboutThryftverse": "À propos de ThryftVerse",
       "inviteEarn": "Inviter et gagner",
       "sustainability": "Durabilité",
+      "accessibility": "Accessibilité",
       "buyerProtection": "Protection des acheteurs",
       "helpCentre": "Centre d'aide",
       "supportCentre": "Centre d'assistance",

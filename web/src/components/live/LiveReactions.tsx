@@ -108,7 +108,7 @@ export function LiveReactions({ session }: { session: LiveSession }) {
         type="button"
         onClick={() => spawn(true)}
         aria-label="Send a heart"
-        className="pressable inline-flex h-11 w-11 items-center justify-center rounded-full text-scrim-text-primary drop-scrim hover:bg-white/10"
+        className="pressable inline-flex h-11 w-11 items-center justify-center rounded-full text-scrim-text-primary drop-scrim hover:bg-scrim-text-primary/10"
       >
         <Icon name="heart" size={24} />
       </button>

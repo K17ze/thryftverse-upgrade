@@ -14,7 +14,9 @@
 
 import { useMemo, useState } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
+import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { ClosetBrandRail } from './ClosetBrandRail';
 import { ClosetFilterSheet } from './ClosetFilterSheet';
@@ -50,7 +52,8 @@ interface ClosetFilterControlsProps {
   sticky?: 'tabs' | 'header';
 }
 
-/** Applied-filter pill — subtle brand fill + trailing remove affordance. */
+/** Applied-filter pill — the shared Chip's removable-token mode; the ×
+ *  affordance is the named action, the label is inert text. */
 function RemovableChip({
   label,
   removeLabel,
@@ -61,15 +64,9 @@ function RemovableChip({
   onRemove: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onRemove}
-      aria-label={removeLabel ?? `Remove ${label} filter`}
-      className="pressable inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-brand-border bg-brand-subtle px-3 text-caption font-medium text-text-primary"
-    >
+    <Chip onRemove={onRemove} removeLabel={removeLabel ?? `Remove ${label} filter`}>
       {label}
-      <Icon name="close" size={13} />
-    </button>
+    </Chip>
   );
 }
 
@@ -111,9 +108,9 @@ export function ClosetFilterControls({
   const gutter = padded ? 'px-4 sm:px-6' : '';
   const stickyClass =
     sticky === 'tabs'
-      ? 'sticky top-26 z-elevated bg-background pt-2.5 md:top-28'
+      ? 'sticky top-26 z-elevated bg-background pt-2.5 md:top-30'
       : sticky === 'header'
-        ? 'sticky top-14 z-elevated bg-background pt-2.5 md:top-16'
+        ? 'sticky top-14 z-elevated bg-background pt-2.5 md:top-18'
         : '';
 
   const query = filters.query.trim();
@@ -121,8 +118,14 @@ export function ClosetFilterControls({
   return (
     <>
       {/* Toolbar — one row: search flexes, sort + filters hold their width
-          (mobile ClosetToolbar parity). */}
-      <div className={`flex items-center gap-2 ${gutter} pb-2.5 ${stickyClass}`}>
+          (mobile ClosetToolbar parity). When `sticky` is set the wrapper
+          also carries the shared scroll-away grammar — pinned flush under
+          the header it retreats on scroll-down; pinned under the tab rail
+          it travels the extra clearance to fully clear the masthead.
+          Unpinned callers get an inert wrapper. */}
+      <CollapsibleChrome
+        className={`flex items-center gap-2 ${gutter} pb-2.5 ${stickyClass}`}
+      >
         <div className="relative min-w-0 flex-1">
           <Icon
             name="search"
@@ -135,14 +138,14 @@ export function ClosetFilterControls({
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             autoComplete="off"
-            className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border focus:outline-none"
+            className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border"
           />
           {filters.query.length > 0 ? (
             <button
               type="button"
               onClick={() => set({ query: '' })}
               aria-label="Clear search"
-              className="pressable absolute right-1 top-1/2 flex h-11 w-9 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+              className="pressable absolute right-1 top-1/2 flex h-11 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
             >
               <Icon name="close" size={14} />
             </button>
@@ -159,7 +162,7 @@ export function ClosetFilterControls({
             Filters{facetCount > 0 ? ` · ${facetCount}` : ''}
           </Button>
         ) : null}
-      </div>
+      </CollapsibleChrome>
 
       {/* Chip rail — "Price drops" leads (mobile ClosetPriceDropChip
           parity), then All + the brands they stock. The rail earns its row

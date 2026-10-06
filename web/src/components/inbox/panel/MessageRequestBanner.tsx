@@ -26,7 +26,7 @@ export function MessageRequestBanner({
 
   return (
     <div className="shrink-0 border-b border-border-subtle bg-surface-alt px-4 py-2.5">
-      <div className="mx-auto flex w-full items-center gap-3 lg:max-w-3xl">
+      <div className="mx-auto flex w-full items-center gap-3 lg:max-w-page">
         <p className="min-w-0 flex-1 text-meta text-text-secondary">
           <span className="font-semibold text-text-primary">{title}</span>{' '}
           wants to message you — accept to reply.

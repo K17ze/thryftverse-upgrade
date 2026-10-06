@@ -6,10 +6,9 @@
  * in the hub's Coming up rail until the host goes live from here.
  */
 
-import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { formatScheduled } from '@/components/live/UpcomingRail';
 import { useResolvedListings } from '@/lib/hooks/home-modules';
@@ -31,17 +30,16 @@ export function HostScheduledRoom({ stream, onGoLive, goingLive }: HostScheduled
   return (
     <div className="mx-auto w-full max-w-compact px-4 pb-16 pt-4 sm:px-6 lg:max-w-content">
       <div className="flex items-center gap-2">
-        <Link
+        <IconButton
+          name="back"
           href="/live"
           aria-label="Back to live hub"
-          className="pressable -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-text-primary hover:bg-brand-subtle"
-        >
-          <Icon name="back" size={22} />
-        </Link>
+          className="-ml-2"
+        />
         <h1 className="clamp-1 min-w-0 flex-1 text-section-title font-semibold text-text-primary">
           {stream.session.title}
         </h1>
-        <span className="shrink-0 rounded-md bg-surface-alt px-2 py-1 text-meta font-semibold uppercase tracking-wide text-text-secondary">
+        <span className="shrink-0 rounded-md bg-surface-alt px-2 py-1 text-label text-text-secondary">
           Scheduled
         </span>
       </div>
@@ -50,7 +48,7 @@ export function HostScheduledRoom({ stream, onGoLive, goingLive }: HostScheduled
           surface, not a stacked phone screen. */}
       <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
         <div className="min-w-0">
-          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-surface-alt">
+          <div className="relative aspect-hero w-full overflow-hidden rounded-xl bg-surface-alt">
             <AppImage
               src={stream.session.coverUri}
               alt={stream.session.title}

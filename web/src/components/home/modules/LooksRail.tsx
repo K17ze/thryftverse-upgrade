@@ -17,7 +17,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { ModuleSection } from './ModuleSection';
-import { Rail } from './Rail';
+import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -69,7 +69,7 @@ export function LooksRail() {
               aria-label={`Open look${look.title ? ` ${look.title}` : ''} by @${username ?? 'member'}, ${taggedCount} tagged items`}
               className="pressable group block"
             >
-              <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-alt">
+              <div className="relative aspect-portrait overflow-hidden rounded-lg bg-surface-alt">
                 <AppImage
                   src={look.coverImageUri}
                   alt={look.title ?? 'Look'}
@@ -85,9 +85,15 @@ export function LooksRail() {
                     <span className="clamp-1 text-caption font-medium text-scrim-text-primary">
                       {username ? `@${username}` : 'Look'}
                     </span>
+                    {/* Whitespace-only text node — invisible inside the
+                        flex row (anonymous whitespace items don't render),
+                        but it keeps the two visible labels tokenising as
+                        separate words, so the link's aria-label contains
+                        the visible text (WCAG 2.5.3). */}
                     {taggedCount > 0 ? (
                       <span className="ml-auto flex items-center gap-1 text-meta text-scrim-text-secondary">
                         <Icon name="pricetag" size={12} />
+                        {' '}
                         {taggedCount}
                       </span>
                     ) : null}

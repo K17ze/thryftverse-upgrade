@@ -116,7 +116,10 @@ export interface MarketHistoryItem {
   filledUnits: number | null;
   remainingUnits: number | null;
   unitPriceGbp: number | null;
-  /** Null unless the row's fee is known (winning auction bid / co-own order). */
+  /** Null unless the row charges the viewer a fee. Auction bids never
+   *  carry one — a win captures exactly the bid (the platform charge is
+   *  carved out of the seller's escrow share; Buy-Now orders record fee
+   *  0) — so only co-own orders report a fee here. */
   feeGbp: number | null;
   status: 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected' | null;
   orderType: 'market' | 'limit' | 'protected_market' | null;

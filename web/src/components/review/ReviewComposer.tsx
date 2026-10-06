@@ -73,7 +73,7 @@ export function ReviewComposer({
       <div className="flex items-center gap-3 border-b border-border-subtle pb-4">
         {itemImage ? (
           <span className="w-12 shrink-0 overflow-hidden rounded-md">
-            <AppImage src={itemImage} alt={itemTitle ?? 'Order item'} aspectRatio={1} sizes="48px" />
+            <AppImage src={itemImage} alt={itemTitle ?? 'Order item'} className="aspect-square" sizes="48px" />
           </span>
         ) : null}
         <div className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ export function ReviewComposer({
           rows={5}
           placeholder="What should another buyer know?"
           aria-label="Review text"
-          className="w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+          className="w-full resize-y rounded-md border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted outline-none focus:border-text-muted focus-visible:ring-2 focus-visible:ring-brand"
         />
         <p className="mt-1 text-right text-meta text-text-muted">
           {text.length}/{MAX_REVIEW_CHARS}
@@ -145,9 +145,8 @@ export function ReviewComposer({
                 <AppImage
                   src={uri}
                   alt={`Review photo ${index + 1}`}
-                  aspectRatio={1}
                   sizes="72px"
-                  className="h-18 w-18 rounded-md"
+                  className="aspect-square h-18 w-18 rounded-md"
                 />
                 <button
                   type="button"

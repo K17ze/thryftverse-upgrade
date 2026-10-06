@@ -63,7 +63,7 @@ export function CreateCoOwnView() {
 
   if (!live) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="layers"
           title="Issuing needs the live backend"
@@ -77,14 +77,14 @@ export function CreateCoOwnView() {
 
   if (sessionLoading) {
     return (
-      <div className="mx-auto w-full max-w-180 px-4 pt-6 sm:px-6">
-        <div
+      <div className="mx-auto w-full max-w-narrow px-4 pt-6 sm:px-6">
+        <div role="status"
           className="flex flex-col gap-4"
           aria-busy
           aria-label="Loading issue studio"
         >
           <Skeleton className="h-7 w-56" />
-          <Skeleton className="h-4 w-full max-w-md" />
+          <Skeleton className="h-4 w-full max-w-dialog" />
           <Skeleton className="h-16 w-full rounded-lg" />
         </div>
       </div>
@@ -104,7 +104,7 @@ export function CreateCoOwnView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-180 px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-16 pt-6 sm:px-6">
       <h1 className="text-screen-title text-text-primary">Issue a Co-Own</h1>
       <p className="mt-1 text-body text-text-secondary">
         Split one of your listings into tradable units.

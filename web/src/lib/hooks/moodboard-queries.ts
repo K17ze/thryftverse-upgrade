@@ -19,9 +19,15 @@
  * wire they hold.
  */
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
+import type { Moodboard } from '@/lib/contracts/domain';
+import { USERS } from '@/lib/data/fixtures';
+import {
+  PUBLIC_MOODBOARDS,
+  type MoodboardItemPosition,
+} from '@/lib/data/fixtures-content';
 import {
   useMoodboardEdits,
   withItemsAdded,
@@ -29,10 +35,125 @@ import {
   movedItem,
   type MoodboardOverlay,
 } from '@/lib/store/moodboards';
-import type { MoodboardItemPosition } from '@/lib/data/fixtures-content';
+import { boardsForOwner, type ProfileBoard } from '@/components/profile/fixtures';
+import { useBoardPrefs } from '@/components/profile/boardPrefs';
 
 const MY_MOODBOARDS_KEY = ['moodboards', 'mine'] as const;
 const MOODBOARD_DETAIL_KEY = ['moodboard'] as const;
+
+// ── List reads — offset pagination ────────────────────────────────────
+// GET /moodboards and GET /me/moodboards answer {items, hasMore,
+// nextOffset}: the route fetches limit+1 and slices so hasMore is
+// truthful without a COUNT. `useInfiniteQuery` pages walk `nextOffset`;
+// fixture mode slices the authored pools into the same page shape so
+// both modes exercise identical UI — the fixture page is deliberately
+// tighter than the wire's 24 so the demo surfaces the load-more path
+// (same posture as auction-queries' FIXTURE_BOARD_PAGE_SIZE).
+
+/** Wire page size — the route's own default. */
+export const MOODBOARD_PAGE_SIZE = 24;
+const FIXTURE_BOARD_PAGE_SIZE = 6;
+
+/** One page of the public discovery list — Moodboard rows in both modes
+ *  (fixture rows are normalised so the hub's search predicate reads the
+ *  same title/description/curator fields the wire carries). */
+export function usePublicMoodboards(enabled = true) {
+  return useInfiniteQuery({
+    queryKey: ['moodboards', 'public', DATA_MODE],
+    enabled,
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }): Promise<socialService.MoodboardsPage> =>
+      DATA_MODE === 'live'
+        ? socialService.fetchMoodboards(
+            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam },
+            signal,
+          )
+        : Promise.resolve(sliceFixturePage(fixturePublicBoards(), pageParam)),
+    getNextPageParam: (last) => last.nextOffset ?? undefined,
+    staleTime: 60_000,
+  });
+}
+
+/** Owned-board rows differ per mode — the wire answers Moodboard rows,
+ *  the fixture pool answers ProfileBoard rows; consumers narrow by
+ *  DATA_MODE (the hub's memo already maps each shape on its own terms). */
+export interface MyBoardsPage {
+  items: (Moodboard | ProfileBoard)[];
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
+/** The session member's boards — the single read both the /moodboards
+ *  hub rail and the profile board grids share (one cache, one page
+ *  grammar). `ownerId` only scopes the fixture pool; live mode resolves
+ *  the owner from auth server-side. */
+export function useMyMoodboards(opts?: { enabled?: boolean; ownerId?: string }) {
+  const ownerId = opts?.ownerId ?? 'me';
+  return useInfiniteQuery({
+    queryKey: ['moodboards', 'mine', DATA_MODE, ownerId],
+    enabled: opts?.enabled ?? true,
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }): Promise<MyBoardsPage> =>
+      DATA_MODE === 'live'
+        ? socialService.fetchMyMoodboards(
+            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam },
+            signal,
+          )
+        : Promise.resolve(sliceFixturePage(fixtureOwnedBoards(ownerId), pageParam)),
+    getNextPageParam: (last) => last.nextOffset ?? undefined,
+    staleTime: 60_000,
+  });
+}
+
+function sliceFixturePage<T>(
+  rows: T[],
+  offset: number,
+): { items: T[]; hasMore: boolean; nextOffset: number | null } {
+  const items = rows.slice(offset, offset + FIXTURE_BOARD_PAGE_SIZE);
+  const next = offset + items.length;
+  const hasMore = next < rows.length;
+  return { items, hasMore, nextOffset: hasMore ? next : null };
+}
+
+/** Fixture discovery rows, normalised to the Moodboard shape — newest
+ *  update first (the wire's orderBy) and the curator resolved so the
+ *  page-level filter sees the same fields live rows carry. */
+function fixturePublicBoards(): Moodboard[] {
+  return [...PUBLIC_MOODBOARDS]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map((b) => {
+      const owner = USERS.find((u) => u.id === b.ownerId);
+      return {
+        id: b.id,
+        ownerId: b.ownerId,
+        title: b.title,
+        description: b.description,
+        coverUri: b.coverUri,
+        curator: owner?.username ?? null,
+        curatorAvatar: owner?.avatar ?? null,
+        isPublic: true,
+        aspectRatio: b.aspectRatio,
+        itemCount: b.itemIds.length,
+        createdAt: b.createdAt,
+        updatedAt: b.updatedAt,
+      };
+    });
+}
+
+/** Fixture "your boards" pool — the merge the hub used to run inline:
+ *  owned moodboards + the session-created overlays, deduped and ordered
+ *  newest-first so the sort holds across pages, not just inside one.
+ *  Reads the store imperatively (persist rehydrates synchronously) so
+ *  the queryFn never closes over render-time state; the create sheet's
+ *  ['moodboards'] invalidation re-slices when a board lands. */
+function fixtureOwnedBoards(ownerId: string): ProfileBoard[] {
+  const base = boardsForOwner(ownerId, true).filter(
+    (b) => b.kind === 'moodboard',
+  );
+  return [...base, ...useBoardPrefs.getState().createdMoodboards]
+    .filter((b, i, arr) => arr.findIndex((x) => x.id === b.id) === i)
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+}
 
 /** Structural read of the live board detail cache (['moodboard', id, 'live']
  *  — populated by MoodboardClient). The overlay keys by listing id, same as

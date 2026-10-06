@@ -90,6 +90,9 @@ function acceptOfferFixture(offer: CommerceOffer, _viewerId: string): { orderId:
     carrier: null,
     service: null,
     itemPrice,
+    // Single-listing offer acceptance — a bundle discount can never apply.
+    bundleDiscount: 0,
+    bundleDiscountPct: 0,
     protectionFee,
     shippingFee,
     timeline: [{ key: 'ordered', label: 'Order placed', at: order.createdAt }],

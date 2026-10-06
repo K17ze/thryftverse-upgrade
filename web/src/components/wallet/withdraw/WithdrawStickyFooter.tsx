@@ -31,7 +31,7 @@ export function WithdrawStickyFooter({
     <div className="sticky bottom-0 mt-10 border-t border-border-subtle bg-surface px-4 py-4 sm:px-6">
       <div className="flex items-center justify-between border-b border-border-subtle pb-3">
         <span className="flex items-center gap-1.5 text-caption text-text-secondary">
-          <Icon name="clock" size={15} />
+          <Icon name="clock" size={16} />
           Estimated arrival
         </span>
         <span className="tnum text-caption font-semibold text-text-primary">

@@ -22,7 +22,7 @@ export function MoodboardSelectionBar({
 }: MoodboardSelectionBarProps) {
   return (
     <div className="flex justify-center px-4 pt-3" role="toolbar" aria-label="Selection actions">
-      <div className="flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-4 py-1.5 shadow-modal">
+      <div className="flex items-center gap-1 rounded-md border border-border bg-surface-elevated px-4 py-1.5 shadow-modal">
         <span className="text-body font-semibold text-text-primary" aria-live="polite">
           {count} selected
         </span>
@@ -31,15 +31,15 @@ export function MoodboardSelectionBar({
           type="button"
           onClick={onRemoveSelected}
           disabled={count === 0}
-          className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-body font-semibold text-danger-text disabled:pointer-events-none disabled:opacity-40"
+          className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-body font-semibold text-danger-text disabled:pointer-events-none disabled:opacity-40"
         >
-          <Icon name="trash" size={15} />
+          <Icon name="trash" size={16} />
           Remove
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="pressable inline-flex min-h-11 items-center rounded-full px-3 text-body font-semibold text-text-primary"
+          className="pressable inline-flex min-h-11 items-center rounded-md px-3 text-body font-semibold text-text-primary"
         >
           Cancel
         </button>

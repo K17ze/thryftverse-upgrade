@@ -24,7 +24,7 @@ function GatePanel({ children }: { children: React.ReactNode }) {
   // Flat hairline panel — the only bounded surface on the step, reserved
   // for the blocking verdict.
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-border-subtle px-4 py-4">
+    <div className="flex items-start gap-3 rounded-lg border border-border px-4 py-4">
       {children}
     </div>
   );
@@ -36,7 +36,7 @@ export function PreflightStep({ query }: PreflightStepProps) {
 
   if (query.isLoading) {
     return (
-      <div className="flex flex-col gap-3" aria-busy aria-label="Checking issuer verification">
+      <div role="status" className="flex flex-col gap-3" aria-busy aria-label="Checking issuer verification">
         <Skeleton className="h-4 w-48" />
         <Skeleton className="h-16 w-full rounded-lg" />
       </div>

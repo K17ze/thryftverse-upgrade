@@ -76,7 +76,7 @@ export function BidHistory({
 }: BidHistoryProps) {
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-3" aria-busy aria-label="Loading bid history">
+      <div role="status" className="flex flex-col gap-3" aria-busy aria-label="Loading bid history">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 py-2">
             <Skeleton className="h-4 w-24" />
@@ -191,7 +191,7 @@ export function BidHistory({
                       : ''}
                   </span>
                 ) : index === topIndex ? (
-                  <span className="ml-2 text-meta font-semibold uppercase tracking-wide text-success-text">
+                  <span className="ml-2 text-label text-success-text">
                     Top bid
                   </span>
                 ) : null}

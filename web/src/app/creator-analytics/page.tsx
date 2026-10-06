@@ -58,7 +58,7 @@ export default function CreatorAnalyticsPage() {
   } = workflow;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 md:pt-12">
+    <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12">
       <h1 className="text-screen-title text-text-primary">Creator analytics</h1>
 
       <Tabs

@@ -156,7 +156,7 @@ export function NotificationPrefsView() {
     (syncs && (livePrefs.isLoading || emailPrefs.isLoading))
   ) {
     return (
-      <div aria-busy aria-label="Loading preferences" className="mt-2 space-y-px">
+      <div role="status" aria-busy aria-label="Loading preferences" className="mt-2 space-y-px">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <Skeleton key={i} className="h-13 w-full rounded-none" />
         ))}

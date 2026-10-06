@@ -129,7 +129,7 @@ export function RecommendationsView() {
             </div>
           </>
         ) : (
-          <div aria-busy aria-label="Loading preferences summary">
+          <div role="status" aria-busy aria-label="Loading preferences summary">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="mt-2 h-3 w-24" />
             <Skeleton className="mt-4 h-1.5 w-full" />
@@ -178,7 +178,7 @@ export function RecommendationsView() {
             />
           ))
         ) : (
-          <div aria-busy aria-label="Loading feature preferences">
+          <div role="status" aria-busy aria-label="Loading feature preferences">
             {FEATURE_ROWS.map((row) => (
               <Skeleton key={row.key} className="h-13 w-full rounded-none" />
             ))}

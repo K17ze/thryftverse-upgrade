@@ -30,7 +30,7 @@ export function BuyoutView({ id }: { id: string }) {
 
   if (w.assetQ.isError || !w.asset) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-page px-4 py-8 sm:px-6">
         <EmptyState
           icon="alert"
           title="Asset not found"
@@ -45,7 +45,7 @@ export function BuyoutView({ id }: { id: string }) {
   const asset = w.asset;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-360">
+    <div className="mx-auto w-full max-w-page px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
       <Link
         href={`/co-own/${asset.id}`}
         className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"
@@ -82,7 +82,7 @@ export function BuyoutView({ id }: { id: string }) {
               <h2 className="mt-4 text-section-title font-semibold text-text-primary">
                 You own 100% of this item
               </h2>
-              <p className="mx-auto mt-2 max-w-sm text-body text-text-secondary">
+              <p className="mx-auto mt-2 max-w-copy text-body text-text-secondary">
                 You already hold all units in this Co-Own. No buyout is needed.
               </p>
               <Button

@@ -24,7 +24,7 @@ import { useTrendingListings } from '@/lib/hooks/search-queries';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { AppImage } from '@/components/ui/AppImage';
 import { ModuleSection } from './ModuleSection';
-import { Rail } from './Rail';
+import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -143,18 +143,21 @@ export function EntryBand() {
              itself would strip its implicit link role (keyboard +
              SR lose "this navigates"). */
           <div key={entry.key} role="listitem" className="shrink-0 snap-start">
+          {/* No aria-label here: the scrim below already carries the entry
+              name and its count, so the link names itself from its content.
+              Overriding it with "{label} — {n} items" broke SC 2.4.4 for
+              every tile in the band (axe label-content-name-mismatch: the
+              visible text must be part of the accessible name) and the em
+              dash made the visible text a non-substring. The cover is
+              decorative for the same reason — the text next to it says the
+              label, so repeating it as alt is noise, not information. */}
           <Link
             href={entry.href}
-            aria-label={
-              entry.count !== null
-                ? `${entry.label} — ${entry.count} item${entry.count === 1 ? '' : 's'}`
-                : entry.label
-            }
             className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg sm:h-28 sm:w-48"
           >
             <AppImage
               src={entry.imageUri}
-              alt={entry.label}
+              alt=""
               fill
               sizes="(max-width: 640px) 160px, 192px"
               className="h-full w-full media-zoom"

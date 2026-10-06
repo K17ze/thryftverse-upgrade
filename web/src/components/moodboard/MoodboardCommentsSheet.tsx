@@ -249,7 +249,7 @@ export function MoodboardCommentsSheet({
               {/* Anchor context — the tile the thread hangs on. */}
               <AnchorThumb image={anchorListing.images[0]} label={anchorListing.title} />
             </span>
-            <p className="clamp-1 text-meta font-medium text-text-secondary">
+            <p className="clamp-1 text-meta text-text-secondary">
               {anchorListing.title}
             </p>
           </div>
@@ -257,7 +257,7 @@ export function MoodboardCommentsSheet({
 
         <div className="min-h-24 flex-1 overflow-y-auto px-5 pb-3" aria-live="polite">
           {loading ? (
-            <p className="py-8 text-center text-body text-text-muted" aria-busy>
+            <p className="py-8 text-center text-body text-text-muted">
               Loading comments…
             </p>
           ) : loadError ? (
@@ -328,7 +328,7 @@ export function MoodboardCommentsSheet({
                           >
                             <Icon
                               name={c.resolved ? 'refresh' : 'check'}
-                              size={13}
+                              size={14}
                             />
                             {c.resolved ? 'Reopen' : 'Resolve'}
                           </button>
@@ -372,7 +372,7 @@ export function MoodboardCommentsSheet({
                 placeholder={anchorListing ? 'Note on this piece…' : 'Add a comment…'}
                 aria-label={anchorListing ? 'Add a comment about this item' : 'Add a comment'}
                 maxLength={500}
-                className="h-10 min-w-0 flex-1 rounded-full bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+                className="h-10 min-w-0 flex-1 rounded-md bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
               />
               <IconButton
                 name="send"

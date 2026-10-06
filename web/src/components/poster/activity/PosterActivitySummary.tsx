@@ -22,7 +22,7 @@ export function PosterActivitySummary({
   return (
     <div className="lg:sticky lg:top-20 lg:self-start">
       <header className="px-4 pt-2 sm:px-6 lg:px-0">
-        <p className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <p className="text-label text-text-muted">
           {story.status === 'active' ? 'Live story' : 'Archived story'}
         </p>
         <h1 className="mt-1 text-screen-title text-text-primary">

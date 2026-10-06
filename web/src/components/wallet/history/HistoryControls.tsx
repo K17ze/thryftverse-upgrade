@@ -64,7 +64,7 @@ export function HistoryControls({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search by description, item, or ID…"
-            className="h-10 w-full rounded-md border border-border bg-input pl-9 pr-3 text-caption text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
+            className="h-10 w-full rounded-md border border-border bg-input pl-9 pr-3 text-caption text-text-primary placeholder:text-text-muted focus:border-brand"
           />
         </div>
 
@@ -73,7 +73,7 @@ export function HistoryControls({
           <select
             value={dateRange}
             onChange={(e) => onDateRangeChange(e.target.value as DateRangeFilter)}
-            className="h-10 rounded-md border border-border bg-surface-alt px-3 text-caption font-medium text-text-primary focus:border-brand focus:outline-none"
+            className="h-10 rounded-md border border-border bg-surface-alt px-3 text-caption font-medium text-text-primary focus:border-brand"
             aria-label="Filter by date range"
           >
             {dateRangeOptions.map((d) => (

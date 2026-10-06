@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
+import { parseApiError } from '@/lib/api/http';
 import { DATA_MODE } from '@/lib/api/client';
 import {
   useCreatePromotion,
   useFulfilmentCounts,
   usePromotionAction,
   useSellerPromotions,
+  useShopBoost,
+  useShopBoostMutation,
 } from '@/lib/hooks/seller-queries';
 import { useMyListings } from '@/lib/hooks/queries';
 
@@ -60,6 +63,46 @@ export function useSellerPromotionsWorkflow() {
 
   const rows = promotions.data ?? [];
 
+  // Boost shop — the whole-shop toggle. Live errors carry the backend's
+  // own copy (402 balance / 409 already-on surface verbatim).
+  const shopBoost = useShopBoost();
+  const shopBoostMutation = useShopBoostMutation();
+  const liveListingsCount = (myListings.data ?? []).filter(
+    (l) => !l.isSold && (l.status === 'active' || l.status == null),
+  ).length;
+
+  const handleShopBoostEnable = (perListingDailyBudgetGbp: number) => {
+    shopBoostMutation.mutate(
+      { action: 'enable', perListingDailyBudgetGbp },
+      {
+        onSuccess: () =>
+          show(
+            DATA_MODE === 'live'
+              ? 'Boost shop on — every live listing is sponsored'
+              : 'Demo boost on — session-local, no spend',
+            'success',
+          ),
+        onError: (e) =>
+          // parseApiError surfaces the backend's own copy — a 402 reads
+          // the balance message, not a bare status code.
+          show(
+            parseApiError(e, 'Could not turn on Boost shop — try again').message,
+            'error',
+          ),
+      },
+    );
+  };
+
+  const handleShopBoostEnd = () => {
+    shopBoostMutation.mutate(
+      { action: 'end' },
+      {
+        onSuccess: () => show('Boost shop off — boosted listings left Sponsored placements', 'success'),
+        onError: () => show('Could not turn off Boost shop — try again', 'error'),
+      },
+    );
+  };
+
   return {
     counts,
     promotions,
@@ -74,5 +117,10 @@ export function useSellerPromotionsWorkflow() {
     handleCreate,
     rows,
     liveMode: DATA_MODE === 'live',
+    shopBoost: shopBoost.data,
+    shopBoostPending: shopBoostMutation.isPending,
+    liveListingsCount,
+    handleShopBoostEnable,
+    handleShopBoostEnd,
   };
 }

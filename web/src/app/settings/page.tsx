@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <div className="mx-auto w-full max-w-2xl pb-16 pt-4 md:pt-8 lg:mx-0">
+    <div className="mx-auto w-full max-w-column pb-16 pt-4 md:pt-8 lg:mx-0">
       <h1 className="px-4 pb-2 text-screen-title text-text-primary sm:px-5">
         Settings
       </h1>
@@ -19,7 +19,7 @@ export default function SettingsPage() {
           the bailout paints structure, not blank. */}
       <Suspense
         fallback={
-          <div className="px-4 sm:px-5" aria-busy aria-label="Loading settings">
+          <div role="status" className="px-4 sm:px-5" aria-busy aria-label="Loading settings">
             <div className="divide-y divide-border-subtle">
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className="flex items-center gap-3 py-3.5">

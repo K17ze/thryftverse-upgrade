@@ -17,9 +17,10 @@
  * stage only, never the session.
  */
 
-import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Spinner } from '@/components/ui/Spinner';
 import { LiveBadge } from '@/components/live/LiveBadge';
@@ -27,12 +28,55 @@ import { formatCount } from '@/lib/utils/format';
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import type * as liveService from '@/lib/api/services/live';
 import { useHostBroadcast } from './useHostBroadcast';
-import { HostLotBoard } from './HostLotBoard';
-import { HostLiveChat } from './HostLiveChat';
-import { HostViewerPanel } from './HostViewerPanel';
 import { ElapsedClock } from './room/ElapsedClock';
-import { HostBroadcastEnded } from './room/HostBroadcastEnded';
-import { HostBroadcastBackstage } from './room/HostBroadcastBackstage';
+
+// The room is a client-only console behind a session probe — every
+// phase and side panel is a separate island whose chunk fetches on
+// first entry, each with a skeleton reserving its geometry.
+const HostBroadcastBackstage = dynamic(
+  () => import('./room/HostBroadcastBackstage').then((m) => m.HostBroadcastBackstage),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" aria-label="Loading broadcast" className="mx-auto w-full max-w-shell px-4 pt-4 sm:px-6" aria-busy>
+        <div className="skeleton aspect-video w-full rounded-xl" />
+      </div>
+    ),
+  },
+);
+const HostBroadcastEnded = dynamic(
+  () => import('./room/HostBroadcastEnded').then((m) => m.HostBroadcastEnded),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" aria-label="Loading stream settings" className="mx-auto w-full max-w-narrow px-4 pt-16 sm:px-6" aria-busy>
+        <div className="skeleton h-8 w-64 rounded-md" />
+        <div className="skeleton mt-6 h-40 w-full rounded-xl" />
+      </div>
+    ),
+  },
+);
+const HostLotBoard = dynamic(
+  () => import('./HostLotBoard').then((m) => m.HostLotBoard),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton h-40 w-full rounded-lg" aria-hidden />,
+  },
+);
+const HostViewerPanel = dynamic(
+  () => import('./HostViewerPanel').then((m) => m.HostViewerPanel),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton h-32 w-full rounded-lg" aria-hidden />,
+  },
+);
+const HostLiveChat = dynamic(
+  () => import('./HostLiveChat').then((m) => m.HostLiveChat),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton h-64 w-full rounded-lg" aria-hidden />,
+  },
+);
 
 interface HostBroadcastRoomProps {
   session: LiveSession;
@@ -108,15 +152,14 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
 
   // ── Live ─────────────────────────────────────────────────────────
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-4 sm:px-6">
+    <div className="mx-auto w-full max-w-shell px-4 pb-12 pt-4 sm:px-6">
       <div className="flex items-center gap-2">
-        <Link
+        <IconButton
+          name="back"
           href="/live"
           aria-label="Back to live hub — the show keeps running"
-          className="pressable -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-text-primary hover:bg-brand-subtle"
-        >
-          <Icon name="back" size={22} />
-        </Link>
+          className="-ml-2"
+        />
         <h1 className="clamp-1 min-w-0 flex-1 text-section-title font-semibold text-text-primary">
           {session.title}
         </h1>
@@ -137,7 +180,7 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
 
       <div className="mt-4 flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-black">
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-scrim-ink">
             <video
               ref={attachPreview}
               muted
@@ -157,7 +200,12 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
                   </MediaBadge>
                 ) : null}
                 {startedAtMs != null ? (
-                  <MediaBadge icon="clock" className="tnum" aria-label="Elapsed time">
+                  <MediaBadge
+                    icon="clock"
+                    className="tnum"
+                    aria-label="Elapsed time"
+                    suppressHydrationWarning
+                  >
                     <ElapsedClock startedAtMs={startedAtMs} />
                   </MediaBadge>
                 ) : null}
@@ -177,16 +225,16 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
                   </>
                 ) : media === 'requesting' ? (
                   <>
-                    <Icon name="camera" size={28} className="text-text-muted" />
-                    <p className="max-w-xs text-caption text-text-secondary">
+                    <Icon name="camera" size={32} className="text-text-muted" />
+                    <p className="max-w-bubble text-caption text-text-secondary">
                       Waiting for camera &amp; mic access — your browser is
                       asking for permission.
                     </p>
                   </>
                 ) : (
                   <>
-                    <Icon name="videocam" size={28} className="text-text-muted" />
-                    <p className="max-w-xs text-caption text-text-secondary">
+                    <Icon name="videocam" size={32} className="text-text-muted" />
+                    <p className="max-w-bubble text-caption text-text-secondary">
                       {mediaError ??
                         'No video is being broadcast — the show is still live for chat and bids.'}
                     </p>
@@ -214,7 +262,7 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
                 className={`${captureToggle} ${
                   micMuted
                     ? 'border-border bg-surface-alt text-text-muted'
-                    : 'border-border text-text-primary hover:bg-brand-subtle'
+                    : 'border-border text-text-primary hover:bg-surface-alt'
                 }`}
               >
                 <Icon name="mic" size={14} />
@@ -227,7 +275,7 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
                 className={`${captureToggle} ${
                   camMuted
                     ? 'border-border bg-surface-alt text-text-muted'
-                    : 'border-border text-text-primary hover:bg-brand-subtle'
+                    : 'border-border text-text-primary hover:bg-surface-alt'
                 }`}
               >
                 <Icon name="videocam" size={14} />
@@ -246,7 +294,7 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
           </div>
         </div>
 
-        <aside className="flex w-full flex-col gap-6 border-t border-border-subtle pt-5 lg:w-[340px] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        <aside aria-label="Viewers and chat" className="flex w-full flex-col gap-6 border-t border-border-subtle pt-5 lg:w-85 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <HostViewerPanel
             viewerCount={viewerCount}
             chatters={chatters}

@@ -73,7 +73,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
                 <span className="tnum font-semibold text-text-primary">
                   {user.rating.toFixed(1)}
                 </span>
-                <span className="text-text-muted">({formatCount(user.reviewCount)})</span>
+                <span className="tnum text-text-muted">({formatCount(user.reviewCount)})</span>
               </span>
             ),
           },
@@ -186,7 +186,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
           {/* Brand footer — the wordmark marks the card as ours; the URL
               is the call to action, not decoration. */}
           <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-border-subtle pt-3.5">
-            <span className="shrink-0 select-none text-caption font-extrabold tracking-[-0.4px] text-text-primary">
+            <span className="shrink-0 select-none text-caption font-extrabold tracking-tight text-text-primary">
               ThryftVerse
             </span>
             <span className="truncate text-meta text-text-muted">

@@ -23,7 +23,7 @@ function LiveDockRow({
         type="button"
         onClick={() => onWatch(session)}
         aria-label={`Watch ${seller?.username ?? 'seller'} live — ${session.title}`}
-        className="pressable -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-surface-alt"
+        className="pressable -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-row"
       >
         <span className="relative h-14 w-21 shrink-0 overflow-hidden rounded-md bg-surface-alt">
           <AppImage

@@ -56,7 +56,7 @@ export function MoodboardCollaboratorsSheet({
       <div className="px-5 pb-5">
         {/* Members */}
         {loading ? (
-          <p className="py-6 text-center text-body text-text-muted" aria-busy>
+          <p role="status" className="py-6 text-center text-body text-text-muted">
             Loading collaborators…
           </p>
         ) : loadError ? (
@@ -88,7 +88,7 @@ export function MoodboardCollaboratorsSheet({
         {/* Pending invites */}
         {invites.length > 0 ? (
           <div className="mt-4">
-            <h3 className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <h3 className="text-label text-text-muted">
               Pending invites
             </h3>
             <ul className="mt-1 divide-y divide-border-subtle">
@@ -122,7 +122,7 @@ export function MoodboardCollaboratorsSheet({
                     role="radio"
                     aria-checked={inviteRole === r}
                     onClick={() => setInviteRole(r)}
-                    className={`pressable rounded-full px-3 py-1.5 text-meta font-medium ${
+                    className={`pressable rounded-md px-3 py-1.5 text-meta ${
                       inviteRole === r
                         ? 'bg-brand text-text-inverse'
                         : 'bg-surface-alt text-text-secondary'

@@ -31,7 +31,7 @@ import { VerificationNote } from './VerificationNote';
 
 const FIELD_LABEL = 'text-label text-text-secondary';
 const INPUT =
-  'h-12 w-full rounded-lg border border-border bg-input px-4 text-body text-input-text outline-none placeholder:text-text-muted focus:border-text-muted';
+  'h-12 w-full rounded-lg border border-border bg-input px-4 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 function StatusIcon({ icon, tone }: { icon: AppIconName; tone: 'warning' | 'success' | 'danger' }) {
   const tones = {
@@ -44,7 +44,7 @@ function StatusIcon({ icon, tone }: { icon: AppIconName; tone: 'warning' | 'succ
       aria-hidden
       className={`flex h-16 w-16 items-center justify-center rounded-full ${tones[tone]}`}
     >
-      <Icon name={icon} size={30} filled={tone !== 'warning'} />
+      <Icon name={icon} size={32} filled={tone !== 'warning'} />
     </span>
   );
 }
@@ -57,7 +57,7 @@ function Skeleton() {
         <div className="skeleton h-16 w-full rounded-lg" />
         <div className="skeleton h-16 w-full rounded-lg" />
       </div>
-      <div className="skeleton mt-8 h-[52px] w-full rounded-md" />
+      <div className="skeleton mt-8 h-13 w-full rounded-md" />
     </div>
   );
 }
@@ -128,7 +128,7 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
       <div className="flex flex-col items-center py-10 text-center" aria-live="polite">
         <StatusIcon icon="verified" tone="success" />
         <h2 className="mt-5 text-section-title font-semibold text-text-primary">Identity verified</h2>
-        <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+        <p className="mt-1.5 max-w-copy text-body text-text-secondary">
           This account is ID verified — the badge shows on your profile and listings.
         </p>
         <ul className="mt-8 w-full border-y border-border-subtle text-left">
@@ -157,7 +157,7 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
         <h2 className="mt-5 text-section-title font-semibold text-text-primary">
           Verification in progress
         </h2>
-        <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+        <p className="mt-1.5 max-w-copy text-body text-text-secondary">
           Your details are with our identity provider. This updates as soon as
           their check completes — no need to resubmit.
         </p>
@@ -253,14 +253,14 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
           <h2 className="mt-5 text-section-title font-semibold text-text-primary">
             {status === 'expired' ? 'Verification expired' : 'Verification wasn’t approved'}
           </h2>
-          <p className="mt-1.5 max-w-sm text-body text-text-secondary">
+          <p className="mt-1.5 max-w-copy text-body text-text-secondary">
             {status === 'expired'
               ? 'The verification session lapsed before it was completed — start a fresh one.'
               : 'We couldn’t confirm your identity this time — you can run it again.'}
           </p>
         </div>
       ) : (
-        <p className="max-w-md text-body-large text-text-secondary">
+        <p className="max-w-dialog text-body-large text-text-secondary">
           Confirm who you are to build trust with buyers and unlock selling
           features across ThryftVerse.
         </p>
@@ -278,7 +278,7 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
         ))}
       </ul>
 
-      <p className="mt-6 text-caption font-medium uppercase tracking-wide text-text-muted">
+      <p className="mt-6 text-label text-text-muted">
         What you&apos;ll need
       </p>
       <p className="mt-1.5 text-body text-text-secondary">

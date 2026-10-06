@@ -32,7 +32,7 @@ export default function QuickRepliesPage() {
   const current = editor?.id ? replies.find((r) => r.id === editor.id) : null;
 
   return (
-    <div className="mx-auto w-full max-w-xl lg:max-w-3xl">
+    <div className="mx-auto w-full max-w-compact lg:max-w-page">
       <BackBar />
       <div className="px-4 pb-24 pt-4 sm:px-0">
         <div className="flex items-baseline justify-between gap-3">
@@ -53,7 +53,7 @@ export default function QuickRepliesPage() {
           isError={isError}
           isEmpty={replies.length === 0}
           skeleton={
-            <div className="mt-6 space-y-3" aria-busy aria-label="Loading quick replies">
+            <div role="status" className="mt-6 space-y-3" aria-busy aria-label="Loading quick replies">
               {[0, 1].map((i) => (
                 <Skeleton key={i} className="h-14 w-full" />
               ))}
@@ -73,7 +73,7 @@ export default function QuickRepliesPage() {
                 <button
                   type="button"
                   onClick={() => setEditor({ id: r.id })}
-                  className="pressable min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-text-primary"
+                  className="pressable min-w-0 flex-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <p className="clamp-1 text-body font-semibold text-text-primary">{r.title}</p>
                   <p className="clamp-2 mt-0.5 text-body text-text-secondary">{r.message}</p>

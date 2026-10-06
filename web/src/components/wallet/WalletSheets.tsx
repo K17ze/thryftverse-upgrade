@@ -103,7 +103,7 @@ export function TopUpSheet({ open, onClose, currency }: TopUpSheetProps) {
           variant="primary"
           size="lg"
           fullWidth
-          className="mt-6"
+          className="tnum mt-6"
           onClick={confirm}
           disabled={busy}
         >

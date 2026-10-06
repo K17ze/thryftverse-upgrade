@@ -67,7 +67,7 @@ export function RatingInput({ rating, onChange }: RatingInputProps) {
             <Icon
               name="star"
               filled={rating >= star}
-              size={34}
+              size={32}
               className={rating >= star ? 'text-rating-star' : 'text-text-muted'}
             />
           </button>

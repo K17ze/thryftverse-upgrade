@@ -65,24 +65,29 @@ export function AuctionAttentionStrip({ kind, auction, myBid }: AuctionAttention
   return (
     <div
       role="status"
-      className={`flex items-center gap-3 rounded-md border border-border-subtle border-l-3 ${k.accent} bg-surface p-3`}
+      className={`flex items-center gap-3 rounded-md border border-border border-l-3 ${k.accent} bg-surface p-3`}
     >
+      {/* The row's own text — status label, title, top bid and time left —
+          is the accessible name. A composed "{title} — {status}" label
+          contradicted part of that text (WCAG 2.4.4 / axe
+          label-content-name-mismatch) and hid the bid figures the label
+          exists to give. The cover sits next to that text, so it is
+          decorative rather than a second copy of the title. */}
       <Link
         href={`/auctions/${auction.id}`}
-        aria-label={`${auction.title} — ${k.label}`}
         className="pressable flex min-w-0 flex-1 items-center gap-3"
       >
         <span className="h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
           <AppImage
             src={auction.image}
-            alt={auction.title}
+            alt=""
             fill
             sizes="44px"
             className="h-full w-full"
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block text-meta font-semibold uppercase tracking-wide ${k.text}`}>
+          <span className={`block text-label ${k.text}`}>
             {k.label}
             {kind === 'outbid' && myBid != null ? (
               <span className="tnum font-normal normal-case tracking-normal text-text-muted">
@@ -94,12 +99,14 @@ export function AuctionAttentionStrip({ kind, auction, myBid }: AuctionAttention
           <span className="clamp-1 block text-body font-medium text-text-primary">
             {auction.title}
           </span>
-          <span className="tnum block text-meta text-text-secondary">{message}</span>
+          <span suppressHydrationWarning className="tnum block text-meta text-text-secondary">
+            {message}
+          </span>
         </span>
       </Link>
       <Link
         href={kind === 'outbid' ? `/auctions/${auction.id}#bid` : `/auctions/${auction.id}`}
-        className="pressable inline-flex min-h-11 shrink-0 items-center rounded-full bg-brand px-4 text-caption font-semibold text-text-inverse hover:bg-brand-pressed"
+        className="pressable inline-flex min-h-11 shrink-0 items-center rounded-md bg-brand px-4 text-caption font-semibold text-text-inverse hover:bg-brand-pressed"
       >
         {k.action}
       </Link>

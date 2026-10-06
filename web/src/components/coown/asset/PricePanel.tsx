@@ -13,8 +13,9 @@
  */
 
 import { useState } from 'react';
-import { CandleChart, PriceChart } from '@/components/charts';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import dynamic from 'next/dynamic';
+import { PriceChart } from '@/components/charts';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type {
@@ -25,6 +26,17 @@ import type {
 } from '@/lib/contracts/coown';
 import { coOwnMarkGbp } from '@/lib/contracts/coown';
 import { gbp, gbpCompact, signedPct } from '../format';
+
+// Candles are a toggle-away island — the OHLC chart's chunk fetches on
+// first switch; the line chart stays in the main bundle as the default
+// read. The fallback reserves the chart's 260px frame.
+const CandleChart = dynamic(
+  () => import('@/components/charts').then((m) => m.CandleChart),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-65 w-full rounded-lg" />,
+  },
+);
 
 const WINDOWS: { value: PriceWindow; label: string }[] = [
   { value: '1D', label: '1D' },
@@ -44,7 +56,7 @@ function Stat({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+      <dt className="text-label tracking-label text-text-muted">
         {label}
       </dt>
       <dd
@@ -135,7 +147,7 @@ export function PricePanel({
           {moveFlat ? null : (
             <Icon
               name={moveUp ? 'deltaUp' : 'deltaDown'}
-              size={11}
+              size={12}
               filled
               className="mr-1 inline-block -translate-y-px"
             />
@@ -202,7 +214,7 @@ export function PricePanel({
           type="button"
           aria-pressed={asTable}
           onClick={() => setAsTable((v) => !v)}
-          className="pressable -my-3 px-1 py-3 text-meta font-medium text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
+          className="pressable -my-3 px-1 py-3 text-meta text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
         >
           {asTable ? 'View as chart' : 'View as table'}
         </button>
@@ -255,13 +267,13 @@ function PriceTable({
   title: string;
 }) {
   return (
-    <div className="max-h-65 overflow-y-auto rounded-lg border border-border-subtle">
+    <div className="max-h-65 overflow-y-auto rounded-lg border border-border">
       <table className="w-full text-meta">
         <caption className="sr-only">
           {title} unit price history — {w} window
         </caption>
         <thead>
-          <tr className="sticky top-0 border-b border-border-subtle bg-surface text-left text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <tr className="sticky top-0 border-b border-border-subtle bg-surface text-left text-label tracking-label text-text-muted">
             <th scope="col" className="px-3 py-2 font-semibold">Time</th>
             <th scope="col" className="py-2 text-right font-semibold">Open</th>
             <th scope="col" className="py-2 text-right font-semibold">High</th>
@@ -272,7 +284,7 @@ function PriceTable({
         <tbody className="divide-y divide-border-subtle">
           {candles.map((c) => (
             <tr key={c.t}>
-              <th scope="row" className="px-3 py-2 font-normal text-text-secondary">
+              <th scope="row" className="tnum px-3 py-2 font-normal text-text-secondary">
                 {new Date(c.t).toLocaleString('en-GB', {
                   day: 'numeric',
                   month: 'short',

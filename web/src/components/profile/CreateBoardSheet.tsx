@@ -109,7 +109,7 @@ export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
                   : 'border-border text-text-secondary'
               }`}
             >
-              <Icon name={k.icon} size={17} />
+              <Icon name={k.icon} size={18} />
               {k.label}
             </button>
           ))}
@@ -125,7 +125,7 @@ export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
           aria-label="Board name"
           maxLength={60}
           autoFocus
-          className="mt-4 h-11 w-full rounded-lg bg-surface-alt px-3.5 text-body text-text-primary outline-none placeholder:text-text-muted focus:ring-1 focus:ring-brand"
+          className="mt-4 h-11 w-full rounded-lg bg-surface-alt px-3.5 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
         />
 
         <div className="mt-3 flex items-center justify-between py-1">

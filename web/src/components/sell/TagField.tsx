@@ -3,9 +3,11 @@
 /**
  * TagField — discovery tags with autocomplete, ported from the mobile
  * TagInputWithSuggestions: chips + inline input share one field chrome,
- * debounced suggestions render in an anchored listbox. Enter or comma
- * commits (mobile splits on whitespace too); Backspace on an empty input
- * pops the last tag.
+ * debounced suggestions render in an anchored listbox. Enter commits
+ * (MIND chips-combobox guidance: comma must NOT create a chip — typed
+ * commas stay literal text and still split on commit via parseTagInput,
+ * so pasted comma lists keep working); Backspace on an empty input pops
+ * the last tag.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -66,7 +68,7 @@ export function TagField({ tags, onChange }: TagFieldProps) {
       if (suggestions.length) {
         setActiveIndex((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
       }
-    } else if (e.key === 'Enter' || e.key === ',') {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       if (open && activeIndex >= 0 && suggestions[activeIndex]) {
         commit(suggestions[activeIndex]);
@@ -92,23 +94,33 @@ export function TagField({ tags, onChange }: TagFieldProps) {
       hint="Buyers search these — a style, era, colour or material. Up to 8."
     >
       <div ref={boxRef} className="relative">
-        <div className="flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-md border border-border bg-input px-3 py-2 transition-colors focus-within:border-text-muted">
-          {tags.map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-surface-alt px-2 text-caption font-medium text-text-primary"
-            >
-              #{tag}
-              <button
-                type="button"
-                aria-label={`Remove tag ${tag}`}
-                onClick={() => remove(tag)}
-                className="pressable relative -mr-0.5 flex h-5 w-5 items-center justify-center rounded-sm text-text-muted after:absolute after:-inset-3 after:content-[''] hover:text-text-primary"
+        <div className="flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-md border border-border bg-input px-3 py-2 transition-colors focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand">
+          {tags.map((tag) => {
+            // MIND chips markup — the text owns an id, the remove button
+            // is a separate control named by it via aria-describedby.
+            const textId = `sell-tag-${tag.replace(/[^a-z0-9]+/gi, '-')}-text`;
+            return (
+              <span
+                key={tag}
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-surface-alt px-2 text-caption font-medium text-text-primary"
               >
-                <Icon name="close" size={12} />
-              </button>
-            </span>
-          ))}
+                {/* The # is decoration — keep it outside the described
+                    node so AT hears "vintage", not "hash vintage"
+                    (referenced nodes read aria-hidden content). */}
+                <span aria-hidden>#</span>
+                <span id={textId}>{tag}</span>
+                <button
+                  type="button"
+                  aria-label="Remove tag"
+                  aria-describedby={textId}
+                  onClick={() => remove(tag)}
+                  className="pressable relative -mr-0.5 flex h-5 w-5 items-center justify-center rounded-sm text-text-muted after:absolute after:-inset-3 after:content-[''] hover:text-text-primary"
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            );
+          })}
           {!full ? (
             <input
               id="sell-field-tags"
@@ -116,7 +128,12 @@ export function TagField({ tags, onChange }: TagFieldProps) {
               value={input}
               role="combobox"
               aria-expanded={open && suggestions.length > 0}
-              aria-controls={LISTBOX_ID}
+              // Same dangling-idref ruling as SearchField/HeaderSearchForm:
+              // the listbox only exists while open with suggestions, so
+              // the idrefs only exist then too.
+              aria-owns={open && suggestions.length > 0 ? LISTBOX_ID : undefined}
+              aria-controls={open && suggestions.length > 0 ? LISTBOX_ID : undefined}
+              aria-roledescription="Use up and down arrow keys to navigate combobox options. Combobox options may change based on input."
               aria-autocomplete="list"
               aria-activedescendant={
                 open && activeIndex >= 0 ? `${LISTBOX_ID}-option-${activeIndex}` : undefined
@@ -147,7 +164,7 @@ export function TagField({ tags, onChange }: TagFieldProps) {
             id={LISTBOX_ID}
             role="listbox"
             aria-label="Tag suggestions"
-            className="absolute left-0 right-0 top-full z-dropdown mt-2 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated py-1 shadow-floating"
+            className="absolute left-0 right-0 top-full z-dropdown mt-2 overflow-hidden rounded-lg border border-border bg-surface-elevated py-1 shadow-floating"
           >
             {suggestions.map((term, i) => (
               <div

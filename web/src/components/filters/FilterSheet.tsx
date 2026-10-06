@@ -5,6 +5,19 @@
  * Factored into domain subcomponents:
  * - FilterPrimitives: SectionLabel, FacetChips, CheckRow, FIELD styling
  * - useFilterSheetWorkflow: counted facets derivation, directory categories, canonical logic
+ *
+ * CTA count contract (eBay filtering grammar): the primary action carries
+ * the live result count — "See 1,204 results". Facets apply immediately
+ * (every toggle writes through), so the number is always the set the grid
+ * will show on dismiss — never a pending-state guess. When no honest
+ * number exists yet (live fetch in flight) the CTA degrades to "Show
+ * results" rather than fabricating one. The backend reports a catalogue
+ * total per query+filters but no cap, so no "5,000+" state exists to
+ * render.
+ *
+ * Reset rule (eBay): "Clear all" only earns its place when two or more
+ * filters are active — a single selection is removed by its own chip or
+ * checkbox, and a global reset next to it is noise.
  */
 
 import { Sheet } from '@/components/ui/Sheet';
@@ -14,16 +27,17 @@ import { Icon } from '@/components/ui/Icon';
 import type { Listing } from '@/lib/contracts/domain';
 import {
   CONDITION_OPTIONS,
+  countActiveFilters,
   EMPTY_FILTERS,
   type ListingFilters,
 } from './filterTypes';
 import {
-  FIELD,
   SectionLabel,
   FacetChips,
   CheckRow,
   toggleValue,
 } from './FilterPrimitives';
+import { PriceRangeField } from './PriceRangeField';
 import { useFilterSheetWorkflow } from './useFilterSheetWorkflow';
 
 interface FilterSheetProps {
@@ -32,8 +46,18 @@ interface FilterSheetProps {
   listings: Listing[];
   filters: ListingFilters;
   onChange: (next: ListingFilters) => void;
-  resultCount: number;
+  /** Live result count for the current filter set — null while no honest
+   *  number exists (live fetch in flight); the CTA drops the numeral
+   *  rather than showing a stale or fabricated one. */
+  resultCount: number | null;
   hideCategory?: boolean;
+  /** The surface's server-side scope for the price-histogram facet —
+   *  forwarded to PriceRangeField (absent → plain slider, no fetch). */
+  histogramScope?: {
+    query?: string;
+    category?: string;
+    subcategory?: string;
+  };
   onSaveSearch?: () => void;
 }
 
@@ -45,6 +69,7 @@ export function FilterSheet({
   onChange,
   resultCount,
   hideCategory,
+  histogramScope,
   onSaveSearch,
 }: FilterSheetProps) {
   const {
@@ -56,8 +81,8 @@ export function FilterSheet({
     colourOptions,
     conditionCounts,
     soldCount,
+    saleCount,
     toggleCondition,
-    setPrice,
   } = useFilterSheetWorkflow(listings, filters, onChange);
 
   return (
@@ -95,7 +120,9 @@ export function FilterSheet({
                     onClick={() => toggleCategory(o.value)}
                   >
                     {o.label}
-                    <span className="tnum opacity-60">{o.count}</span>
+                    {/* Counter appended as "(12)" — eBay chip grammar:
+                        the numeral rides the label, never "12 selected". */}
+                    <span className="tnum opacity-60">({o.count})</span>
                   </Chip>
                 ))}
               </div>
@@ -165,68 +192,65 @@ export function FilterSheet({
             </div>
           </section>
 
-          {soldCount > 0 || filters.includeSold ? (
+          {soldCount > 0 || saleCount > 0 || filters.includeSold || filters.onSale ? (
             <section>
               <SectionLabel>Show</SectionLabel>
               <div className="mt-1">
-                <CheckRow
-                  label="Sold items"
-                  checked={filters.includeSold}
-                  count={soldCount}
-                  onToggle={() =>
-                    onChange({ ...filters, includeSold: !filters.includeSold })
-                  }
-                />
+                {saleCount > 0 || filters.onSale ? (
+                  <CheckRow
+                    label="On sale"
+                    checked={filters.onSale}
+                    count={saleCount}
+                    onToggle={() =>
+                      onChange({ ...filters, onSale: !filters.onSale })
+                    }
+                  />
+                ) : null}
+                {soldCount > 0 || filters.includeSold ? (
+                  <CheckRow
+                    label="Sold items"
+                    checked={filters.includeSold}
+                    count={soldCount}
+                    onToggle={() =>
+                      onChange({ ...filters, includeSold: !filters.includeSold })
+                    }
+                  />
+                ) : null}
               </div>
             </section>
           ) : null}
 
           <section>
             <SectionLabel>Price</SectionLabel>
-            <div className="mt-2.5 flex items-center gap-2.5">
-              <div className="relative flex-1">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
-                  £
-                </span>
-                <input
-                  inputMode="decimal"
-                  value={filters.priceMin ?? ''}
-                  onChange={(e) => setPrice('priceMin', e.target.value)}
-                  placeholder="Min"
-                  aria-label="Minimum price"
-                  className={`${FIELD} pl-7`}
-                />
-              </div>
-              <span className="text-text-muted" aria-hidden>
-                –
-              </span>
-              <div className="relative flex-1">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
-                  £
-                </span>
-                <input
-                  inputMode="decimal"
-                  value={filters.priceMax ?? ''}
-                  onChange={(e) => setPrice('priceMax', e.target.value)}
-                  placeholder="Max"
-                  aria-label="Maximum price"
-                  className={`${FIELD} pl-7`}
-                />
-              </div>
-            </div>
+            <PriceRangeField
+              variant="sheet"
+              listings={listings}
+              filters={filters}
+              onChange={onChange}
+              histogramScope={histogramScope}
+            />
           </section>
         </div>
 
         <div className="sticky bottom-0 flex items-center gap-2 border-t border-border-subtle bg-surface px-5 py-4">
-          <Button
-            variant="quiet"
-            size="sm"
-            onClick={() => onChange(EMPTY_FILTERS)}
-          >
-            Clear all
-          </Button>
+          {/* Reset rule (eBay): a bulk clear only exists when two or more
+              filters are active — with one selection its own chip or
+              checkbox removes it directly. */}
+          {countActiveFilters(filters) > 1 ? (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => onChange(EMPTY_FILTERS)}
+            >
+              Clear all
+            </Button>
+          ) : null}
           <Button variant="primary" size="md" fullWidth onClick={onClose}>
-            <span className="tnum">Show {resultCount} results</span>
+            <span className="tnum">
+              {resultCount != null
+                ? `See ${resultCount.toLocaleString('en-GB')} results`
+                : 'Show results'}
+            </span>
           </Button>
         </div>
       </div>

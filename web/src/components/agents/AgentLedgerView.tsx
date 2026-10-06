@@ -20,7 +20,7 @@ import { AgentRunRow } from './AgentRunRow';
 
 function LedgerSkeleton() {
   return (
-    <div className="px-4 sm:px-6" aria-busy aria-label="Loading ledger">
+    <div role="status" className="px-4 sm:px-6" aria-busy aria-label="Loading ledger">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="flex items-start gap-3.5 border-b border-border-subtle py-3.5">
           <Skeleton className="h-8 w-8 rounded-full" />
@@ -141,16 +141,16 @@ export function AgentLedgerView() {
               className="hidden px-4 sm:px-6 lg:grid lg:grid-cols-[32px_minmax(0,1.2fr)_minmax(0,1fr)_96px_64px] lg:gap-x-6 lg:border-y lg:border-border-subtle lg:py-2"
             >
               <span />
-              <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <span className="text-micro font-semibold uppercase tracking-label text-text-muted">
                 Action
               </span>
-              <span className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <span className="text-micro font-semibold uppercase tracking-label text-text-muted">
                 Agent · subject
               </span>
-              <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <span className="text-right text-micro font-semibold uppercase tracking-label text-text-muted">
                 Status
               </span>
-              <span className="text-right text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+              <span className="text-right text-micro font-semibold uppercase tracking-label text-text-muted">
                 Time
               </span>
             </div>

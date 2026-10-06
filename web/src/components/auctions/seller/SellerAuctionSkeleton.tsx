@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function SellerAuctionSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <ul
+    <ul role="status"
       className="divide-y divide-border-subtle border-y border-border-subtle"
       aria-busy
       aria-label="Loading your auctions"

@@ -29,7 +29,7 @@ export function MessageReactionChips({
     >
       {reactions.slice(0, 3).map((r, i) => {
         const count = r.count ?? r.userIds.length;
-        const chipCls = `flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 leading-none ${
+        const chipCls = `flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 leading-none ${
           r.reactedByMe
             ? 'border-brand bg-brand-subtle'
             : 'border-border-subtle bg-surface-elevated'

@@ -32,7 +32,7 @@ const MAX_PHOTOS = 8;
 
 const fieldLabel = 'mb-1.5 block text-caption font-medium text-text-secondary';
 const inputCls =
-  'h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted focus:outline-none';
+  'h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted';
 
 interface BulkDraftSheetProps {
   open: boolean;
@@ -228,7 +228,7 @@ export function BulkDraftSheet({ open, draft, onSave, onClose }: BulkDraftSheetP
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             rows={3}
             placeholder="Optional — buyers buy faster with detail"
-            className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
           />
         </label>
 

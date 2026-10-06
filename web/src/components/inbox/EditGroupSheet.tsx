@@ -130,7 +130,7 @@ export function EditGroupSheet({
               className="pressable absolute -bottom-2.5 -right-2.5 flex h-11 w-11 items-center justify-center"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-brand text-text-inverse">
-                <Icon name="camera" size={13} filled />
+                <Icon name="camera" size={14} filled />
               </span>
             </button>
           </div>
@@ -171,7 +171,7 @@ export function EditGroupSheet({
                 className="pressable absolute bottom-0.5 right-0.5 flex h-11 w-11 items-center justify-center"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-overlay text-scrim-text-primary">
-                  <Icon name="camera" size={15} />
+                  <Icon name="camera" size={16} />
                 </span>
               </button>
             </div>
@@ -182,7 +182,7 @@ export function EditGroupSheet({
               className="pressable mt-1.5 flex h-24 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-text-muted"
             >
               <Icon name="camera" size={18} />
-              <span className="text-meta font-medium">Add a cover photo</span>
+              <span className="text-meta">Add a cover photo</span>
             </button>
           )}
           {displayCover ? (
@@ -217,7 +217,7 @@ export function EditGroupSheet({
 
         {/* ── Identity fields ── */}
         <label className="block border-t border-border-subtle pt-4">
-          <span className="mb-1.5 block text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <span className="mb-1.5 block text-label text-text-muted">
             Group name
           </span>
           <input
@@ -227,12 +227,12 @@ export function EditGroupSheet({
             placeholder="Group name"
             aria-label="Group name"
             maxLength={MAX_NAME}
-            className="h-11 w-full rounded-lg border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className="h-11 w-full rounded-lg border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
         </label>
 
         <label className="mt-4 block">
-          <span className="mb-1.5 block text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <span className="mb-1.5 block text-label text-text-muted">
             Description (optional)
           </span>
           <textarea
@@ -242,7 +242,7 @@ export function EditGroupSheet({
             aria-label="Group description"
             maxLength={MAX_DESCRIPTION}
             rows={2}
-            className="w-full resize-none rounded-lg border border-border bg-surface-alt px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className="w-full resize-none rounded-lg border border-border bg-surface-alt px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
           <span className="mt-1 block text-right text-meta text-text-muted">
             {description.length}/{MAX_DESCRIPTION}

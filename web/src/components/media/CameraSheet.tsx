@@ -173,13 +173,13 @@ export function CameraSheet({ open, onClose, onCapture, remainingSlots }: Camera
             muted
             autoPlay
             aria-label="Camera preview"
-            className={`aspect-[4/5] w-full object-cover sm:aspect-[4/3] ${
+            className={`aspect-product w-full object-cover sm:aspect-landscape ${
               facing === 'user' ? '-scale-x-100' : ''
             } ${phase === 'live' ? '' : 'invisible absolute'}`}
           />
 
           {phase !== 'live' ? (
-            <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 px-6 text-center sm:aspect-[4/3]">
+            <div className="flex aspect-product w-full flex-col items-center justify-center gap-3 px-6 text-center sm:aspect-landscape">
               {phase === 'starting' ? (
                 <>
                   <Spinner size={24} tone="neutral" />
@@ -187,22 +187,22 @@ export function CameraSheet({ open, onClose, onCapture, remainingSlots }: Camera
                 </>
               ) : phase === 'denied' ? (
                 <>
-                  <Icon name="camera" size={28} className="text-text-muted" />
+                  <Icon name="camera" size={32} className="text-text-muted" />
                   <p className="text-body-emphasis font-medium text-text-primary">
                     Camera access is off
                   </p>
-                  <p className="max-w-xs text-caption text-text-secondary">
+                  <p className="max-w-bubble text-caption text-text-secondary">
                     Allow camera access in your browser settings to take a photo — or add
                     photos from your files instead.
                   </p>
                 </>
               ) : (
                 <>
-                  <Icon name="warning" size={26} className="text-text-muted" />
+                  <Icon name="warning" size={32} className="text-text-muted" />
                   <p className="text-body-emphasis font-medium text-text-primary">
                     No camera available
                   </p>
-                  <p className="max-w-xs text-caption text-text-secondary">
+                  <p className="max-w-bubble text-caption text-text-secondary">
                     This device didn&apos;t give us a camera. You can still add photos from
                     your files.
                   </p>

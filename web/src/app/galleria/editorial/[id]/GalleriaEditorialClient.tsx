@@ -98,18 +98,18 @@ export function GalleriaEditorialClient({
   // only the sibling rail is still in flight.
   if (isLive && live.isLoading && !editorial) {
     return (
-      <div className="mx-auto w-full max-w-[860px] px-4 sm:px-6" aria-busy aria-label="Loading story">
+      <div role="status" className="mx-auto w-full max-w-215 px-4 sm:px-6" aria-busy aria-label="Loading story">
         <Skeleton className="mt-4 h-4 w-40" />
         <Skeleton className="mt-4 h-10 w-3/4" />
         <Skeleton className="mt-3 h-5 w-1/2" />
-        <Skeleton className="mt-8 aspect-[16/10] w-full rounded-xl" />
+        <Skeleton className="mt-8 aspect-hero w-full rounded-xl" />
       </div>
     );
   }
 
   if (!editorial) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <BackBar />
         <EmptyState
           icon="document"
@@ -140,16 +140,16 @@ export function GalleriaEditorialClient({
         }
       />
 
-      <article className="mx-auto w-full max-w-[860px] px-4 sm:px-6">
+      <article className="mx-auto w-full max-w-215 px-4 sm:px-6">
         {/* Eyebrow — issue + kicker, one quiet line */}
-        <p className="pt-2 text-meta font-semibold uppercase tracking-wide text-text-muted">
+        <p className="pt-2 text-label text-text-muted">
           {editorial.issueLabel} · {editorial.kicker}
         </p>
 
-        <h1 className="mt-3 max-w-2xl whitespace-pre-line text-editorial-display leading-[1.12] text-text-primary">
+        <h1 className="mt-3 max-w-column whitespace-pre-line text-editorial-display text-text-primary">
           {editorial.title}
         </h1>
-        <p className="mt-3 max-w-xl text-body-large leading-relaxed text-text-secondary">
+        <p className="mt-3 max-w-compact text-body-large leading-relaxed text-text-secondary">
           {editorial.dek}
         </p>
 
@@ -169,23 +169,22 @@ export function GalleriaEditorialClient({
       </article>
 
       {/* Hero media — article opener, full-bleed inside the page well */}
-      <div className="mx-auto mt-6 w-full max-w-[1440px] px-4 sm:px-6">
+      <div className="mx-auto mt-6 w-full max-w-shell px-4 sm:px-6">
         <div className="relative w-full overflow-hidden rounded-xl bg-surface-alt">
           <AppImage
             src={editorial.heroUri}
             alt={editorial.title.replace('\n', ' ')}
-            aspectRatio={16 / 10}
             focalPoint={editorial.focalPoint}
-            className="w-full"
+            className="aspect-hero w-full"
             sizes="(min-width: 1440px) 1392px, 100vw"
             priority
           />
         </div>
       </div>
 
-      <article className="mx-auto w-full max-w-[860px] px-4 sm:px-6">
+      <article className="mx-auto w-full max-w-215 px-4 sm:px-6">
         {/* Body copy */}
-        <div className="mt-7 max-w-2xl space-y-5">
+        <div className="mt-7 max-w-column space-y-5">
           {editorial.body.map((paragraph, i) => (
             <p key={i} className="text-body-large leading-relaxed text-text-secondary">
               {paragraph}
@@ -222,7 +221,7 @@ export function GalleriaEditorialClient({
         {/* More from the issue */}
         {siblings.length > 0 ? (
           <nav aria-label={`More from ${editorial.issueLabel}`} className="mt-12 border-t border-border-subtle pt-5">
-            <h2 className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+            <h2 className="text-label text-text-muted">
               More from {editorial.issueLabel}
             </h2>
             <ul className="mt-3 divide-y divide-border-subtle">

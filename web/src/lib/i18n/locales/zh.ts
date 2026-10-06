@@ -127,6 +127,7 @@ export const zh: DeepPartial<Messages> = {
       "aboutThryftverse": "关于 ThryftVerse",
       "inviteEarn": "邀请并赚取",
       "sustainability": "可持续性",
+      "accessibility": "无障碍",
       "buyerProtection": "买家保障",
       "helpCentre": "帮助中心",
       "supportCentre": "支持中心",

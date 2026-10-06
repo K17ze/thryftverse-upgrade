@@ -63,12 +63,12 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-20">
+    <div className="mx-auto flex w-full max-w-narrow flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-20">
       <AnimatedCheck size={64} className="rounded-full bg-success-subtle text-success-text" />
       <h1 className="mt-6 text-screen-title text-text-primary">
         {edited ? 'Your changes are live' : 'Listed'}
       </h1>
-      <p className="mt-2 max-w-sm text-body text-text-secondary">
+      <p className="mt-2 max-w-copy text-body text-text-secondary">
         {edited
           ? 'Buyers see the update right away.'
           : 'Your item is now live on ThryftVerse — we’ll let you know when it sells.'}
@@ -83,7 +83,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
       </div>
 
       {/* The published item card — flat summary row, real record data. */}
-      <div className="mt-8 flex w-full max-w-[420px] items-center gap-3 rounded-xl border border-border-subtle p-3 text-left">
+      <div className="mt-8 flex w-full max-w-105 items-center gap-3 rounded-xl border border-border p-3 text-left">
         <AppImage
           src={getListingCoverUri(listing.images)}
           alt={listing.title}
@@ -94,7 +94,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
           className="h-20 w-16 shrink-0 rounded-lg"
         />
         <div className="min-w-0 flex-1">
-          <span className="text-meta font-semibold uppercase tracking-wide text-text-muted">
+          <span className="text-label text-text-muted">
             {edited ? 'Updated listing' : 'Published listing'}
           </span>
           <p className="clamp-2 mt-0.5 text-body-emphasis font-semibold text-text-primary">
@@ -110,7 +110,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
       </div>
 
       {/* Actions — the mobile success action list, button grammar. */}
-      <div className="mt-8 flex w-full max-w-[300px] flex-col gap-3 sm:max-w-none sm:flex-row">
+      <div className="mt-8 flex w-full max-w-75 flex-col gap-3 sm:max-w-none sm:flex-row">
         <Button
           variant="primary"
           size="lg"
@@ -147,14 +147,14 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
 
       {/* Sell-faster tips — the mobile tips block, flat list. */}
       {!edited ? (
-        <div className="mt-12 w-full max-w-[420px] border-t border-border-subtle pt-6 text-left">
+        <div className="mt-12 w-full max-w-105 border-t border-border-subtle pt-6 text-left">
           <h2 className="text-body-emphasis font-semibold text-text-primary">
             Tips for a faster sale
           </h2>
           <ul className="mt-3 flex flex-col gap-2.5">
             {TIPS.map((tip) => (
               <li key={tip.icon} className="flex items-start gap-2.5">
-                <Icon name={tip.icon} size={15} className="mt-0.5 shrink-0 text-text-muted" />
+                <Icon name={tip.icon} size={16} className="mt-0.5 shrink-0 text-text-muted" />
                 <span className="text-caption text-text-secondary">{tip.text}</span>
               </li>
             ))}

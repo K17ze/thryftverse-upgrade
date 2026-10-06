@@ -113,6 +113,7 @@ export function describeFilters(raw: ListingFilters): string {
     parts.push(`${lo}–${hi}`);
   }
   if (f.includeSold) parts.push('Sold items');
+  if (f.onSale) parts.push('On sale');
   return parts.join(' · ');
 }
 
@@ -175,6 +176,7 @@ export function savedSearchKey(query: string, filters: ListingFilters): string {
     f.priceMin,
     f.priceMax,
     f.includeSold,
+    f.onSale,
   ]);
 }
 

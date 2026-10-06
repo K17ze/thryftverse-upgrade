@@ -201,7 +201,7 @@ export function CommandPalette() {
             aria-haspopup="listbox"
             aria-controls={listId}
             aria-activedescendant={items[active] ? `${listId}-${items[active].id}` : undefined}
-            className="min-w-0 flex-1 bg-transparent text-body text-text-primary placeholder:text-text-muted focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-body text-text-primary placeholder:text-text-muted"
           />
           <kbd className="hidden shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-micro text-text-muted sm:block">
             esc
@@ -217,10 +217,10 @@ export function CommandPalette() {
               onClick={() => commit(item)}
               onMouseMove={() => setActive(i)}
               className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-body ${
-                i === active ? 'bg-surface-muted text-text-primary' : 'text-text-secondary'
+                i === active ? 'bg-row text-text-primary' : 'text-text-secondary'
               }`}
             >
-              <Icon name={item.icon} size={17} className="shrink-0 text-text-muted" />
+              <Icon name={item.icon} size={18} className="shrink-0 text-text-muted" />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {item.hint ? <span className="shrink-0 text-caption text-text-muted">{item.hint}</span> : null}
             </button>

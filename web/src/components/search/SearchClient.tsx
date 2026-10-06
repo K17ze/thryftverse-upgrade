@@ -37,11 +37,17 @@ import {
   type QuerySuggestion,
 } from './searchMatch';
 import { useRecentSearches } from './searchHistory';
+import { SearchGuides } from './SearchGuides';
 import { isFocusRestore } from '@/lib/a11y/focus';
 import { useFacetParams } from './useFacetParams';
+import { useResultPage } from './useResultPage';
 import { useSortParam } from './useSortParam';
 import { SearchHeaderBar } from './client/SearchHeaderBar';
 import { SearchResultsContainer } from './client/SearchResultsContainer';
+
+/** Wire page size — the footer's page-count math and the fetch must
+ *  agree on one number. */
+const SEARCH_PAGE_SIZE = 24;
 
 export function SearchClient() {
   const router = useRouter();
@@ -53,6 +59,16 @@ export function SearchClient() {
   // Facets are URL state — reads, share and back/forward all hit the same
   // params the rail/sheet write through setFilters.
   const [filters, setFilters] = useFacetParams();
+  // `?page=N` — the run's anchor. Both live contracts are page-capable
+  // (/search/listings natively, /listings via OFFSET), so a deep link
+  // lands on a real slice; load-more appends still ride the cursor and
+  // the hook echoes the highest loaded page back into the URL.
+  const {
+    anchorPage,
+    currentPage,
+    hrefForPage,
+    syncLoadedPageCount,
+  } = useResultPage();
   const hasFacets = countActiveFilters(filters) > 0;
   // The request input trails the facet state by a beat: URL, chips and
   // facet counts update instantly, but a live fetch keyed on raw filters
@@ -76,12 +92,18 @@ export function SearchClient() {
     data: fetched,
     isLoading,
     isError,
+    isPlaceholderData,
     refetch,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
-  } = useListings(undefined, rawParam, { limit: 24, filters: queryFilters, sort });
+  } = useListings(undefined, rawParam, {
+    limit: SEARCH_PAGE_SIZE,
+    filters: queryFilters,
+    sort,
+    anchorPage,
+  });
   const serverResults = useMemo(() => fetched?.items ?? [], [fetched]);
   const match = useMemo(
     () => matchListings(serverResults, q),
@@ -106,6 +128,7 @@ export function SearchClient() {
     data: correctedFetched,
     isLoading: correctedLoading,
     isError: correctedError,
+    isPlaceholderData: correctedIsPlaceholder,
     refetch: refetchCorrected,
     hasNextPage: correctedHasNextPage,
     fetchNextPage: fetchCorrectedNextPage,
@@ -114,9 +137,10 @@ export function SearchClient() {
   } =
     useListings(undefined, correctionParam, {
       enabled: DATA_MODE !== 'live' || shouldCorrect,
-      limit: 24,
+      limit: SEARCH_PAGE_SIZE,
       filters: queryFilters,
       sort,
+      anchorPage,
     });
   const relaxedMatch = useMemo(() => {
     const none = {
@@ -160,6 +184,33 @@ export function SearchClient() {
       !surfaceNextPageError,
     loadMoreResults,
   );
+
+  // The surfaced query's held-page count feeds the `?page` tail echo —
+  // while a re-keyed set is still in placeholder, the new run hasn't
+  // landed, so its length is 0 (the tail reads as the anchor).
+  const surfacedPageCount = isRelaxed
+    ? (correctedFetched?.pageCount ?? 0)
+    : (fetched?.pageCount ?? 0);
+  const surfacedIsPlaceholder = isRelaxed
+    ? correctedIsPlaceholder
+    : isPlaceholderData;
+  useEffect(() => {
+    syncLoadedPageCount(surfacedIsPlaceholder ? 0 : surfacedPageCount);
+  }, [surfacedPageCount, surfacedIsPlaceholder, syncLoadedPageCount]);
+
+  const surfaceTotal = isRelaxed
+    ? (correctedFetched?.total ?? null)
+    : (fetched?.total ?? null);
+  // Live: the backend's match total is the page count's truth. Fixture
+  // mode pages opt-in slices of the corpus but matches client-side over
+  // the whole set, so the matched length is the honest bound — corpus
+  // pages would claim phantom result pages.
+  const totalPages =
+    DATA_MODE === 'live'
+      ? surfaceTotal != null
+        ? Math.ceil(surfaceTotal / SEARCH_PAGE_SIZE)
+        : null
+      : Math.ceil(surfaceListings.length / SEARCH_PAGE_SIZE);
 
   const { recent, add, remove, clear } = useRecentSearches();
 
@@ -389,6 +440,21 @@ export function SearchClient() {
         onHoverSuggestion={setActiveSug}
       />
 
+      {/* Guide rail — Pinterest SearchGuide grammar: post-submit, the
+          query-appending refinements sit directly under the field at the
+          first position, scrolling horizontally rather than wrapping.
+          Distinct from the facet chips below (those refine the current
+          view) and from the trailing related-searches row (those start
+          new queries). Derives from the live result set, so it renders
+          nothing until real results exist. */}
+      {q ? (
+        <SearchGuides
+          query={q}
+          listings={surfaceListings}
+          onSelect={(term) => runSearch(term)}
+        />
+      ) : null}
+
       {q || hasFacets ? (
         <SearchResultsContainer
           query={q}
@@ -429,6 +495,12 @@ export function SearchClient() {
           isFetchNextPageError={surfaceNextPageError}
           onFetchNextPage={loadMoreResults}
           sentinelRef={resultsSentinelRef}
+          pagination={{
+            currentPage,
+            totalPages,
+            hasNextPage: surfaceHasNextPage === true,
+            hrefForPage,
+          }}
           onRetry={() => {
             void refetch();
             void refetchCorrected();

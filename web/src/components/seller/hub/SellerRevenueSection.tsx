@@ -1,7 +1,7 @@
 'use client';
 
 import { RevenueChart } from '@/components/seller/RevenueChart';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type { SellerOverview } from '@/lib/hooks/seller-queries';
 import type { SellerPeriod } from '@/lib/data/fixtures-seller';
 import { formatPrice } from '@/lib/utils/format';

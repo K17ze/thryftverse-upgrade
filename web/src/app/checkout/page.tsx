@@ -33,6 +33,8 @@ import {
 import { CheckoutFormRail } from '@/components/checkout/CheckoutFormRail';
 import { CheckoutAside } from '@/components/checkout/CheckoutAside';
 import { useCheckoutWorkflow } from '@/components/checkout/useCheckoutWorkflow';
+import { liveBundleLedgerLabel } from '@/lib/commerce/bundlePricing';
+import { DATA_MODE } from '@/lib/api/client';
 
 function CheckoutInner() {
   const {
@@ -68,7 +70,10 @@ function CheckoutInner() {
     autoVerified,
     totals,
     bundleDiscount,
+    bundleBySeller,
+    combinedBySeller,
     effectiveDelivery,
+    liveQuotes,
     verification,
     canPay,
     paying,
@@ -176,7 +181,10 @@ function CheckoutInner() {
           items={items}
           totals={totals}
           bundleDiscount={bundleDiscount}
+          bundleBySeller={bundleBySeller}
+          combinedBySeller={combinedBySeller}
           effectiveDelivery={effectiveDelivery}
+          liveQuotes={DATA_MODE === 'live' ? liveQuotes : undefined}
           verification={verification}
           autoVerified={autoVerified}
           canPay={canPay}
@@ -204,10 +212,16 @@ function CheckoutInner() {
         onClose={() => setBreakdownOpen(false)}
         items={items}
         delivery={effectiveDelivery}
+        liveQuotes={DATA_MODE === 'live' ? liveQuotes : undefined}
         totals={totals}
         bundleDiscount={bundleDiscount}
+        bundleLabel={
+          DATA_MODE === 'live' ? liveBundleLedgerLabel(bundleBySeller) : undefined
+        }
         verificationRequested={verification}
         verificationLabel={autoVerified ? 'Included' : 'Free'}
+        liveDelivery={DATA_MODE === 'live'}
+        combinedPostage={combinedBySeller}
       />
 
       <AddAddressSheet

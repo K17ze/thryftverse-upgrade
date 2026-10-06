@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Address, PaymentMethod } from '@/lib/contracts/domain';
 import { Badge } from '@/components/ui/Badge';
+import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 
 /**
@@ -78,17 +79,10 @@ function SelectableRow({
           ? 'cursor-not-allowed opacity-50'
           : selected
             ? 'bg-surface-alt/70 ring-1 ring-border-subtle'
-            : 'pressable hover:bg-surface-alt/30'
+            : 'pressable hover:bg-row'
       }`}
     >
-      <span
-        aria-hidden
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-          selected ? 'border-brand bg-brand' : 'border-border'
-        }`}
-      >
-        {selected ? <Icon name="check" size={12} className="text-text-inverse" /> : null}
-      </span>
+      <RadioMark checked={selected} />
       {children}
     </button>
   );
@@ -129,7 +123,7 @@ function SelectionSummary({
       onClick={onEdit}
       aria-label={`${label} — edit`}
       aria-expanded={false}
-      className="pressable mt-1 flex w-full items-center gap-3.5 rounded-lg px-3 py-3 text-left hover:bg-surface-alt/60"
+      className="pressable mt-1 flex w-full items-center gap-3.5 rounded-lg px-3 py-3 text-left hover:bg-row"
     >
       {children}
       <span className="flex shrink-0 items-center gap-1 text-caption font-semibold text-text-secondary">
@@ -515,7 +509,7 @@ export function PaymentPicker({
       )}
       {methods.length > 0 && cardTenderReason ? (
         <p className="mt-1.5 flex items-center gap-1.5 px-3 text-caption text-text-muted">
-          <Icon name="info" size={13} className="shrink-0" />
+          <Icon name="info" size={14} className="shrink-0" />
           {cardTenderReason}
         </p>
       ) : null}
@@ -527,7 +521,7 @@ export function PaymentPicker({
       {/* Honest reassurance — card capture only ever keeps last4 (the
           live build tokenises the rest at the payment provider). */}
       <p className="mt-2.5 flex items-center gap-1.5 px-3 text-meta text-text-muted">
-        <Icon name="lock" size={13} className="shrink-0" />
+        <Icon name="lock" size={14} className="shrink-0" />
         Secure payment — we never store full card details
       </p>
     </section>

@@ -6,6 +6,12 @@
  * view, sold scrim, price-drop / sustainability badges, a hover expand
  * affordance that opens the fullscreen PdpLightbox, and an on-media auction
  * deadline chip that renders only when a real deadline exists.
+ *
+ * Video entries in the images list are first-class: the stage plays them
+ * through TileVideo (the shared muted/loop/pause grammar), thumbnails and
+ * the lightbox render their first frame with a play badge, and paging
+ * (thumbs, arrows, keys) reaches them like any photo — a gallery entry is
+ * never dropped for being a video (the eBay SRP defect this pre-empts).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,9 +21,11 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SustainabilityChip } from '@/components/ui/Badge';
+import { TileVideo } from '@/components/cards/TileVideo';
 import type { Listing } from '@/lib/contracts/domain';
 import { useAuctionBoard } from '@/lib/hooks/auction-queries';
 import { DATA_MODE } from '@/lib/api/client';
+import { useHydrated } from '@/lib/store/useStore';
 import {
   countdownLabel,
   countdownUrgency,
@@ -29,6 +37,7 @@ import {
   resolveListingMediaAspectRatio,
   DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
   isUsableUri,
+  isVideoUri,
 } from '@/lib/utils/media';
 
 // Fullscreen viewer — mounts only behind the expand affordance, so its
@@ -43,6 +52,7 @@ interface PdpGalleryProps {
 }
 
 export function PdpGallery({ listing }: PdpGalleryProps) {
+  const hydrated = useHydrated();
   const images = listing.images.filter(isUsableUri);
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(false);
@@ -58,6 +68,8 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   const primaryMedia = getPrimaryMedia(listing);
   const focalPoint = primaryMedia?.focalPoint ?? getCategoryFocalPoint(listing.category);
   const current = Math.min(active, Math.max(0, images.length - 1));
+  const stageSrc = images[current];
+  const stageIsVideo = !!stageSrc && isVideoUri(stageSrc);
 
   const showSustainability =
     !listing.isSold &&
@@ -142,13 +154,28 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
               key={src + i}
               type="button"
               aria-pressed={i === current}
-              aria-label={`Photo ${i + 1}`}
+              aria-label={isVideoUri(src) ? `Video ${i + 1}` : `Photo ${i + 1}`}
+              disabled={!hydrated}
               onClick={() => setActive(i)}
               className={`pressable relative overflow-hidden rounded-md ${
                 i === current ? 'ring-2 ring-brand' : 'opacity-70 hover:opacity-100'
               }`}
             >
-              <AppImage src={src} alt="" aspectRatio={0.8} sizes="(min-width: 1280px) 84px, 72px" className="w-full" />
+              {isVideoUri(src) ? (
+                <>
+                  <video
+                    src={src}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    aria-hidden
+                    className="aspect-product w-full object-cover"
+                  />
+                  <MediaBadge icon="play" className="absolute bottom-1 left-1" aria-hidden />
+                </>
+              ) : (
+                <AppImage src={src} alt="" sizes="(min-width: 1280px) 84px, 72px" className="aspect-product w-full" />
+              )}
             </button>
           ))}
         </div>
@@ -159,57 +186,103 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
         {/* Relative wrapper — the deadline chip and the prev/next arrows
             are real interactives, so they must sit outside the lightbox
             button (no nested interactives). The named group lets the
-            arrows reveal on stage hover or focus-within. */}
+            arrows reveal on stage hover or focus-within. The status
+            badges live here too (inert, pointer-events-none) so the
+            video branch — which cannot sit inside a button — shares the
+            same on-media chrome. */}
         <div className="group/stage relative">
-          <button
-            type="button"
-            onClick={() => setLightbox(true)}
-            aria-label="View full size photo"
-            className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-surface-alt text-left"
-          >
-            <AppImage
-              src={images[current]}
-              alt={listing.title}
-              aspectRatio={ratio}
-              focalPoint={focalPoint}
-              blurDataURL={primaryMedia?.lqip ?? null}
-              priority
-              sizes="(max-width: 1024px) 100vw, (max-width: 1440px) 62vw, 950px"
-              className="w-full lg:max-h-[75vh]"
-            />
-
-            {listing.isSold ? (
-              <>
-                <span className="absolute inset-0 bg-overlay" aria-hidden />
-                <span className="absolute inset-0 flex items-center justify-center text-item-title font-semibold uppercase tracking-[2px] text-scrim-text-primary">
-                  Sold
-                </span>
-              </>
-            ) : null}
-
-            {/* Badge cascade — price drop wins over sustainability */}
-            {/* The discount belongs to the price block — restating it on
-                media would say the same fact twice in one viewport. */}
-            {!listing.isSold && showSustainability && listing.sustainabilityGrade ? (
-              <span className="absolute left-3 top-3">
-                <SustainabilityChip grade={listing.sustainabilityGrade} onMedia />
-              </span>
-            ) : null}
-
-            {/* Expand affordance — desktop hover/focus reveal (Vinted pattern) */}
-            <span
-              aria-hidden
-              className="absolute right-3 top-3 hidden items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex"
+          {stageIsVideo && !listing.isSold ? (
+            /* Video stage — TileVideo owns the shared muted/loop/pause
+               grammar. The expand affordance is a real button here: the
+               stage can't wrap the video in the lightbox button (a
+               button inside a button is invalid), so fullscreen gets its
+               own control, visible on touch too. */
+            <div className="relative overflow-hidden rounded-xl bg-surface-alt">
+              <TileVideo
+                src={stageSrc ?? ''}
+                label={listing.title}
+                aspectRatio={ratio}
+              />
+              <button
+                type="button"
+                onClick={() => setLightbox(true)}
+                aria-label="View video full size"
+                disabled={!hydrated}
+                className="pressable absolute right-3 top-3 flex items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary"
+              >
+                <Icon name="scan" size={16} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setLightbox(true)}
+              aria-label={
+                images.length > 0
+                  ? stageIsVideo
+                    ? 'View video full size'
+                    : 'View full size photo'
+                  : 'No item photos available'
+              }
+              disabled={!hydrated || images.length === 0}
+              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-surface-alt text-left disabled:cursor-default"
             >
-              <Icon name="scan" size={16} />
-            </span>
+              {stageIsVideo ? (
+                /* Sold (or pre-hydration) video — first frame only, no
+                   autoplay under the scrim. */
+                <GalleryVideoPoster src={stageSrc ?? ''} aspectRatio={ratio} />
+              ) : (
+                <AppImage
+                  src={images[current]}
+                  alt={listing.title}
+                  aspectRatio={ratio}
+                  focalPoint={focalPoint}
+                  blurDataURL={primaryMedia?.lqip ?? null}
+                  priority
+                  sizes="(max-width: 1024px) 100vw, (max-width: 1440px) 62vw, 950px"
+                  className="w-full lg:max-h-[75vh]"
+                />
+              )}
 
-            {images.length > 1 ? (
-              <MediaBadge className="tnum absolute bottom-3 right-3">
-                {current + 1} / {images.length}
-              </MediaBadge>
-            ) : null}
-          </button>
+              {listing.isSold ? (
+                <>
+                  <span className="absolute inset-0 bg-overlay" aria-hidden />
+                  <span className="absolute inset-0 flex items-center justify-center text-item-title font-semibold uppercase tracking-label text-scrim-text-primary">
+                    Sold
+                  </span>
+                </>
+              ) : null}
+
+              {/* Expand affordance — desktop hover/focus reveal (Vinted pattern) */}
+              <span
+                aria-hidden
+                className="absolute right-3 top-3 hidden items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex"
+              >
+                <Icon name="scan" size={16} />
+              </span>
+            </button>
+          )}
+
+          {/* Badge cascade — price drop wins over sustainability */}
+          {/* The discount belongs to the price block — restating it on
+              media would say the same fact twice in one viewport. Over a
+              playing video the chip drops below the pause control so the
+              two never stack. */}
+          {!listing.isSold && showSustainability && listing.sustainabilityGrade ? (
+            <span
+              className={`pointer-events-none absolute left-3 ${
+                stageIsVideo && !listing.isSold ? 'top-12' : 'top-3'
+              }`}
+            >
+              <SustainabilityChip grade={listing.sustainabilityGrade} onMedia />
+            </span>
+          ) : null}
+
+          {images.length > 1 ? (
+            <MediaBadge className="tnum pointer-events-none absolute bottom-3 right-3">
+              {current + 1} / {images.length}
+            </MediaBadge>
+          ) : null}
 
           {/* Prev/next — desktop on-media controls in the same bg-overlay
               chip grammar as the expand affordance and counter. Hidden
@@ -236,6 +309,7 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                   key={label}
                   type="button"
                   aria-label={label}
+                  disabled={!hydrated}
                   onClick={() => step(dir)}
                   className={`pressable absolute ${side} top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md bg-overlay text-scrim-text-primary opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-hover/stage:pointer-events-auto group-hover/stage:opacity-100 group-focus-within/stage:pointer-events-auto group-focus-within/stage:opacity-100 lg:flex lg:pointer-events-none`}
                 >
@@ -275,25 +349,40 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                 key={src + i}
                 type="button"
                 aria-pressed={i === current}
-                aria-label={`Photo ${i + 1}`}
+                aria-label={isVideoUri(src) ? `Video ${i + 1}` : `Photo ${i + 1}`}
+                disabled={!hydrated}
                 onClick={() => setActive(i)}
                 className={`pressable relative w-16 shrink-0 overflow-hidden rounded-md ${
                   i === current ? 'ring-2 ring-brand' : 'opacity-70'
                 }`}
               >
-                <AppImage src={src} alt="" aspectRatio={0.8} sizes="64px" className="w-full" />
+                {isVideoUri(src) ? (
+                  <>
+                    <video
+                      src={src}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      aria-hidden
+                      className="aspect-product w-full object-cover"
+                    />
+                    <MediaBadge icon="play" className="absolute bottom-1 left-1" aria-hidden />
+                  </>
+                ) : (
+                  <AppImage src={src} alt="" sizes="64px" className="aspect-product w-full" />
+                )}
               </button>
             ))}
           </div>
         ) : null}
       </div>
 
-      {/* Photo index announcements — arrow/Home/End paging changes what
-          sighted users see; the live region keeps non-visual users in
+      {/* Photo/video index announcements — arrow/Home/End paging changes
+          what sighted users see; the live region keeps non-visual users in
           step without repeating the visible counter's chrome. */}
       {images.length > 1 ? (
         <span aria-live="polite" className="sr-only">
-          Photo {current + 1} of {images.length}
+          {stageIsVideo ? 'Video' : 'Photo'} {current + 1} of {images.length}
         </span>
       ) : null}
 
@@ -309,6 +398,27 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
           focalPoint={focalPoint}
         />
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * GalleryVideoPoster — a video entry's first frame rendered as a still.
+ * The sold-stage grammar for a video entry: no autoplay under the scrim,
+ * the frame still shows the item. (Live video playback belongs to the
+ * TileVideo stage branch; rails use the same still + play badge inline.)
+ */
+function GalleryVideoPoster({ src, aspectRatio }: { src: string; aspectRatio: number }) {
+  return (
+    <div className="relative w-full" style={{ aspectRatio: String(aspectRatio) }}>
+      <video
+        src={src}
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden
+        className="h-full w-full object-cover"
+      />
     </div>
   );
 }
@@ -340,12 +450,13 @@ function AuctionDeadlineChip({ listing }: { listing: Listing }) {
     return (
       <Link
         href={`/auctions/${vm.id}`}
+        suppressHydrationWarning
         aria-label={`${vm.lifecycle === 'live' ? 'Live auction' : 'Auction'} — ${label}`}
         className={`pressable absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-caption font-semibold text-scrim-text-primary after:absolute after:-inset-2 after:content-[''] ${
           urgency === 'soon' || urgency === 'final' ? 'bg-danger' : 'bg-overlay'
         }`}
       >
-        <Icon name="auction" size={13} />
+        <Icon name="auction" size={14} />
         <span className="tnum">{label}</span>
       </Link>
     );
@@ -358,8 +469,10 @@ function AuctionDeadlineChip({ listing }: { listing: Listing }) {
   if (remaining <= 0) return null;
   return (
     <MediaBadge className="absolute bottom-3 left-3">
-      <Icon name="auction" size={13} />
-      <span className="tnum">Ends in {formatDuration(remaining)}</span>
+      <Icon name="auction" size={14} />
+      <span suppressHydrationWarning className="tnum">
+        Ends in {formatDuration(remaining)}
+      </span>
     </MediaBadge>
   );
 }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SegmentedControl } from '@/components/feed/SegmentedControl';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import type {
@@ -83,12 +83,14 @@ export function TradeFormComposer({
   return (
     <form onSubmit={onSubmit} className={held ? 'mt-4' : ''} aria-label={`Trade ${asset.title}`}>
       <fieldset>
-        <legend className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <legend className="text-label tracking-label text-text-muted">
           Side
         </legend>
         {/* Same segmented container as the other pickers; side keeps the
-            up/down tone (trading convention). */}
-        <div className="mt-2 grid grid-cols-2 rounded-full bg-surface-alt p-1" role="group">
+            up/down tone (trading convention). Radius grammar: the shell
+            shares the field rung (lg); thumbs drop one rung (md) so the
+            corners stay concentric through the p-1 gutter. */}
+        <div className="mt-2 grid grid-cols-2 rounded-lg bg-surface-alt p-1" role="group">
           {(['buy', 'sell'] as const).map((s) => {
             const allowed = s === 'buy' ? canBuy : canSell;
             return (
@@ -97,13 +99,8 @@ export function TradeFormComposer({
                 type="button"
                 aria-pressed={side === s}
                 disabled={!allowed}
-                title={
-                  !allowed
-                    ? `${SIDE_LABEL[s]} isn't available while this market is ${asset.marketStatus.replace('_', ' ')}`
-                    : undefined
-                }
                 onClick={() => setSide(s)}
-                className={`pressable flex h-10 items-center justify-center rounded-full text-body-emphasis font-semibold ${
+                className={`pressable flex h-10 items-center justify-center rounded-md text-body-emphasis font-semibold ${
                   !allowed
                     ? 'cursor-not-allowed text-text-muted opacity-50'
                     : side === s
@@ -121,7 +118,7 @@ export function TradeFormComposer({
       </fieldset>
 
       <div className="mt-4">
-        <label htmlFor="coown-order-type" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <label htmlFor="coown-order-type" className="text-label tracking-label text-text-muted">
           Order type
         </label>
         <div className="mt-2">
@@ -139,7 +136,7 @@ export function TradeFormComposer({
 
       <div className="mt-4">
         <div className="flex items-center justify-between">
-          <label htmlFor="coown-units" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <label htmlFor="coown-units" className="text-label tracking-label text-text-muted">
             Units
           </label>
           {side === 'sell' && holdingUnits > 0 ? (
@@ -149,7 +146,7 @@ export function TradeFormComposer({
                   key={frac}
                   type="button"
                   onClick={() => setUnitsText(String(Math.max(1, Math.floor(holdingUnits * frac))))}
-                  className="pressable rounded border border-border-subtle bg-surface-alt px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:border-border hover:text-text-primary"
+                  className="pressable rounded-md border border-border bg-surface-alt px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:text-text-primary"
                 >
                   {frac === 1 ? 'Max' : `${frac * 100}%`}
                 </button>
@@ -181,7 +178,7 @@ export function TradeFormComposer({
                 e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''),
               )
             }
-            className="tnum h-11 w-full rounded-lg bg-input px-3 text-center text-body-emphasis text-input-text outline-none focus:ring-2 focus:ring-text-primary"
+            className="tnum h-11 w-full rounded-lg bg-input px-3 text-center text-body-emphasis text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
           />
           <button
             type="button"
@@ -202,7 +199,7 @@ export function TradeFormComposer({
       {orderType === 'limit' && (
         <div className="mt-4">
           <div className="flex items-center justify-between">
-            <label htmlFor="coown-limit" className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+            <label htmlFor="coown-limit" className="text-label tracking-label text-text-muted">
               Limit price
             </label>
             {(side === 'buy' ? bestAsk : bestBid) != null && (
@@ -232,7 +229,7 @@ export function TradeFormComposer({
               setLimitText(e.target.value);
               setLimitTouched(true);
             }}
-            className="tnum mt-2 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text outline-none focus:ring-2 focus:ring-text-primary"
+            className="tnum mt-2 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
             placeholder={side === 'buy' ? 'Best ask' : 'Best bid'}
           />
         </div>
@@ -240,7 +237,7 @@ export function TradeFormComposer({
 
       {orderType === 'limit' && (
         <fieldset className="mt-4">
-          <legend className="text-micro font-semibold uppercase tracking-[0.08em] text-text-muted">
+          <legend className="text-label tracking-label text-text-muted">
             Time in force
           </legend>
           <div className="mt-2" role="group" aria-label="Time in force">
@@ -290,7 +287,7 @@ export function TradeFormComposer({
       {/* Settlement disclosure — funds sit in escrow until the order
           settles; the market itself is issuer-run, not an exchange. */}
       <p className="mt-3 flex items-start gap-1.5 text-caption text-text-muted">
-        <Icon name="info" size={13} className="mt-px shrink-0" />
+        <Icon name="info" size={14} className="mt-px shrink-0" />
         Orders settle in 1ZE — buyer funds are held in escrow until the
         trade settles, and seller proceeds release after settlement.
       </p>

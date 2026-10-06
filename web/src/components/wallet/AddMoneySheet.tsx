@@ -164,7 +164,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
                   step="any"
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
-                  className="tnum h-16 w-full rounded-md border border-border bg-input pl-10 pr-4 text-display-small font-bold text-text-primary focus:border-brand focus:outline-none"
+                  className="tnum h-16 w-full rounded-md border border-border bg-input pl-10 pr-4 text-display-small font-bold text-text-primary focus:border-brand"
                   placeholder="0.00"
                 />
               </div>
@@ -280,7 +280,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
               variant="primary"
               size="lg"
               fullWidth
-              className="mt-6"
+              className="tnum mt-6"
               onClick={handleDeposit}
               disabled={numericAmount <= 0}
             >
@@ -305,7 +305,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
         {step === 'success' && (
           <div className="py-6 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-subtle text-success-text">
-              <Icon name="check" size={28} />
+              <Icon name="check" size={32} />
             </div>
             <h3 className="mt-4 text-section-title font-semibold text-text-primary">
               Demo deposit recorded

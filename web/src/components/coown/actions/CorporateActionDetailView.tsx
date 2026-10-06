@@ -54,7 +54,7 @@ const VOTE_WORD = { for: 'for', against: 'against', abstain: 'abstain' } as cons
 
 function DetailSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-360" aria-busy="true" aria-label="Loading corporate action">
+    <div role="status" className="mx-auto w-full max-w-column px-4 pb-20 pt-6 sm:px-6 lg:max-w-shell" aria-busy="true" aria-label="Loading corporate action">
       <Skeleton className="h-11 w-11 rounded-full" />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-16">
         <div className="min-w-0">
@@ -100,7 +100,7 @@ export function CorporateActionDetailView({
 
   if (!action) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-column px-4 py-8 sm:px-6">
         <EmptyState
           icon="document"
           title="Action not found"
@@ -143,7 +143,7 @@ export function CorporateActionDetailView({
       : null;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-6 sm:px-6 lg:max-w-360">
+    <div className="mx-auto w-full max-w-column px-4 pb-20 pt-6 sm:px-6 lg:max-w-shell">
       <div className="flex items-center gap-1">
         <IconButton
           name="back"
@@ -228,7 +228,7 @@ export function CorporateActionDetailView({
       ) : null}
         </div>
 
-        <aside className="min-w-0 lg:pt-6">
+        <aside aria-label="Tally and voting" className="min-w-0 lg:pt-6">
       <section aria-labelledby="tally-heading" className="mt-8 lg:mt-0">
         <h2
           id="tally-heading"
@@ -262,7 +262,7 @@ export function CorporateActionDetailView({
             </Button>
           ) : (
             <Button
-              className="mt-4"
+              className="tnum mt-4"
               size="lg"
               fullWidth
               onClick={() => router.push(`/co-own/${assetId}/actions/${actionId}/vote`)}

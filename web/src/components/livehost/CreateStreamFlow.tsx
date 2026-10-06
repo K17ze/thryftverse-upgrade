@@ -17,7 +17,17 @@ import { CreateStreamSkeleton, FIELD_LABEL, INPUT } from './create/CreateStreamP
 import { CreateStreamCoverPicker } from './create/CreateStreamCoverPicker';
 import { CreateStreamPinsPicker } from './create/CreateStreamPinsPicker';
 import { CreateStreamSchedulePicker } from './create/CreateStreamSchedulePicker';
-import { CreateStreamConfirmedView } from './create/CreateStreamConfirmedView';
+import dynamic from 'next/dynamic';
+
+// The confirmed screen only exists after a successful create — its chunk
+// fetches on first publish, never on the compose form's first paint.
+const CreateStreamConfirmedView = dynamic(
+  () =>
+    import('./create/CreateStreamConfirmedView').then(
+      (m) => m.CreateStreamConfirmedView,
+    ),
+  { ssr: false },
+);
 
 export function CreateStreamFlow() {
   const w = useCreateStreamWorkflow();
@@ -47,7 +57,7 @@ export function CreateStreamFlow() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-narrow px-4 pb-16 pt-6 sm:px-6">
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-screen-title text-text-primary">Go live</h1>

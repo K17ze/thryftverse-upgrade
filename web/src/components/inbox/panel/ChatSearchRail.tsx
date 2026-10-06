@@ -44,7 +44,7 @@ export const ChatSearchRail = forwardRef<HTMLInputElement, ChatSearchRailProps>(
           }}
           placeholder={`Search in ${title}`}
           aria-label={`Search in ${title}`}
-          className="h-11 -my-1.5 min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted focus:outline-none"
+          className="h-11 -my-1.5 min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted"
         />
         {trimmed ? (
           <span

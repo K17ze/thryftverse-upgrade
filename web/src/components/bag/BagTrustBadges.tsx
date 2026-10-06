@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
+import { BUYER_PROTECTION_HOLD_LABEL } from '@/lib/commerce/marketplaceWindows';
 
 export function BagTrustBadges() {
   const [showProtectionModal, setShowProtectionModal] = useState(false);
@@ -14,7 +15,7 @@ export function BagTrustBadges() {
         onClick={() => setShowProtectionModal(true)}
         className="pressable flex items-center gap-1.5 text-caption font-medium text-text-secondary hover:text-text-primary"
       >
-        <Icon name="shieldCheck" size={15} className="text-commerce-trust" />
+        <Icon name="shieldCheck" size={16} className="text-commerce-trust" />
         Buyer Protection — how it works
       </button>
       <p className="mt-2.5 text-meta text-text-muted">
@@ -29,15 +30,15 @@ export function BagTrustBadges() {
       >
         <div className="space-y-3.5 px-5 py-4 text-caption leading-relaxed text-text-secondary">
           <div className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-meta font-bold text-brand">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle tnum text-meta font-semibold text-brand">
               1
             </span>
             <div>
-              <strong className="text-text-primary">Escrow Settlement:</strong> Sellers do not receive payment until 48 hours after delivery tracking confirms package arrival.
+              <strong className="text-text-primary">Escrow Settlement:</strong> Sellers do not receive payment until {BUYER_PROTECTION_HOLD_LABEL} after delivery tracking confirms package arrival.
             </div>
           </div>
           <div className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-meta font-bold text-brand">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle tnum text-meta font-semibold text-brand">
               2
             </span>
             <div>
@@ -45,7 +46,7 @@ export function BagTrustBadges() {
             </div>
           </div>
           <div className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-meta font-bold text-brand">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle tnum text-meta font-semibold text-brand">
               3
             </span>
             <div>

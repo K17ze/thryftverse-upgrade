@@ -140,6 +140,9 @@ export interface ParsedApiError {
     buyNowPriceGbp?: number;
     currentBuyNowPriceGbp?: number;
     minimumNextBidGbp?: number;
+    /** Pre-bid route's floor echo on PREBID_BELOW_MINIMUM (starting bid
+     *  plus the configured increment). */
+    minimumPreBidGbp?: number;
   } | null;
 }
 
@@ -189,8 +192,21 @@ function extractStructuredDetails(details: unknown): ParsedApiError['structuredD
   if (typeof details.buyNowPriceGbp === 'number') result.buyNowPriceGbp = details.buyNowPriceGbp;
   if (typeof details.currentBuyNowPriceGbp === 'number') result.currentBuyNowPriceGbp = details.currentBuyNowPriceGbp;
   if (typeof details.minimumNextBidGbp === 'number') result.minimumNextBidGbp = details.minimumNextBidGbp;
+  if (typeof details.minimumPreBidGbp === 'number') result.minimumPreBidGbp = details.minimumPreBidGbp;
   return Object.keys(result).length > 0 ? result : null;
 }
+
+/** Machine-code → honest user copy, for wire payloads that put an enum in
+ *  the message slot. Codes absent here fall back to the caller's prose. */
+const MACHINE_CODE_MESSAGES: Record<string, string> = {
+  IDEMPOTENCY_PAYLOAD_MISMATCH: 'That action was already submitted with different details — refresh and try again.',
+  IDEMPOTENCY_IN_PROGRESS: 'That action is still being processed — check back in a moment.',
+  ORDER_STILL_PROCESSING: 'Your order is still being processed — check back in a moment.',
+  RESERVATION_REQUIRED: 'Please start the trade again — the reservation expired.',
+  RESERVATION_MISMATCH: 'Your reservation changed — review the trade and confirm again.',
+  NO_BOUND_PRICE: 'The price moved — review the new price and try again.',
+  WRITE_RESULT_UNKNOWN: 'We couldn’t confirm whether that went through — check before trying again.',
+};
 
 export function parseApiError(error: unknown, fallback = 'Request failed'): ParsedApiError {
   if (error instanceof ApiRequestError) {
@@ -204,9 +220,16 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
             ? details.message
             : null;
       const codeFromPayload = typeof details.code === 'string' ? details.code : null;
+      // A wire `error` field that carries a machine enum instead of prose
+      // (IDEMPOTENCY_PAYLOAD_MISMATCH, ORDER_STILL_PROCESSING, …) can never
+      // be toast copy — map the codes we know, fall back otherwise.
+      const message =
+        messageFromPayload != null && /^[A-Z][A-Z0-9_]+$/.test(messageFromPayload)
+          ? (MACHINE_CODE_MESSAGES[messageFromPayload] ?? fallback)
+          : (messageFromPayload ?? error.message ?? fallback);
 
       return {
-        message: messageFromPayload ?? error.message ?? fallback,
+        message,
         code: codeFromPayload,
         status: error.status,
         isNetworkError: error.status === undefined,

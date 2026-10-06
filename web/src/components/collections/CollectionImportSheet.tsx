@@ -50,7 +50,7 @@ function PickerTile({
         <AppImage
           src={getListingCoverUri(item.images)}
           alt={item.title}
-          aspectRatio={1}
+          className="aspect-square"
           sizes="(max-width: 640px) 33vw, 150px"
         />
         <span
@@ -62,7 +62,7 @@ function PickerTile({
               : 'border-scrim-text-primary/70 bg-overlay text-transparent',
           ].join(' ')}
         >
-          <Icon name="check" size={13} />
+          <Icon name="check" size={14} />
         </span>
       </div>
       <span className="clamp-1 tnum mt-1 block px-0.5 text-meta text-text-secondary">

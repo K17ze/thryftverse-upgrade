@@ -13,8 +13,8 @@ import { DeadlineBadge } from './DemandResponsePrimitives';
 
 export function DemandContextCard({ demand }: { demand: SellerVerificationDemand }) {
   return (
-    <aside className="min-w-0 lg:sticky lg:top-20">
-      <div className="mt-4 rounded-lg border border-border-subtle bg-surface p-4 lg:mt-0">
+    <aside aria-label="Verification request" className="min-w-0 lg:sticky lg:top-20">
+      <div className="mt-4 border-t border-border-subtle pt-4 lg:mt-0 lg:border-t-0 lg:pt-0">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-primary">
             <Icon name={demandTypeIcon(demand.demandType)} size={20} />

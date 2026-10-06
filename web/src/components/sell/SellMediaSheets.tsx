@@ -39,23 +39,30 @@ export function SellMediaSheets({
   onCloseEditor,
   onApplyEditedPhoto,
 }: SellMediaSheetsProps) {
+  // Each studio sheet mounts only while open — a dynamic component
+  // rendered unconditionally still pulls its chunk eagerly, so the open
+  // flag gates the mount itself (a Sheet mounted open runs the same
+  // entrance as an open flip).
+  const editorOpen = editIndex != null && editIndex < photos.length;
   return (
     <>
-      {cameraSupported ? (
+      {cameraSupported && cameraOpen ? (
         <CameraSheet
-          open={cameraOpen}
+          open
           onClose={onCloseCamera}
           onCapture={onCapture}
           remainingSlots={remainingSlots}
         />
       ) : null}
-      <PhotoEditSheet
-        open={editIndex != null && editIndex < photos.length}
-        src={editIndex != null ? (photos[editIndex] ?? null) : null}
-        photoLabel={editIndex != null ? `Photo ${editIndex + 1}` : 'photo'}
-        onClose={onCloseEditor}
-        onApply={onApplyEditedPhoto}
-      />
+      {editorOpen ? (
+        <PhotoEditSheet
+          open
+          src={photos[editIndex] ?? null}
+          photoLabel={`Photo ${(editIndex ?? 0) + 1}`}
+          onClose={onCloseEditor}
+          onApply={onApplyEditedPhoto}
+        />
+      ) : null}
     </>
   );
 }

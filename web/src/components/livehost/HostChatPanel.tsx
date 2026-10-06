@@ -150,7 +150,6 @@ export function HostChatPanel({ sessionId, active }: HostChatPanelProps) {
                       : `Pin message from ${msg.user}`
                   }
                   aria-pressed={pinnedId === msg.id}
-                  title="Pin for viewers"
                   className={actionBtn}
                 >
                   <Icon name="pin" filled={pinnedId === msg.id} size={14} />
@@ -159,7 +158,6 @@ export function HostChatPanel({ sessionId, active }: HostChatPanelProps) {
                   type="button"
                   onClick={() => hide(msg.id)}
                   aria-label={`Hide message from ${msg.user}`}
-                  title="Hide"
                   className={actionBtn}
                 >
                   <Icon name="eyeOff" size={14} />
@@ -174,7 +172,7 @@ export function HostChatPanel({ sessionId, active }: HostChatPanelProps) {
         <button
           type="button"
           onClick={() => setHidden(new Set())}
-          className="pressable mt-2 self-start rounded-md px-1 py-1 text-meta font-medium text-text-muted transition-colors hover:text-text-primary"
+          className="pressable mt-2 self-start rounded-md px-1 py-1 text-meta text-text-muted transition-colors hover:text-text-primary"
         >
           {hidden.size} hidden — show all
         </button>

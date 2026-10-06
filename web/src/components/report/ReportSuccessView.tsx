@@ -35,7 +35,7 @@ export function ReportSuccessView({
   const isDsa = kind === 'dsa';
   return (
     <div className="flex flex-col items-center px-6 pb-8 pt-10 text-center">
-      <Icon name="check" filled size={30} className="text-success-text" />
+      <Icon name="check" filled size={32} className="text-success-text" />
       <h3 className="mt-4 text-section-title font-semibold text-text-primary">
         {isDsa ? 'Notice received' : 'Report received'}
       </h3>

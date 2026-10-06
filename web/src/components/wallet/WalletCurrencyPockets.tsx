@@ -68,7 +68,7 @@ export function WalletCurrencyPockets({ balanceHidden = false }: WalletCurrencyP
   // ── Loading (first fetch — no pockets to show yet) ──
   if (isLoading) {
     return (
-      <section aria-label="Currency balances" aria-busy className="mt-8 px-4 sm:px-6">
+      <section role="status" aria-label="Currency balances" aria-busy className="mt-8 px-4 sm:px-6">
         <h2 className="text-section-title font-semibold text-text-primary">
           Currency balances
         </h2>

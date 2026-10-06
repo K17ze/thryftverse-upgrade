@@ -31,7 +31,7 @@ export function InventorySearchField({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label="Search your listings"
-        className="h-11 w-full rounded-md border border-border bg-surface pl-9 pr-9 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+        className="h-11 w-full rounded-md border border-border bg-surface pl-9 pr-9 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
       />
       {value ? (
         <button

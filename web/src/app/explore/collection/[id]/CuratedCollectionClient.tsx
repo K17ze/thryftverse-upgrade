@@ -32,6 +32,7 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { MasonrySkeleton } from '@/components/ui/Skeleton';
 import { useShare } from '@/components/profile/useShare';
+import { RelatedCollections } from '@/components/collections/RelatedCollections';
 import { curatedById, curatorFor } from '@/lib/data/fixtures-collections';
 import { listingById } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
@@ -136,12 +137,12 @@ export function CuratedCollectionClient() {
 
   if (LIVE && (sessionLoading || liveQuery.isLoading)) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <BackBar />
         <div className="mx-4 mt-1 h-52 rounded-xl bg-surface-alt sm:mx-6 sm:h-72" aria-hidden />
-        {/* MasonrySkeleton pads px-1.5 internally — top up to the same
-            16/24px edge the loaded grid lands on below. */}
-        <div className="mt-4 px-2.5 sm:px-[18px]">
+        {/* MasonrySkeleton carries the band padding internally — top up
+            with the same wrapper edge the loaded grid lands on below. */}
+        <div className="mt-4 px-2.5 sm:px-4 lg:px-2">
           <MasonrySkeleton columns={columns} />
         </div>
       </div>
@@ -150,7 +151,7 @@ export function CuratedCollectionClient() {
 
   if (LIVE && liveQuery.isError) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <BackBar />
         <EmptyState
           icon="image"
@@ -165,7 +166,7 @@ export function CuratedCollectionClient() {
 
   if (!page) {
     return (
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-shell">
         <BackBar />
         <EmptyState
           icon="layers"
@@ -186,7 +187,7 @@ export function CuratedCollectionClient() {
     });
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-shell">
       <BackBar
         actions={
           <IconButton name="share" aria-label="Share collection" onClick={shareCollection} />
@@ -212,7 +213,7 @@ export function CuratedCollectionClient() {
           <p className="text-label text-scrim-text-secondary">
             {page.theme} · Curated edit
           </p>
-          <h1 className="clamp-2 mt-1.5 max-w-xl text-editorial-display text-scrim-text-primary">
+          <h1 className="clamp-2 mt-1.5 max-w-compact text-editorial-display text-scrim-text-primary">
             {page.title}
           </h1>
           {page.curatorName ? (
@@ -231,7 +232,7 @@ export function CuratedCollectionClient() {
                 </span>
               )}
               {page.curatorVerified ? (
-                <Icon name="verified" filled size={13} className="text-scrim-text-primary" />
+                <Icon name="verified" filled size={14} className="text-scrim-text-primary" />
               ) : null}
             </div>
           ) : null}
@@ -241,7 +242,7 @@ export function CuratedCollectionClient() {
       {/* Editorial intro + provenance — the dek is the authored line;
           provenance stays factual: piece count and publish date. */}
       <div className="px-4 pb-2 pt-4 sm:px-6">
-        <p className="max-w-2xl text-body-large text-text-primary">{page.dek}</p>
+        <p className="max-w-column text-body-large text-text-primary">{page.dek}</p>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-meta text-text-muted">
           <span className="tnum">
             {page.units.length} {page.units.length === 1 ? 'piece' : 'pieces'}
@@ -286,6 +287,15 @@ export function CuratedCollectionClient() {
           />
         )}
       </div>
+
+      {/* Continuation — the other authored edits, ranked by this edit's
+          own signals (curator, theme, shared subcategories). Self-omits
+          when nothing else exists. */}
+      <RelatedCollections
+        id={id}
+        theme={page.theme}
+        curatorName={page.curatorName}
+      />
     </div>
   );
 }
