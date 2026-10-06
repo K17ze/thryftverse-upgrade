@@ -1,18 +1,58 @@
-# Wave 31 — Merchandising density + seller culture (web/)
+# Wave 31 briefs — executed 2026-10-06
 
-Ground truth (verified): DiscoveryListingSummary.seller (avatar/username/verified) ships on every tile but ProductTile shows none — the wall is anonymous. Six module bands exist but no ending-soon or trending-brand merchandising. /browse opens bare facets+grid. Mixed units + span-2 featured tiles already work in MasonryGrid.
+## 31-A DONE (orchestrator)
+- 6 reviewable commits landed; `git status` clean. HEAD f0df0b10.
+- `.gitattributes` LF-pins both token mirrors; `compile.mjs --check` is
+  newline-insensitive (verified: passes against a fully-CRLF globals.css).
+- `.flagship/**/*.md` un-ignored; evidence + curated dark baselines committed.
+- Ephemeral run outputs now ignored (.next-*, audit-view run dirs, scratch).
+- 8 queued contrast findings judged in writing in
+  `.flagship/a11y-triage/manual-review-queue.md`: 2 groups PASS by worst-case
+  computation; 1 group (warning-text on media scrim chips, dark 2.8:1 /
+  light ~1.0:1 worst case) PROMOTED to a fix task — `--scrim-warning` token
+  or scrim-text + non-colour cue.
+- O25 verified already-closed: `platformChargePence(netPence)` excludes
+  postage; constants single-sourced in orderPricing.ts.
+- BLOCKED: migrations 346-354 (no Postgres — Docker daemon down).
+- BLOCKED: 31-B live mode (same cause).
 
-## T-A — Feed merchandising depth
-New modules EndingSoonRail (live auctions ending first, compact rail cards w/ suppressed countdown leaves via MediaBadge + role=timer, aria-live off) and TrendingBrandsRail (top brands derived from the units prop — count/cover from real listings, link to /browse?brand= facet, omit when <3 brands). Re-cadence MODULE_BANDS: RecentlyViewed 8, EndingSoon 16, FreshDrops 24, Looks 32, TrendingBrands 40, MemberEdits 48, FeaturedSellers 56, Galleria 64. Self-omit live-mode when empty. Owns: home/modules/{EndingSoonRail,TrendingBrandsRail}.tsx (new), HomeFeed.tsx band array + imports ONLY.
+## 31-C Next 16.3 spike (worktree ../thryftverse-next16, branch feat/web-flagship-app-feel)
+- Upgrade guide + codemods; build; route-smoke; `next analyze` before/after;
+  cacheComponents + partialPrefetching on /, /search, /item/[id] only.
+- Gate: adopt ONLY if every budget holds or improves; else record measured
+  reason and stay 15.5.x. Report to .flagship/wave31/C-report.md IN THE
+  WORKTREE so it merges with the spike.
 
-## T-B — Seller presence on tiles (Depop signature)
-ProductTile gains opt-in showSeller → avatar chip overlaid bottom-left on media: 20px avatar + @username, verified dot when seller.verified. Reuse MediaBadge tone grammar for the chip; no glass/gradient. Thread through MasonryGrid + MasonryBand listing branches (feed walls opt in) and ListingRail. Hide chip when seller is null — never fabricate. Applies on mobile 2-col too (Depop parity). Owns: cards/ProductTile.tsx, feed/MasonryGrid.tsx, feed/masonry/MasonryBand.tsx, home/modules/ListingRail.tsx.
+## 31-D Chrome budget + navigation semantics
+- Collapse-on-scroll-down / reveal-on-scroll-up for the second sticky row
+  (feed bar) — hairlines not blur; useScrollDirection exists.
+- aria-current sweep: DepartmentNav, rail navs, tabs, pager, breadcrumbs.
+- NEW DETECTOR `chrome-budget` in a standalone file
+  `web/scripts/_chrome-budget.mjs` (do NOT edit anti-patterns.mjs —
+  orchestrator wires it): total pinned chrome <= a declared budget per
+  surface; report format matching existing detectors.
+- Token-declared budget: add `chrome` section to packages/tokens/tokens.json
+  ONLY if a new token is genuinely needed; prefer reading existing values.
 
-## T-C — Browse + search composition
-/browse top gains a category tiles rail (real covers + real counts — reuse the auctions-hub Categories tile pattern) plus a compact trending-brands chip row derived from the result set/facets. /search gains a related-brands/facet chip strip under the query header when results exist. Hides entirely when empty — no invented data. Owns: app/browse/*, app/search/* (+ co-located components only).
+## 31-E Durable visual regression
+- Extend committed baseline set to 16 surfaces x {dark, light}.
+- visual-gate must restore from committed store; keep blocking with a
+  documented approve path.
+- Owns: web/scripts/visual-*.mjs, _visual-surfaces.mjs,
+  research/audit-views/visual-baseline/**, ci-gates.yml visual job.
+- Fixture mode is legitimate for baselines (documented in report).
 
-## T-D — Auctions hub featured lockup
-/auctions gets a featured-lot lockup: soonest-ending live auction as composed hero (reuse LeadSpotlight data path useAuctionBoard('live',{sort:'endingSoon'}); same suppression discipline), tighter rung than home lead (h-40 sm:h-56 lg:h-64), plus an ending-tonight secondary rail when >=2 more live lots. Featured lot deduped from its own grid by id. Owns: app/auctions/*, components/auctions/FeaturedLot.tsx (new).
+## 31-F style={{ triage
+- Classify all ~136 `style={{` sites in web/src into (a) computed geometry
+  (legitimate), (b) token-replaceable, (c) defect.
+- Fix (b) and (c); write classification JSON to
+  `.flagship/wave31/style-triage.json` + standalone detector
+  `web/scripts/_style-literals.mjs` (do NOT edit anti-patterns.mjs).
+- EXCLUDE files owned by 31-D: web/src/components/layout/**, any
+  DepartmentNav/pager/tabs/breadcrumb components, web/src/app/globals.css.
+  Note needed edits there in the report instead of touching them.
 
-## Gates (all tracks)
-tsc · eslint · anti-patterns (timer/live-region rules for countdowns) · no raw colors/one-off classes — tokens only · skeleton parity for async modules · 44px hit grammar · live-mode honesty (omit, never fabricate) · sentence-case module titles via existing ModuleSection text-module-title rung.
+## Follow-ups queued for orchestrator / wave-32
+- `--scrim-warning` token + chip fix (from W31-A contrast judgments).
+- W30-A report write-up (code landed, report missing).
+- 31-B when Docker daemon is available; migrations 346-354 staging run.

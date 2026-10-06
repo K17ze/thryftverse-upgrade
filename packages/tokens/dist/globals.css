@@ -62,6 +62,13 @@
   --scrim-text-primary: #FFFFFF;
   --scrim-text-secondary: rgba(255, 255, 255, 0.88);
   --scrim-text-tertiary: rgba(255, 255, 255, 0.40);
+  /* On-media warning text — theme-stable (the scrim is always dark).
+    Theme-scoped warning-text fails AA worst-case on a bright image under the
+    0.6 scrim (2.2:1); this sits at ~4.6:1 against that worst case. */
+  --scrim-warning: #FDE3BC;
+  /* On-media danger text — theme-stable for the same reason as
+    scrim-warning (~4.8:1 against the worst-case bright image under scrim). */
+  --scrim-danger: #FFE4E0;
   /* Scrim ink — the dark half of the on-media pair (scrim-text-*): base for
     scrim gradient stops/fills at authored alphas (…-scrim-ink/NN), text that
     inverts scrim-text-primary chips, and the opaque media stage. */
@@ -125,6 +132,8 @@
   --scrim-text-primary: #FFFFFF;
   --scrim-text-secondary: rgba(255, 255, 255, 0.88);
   --scrim-text-tertiary: rgba(255, 255, 255, 0.40);
+  --scrim-warning: #FDE3BC;
+  --scrim-danger: #FFE4E0;
   --scrim-ink: #000000;
   --media-overlay-scrim: rgba(0, 0, 0, 0.6);
   --media-outline: rgba(0, 0, 0, 0.07);
@@ -249,6 +258,8 @@
   --color-scrim-text-primary: var(--scrim-text-primary);
   --color-scrim-text-secondary: var(--scrim-text-secondary);
   --color-scrim-text-tertiary: var(--scrim-text-tertiary);
+  --color-scrim-warning: var(--scrim-warning);
+  --color-scrim-danger: var(--scrim-danger);
   --color-scrim-ink: var(--scrim-ink);
   --color-media-overlay-scrim: var(--media-overlay-scrim);
   --color-overlay: var(--overlay);

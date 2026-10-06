@@ -20,32 +20,14 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { LiveBadge } from '@/components/live/LiveBadge';
+import { AuctionLeadHero } from '@/components/auctions/AuctionLead';
 import { DATA_MODE } from '@/lib/api/client';
-import type { AuctionViewModel } from '@/lib/contracts/auction';
-import { countdownUrgency, formatClock } from '@/lib/data/fixtures-auctions';
 import { GALLERIA_HERO } from '@/lib/data/fixtures-media';
 import { useAuctionBoard } from '@/lib/hooks/auction-queries';
 import { useGalleriaCover } from '@/lib/hooks/galleria-queries';
-import { formatPrice } from '@/lib/utils/format';
 import { useModuleFatigue } from './ModuleSection';
 
 const isLive = DATA_MODE === 'live';
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-/** "Ends in 44:09" inside the hour, "Ends in 2:14:09" inside the day —
- *  the detail clock's colon grammar; past a day the digits stop being
- *  urgency and the horizon compresses to d/h (same escalation rule as
- *  AuctionCountdownClock, which can't be reused on media). */
-function endsIn(ms: number): string {
-  if (ms >= DAY_MS) {
-    return `Ends in ${Math.floor(ms / DAY_MS)}d ${Math.floor(
-      (ms % DAY_MS) / HOUR_MS,
-    )}h`;
-  }
-  return `Ends in ${formatClock(ms)}`;
-}
 
 /** The lead's loading silhouette — the resolved hero's exact box, so
  *  auction → cover → nothing swaps without moving the wall.
@@ -80,7 +62,7 @@ export function LeadSpotlight() {
   // lead lot would otherwise collapse to nothing then pop the Galleria
   // hero back in when the cover lands.
   if (isLoading || (isLive && coverLoading)) return <LeadSpotlightSkeleton />;
-  if (lead) return <AuctionLead auction={lead} />;
+  if (lead) return <AuctionLeadHero auction={lead} variant="feed" />;
 
   // Galleria fallback — the banner's live/fixture truth split: fixtures
   // read the bundled issue, live reads the published cover and hides
@@ -154,84 +136,3 @@ export function LeadSpotlight() {
   );
 }
 
-/** The dominant object while a lot is live — media, hammer clock and
- *  the standing bid; the whole panel is the link into the auction. */
-function AuctionLead({ auction }: { auction: AuctionViewModel }) {
-  const urgency = countdownUrgency(auction);
-  // Escalation mirrors the detail clock: plain while the window has
-  // room, amber inside the last hour, danger only in the final five.
-  const tone =
-    urgency === 'final'
-      ? 'tnum text-price-list font-bold text-danger-text'
-      : urgency === 'soon'
-        ? 'tnum text-body-emphasis font-semibold text-warning-text'
-        : 'tnum text-body-emphasis font-semibold text-scrim-text-primary';
-  const countdown = endsIn(auction.msToEnd);
-  const minutes = Math.max(1, Math.ceil(auction.msToEnd / 60_000));
-  const bid =
-    auction.bidCount === 0
-      ? `Opening bid ${formatPrice(auction.startingBid)}`
-      : `${formatPrice(auction.currentBid)} · ${auction.bidCount} ${
-          auction.bidCount === 1 ? 'bid' : 'bids'
-        }`;
-
-  return (
-    <section aria-label="Auction ending soonest" className="px-2.5 sm:px-4 lg:px-2">
-      <Link
-        href={`/auctions/${auction.id}`}
-        aria-label={`${auction.title}, ${bid}, ${countdown}`}
-        className="pressable group relative block overflow-hidden rounded-xl"
-      >
-        <div className="relative h-44 sm:h-60 lg:h-80">
-          {/* The link's aria-label names the lot, so the media stays
-              decorative — the visible text already carries it. */}
-          <AppImage
-            src={auction.image}
-            alt=""
-            fill
-            sizes="(max-width: 1440px) 100vw, 1440px"
-            className="h-full w-full media-zoom"
-          />
-          {/* Media scrim — the one allowed gradient; EntryBand's
-              label-scrim grammar so the lockup survives pale lots. */}
-          <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-media-overlay-scrim/60 to-transparent" />
-          <LiveBadge className="absolute left-3 top-3" />
-          <div className="absolute inset-x-0 bottom-0 flex flex-col px-4 pb-4 sm:px-6 sm:pb-6">
-            <p className="clamp-2 max-w-2xl text-item-title text-scrim-text-primary sm:text-display-small">
-              {auction.title}
-            </p>
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3">
-              <span role="timer">
-                {/* Minute-granularity live region — the visible digits
-                    tick every second and are aria-hidden (the detail
-                    clock's contract). suppressHydrationWarning on both
-                    leaves: SSR and hydration land a second apart. */}
-                <span
-                  className="sr-only"
-                  aria-live="polite"
-                  suppressHydrationWarning
-                >
-                  Ends in {minutes}m
-                </span>
-                <span
-                  aria-hidden
-                  className={tone}
-                  suppressHydrationWarning
-                >
-                  {countdown}
-                </span>
-              </span>
-              <span className="tnum text-meta text-scrim-text-secondary">
-                {bid}
-              </span>
-            </p>
-            <span className="mt-2.5 flex items-center gap-1 text-caption font-semibold text-scrim-text-primary">
-              Place a bid
-              <Icon name="forward" size={14} />
-            </span>
-          </div>
-        </div>
-      </Link>
-    </section>
-  );
-}

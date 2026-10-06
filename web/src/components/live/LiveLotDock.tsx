@@ -78,7 +78,7 @@ function LotCountdown({
       }`}
       className={`tnum inline-flex items-center gap-1 text-meta font-semibold ${
         leftMs < LOT_SNIPE_WINDOW_MS
-          ? 'text-danger-text'
+          ? 'text-scrim-danger'
           : 'text-scrim-text-secondary'
       }`}
     >
@@ -88,7 +88,7 @@ function LotCountdown({
         <span
           aria-hidden
           className={`font-medium ${
-            capReached ? 'text-danger-text' : 'text-scrim-text-secondary'
+            capReached ? 'text-scrim-danger' : 'text-scrim-text-secondary'
           }`}
         >
           · {capReached ? 'final' : `ext ${extensionCount}/${LOT_MAX_EXTENSIONS}`}

@@ -499,6 +499,51 @@ check('aria-label-text-mismatch', 'aria-label shares no significant token with i
   }
 }
 
+// ── 15 · on-media-status-token ───────────────────────────────────────────
+// Theme-scoped status colours (text-warning*, text-danger*, text-success*,
+// text-brand) are computed for canvas — on a media scrim they invert the
+// wrong way (light-theme warning-text is ~1:1 on the dark scrim). The
+// scrim family (text-scrim-warning / -danger / -text-*) is theme-stable by
+// construction.
+// Enforced leg: ONE quoted segment mixing a canvas status token and an
+// on-media marker (drop-scrim / bg-overlay / media-overlay-scrim /
+// text-scrim-*) is always a defect — the same class list lands both.
+// Ternary branches are evaluated per quoted segment, so a component that
+// correctly picks scrim-safe classes for its media branch stays clean.
+check('on-media-status-token', 'theme-scoped status colour sharing a class segment with an on-media marker — use text-scrim-*');
+// Advisory leg: a canvas status token anywhere in a component that also
+// renders scrim chrome is worth an eyeball — the marker may live on a
+// parent (e.g. a live dock) rather than in the same segment.
+check('on-media-status-token-advisory', 'canvas status token in a file that renders scrim chrome — verify it never lands on media', true);
+{
+  const STATUS = /\btext-(?:warning|warning-text|danger|danger-text|success|success-text|brand)\b/;
+  const ON_MEDIA = /\b(?:drop-scrim|bg-overlay|bg-media-overlay-scrim|from-media-overlay-scrim|text-scrim-text-\w+|text-scrim-warning|text-scrim-danger)\b/;
+  const SEGMENT = /'([^'\n]*)'|"([^"\n]*)"/g;
+  for (const f of files) {
+    const s = stripComments(readFileSync(f, 'utf8'));
+    let fileHasMediaChrome = false;
+    for (const m of s.matchAll(SEGMENT)) {
+      const seg = m[1] ?? m[2] ?? '';
+      const hasStatus = STATUS.test(seg);
+      const hasMedia = ON_MEDIA.test(seg);
+      if (hasStatus && hasMedia)
+        hit('on-media-status-token', f, s, m.index, seg.replace(/\s+/g, ' ').trim().slice(0, 80),
+          'theme-scoped token on media — swap to the text-scrim-* family');
+      if (hasMedia) fileHasMediaChrome = true;
+    }
+    // Advisory second pass: status tokens in a scrim-chrome file whose
+    // segment carried no marker — the element may still sit on media.
+    if (fileHasMediaChrome) {
+      for (const m of s.matchAll(SEGMENT)) {
+        const seg = m[1] ?? m[2] ?? '';
+        if (STATUS.test(seg) && !ON_MEDIA.test(seg))
+          hit('on-media-status-token-advisory', f, s, m.index, seg.replace(/\s+/g, ' ').trim().slice(0, 80),
+            'verify this colour never renders over media');
+      }
+    }
+  }
+}
+
 // ── report ────────────────────────────────────────────────────────────────
 const stamp = new Date().toISOString().slice(0, 10);
 let failed = 0;

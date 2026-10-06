@@ -21,8 +21,8 @@ const FINAL_MS = 5 * 60_000;
 
 const CHIP_TONE: Record<CountdownUrgency, string> = {
   normal: 'text-scrim-text-primary',
-  soon: 'text-warning-text',
-  final: 'text-danger-text',
+  soon: 'text-scrim-warning',
+  final: 'text-scrim-danger',
   ended: 'text-scrim-text-primary',
 };
 

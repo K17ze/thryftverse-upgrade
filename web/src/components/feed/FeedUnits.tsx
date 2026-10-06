@@ -107,7 +107,7 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
             name="bookmark"
             filled={saved}
             size={20}
-            className={saved ? 'text-brand drop-scrim' : 'text-scrim-text-primary drop-scrim'}
+            className={saved ? 'text-scrim-warning drop-scrim' : 'text-scrim-text-primary drop-scrim'}
           />
         </button>
         <UnitTypeChip icon="layers" label="Look" />

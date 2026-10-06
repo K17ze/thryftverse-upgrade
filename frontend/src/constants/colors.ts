@@ -104,6 +104,11 @@ export const DARK_COLORS = {
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
   scrimTextTertiary: 'rgba(255,255,255,0.40)',
+  // On-media warning — theme-stable; ~4.6:1 against the worst case
+  // (bright imagery under the 0.6 scrim). Theme warningText fails there.
+  scrimWarning: '#FDE3BC',
+  // On-media danger — ~4.8:1 against the same worst case.
+  scrimDanger: '#FFE4E0',
   // Price deltas over media scrims — light enough to read on dark scrim in both themes
   scrimDeltaPositive: '#158d41',
   scrimDeltaNegative: '#a22e2e',
@@ -226,6 +231,11 @@ export const LIGHT_COLORS = {
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
   scrimTextTertiary: 'rgba(255,255,255,0.40)',
+  // On-media warning — theme-stable; ~4.6:1 against the worst case
+  // (bright imagery under the 0.6 scrim). Theme warningText fails there.
+  scrimWarning: '#FDE3BC',
+  // On-media danger — ~4.8:1 against the same worst case.
+  scrimDanger: '#FFE4E0',
   // Price deltas over media scrims — light enough to read on dark scrim in both themes
   scrimDeltaPositive: '#3a9d5e',
   scrimDeltaNegative: '#852a2a',

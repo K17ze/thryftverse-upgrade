@@ -2,7 +2,7 @@
  * GENERATED FILE — DO NOT EDIT.
  * Compiled by scripts/tokens/compile.mjs from tokens/tokens.json (@thryft/tokens@0.1.0).
  * Regenerate: node scripts/tokens/compile.mjs · drift gate: --check (CI: token-drift job).
- * source-content-sha256: 261d80c95a7c035d
+ * source-content-sha256: 7ca992289d8d482f
  *
  * This is the machine-checkable mobile mirror of the compiled token source.
  * src/__tests__/tokenSourceParity.test.ts asserts the hand-authored mobile
@@ -10,7 +10,7 @@
  * density.ts) equal these values — edit the JSON source, not the mirrors.
  */
 
-export const TOKEN_CONTENT_HASH = '261d80c95a7c035d';
+export const TOKEN_CONTENT_HASH = '7ca992289d8d482f';
 
 export const CORE_TOKENS = {
   color: {
@@ -54,6 +54,8 @@ export const CORE_TOKENS = {
       scrimTextPrimary: '#FFFFFF',
       scrimTextSecondary: 'rgba(255,255,255,0.88)',
       scrimTextTertiary: 'rgba(255,255,255,0.40)',
+      scrimWarning: '#FDE3BC',
+      scrimDanger: '#FFE4E0',
       mediaOverlayScrim: 'rgba(0,0,0,0.6)',
       overlay: 'rgba(0,0,0,0.66)',
       input: '#1A1A1A',
@@ -102,6 +104,8 @@ export const CORE_TOKENS = {
       scrimTextPrimary: '#FFFFFF',
       scrimTextSecondary: 'rgba(255,255,255,0.88)',
       scrimTextTertiary: 'rgba(255,255,255,0.40)',
+      scrimWarning: '#FDE3BC',
+      scrimDanger: '#FFE4E0',
       mediaOverlayScrim: 'rgba(0,0,0,0.6)',
       overlay: 'rgba(0,0,0,0.44)',
       input: '#FFFFFF',

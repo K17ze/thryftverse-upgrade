@@ -267,7 +267,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
                 name="heart"
                 filled={liked}
                 size={24}
-                className={`drop-scrim ${liked ? 'text-danger-text' : 'text-scrim-text-primary'}`}
+                className={`drop-scrim ${liked ? 'text-scrim-danger' : 'text-scrim-text-primary'}`}
               />
             </button>
             {likeCount != null ? (
@@ -301,7 +301,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               name="bookmark"
               filled={saved}
               size={24}
-              className={`drop-scrim ${saved ? 'text-warning' : 'text-scrim-text-primary'}`}
+              className={`drop-scrim ${saved ? 'text-scrim-warning' : 'text-scrim-text-primary'}`}
             />
           </button>
         ) : null}

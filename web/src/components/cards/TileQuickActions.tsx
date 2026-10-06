@@ -109,7 +109,7 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
             name="heart"
             filled={isFav}
             size={22}
-            className={isFav ? 'text-danger-text drop-scrim' : 'text-scrim-text-primary drop-scrim'}
+            className={isFav ? 'text-scrim-danger drop-scrim' : 'text-scrim-text-primary drop-scrim'}
           />
         </button>
       )}
@@ -143,7 +143,7 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
                 size={20}
                 className={
                   isSaved
-                    ? 'text-brand drop-scrim'
+                    ? 'text-scrim-warning drop-scrim'
                     : 'text-scrim-text-primary drop-scrim'
                 }
               />
