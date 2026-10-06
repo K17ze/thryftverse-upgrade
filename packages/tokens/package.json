@@ -1,0 +1,28 @@
+{
+  "name": "@thryft/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ThryftVerse compiled design-token source of truth — colors, radius, spacing, motion, opacity, elevation, accents, density. Compiled by bin/compile.mjs into web CSS custom properties, a mobile TS mirror, and dist/ artifacts.",
+  "type": "module",
+  "main": "./tokens.json",
+  "exports": {
+    "./tokens.json": "./tokens.json",
+    "./dist/globals.css": "./dist/globals.css",
+    "./dist/coreTokens.generated.ts": "./dist/coreTokens.generated.ts",
+    "./dist/*": "./dist/*",
+    "./bin/compile.mjs": "./bin/compile.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "thryft-tokens-compile": "./bin/compile.mjs"
+  },
+  "files": [
+    "tokens.json",
+    "bin/",
+    "dist/"
+  ],
+  "scripts": {
+    "compile": "node bin/compile.mjs",
+    "check": "node bin/compile.mjs --check"
+  }
+}
