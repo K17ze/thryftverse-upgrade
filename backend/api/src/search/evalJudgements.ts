@@ -184,10 +184,11 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
   // ── Wave-32 growth (O8) ──────────────────────────────────────────────
   // Broadened query space: multi-word and folded brands, category/item
   // terms, attribute phrases (colour/material/style), more typo shapes,
-  // every filter dimension, sold scope, and hard negatives — including
-  // two documented substring-overmatch findings ('men' → 'women',
-  // 'tote' → 'Toteme') that score honest sub-1.0 precision rather than
-  // being hidden from the corpus.
+  // every filter dimension, sold scope, and hard negatives. The two
+  // substring-overmatch findings this wave originally documented
+  // ('men' → 'women', 'tote' → 'Toteme') were fixed in W33 by switching
+  // the categorical columns to word-boundary matching — the judgements
+  // now assert the honest bounded result sets.
 
   // Multi-word / folded brand names.
   {
@@ -290,8 +291,8 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
     q: 'tote',
     relevantIds: ['evl_ferragamo_tote'],
     categoryIn: ['bags'],
-    expect: { minTotal: 1 },
-    note: "KNOWN OVERMATCH: 'tote' is a substring of brand 'Toteme', so the Toteme jumper also surfaces — honest p@k < 1 documents the brand-substring leak",
+    expect: { minTotal: 1, maxTotal: 1 },
+    note: "W33 word-boundary fix: 'tote' matched inside brand 'Toteme' under substring legs — the brand/category/size/condition columns now require a word boundary on both ends, so only the Ferragamo tote surfaces",
   },
   {
     id: 'term-women',
@@ -513,8 +514,8 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
     id: 'guard-men-substring-overmatch',
     q: 'men',
     categoryIn: ['men'],
-    expect: { minTotal: 9 },
-    note: "KNOWN OVERMATCH: 'men' is a substring of category 'women', so women rows surface too — p@k < 1 documents the category-substring leak rather than hiding it",
+    expect: { minTotal: 9, maxTotal: 9 },
+    note: "W33 word-boundary fix: 'men' used to match inside category 'women' via substring — the categorical legs now anchor on \\m…\\M, so exactly the nine men-category rows surface and precision is honest",
   },
   {
     id: 'zero-balenciaga',

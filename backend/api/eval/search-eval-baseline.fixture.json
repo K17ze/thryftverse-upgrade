@@ -2,7 +2,7 @@
   "schema": "search-eval-baseline/v1",
   "label": "corpus-eval",
   "mode": "fixture",
-  "generatedAt": "2026-10-06T21:09:56.688Z",
+  "generatedAt": "2026-10-06T21:18:39.602Z",
   "k": 10,
   "tolerance": {
     "aggregateMetricDrop": 0.05,
@@ -11,7 +11,7 @@
   "aggregate": {
     "queriesRun": 58,
     "hardFailures": 0,
-    "meanPrecisionAtK": 0.9791666666666666,
+    "meanPrecisionAtK": 1,
     "meanRecallAtK": 1,
     "hitRate": 1,
     "zeroResultAccuracy": 1
@@ -214,8 +214,8 @@
       "passed": true
     },
     "term-tote": {
-      "total": 2,
-      "precisionAtK": 0.5,
+      "total": 1,
+      "precisionAtK": 1,
       "recallAtK": 1,
       "hit": true,
       "passed": true
@@ -389,8 +389,8 @@
       "passed": true
     },
     "guard-men-substring-overmatch": {
-      "total": 16,
-      "precisionAtK": 0.5,
+      "total": 9,
+      "precisionAtK": 1,
       "recallAtK": null,
       "hit": true,
       "passed": true

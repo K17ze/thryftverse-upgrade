@@ -12,8 +12,14 @@
  *     lexeme (the 'simple' dictionary lowercases and splits on
  *     non-alphanumerics; it does not stem — migrations 008/327).
  *   - `POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(<field>))) > 0`
- *     → case/accent-folded whole-query substring on brand/category/size/
- *     condition (and, on the fallback leg, title/description).
+ *     → case/accent-folded whole-query substring on the long-text
+ *     columns (fallback leg only: title/description).
+ *   - `<field> ~* ('\m' || <regexp-escaped folded q> || '(e?s)?\M')`
+ *     → word-boundary match on the categorical columns (brand/category/
+ *     size/condition): the folded query must occur delimited by word
+ *     boundaries on both ends, tolerating a trailing 's'/'es' plural so
+ *     'bag' still reaches 'bags'. 'men' no longer reaches 'women' and
+ *     'tote' no longer reaches 'Toteme' (W33 fix).
  *   - `x % $1` / `similarity(x, $1) > t` → JS trigram similarity
  *     (Jaccard over padded 3-char shingles — an approximation of pg_trgm,
  *     not a byte-exact port; thresholds 0.3 / 0.2 / 0.25 mirrored).
@@ -86,6 +92,44 @@ export function trigramSimilarity(a: string, b: string): number {
   let shared = 0;
   for (const t of sa) if (sb.has(t)) shared += 1;
   return shared / (sa.size + sb.size - shared);
+}
+
+// ── Categorical word-boundary match ───────────────────────────────────────
+
+/**
+ * Mirrors the SQL leg emitted for the categorical columns:
+ *   f_unaccent(lower(COALESCE(<field>, ''))) ~*
+ *     ('\m' || <regexp-escaped folded q> || '(e?s)?\M')
+ * The folded query must occur inside the folded field delimited by word
+ * boundaries on both ends — Postgres \m/\M treat [a-z0-9_] as word
+ * characters — tolerating a trailing 's' or 'es' plural before the
+ * closing boundary so 'bag' still reaches 'bags' and 'watch' reaches
+ * 'watches'. 'men' no longer reaches 'women' (the 'm' is mid-word) and
+ * 'tote' no longer reaches 'Toteme' (the match doesn't end on a
+ * boundary).
+ */
+const WORD_CHAR = /[a-z0-9_]/;
+
+function categoricalWordMatch(field: string, q: string): boolean {
+  const fq = fold(q);
+  const ff = fold(field);
+  if (fq.length === 0 || ff.length === 0) return false;
+  const boundaryAt = (i: number): boolean =>
+    i < 0 || i >= ff.length || !WORD_CHAR.test(ff[i]!);
+  let idx = ff.indexOf(fq);
+  while (idx !== -1) {
+    const startOk = boundaryAt(idx - 1);
+    const end = idx + fq.length;
+    // After the literal match the regex allows a trailing 's' or 'es'
+    // plural before the closing \M.
+    const endOk =
+      boundaryAt(end) ||
+      (ff[end] === 's' && boundaryAt(end + 1)) ||
+      (ff[end] === 'e' && ff[end + 1] === 's' && boundaryAt(end + 2));
+    if (startOk && endOk) return true;
+    idx = ff.indexOf(fq, idx + 1);
+  }
+  return false;
 }
 
 // ── SQL shape recognition ─────────────────────────────────────────────────
@@ -207,21 +251,22 @@ function ftsMatch(row: Joined, q: string): boolean {
   const fq = fold(q);
   if (fq.length === 0) return false;
   return [row.brand, row.category, row.size, row.condition].some(
-    (field) => field != null && fold(field).includes(fq),
+    (field) => field != null && categoricalWordMatch(field, q),
   );
 }
 
 function fallbackMatch(row: Joined, q: string, useTrgm: boolean): boolean {
   const fq = fold(q);
   if (fq.length === 0) return false;
-  const substringHit = [
-    row.title,
-    row.description,
-    row.brand,
-    row.category,
-    row.size,
-    row.condition,
-  ].some((field) => field != null && fold(field).includes(fq));
+  // Long-text columns keep literal substring matching; the categorical
+  // columns require a word-boundary hit (mirrors the emitted SQL legs).
+  const substringHit =
+    [row.title, row.description].some(
+      (field) => field != null && fold(field).includes(fq),
+    ) ||
+    [row.brand, row.category, row.size, row.condition].some(
+      (field) => field != null && categoricalWordMatch(field, q),
+    );
   if (substringHit) return true;
   if (!useTrgm) return false;
   // Mirrors the emitted clauses: `%` at pg_trgm.similarity_threshold (0.3),

@@ -131,6 +131,47 @@ test("typo query falls back to trgm similarity and discloses the reason", async 
   assert.match(fallbackSql, /ORDER BY GREATEST\(similarity\(f_unaccent\(l\.title\), f_unaccent\(\$1\)\), similarity\(f_unaccent\(COALESCE\(l\.brand, ''\)\), f_unaccent\(\$1\)\)\) \* CASE COALESCE\(u\.reach_state, 'normal'\)/);
 });
 
+test("categorical columns use word-boundary matching, not substring (W33)", async () => {
+  const db = fakeDb((text) => {
+    if (isFtsQuery(text)) return empty();
+    if (isFallbackQuery(text)) return rows([LISTING_ROW]);
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db);
+
+  const res = await app.inject({ method: "GET", url: "/search/listings?q=men" });
+  assert.equal(res.statusCode, 200);
+
+  // Both the primary FTS leg (select + count) and the fallback leg must
+  // anchor categorical columns on \m…\M word boundaries — 'men' must not
+  // match inside 'women', 'tote' not inside 'Toteme'.
+  const organicSql = db.calls
+    .filter((c) => isFtsQuery(c.text) || isFallbackQuery(c.text))
+    .map((c) => c.text);
+  assert.ok(organicSql.length >= 3, "primary select, count and fallback should have run");
+  for (const sql of organicSql) {
+    for (const col of ["l.brand", "l.category", "l.size", "l.condition"]) {
+      assert.ok(
+        !sql.includes(`POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(${col}`),
+        `categorical column ${col} must not use raw POSITION substring matching`,
+      );
+      assert.ok(
+        sql.includes(`f_unaccent(lower(COALESCE(${col}, ''))) ~* ('\\m' || regexp_replace(`),
+        `categorical column ${col} must use the word-boundary regex leg`,
+      );
+    }
+    // The query text is regexp-escaped before the anchors are applied —
+    // a q of '.*' can only match a literal '.*'.
+    assert.ok(sql.includes("regexp_replace(f_unaccent(lower($1))"));
+    assert.ok(sql.includes("'(e?s)?\\M')"));
+  }
+  // Long-text columns keep substring matching on the fallback leg.
+  const fallbackSql = db.fallbackCalls()[0]?.text ?? "";
+  assert.match(fallbackSql, /POSITION\(f_unaccent\(lower\(\$1\)\) IN f_unaccent\(lower\(l\.title\)\)\) > 0/);
+  assert.match(fallbackSql, /POSITION\(f_unaccent\(lower\(\$1\)\) IN f_unaccent\(lower\(l\.description\)\)\) > 0/);
+});
+
 test("2-char query stays substring-only and keeps the ilike fallback reason", async () => {
   const db = fakeDb((text) => {
     if (isFtsQuery(text)) return empty();

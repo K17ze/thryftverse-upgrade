@@ -53,6 +53,31 @@ const TRGM_MIN_QUERY_LENGTH = 3;
 const TRGM_TITLE_THRESHOLD = 0.2;
 const TRGM_BRAND_THRESHOLD = 0.25;
 
+/**
+ * Word-boundary match for the short categorical columns (brand, category,
+ * size, condition). Raw `POSITION(q IN field)` substring matching let an
+ * infix query land inside a larger token — 'men' matched category
+ * 'women' and 'tote' matched brand 'Toteme'. Controlled-vocabulary
+ * columns instead require the folded query to occur delimited by word
+ * boundaries on both ends (`\m`…`\M`), tolerating a trailing 's'/'es'
+ * plural so 'bag' still reaches category 'bags' and 'watch' reaches
+ * 'watches'. `h&m` still reaches 'H&M' (the '&' is a literal).
+ *
+ * The query side is regexp-escaped inline before the anchors are
+ * concatenated — metacharacters in q ('.*', '(', '[') can only match
+ * literally, so a hostile or malformed q cannot widen the leg. The
+ * query text stays a bound $-parameter throughout; nothing is
+ * interpolated into the SQL.
+ *
+ * Title and description keep POSITION substring legs: long-text fields
+ * legitimately match infix ('crew' inside 'crewneck').
+ */
+const categoricalWordMatch = (columnSql: string, queryParam: string): string =>
+  `f_unaccent(lower(COALESCE(${columnSql}, ''))) ~* ('\\m' || ` +
+  `regexp_replace(f_unaccent(lower(${queryParam})), ` +
+  `'([.\\\\^$*+?()\\[\\]{}|])', '\\\\\\1', 'g')` +
+  ` || '(e?s)?\\M')`;
+
 const searchListingsQuerySchema = z.object({
   q: z.string().trim().min(2).max(120),
   limit: z.coerce.number().int().min(1).max(100).default(24),
@@ -246,10 +271,10 @@ export async function computeSearchResults(
       WHERE ${statusClause}
         AND (
           l.search_vector @@ websearch_to_tsquery('simple', f_unaccent($1))
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0
+          OR ${categoricalWordMatch('l.brand', '$1')}
+          OR ${categoricalWordMatch('l.category', '$1')}
+          OR ${categoricalWordMatch('l.size', '$1')}
+          OR ${categoricalWordMatch('l.condition', '$1')}
         )
         ${reachExcludedSql('u')}
         ${filterClause}
@@ -271,10 +296,10 @@ export async function computeSearchResults(
       WHERE ${statusClause}
         AND (
           l.search_vector @@ websearch_to_tsquery('simple', f_unaccent($1))
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0
+          OR ${categoricalWordMatch('l.brand', '$1')}
+          OR ${categoricalWordMatch('l.category', '$1')}
+          OR ${categoricalWordMatch('l.size', '$1')}
+          OR ${categoricalWordMatch('l.condition', '$1')}
         )
         ${reachExcludedSql('u')}
         ${filterClause}
@@ -335,12 +360,14 @@ export async function computeSearchResults(
     };
   }
 
-  // Fallback when full-text search returns nothing: literal substring
-  // matching plus — for queries of 3+ characters — pg_trgm trigram
-  // similarity on title/brand so typos ("nikee" → "Nike") still surface
-  // results. Substring clauses stay: they are strictly stronger than
-  // trigrams for exact infix hits and cover the columns trigrams don't
-  // (description, category, size, condition).
+  // Fallback when full-text search returns nothing: substring matching
+  // on the long-text columns + word-boundary matching on the categorical
+  // columns (brand/category/size/condition — same legs as the primary
+  // query), plus — for queries of 3+ characters — pg_trgm trigram
+  // similarity on title/brand so typos ("nikee" → "Nike", "totem" →
+  // "Toteme") still surface results. Exact match clauses stay: they are
+  // strictly stronger than trigrams for genuine hits and cover the
+  // columns trigrams don't (description, category, size, condition).
   const useTrgmFallback = q.trim().length >= TRGM_MIN_QUERY_LENGTH;
   const trgmClause = useTrgmFallback
     ? `
@@ -384,10 +411,10 @@ export async function computeSearchResults(
         AND (
           POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title))) > 0
           OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.description))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0${trgmClause}
+          OR ${categoricalWordMatch('l.brand', '$1')}
+          OR ${categoricalWordMatch('l.category', '$1')}
+          OR ${categoricalWordMatch('l.size', '$1')}
+          OR ${categoricalWordMatch('l.condition', '$1')}${trgmClause}
         )
         ${reachExcludedSql('u')}
         ${filterClause}
@@ -409,10 +436,10 @@ export async function computeSearchResults(
         AND (
           POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title))) > 0
           OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.description))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0${trgmClause}
+          OR ${categoricalWordMatch('l.brand', '$1')}
+          OR ${categoricalWordMatch('l.category', '$1')}
+          OR ${categoricalWordMatch('l.size', '$1')}
+          OR ${categoricalWordMatch('l.condition', '$1')}${trgmClause}
         )
         ${reachExcludedSql('u')}
         ${filterClause}
@@ -569,16 +596,17 @@ async function histogramWhere(
       // columns the tsvector doesn't weight well.
       conditions.push(`(
           l.search_vector @@ websearch_to_tsquery('simple', f_unaccent(${i}))
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0
+          OR ${categoricalWordMatch('l.brand', i)}
+          OR ${categoricalWordMatch('l.category', i)}
+          OR ${categoricalWordMatch('l.size', i)}
+          OR ${categoricalWordMatch('l.condition', i)}
         )`);
     } else if (leg === 'fallback') {
       const i = bind(f.q);
-      // The zero-result leg: substring matching over the same columns
-      // plus — at 3+ chars only — pg_trgm similarity on title/brand
-      // (same thresholds as computeSearchResults; shorter strings make
+      // The zero-result leg: substring matching on the long-text columns
+      // plus word-boundary matching on the categorical columns, plus —
+      // at 3+ chars only — pg_trgm similarity on title/brand (same
+      // thresholds as computeSearchResults; shorter strings make
       // trigrams garbage).
       const trgmClause =
         f.q.trim().length >= TRGM_MIN_QUERY_LENGTH
@@ -591,10 +619,10 @@ async function histogramWhere(
       conditions.push(`(
           POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(l.title))) > 0
           OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(l.description))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0${trgmClause}
+          OR ${categoricalWordMatch('l.brand', i)}
+          OR ${categoricalWordMatch('l.category', i)}
+          OR ${categoricalWordMatch('l.size', i)}
+          OR ${categoricalWordMatch('l.condition', i)}${trgmClause}
         )`);
     } else {
       const i = bind(`%${f.q}%`);
