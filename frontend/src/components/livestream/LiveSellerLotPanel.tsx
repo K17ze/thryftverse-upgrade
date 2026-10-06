@@ -55,8 +55,39 @@ export function LiveSellerLotPanel({
   const canOpen = currentLot.status === 'scheduled';
   const canClose = currentLot.status === 'open' || currentLot.status === 'closing';
   const lotClosed = ['sold', 'passed', 'cancelled'].includes(currentLot.status);
-  const needsSettle = currentLot.status === 'sold' && (settlementStatus == null || settlementStatus === 'none');
+  // An order link means settlement already ran — whoever initiated it —
+  // so the Settle action must not resurface.
+  const needsSettle = currentLot.status === 'sold'
+    && !currentLot.orderId
+    && (settlementStatus == null || settlementStatus === 'none');
   const allDone = lotClosed && !nextLot;
+
+  // Live bid telemetry — real `live.bid.placed` merges only. When the lot
+  // resumed mid-round the price already carries the high bid but the bid
+  // count was never observed, so nothing is claimed about it.
+  const bidLine = (() => {
+    if (currentLot.status !== 'open' && currentLot.status !== 'closing') return null;
+    const count = currentLot.bidCount;
+    if (typeof count === 'number' && count > 0) {
+      return `High bid · ${count} bid${count === 1 ? '' : 's'}`;
+    }
+    if (count == null && currentLot.highBidMinor > 0) return 'High bid';
+    return 'No bids yet';
+  })();
+
+  // Terminal outcome — the server sweep can close a lot under the host;
+  // the label names the result instead of leaving a dead action.
+  const statusText = (() => {
+    if (currentLot.status === 'passed' && currentLot.closeReason === 'reserve_not_met') {
+      return 'Passed · reserve not met';
+    }
+    if (currentLot.status === 'passed' && currentLot.closeReason === 'no_bids') {
+      return 'Passed · no bids';
+    }
+    return lotStatusLabel(currentLot.status);
+  })();
+  const settleText = settlementLabel(settlementStatus)
+    ?? (currentLot.orderId ? 'Order created' : null);
 
   return (
     <View style={[styles.lotPanel, { borderColor: colors.border }]}>
@@ -78,12 +109,17 @@ export function LiveSellerLotPanel({
               {formatFromFiat((currentLot.highBidMinor > 0 ? currentLot.highBidMinor : currentLot.startPriceMinor) / 100, 'GBP')}
             </Text>
             <Text style={[styles.lotPanelStatus, { color: lotStatusColor(currentLot.status, colors) }]}>
-              {lotStatusLabel(currentLot.status)}
+              {statusText}
             </Text>
           </View>
-          {settlementLabel(settlementStatus) ? (
+          {bidLine ? (
             <Text style={[styles.lotPanelSettle, { color: colors.textSecondary }]}>
-              {settlementLabel(settlementStatus)}
+              {bidLine}
+            </Text>
+          ) : null}
+          {settleText ? (
+            <Text style={[styles.lotPanelSettle, { color: colors.textSecondary }]}>
+              {settleText}
             </Text>
           ) : null}
         </View>

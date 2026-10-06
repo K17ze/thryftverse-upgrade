@@ -1,0 +1,443 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+
+/**
+ * H-1 — Seller live-bid telemetry (wave-33 audit P0).
+ *
+ * The host used to close lots blind: useSellerBroadcast subscribed chat /
+ * viewer count / stream events but never `subscribeToBids`, and its
+ * lot_update handler fed recordSale only — `lots[]` never moved unless the
+ * host acted. These tests pin the fixed contract:
+ *   - an incoming `live.bid.placed` merges high bid / bidder / count into
+ *     the lot the host sees (same subscription the viewer dock uses)
+ *   - lot_update events are authoritative for status — a server sweep
+ *     close/pass lands terminal on the host surface (no dead Close button
+ *     that 409s)
+ *   - out-of-order / replayed events can never regress price or status
+ *   - LiveSellerLotPanel renders the running bid + honest outcome copy
+ */
+
+// ── Service boundary — liveShoppingApi ──────────────────────────────────
+type BidPayload = {
+  lotId: string;
+  bid?: { id?: string; bidderId?: string; lotId?: string };
+  newCurrentPrice?: number;
+  newBidCount?: number;
+  closesAt?: string | null;
+  extensionCount?: number;
+};
+type StreamEvt = { type: string; streamId: string; payload: unknown; timestamp: string };
+
+const bidHandlers: Array<(p: BidPayload) => void> = [];
+const eventHandlers: Array<(e: StreamEvt) => void> = [];
+const chatHandlers: Array<(p: unknown) => void> = [];
+const viewerHandlers: Array<(p: { count: number }) => void> = [];
+
+const fetchSessionLotsMock = vi.fn<(id: string) => Promise<{ lots: unknown[] }>>();
+const fetchStreamChatHistoryMock = vi.fn<(id: string) => Promise<unknown[]>>();
+
+vi.mock('../services/liveShoppingApi', () => ({
+  scheduleLot: (sessionId: string, params: { listingId: string; lotNumber: number; startPriceMinor?: number }) =>
+    Promise.resolve(makeLotAggregate({
+      id: `lot-${params.lotNumber}`,
+      sessionId,
+      listingId: params.listingId,
+      lotNumber: params.lotNumber,
+      startPriceMinor: params.startPriceMinor ?? 0,
+    })),
+  fetchSessionLots: (id: string) => fetchSessionLotsMock(id),
+  setCurrentLot: () => Promise.resolve({ success: true, lot: null }),
+  subscribeToChat: (_id: string, cb: (p: unknown) => void) => {
+    chatHandlers.push(cb);
+    return () => {};
+  },
+  subscribeToViewerCount: (_id: string, cb: (p: { count: number }) => void) => {
+    viewerHandlers.push(cb);
+    return () => {};
+  },
+  subscribeToBids: (_id: string, cb: (p: BidPayload) => void) => {
+    bidHandlers.push(cb);
+    return () => {};
+  },
+  subscribeToStreamEvents: (_id: string, cb: (e: StreamEvt) => void) => {
+    eventHandlers.push(cb);
+    return () => {};
+  },
+  fetchStreamChatHistory: (id: string) => fetchStreamChatHistoryMock(id),
+  liveSessionTopic: (id: string) => `live.session:${id}`,
+}));
+
+// ── Service boundary — broadcast session api ────────────────────────────
+vi.mock('../components/live/liveBroadcastApi', () => ({
+  createBroadcastSession: () =>
+    Promise.resolve({ roomId: 's1', title: 'Show', status: 'created' }),
+  startBroadcastSession: () =>
+    Promise.resolve({ roomId: 's1', title: 'Show', status: 'live', startedAt: '2026-10-10T10:00:00.000Z' }),
+  endBroadcastSession: () => Promise.resolve({}),
+  fetchBroadcastSession: () => Promise.resolve(null),
+  fetchBroadcastHostToken: () => Promise.resolve({ wsUrl: 'wss://x', token: 't' }),
+}));
+
+// ── LiveKit + haptics + realtime provider boundaries ────────────────────
+vi.mock('../platform/streaming', () => ({
+  useLiveKitRoom: () => ({
+    state: 'idle',
+    localVideoTrack: null,
+    setCameraEnabled: vi.fn(() => Promise.resolve()),
+    setMicrophoneEnabled: vi.fn(() => Promise.resolve()),
+    disconnect: vi.fn(() => Promise.resolve()),
+  }),
+}));
+
+const resnapshotHandlers = new Set<(topic: string) => void>();
+const fakeRealtimeClient = {
+  onResnapshot: (handler: (topic: string) => void) => {
+    resnapshotHandlers.add(handler);
+    return () => { resnapshotHandlers.delete(handler); };
+  },
+};
+vi.mock('../platform/realtime', () => ({
+  useRealtimeSafe: () => ({ client: fakeRealtimeClient, connectionState: 'connected' }),
+  getRealtimeClient: () => fakeRealtimeClient,
+}));
+
+vi.mock('../hooks/useHaptic', () => ({
+  useHaptic: () => ({
+    light: () => {}, medium: () => {}, heavy: () => {},
+    success: () => {}, error: () => {}, warning: () => {}, selection: () => {},
+  }),
+}));
+
+// ── Component mocks for the panel render tests ──────────────────────────
+vi.mock('../theme/ThemeContext', () => ({
+  useAppTheme: () => ({
+    colors: {
+      textPrimary: '#000', textSecondary: '#444', textMuted: '#888',
+      textInverse: '#fff', border: '#ddd', brand: '#06c',
+      successText: '#080', warningText: '#a60', dangerText: '#c00',
+      danger: '#c00',
+    },
+  }),
+}));
+vi.mock('../hooks/useFormattedPrice', () => ({
+  useFormattedPrice: () => ({ formatFromFiat: (v: number) => `£${v.toFixed(2)}` }),
+}));
+vi.mock('../components/AnimatedPressable', () => {
+  const React = require('react');
+  return {
+    AnimatedPressable: React.forwardRef((props: Record<string, unknown>, ref: unknown) =>
+      React.createElement('Pressable', { ref, ...props }, props.children)),
+  };
+});
+vi.mock('../components/CachedImage', () => {
+  const React = require('react');
+  return {
+    CachedImage: React.forwardRef((props: Record<string, unknown>, ref: unknown) =>
+      React.createElement('CachedImage', { ref, ...props })),
+  };
+});
+
+import { useSellerBroadcast } from '../hooks/livestream/useSellerBroadcast';
+import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
+import type { LiveLotAggregate } from '../services/liveShoppingApi';
+import type { ListingApiItem } from '../services/listingsApi';
+
+// ── Factories ───────────────────────────────────────────────────────────
+function makeLotAggregate(overrides: Partial<LiveLotAggregate> = {}): LiveLotAggregate {
+  return {
+    id: 'lot-1',
+    sessionId: 's1',
+    listingId: 'listing-1',
+    lotNumber: 1,
+    position: 1,
+    status: 'scheduled',
+    currency: 'GBP',
+    startPriceMinor: 5000,
+    reservePriceMinor: null,
+    minIncrementMinor: 100,
+    highBidMinor: 0,
+    highBidderId: null,
+    winnerId: null,
+    orderId: null,
+    version: 1,
+    opensAt: null,
+    closesAt: null,
+    closedAt: null,
+    extensionCount: 0,
+    snapshot: null,
+    ...overrides,
+  };
+}
+
+/** The wire DTO lot.* events carry — backend `mapLotRow` shape. */
+function lotDto(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'lot-1',
+    sessionId: 's1',
+    listingId: 'listing-1',
+    lotNumber: 1,
+    position: 1,
+    status: 'open',
+    currency: 'GBP',
+    startPriceMinor: 5000,
+    reservePriceMinor: null,
+    minIncrementMinor: 100,
+    highBidMinor: 0,
+    highBidderId: null,
+    winnerId: null,
+    orderId: null,
+    version: 2,
+    opensAt: '2026-10-10T10:05:00.000Z',
+    closesAt: '2026-10-10T10:07:00.000Z',
+    closedAt: null,
+    extensionCount: 0,
+    ...overrides,
+  };
+}
+
+const listings = [
+  { id: 'listing-1', priceGbp: 50 },
+  { id: 'listing-2', priceGbp: 30 },
+] as unknown as ListingApiItem[];
+
+type Hook = ReturnType<typeof useSellerBroadcast>;
+let latest: Hook | null = null;
+
+function Harness() {
+  latest = useSellerBroadcast({ resumeSessionId: undefined, selectedListings: listings, title: 'Show' });
+  return null;
+}
+
+async function mount() {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(<Harness />);
+  });
+  return renderer;
+}
+
+/** Go live: schedule two lots, then drive them to 'open' via lot_update. */
+async function goLive() {
+  await mount();
+  await act(async () => {
+    await latest!.handleGoLive();
+  });
+  expect(latest?.phase).toBe('live');
+}
+
+const emitBid = async (payload: BidPayload) => act(async () => {
+  bidHandlers.forEach((cb) => cb(payload));
+});
+const emitLotUpdate = async (payload: unknown) => act(async () => {
+  eventHandlers.forEach((cb) => cb({ type: 'lot_update', streamId: 's1', payload, timestamp: '2026-10-10T10:06:00.000Z' }));
+});
+
+const openLotOne = () => emitLotUpdate({ lot: lotDto() });
+
+beforeEach(() => {
+  bidHandlers.length = 0;
+  eventHandlers.length = 0;
+  chatHandlers.length = 0;
+  viewerHandlers.length = 0;
+  resnapshotHandlers.clear();
+  fetchSessionLotsMock.mockReset();
+  fetchStreamChatHistoryMock.mockReset().mockResolvedValue([]);
+  latest = null;
+});
+
+describe('useSellerBroadcast — incoming bid telemetry (H-1)', () => {
+  it('an incoming bid raises the high bid the host sees on the open lot', async () => {
+    await goLive();
+    await openLotOne();
+    await emitBid({
+      lotId: 'lot-1',
+      bid: { id: 'b1', bidderId: 'viewer-9', lotId: 'listing-1' },
+      newCurrentPrice: 52,
+      newBidCount: 1,
+    });
+
+    const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
+    expect(lot.highBidMinor).toBe(5200);
+    expect(lot.highBidderId).toBe('viewer-9');
+    expect(lot.bidCount).toBe(1);
+  });
+
+  it('a bid event targets its own lot — the current lot is untouched', async () => {
+    await goLive();
+    await openLotOne();
+    await emitLotUpdate({ lot: lotDto({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2 }) });
+    await emitBid({ lotId: 'lot-2', bid: { id: 'b9', bidderId: 'viewer-2' }, newCurrentPrice: 33, newBidCount: 1 });
+
+    expect(latest!.lots.find((l) => l.id === 'lot-2')!.highBidMinor).toBe(3300);
+    expect(latest!.lots.find((l) => l.id === 'lot-1')!.highBidMinor).toBe(0);
+  });
+
+  it('out-of-order and replayed bids never regress the running high bid', async () => {
+    await goLive();
+    await openLotOne();
+
+    await emitBid({ lotId: 'lot-1', bid: { id: 'b1', bidderId: 'viewer-1' }, newCurrentPrice: 60, newBidCount: 2 });
+    // Replayed gap events — same bid id must be dropped entirely.
+    await emitBid({ lotId: 'lot-1', bid: { id: 'b1', bidderId: 'viewer-1' }, newCurrentPrice: 60, newBidCount: 2 });
+    // A stale lower-priced event must not lower the high bid or steal
+    // the leading bidder.
+    await emitBid({ lotId: 'lot-1', bid: { id: 'b0', bidderId: 'viewer-2' }, newCurrentPrice: 55, newBidCount: 1 });
+
+    const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
+    expect(lot.highBidMinor).toBe(6000);
+    expect(lot.highBidderId).toBe('viewer-1');
+    expect(lot.bidCount).toBe(2);
+  });
+
+  it('a bid after the sweep close is ignored — terminal lots cannot move', async () => {
+    await goLive();
+    await openLotOne();
+    await emitLotUpdate({ lot: lotDto({ status: 'passed', version: 3, closedAt: '2026-10-10T10:07:00.000Z' }), reason: 'no_bids' });
+    await emitBid({ lotId: 'lot-1', bid: { id: 'b7', bidderId: 'viewer-5' }, newCurrentPrice: 70, newBidCount: 4 });
+
+    const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
+    expect(lot.status).toBe('passed');
+    expect(lot.highBidMinor).toBe(0);
+    expect(lot.bidCount).toBeUndefined();
+  });
+});
+
+describe('useSellerBroadcast — lot_update lifecycle merge (H-1)', () => {
+  it('a sweep-driven sale lands terminal on lots[] and counts once', async () => {
+    await goLive();
+    await openLotOne();
+    await emitBid({ lotId: 'lot-1', bid: { id: 'b1', bidderId: 'viewer-1' }, newCurrentPrice: 60, newBidCount: 2 });
+
+    // The close path emits lot.closed then lot.sold — both carry the
+    // closed aggregate; the sale must count once.
+    const closed = lotDto({ status: 'sold', highBidMinor: 6000, highBidderId: 'viewer-1', winnerId: 'viewer-1', version: 3, closedAt: '2026-10-10T10:07:00.000Z' });
+    await emitLotUpdate({ lot: closed, outcome: 'sold', winnerId: 'viewer-1', highBidMinor: 6000, reason: 'auto_close' });
+    await emitLotUpdate({ lot: closed, winnerId: 'viewer-1', highBidMinor: 6000 });
+
+    const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
+    expect(lot.status).toBe('sold');
+    expect(lot.winnerId).toBe('viewer-1');
+    expect(lot.highBidMinor).toBe(6000);
+    expect(latest!.lotsSold).toBe(1);
+    expect(latest!.totalSalesMinor).toBe(6000);
+  });
+
+  it('a stale-version event cannot roll a newer snapshot back', async () => {
+    await goLive();
+    await openLotOne();
+    await emitLotUpdate({ lot: lotDto({ status: 'sold', highBidMinor: 6000, winnerId: 'viewer-1', version: 3, closedAt: '2026-10-10T10:07:00.000Z' }) });
+
+    // A replayed lot.opened from before the close — version 2 < 3.
+    await emitLotUpdate({ lot: lotDto({ status: 'open', version: 2 }) });
+
+    const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
+    expect(lot.status).toBe('sold');
+    expect(lot.highBidMinor).toBe(6000);
+  });
+
+  it('anti-snipe extension events merge the deadline without a lot dto', async () => {
+    await goLive();
+    await openLotOne();
+    await emitLotUpdate({ lotId: 'lot-1', closesAt: '2026-10-10T10:07:30.000Z', extensionCount: 1 });
+
+    const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
+    expect(lot.closesAt).toBe('2026-10-10T10:07:30.000Z');
+    expect(lot.extensionCount).toBe(1);
+    expect(lot.status).toBe('open');
+  });
+
+  it('a resnapshot refetches the canonical lot list for the session topic', async () => {
+    await goLive();
+    await openLotOne();
+    expect(fetchSessionLotsMock).not.toHaveBeenCalled();
+
+    fetchSessionLotsMock.mockResolvedValue({
+      lots: [
+        makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', status: 'sold', highBidMinor: 6000, winnerId: 'viewer-1', version: 3 }),
+        makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, position: 2 }),
+      ],
+    });
+    await act(async () => {
+      resnapshotHandlers.forEach((h) => h('live.session:s1'));
+      // The resnapshot fetch is a detached promise chain — flush it.
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(fetchSessionLotsMock).toHaveBeenCalledWith('s1');
+    expect(latest!.lots.find((l) => l.id === 'lot-1')!.status).toBe('sold');
+
+    // A signal for another topic must not refetch.
+    fetchSessionLotsMock.mockClear();
+    await act(async () => {
+      resnapshotHandlers.forEach((h) => h('chat.conv-9'));
+    });
+    expect(fetchSessionLotsMock).not.toHaveBeenCalled();
+  });
+});
+
+// ── Panel render — what the host actually sees ──────────────────────────
+function renderPanel(lot: LiveLotAggregate) {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <LiveSellerLotPanel
+        currentLot={lot}
+        nextLot={null}
+        currentLotIndex={0}
+        lotsCount={2}
+        remainingLots={1}
+        settlementStatus={null}
+        lotActionPending={false}
+        settlePending={false}
+        endingStream={false}
+        onOpenLot={() => {}}
+        onCloseLot={() => {}}
+        onCancelLot={() => {}}
+        onNextLot={() => {}}
+        onSettleLot={() => {}}
+        onEndStream={() => {}}
+      />,
+    );
+  });
+  return renderer;
+}
+
+const allText = (renderer: TestRenderer.ReactTestRenderer) =>
+  renderer.root.findAllByType('Text' as never).map((n) =>
+    Array.isArray(n.props.children) ? n.props.children.join('') : n.props.children,
+  ).join(' | ');
+const hasButton = (renderer: TestRenderer.ReactTestRenderer, label: string) =>
+  renderer.root.findAll((n) => n.props?.accessibilityLabel === label).length > 0;
+
+describe('LiveSellerLotPanel — host-visible bid state (H-1)', () => {
+  it('an open lot shows the running high bid and bid count', () => {
+    const renderer = renderPanel(makeLotAggregate({
+      status: 'open', highBidMinor: 5200, highBidderId: 'viewer-9', bidCount: 2,
+    }));
+    const text = allText(renderer);
+    expect(text).toContain('£52.00');
+    expect(text).toContain('High bid · 2 bids');
+    expect(hasButton(renderer, 'Close lot')).toBe(true);
+  });
+
+  it('a sweep-passed lot renders terminal — no live Close button', () => {
+    const renderer = renderPanel(makeLotAggregate({
+      status: 'passed', closeReason: 'no_bids', closedAt: '2026-10-10T10:07:00.000Z', version: 3,
+    }));
+    const text = allText(renderer);
+    expect(text).toContain('Passed · no bids');
+    expect(hasButton(renderer, 'Close lot')).toBe(false);
+  });
+
+  it('a settled-by-winner lot shows the order, not a dead Settle button', () => {
+    const renderer = renderPanel(makeLotAggregate({
+      status: 'sold', highBidMinor: 6000, winnerId: 'viewer-1', orderId: 'order-1', version: 4,
+    }));
+    const text = allText(renderer);
+    expect(text).toContain('Sold');
+    expect(text).toContain('Order created');
+    expect(hasButton(renderer, 'Settle lot')).toBe(false);
+    expect(hasButton(renderer, 'Close lot')).toBe(false);
+  });
+});

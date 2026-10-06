@@ -6,8 +6,9 @@
  * - Session create → schedule lots → host token → start (handleGoLive)
  * - Resume of an in-progress session from a route param
  * - Elapsed timer while live
- * - Realtime subscriptions while live (chat, viewer count, stream events)
- *   — subscribe/unsubscribe pairs stay atomic in one effect
+ * - Realtime subscriptions while live (chat, viewer count, bids, lot
+ *   lifecycle events, resnapshot recovery) — subscribe/unsubscribe pairs
+ *   stay atomic in one effect
  * - End-stream transition into the summary phase
  * - Host LiveKit room join + camera/mic publish (degrades to an honest
  *   'unavailable' state — the session stays live for lots and chat)
@@ -20,6 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHaptic } from '../useHaptic';
 import { useLiveKitRoom } from '../../platform/streaming';
+import { useRealtimeSafe } from '../../platform/realtime';
 import type { ListingApiItem } from '../../services/listingsApi';
 import {
   createBroadcastSession,
@@ -34,10 +36,13 @@ import {
   setCurrentLot,
   subscribeToChat,
   subscribeToViewerCount,
+  subscribeToBids,
   subscribeToStreamEvents,
   fetchStreamChatHistory,
+  liveSessionTopic,
   type LiveLotAggregate,
   type LiveStreamChatMessage,
+  type LotSnapshot,
   type LotSettlementStatus } from '../../services/liveShoppingApi';
 import type { SellerPhase } from './types';
 
@@ -81,6 +86,14 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
 
   const startedAtRef = useRef<number>(0);
   const sessionId = session?.roomId ?? null;
+  const realtimeClient = useRealtimeSafe()?.client ?? null;
+  // Dedupe set for replayed `live.bid.placed` events (gap replay after a
+  // reconnect can deliver a bid twice). Bounded — only the recent window
+  // matters for replay.
+  const seenBidIds = useRef(new Set<string>());
+  // Epoch guard for resnapshot refetches — a superseded fetch must never
+  // overwrite newer lot state.
+  const resnapshotEpoch = useRef(0);
 
   // Host joins the LiveKit room with the host token — the backend issues it
   // with canPublish, so once connected we publish camera + microphone.
@@ -152,29 +165,177 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     const unsubViewers = subscribeToViewerCount(sessionId, (payload) => {
       setViewerCount(payload.count);
     });
-    const unsubEvents = subscribeToStreamEvents(sessionId, (event) => {
-      // lot.sold arrives as 'lot_update' — payload { lot, winnerId,
-      // highBidMinor }. Sweep-closed sales only land here; host closes are
-      // deduped against handleCloseLot's recordSale via the lot id.
-      if (event.type === 'lot_update') {
-        const payload = event.payload as { lot?: { id?: string; status?: string }; highBidMinor?: number };
-        if (
-          payload.lot?.status === 'sold'
-          && typeof payload.highBidMinor === 'number'
-          && payload.highBidMinor > 0
-        ) {
-          recordSale(payload.highBidMinor, payload.lot.id ?? null);
+
+    // Incoming bids — the same `live.bid.placed` contract the viewer dock
+    // consumes. `newCurrentPrice` is major units (GBP); the lot aggregate
+    // stores minor, so the merge converts. `lotId` is the live_lots
+    // aggregate id (bid.listingId is the fallback in subscribeToBids).
+    const unsubBids = subscribeToBids(sessionId, (payload) => {
+      const bidId = payload.bid?.id;
+      if (bidId) {
+        if (seenBidIds.current.has(bidId)) return;
+        seenBidIds.current.add(bidId);
+        if (seenBidIds.current.size > 500) {
+          const oldest = seenBidIds.current.values().next().value;
+          if (oldest) seenBidIds.current.delete(oldest);
         }
       }
+      const targetId = payload.lotId ?? payload.bid?.lotId ?? null;
+      if (!targetId) return;
+      setLots((prev) => prev.map((lot) => {
+        if (lot.id !== targetId && lot.listingId !== targetId) return lot;
+        // Bids can only land while the window is open — a racing or
+        // replayed event for a terminal/scheduled lot must not
+        // fabricate a price or resurrect a bidder.
+        if (lot.status !== 'open' && lot.status !== 'closing') return lot;
+        const priceMinor = typeof payload.newCurrentPrice === 'number'
+          ? Math.round(payload.newCurrentPrice * 100)
+          : null;
+        // The high bid is monotonic (server rejects anything below
+        // high+increment), so an out-of-order lower event never regresses
+        // it — and an equal-price replay never steals the bidder slot.
+        const isNewHigh = priceMinor != null
+          && (priceMinor > lot.highBidMinor || lot.highBidderId == null);
+        const next: LiveLotAggregate = { ...lot };
+        if (isNewHigh) {
+          next.highBidMinor = priceMinor;
+          if (payload.bid?.bidderId !== undefined) {
+            next.highBidderId = payload.bid.bidderId;
+          }
+        }
+        if (typeof payload.newBidCount === 'number') {
+          next.bidCount = Math.max(lot.bidCount ?? 0, payload.newBidCount);
+        }
+        // A snipe bid can extend the deadline — closes_at only moves
+        // forward, so the later timestamp wins.
+        if (
+          typeof payload.closesAt === 'string'
+          && (lot.closesAt == null || payload.closesAt > lot.closesAt)
+        ) {
+          next.closesAt = payload.closesAt;
+        }
+        if (typeof payload.extensionCount === 'number') {
+          next.extensionCount = Math.max(lot.extensionCount, payload.extensionCount);
+        }
+        return next;
+      }));
     });
+
+    const unsubEvents = subscribeToStreamEvents(sessionId, (event) => {
+      // Authoritative lot-engine events (lot.opened/closed/sold/passed/
+      // cancelled/settlement_started/order_created) carry the full lot
+      // aggregate at payload.lot; lot.extension carries the deadline at
+      // the top level. Both merge into lots[] so sweep-driven closes and
+      // passes land on the host surface — not just in the sale stats.
+      if (event.type !== 'lot_update') return;
+      const raw = event.payload as Record<string, unknown>;
+      const dto = (raw.lot ?? null) as LiveLotAggregate | null;
+      const targetId = dto?.id ?? (raw.lotId as string | undefined);
+      const snapshot = (raw.snapshot ?? null) as LotSnapshot | null;
+      if (!targetId) return;
+
+      setLots((prev) => prev.map((lot) => {
+        if (lot.id !== targetId && lot.listingId !== targetId) return lot;
+        // live_lots.version is monotonic — a stale event (out-of-order
+        // delivery, replayed gap) must never roll a newer snapshot back.
+        // Once applied the merge is authoritative: a re-open legitimately
+        // resets highBidMinor to 0.
+        if (dto && typeof dto.version === 'number' && dto.version < lot.version) {
+          return lot;
+        }
+        const next: LiveLotAggregate = { ...lot };
+        if (dto) {
+          next.status = dto.status;
+          if (typeof dto.highBidMinor === 'number') next.highBidMinor = dto.highBidMinor;
+          if (dto.highBidderId !== undefined) next.highBidderId = dto.highBidderId;
+          if (dto.winnerId !== undefined) next.winnerId = dto.winnerId;
+          if (dto.orderId !== undefined) next.orderId = dto.orderId;
+          if (typeof dto.version === 'number') next.version = dto.version;
+          if (dto.opensAt !== undefined) next.opensAt = dto.opensAt;
+          if (dto.closesAt !== undefined) next.closesAt = dto.closesAt;
+          if (dto.closedAt !== undefined) next.closedAt = dto.closedAt;
+          if (typeof dto.extensionCount === 'number') next.extensionCount = dto.extensionCount;
+          // Re-open starts a fresh bidding round — the previous round's
+          // bid telemetry must not linger on the panel.
+          if (dto.status === 'open') {
+            next.bidCount = undefined;
+            next.closeReason = null;
+          }
+        }
+        // Top-level fields (lot.extension carries no lot dto or version)
+        // — closes_at only ever moves forward, so a stale extension can
+        // never pull the deadline back.
+        if (
+          raw.closesAt === null
+          || (typeof raw.closesAt === 'string'
+            && (next.closesAt == null || raw.closesAt > next.closesAt))
+        ) {
+          next.closesAt = raw.closesAt as string | null;
+        }
+        if (typeof raw.extensionCount === 'number') {
+          next.extensionCount = Math.max(next.extensionCount, raw.extensionCount);
+        }
+        const reason = (raw.reason ?? raw.closeReason) as string | null | undefined;
+        if (reason !== undefined) next.closeReason = reason;
+        if (snapshot) next.snapshot = snapshot;
+        return next;
+      }));
+
+      // Sale stats — lot.closed and lot.sold both carry the closed lot
+      // and the hammer price; the lotId set dedupes a sale counted twice
+      // (sweep close fires both events; host close also lands here).
+      const highBid = typeof raw.highBidMinor === 'number'
+        ? raw.highBidMinor
+        : dto?.highBidMinor;
+      if (dto?.status === 'sold' && typeof highBid === 'number' && highBid > 0) {
+        recordSale(highBid, dto.id ?? targetId);
+      }
+    });
+
+    // Canonical resnapshot — when the transport drops more events than it
+    // can replay on this topic, refetch the lot list + chat history so a
+    // missed sweep close or a burst of bids can never leave stale state
+    // on the host surface.
+    const unsubResnapshot = realtimeClient?.onResnapshot((topic) => {
+      if (cancelled || topic !== liveSessionTopic(sessionId)) return;
+      const epoch = ++resnapshotEpoch.current;
+      void (async () => {
+        try {
+          const [{ lots: snapshot }, history] = await Promise.all([
+            fetchSessionLots(sessionId),
+            fetchStreamChatHistory(sessionId),
+          ]);
+          if (cancelled || epoch !== resnapshotEpoch.current) return;
+          setLots(snapshot.sort((a, b) => a.lotNumber - b.lotNumber));
+          setMessages(history);
+        } catch {
+          // Keep last-known state — the subscriptions stay live and the
+          // next resnapshot signal recovers.
+        }
+      })();
+    }) ?? null;
 
     return () => {
       cancelled = true;
       unsubChat();
       unsubViewers();
+      unsubBids();
       unsubEvents();
+      unsubResnapshot?.();
     };
-  }, [phase, sessionId, recordSale]);
+  }, [phase, sessionId, recordSale, realtimeClient]);
+
+  // Winner-initiated settlement lands on the topic as lot.order_created —
+  // the merged orderId on the current lot is the observable signal, so the
+  // panel swaps Settle → 'Order created' without a host action.
+  const activeLot = lots[currentLotIndex] ?? null;
+  useEffect(() => {
+    if (activeLot?.status === 'sold' && activeLot.orderId) {
+      setSettlementStatus((prev) => (
+        prev == null || prev === 'none' || prev === 'settling' ? 'order_created' : prev
+      ));
+    }
+  }, [activeLot]);
 
   // ── Publish camera + mic once the room is connected and the phase is
   //    live. Failure degrades honestly: the session stays live for lots and
@@ -250,6 +411,10 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       setLotsSold(0);
       setTotalSalesMinor(0);
       setSettlementStatus(null);
+      // New session, new event stream — drop the dedupe windows so a
+      // previous session's ids can never mask a fresh event.
+      seenBidIds.current.clear();
+      countedSaleLotIds.current.clear();
       startedAtRef.current = started.startedAt
         ? new Date(started.startedAt).getTime()
         : Date.now();

@@ -1381,6 +1381,13 @@ export interface LiveLotAggregate {
   closedAt: string | null;
   extensionCount: number;
   snapshot: LotSnapshot | null;
+  /** Realtime-only telemetry: cumulative accepted bids on this lot, from
+   *  `live.bid.placed` (`newBidCount`). The REST aggregate has no bid
+   *  count — this stays undefined until the first bid event lands. */
+  bidCount?: number;
+  /** Realtime-only close reason from `lot.closed`/`lot.passed`
+   *  ('host' | 'auto_close' | 'reserve_not_met' | 'no_bids'). */
+  closeReason?: string | null;
 }
 
 export interface LiveBid {
