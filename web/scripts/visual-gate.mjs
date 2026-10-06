@@ -4,6 +4,7 @@
 //   node scripts/visual-gate.mjs --theme=light
 //   node scripts/visual-gate.mjs --theme=both         # one run, both reports
 //   node scripts/visual-gate.mjs --surfaces=browse-1440,item-390
+//   node scripts/visual-gate.mjs --set=components --theme=both   # component tier
 //   node scripts/visual-gate.mjs --fail-on-drift      # stricter: any drift is a failure
 //   node scripts/visual-gate.mjs --theme=both --approve   # re-baseline what moved
 //
@@ -49,7 +50,15 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path';
 import { decodePng, encodePng } from './_png.mjs';
 import { BASE_URL, FROZEN_NOW_ISO, launchBrowser, openSurface, shoot } from './_chrome.mjs';
-import { SURFACES, THEMES, HARNESS_VERSION, baselinePath, parseSurfaceArg } from './_visual-surfaces.mjs';
+import {
+  THEMES,
+  HARNESS_VERSION,
+  baselinePath,
+  parseSurfaceArg,
+  resolveSurfaceSet,
+  manifestFileName,
+  allDeclaredSurfaceIds,
+} from './_visual-surfaces.mjs';
 import { settleForVisual } from './_visual-settle.mjs';
 
 const argv = process.argv.slice(2);
@@ -81,9 +90,18 @@ if (!(PASS_RATIO >= 0 && PASS_RATIO <= DRIFT_RATIO && DRIFT_RATIO <= 1)) {
   process.exit(2);
 }
 
+const setName = flag('set', 'pages');
+let surfaceSet;
+try {
+  surfaceSet = resolveSurfaceSet(setName);
+} catch (error) {
+  console.error(String(error?.message ?? error));
+  process.exit(2);
+}
+
 let surfaces;
 try {
-  surfaces = parseSurfaceArg(flag('surfaces', ''));
+  surfaces = parseSurfaceArg(flag('surfaces', ''), surfaceSet);
 } catch (error) {
   console.error(String(error?.message ?? error));
   process.exit(2);
@@ -201,7 +219,7 @@ for (const theme of themes) {
       r.verdict = 'APPROVED';
       console.log(`APPROVED ${r.id.padEnd(16)} current render is the new ${theme} baseline`);
     }
-    if (promoted.length) updateManifest(path.join(baselineDir, `manifest-${theme}.json`), theme, promoted);
+    if (promoted.length) updateManifest(path.join(baselineDir, manifestFileName(setName, theme)), theme, promoted);
   }
 
   const counts = count(results);
@@ -215,6 +233,7 @@ for (const theme of themes) {
   const report = {
     generatedAt: new Date().toISOString(),
     base: BASE_URL,
+    surfaceSet: setName,
     theme,
     approve: APPROVE,
     thresholds: { passRatio: PASS_RATIO, driftRatio: DRIFT_RATIO, tolerance: TOLERANCE, failOnDrift: FAIL_ON_DRIFT },
@@ -276,7 +295,9 @@ function loadOptOuts(file, baselineDir) {
   }
   const raw = Array.isArray(parsed?.entries) ? parsed.entries : [];
   const today = new Date().toISOString().slice(0, 10);
-  const declared = new Set(SURFACES.map((s) => s.id));
+  // opt-out.json is shared across surface sets — a component-tier entry is
+  // valid debt even when the pages gate is the one validating the file.
+  const declared = new Set(allDeclaredSurfaceIds());
   const entries = [];
   for (const e of raw) {
     const id = String(e?.id ?? '');
@@ -333,7 +354,7 @@ function updateManifest(file, theme, records) {
   }
   const byId = new Map((Array.isArray(manifest.surfaces) ? manifest.surfaces : []).map((s) => [s.id, s]));
   for (const r of records) {
-    const spec = SURFACES.find((s) => s.id === r.id);
+    const spec = surfaceSet.find((s) => s.id === r.id);
     const fileName = baselinePath(r.id, theme);
     const bytes = readFileSync(path.join(baselineDir, fileName));
     byId.set(r.id, {

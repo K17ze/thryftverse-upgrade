@@ -22,6 +22,9 @@
     "visual:gate": "node scripts/visual-gate.mjs",
     "visual:gate:both": "node scripts/visual-gate.mjs --theme=both",
     "visual:approve": "node scripts/visual-gate.mjs --theme=both --approve",
+    "visual:components": "node scripts/visual-gate.mjs --set=components --theme=both",
+    "visual:components:capture": "node scripts/visual-capture.mjs --set=components --theme=both",
+    "visual:components:approve": "node scripts/visual-gate.mjs --set=components --theme=both --approve",
     "perf:gate": "node scripts/perf-gate.mjs",
     "vitals:report": "node scripts/vitals-report.mjs",
     "vitals:gate": "node scripts/vitals-gate.mjs"

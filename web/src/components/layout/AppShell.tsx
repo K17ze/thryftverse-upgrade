@@ -13,7 +13,10 @@ import { useLocale } from '@/lib/i18n/useLocale';
 import { Spinner } from '@/components/ui/Spinner';
 
 /** Routes that render without the global chrome (auth, onboarding, immersive surfaces). */
-const CHROMELESS_PREFIXES = ['/auth', '/onboarding'];
+// /dev is fixture-mode-only instrumentation (the component catalogue 404s
+// under DATA_MODE=live); it must render on a bare canvas so the component
+// VRT baselines measure primitives, not surrounding app chrome.
+const CHROMELESS_PREFIXES = ['/auth', '/onboarding', '/dev'];
 
 /** Detail routes that keep the header but hide the mobile tab bar (pushed screens). */
 const IMMERSIVE_RE = /^\/(inbox|poster|look)\/.+/;

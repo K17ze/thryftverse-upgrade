@@ -4,6 +4,7 @@
 //   node scripts/visual-capture.mjs --theme=light         # second theme pass
 //   node scripts/visual-capture.mjs --theme=both          # both passes, one browser
 //   node scripts/visual-capture.mjs --surfaces=browse-1440,item-390
+//   node scripts/visual-capture.mjs --set=components --theme=both   # component tier
 //   node scripts/visual-capture.mjs --out=../research/audit-views/visual-candidate
 //
 // Needs a running production server in fixture mode:
@@ -18,7 +19,14 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, openSurface, shoot, BASE_URL, FROZEN_NOW_ISO } from './_chrome.mjs';
-import { SURFACES, THEMES, HARNESS_VERSION, parseSurfaceArg, baselinePath } from './_visual-surfaces.mjs';
+import {
+  THEMES,
+  HARNESS_VERSION,
+  parseSurfaceArg,
+  baselinePath,
+  resolveSurfaceSet,
+  manifestFileName,
+} from './_visual-surfaces.mjs';
 import { settleForVisual } from './_visual-settle.mjs';
 
 const argv = process.argv.slice(2);
@@ -30,7 +38,22 @@ const flag = (name, fallback) => {
 const themeArg = flag('theme', 'dark');
 const themes = themeArg === 'both' ? [...THEMES] : [themeArg];
 const outDir = path.resolve(flag('out', '../research/audit-views/visual-baseline'));
-const only = parseSurfaceArg(flag('surfaces', ''));
+const setName = flag('set', 'pages');
+
+let surfaceSet;
+try {
+  surfaceSet = resolveSurfaceSet(setName);
+} catch (error) {
+  console.error(String(error?.message ?? error));
+  process.exit(2);
+}
+let only;
+try {
+  only = parseSurfaceArg(flag('surfaces', ''), surfaceSet);
+} catch (error) {
+  console.error(String(error?.message ?? error));
+  process.exit(2);
+}
 
 const badTheme = themes.find((t) => !THEMES.includes(t));
 if (badTheme) {
@@ -89,10 +112,11 @@ for (const surface of only) {
 }
 
 writeFileSync(
-  path.join(outDir, `manifest-${theme}.json`),
+  path.join(outDir, manifestFileName(setName, theme)),
   `${JSON.stringify(
     {
       harnessVersion: HARNESS_VERSION,
+      surfaceSet: setName,
       theme,
       frozenClock: FROZEN_NOW_ISO,
       base: BASE_URL,

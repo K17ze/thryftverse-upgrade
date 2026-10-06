@@ -1,0 +1,91 @@
+{
+  "harnessVersion": "1",
+  "surfaceSet": "components",
+  "theme": "dark",
+  "frozenClock": "2026-10-05T12:00:00.000Z",
+  "base": "http://localhost:3017",
+  "capturedAt": "2026-10-06T23:33:16.326Z",
+  "surfaces": [
+    {
+      "id": "cmp-button-1280",
+      "route": "/dev/component-catalogue?section=button",
+      "viewport": "1280x810@1x",
+      "theme": "dark",
+      "file": "cmp-button-1280__dark.png",
+      "bytes": 48114,
+      "sha256": "4b7bf5f6d4aa50df5e6894c7b2ec8aaeea29e9e2eb0f5e7198be2f8de47b95d7",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-icon-button-1280",
+      "route": "/dev/component-catalogue?section=icon-button",
+      "viewport": "1280x530@1x",
+      "theme": "dark",
+      "file": "cmp-icon-button-1280__dark.png",
+      "bytes": 23941,
+      "sha256": "2fb856093ae6a385bcdf0c0e272a0aae59db600ff2d74292f05800cd3f216ef8",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-chip-1280",
+      "route": "/dev/component-catalogue?section=chip",
+      "viewport": "1280x300@1x",
+      "theme": "dark",
+      "file": "cmp-chip-1280__dark.png",
+      "bytes": 18912,
+      "sha256": "6550008350c6e860ddb3ce76e52ed00779d64733848e9f4dd471ff7705fbedb4",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-segmented-1280",
+      "route": "/dev/component-catalogue?section=segmented",
+      "viewport": "1280x310@1x",
+      "theme": "dark",
+      "file": "cmp-segmented-1280__dark.png",
+      "bytes": 14251,
+      "sha256": "d779f11ab1b2e6be4eedf4bd4f42a064e57c7e1028d5bae6039175bd94a0195f",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-notice-1280",
+      "route": "/dev/component-catalogue?section=notice",
+      "viewport": "1280x720@1x",
+      "theme": "dark",
+      "file": "cmp-notice-1280__dark.png",
+      "bytes": 38824,
+      "sha256": "e565e2924c17b7ee30e690f7cb449584ee33329bfb8742bdb0a9778887d7c487",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-section-1280",
+      "route": "/dev/component-catalogue?section=section",
+      "viewport": "1280x500@1x",
+      "theme": "dark",
+      "file": "cmp-section-1280__dark.png",
+      "bytes": 21155,
+      "sha256": "2ef58b9ad2e3584585fec9a22c339b04272dc0ded984f1ac22cda9b14a211cb0",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-data-table-1280",
+      "route": "/dev/component-catalogue?section=data-table",
+      "viewport": "1280x550@1x",
+      "theme": "dark",
+      "file": "cmp-data-table-1280__dark.png",
+      "bytes": 27813,
+      "sha256": "98112a9a51047a61ce75e78032619079bcbf9dc8b15be4ef932a775625ab62de",
+      "consoleErrors": []
+    },
+    {
+      "id": "cmp-range-slider-1280",
+      "route": "/dev/component-catalogue?section=range-slider",
+      "viewport": "1280x410@1x",
+      "theme": "dark",
+      "file": "cmp-range-slider-1280__dark.png",
+      "bytes": 10446,
+      "sha256": "1185d23f130a21979a4dbf4673852a2e4fe82a43094664d07a8f95faaa3c68c1",
+      "consoleErrors": []
+    }
+  ],
+  "failures": []
+}

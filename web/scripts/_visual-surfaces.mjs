@@ -31,6 +31,79 @@ export const SURFACES = [
   { id: 'statement-1440', route: '/accessibility', width: 1440, height: 900, why: 'public accessibility statement: prose measure, inline link targets, disclosure contrast' },
 ];
 
+/**
+ * Component tier — the per-primitive equivalent of the page list above
+ * (the repo has no storybook; /dev/component-catalogue is the fixture-mode
+ * sheet that renders each ui/ primitive in its meaningful states). One
+ * surface per primitive, not per state: the sheet pins every variant in a
+ * single deterministic frame, so a diff names the family that moved and
+ * the 4×4 cell hotspots point at the state.
+ *
+ * Kept as a separate set (`--set=components`) on purpose: the page tier
+ * guards whole-surface composition while this tier guards the design
+ * system's atoms — a chrome change must never flag a component baseline,
+ * and a Button restyle must never fail a page gate on an unrelated
+ * surface. Same harness, same manifest/opt-out conventions, own manifest
+ * file (manifestFileName below) so the two tiers never overwrite each
+ * other's record of what a baseline means.
+ *
+ * Heights are fitted, not generous, for two reasons: shoot() pins
+ * fullPage:false, so the declared height must cover the sheet's rendered
+ * depth or the bottom of the specimen grid silently drops out of
+ * coverage; and diffRatio divides by total pixels, so a mostly-blank
+ * canvas dilutes a real change toward the pass threshold. Heights below
+ * are measured content depth + ~40px of raster headroom — when a sheet
+ * grows, raise its height rather than letting the bottom row fall out of
+ * coverage (the gate catches a clipped sheet as a size-change FAIL, but
+ * the failure names the symptom, not the cause).
+ */
+export const COMPONENT_SURFACES = [
+  { id: 'cmp-button-1280', route: '/dev/component-catalogue?section=button', width: 1280, height: 810, why: 'Button: 5 variants × 3 sizes + disabled, icon/iconFilled, fullWidth' },
+  { id: 'cmp-icon-button-1280', route: '/dev/component-catalogue?section=icon-button', width: 1280, height: 530, why: 'IconButton: all 7 chrome flags + default, filled/size/disabled/href, iconClassName tints, on-media stage' },
+  { id: 'cmp-chip-1280', route: '/dev/component-catalogue?section=chip', width: 1280, height: 300, why: 'Chip: toggle rest/selected, icon, removable token, href navigation, disabled' },
+  { id: 'cmp-segmented-1280', route: '/dev/component-catalogue?section=segmented', width: 1280, height: 310, why: 'SegmentedControl: 2-option and 3-option with counts' },
+  { id: 'cmp-notice-1280', route: '/dev/component-catalogue?section=notice', width: 1280, height: 720, why: 'Notice: 5 tones card edge + icon, band edge, quiet action slot' },
+  { id: 'cmp-section-1280', route: '/dev/component-catalogue?section=section', width: 1280, height: 500, why: 'Section: bordered/unbordered, href + quiet action chrome' },
+  { id: 'cmp-data-table-1280', route: '/dev/component-catalogue?section=data-table', width: 1280, height: 550, why: 'DataTable: populated tri-state sort, row-header, numeric columns, isLoading skeleton' },
+  { id: 'cmp-range-slider-1280', route: '/dev/component-catalogue?section=range-slider', width: 1280, height: 410, why: 'RangeSlider: spread thumbs, histogram, coincident thumbs, disabled' },
+];
+
+/**
+ * Named surface sets. `pages` is the default everywhere so existing
+ * scripts, manifests and muscle memory keep working unchanged; the
+ * component tier opts in via --set=components.
+ */
+export const SURFACE_SETS = {
+  pages: SURFACES,
+  components: COMPONENT_SURFACES,
+};
+
+export function resolveSurfaceSet(name) {
+  const set = SURFACE_SETS[name];
+  if (!set) {
+    throw new Error(`unknown surface set "${name}" — expected one of: ${Object.keys(SURFACE_SETS).join(', ')}`);
+  }
+  return set;
+}
+
+/**
+ * opt-out.json is shared by both tiers, so id validation must accept the
+ * union — a cmp-* entry is legitimate coverage debt even when the pages
+ * gate is the one reading the file.
+ */
+export function allDeclaredSurfaceIds() {
+  return Object.values(SURFACE_SETS).flat().map((s) => s.id);
+}
+
+/**
+ * One manifest per set+theme — pages keep the historical manifest-<theme>.json
+ * names; other sets claim manifest-<set>-<theme>.json so a tier run never
+ * rewrites another tier's record.
+ */
+export function manifestFileName(setName, theme) {
+  return setName === 'pages' ? `manifest-${theme}.json` : `manifest-${setName}-${theme}.json`;
+}
+
 export const THEMES = ['dark', 'light'];
 
 // Bump when the pinned rendering conditions change (viewport math, frozen
@@ -41,12 +114,12 @@ export function surfaceIds() {
   return SURFACES.map((s) => s.id);
 }
 
-export function parseSurfaceArg(value) {
-  if (!value) return SURFACES;
+export function parseSurfaceArg(value, surfaces = SURFACES) {
+  if (!value) return surfaces;
   const wanted = value.split(',').map((v) => v.trim()).filter(Boolean);
-  const unknown = wanted.filter((w) => !SURFACES.some((s) => s.id === w));
+  const unknown = wanted.filter((w) => !surfaces.some((s) => s.id === w));
   if (unknown.length) throw new Error(`unknown surface id(s): ${unknown.join(', ')}`);
-  return SURFACES.filter((s) => wanted.includes(s.id));
+  return surfaces.filter((s) => wanted.includes(s.id));
 }
 
 export function baselinePath(id, theme) {

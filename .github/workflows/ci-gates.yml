@@ -325,8 +325,10 @@ jobs:
           for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
           npm run visual:gate -- --theme=both --baseline=../research/audit-views/visual-baseline --out=../research/audit-views/visual-current
           status=$?
+          npm run visual:gate -- --set=components --theme=both --baseline=../research/audit-views/visual-baseline --out=../research/audit-views/visual-current
+          comp=$?
           kill %1
-          exit $status
+          exit $(( status || comp ))
       - name: Upload captures
         if: always()
         uses: actions/upload-artifact@v4
