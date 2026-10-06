@@ -706,6 +706,58 @@ describe('P1-3 — clear-then-research uses the cleared payload', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
+// W34 — server refinementGuides drive the filter rails on a cold cache
+// ════════════════════════════════════════════════════════════════════════════
+
+describe('W34 — refinementGuides ground the rails in the match pool', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Cold cache: the local listing set is empty, so the cache-derived
+    // rails have nothing to offer.
+    fetchHomeFeedMock.mockResolvedValue(feedPage([]));
+  });
+
+  it('server guides replace the cache-derived rails; clearing them restores the fallback', async () => {
+    const renderer = await mount(
+      <BackendDataProvider>
+        <FiltersProbe />
+      </BackendDataProvider>,
+    );
+
+    // Cold cache → no chips to show.
+    expect(filters.availableCategories).toEqual([]);
+    expect(filters.brandSuggestions).toEqual([]);
+
+    await act(async () => {
+      filters.applyServerGuides({
+        categories: [
+          { value: 'Jackets', count: 9 },
+          { value: 'Boots', count: 4 },
+        ],
+        brands: [{ value: 'Barbour', count: 6 }],
+        colors: [],
+      });
+    });
+
+    // The chips are grounded in what actually matched — present even
+    // though the local cache is empty.
+    expect(filters.availableCategories).toEqual([
+      { category: 'Jackets', count: 9 },
+      { category: 'Boots', count: 4 },
+    ]);
+    expect(filters.brandSuggestions).toEqual(['Barbour']);
+
+    await act(async () => {
+      filters.applyServerGuides(null);
+    });
+    expect(filters.availableCategories).toEqual([]);
+    expect(filters.brandSuggestions).toEqual([]);
+
+    act(() => { renderer.unmount(); });
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
 // P2 — moodboard multi-delete / bring-to-front reconcile on partial failure
 // ════════════════════════════════════════════════════════════════════════════
 

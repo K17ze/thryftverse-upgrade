@@ -3,6 +3,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { Listing } from '../../domain';
 import { visualSearch } from '../../services/listingsApi';
 import type {
+  VisualSearchEmbeddingRanking,
+  VisualSearchRefinementGuides } from '../../services/listingsApi';
+import type {
   ResultStatus,
   VisualSearchFacetCounts,
   VisualSearchFilterPayload,
@@ -12,6 +15,14 @@ interface Params {
   imageUri: string | null;
   buildFilterPayload: () => VisualSearchFilterPayload;
   filterCachedListings: (payload: VisualSearchFilterPayload) => Listing[];
+  /**
+   * W26-G: forwards the response's `refinementGuides` — the dominant facets
+   * of the matched pool — to the filters hook so its rails can be grounded
+   * in what actually matched rather than the local listing cache. Called
+   * with `null` whenever the displayed results did not come from the API's
+   * own candidate set (cache substitution / failure / reset).
+   */
+  onRetrievalGuides?: (guides: VisualSearchRefinementGuides | null) => void;
 }
 
 // Search-in-flight domain for VisualSearchScreen: status machine, result set,
@@ -19,13 +30,20 @@ interface Params {
 // visual search with a monotonic sequence + AbortController so a newer
 // crop/filter/refresh can never be overwritten by a stale response, and falls
 // back to client-side filtering of cached listings on failure.
-export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCachedListings }: Params) {
+export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCachedListings, onRetrievalGuides }: Params) {
   const [status, setStatus] = useState<ResultStatus>('idle');
   const [results, setResults] = useState<Listing[]>([]);
   const [facetCounts, setFacetCounts] = useState<VisualSearchFacetCounts>(null);
   const [visualMatching, setVisualMatching] = useState(false);
   const [similarityMethod, setSimilarityMethod] = useState<string | undefined>(undefined);
   const [resultNote, setResultNote] = useState<string | undefined>(undefined);
+  // O27/W26-G honesty disclosures: the per-item retrieval leg map, the
+  // embedding leg's coverage disclosure, and the full-scope match total.
+  // All describe the API's own candidate set only — they are cleared
+  // whenever the displayed results come from the local cache instead.
+  const [matchMethodById, setMatchMethodById] = useState<Record<string, string> | undefined>(undefined);
+  const [matchCount, setMatchCount] = useState<number | undefined>(undefined);
+  const [embeddingRanking, setEmbeddingRanking] = useState<VisualSearchEmbeddingRanking | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
 
   // ── R24 region-of-interest ────────────────────────────────────────
@@ -119,6 +137,10 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
       // Network/parse failure — try cached listings before declaring error.
       setFacetCounts(null);
       setQueryScope(undefined);
+      setMatchMethodById(undefined);
+      setMatchCount(undefined);
+      setEmbeddingRanking(undefined);
+      onRetrievalGuides?.(null);
       const cached = filterCachedListings(payload);
       if (cached.length > 0) {
         setResults(cached);
@@ -153,6 +175,10 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     // If the backend returned an explicit error AND no items AND the cached
     // fallback also produced nothing, show the error state — not empty.
     if (apiResult.error && items.length === 0 && !itemsFromCache) {
+      setMatchMethodById(undefined);
+      setMatchCount(undefined);
+      setEmbeddingRanking(undefined);
+      onRetrievalGuides?.(null);
       setStatus('error');
       return;
     }
@@ -172,6 +198,14 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
         : null,
     );
 
+    // Same provenance rule for the O27/W26-G disclosures: per-item
+    // matchMethod, the embedding coverage block, the full-scope match
+    // total and the pool's refinement guides all describe the API's
+    // candidate set — never attach them to a cached substitution.
+    setMatchMethodById(itemsFromCache ? undefined : apiResult.matchMethodById);
+    setMatchCount(itemsFromCache ? undefined : apiResult.matchCount);
+    setEmbeddingRanking(itemsFromCache ? undefined : apiResult.embeddingRanking);
+    onRetrievalGuides?.(itemsFromCache ? null : apiResult.refinementGuides ?? null);
     setResults(items);
     setVisualMatching(itemsFromCache ? false : apiResult.visualMatching);
     setSimilarityMethod(itemsFromCache ? 'filter_only' : apiResult.similarityMethod);
@@ -185,7 +219,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     // matches, not the retrieval the API reported — the 'partial' banner
     // ("Some results from your saved data") is the honest state for them.
     setStatus(items.length > 0 ? (itemsFromCache ? 'partial' : 'populated') : 'empty');
-  }, [imageUri, buildFilterPayload, filterCachedListings, readImageAsBase64]);
+  }, [imageUri, buildFilterPayload, filterCachedListings, readImageAsBase64, onRetrievalGuides]);
 
   const handleRefresh = useCallback(async () => {
     if (!imageUri) return;
@@ -215,10 +249,14 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     setVisualMatching(false);
     setSimilarityMethod(undefined);
     setResultNote(undefined);
+    setMatchMethodById(undefined);
+    setMatchCount(undefined);
+    setEmbeddingRanking(undefined);
+    onRetrievalGuides?.(null);
     regionRef.current = null;
     setRegionState(null);
     setQueryScope(undefined);
-  }, [invalidatePendingSearch]);
+  }, [invalidatePendingSearch, onRetrievalGuides]);
 
   // A new photo invalidates any framed region — its coordinates describe
   // the previous image — AND any pending request: a response from the old
@@ -242,11 +280,72 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     regionRef.current = null;
     setRegionState(null);
     setQueryScope(undefined);
+    // The previous photo's retrieval disclosures don't describe the new
+    // query — drop them while the fresh search loads so a stale guide chip
+    // or coverage line can't linger under the new image.
+    setMatchMethodById(undefined);
+    setMatchCount(undefined);
+    setEmbeddingRanking(undefined);
+    onRetrievalGuides?.(null);
     if (status !== 'idle') {
       void runSearch();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- status/runSearch are intentionally read from this render only; depending on them would retrigger the search on unrelated state changes.
-  }, [imageUri, resetResults, invalidatePendingSearch]);
+  }, [imageUri, resetResults, invalidatePendingSearch, onRetrievalGuides]);
+
+  // ── Per-item provenance breakdown (O27) ───────────────────────────────
+  // matchMethodById is the authoritative per-item truth behind the
+  // pool-level similarityMethod: it counts how many DISPLAYED items each
+  // retrieval leg actually scored. Empty when the API annotated nothing.
+  const matchMethodBreakdown = useMemo(() => {
+    let embedding = 0;
+    let heuristic = 0;
+    let filterOnly = 0;
+    if (matchMethodById) {
+      for (const item of results) {
+        const m = matchMethodById[item.id];
+        if (m === 'media_embedding') embedding++;
+        else if (m === 'heuristic_color_features') heuristic++;
+        else if (m === 'filter_only') filterOnly++;
+      }
+    }
+    return { embedding, heuristic, filterOnly };
+  }, [matchMethodById, results]);
+
+  // ── Embedding coverage line (W26-G) ────────────────────────────────────
+  // "N of M items scored by visual match" — the embedding leg's honest
+  // coverage of the candidate pool. Surfaced only when the leg actually
+  // ran ('scored'); skipped/failed statuses are already covered by the
+  // method note's "heuristic, not AI" phrasing.
+  const coverageText = useMemo(() => {
+    if (!embeddingRanking || embeddingRanking.status !== 'scored') return undefined;
+    const total = embeddingRanking.candidateCount;
+    if (typeof total !== 'number' || total <= 0) return undefined;
+    const scored = Math.max(0, embeddingRanking.scoredCandidates);
+    return `${scored} of ${total} items scored by visual match`;
+  }, [embeddingRanking]);
+
+  // ── Quiet provenance line (O27) ───────────────────────────────────────
+  // The pool-level similarityMethod claims the strongest leg that scored
+  // ANY item; this line discloses displayed items whose truth is weaker —
+  // colour-heuristic items under an embedding claim, and items that got
+  // in on the shared filters alone. Never badges the strong items.
+  const provenanceText = useMemo(() => {
+    const poolIsVisual =
+      similarityMethod === 'media_embedding' ||
+      similarityMethod === 'heuristic_color_features';
+    if (!poolIsVisual) return undefined;
+    const parts: string[] = [];
+    if (similarityMethod === 'media_embedding' && matchMethodBreakdown.heuristic > 0) {
+      const n = matchMethodBreakdown.heuristic;
+      parts.push(`${n} item${n === 1 ? '' : 's'} by colour-match estimate`);
+    }
+    if (matchMethodBreakdown.filterOnly > 0) {
+      const n = matchMethodBreakdown.filterOnly;
+      parts.push(`${n} item${n === 1 ? '' : 's'} matched on filters only`);
+    }
+    return parts.length > 0 ? parts.join(' · ') : undefined;
+  }, [similarityMethod, matchMethodBreakdown]);
 
   // ── Honest integrated note ────────────────────────────────────────────
   // Labels the matching method truthfully. Never claims AI/ML when the
@@ -259,11 +358,24 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
         ? 'Results matched by colour similarity within the framed area (heuristic, not AI).'
         : 'Results matched by colour similarity (heuristic, not AI).';
     }
+    if (similarityMethod === 'media_embedding') {
+      // O27: 'media_embedding' is a ≥1-item pool claim. When the coverage
+      // line carries the fraction, keep the method line short rather than
+      // restating the backend note's "N of M" prose a second time. The
+      // blend is claimed only when a displayed item actually carries a
+      // heuristic score — otherwise the safe wording stands.
+      if (coverageText) {
+        return matchMethodBreakdown.heuristic > 0
+          ? 'Results matched by image embeddings blended with colour similarity.'
+          : 'Results matched by image embeddings.';
+      }
+      return resultNote;
+    }
     if (similarityMethod === 'filter_only') {
       return resultNote ?? 'Results matched by category, brand & description.';
     }
     return resultNote;
-  }, [similarityMethod, resultNote, queryScope]);
+  }, [similarityMethod, resultNote, queryScope, coverageText, matchMethodBreakdown]);
 
   return {
     status,
@@ -271,6 +383,9 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     facetCounts,
     visualMatching,
     similarityMethod,
+    matchCount,
+    coverageText,
+    provenanceText,
     refreshing,
     region,
     queryScope,

@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useRef } from 'react';
 import type { Listing } from '../../domain';
 import { useBackendData } from '../../context/BackendDataContext';
+import type { VisualSearchRefinementGuides } from '../../services/listingsApi';
 import type { VisualSearchFilterPayload } from '../../components/visualsearch/visualSearchTypes';
 
 // Multi-modal refinement domain for VisualSearchScreen: description text,
@@ -80,8 +81,26 @@ export function useVisualSearchFilters() {
     setSelectedStyleState(v);
   }, []);
 
-  // Derive available categories from listings for refinement chips.
+  // ── W26-G server refinement guides ────────────────────────────────────
+  // The response's `refinementGuides` are the dominant facets of the
+  // MATCHED POOL itself — counts over the candidate set, not the local
+  // cache. When present they replace the cache-derived rails below so a
+  // cold-cache session still gets chips grounded in what actually
+  // matched. The results hook pushes them through applyServerGuides and
+  // clears them (null) whenever the displayed set didn't come from the
+  // API's own candidates — a cached substitution gets cache rails back.
+  const [serverGuides, setServerGuides] = useState<VisualSearchRefinementGuides | null>(null);
+  const applyServerGuides = useCallback((guides: VisualSearchRefinementGuides | null) => {
+    setServerGuides(guides);
+  }, []);
+
+  // Derive available categories for refinement chips: the match pool's
+  // own dominant categories when the serve supplied guides, otherwise
+  // the local listing cache (pre-search / offline sessions).
   const availableCategories = useMemo(() => {
+    if (serverGuides) {
+      return serverGuides.categories.map((g) => ({ category: g.value, count: g.count }));
+    }
     const categoryMap = new Map<string, number>();
     for (const listing of listings) {
       const cat = (listing.category ?? '').trim();
@@ -93,10 +112,14 @@ export function useVisualSearchFilters() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8)
       .map(([category, count]) => ({ category, count }));
-  }, [listings]);
+  }, [serverGuides, listings]);
 
-  // Derive brand suggestions from listings (top brands).
+  // Brand suggestions follow the same source rule: pool-grounded values
+  // when guides arrived, top cached brands otherwise.
   const brandSuggestions = useMemo(() => {
+    if (serverGuides) {
+      return serverGuides.brands.map((g) => g.value);
+    }
     const brandMap = new Map<string, number>();
     for (const listing of listings) {
       const b = (listing.brand ?? '').trim();
@@ -108,7 +131,7 @@ export function useVisualSearchFilters() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([b]) => b);
-  }, [listings]);
+  }, [serverGuides, listings]);
 
   const buildFilterPayload = useCallback((): VisualSearchFilterPayload => {
     const f = filtersRef.current;
@@ -203,6 +226,7 @@ export function useVisualSearchFilters() {
     setSelectedStyle,
     availableCategories,
     brandSuggestions,
+    applyServerGuides,
     buildFilterPayload,
     filterCachedListings,
     hasActiveFilters,

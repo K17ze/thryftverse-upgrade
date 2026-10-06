@@ -33,7 +33,9 @@ vi.mock('expo-file-system/legacy', () => ({
 
 import { useVisualSearchResults } from '../hooks/visualsearch/useVisualSearchResults';
 import type { Listing } from '../domain';
-import type { VisualSearchResult } from '../services/listingsApi';
+import type {
+  VisualSearchRefinementGuides,
+  VisualSearchResult } from '../services/listingsApi';
 import type { VisualSearchFilterPayload } from '../components/visualsearch/visualSearchTypes';
 
 function deferred<T>() {
@@ -66,6 +68,7 @@ const buildFilterPayload = (): VisualSearchFilterPayload => ({
 });
 
 let filterCachedListingsMock: () => Listing[];
+let onRetrievalGuidesMock: ((guides: VisualSearchRefinementGuides | null) => void) | undefined;
 let latest: ReturnType<typeof useVisualSearchResults>;
 
 function Harness({ imageUri }: { imageUri: string | null }) {
@@ -73,6 +76,7 @@ function Harness({ imageUri }: { imageUri: string | null }) {
     imageUri,
     buildFilterPayload,
     filterCachedListings: filterCachedListingsMock,
+    onRetrievalGuides: onRetrievalGuidesMock,
   });
   return null;
 }
@@ -88,6 +92,7 @@ async function mount(imageUri: string | null) {
 beforeEach(() => {
   visualSearchMock.mockReset();
   filterCachedListingsMock = () => [];
+  onRetrievalGuidesMock = undefined;
 });
 
 // ---------------------------------------------------------------------------
@@ -244,5 +249,151 @@ describe('useVisualSearchResults — S20-02 fallback provenance', () => {
       styles: { Vintage: 2 },
     });
     expect(latest.status).toBe('populated');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// W34 — per-item matchMethod, embedding coverage, matchCount, guides
+// ---------------------------------------------------------------------------
+
+describe('useVisualSearchResults — W34 retrieval disclosures', () => {
+  it('surfaces embedding coverage, per-item provenance, matchCount and guides', async () => {
+    const items = [makeListing('api-1'), makeListing('api-2'), makeListing('api-3')];
+    const onGuides = vi.fn();
+    onRetrievalGuidesMock = onGuides;
+    const guides = {
+      categories: [{ value: 'Jackets', count: 9 }],
+      brands: [{ value: 'Barbour', count: 4 }],
+      colors: [{ value: 'Black', count: 6 }],
+    };
+    visualSearchMock.mockResolvedValue({
+      listings: items,
+      source: 'api',
+      visualMatching: true,
+      similarityMethod: 'media_embedding',
+      retrievalMeta: {
+        method: 'media_embedding',
+        embedderConfigured: true,
+        queryScope: 'whole_image',
+      },
+      matchCount: 132,
+      matchMethodById: {
+        'api-1': 'media_embedding',
+        'api-2': 'heuristic_color_features',
+        'api-3': 'filter_only',
+      },
+      embeddingRanking: { status: 'scored', scoredCandidates: 12, candidateCount: 60 },
+      refinementGuides: guides,
+      note: 'Results ranked by stored image embeddings blended with colour similarity — 12 of 60 candidates have embeddings; the rest keep their heuristic rank.',
+    } satisfies VisualSearchResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    expect(latest.results).toEqual(items);
+    // Coverage comes from embeddingRanking — not parsed out of the note.
+    expect(latest.coverageText).toBe('12 of 60 items scored by visual match');
+    // Per-item truth under the pool-level 'media_embedding' claim: one
+    // heuristic item and one filter-only item among the displayed set.
+    expect(latest.provenanceText).toBe(
+      '1 item by colour-match estimate · 1 item matched on filters only');
+    // Full-scope total rides through for the "N of M items" kicker.
+    expect(latest.matchCount).toBe(132);
+    // The pool's refinement guides reach the filters hook verbatim.
+    expect(onGuides).toHaveBeenCalledWith(guides);
+    // The method line stays short — the coverage line carries the
+    // fraction, so the note's "12 of 60" prose isn't restated.
+    expect(latest.honestNoteText).toBe(
+      'Results matched by image embeddings blended with colour similarity.');
+    expect(latest.status).toBe('populated');
+  });
+
+  it('a cached substitution drops every API disclosure and clears the guides', async () => {
+    const cached = makeListing('cached-1');
+    filterCachedListingsMock = () => [cached];
+    const onGuides = vi.fn();
+    onRetrievalGuidesMock = onGuides;
+    visualSearchMock.mockResolvedValue({
+      // The API scored an embedding-ranked pool — but produced no items,
+      // so the cache supplies the displayed set. Its disclosures describe
+      // a different collection and must not travel with it (S20-02).
+      listings: [],
+      source: 'api',
+      visualMatching: true,
+      similarityMethod: 'media_embedding',
+      matchCount: 40,
+      matchMethodById: { 'api-x': 'media_embedding' },
+      embeddingRanking: { status: 'scored', scoredCandidates: 5, candidateCount: 40 },
+      refinementGuides: {
+        categories: [{ value: 'Jackets', count: 3 }],
+        brands: [],
+        colors: [],
+      },
+    } satisfies VisualSearchResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    expect(latest.results).toEqual([cached]);
+    expect(latest.coverageText).toBeUndefined();
+    expect(latest.provenanceText).toBeUndefined();
+    expect(latest.matchCount).toBeUndefined();
+    expect(onGuides).toHaveBeenLastCalledWith(null);
+    expect(latest.status).toBe('partial');
+  });
+
+  it('discloses filter-only items inside a heuristic pool', async () => {
+    const items = [makeListing('api-1'), makeListing('api-2'), makeListing('api-3')];
+    visualSearchMock.mockResolvedValue({
+      listings: items,
+      source: 'api',
+      visualMatching: true,
+      similarityMethod: 'heuristic_color_features',
+      matchMethodById: {
+        'api-1': 'heuristic_color_features',
+        'api-2': 'filter_only',
+        'api-3': 'filter_only',
+      },
+    } satisfies VisualSearchResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    // Two displayed items were never colour-scored — they surfaced on the
+    // shared filters alone, and the quiet line says so.
+    expect(latest.provenanceText).toBe('2 items matched on filters only');
+    expect(latest.coverageText).toBeUndefined();
+    expect(latest.honestNoteText).toBe(
+      'Results matched by colour similarity (heuristic, not AI).');
+  });
+
+  it('a skipped embedding leg adds no coverage line', async () => {
+    visualSearchMock.mockResolvedValue({
+      listings: [makeListing('api-1')],
+      source: 'api',
+      visualMatching: true,
+      similarityMethod: 'heuristic_color_features',
+      // Region-scoped queries skip the embedding leg — the honest
+      // "heuristic" method note already covers it; no coverage line.
+      embeddingRanking: {
+        status: 'skipped_region_scope',
+        scoredCandidates: 0,
+        candidateCount: 30,
+      },
+    } satisfies VisualSearchResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    expect(latest.coverageText).toBeUndefined();
+    expect(latest.provenanceText).toBeUndefined();
   });
 });

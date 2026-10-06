@@ -297,6 +297,53 @@ export interface VisualSearchRegion {
   height: number;
 }
 
+/**
+ * W26-G: server-derived refinement guides — the dominant facets of the
+ * match pool itself (category/brand counts over the candidate set, plus
+ * colour-vocabulary hits in the pool's own text). The refinement bar can
+ * render these as chips grounded in what actually matched; absent when
+ * the pool was empty. Mirrors the web contract
+ * (web/src/lib/api/services/visualSearch.ts).
+ */
+export interface VisualSearchRefinementGuides {
+  categories: { value: string; count: number }[];
+  brands: { value: string; count: number }[];
+  colors: { value: string; count: number }[];
+}
+
+/**
+ * W26-G: disclosure of the media-embedding ranking leg. `status` names
+ * exactly why embedding scores did or did not contribute:
+ *   'scored'               — ≥1 candidate ranked on stored embeddings
+ *   'no_serving_lineage'   — no 'ready' embeddings on this deploy
+ *   'no_query_embedding'   — upload bytes match no embedded asset (there
+ *                            is no request-time image encoder)
+ *   'no_bound_media'       — candidates carry no bound media assets
+ *   'skipped_region_scope' — a region-scoped query can't reuse whole-
+ *                            image asset embeddings
+ *   'unavailable'          — the lookup failed open to histogram ranking
+ * Mirrors the web contract.
+ */
+export interface VisualSearchEmbeddingRanking {
+  status:
+    | 'scored'
+    | 'no_serving_lineage'
+    | 'no_query_embedding'
+    | 'no_bound_media'
+    | 'skipped_region_scope'
+    | 'unavailable';
+  scoredCandidates: number;
+  /**
+   * O27: the candidate-pool size the score count is measured against —
+   * scoredCandidates/candidateCount is the embedding leg's coverage.
+   * Still the honest denominator on a skipped leg (0 of N scored).
+   */
+  candidateCount?: number;
+  method?: string;
+  degraded?: boolean;
+  degradedReason?: string;
+}
+
 export interface VisualSearchResult {
   listings: DisplayReadyListing[];
   source: 'api' | 'fallback';
@@ -323,8 +370,28 @@ export interface VisualSearchResult {
   };
   /** F08: Per-facet-value candidate counts from the retrieval scope. */
   facets?: VisualSearchFacets;
-  /** F08: Total listings matching the full filter scope (pre-limit). */
+  /** F08: Total listings matching the full filter scope, before the
+   *  candidate cap / limit trim. */
   matchCount?: number;
+  /** W26-G: dominant facets of the matched pool — refinement chips the
+   *  server can honestly ground in "what matched". */
+  refinementGuides?: VisualSearchRefinementGuides;
+  /** W26-G: the embedding leg's honest outcome, when a query image was
+   *  decoded. */
+  embeddingRanking?: VisualSearchEmbeddingRanking;
+  /**
+   * O27: listing id → which retrieval leg produced that item's score
+   * ('media_embedding' | 'heuristic_color_features' | 'filter_only').
+   * The response-level `similarityMethod` is pool-level ('media_embedding'
+   * as soon as one item was embedding-scored); this map is the
+   * authoritative per-item truth for provenance labelling.
+   */
+  matchMethodById?: Record<string, string>;
+  /** W26-G multi-object: listing id → index of the request `regions`
+   *  entry that produced its best score. Only present when the request
+   *  framed more than one object (mobile sends `region` only today, so
+   *  this is contract-carried, not yet surfaced). */
+  objectIndexById?: Record<string, number>;
   note?: string;
   error?: string;
 }
@@ -395,7 +462,20 @@ export async function visualSearch(params: {
       note?: string;
       facets?: VisualSearchFacets;
       matchCount?: number;
-      items?: ApiListingRow[];
+      refinementGuides?: VisualSearchRefinementGuides;
+      embeddingRanking?: VisualSearchEmbeddingRanking;
+      items?: (ApiListingRow & {
+        objectIndex?: number;
+        objectScores?: (number | null)[];
+        /**
+         * O27: per-candidate retrieval provenance — which leg produced
+         * this item's score ('media_embedding' |
+         * 'heuristic_color_features' | 'filter_only'). The response-level
+         * similarityMethod is pool-level; this field is the authoritative
+         * per-item truth for labelling.
+         */
+        matchMethod?: string;
+      })[];
     }>('/visual-search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -417,6 +497,24 @@ export async function visualSearch(params: {
     }, params.signal ? { signal: params.signal } : undefined);
 
     const rows = Array.isArray(payload.items) ? payload.items : [];
+    // Per-candidate annotations arrive on the raw rows, not through the
+    // listing mapper — collect them before mapping so the results surface
+    // can label each item's real provenance (O27) instead of inheriting
+    // the pool-level similarityMethod claim.
+    const matchMethodById: Record<string, string> = {};
+    const objectIndexById: Record<string, number> = {};
+    let hasMatchMethod = false;
+    let hasObjectIndex = false;
+    for (const row of rows) {
+      if (typeof row.matchMethod === 'string') {
+        matchMethodById[row.id] = row.matchMethod;
+        hasMatchMethod = true;
+      }
+      if (typeof row.objectIndex === 'number') {
+        objectIndexById[row.id] = row.objectIndex;
+        hasObjectIndex = true;
+      }
+    }
     return {
       listings: mapBackendListings(rows),
       source: 'api',
@@ -425,6 +523,10 @@ export async function visualSearch(params: {
       retrievalMeta: payload.retrievalMeta,
       facets: payload.facets,
       matchCount: payload.matchCount,
+      refinementGuides: payload.refinementGuides,
+      embeddingRanking: payload.embeddingRanking,
+      matchMethodById: hasMatchMethod ? matchMethodById : undefined,
+      objectIndexById: hasObjectIndex ? objectIndexById : undefined,
       note: payload.note,
       // A successful empty response is an empty state, not an error — with
       // retrieval-scoped facets (F08) a legitimate zero-match scope must

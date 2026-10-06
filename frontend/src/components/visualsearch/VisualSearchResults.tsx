@@ -18,6 +18,19 @@ interface Props {
   status: ResultStatus;
   results: Listing[];
   honestNoteText?: string;
+  /**
+   * F08: total listings matching the full filter scope (pre-limit). When
+   * it exceeds the rendered count the kicker says "N of M items" — the
+   * honest scope total, not just what's on screen.
+   */
+  matchCount?: number;
+  /** W26-G: embedding-leg coverage line ("N of M items scored by visual
+   *  match"), surfaced only when the leg ran. */
+  coverageText?: string;
+  /** O27: quiet per-item provenance summary ("3 items matched on filters
+   *  only") — only when displayed items carry a weaker match leg than the
+   *  pool-level claim. */
+  provenanceText?: string;
   refreshing: boolean;
   onRefresh: () => void;
   onPressItem: (item: Listing) => void;
@@ -42,6 +55,9 @@ function VisualSearchResultsBase({
   status,
   results,
   honestNoteText,
+  matchCount,
+  coverageText,
+  provenanceText,
   refreshing,
   onRefresh,
   onPressItem,
@@ -125,11 +141,18 @@ function VisualSearchResultsBase({
   );
 
   const renderHonestNote = () => {
-    if (!honestNoteText) return null;
+    // The disclosure line carries the coverage + per-item provenance truth
+    // in one quiet run — a second muted text under the method note, not a
+    // badge rail.
+    const disclosureLine = [coverageText, provenanceText].filter(Boolean).join(' · ');
+    if (!honestNoteText && !disclosureLine) return null;
     return (
       <View style={styles.honestNote}>
         <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} accessible={false} aria-hidden={true} />
-        <Text style={styles.honestNoteText}>{honestNoteText}</Text>
+        <View style={styles.honestNoteBody}>
+          {honestNoteText ? <Text style={styles.honestNoteText}>{honestNoteText}</Text> : null}
+          {disclosureLine ? <Text style={styles.honestNoteMeta}>{disclosureLine}</Text> : null}
+        </View>
       </View>
     );
   };
@@ -157,7 +180,13 @@ function VisualSearchResultsBase({
   const renderHeader = () => (
     <DiscoverySectionHeader
       title="Results"
-      kicker={`${results.length} item${results.length === 1 ? '' : 's'}`}
+      // matchCount is the full-scope total before the limit trim — when it
+      // exceeds the rendered set, "N of M items" is the honest count.
+      kicker={
+        typeof matchCount === 'number' && matchCount > results.length
+          ? `${results.length} of ${matchCount} items`
+          : `${results.length} item${results.length === 1 ? '' : 's'}`
+      }
       actionLabel={isCurrentSaved ? 'Saved' : 'Save search'}
       onAction={isCurrentSaved ? undefined : onSaveSearch}
     />

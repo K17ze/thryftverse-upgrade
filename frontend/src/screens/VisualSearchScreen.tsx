@@ -64,6 +64,7 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
     setSelectedStyle,
     availableCategories,
     brandSuggestions,
+    applyServerGuides,
     buildFilterPayload,
     filterCachedListings,
     hasActiveFilters,
@@ -73,13 +74,22 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
     status,
     results,
     facetCounts,
+    matchCount,
+    coverageText,
+    provenanceText,
     refreshing,
     region,
     applyRegion,
     runSearch,
     handleRefresh,
     resetResults,
-    honestNoteText } = useVisualSearchResults({ imageUri, buildFilterPayload, filterCachedListings });
+    honestNoteText } = useVisualSearchResults({
+    imageUri,
+    buildFilterPayload,
+    filterCachedListings,
+    // W26-G: the serve's pool-grounded refinement guides drive the
+    // category/brand rails when present (cold-cache sessions included).
+    onRetrievalGuides: applyServerGuides });
 
   const {
     isCurrentSaved,
@@ -232,6 +242,9 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
             status={status}
             results={results}
             honestNoteText={honestNoteText}
+            matchCount={matchCount}
+            coverageText={coverageText}
+            provenanceText={provenanceText}
             refreshing={refreshing}
             onRefresh={handleRefresh}
             onPressItem={handlePressItem}

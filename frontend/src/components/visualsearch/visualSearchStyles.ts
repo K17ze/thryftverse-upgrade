@@ -159,11 +159,20 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     marginBottom: Space.sm,
     backgroundColor: colors.surface,
     borderRadius: Radius.md },
+  honestNoteBody: {
+    flex: 1 },
   honestNoteText: {
-    flex: 1,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
+    lineHeight: TypographyV2.meta.size + 3 },
+  // Quieter secondary line — coverage/provenance disclosures sit under the
+  // method note in muted type, never as a second badge or banner.
+  honestNoteMeta: {
+    marginTop: 2,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
     lineHeight: TypographyV2.meta.size + 3 },
 
   // ── Offline / partial banners ─────────────────────────────────────────
