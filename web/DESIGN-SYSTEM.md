@@ -106,7 +106,7 @@ Radius: `rounded-sm`(4) `rounded-md`(8) `rounded-lg`(12) `rounded-xl`(16)
 Media/fields use `rounded-lg`/`rounded-xl`. Nothing over `rounded-xl` except
 sheets, rails, pills/avatars.
 
-Aspect rungs: `aspect-product`(4/5) `aspect-portrait`(3/4)
+Aspect rungs (five): `aspect-product`(4/5) `aspect-portrait`(3/4)
 `aspect-landscape`(4/3) `aspect-hero`(16/10) `aspect-story`(9/16) — media
 frames and their skeletons take the named rung, never a literal ratio, so
 placeholder and final geometry always match.
@@ -159,18 +159,41 @@ Utilities: `pressable` (press feedback), `tnum`, `skeleton`, `clamp-1`,
   'pricetag','tag'), `filled` (selected state), `size`, `className`.
 - `Button` — `variant`: primary|secondary|quiet|outline|danger;
   `size`: sm|md|lg; `icon`, `fullWidth`.
-- `IconButton` — `name`, `filled`, `size` (glyph px; hit stays 44px),
-  `href` (renders a link on the same chrome contract), plus ONE mutually
-  exclusive chrome flag: `onMedia` (transparent on media — scrim text +
-  drop-shadow), `onMediaFilled` (filled `bg-overlay` circle on bare media)
-  or `contained` (`surface-alt` chrome for inputs/selected surfaces).
+- `IconButton` — `name`, `filled` (selected-state glyph), `size` (visible
+  glyph px, default 22 — the `h-11 w-11` hit stays 44px; chrome is
+  separate), `href` (renders a real link on the identical chrome
+  contract; a `disabled` link renders the same chrome inert —
+  `role="link" aria-disabled`, out of tab order), plus ONE mutually
+  exclusive chrome flag, enforced as a disjoint prop union: `onMedia`
+  (transparent on media — scrim text + `drop-scrim`, scrim-tinted hover),
+  `onMediaFilled` (filled `bg-overlay` circle on bare media — media
+  contrast) or `contained` (`surface-alt` chrome → `surface-raised`
+  hover, for inputs/selected surfaces). Default is the transparent
+  canvas target with `surface-alt` hover; `disabled` → opacity-40 inert.
+  Every mode shares `.pressable` (scale 0.975) — no other motion.
 - `AppImage` — `src`, `alt`, `aspectRatio` (w/h), `focalPoint`, `blurDataURL`,
   `fill`, `sizes`, `priority`, `fallbackIcon`. NEVER raw `<img>`/`next/image`.
 - `Avatar` — `src`, `name`, `size`, `ring`.
-- `Chip` — `selected`, `icon`, `onRemove`/`removeLabel` (removable
-  token: inert label, nested remove button), `href` (link chip).
+- `Chip` — the one filter/token grammar: `h-9` (36px) visible pill,
+  `rounded-full px-4 text-body font-medium`, with a `::after` pad-out
+  stretching the hit band to 44px tall so taps land on the control.
+  Modes: toggle (button + `aria-pressed`, the default), removable token
+  (`onRemove` — the label is inert text in a span shell; removal is a
+  nested button named by `removeLabel` and `aria-describedby` the label,
+  296px truncate cap), link (`href` — same styling, real address).
+  `selected` → `bg-brand` + `text-text-inverse`, flat (no shadow);
+  rest state `bg-surface-alt` → `bg-surface-raised` hover. `icon`
+  renders 16px, `filled` when selected. `disabled` → opacity-40 inert.
+  `.pressable` on every mode.
 - `SegmentedControl` — `options` ({value, label, count?}), `value`,
-  `onChange`; segmented option switch (aria-pressed), not a tablist.
+  `onChange`. One quiet `rounded-full bg-surface-alt p-1` pill group;
+  options are `aria-pressed` toggle buttons (`px-4 py-1.5
+  text-body-emphasis`, `::after` ±6px hit pad) — a segmented option
+  switch, not a tablist (no roving tabindex/tabpanel wiring). Selected
+  thumb: `bg-brand` + `text-text-inverse`, flat — the same fill grammar
+  as a selected Chip. Rest: `text-text-secondary` → `text-text-primary`
+  hover. `count` renders as quiet tabular `text-meta` inside the label.
+  `.pressable`; selection is a state fill change, no travel animation.
 - `Badge` — `variant`: neutral|success|warning|danger|trust|brand; `icon`.
   `SustainabilityChip` — `grade` A|B|C|D, `onMedia`.
 - `Sheet` — `open`, `onClose`, `title`, `maxWidth`; bottom sheet on mobile,
@@ -178,6 +201,63 @@ Utilities: `pressable` (press feedback), `tnum`, `skeleton`, `clamp-1`,
 - `useToast().show(msg, 'success'|'info'|'error')`.
 - `Skeleton`, `MasonrySkeleton`, `EmptyState` (icon,title,subtitle,actionLabel,
   onAction,compact).
+- `Notice` — the one inline status grammar, replacing hand-rolled
+  `border-*-border bg-*-subtle` bands. `tone`:
+  info|success|warning|danger|neutral → the `*-border`/`*-subtle`/`*-text`
+  token triplet; `edge`: `card` (default — `rounded-md` 1px tone border +
+  subtle fill, `px-4 py-3`, sits in the flow) or `band` (edge-to-edge
+  `border-y` hairline strip, `px-4 py-2.5`, for full-bleed status rails —
+  offline, reconciliation, market states). `icon` is a 16px meta-grade
+  leading glyph tinted by the tone; `action` is a trailing slot for a
+  text-weight affordance — never a filled button (a primary recovery path
+  lives in the flow below). Caption body (`text-caption`). Pass
+  `role="alert"` for failures, `role="status"` for ambient state;
+  decorative otherwise. No motion.
+- `Section` — the canonical flat-section primitive: a `<section>` named
+  by `title` (landmark `aria-label` + `SectionHeader` h2
+  `text-section-title`), an optional quiet trailing affordance — `href`
+  renders the "See all" link grammar (`linkLabel`, 16px forward icon), or
+  `action` {label, onClick} renders a same-weight `text-body` quiet
+  button — then a free content slot. `bordered` (default on) draws the
+  `border-t border-border-subtle` hairline (off for the first section on
+  a canvas); `py-5 sm:py-6` vertical rhythm. Zero fill, no radius — a
+  visible surface requires an interaction/state boundary this never is.
+  Home-feed bands needing dismiss/fatigue wiring use `ModuleSection`;
+  settings row-groups use `SettingsSection`.
+- `DataTable` — the MIND-pattern table: `ariaLabel` (sr-only `<caption>`
+  + scroll-region label), `columns` ({id, header|headerLabel, numeric,
+  sortable, hideBelow: sm|md|lg, rowHeader, className, skeleton, cell}),
+  `rows`, `rowKey`, `rowClassName`, `sort`/`onSortChange`,
+  `isLoading`/`skeletonRowCount`. Real `<table>` semantics —
+  `scope="col"` headers, at most one `scope="row"` identity column;
+  `numeric` columns right-align + `tnum`. Sortable headers are tri-state
+  buttons cycling rest→desc→asc→rest that only report intent (the
+  surface sorts); `aria-sort` on the active column. `hideBelow` folds
+  columns away under breakpoints — their values must live on inside a
+  visible cell's meta line, not stacked data-title cards. Loading
+  renders column-geometry skeleton rows and makes the region `inert` +
+  `tabIndex={-1}`. The overflow wrapper is a measured scroll region —
+  `role="group"` + label + `tabIndex` only while `scrollWidth >
+  clientWidth` (ResizeObserver), so a fitting table never traps a tab
+  stop. Flat hairlines (`border-border-subtle` border-y/divide-y),
+  never per-row card chrome.
+- `RangeSlider` — the dual-thumb slider (price filters):
+  `min`/`max`/`step`, controlled `valueMin`/`valueMax`,
+  `minThumbLabel`/`maxThumbLabel`, `formatValue` (renders each thumb's
+  `aria-valuetext`), `histogram`, `onChange`, `onCommit`, `disabled`.
+  Two overlaid native range inputs keep real slider semantics for free:
+  44×44 thumb hit boxes over 18px drawn brand discs (`.range-slider` in
+  globals.css), both thumbs in tab order, a 2px muted halo rides the
+  `:focus-visible` thumb only. min ≤ max is structural — each input's
+  range is clamped by its counterpart's live value, so pointer,
+  keyboard and AT all obey it. Commit grammar: `onChange` fires per
+  movement (1:1 drag tracking, live readouts); `onCommit` fires once per
+  completed gesture (pointer release, nav-key release, or blur) — write
+  URL/query state there, not per input event. Keyboard: arrows step
+  `step`, PageUp/PageDown step a tenth of the domain, Home/End jump to
+  bounds. `histogram` draws aria-hidden distribution bars behind the
+  track (in-range buckets read darker). Motion is 1:1 tracking only —
+  reduced-motion needs nothing to collapse. `disabled` → 50% opacity.
 
 ## Shared components (`@/components/`)
 
