@@ -20,9 +20,12 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
+import { DATA_MODE } from '@/lib/api/client';
 import { getListingCoverUri, isUsableUri } from '@/lib/utils/media';
 import { ModuleSection } from './ModuleSection';
 import { Rail } from '@/components/ui/Rail';
+
+const isLive = DATA_MODE === 'live';
 
 const MAX_BRANDS = 8;
 const MIN_DISTINCT_BRANDS = 3;
@@ -42,7 +45,7 @@ function topBrands(units: DiscoveryFeedUnit[]): BrandTile[] {
   for (const unit of units) {
     if (unit.type !== 'listing') continue;
     const listing = unit.listing;
-    if (listing.isSold) continue;
+    if (listing.isSold || listing.status === 'sold') continue;
     const name = listing.brand?.trim();
     if (!name) continue;
     // Case-folded key, first-seen display name — "Nike" and "nike" are
@@ -61,11 +64,13 @@ function topBrands(units: DiscoveryFeedUnit[]): BrandTile[] {
     }
     tally.set(key, entry);
   }
-  if (tally.size < MIN_DISTINCT_BRANDS) return [];
-  return [...tally.entries()]
+  // A brand with no usable listing image can't pose for a tile — the
+  // threshold counts only the brands that can actually render.
+  const tiles = [...tally.entries()]
     .map(([key, brand]) => ({ key, ...brand }))
-    // A brand with no usable listing image can't pose for a tile.
-    .filter((brand) => brand.coverUri !== '')
+    .filter((brand) => brand.coverUri !== '');
+  if (tiles.length < MIN_DISTINCT_BRANDS) return [];
+  return tiles
     .sort(
       (a, b) =>
         b.count - a.count || b.likes - a.likes || a.name.localeCompare(b.name),
@@ -110,9 +115,13 @@ export function TrendingBrandsRail({ units }: { units: DiscoveryFeedUnit[] }) {
               <span className="clamp-1 block text-body-emphasis font-semibold leading-tight text-scrim-text-primary">
                 {brand.name}
               </span>
-              <span className="tnum text-meta text-scrim-text-secondary">
-                {brand.count} item{brand.count === 1 ? '' : 's'}
-              </span>
+              {/* Fixture-only count — a tally of the feed sample would
+                  misstate the live catalogue (EntryBand's rule). */}
+              {!isLive ? (
+                <span className="tnum text-meta text-scrim-text-secondary">
+                  {brand.count} item{brand.count === 1 ? '' : 's'}
+                </span>
+              ) : null}
             </div>
           </Link>
           </div>

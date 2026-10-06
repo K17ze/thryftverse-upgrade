@@ -65,7 +65,7 @@ export function BrowseCategoryRail({
                     sizes="(max-width: 640px) 160px, 192px"
                     className="h-full w-full media-zoom"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-media-overlay-scrim/60 to-transparent" />
                   <span className="absolute bottom-2 left-2.5 right-2.5">
                     <span className="block text-body-emphasis font-semibold text-scrim-text-primary">
                       {cat.name}

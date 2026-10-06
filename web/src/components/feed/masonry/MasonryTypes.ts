@@ -19,6 +19,9 @@ export interface MasonryGridProps {
   /** Commerce results: render a uniform grid at this media aspect ratio
    *  (browse/search/category) instead of masonry. */
   uniformRatio?: number;
+  /** Discovery walls opt into the seller chip on listing tiles;
+   *  compact/seller-owned contexts leave it off. */
+  showSeller?: boolean;
 }
 
 export function unitRatio(unit: DiscoveryFeedUnit): number {

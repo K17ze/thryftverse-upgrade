@@ -55,15 +55,20 @@ export function BrandFacetChips({
   const isSelected = (value: string) =>
     filters.brands.some((b) => b.trim().toLowerCase() === value);
 
-  // The same write useFacetParams performs — the facet codec clears and
-  // rewrites every facet key while non-facet params (q, sort,
-  // department, page, sub) ride through untouched.
+  // The same write useFacetParams performs — read the live URL (not the
+  // last-rendered params) so in-flight navigations aren't dropped, the
+  // facet codec clears and rewrites every facet key while non-facet
+  // params (q, sort, department, sub) ride through, and a toggled set
+  // owns a new anchor — the stale ?page is dropped.
   const hrefFor = (brand: string) => {
-    const sp = new URLSearchParams(params.toString());
+    const sp = new URLSearchParams(
+      typeof window !== 'undefined' ? window.location.search : params.toString(),
+    );
     writeFilterParams(sp, {
       ...filters,
       brands: toggleValue(filters.brands, brand),
     });
+    sp.delete('page');
     const qs = sp.toString();
     return qs ? `${pathname}?${qs}` : pathname;
   };

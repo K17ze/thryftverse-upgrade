@@ -34,16 +34,17 @@ export const RenderUnit = memo(function RenderUnit({
   unit,
   priority,
   mediaSizes,
+  showSeller,
 }: {
   unit: DiscoveryFeedUnit;
   priority?: boolean;
   mediaSizes?: string;
+  /** Caller-opted seller chip — discovery walls only. */
+  showSeller?: boolean;
 }) {
   switch (unit.type) {
     case 'listing':
-      // Discovery walls opt into the seller chip — masonry bands are the
-      // feed, never a compact/seller-owned context.
-      return <ProductTile item={unit.listing} priority={priority} sizes={mediaSizes} showSeller />;
+      return <ProductTile item={unit.listing} priority={priority} sizes={mediaSizes} showSeller={showSeller} />;
     case 'look':
       return <LookTile unit={unit} priority={priority} />;
     case 'poster':
@@ -82,6 +83,7 @@ export const MasonryCell = memo(function MasonryCell({
   mediaSizes,
   intrinsicHeight,
   priority,
+  showSeller,
   registerMeasureTarget,
 }: {
   unit: DiscoveryFeedUnit;
@@ -90,6 +92,7 @@ export const MasonryCell = memo(function MasonryCell({
   mediaSizes?: string;
   intrinsicHeight: number;
   priority?: boolean;
+  showSeller?: boolean;
   registerMeasureTarget: ((id: string, el: HTMLElement | null) => void) | null;
 }) {
   const [inWindow, setInWindow] = useState(true);
@@ -135,7 +138,7 @@ export const MasonryCell = memo(function MasonryCell({
             containIntrinsicSize: `auto ${Math.round(intrinsicHeight)}px`,
           }}
         >
-          <RenderUnit unit={unit} priority={priority} mediaSizes={mediaSizes} />
+          <RenderUnit unit={unit} priority={priority} mediaSizes={mediaSizes} showSeller={showSeller} />
         </div>
       ) : null}
     </div>
@@ -180,10 +183,12 @@ export function Band({
   units,
   columns,
   firstPriority,
+  showSeller,
 }: {
   units: DiscoveryFeedUnit[];
   columns: number;
   firstPriority?: boolean;
+  showSeller?: boolean;
 }) {
   const segments = useMemo(() => segmentBand(units, columns), [units, columns]);
   const [bandRef, bandWidth, rowGapPx, bandHeight] = useContainerWidth();
@@ -335,6 +340,7 @@ export function Band({
                 : undefined}
               intrinsicHeight={heightFor(unit)}
               priority={isPriority(unit)}
+              showSeller={showSeller}
               registerMeasureTarget={heightIsDeterministic(unit) ? null : registerMeasuredCell}
             />
           ))}
@@ -357,12 +363,12 @@ export function Band({
         if (seg.kind === 'feature') {
           const lead = (
             <div key={seg.lead.id} role="listitem" style={{ gridColumn: `span ${seg.span}` }}>
-              <RenderUnit unit={seg.lead} priority={isPriority(seg.lead)} />
+              <RenderUnit unit={seg.lead} priority={isPriority(seg.lead)} showSeller={showSeller} />
             </div>
           );
           const rest = seg.companions.map((unit) => (
             <div key={unit.id} role="listitem" className="min-w-0">
-              <RenderUnit unit={unit} priority={isPriority(unit)} />
+              <RenderUnit unit={unit} priority={isPriority(unit)} showSeller={showSeller} />
             </div>
           ));
           return (
@@ -395,6 +401,7 @@ export function Band({
                 span={spanFor(unit)}
                 intrinsicHeight={heightFor(unit)}
                 priority={isPriority(unit)}
+                showSeller={showSeller}
                 registerMeasureTarget={
                   heightIsDeterministic(unit) ? null : registerMeasuredCell
                 }

@@ -38,9 +38,12 @@ export function EndingSoonRail() {
   });
   // Live rows only — the board can still carry a just-ended lot while
   // the page catches up, and it can never sit on an urgency shelf.
+  // live[0] is skipped: LeadSpotlight heroes the soonest-ending lot off
+  // the same scoped board, so the shelf starts at the second lot — a
+  // featured lot never sells from two surfaces on one page.
   const lots = auctions
     .filter((a) => a.lifecycle === 'live')
-    .slice(0, MAX_ITEMS);
+    .slice(1, 1 + MAX_ITEMS);
 
   // Loading and empty resolve the way every async band resolves: the
   // module omits — a mid-feed shelf that can't vouch for stock renders

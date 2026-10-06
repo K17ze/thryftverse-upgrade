@@ -40,6 +40,7 @@ export function MasonryGrid({
   onEmptyAction,
   prioritizeFirst,
   uniformRatio,
+  showSeller,
 }: MasonryGridProps) {
   // Segment the feed into bands split by full-width units
   const bands = useMemo(() => {
@@ -101,10 +102,10 @@ export function MasonryGrid({
                 item={unit.listing}
                 aspectRatio={uniformRatio}
                 priority={prioritizeFirst === true && i < Math.min(columns, 4)}
-                showSeller
+                showSeller={showSeller}
               />
             ) : (
-              <RenderUnit unit={unit} />
+              <RenderUnit unit={unit} showSeller={showSeller} />
             )}
           </li>
         ))}
@@ -126,6 +127,7 @@ export function MasonryGrid({
             units={band.regular}
             columns={columns}
             firstPriority={prioritizeFirst === true && bi === 0}
+            showSeller={showSeller}
           />
           {band.full ? (
             <div
@@ -135,7 +137,7 @@ export function MasonryGrid({
                 containIntrinsicSize: 'auto 480px',
               }}
             >
-              <RenderUnit unit={band.full} />
+              <RenderUnit unit={band.full} showSeller={showSeller} />
             </div>
           ) : null}
         </div>

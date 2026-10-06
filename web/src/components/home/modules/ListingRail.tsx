@@ -13,9 +13,12 @@ import { Rail } from '@/components/ui/Rail';
 interface ListingRailProps {
   items: DiscoveryListingSummary[];
   label: string;
+  /** Discovery shelves opt into the seller chip on tiles; utility
+   *  contexts (bag recovery, seller-owned lists) leave it off. */
+  showSeller?: boolean;
 }
 
-export function ListingRail({ items, label }: ListingRailProps) {
+export function ListingRail({ items, label, showSeller }: ListingRailProps) {
   if (items.length === 0) return null;
   return (
     <Rail label={label}>
@@ -25,7 +28,7 @@ export function ListingRail({ items, label }: ListingRailProps) {
           role="listitem"
           className="w-45 shrink-0 snap-start sm:w-55"
         >
-          <ProductTile item={item} showSeller />
+          <ProductTile item={item} showSeller={showSeller} />
         </div>
       ))}
     </Rail>

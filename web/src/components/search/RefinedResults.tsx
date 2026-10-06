@@ -376,6 +376,7 @@ export function RefinedResults({
                 columns={columns}
                 isLoading={isLoading}
                 uniformRatio={0.75}
+                showSeller
               />
             ) : pagedOutOfRange && pagination ? (
               <EmptyState

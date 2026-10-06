@@ -290,7 +290,7 @@ export function HomeFeed({
               // the first cell of the first chunk's grid. Later chunks
               // (and every module rail) leave the budget untouched.
               <div className="px-2.5 sm:px-4 lg:px-2">
-                <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} />
+                <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} showSeller />
               </div>
             ) : null}
             {i === 0 && chunk.length > 0 ? discoveryBreak : null}

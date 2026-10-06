@@ -38,7 +38,7 @@ export function RecentlyViewedRail() {
         },
       }}
     >
-      <ListingRail items={summaries} label="Recently viewed" />
+      <ListingRail items={summaries} label="Recently viewed" showSeller />
     </ModuleSection>
   );
 }

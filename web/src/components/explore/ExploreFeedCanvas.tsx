@@ -76,6 +76,7 @@ export function ExploreFeedCanvas({
           emptySubtitle={emptySubtitle}
           emptyActionLabel={emptyActionLabel}
           onEmptyAction={onEmptyAction}
+          showSeller
         />
       </div>
     );
@@ -94,7 +95,7 @@ export function ExploreFeedCanvas({
                   tiles' outer columns land on the 24px canvas edge the
                   pills row and the band headers share. */
               <div className="px-2">
-                <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} />
+                <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} showSeller />
               </div>
             ) : null}
             {showBand ? (

@@ -181,7 +181,7 @@ function ProductTileImpl({
         {showSellerChip ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute bottom-2 left-2 inline-flex h-6 max-w-[min(62%,10rem)] items-center gap-1.5 rounded-md bg-overlay pl-1 pr-2 text-meta font-semibold text-scrim-text-primary"
+            className="pointer-events-none absolute bottom-2 start-2 inline-flex h-6 max-w-[min(62%,10rem)] items-center gap-1.5 rounded-md bg-overlay ps-1 pe-2 text-meta font-semibold text-scrim-text-primary"
           >
             <Avatar src={seller.avatar} name={seller.username} size={20} />
             {sellerHandle ? (
