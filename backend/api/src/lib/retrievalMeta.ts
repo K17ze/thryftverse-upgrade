@@ -22,6 +22,13 @@
  * - `semantic`                 — pure vector / embedding similarity.
  * - `heuristic_color_features` — deterministic colour-and-layout image
  *                                heuristic (visual search). NOT AI/ML.
+ * - `media_embedding`          — stored media-embedding cosine similarity
+ *                                (visual search, W26-G). The query vector
+ *                                is reused from a byte-identical embedded
+ *                                asset (no request-time encoder exists);
+ *                                uncovered candidates keep their colour-
+ *                                heuristic rank. Only reported when the
+ *                                embedding leg actually scored ≥1 item.
  * - `filter_only`              — structured SQL filters only, no text or
  *                                vector relevance (visual search fallback).
  * - `keyword_parser`           — natural-language query parsed into
@@ -33,6 +40,7 @@ export type RetrievalMethod =
   | 'hybrid'
   | 'semantic'
   | 'heuristic_color_features'
+  | 'media_embedding'
   | 'filter_only'
   | 'keyword_parser';
 

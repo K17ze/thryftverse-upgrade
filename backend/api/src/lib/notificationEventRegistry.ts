@@ -348,6 +348,16 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     aggregationTemplate: auctionAggregation,
     objectExtractor: getAuctionObject,
   },
+  // An absentee commitment landed on a scheduled lot. Informational for
+  // the seller — demand signal only, nothing to act on; the amount is
+  // private and never carried in the notification payload.
+  auction_prebid: {
+    semanticRole: "auction",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: getAuctionObject,
+  },
   // A new bid landed on the seller's auction. Informational for the seller —
   // previously emitted untyped ('generic'), which gated it under `news`.
   auction_bid: {
@@ -621,6 +631,19 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     objectExtractor: () => undefined,
   },
 
+  // Co-own verification demand issued — a unit holder requested evidence from
+  // the custodian with a deadline. Actionable for the seller.
+  coown_verification_demanded: {
+    semanticRole: "financial",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "demandId") ?? getString(payload, "assetId");
+      return id ? `coown_demand:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+
   // Co-own verification demand responded — the custodian submitted evidence
   // against a buyer's verification request. Informational for the buyer.
   coown_verification_responded: {
@@ -755,6 +778,7 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "auction_won",
     "auction_ending_soon",
     "auction_bid",
+    "auction_prebid",
     "auction_cancelled",
     "auction_reserve_not_met",
     "auction_sold_awaiting_payment",

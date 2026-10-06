@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { publishRealtimeEvent } from '../lib/realtime.js';
+import { startLotClipEgress, stopLotClipEgress } from '../lib/streaming/lotEgress.js';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
@@ -355,6 +356,11 @@ export async function closeLiveLot(
     }
 
     await client.query('COMMIT');
+
+    // W29-F: the hammer is the clip boundary — stop the per-lot egress.
+    // Best-effort: the glue never throws, and the egress_ended webhook is
+    // the only writer of the confirmed clip artifact URL.
+    await stopLotClipEgress(db, { lotId: input.lotId });
 
     const lotDto = mapLotRow(closedLot);
 
@@ -778,6 +784,16 @@ export const registerLiveLotEngineRoutes = ({
 
       await client.query('COMMIT');
 
+      // W29-F: the lot-live boundary starts the per-lot clip egress on the
+      // session's LiveKit room (room name == live_shopping_sessions.id).
+      // Best-effort — a disabled provider or egress failure never blocks
+      // the lot going live.
+      await startLotClipEgress(db, {
+        lotId,
+        roomName: sessionId,
+        lotNumber: openedLot.lot_number,
+      });
+
       const snapshot = await fetchSnapshotRow(db, lotId);
       const lotDto = mapLotRow(openedLot);
 
@@ -895,6 +911,10 @@ export const registerLiveLotEngineRoutes = ({
       });
 
       await client.query('COMMIT');
+
+      // W29-F: a cancelled open lot ends its clip window — stop any
+      // in-flight per-lot egress. No-op when nothing was started.
+      await stopLotClipEgress(db, { lotId });
 
       const lotDto = mapLotRow(cancelledLot);
 

@@ -570,9 +570,12 @@ app.get('/users/me/postage', async (request, reply) => {
     postage_carrier_key: string;
     postage_free_shipping: boolean;
     postage_bundle_discount: boolean;
+    bundle_discount_pct: number | null;
+    combined_postage: boolean;
   }>(
     `
-      SELECT postage_carrier_key, postage_free_shipping, postage_bundle_discount
+      SELECT postage_carrier_key, postage_free_shipping, postage_bundle_discount,
+             bundle_discount_pct, combined_postage
       FROM users
       WHERE id = $1
     `,
@@ -591,6 +594,14 @@ app.get('/users/me/postage', async (request, reply) => {
       carrierKey: row.postage_carrier_key,
       freeShipping: row.postage_free_shipping,
       bundleDiscount: row.postage_bundle_discount,
+      // W26-B (migration 346): the seller's percent off the item subtotal
+      // when a checkout bundles 2+ of their listings. 0 = no discount even
+      // when the switch is on — the flag is the intent, the pct the rate.
+      bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+      // W30-A (migration 354): opt-in to combined postage — a same-buyer
+      // multi-item checkout bills the group's max single-item quote
+      // instead of the per-item sum. Default off (per-item summation).
+      combinedPostage: row.combined_postage === true,
     },
   };
 });
@@ -605,6 +616,11 @@ app.patch('/users/me/postage', async (request, reply) => {
     carrierKey: z.string().trim().min(1).max(64).optional(),
     freeShipping: z.boolean().optional(),
     bundleDiscount: z.boolean().optional(),
+    // W26-B: integer percent 0–50 — the DB CHECK constraint owns the same
+    // bound (users_bundle_discount_pct_check, migration 346).
+    bundleDiscountPct: z.number().int().min(0).max(50).optional(),
+    // W30-A: seller opt-in for combined postage (migration 354).
+    combinedPostage: z.boolean().optional(),
   });
 
   const payload = bodySchema.parse(request.body ?? {});
@@ -613,6 +629,8 @@ app.patch('/users/me/postage', async (request, reply) => {
   if (payload.carrierKey !== undefined) allowed.postage_carrier_key = payload.carrierKey;
   if (payload.freeShipping !== undefined) allowed.postage_free_shipping = payload.freeShipping;
   if (payload.bundleDiscount !== undefined) allowed.postage_bundle_discount = payload.bundleDiscount;
+  if (payload.bundleDiscountPct !== undefined) allowed.bundle_discount_pct = payload.bundleDiscountPct;
+  if (payload.combinedPostage !== undefined) allowed.combined_postage = payload.combinedPostage;
 
   if (Object.keys(allowed).length === 0) {
     reply.code(400);
@@ -626,12 +644,15 @@ app.patch('/users/me/postage', async (request, reply) => {
     postage_carrier_key: string;
     postage_free_shipping: boolean;
     postage_bundle_discount: boolean;
+    bundle_discount_pct: number | null;
+    combined_postage: boolean;
   }>(
     `
       UPDATE users
       SET ${setClauses.join(', ')}, updated_at = NOW()
       WHERE id = $1
-      RETURNING postage_carrier_key, postage_free_shipping, postage_bundle_discount
+      RETURNING postage_carrier_key, postage_free_shipping, postage_bundle_discount,
+                bundle_discount_pct, combined_postage
     `,
     [request.authUser.userId, ...values]
   );
@@ -648,6 +669,8 @@ app.patch('/users/me/postage', async (request, reply) => {
       carrierKey: row.postage_carrier_key,
       freeShipping: row.postage_free_shipping,
       bundleDiscount: row.postage_bundle_discount,
+      bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+      combinedPostage: row.combined_postage === true,
     },
   };
 });

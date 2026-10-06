@@ -112,7 +112,7 @@ interface CreateAmlAlertInput {
   userId: string;
   relatedUserId?: string | null;
   market: ComplianceMarket;
-  eventType: 'trade' | 'bid' | 'buy_now' | 'deposit' | 'withdrawal' | 'transfer' | 'manual';
+  eventType: 'trade' | 'bid' | 'buy_now' | 'pre_bid' | 'deposit' | 'withdrawal' | 'transfer' | 'manual';
   amountGbp: number;
   referenceId?: string | null;
   ruleCode?: string | null;
@@ -554,11 +554,18 @@ async function readMarketExposure(
   }
 
   if (market === 'auctions') {
+    // Daily spend intent: live, user-authored bids only. Retracted rows
+    // are dead ledger and is_auto rows are server-generated proxy
+    // defence/advance rows — neither is user spend intent, and counting
+    // them inflates the bidder's daily notional (same convention as the
+    // open-participation leg below, which already filters retracted).
     const dailyNotional = await client.query<{ notional: string }>(
       `
         SELECT COALESCE(SUM(amount_gbp), 0)::text AS notional
         FROM auction_bids
         WHERE bidder_id = $1
+          AND retracted_at IS NULL
+          AND is_auto = FALSE
           AND created_at >= date_trunc('day', NOW())
       `,
       [userId]

@@ -78,6 +78,13 @@ export type LookSummary = {
 
 export type PosterSummary = {
   id: string;
+  /**
+   * `posters` is the FRAMES table — `story_id` (migration 040, backfilled
+   * so legacy rows group under their own id) is the id
+   * /poster-stories/:storyId resolves. Emitting the frame id alone left
+   * every feed poster tap unroutable — same contract as /feed/home.
+   */
+  storyId: string;
   creatorId: string;
   mediaUrl: string;
   caption: string;
@@ -208,6 +215,52 @@ async function fetchPromotedPlacements(
       mediaByListing.get(placement.listing.id) ?? []
     ),
   }));
+}
+
+/**
+ * Creator/seller identity decoration — one batched users lookup applied to
+ * a composed feed page: listing data gains a `seller` block (the tile's
+ * seller row), creator content gains `creatorUsername`/`creatorAvatarUrl`.
+ * Discovery is people-led — an anonymous tile can't carry "shop this
+ * person". Shared by /feed/home and /feed/discover; fail-open: the caller
+ * logs and leaves identity null rather than failing the feed.
+ */
+async function decorateFeedIdentity(
+  readDb: Pool,
+  items: Array<{ type: string; data: Record<string, unknown> }>
+): Promise<void> {
+  const identityIds = new Set<string>();
+  for (const unit of items) {
+    const data = unit.data;
+    if (typeof data.sellerId === 'string') identityIds.add(data.sellerId);
+    if (typeof data.creatorId === 'string') identityIds.add(data.creatorId);
+  }
+  if (identityIds.size === 0) return;
+
+  const usersResult = await readDb.query<{
+    id: string;
+    username: string | null;
+    avatar_url: string | null;
+  }>(
+    `SELECT id, username, avatar_url FROM users WHERE id = ANY($1)`,
+    [Array.from(identityIds)]
+  );
+  const byId = new Map(usersResult.rows.map((u) => [u.id, u]));
+  for (const unit of items) {
+    const data = unit.data;
+    if (unit.type === 'listing' && typeof data.sellerId === 'string') {
+      const u = byId.get(data.sellerId);
+      if (u) {
+        data.seller = { id: u.id, username: u.username, avatar: u.avatar_url };
+      }
+    } else if (typeof data.creatorId === 'string') {
+      const u = byId.get(data.creatorId);
+      if (u) {
+        data.creatorUsername = u.username;
+        data.creatorAvatarUrl = u.avatar_url;
+      }
+    }
+  }
 }
 
 /**
@@ -514,38 +567,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // an anonymous tile can't carry "shop this person". Fail-open: a
     // lookup error leaves identity null rather than failing the feed.
     try {
-      const identityIds = new Set<string>();
-      for (const unit of responseItems) {
-        const data = unit.data as Record<string, unknown>;
-        if (typeof data.sellerId === 'string') identityIds.add(data.sellerId);
-        if (typeof data.creatorId === 'string') identityIds.add(data.creatorId);
-      }
-      if (identityIds.size > 0) {
-        const usersResult = await readDb.query<{
-          id: string;
-          username: string | null;
-          avatar_url: string | null;
-        }>(
-          `SELECT id, username, avatar_url FROM users WHERE id = ANY($1)`,
-          [Array.from(identityIds)]
-        );
-        const byId = new Map(usersResult.rows.map((u) => [u.id, u]));
-        for (const unit of responseItems) {
-          const data = unit.data as Record<string, unknown>;
-          if (unit.type === 'listing' && typeof data.sellerId === 'string') {
-            const u = byId.get(data.sellerId);
-            if (u) {
-              data.seller = { id: u.id, username: u.username, avatar: u.avatar_url };
-            }
-          } else if (typeof data.creatorId === 'string') {
-            const u = byId.get(data.creatorId);
-            if (u) {
-              data.creatorUsername = u.username;
-              data.creatorAvatarUrl = u.avatar_url;
-            }
-          }
-        }
-      }
+      await decorateFeedIdentity(readDb, responseItems);
     } catch (identityErr) {
       request.log.warn({ err: identityErr }, 'feed identity decoration failed');
     }
@@ -1030,13 +1052,14 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
 
     const postersResult = await readDb.query<{
       id: string;
+      story_id: string | null;
       creator_id: string;
       media_url: string;
       caption: string;
       created_at: string;
     }>(
       `
-        SELECT id, creator_id,
+        SELECT id, story_id, creator_id,
                COALESCE(poster_url, media_url) AS media_url,
                caption, created_at
         FROM posters
@@ -1187,6 +1210,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         reasonCodes: ['published_poster', freshness > 0.5 ? 'fresh' : 'decaying'],
         data: {
           id: row.id,
+          storyId: row.story_id ?? row.id,
           creatorId: row.creator_id,
           mediaUrl: row.media_url,
           caption: row.caption,
@@ -1421,6 +1445,17 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       }
     } catch (promotionErr) {
       request.log.warn({ err: promotionErr }, 'promoted slot blending failed for /feed/discover');
+    }
+
+    // ── Creator/seller identity ──────────────────────────────────────
+    // Same decoration contract as /feed/home — discovery tiles stay
+    // people-led (seller row on listings, creator handle on
+    // looks/posters/moodboards). Fail-open, applied after promoted
+    // blending so paid units carry seller identity too.
+    try {
+      await decorateFeedIdentity(readDb, responseItems);
+    } catch (identityErr) {
+      request.log.warn({ err: identityErr }, 'feed identity decoration failed');
     }
 
     return { items: responseItems, nextCursor };

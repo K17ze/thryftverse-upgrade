@@ -15,11 +15,10 @@ import {
   rotateRefreshSession,
   verifyPassword,
 } from '../lib/auth.js';
-import {
-  detectTokenReuse,
-  trackRefreshTokenUse,
-  invalidateAllUserSessions as invalidateAllTrackedRefreshTokens,
-} from '../lib/tokenRefresh.js';
+// Reuse detection + rotation-race leeway live in rotateRefreshSession
+// (lib/auth.ts) — the refresh_tokens lineage is the source of truth; the
+// old Redis tracker raced the lineage and could nuke every session on a
+// benign cross-tab rotation.
 import { sendAuthEmail } from '../lib/authEmail.js';
 import {
   decryptJsonPayload,
@@ -2260,23 +2259,6 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         userAgent: request.headers['user-agent'],
         ipAddress: request.ip,
       });
-
-      const reused = await detectTokenReuse(authSession.userId, payload.refreshToken);
-      if (reused) {
-        await revokeAllUserSessions(authSession.userId);
-        await invalidateAllTrackedRefreshTokens(authSession.userId);
-        reply.code(401);
-        return {
-          ok: false,
-          error: 'Refresh token reuse detected — all sessions invalidated',
-        };
-      }
-
-      await trackRefreshTokenUse(
-        authSession.userId,
-        payload.refreshToken,
-        config.authRefreshTokenTtlSeconds
-      );
 
       const userResult = await db.query<AuthUserRow>(
         `

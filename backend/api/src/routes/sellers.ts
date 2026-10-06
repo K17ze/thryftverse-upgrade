@@ -8,6 +8,10 @@ import {
   type SellerMetrics,
 } from '../lib/sellerPerformance.js';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
+import {
+  BUNDLE_DISCOUNT_MIN_ITEMS,
+  clampBundleDiscountPct,
+} from '../lib/orderPricing.js';
 import { createApiError } from '../lib/workerHelpers.js';
 import { applyListingFieldPatch } from '../lib/listingPatch.js';
 
@@ -75,9 +79,13 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       holiday_mode_until: string | null;
       away_message: string | null;
       reach_state: string | null;
+      postage_bundle_discount: boolean | null;
+      bundle_discount_pct: number | null;
+      combined_postage: boolean | null;
     }>(
       `SELECT id, username, display_name, avatar, location, created_at,
-              holiday_mode, holiday_mode_until::text, away_message, reach_state
+              holiday_mode, holiday_mode_until::text, away_message, reach_state,
+              postage_bundle_discount, bundle_discount_pct, combined_postage
        FROM users WHERE id = $1 LIMIT 1`,
       [sellerId]
     );
@@ -286,6 +294,18 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         // checkout rejects with SELLER_RESTRICTED); 'limited' sellers are
         // still purchasable, only down-ranked.
         reachState: user.reach_state ?? 'normal',
+        // W26-B: the seller's authoritative bundle offer — the same pct
+        // order pricing reads (lib/orderPricing.ts). Emitted as 0 when the
+        // switch is off or no pct is set, so a client can only advertise a
+        // saving the server will actually price at order-write.
+        bundleDiscountPct: user.postage_bundle_discount === true
+          ? clampBundleDiscountPct(user.bundle_discount_pct)
+          : 0,
+        bundleDiscountMinItems: BUNDLE_DISCOUNT_MIN_ITEMS,
+        // W30-A: the seller's combined-postage opt-in — a checkout surface
+        // may pre-label a same-seller multi-item bag "Combined postage"
+        // only when this is true; the priced truth stays the order rows.
+        combinedPostage: user.combined_postage === true,
       },
     };
   });

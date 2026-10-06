@@ -41,6 +41,7 @@ import { registerPromotionRoutes } from "./promotions.js";
 import {
   blendPromotedIntoResults,
   chargePromotionForToday,
+  enrolListingInActiveShopBoost,
   fetchPromotedListingsForQuery,
   recordPromotionImpressions,
   settlePromotionLifecycle,
@@ -61,6 +62,12 @@ interface FakeState {
   impressions: Array<Record<string, unknown>>;
   ledgerAccounts: Map<string, number>;
   ledgerEntries: Array<{ account_id: number; direction: string; amount_gbp: number; source_type: string; source_id: string; line_type: string }>;
+  shopBoosts: Map<string, Record<string, unknown>>;
+  /** Test-only race simulator: when set to a listing id, the enrolment
+   *  INSERT…SELECT pretends a concurrent enroller claimed that listing's
+   *  active slot between the NOT EXISTS check and the insert — the losing
+   *  statement sees a 23505 unless it carries ON CONFLICT DO NOTHING. */
+  enrolRaceListingId?: string;
 }
 
 // Loosely typed on purpose — the fake pool dispatches by SQL text, so every
@@ -162,6 +169,74 @@ function fakeDb(state: FakeState) {
       return (found ? rows([found]) : empty()) as QueryResult<T>;
     }
 
+    // shop-boost enrolment sweep — INSERT…SELECT form over shop_boosts ×
+    // listings (settlePromotionLifecycle / enable route / create-hook).
+    // Honours the scoped variant (AND sb.id = $1), the single-listing
+    // variant (sb.seller_id = $1, l.id = $2), and the durable NOT EXISTS
+    // guard: skip listings with an active promotion or a prior enrolment
+    // under the same boost.
+    if (
+      text.includes("INSERT INTO listing_promotions") &&
+      text.includes("FROM shop_boosts")
+    ) {
+      const scopedBoostId = text.includes("sb.id = $1")
+        ? ((params as string[])[0] ?? null)
+        : null;
+      const sellerScoped = text.includes("sb.seller_id = $1")
+        ? ((params as string[])[0] ?? null)
+        : null;
+      const singleListingId = text.includes("l.id = $2")
+        ? ((params as string[])[1] ?? null)
+        : null;
+      const created: Array<{ id: string }> = [];
+      for (const sb of state.shopBoosts.values()) {
+        if (sb.status !== "active") continue;
+        if (scopedBoostId && sb.id !== scopedBoostId) continue;
+        if (sellerScoped && sb.seller_id !== sellerScoped) continue;
+        for (const l of state.listings.values()) {
+          if (l.seller_id !== sb.seller_id || l.status !== "active") continue;
+          if (singleListingId && l.id !== singleListingId) continue;
+          const covered = [...state.promotions.values()].some(
+            (p) =>
+              p.listing_id === l.id &&
+              (p.status === "active" || p.shop_boost_id === sb.id),
+          );
+          if (covered) continue;
+          // Lost-enrolment-race simulation: a concurrent writer grabbed the
+          // active slot after NOT EXISTS passed. ON CONFLICT DO NOTHING
+          // must absorb it (skip); without it the statement throws 23505.
+          if (state.enrolRaceListingId === l.id) {
+            if (!text.includes("ON CONFLICT")) {
+              const err = new Error("duplicate") as Error & { code?: string; constraint?: string };
+              err.code = "23505";
+              err.constraint = "listing_promotions_active_listing_idx";
+              throw err;
+            }
+            continue;
+          }
+          const id = `prm_fake_${state.promotions.size + 1}`;
+          const row = {
+            id,
+            listing_id: l.id,
+            seller_id: sb.seller_id,
+            daily_budget_minor: sb.per_listing_daily_budget_minor,
+            daily_spend_minor: 0,
+            spend_day: null,
+            status: "active",
+            paused_reason: null,
+            starts_at: new Date().toISOString(),
+            ends_at: null,
+            created_at: new Date().toISOString(),
+            idempotency_key: null,
+            shop_boost_id: sb.id,
+          };
+          state.promotions.set(id, row);
+          created.push({ id });
+        }
+      }
+      return rows(created) as QueryResult<T>;
+    }
+
     // promotion insert
     if (text.includes("INSERT INTO listing_promotions")) {
       const [id, listingId, sellerId, budgetMinor, startsAt, endsAt, idemKey] =
@@ -211,11 +286,16 @@ function fakeDb(state: FakeState) {
       return rows(out) as QueryResult<T>;
     }
 
-    // lazy lifecycle: end expired
+    // lazy lifecycle: end expired (NULL ends_at = open-ended boost
+    // enrolment — never expires here)
     if (text.includes("SET status = 'ended'") && text.includes("ends_at <= NOW()")) {
       const now = Date.now();
       for (const p of state.promotions.values()) {
-        if (p.status === "active" && new Date(p.ends_at as string).getTime() <= now) {
+        if (
+          p.status === "active" &&
+          p.ends_at != null &&
+          new Date(p.ends_at as string).getTime() <= now
+        ) {
           p.status = "ended";
         }
       }
@@ -230,19 +310,49 @@ function fakeDb(state: FakeState) {
       return rows(due) as QueryResult<T>;
     }
 
-    // charge claim
+    // charge claim — ON CONFLICT DO NOTHING absorbs BOTH dedup keys:
+    // (promotion_id, charge_day) and the listing-day partial unique index
+    // (listing_id, charge_day) WHERE status='charged' (migration 351).
     if (text.includes("INSERT INTO promotion_charges")) {
-      const [id, promotionId, sellerId, amountMinor] = params as [string, string, string, number];
-      const existing = state.charges.find(
-        (c) => c.promotion_id === promotionId && c.charge_day === TODAY,
+      const [id, promotionId, sellerId, listingId, amountMinor] =
+        params as [string, string, string, string, number];
+      const claimed = state.charges.some(
+        (c) =>
+          c.charge_day === TODAY &&
+          (c.promotion_id === promotionId ||
+            (c.listing_id === listingId && c.status === "charged")),
       );
-      if (existing) return empty();
+      if (claimed) return empty();
       state.charges.push({
         id, promotion_id: promotionId, seller_id: sellerId,
+        listing_id: listingId,
         charge_day: TODAY, amount_minor: amountMinor,
         status: "charged", ledger_source_id: null,
       });
       return rows([{ id }]) as QueryResult<T>;
+    }
+
+    // which existing charge absorbed the claim — own row (idempotent
+    // replay) wins precedence over another promotion's same-listing row
+    if (
+      text.includes("FROM promotion_charges") &&
+      text.includes("listing_id = $2") &&
+      text.includes("promotion_id = $1")
+    ) {
+      const [promotionId, listingId] = params as [string, string];
+      const mine = state.charges.find(
+        (c) => c.charge_day === TODAY && c.promotion_id === promotionId,
+      );
+      const other = state.charges.find(
+        (c) =>
+          c.charge_day === TODAY &&
+          c.listing_id === listingId &&
+          c.status === "charged",
+      );
+      const blocker = mine ?? other;
+      return (blocker
+        ? rows([{ promotion_id: blocker.promotion_id }])
+        : empty()) as QueryResult<T>;
     }
 
     if (text.includes("UPDATE promotion_charges SET status = 'insufficient_balance'")) {
@@ -257,6 +367,22 @@ function fakeDb(state: FakeState) {
       return empty();
     }
 
+    // boost end — bulk-retire every non-ended enrolment under the boost
+    if (
+      text.includes("UPDATE listing_promotions") &&
+      text.includes("WHERE shop_boost_id = $1")
+    ) {
+      const boostId = (params as string[])[0];
+      const endedRows: Array<{ id: string }> = [];
+      for (const p of state.promotions.values()) {
+        if (p.shop_boost_id === boostId && p.status !== "ended") {
+          p.status = "ended";
+          endedRows.push({ id: p.id as string });
+        }
+      }
+      return rows(endedRows) as QueryResult<T>;
+    }
+
     // promotion status/spend/pause-reason updates (RETURNING * or bare)
     if (text.includes("UPDATE listing_promotions")) {
       const row = state.promotions.get((params as string[] | undefined)?.[0] ?? "");
@@ -264,17 +390,71 @@ function fakeDb(state: FakeState) {
         if (text.includes("status = 'exhausted'")) row.status = "exhausted";
         else if (text.includes("status = 'ended'")) row.status = "ended";
         else if (text.includes("status = 'paused'")) row.status = "paused";
-        else if (text.includes("status = 'active'")) row.status = "active";
+        else if (text.includes("status = 'active'")) {
+          // enforce the one-active-promotion-per-listing partial unique
+          // index — a resume can collide with a boost enrolment that took
+          // the listing's slot while this row was paused
+          const clash = [...state.promotions.values()].find(
+            (p) =>
+              p.id !== row.id &&
+              p.listing_id === row.listing_id &&
+              p.status === "active",
+          );
+          if (clash) {
+            const err = new Error("duplicate") as Error & { code?: string; constraint?: string };
+            err.code = "23505";
+            err.constraint = "listing_promotions_active_listing_idx";
+            throw err;
+          }
+          row.status = "active";
+        }
         if (text.includes("paused_reason = $2")) {
           row.paused_reason = (params as unknown[] | undefined)?.[1] ?? null;
         }
         if (text.includes("paused_reason = NULL")) row.paused_reason = null;
         if (text.includes("spend_day = CURRENT_DATE")) {
           row.spend_day = TODAY;
-          row.daily_spend_minor = (params as unknown[])[1];
+          // $2 when the stamp carries a literal amount is absent (the
+          // listing-day-covered stamp writes daily_spend_minor = 0).
+          row.daily_spend_minor = (params as unknown[])[1] ?? 0;
         }
       }
       return (text.includes("RETURNING") && row ? rows([row]) : empty()) as QueryResult<T>;
+    }
+
+    // shop-boost enrolment rollup — per-listing rows for GET /seller/
+    // shop-boost. Shares the "FROM listing_promotions p … JOIN listings l"
+    // prefix with the serving query below, so it must dispatch first on
+    // the boost-scope marker; mirrors the real ORDER BY + LIMIT 500.
+    if (
+      text.includes("FROM listing_promotions p") &&
+      text.includes("JOIN listings l") &&
+      text.includes("p.shop_boost_id = $1")
+    ) {
+      const boostId = (params as string[])[0];
+      const out = [...state.promotions.values()]
+        .filter((p) => p.shop_boost_id === boostId && p.status !== "ended")
+        .map((p) => ({
+          id: p.id,
+          listing_id: p.listing_id,
+          status: p.status,
+          daily_budget_minor: p.daily_budget_minor,
+          spend_today_minor: p.spend_day === TODAY ? p.daily_spend_minor : 0,
+          listing_title: state.listings.get(p.listing_id as string)?.title ?? null,
+          listing_image_url: state.listings.get(p.listing_id as string)?.image_url ?? null,
+          total_spend_minor: String(
+            state.charges
+              .filter((c) => c.promotion_id === p.id && c.status === "charged")
+              .reduce((s, c) => s + (c.amount_minor as number), 0),
+          ),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.total_spend_minor) - Number(a.total_spend_minor) ||
+            String(a.id).localeCompare(String(b.id)),
+        )
+        .slice(0, 500);
+      return rows(out) as QueryResult<T>;
     }
 
     // serving query (join promotions to listings + seller reach check),
@@ -300,7 +480,9 @@ function fakeDb(state: FakeState) {
         .filter((p) => {
           if (p.status !== "active" || p.spend_day !== TODAY) return false;
           if ((p.daily_spend_minor as number) <= 0) return false;
-          if (new Date(p.ends_at as string).getTime() <= Date.now()) return false;
+          if (p.ends_at != null && new Date(p.ends_at as string).getTime() <= Date.now()) {
+            return false;
+          }
           const l = state.listings.get(p.listing_id as string);
           if (!l || l.status !== "active") return false;
           if ((state.users.get(p.seller_id as string)?.reach_state ?? "normal") !== "normal") {
@@ -366,6 +548,121 @@ function fakeDb(state: FakeState) {
         });
       }
       return empty();
+    }
+
+    // ── shop_boosts (migration 350) ──────────────────────────────────────
+
+    // loadActiveShopBoost — active boost for the seller
+    if (
+      text.includes("FROM shop_boosts") &&
+      text.includes("status = 'active'") &&
+      !text.includes("INSERT INTO")
+    ) {
+      const sellerId = (params as string[])[0];
+      const found = [...state.shopBoosts.values()]
+        .filter((b) => b.seller_id === sellerId && b.status === "active")
+        .sort(
+          (a, b) =>
+            Date.parse(b.created_at as string) - Date.parse(a.created_at as string),
+        )[0];
+      return (found ? rows([found]) : empty()) as QueryResult<T>;
+    }
+
+    // enable — INSERT INTO shop_boosts, enforcing the one-active-per-seller
+    // partial unique index
+    if (text.includes("INSERT INTO shop_boosts")) {
+      const [id, sellerId, budgetMinor] = params as [string, string, number];
+      const clash = [...state.shopBoosts.values()].find(
+        (b) => b.seller_id === sellerId && b.status === "active",
+      );
+      if (clash) {
+        const err = new Error("duplicate") as Error & { code?: string; constraint?: string };
+        err.code = "23505";
+        err.constraint = "shop_boosts_active_seller_idx";
+        throw err;
+      }
+      const row = {
+        id,
+        seller_id: sellerId,
+        per_listing_daily_budget_minor: budgetMinor,
+        status: "active",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        ended_at: null,
+      };
+      state.shopBoosts.set(id, row);
+      return rows([row]) as QueryResult<T>;
+    }
+
+    // end — UPDATE shop_boosts SET status='ended'
+    if (text.includes("UPDATE shop_boosts")) {
+      const boost = state.shopBoosts.get((params as string[])[0]);
+      if (boost) {
+        boost.status = "ended";
+        boost.ended_at = new Date().toISOString();
+      }
+      return (text.includes("RETURNING") && boost ? rows([boost]) : empty()) as QueryResult<T>;
+    }
+
+    // rollup: enrolment counts + committed daily total + today's posted
+    if (
+      text.includes("FROM listing_promotions p") &&
+      text.includes("p.shop_boost_id = $1") &&
+      text.includes("daily_total_minor")
+    ) {
+      const boostId = (params as string[])[0];
+      const mine = [...state.promotions.values()].filter(
+        (p) => p.shop_boost_id === boostId,
+      );
+      const active = mine.filter((p) => p.status === "active");
+      return rows([{
+        boosted: String(active.length),
+        paused: String(mine.filter((p) => p.status === "paused").length),
+        exhausted: String(mine.filter((p) => p.status === "exhausted").length),
+        daily_total_minor: String(
+          active.reduce((s, p) => s + (p.daily_budget_minor as number), 0),
+        ),
+        charged_today_minor: String(
+          active
+            .filter((p) => p.spend_day === TODAY)
+            .reduce((s, p) => s + (p.daily_spend_minor as number), 0),
+        ),
+      }]) as QueryResult<T>;
+    }
+
+    // rollup: lifetime spend over the boost's promotions
+    if (
+      text.includes("FROM promotion_charges c") &&
+      text.includes("p.shop_boost_id = $1")
+    ) {
+      const boostId = (params as string[])[0];
+      const promoIds = new Set(
+        [...state.promotions.values()]
+          .filter((p) => p.shop_boost_id === boostId)
+          .map((p) => p.id),
+      );
+      const total = state.charges
+        .filter((c) => promoIds.has(c.promotion_id) && c.status === "charged")
+        .reduce((s, c) => s + (c.amount_minor as number), 0);
+      return rows([{ total_spend_minor: String(total) }]) as QueryResult<T>;
+    }
+
+    // rollup: impressions/clicks over the boost's promotions
+    if (
+      text.includes("FROM promotion_impressions i") &&
+      text.includes("p.shop_boost_id = $1")
+    ) {
+      const boostId = (params as string[])[0];
+      const promoIds = new Set(
+        [...state.promotions.values()]
+          .filter((p) => p.shop_boost_id === boostId)
+          .map((p) => p.id),
+      );
+      const evts = state.impressions.filter((i) => promoIds.has(i.promotion_id));
+      return rows([{
+        impressions: String(evts.filter((e) => e.event_type === "impression").length),
+        clicks: String(evts.filter((e) => e.event_type === "click").length),
+      }]) as QueryResult<T>;
     }
 
     // stats: impressions/clicks aggregate
@@ -438,6 +735,7 @@ function seedState(overrides: Partial<FakeState> = {}): FakeState {
     impressions: [],
     ledgerAccounts: new Map(),
     ledgerEntries: [],
+    shopBoosts: new Map(),
     ...overrides,
   };
 }
@@ -1110,4 +1408,423 @@ test("POST /promotions/:id/click 404s on an unknown promotion", async () => {
   const app = await buildApp(seedState());
   const res = await app.inject({ method: "POST", url: "/promotions/pr_nope/click" });
   assert.equal(res.statusCode, 404);
+});
+
+// ── Boost shop (migration 350) ───────────────────────────────────────────────
+// Whole-shop promotion scope. The billing model is unchanged — each enrolled
+// listing is its own open-ended promotion row at the boost's per-listing
+// daily budget, so a boosted day's cost is budget × boosted listings.
+
+test("POST /seller/shop-boost enrols every live listing and bills day 1 per listing", async () => {
+  const state = seedState();
+  state.listings.set("lst_mine2", {
+    id: "lst_mine2", seller_id: ME, status: "active", title: "Second jacket",
+  });
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+
+  const res = await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  assert.equal(res.statusCode, 201);
+  const body = res.json() as {
+    shopBoost: Record<string, unknown>;
+    enrolment: { enrolled: number; chargedToday: number };
+  };
+
+  // lst_mine + lst_mine2 enrol; lst_sold (unservable) and lst_theirs
+  // (another seller's) do not.
+  assert.equal(body.enrolment.enrolled, 2);
+  assert.equal(body.enrolment.chargedToday, 2);
+  assert.equal(body.shopBoost.boostedListings, 2);
+  assert.equal(body.shopBoost.perListingDailyBudgetMinor, 200);
+  // Honest rollup: committed per-day = budget × boosted listings.
+  assert.equal(body.shopBoost.dailyTotalMinor, 400);
+  assert.equal(body.shopBoost.chargedTodayMinor, 400);
+
+  // Two real debits posted — £2 × 2 listings, ledger-backed.
+  assert.equal(state.charges.filter((c) => c.status === "charged").length, 2);
+  assert.equal(sellerPayableBalanceMinor(state, ME), 9600);
+
+  // Enrolments are open-ended and carry the boost provenance.
+  for (const p of state.promotions.values()) {
+    assert.equal(p.ends_at, null);
+    assert.equal(p.shop_boost_id, body.shopBoost.id);
+  }
+});
+
+test("GET /seller/shop-boost reports the honest rollup, or null when off", async () => {
+  const state = seedState();
+  const app = await buildApp(state);
+
+  const off = await app.inject({ method: "GET", url: "/seller/shop-boost" });
+  assert.equal((off.json() as { shopBoost: unknown }).shopBoost, null);
+
+  creditSeller(state, ME, 100);
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 300 },
+  });
+
+  const on = await app.inject({ method: "GET", url: "/seller/shop-boost" });
+  const boost = (on.json() as { shopBoost: Record<string, unknown> }).shopBoost;
+  assert.equal(boost.status, "active");
+  assert.equal(boost.boostedListings, 1);
+  assert.equal(boost.dailyTotalMinor, 300);
+  assert.equal(boost.totalSpendMinor, 300, "day-1 charge already posted");
+});
+
+test("a listing activated while Boost shop is on is auto-enrolled by the sweep", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  await app.close();
+
+  // A new listing goes live (any create path — the sweep in
+  // settlePromotionLifecycle enrols it durably).
+  state.listings.set("lst_new", {
+    id: "lst_new", seller_id: ME, status: "active", title: "Fresh drop",
+  });
+  const db = fakeDb(state);
+  await settlePromotionLifecycle(db as unknown as Pool);
+
+  const enrolment = [...state.promotions.values()].find(
+    (p) => p.listing_id === "lst_new",
+  );
+  assert.ok(enrolment, "new live listing must be enrolled");
+  assert.equal(enrolment!.status, "active");
+  assert.equal(enrolment!.ends_at, null);
+  assert.equal(enrolment!.daily_budget_minor, 200);
+  assert.equal(
+    state.charges.filter((c) => c.promotion_id === enrolment!.id && c.status === "charged").length,
+    1,
+    "day-1 fee posts on enrolment",
+  );
+
+  // …and it actually serves as a Sponsored unit to other viewers.
+  const served = await fetchPromotedListingsForQuery(db as unknown as Pool, {
+    viewerId: OTHER,
+    limit: 4,
+  });
+  assert.ok(served.some((p) => p.listing.id === "lst_new"));
+});
+
+test("ending Boost shop ends every enrolment; a listing opted out stays out", async () => {
+  const state = seedState();
+  state.listings.set("lst_mine2", {
+    id: "lst_mine2", seller_id: ME, status: "active", title: "Second jacket",
+  });
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+
+  // Seller pulls one listing out of the boost — the sweep must respect it.
+  const optedOut = [...state.promotions.values()].find(
+    (p) => p.listing_id === "lst_mine",
+  )!;
+  await app.inject({ method: "POST", url: `/seller/promotions/${optedOut.id}/end` });
+
+  const db = fakeDb(state);
+  await settlePromotionLifecycle(db as unknown as Pool);
+  assert.equal(
+    [...state.promotions.values()].filter(
+      (p) => p.listing_id === "lst_mine" && p.status === "active",
+    ).length,
+    0,
+    "a listing the seller ended must not be silently re-enrolled",
+  );
+
+  // Turn the boost off → every remaining enrolment ends, billing stops.
+  const ended = await app.inject({ method: "POST", url: "/seller/shop-boost/end" });
+  assert.equal(ended.statusCode, 200);
+  const endBody = ended.json() as { endedListings: number; shopBoost: { status: string } };
+  assert.equal(endBody.shopBoost.status, "ended");
+  assert.equal(endBody.endedListings, 1, "only lst_mine2 was still enrolled");
+  for (const p of state.promotions.values()) {
+    assert.equal(p.status, "ended");
+  }
+
+  const after = await app.inject({ method: "GET", url: "/seller/shop-boost" });
+  assert.equal((after.json() as { shopBoost: unknown }).shopBoost, null);
+});
+
+test("Boost shop gates: insufficient balance, duplicate enable, end when off", async () => {
+  const state = seedState();
+  const app = await buildApp(state);
+
+  // No balance → 402, nothing created.
+  const broke = await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  assert.equal(broke.statusCode, 402);
+  assert.equal(state.shopBoosts.size, 0);
+
+  // End while off → 404.
+  const endOff = await app.inject({ method: "POST", url: "/seller/shop-boost/end" });
+  assert.equal(endOff.statusCode, 404);
+
+  // Enable → second enable is a 409, not a second boost.
+  creditSeller(state, ME, 100);
+  const first = await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  assert.equal(first.statusCode, 201);
+  const second = await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 500 },
+  });
+  assert.equal(second.statusCode, 409);
+  assert.equal((second.json() as { code: string }).code, "SHOP_BOOST_ALREADY_ACTIVE");
+  assert.equal(
+    [...state.shopBoosts.values()].filter((b) => b.status === "active").length,
+    1,
+  );
+});
+
+// ── Repair coverage: final-review M2 / M3 / M5 ──────────────────────────────
+
+test("resume returns 409 (not 500) when a boost enrolment took the listing's active slot", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+
+  const created = await app.inject({
+    method: "POST",
+    url: "/seller/promotions",
+    payload: { listingId: "lst_mine", dailyBudgetMinor: 200, durationDays: 7 },
+  });
+  const id = (created.json() as { promotion: { id: string } }).promotion.id;
+  await app.inject({ method: "POST", url: `/seller/promotions/${id}/pause` });
+
+  // Boost enrolment claims the listing's active slot while the standalone
+  // promotion is paused — resuming it must report the conflict, not 500.
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+
+  const resumed = await app.inject({ method: "POST", url: `/seller/promotions/${id}/resume` });
+  assert.equal(resumed.statusCode, 409);
+  const body = resumed.json() as { code: string; ok: boolean };
+  assert.equal(body.code, "PROMOTION_ALREADY_ACTIVE");
+  assert.equal(state.promotions.get(id)!.status, "paused", "the losing resume leaves the row paused");
+});
+
+test("ending and re-enabling Boost shop the same UTC day never rebills a listing", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  assert.equal(
+    state.charges.filter((c) => c.status === "charged").length,
+    1,
+    "day-1 fee posted once",
+  );
+  const balanceAfterFirst = sellerPayableBalanceMinor(state, ME);
+
+  await app.inject({ method: "POST", url: "/seller/shop-boost/end" });
+  const re = await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  assert.equal(re.statusCode, 201);
+  const body = re.json() as {
+    enrolment: { enrolled: number; chargedToday: number; coveredToday?: number };
+  };
+  assert.equal(body.enrolment.enrolled, 1, "a fresh boost re-enrols the listing");
+  assert.equal(body.enrolment.chargedToday ?? 0, 0);
+  assert.equal(body.enrolment.coveredToday, 1, "the rebill is reported as covered, not charged");
+  assert.equal(
+    state.charges.filter((c) => c.status === "charged").length,
+    1,
+    "same-day coverage is billed once across promotions",
+  );
+  assert.equal(
+    sellerPayableBalanceMinor(state, ME),
+    balanceAfterFirst,
+    "the seller's balance is not debited twice",
+  );
+
+  // The new enrolment is active but its day is marked settled at £0 — it
+  // does not serve until tomorrow's fee actually posts.
+  const enrolment = [...state.promotions.values()].find(
+    (p) => p.listing_id === "lst_mine" && p.status === "active",
+  );
+  assert.ok(enrolment);
+  assert.equal(enrolment!.spend_day, TODAY);
+  assert.equal(enrolment!.daily_spend_minor, 0);
+
+  const db = fakeDb(state);
+  const served = await fetchPromotedListingsForQuery(db as unknown as Pool, {
+    viewerId: OTHER,
+    limit: 4,
+  });
+  assert.equal(served.length, 0, "no unbilled serving for a covered day");
+});
+
+test("a concurrent enroller's active-slot claim is absorbed by ON CONFLICT, not raised", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+  await app.close();
+  const db = fakeDb(state);
+
+  // A listing goes live; simulate a second enroller claiming its active
+  // slot between this statement's NOT EXISTS check and the INSERT — the
+  // loser must skip the row, not propagate a 23505 to the settle/sweep or
+  // the create-hook fast path.
+  state.listings.set("lst_new", {
+    id: "lst_new", seller_id: ME, status: "active", title: "Fresh drop",
+  });
+  state.enrolRaceListingId = "lst_new";
+
+  await settlePromotionLifecycle(db as unknown as Pool);
+  assert.equal(
+    [...state.promotions.values()].filter((p) => p.listing_id === "lst_new").length,
+    0,
+    "the losing enroller skips the row instead of erroring",
+  );
+
+  const sweepCall = db.calls.find(
+    (c) =>
+      c.text.includes("INSERT INTO listing_promotions") &&
+      c.text.includes("FROM shop_boosts") &&
+      !c.text.includes("sb.seller_id = $1"),
+  );
+  assert.ok(
+    sweepCall?.text.includes("ON CONFLICT DO NOTHING"),
+    "the sweep insert carries the durable race absorber",
+  );
+
+  // The single-listing fast path absorbs the same race and reports no row.
+  const enrolId = await enrolListingInActiveShopBoost(
+    db as unknown as Pool,
+    ME,
+    "lst_new",
+  );
+  assert.equal(enrolId, null);
+});
+
+test("GET /seller/shop-boost enrolments[] — per-listing fields, owner-scope, cap, spend order", async () => {
+  const state = seedState();
+  state.listings.set("lst_mine2", {
+    id: "lst_mine2", seller_id: ME, status: "active",
+    title: "Second jacket", image_url: "https://cdn.example.com/lst2.jpg",
+  });
+  // Another seller's live boost + enrolment must never leak into this
+  // payload — the read is scoped to the caller's own boost row.
+  state.shopBoosts.set("sboost_theirs", {
+    id: "sboost_theirs", seller_id: OTHER,
+    per_listing_daily_budget_minor: 500, status: "active",
+    created_at: new Date().toISOString(), ended_at: null,
+  });
+  state.promotions.set("prm_theirs", {
+    id: "prm_theirs", listing_id: "lst_theirs", seller_id: OTHER,
+    daily_budget_minor: 500, daily_spend_minor: 0, spend_day: null,
+    status: "active", paused_reason: null, starts_at: new Date().toISOString(),
+    ends_at: null, created_at: new Date().toISOString(),
+    idempotency_key: null, shop_boost_id: "sboost_theirs",
+  });
+  creditSeller(state, ME, 100);
+  const db = fakeDb(state);
+  const app = await buildApp(state, db);
+  await app.inject({
+    method: "POST",
+    url: "/seller/shop-boost",
+    payload: { perListingDailyBudgetMinor: 200 },
+  });
+
+  // lst_mine2 has a prior-day charge on top of today's — it must sort
+  // ahead of lst_mine in the spend-desc rollup.
+  const promo2 = [...state.promotions.values()].find(
+    (p) => p.listing_id === "lst_mine2",
+  )!;
+  state.charges.push({
+    id: "ch_prior", promotion_id: promo2.id, seller_id: ME,
+    listing_id: "lst_mine2", charge_day: "2026-01-01",
+    amount_minor: 1000, status: "charged", ledger_source_id: null,
+  });
+
+  const res = await app.inject({ method: "GET", url: "/seller/shop-boost" });
+  const boost = (
+    res.json() as { shopBoost: { enrolments: Array<Record<string, unknown>> } }
+  ).shopBoost;
+
+  assert.ok(Array.isArray(boost.enrolments), "payload carries enrolments[]");
+  assert.ok(boost.enrolments.length <= 500, "bounded at 500 rows");
+  assert.equal(boost.enrolments.length, 2);
+  assert.deepEqual(
+    boost.enrolments.map((e) => e.listingId).sort(),
+    ["lst_mine", "lst_mine2"],
+    "owner-scoped — only this seller's boost enrolments",
+  );
+
+  // Field contract: listingId/title/thumb/dailyBudgetMinor/spendTodayMinor/
+  // totalSpendMinor/status on every row.
+  for (const e of boost.enrolments) {
+    assert.equal(typeof e.listingId, "string");
+    assert.equal(typeof e.title, "string");
+    assert.equal(e.dailyBudgetMinor, 200);
+    assert.equal(e.spendTodayMinor, 200, "today's posted fee per enrolment");
+    assert.equal(typeof e.totalSpendMinor, "number");
+    assert.equal(e.status, "active");
+  }
+  const first = boost.enrolments[0];
+  assert.equal(first.listingId, "lst_mine2", "top spender leads the rollup");
+  assert.equal(first.totalSpendMinor, 1200);
+  const mine = boost.enrolments.find((e) => e.listingId === "lst_mine")!;
+  assert.equal(mine.title, "Vintage denim jacket");
+  assert.equal(mine.thumb, "https://cdn.example.com/lst.jpg");
+
+  // The bound + ordering live in the query itself, not in memory.
+  const enrolQuery = db.calls.find(
+    (c) => c.text.includes("p.shop_boost_id = $1") && c.text.includes("LIMIT 500"),
+  );
+  assert.ok(enrolQuery, "the enrolments read is capped in SQL");
+  assert.match(enrolQuery!.text, /ORDER BY[\s\S]+DESC,\s*p\.id/, "spend desc, id tiebreak");
+
+  // A row the seller ended leaves the live rollup — it is boost history,
+  // not a currently-boosted listing, and the sweep never re-enrols it.
+  const promo1 = [...state.promotions.values()].find(
+    (p) => p.listing_id === "lst_mine",
+  )!;
+  await app.inject({ method: "POST", url: `/seller/promotions/${promo1.id}/end` });
+  const after = await app.inject({ method: "GET", url: "/seller/shop-boost" });
+  const afterBoost = (
+    after.json() as { shopBoost: { enrolments: Array<Record<string, unknown>> } }
+  ).shopBoost;
+  assert.deepEqual(
+    afterBoost.enrolments.map((e) => e.listingId),
+    ["lst_mine2"],
+    "ended enrolments stay out of the live list",
+  );
 });

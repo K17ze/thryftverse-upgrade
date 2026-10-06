@@ -59,11 +59,8 @@ import {
   verifyAccessToken,
   verifyPassword,
 } from './lib/auth.js';
-import {
-  detectTokenReuse,
-  trackRefreshTokenUse,
-  invalidateAllUserSessions as invalidateAllTrackedRefreshTokens,
-} from './lib/tokenRefresh.js';
+// Refresh-token reuse detection now lives in rotateRefreshSession
+// (lib/auth.ts) — refresh_tokens lineage is the source of truth.
 import { sendAuthEmail } from './lib/authEmail.js';
 import {
   assertOnezeOperatorToken,
@@ -135,6 +132,7 @@ import {
 import { formatGbp } from './lib/moneyFormat.js';
 import { quietWindowDecision } from './lib/workerHelpers.js';
 import { getSloTracker } from './lib/sloTracker.js';
+import { fetchVitalsReport } from './lib/vitalsReport.js';
 import { queueUserNotification as queueCanonicalUserNotification } from './lib/workerRuntime.js';
 import { listingPatchSchema } from './lib/listingPatch.js';
 import { canListingTransition } from './lib/listingCommandService.js';
@@ -332,6 +330,11 @@ import {
   SELLER_BID_CANCEL_REASON,
 } from './lib/auctionProxyBidding.js';
 import {
+  evaluatePreBidPlacement,
+  evaluatePreBidCancellation,
+  foldDueAuctionPreBids,
+} from './lib/auctionPreBids.js';
+import {
   processCatalogImportDiscovery,
   processCatalogImportHydration,
   processCatalogImportMedia,
@@ -378,6 +381,7 @@ import {
 } from './routes/listingOffers.js';
 import { registerSmartSellPolicyRoutes } from './routes/smartSellPolicy.js';
 import { registerListingIntelligenceRoutes } from './routes/listingIntelligence.js';
+import { registerListingTemplateRoutes } from './routes/listingTemplates.js';
 import { registerChatComposerStateRoutes } from './routes/chatComposerState.js';
 import { registerVoiceMessageRoutes } from './routes/voiceMessages.js';
 import { registerAiTruthRoutes } from './routes/aiTruth.js';
@@ -410,6 +414,7 @@ import { registerPoliciesRoutes } from './routes/policies.js';
 import { registerAuthenticationRoutes } from './routes/authentication.js';
 import { registerFeedRoutes } from './routes/feed.js';
 import { registerPromotionRoutes } from './routes/promotions.js';
+import { enrolListingInActiveShopBoost } from './lib/promotionServing.js';
 import { registerGalleriaRoutes } from './routes/galleria.js';
 import { registerMoodboardRoutes } from './routes/moodboards.js';
 import { registerConversationalSearchRoutes } from './routes/conversationalSearch.js';
@@ -436,6 +441,7 @@ import { registerAppealsRoutes } from './routes/appeals.js';
 import { registerChatPreferencesRoutes } from './routes/chatPreferences.js';
 import { registerAuctionLifecycleRoutes } from './routes/auctions.js';
 import { registerListingInteractionRoutes } from './routes/listings.js';
+import { registerListingMarketRoutes } from './routes/listingMarket.js';
 import { checkFraudNonBlocking } from './lib/fraudDetection.js';
 import { FraudShadowScoringService } from './lib/fraudShadowScoring.js';
 import { evaluateRisk, recordEntityLink, recordExecution } from './lib/riskDecision.js';
@@ -468,6 +474,26 @@ import {
   hasInFlightPaymentIntent,
   releaseParkedPaymentIntent,
 } from './lib/commerceCheckoutLifecycle.js';
+// W26-B: single source of truth for commerce order pricing — POST /orders
+// and PATCH /orders/:orderId/checkout both call these so a quote can never
+// disagree with the order it produced. Integer-pence, round-half-up.
+import {
+  COMMERCE_CHECKOUT_QUOTE_VERSION,
+  bundleListingIdsFromSnapshot,
+  calculatePlatformChargeGbp as libCalculatePlatformChargeGbp,
+  computeCheckoutOrderPricing,
+  decidePostageCharge,
+  penceToGbp,
+  postageBreakdownFromSnapshot,
+  postageBreakdownSnapshot,
+  resolveBundleDiscountContext,
+  resolvePostageGroupContext,
+  toPence,
+} from './lib/orderPricing.js';
+import type {
+  CheckoutOrderPricing,
+  PostageGroupContext,
+} from './lib/orderPricing.js';
 import {
   classifyStaleSubmission,
   computeOnezeDebitQuote,
@@ -477,6 +503,8 @@ import {
 } from './lib/commercePayments.js';
 import type { OnezeDebitQuote } from './lib/commercePayments.js';
 import { registerOrderFulfilmentRoutes } from './routes/orderFulfilment.js';
+import { registerOrderSaleReceiptRoutes } from './routes/orderSaleReceipt.js';
+import { registerOrderDropoffRoutes } from './routes/orderDropoff.js';
 import {
   emitOrderCommerceCard,
   type OrderCommerceCardState,
@@ -673,6 +701,21 @@ void app.register(rateLimit, {
   timeWindow: config.apiRateLimitWindow,
   redis,
   nameSpace: 'thryftverse:rate-limit',
+  // Provider webhooks are exempt — their callbacks are signature-verified
+  // downstream and providers retry for hours/days; throttling them would
+  // silently drop settlement events. This makes the documented contract
+  // ("webhook routes exempt") actually true.
+  allowList: (request) => {
+    const path = normalizedRoutePath(request.raw.url ?? request.url);
+    return (
+      path.startsWith('/webhooks/')
+      || path.startsWith('/shipping/webhooks/')
+      || path.startsWith('/compliance/kyc/webhook')
+      || path.startsWith('/payments/webhooks/')
+      || path.startsWith('/payouts/webhooks/')
+      || path.startsWith('/ops/webhooks/')
+    );
+  },
   addHeaders: {
     'x-ratelimit-limit': true,
     'x-ratelimit-remaining': true,
@@ -687,7 +730,9 @@ void app.register(rateLimit, {
   errorResponseBuilder: (_request, context) => {
     return {
       statusCode: context.ban ? 403 : 429,
+      ok: false,
       error: context.ban ? 'Forbidden' : 'Too Many Requests',
+      code: context.ban ? 'FORBIDDEN' : 'RATE_LIMITED',
       message: `Rate limit exceeded, retry in ${context.after}`,
       retryAfterSeconds: Math.ceil(context.ttl / 1000),
     };
@@ -743,7 +788,7 @@ const userRateLimitHook = async (request: FastifyRequest, reply: FastifyReply) =
 
   const current = Number(await redis.eval(RATE_LIMIT_SCRIPT, 1, key, window));
   if (current > limit) {
-    reply.code(429).send({ error: 'Rate limit exceeded', retryAfter: window });
+    reply.code(429).send({ ok: false, error: 'Rate limit exceeded', code: 'RATE_LIMITED', retryAfter: window });
   }
 };
 
@@ -978,11 +1023,10 @@ function ratioOrNull(numerator: number, denominator: number, decimals = 6): numb
   return roundTo(numerator / denominator, decimals);
 }
 
-const COMMERCE_PLATFORM_CHARGE_RATE = 0.05;
-const COMMERCE_PLATFORM_CHARGE_FIXED_GBP = 0.7;
-const COMMERCE_PLATFORM_CHARGE_MIN_RATE = 0.02;
+// The Buyer Protection fee constants live in lib/orderPricing.ts — this
+// wrapper preserves the historic name used across the money paths and the
+// public export at the bottom of this file.
 const CO_OWN_TRADE_FEE_RATE = 0.01;
-const AUCTION_PLATFORM_FEE_RATE = 0.03;
 const WALLET_TOPUP_PLATFORM_FEE_RATE = 0.01;
 const ONEZE_UNITS_PER_IZE = 1_000;
 const DEFAULT_WALLET_FIAT_CURRENCY = 'INR';
@@ -1079,15 +1123,9 @@ function fromFiatMinor(amountMinor: number, currency: string): number {
 }
 
 function calculateCommercePlatformChargeGbp(subtotalGbp: number): number {
-  const normalizedSubtotal = roundTo(Math.max(0, subtotalGbp), 2);
-  if (normalizedSubtotal <= 0) {
-    return 0;
-  }
-
-  const formulaCharge =
-    normalizedSubtotal * COMMERCE_PLATFORM_CHARGE_RATE + COMMERCE_PLATFORM_CHARGE_FIXED_GBP;
-  const minimumCharge = normalizedSubtotal * COMMERCE_PLATFORM_CHARGE_MIN_RATE;
-  return roundTo(Math.max(formulaCharge, minimumCharge), 2);
+  // lib/orderPricing.ts owns the formula (integer-pence, round-half-up) —
+  // identical result to the legacy major-unit version this replaced.
+  return libCalculatePlatformChargeGbp(subtotalGbp);
 }
 
 function calculateWalletTopupFeeBreakdown(grossFiatAmount: number): {
@@ -1193,7 +1231,7 @@ async function claimIdempotency(
   client: { query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[] }> },
   opts: {
     idempotencyKey: string;
-    operationType: 'bid' | 'buy_now';
+    operationType: 'bid' | 'buy_now' | 'pre_bid';
     auctionId: string;
     userId: string;
     requestHash: string;
@@ -1237,7 +1275,7 @@ async function storeIdempotencyResponse(
   client: { query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[] }> },
   opts: {
     idempotencyKey: string;
-    operationType: 'bid' | 'buy_now';
+    operationType: 'bid' | 'buy_now' | 'pre_bid';
     auctionId: string;
     userId: string;
     responseStatus: number;
@@ -1582,6 +1620,15 @@ function isPublicRoute(method: string, path: string) {
     return true;
   }
 
+  // W27-B: the public bid/ask market book. Every field is a public
+  // aggregate or an already-public auction fact (ask price, bid
+  // counts/amounts without identity, completed-sale price); the handler
+  // itself restricts to publicly-viewable listing statuses, so anonymous
+  // reads cannot probe draft/paused/deleted rows.
+  if (method === 'GET' && /^\/listings\/[^/]+\/market$/.test(path)) {
+    return true;
+  }
+
   // T04: Policy documents are publicly viewable (published versions only).
   if (method === 'GET' && /^\/policies\/[^/]+$/.test(path)) {
     return true;
@@ -1791,7 +1838,9 @@ function statusCodeForApiError(code: string): number {
     return 400;
   }
 
-  return 409;
+  // Unknown codes map to 400 (client error), not 409 — a new code silently
+  // claiming Conflict would misstate the semantics to both clients.
+  return 400;
 }
 
 app.addHook('onRequest', async (request) => {
@@ -1847,6 +1896,7 @@ app.addHook('preHandler', async (request, reply) => {
     reply.code(401).send({
       ok: false,
       error: 'Unauthorized',
+      code: 'UNAUTHORIZED',
     });
     return reply;
   }
@@ -1868,6 +1918,7 @@ app.addHook('preHandler', async (request, reply) => {
     reply.code(403).send({
       ok: false,
       error: 'Forbidden: user context mismatch',
+      code: 'FORBIDDEN_USER_CONTEXT',
     });
     return reply;
   }
@@ -7954,12 +8005,23 @@ async function verifyReplayedOrderPayable(
   buyerId: string
 ): Promise<
   | { payable: true }
-  | { payable: false; httpStatus: number; code: string; error: string }
+  | {
+      payable: false;
+      httpStatus: number;
+      code: string;
+      error: string;
+      /** The intent was already handled (cancelled/released) inside the
+       *  check — the caller must not run markIntentFailed. */
+      intentHandled?: boolean;
+    }
 > {
   const result = await db.query<{
     status: string;
     buyer_id: string;
     seller_id: string;
+    listing_id: string | null;
+    bundle_discount_gbp: number | string | null;
+    postage_model: string | null;
     checkout_expires_at: string | null;
     reservation_status: string | null;
     reservation_expires_at: string | null;
@@ -7968,6 +8030,9 @@ async function verifyReplayedOrderPayable(
        o.status,
        o.buyer_id,
        o.seller_id,
+       o.listing_id,
+       o.bundle_discount_gbp,
+       o.postage_model,
        o.checkout_expires_at::text,
        reservation.status AS reservation_status,
        reservation.expires_at::text AS reservation_expires_at
@@ -8027,7 +8092,558 @@ async function verifyReplayedOrderPayable(
       error: 'Checkout reservation has expired',
     };
   }
+
+  // W26-B (review-B H2): a replay must not re-serve a discounted order's
+  // stale total. Re-resolve the bundle evidence through the same shared
+  // function the write paths run; when the surviving evidence no longer
+  // reaches the seller's minimum the order reprices to the undiscounted
+  // totals and the stale-amount parked intent is cancelled — the client
+  // then starts a fresh intent that charges the corrected total.
+  if (Number(orderRow.bundle_discount_gbp ?? 0) > 0 && orderRow.listing_id) {
+    const reprice = await repriceStaleBundleOrderDiscount(db, orderId);
+    if (reprice.blockedInFlight) {
+      return {
+        payable: false,
+        httpStatus: 409,
+        code: 'ORDER_PAYMENT_IN_PROGRESS',
+        error: 'A payment attempt is already in progress for this order',
+      };
+    }
+    if (reprice.repriced) {
+      // The released parked intents were cancelled internally inside the
+      // helper's transaction — cancel them provider-side too so a stray
+      // client confirm cannot capture the stale discounted amount.
+      for (const released of reprice.releasedIntents) {
+        await cancelProviderParkedIntent(released, app.log);
+      }
+      return {
+        payable: false,
+        httpStatus: 409,
+        code: 'BUNDLE_DISCOUNT_REPRICED',
+        error:
+          'The bundle saving changed since this payment was created — the order was repriced. Start checkout again to pay the corrected total.',
+        // The replayed intent was already cancelled/released — the caller
+        // must not run markIntentFailed, which would compensate (cancel)
+        // the still-valid repriced order.
+        intentHandled: true,
+      };
+    }
+  }
+
+  // W30-A: a replay must not re-serve a stale combined-postage figure
+  // either — a 'combined_member' whose payer sibling evaporated owes its
+  // own single-item quote, so the parked intent's amount would be wrong.
+  if (
+    orderRow.listing_id
+    && (orderRow.postage_model === 'combined_payer'
+      || orderRow.postage_model === 'combined_member')
+  ) {
+    const postageReprice = await repriceStaleOrderPostage(db, orderId);
+    if (postageReprice.blockedInFlight) {
+      return {
+        payable: false,
+        httpStatus: 409,
+        code: 'ORDER_PAYMENT_IN_PROGRESS',
+        error: 'A payment attempt is already in progress for this order',
+      };
+    }
+    if (postageReprice.repriced) {
+      for (const released of postageReprice.releasedIntents) {
+        await cancelProviderParkedIntent(released, app.log);
+      }
+      return {
+        payable: false,
+        httpStatus: 409,
+        code: 'POSTAGE_REPRICED',
+        error:
+          'The combined postage for this order changed since the payment was created — the order was repriced. Start checkout again to pay the corrected total.',
+        intentHandled: true,
+      };
+    }
+  }
   return { payable: true };
+}
+
+type BundleOrderRepriceResult = {
+  /** The persisted discount was stale — the order was repriced. */
+  repriced: boolean;
+  /** The full repriced breakdown (null when nothing changed). */
+  pricing: CheckoutOrderPricing | null;
+  /** orders.payment_intent_id was cleared (parked intent released). */
+  paymentIntentCleared: boolean;
+  /** A provider-owned intent still holds the stale amount — the caller
+   *  must not charge a second intent; the in-flight one owns settlement. */
+  blockedInFlight: boolean;
+  /** Parked intents cancelled internally — provider-cancel post-commit. */
+  releasedIntents: { id: string; provider_intent_ref: string | null; gateway_id: string }[];
+};
+
+/**
+ * W26-B (review-B H2): re-validate a discounted order's bundle evidence and
+ * reprice it before money moves. The validated bundle set frozen in
+ * quote_snapshot is re-resolved through `resolveBundleDiscountContext` —
+ * the same shared function POST /orders and PATCH /orders/:orderId/checkout
+ * run — and the row is repriced through `computeCheckoutOrderPricing`, so
+ * charge == quote == write. Evidence can only shrink (the snapshot set is
+ * frozen), so repricing is always a discount reduction toward the
+ * undiscounted totals — never an increase on a stale write.
+ *
+ * Runs inside the caller's transaction when handed a PoolClient; on a Pool
+ * it acquires and commits its own (the markIntentFailed ownsClient
+ * pattern). A 'created' order carrying no discount is a no-op.
+ */
+async function repriceStaleBundleOrderDiscount(
+  db: DbQueryable,
+  orderId: string
+): Promise<BundleOrderRepriceResult> {
+  const ownsClient = typeof (db as { connect?: unknown }).connect === 'function';
+  const client = ownsClient ? await (db as unknown as Pool).connect() : (db as PoolClient);
+  const releasedIntents: BundleOrderRepriceResult['releasedIntents'] = [];
+  const unchanged: BundleOrderRepriceResult = {
+    repriced: false,
+    pricing: null,
+    paymentIntentCleared: false,
+    blockedInFlight: false,
+    releasedIntents,
+  };
+  try {
+    if (ownsClient) await client.query('BEGIN');
+    const locked = await client.query<{
+      id: string;
+      buyer_id: string;
+      seller_id: string;
+      listing_id: string | null;
+      status: string;
+      subtotal_gbp: number | string;
+      postage_fee_gbp: number | string;
+      bundle_discount_gbp: number | string | null;
+      address_id: number | string | null;
+      payment_intent_id: string | null;
+      quote_snapshot: Record<string, unknown> | null;
+    }>(
+      `SELECT id, buyer_id, seller_id, listing_id, status,
+              subtotal_gbp, postage_fee_gbp, bundle_discount_gbp,
+              address_id, payment_intent_id, quote_snapshot
+         FROM orders
+        WHERE id = $1
+        LIMIT 1
+        FOR UPDATE`,
+      [orderId]
+    );
+    const order = locked.rows[0];
+    const persistedDiscountGbp = Number(order?.bundle_discount_gbp ?? 0);
+    if (
+      !order
+      || order.status !== 'created'
+      || persistedDiscountGbp <= 0
+      || !order.listing_id
+    ) {
+      if (ownsClient) await client.query('COMMIT');
+      return unchanged;
+    }
+
+    const bundleContext = await resolveBundleDiscountContext(client, {
+      sellerId: order.seller_id,
+      buyerId: order.buyer_id,
+      listingId: order.listing_id,
+      addressId: order.address_id === null ? null : Number(order.address_id),
+      declaredListingIds: bundleListingIdsFromSnapshot(order.quote_snapshot),
+    });
+    // subtotal_gbp is the NET amount — gross = net + the persisted discount.
+    const pricing = computeCheckoutOrderPricing({
+      listSubtotalGbp: roundTo(Number(order.subtotal_gbp) + persistedDiscountGbp, 2),
+      postageFeeGbp: Number(order.postage_fee_gbp ?? 0),
+      bundleDiscountPct: bundleContext.pct,
+      bundleItemCount: bundleContext.itemCount,
+    });
+    if (pricing.bundleDiscountGbp === persistedDiscountGbp) {
+      if (ownsClient) await client.query('COMMIT');
+      return unchanged;
+    }
+
+    // The bound intent was minted at the stale total. A parked intent is
+    // released (cancelled + unbound) so the charge proceeds at the repriced
+    // amount; a provider-owned in-flight intent blocks — we never mint a
+    // second charge and we never reprice under money already moving.
+    let paymentIntentCleared = false;
+    if (order.payment_intent_id) {
+      const release = await releaseParkedPaymentIntent(client, order.id);
+      if (release.outcome === 'blocked_in_flight' || release.outcome === 'terminal') {
+        if (ownsClient) await client.query('ROLLBACK');
+        return { ...unchanged, blockedInFlight: true };
+      }
+      releasedIntents.push(...release.releasedIntents);
+      paymentIntentCleared = release.outcome === 'released';
+    }
+
+    await client.query(
+      `UPDATE orders
+          SET subtotal_gbp = $2,
+              bundle_discount_gbp = $3,
+              bundle_discount_pct = $4,
+              buyer_protection_fee_gbp = $5,
+              total_gbp = $6,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [
+        order.id,
+        pricing.subtotalGbp,
+        pricing.bundleDiscountGbp,
+        pricing.bundleDiscountPct,
+        pricing.platformChargeGbp,
+        pricing.totalGbp,
+      ]
+    );
+    await client.query(
+      `INSERT INTO order_events (
+         order_id, event_type, actor_id, source, deduplication_key, metadata
+       )
+       VALUES ($1, 'bundle.discount_repriced', $2, 'payment_intent', $3, $4::jsonb)
+       ON CONFLICT (order_id, deduplication_key)
+         WHERE deduplication_key IS NOT NULL
+         DO NOTHING`,
+      [
+        order.id,
+        order.buyer_id,
+        `bundle.discount_repriced:${order.id}:${pricing.totalGbp}`,
+        toJsonString({
+          priorBundleDiscountGbp: persistedDiscountGbp,
+          bundleDiscountGbp: pricing.bundleDiscountGbp,
+          bundleDiscountPct: pricing.bundleDiscountPct,
+          qualifyingListingIds: bundleContext.qualifyingListingIds,
+          totalGbp: pricing.totalGbp,
+        }),
+      ]
+    );
+    if (ownsClient) await client.query('COMMIT');
+    return {
+      repriced: true,
+      pricing,
+      paymentIntentCleared,
+      blockedInFlight: false,
+      releasedIntents,
+    };
+  } catch (error) {
+    if (ownsClient) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Already aborted — nothing more to do.
+      }
+    }
+    throw error;
+  } finally {
+    if (ownsClient) (client as PoolClient).release();
+  }
+}
+
+type ReleasedIntentRef = {
+  id: string;
+  provider_intent_ref: string | null;
+  gateway_id: string;
+};
+
+/**
+ * W30-A: after a combined-postage group write (POST /orders, PATCH
+ * /orders/:orderId/checkout), bring the group's OTHER live 'created'
+ * orders onto the same allocation — the max-quote listing carries the
+ * group charge ('combined_payer'), every other live member bills £0
+ * ('combined_member'), and seller-covered lines stay 'seller_covered'.
+ * Postage settled on paid siblings already counts toward the group
+ * charge, so Σ postage across the group is always the max single-item
+ * quote — never the sum.
+ *
+ * Runs inside the caller's transaction; each sibling row is locked
+ * FOR UPDATE before it moves. A parked payment intent on a repriced
+ * sibling is released so a stale amount can't settle — the returned refs
+ * get a provider-side cancel post-commit (the PATCH releasedIntentRefs
+ * pattern). A provider-owned in-flight intent blocks that sibling's
+ * reprice only: its own pay path re-validates before money moves, so
+ * skipped drift can never charge.
+ */
+async function applyCombinedPostageReprices(
+  client: PoolClient,
+  input: {
+    ctx: PostageGroupContext;
+    /** The order the caller just wrote — excluded (its row already
+     *  carries the fresh figure). */
+    selfOrderId: string;
+    actorId: string;
+  },
+): Promise<{ releasedIntents: ReleasedIntentRef[] }> {
+  const releasedIntents: ReleasedIntentRef[] = [];
+  const { ctx } = input;
+  if (!ctx.combinedPostageEnabled || ctx.members.length < 2) {
+    return { releasedIntents };
+  }
+
+  for (const member of ctx.members) {
+    if (member.settled || !member.orderId || member.orderId === input.selfOrderId) {
+      continue;
+    }
+    const locked = await client.query<{
+      id: string;
+      status: string;
+      subtotal_gbp: number | string;
+      buyer_protection_fee_gbp: number | string;
+      postage_fee_gbp: number | string;
+      payment_intent_id: string | null;
+      postage_model: string;
+      quote_snapshot: Record<string, unknown> | null;
+    }>(
+      `SELECT id, status, subtotal_gbp, buyer_protection_fee_gbp,
+              postage_fee_gbp, payment_intent_id, postage_model, quote_snapshot
+         FROM orders
+        WHERE id = $1
+        FOR UPDATE`,
+      [member.orderId],
+    );
+    const row = locked.rows[0];
+    if (!row || row.status !== 'created') continue;
+
+    // The same pure decision the write path ran — the member stands in
+    // as `self` so seller-covered lines keep their own classification.
+    const decision = decidePostageCharge({ ...ctx, self: member });
+    const expectedGbp = penceToGbp(decision.chargedPence);
+    if (
+      Number(row.postage_fee_gbp ?? 0) === expectedGbp
+      && row.postage_model === decision.model
+    ) {
+      continue;
+    }
+
+    if (row.payment_intent_id) {
+      const release = await releaseParkedPaymentIntent(client, row.id);
+      if (release.outcome === 'blocked_in_flight' || release.outcome === 'terminal') {
+        // Money is already moving against the stored total — leave the
+        // row; the sibling's pay path re-validates the postage before it
+        // can settle.
+        continue;
+      }
+      releasedIntents.push(...release.releasedIntents);
+    }
+
+    const snapshot =
+      row.quote_snapshot && typeof row.quote_snapshot === 'object'
+        ? { ...row.quote_snapshot }
+        : {};
+    snapshot.postage = postageBreakdownSnapshot(decision, member);
+    const totalGbp = roundTo(
+      Number(row.subtotal_gbp) + Number(row.buyer_protection_fee_gbp) + expectedGbp,
+      2,
+    );
+    await client.query(
+      `UPDATE orders
+          SET postage_fee_gbp = $2,
+              postage_model = $3,
+              total_gbp = $4,
+              quote_snapshot = $5::jsonb,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [row.id, expectedGbp, decision.model, totalGbp, toJsonString(snapshot)],
+    );
+    await client.query(
+      `INSERT INTO order_events (
+         order_id, event_type, actor_id, source, deduplication_key, metadata
+       )
+       VALUES ($1, 'postage.combined_repriced', $2, 'combined_postage', $3, $4::jsonb)
+       ON CONFLICT (order_id, deduplication_key)
+         WHERE deduplication_key IS NOT NULL
+         DO NOTHING`,
+      [
+        row.id,
+        input.actorId,
+        `postage.combined_repriced:${row.id}:${totalGbp}`,
+        toJsonString({
+          priorPostageFeeGbp: Number(row.postage_fee_gbp ?? 0),
+          postageFeeGbp: expectedGbp,
+          postageModel: decision.model,
+          groupListingIds: decision.groupListingIds ?? null,
+          totalGbp,
+        }),
+      ],
+    );
+  }
+  return { releasedIntents };
+}
+
+type OrderPostageRepriceResult = {
+  /** The persisted postage was stale — the order was repriced. */
+  repriced: boolean;
+  /** The repriced postage + total (null when nothing changed). */
+  postageFeeGbp: number | null;
+  totalGbp: number | null;
+  /** orders.payment_intent_id was cleared (parked intent released). */
+  paymentIntentCleared: boolean;
+  /** A provider-owned intent still holds the stale amount. */
+  blockedInFlight: boolean;
+  releasedIntents: ReleasedIntentRef[];
+};
+
+/**
+ * W30-A: re-validate a combined-postage order's group before money moves
+ * — the mirror of repriceStaleBundleOrderDiscount for the postage line.
+ * The group frozen in quote_snapshot.postage.groupListingIds is
+ * re-resolved against live evidence: a 'combined_member' whose payer
+ * sibling was cancelled falls back to its own single-item quote, and a
+ * 'combined_payer' absorbs postage that settled on a paid sibling. Only
+ * combined_* models re-resolve — 'per_item' postage is the bound quote
+ * verbatim and 'seller_covered' is frozen by the write-time
+ * shipping_payer, so neither can drift.
+ *
+ * Same ownsClient contract as repriceStaleBundleOrderDiscount.
+ */
+async function repriceStaleOrderPostage(
+  db: DbQueryable,
+  orderId: string
+): Promise<OrderPostageRepriceResult> {
+  const ownsClient = typeof (db as { connect?: unknown }).connect === 'function';
+  const client = ownsClient ? await (db as unknown as Pool).connect() : (db as PoolClient);
+  const releasedIntents: ReleasedIntentRef[] = [];
+  const unchanged: OrderPostageRepriceResult = {
+    repriced: false,
+    postageFeeGbp: null,
+    totalGbp: null,
+    paymentIntentCleared: false,
+    blockedInFlight: false,
+    releasedIntents,
+  };
+  try {
+    if (ownsClient) await client.query('BEGIN');
+    const locked = await client.query<{
+      id: string;
+      buyer_id: string;
+      seller_id: string;
+      listing_id: string | null;
+      status: string;
+      subtotal_gbp: number | string;
+      buyer_protection_fee_gbp: number | string;
+      postage_fee_gbp: number | string;
+      payment_intent_id: string | null;
+      postage_model: string | null;
+      shipping_quote_id: string | null;
+      quote_snapshot: Record<string, unknown> | null;
+      bound_quote_gbp: number | string | null;
+    }>(
+      `SELECT o.id, o.buyer_id, o.seller_id, o.listing_id, o.status,
+              o.subtotal_gbp, o.buyer_protection_fee_gbp, o.postage_fee_gbp,
+              o.payment_intent_id, o.postage_model, o.shipping_quote_id,
+              o.quote_snapshot,
+              sq.price_gbp AS bound_quote_gbp
+         FROM orders o
+         LEFT JOIN commerce_shipping_quotes sq ON sq.id = o.shipping_quote_id
+        WHERE o.id = $1
+        LIMIT 1
+        FOR UPDATE OF o`,
+      [orderId]
+    );
+    const order = locked.rows[0];
+    const snapshotPostage = postageBreakdownFromSnapshot(order?.quote_snapshot);
+    if (
+      !order
+      || order.status !== 'created'
+      || !order.listing_id
+      || (order.postage_model !== 'combined_payer'
+        && order.postage_model !== 'combined_member')
+      || !snapshotPostage?.groupListingIds?.length
+    ) {
+      if (ownsClient) await client.query('COMMIT');
+      return unchanged;
+    }
+
+    const ctx = await resolvePostageGroupContext(client, {
+      sellerId: order.seller_id,
+      buyerId: order.buyer_id,
+      listingId: order.listing_id,
+      // The write-time shipping_payer is the buyer's quote — a seller
+      // re-flagging the listing mid-checkout never re-prices this line.
+      shippingPayer: snapshotPostage.shippingPayer,
+      // The line's own single-item postage — the frozen figure, else the
+      // bound quote for snapshots written mid-deploy.
+      quoteGbp:
+        snapshotPostage.itemPostageGbp > 0
+          ? snapshotPostage.itemPostageGbp
+          : Number(order.bound_quote_gbp ?? 0),
+      selfOrderId: order.id,
+      declaredListingIds: snapshotPostage.groupListingIds,
+    });
+    const decision = decidePostageCharge(ctx);
+    const expectedGbp = penceToGbp(decision.chargedPence);
+    if (Number(order.postage_fee_gbp ?? 0) === expectedGbp) {
+      if (ownsClient) await client.query('COMMIT');
+      return unchanged;
+    }
+
+    if (order.payment_intent_id) {
+      const release = await releaseParkedPaymentIntent(client, order.id);
+      if (release.outcome === 'blocked_in_flight' || release.outcome === 'terminal') {
+        if (ownsClient) await client.query('ROLLBACK');
+        return { ...unchanged, blockedInFlight: true };
+      }
+      releasedIntents.push(...release.releasedIntents);
+    }
+
+    const snapshot =
+      order.quote_snapshot && typeof order.quote_snapshot === 'object'
+        ? { ...order.quote_snapshot }
+        : {};
+    snapshot.postage = postageBreakdownSnapshot(decision, ctx.self);
+    const totalGbp = roundTo(
+      Number(order.subtotal_gbp) + Number(order.buyer_protection_fee_gbp) + expectedGbp,
+      2,
+    );
+    await client.query(
+      `UPDATE orders
+          SET postage_fee_gbp = $2,
+              postage_model = $3,
+              total_gbp = $4,
+              quote_snapshot = $5::jsonb,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [order.id, expectedGbp, decision.model, totalGbp, toJsonString(snapshot)],
+    );
+    await client.query(
+      `INSERT INTO order_events (
+         order_id, event_type, actor_id, source, deduplication_key, metadata
+       )
+       VALUES ($1, 'postage.combined_repriced', $2, 'payment_intent', $3, $4::jsonb)
+       ON CONFLICT (order_id, deduplication_key)
+         WHERE deduplication_key IS NOT NULL
+         DO NOTHING`,
+      [
+        order.id,
+        order.buyer_id,
+        `postage.combined_repriced:${order.id}:${totalGbp}`,
+        toJsonString({
+          priorPostageFeeGbp: Number(order.postage_fee_gbp ?? 0),
+          postageFeeGbp: expectedGbp,
+          postageModel: decision.model,
+          groupListingIds: decision.groupListingIds ?? null,
+          totalGbp,
+        }),
+      ],
+    );
+    if (ownsClient) await client.query('COMMIT');
+    return {
+      repriced: true,
+      postageFeeGbp: expectedGbp,
+      totalGbp,
+      paymentIntentCleared: releasedIntents.length > 0,
+      blockedInFlight: false,
+      releasedIntents,
+    };
+  } catch (error) {
+    if (ownsClient) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Already aborted — nothing more to do.
+      }
+    }
+    throw error;
+  } finally {
+    if (ownsClient) (client as PoolClient).release();
+  }
 }
 
 // ─── P1: provider_submission_pending reconciler ─────────────────────────────
@@ -9540,7 +10156,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'offer_created', 'offer_countered', 'offer_accepted', 'offer_declined',
   'offer_expired', 'offer_cancelled', 'smart_sell_decision',
   'auction_outbid', 'auction_won', 'auction_ending_soon',
-  'auction_bid', 'auction_cancelled', 'auction_reserve_not_met',
+  'auction_bid', 'auction_prebid', 'auction_cancelled', 'auction_reserve_not_met',
   'auction_sold_awaiting_payment', 'auction_payment_expired', 'auction_sold',
   'auction_bid_retracted',
   'new_follower', 'new_listing_from_followed_seller',
@@ -9549,7 +10165,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'review_response_received', 'review_moderated',
   'scheduled_publication_success', 'scheduled_publication_blocked', 'scheduled_publication_failed',
   'support.operator_reply', 'support.information_requested', 'support.case_resolved',
-  'coown_buyout_accepted', 'coown_verification_responded',
+  'coown_buyout_accepted', 'coown_verification_demanded', 'coown_verification_responded',
   'coown_price_alert_triggered', 'coown_drip_receipt',
   'ops_alert',
   'safety_outcome',
@@ -16777,12 +17393,17 @@ app.get('/listings', async (request, reply) => {
     sustainableOnly: z.literal('true').optional(),
     limit: z.coerce.number().int().min(1).max(200).optional().default(100),
     cursor: z.string().optional(),
+    // Bookmarkable page anchor — `?page=N` deep links land on a real
+    // slice via OFFSET (the keyset cursor can't express a jump). The
+    // emitted nextCursor stays keyset, so forward continuation after an
+    // anchored read is unchanged. Same cap as /search/listings.
+    page: z.coerce.number().int().min(1).max(100).optional(),
   });
   const params = querySchema.parse(request.query ?? {});
 
   if (params.minPrice !== undefined && params.maxPrice !== undefined && params.minPrice > params.maxPrice) {
     reply.code(400);
-    return { items: [], error: 'minPrice must not exceed maxPrice' };
+    return { ok: false, error: 'minPrice must not exceed maxPrice', code: 'INVALID_PRICE_RANGE' };
   }
 
   const conditions: string[] = [
@@ -16871,8 +17492,16 @@ app.get('/listings', async (request, reply) => {
   const countConditions = [...conditions];
   const countArgs = [...args];
 
+  // A page anchor positions the read by OFFSET — the keyset cursor
+  // predicate is skipped entirely (the two addressing schemes never
+  // combine; the client sends page only on a first/anchored fetch).
+  const pageOffset =
+    params.page !== undefined && params.page > 1
+      ? (params.page - 1) * params.limit
+      : 0;
+
   let cursorData: { sortValue: string | number | null; id: string } | null = null;
-  if (params.cursor) {
+  if (params.cursor && pageOffset === 0) {
     try {
       const decoded = JSON.parse(Buffer.from(params.cursor, 'base64').toString('utf-8'));
       cursorData = { sortValue: decoded.sortValue, id: decoded.id };
@@ -16929,8 +17558,9 @@ app.get('/listings', async (request, reply) => {
         ${reachExcludedSql('u')}
       ORDER BY ${orderBy}
       LIMIT $${args.length + 1}
+      OFFSET $${args.length + 2}
     `,
-    [...args, fetchLimit]
+    [...args, fetchLimit, pageOffset]
   );
 
   const hasMore = result.rows.length > params.limit;
@@ -17507,6 +18137,22 @@ app.post('/listings', {
           'Failed to evaluate saved-search alerts after listing activation',
         );
       });
+
+      // Boost shop auto-enrolment (migration 350): a seller whose boost is
+      // on gets this newly-live listing its own promotion row and day-1
+      // charge, matching the Depop "boosts new listings automatically"
+      // contract. Non-blocking — enrolment failure must never fail listing
+      // creation; the settlePromotionLifecycle sweep re-attempts it on the
+      // next serving request, which also covers every other create path
+      // (PATCH →active, catalog import, sync).
+      void enrolListingInActiveShopBoost(db, actorUserId, payload.id).catch(
+        (enrolError) => {
+          request.log.error(
+            { err: enrolError, listingId: payload.id },
+            'Failed to enrol listing in shop boost after activation',
+          );
+        },
+      );
     }
 
     if (upsertPriceEvent) {
@@ -17701,10 +18347,11 @@ app.get('/listings/:listingId', async (request, reply) => {
   const listingMedia = mediaByListing.get(listingId) ?? [];
 
   const itemPrice = Number(row.price_gbp);
-  const buyerProtectionFee = Number(Math.max(
-    itemPrice * 0.05 + 0.7,
-    itemPrice * 0.02
-  ).toFixed(2));
+  // Buyer Protection fee — the same integer-pence, round-half-up function
+  // the order write charges (lib/orderPricing.ts). The legacy float math
+  // under-shoots by 1p wherever the true fee lands on a half penny, so a
+  // displayed fee must come from the shared function, never a re-type.
+  const buyerProtectionFee = calculateCommercePlatformChargeGbp(itemPrice);
   const estimatedTotal = Number((itemPrice + buyerProtectionFee).toFixed(2));
 
   // Per spec 04_DIRECT Â§5: backend-backed engagement summary.
@@ -20063,6 +20710,9 @@ registerChatPreferencesRoutes({ app, db, resolveAuthenticatedUserId });
 // Listing view/interaction tracking — the only two routes extracted from
 // the otherwise-shadowed registerListingRoutes module (routes/listings.ts).
 registerListingInteractionRoutes({ app, db, readDb, optionalAuthenticate, ensureUserExists });
+
+// W27-B: public per-listing bid/ask market book — readDb only, aggregates only.
+registerListingMarketRoutes({ app, readDb });
 // â”€â”€ Agent runs: durable execution status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 app.get('/agent-runs', async (request) => {
@@ -28852,6 +29502,38 @@ app.get('/admin/orders/stuck', async (request, reply) => {
   }
 });
 
+// Field web-vitals report (W29-C) — p50/p75/p95 per surface+platform over
+// the analytics_events rows web/src/lib/vitals.ts beacons via
+// /analytics/events/batch (properties.feature='web_vitals'). Percentiles
+// are computed in Postgres (percentile_cont) inside a ?window=24h|7d|28d
+// bound. Empty table → empty items, never fabricated.
+app.get('/admin/metrics/vitals', async (request, reply) => {
+  const securityError = ensureSecurityAdminAccess(request, reply);
+  if (securityError) {
+    return securityError;
+  }
+
+  const querySchema = z.object({
+    window: z.enum(['24h', '7d', '28d']).default('7d'),
+  });
+  const { window } = querySchema.parse(request.query);
+
+  try {
+    return await fetchVitalsReport(db, window);
+  } catch (error) {
+    // 42703 = undefined_column: migration 352 (analytics_events.platform)
+    // has not been applied to this database yet.
+    if ((error as { code?: string }).code === '42703') {
+      reply.code(503);
+      return {
+        ok: false,
+        error: 'analytics_events platform column unavailable — run migration 352 first.',
+      };
+    }
+    throw error;
+  }
+});
+
 // â”€â”€ Available APMs for a country/currency corridor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/payments/apms/available', async (request, reply) => {
   const querySchema = z.object({
@@ -29118,12 +29800,17 @@ app.post('/payments/intents', async (request, reply) => {
           actorUserId
         );
         if (!payability.payable) {
-          await markIntentFailed(
-            db,
-            replayedIntent.id,
-            payability.code,
-            payability.error
-          );
+          // intentHandled: the bundle-reprice path already cancelled the
+          // stale-amount intent — markIntentFailed would also compensate
+          // (cancel) the still-valid repriced order.
+          if (!payability.intentHandled) {
+            await markIntentFailed(
+              db,
+              replayedIntent.id,
+              payability.code,
+              payability.error
+            );
+          }
           reply.code(payability.httpStatus);
           return {
             ok: false,
@@ -29168,6 +29855,10 @@ app.post('/payments/intents', async (request, reply) => {
     let coOwnOrderId: number | null = null;
     let platformFeeAmountGbp: number | null = null;
     let selectedPaymentMethodProjectionId: number | null = null;
+    // W26-B: parked intents released when a discounted order reprices —
+    // cancelled provider-side after the Phase-1 COMMIT (provider I/O never
+    // runs while row locks are held).
+    const releasedIntentRefs: { id: string; provider_intent_ref: string | null; gateway_id: string }[] = [];
 
     if (payload.orderId) {
       // Fetch order with seller info
@@ -29187,6 +29878,14 @@ app.post('/payments/intents', async (request, reply) => {
         checkout_expires_at: string | null;
         reservation_status: string | null;
         reservation_expires_at: string | null;
+        // W26-B: the persisted discount + the money lines needed to reprice
+        // the order if bundle evidence no longer holds at charge time.
+        subtotal_gbp: number | string;
+        postage_fee_gbp: number | string;
+        bundle_discount_gbp: number | string | null;
+        // The persisted Buyer Protection fee — provider metadata reads
+        // this figure, never a re-derived approximation.
+        buyer_protection_fee_gbp: number | string;
       }>(
         `
           SELECT
@@ -29201,6 +29900,10 @@ app.post('/payments/intents', async (request, reply) => {
             o.address_id,
             o.shipping_quote_id,
             o.checkout_expires_at::text,
+            o.subtotal_gbp,
+            o.postage_fee_gbp,
+            o.bundle_discount_gbp,
+            o.buyer_protection_fee_gbp,
             reservation.status AS reservation_status,
             reservation.expires_at::text AS reservation_expires_at
           FROM orders o
@@ -29359,6 +30062,58 @@ app.post('/payments/intents', async (request, reply) => {
         };
       }
 
+      // W26-B (review-B H2): re-validate bundle evidence before charging —
+      // an order carrying bundle_discount_gbp priced against siblings that
+      // may have been cancelled since the write. Re-resolve through the
+      // shared lib and reprice BEFORE any charge or bound-intent re-serve
+      // reads total_gbp, so the intent can never mint the stale amount.
+      const reprice = await repriceStaleBundleOrderDiscount(client, orderRow.id);
+      if (reprice.blockedInFlight) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'A payment attempt is already in progress for this order',
+          code: 'ORDER_PAYMENT_IN_PROGRESS',
+        };
+      }
+      if (reprice.repriced) {
+        releasedIntentRefs.push(...reprice.releasedIntents);
+        if (reprice.paymentIntentCleared) orderRow.payment_intent_id = null;
+        if (reprice.pricing !== null) {
+          orderRow.total_gbp = reprice.pricing.totalGbp;
+          // The reprice rewrote buyer_protection_fee_gbp — keep the
+          // in-memory row in step so the metadata below reads the
+          // charged figure.
+          orderRow.buyer_protection_fee_gbp = reprice.pricing.platformChargeGbp;
+        }
+      }
+
+      // W30-A: re-validate combined-postage evidence before charging too —
+      // a 'combined_member' whose payer sibling was cancelled must fall
+      // back to its own single-item quote before an intent mints, or the
+      // charge would silently under-collect the seller's postage. Same
+      // contract as the bundle reprice: parked intents at the stale total
+      // release, in-flight provider intents block.
+      const postageReprice = await repriceStaleOrderPostage(client, orderRow.id);
+      if (postageReprice.blockedInFlight) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'A payment attempt is already in progress for this order',
+          code: 'ORDER_PAYMENT_IN_PROGRESS',
+        };
+      }
+      if (postageReprice.repriced) {
+        releasedIntentRefs.push(...postageReprice.releasedIntents);
+        if (postageReprice.paymentIntentCleared) orderRow.payment_intent_id = null;
+        if (postageReprice.totalGbp !== null) {
+          orderRow.total_gbp = postageReprice.totalGbp;
+          orderRow.postage_fee_gbp = postageReprice.postageFeeGbp ?? orderRow.postage_fee_gbp;
+        }
+      }
+
       if (orderRow.payment_intent_id) {
         const boundIntent = await client.query<PaymentIntentRow>(
           `SELECT
@@ -29391,12 +30146,12 @@ app.post('/payments/intents', async (request, reply) => {
         : null;
       gatewayId = defaultGatewayForChannel(channel, payload.gatewayId);
 
-      // Calculate platform fee (5% + Â£0.70 fixed)
-      // Note: Fee is tracked in ledger, not extracted via Stripe Connect
-      const platformChargeRate = 0.05;
-      const platformChargeFixed = 0.70;
-      const subtotalGbp = amountGbp / (1 + platformChargeRate);
-      platformFeeAmountGbp = roundTo(subtotalGbp * platformChargeRate + platformChargeFixed, 2);
+      // Platform fee metadata mirrors the persisted Buyer Protection fee
+      // — the exact figure the order write (or the reprice above) priced
+      // and settlement/escrow read back. Metadata never re-derives the
+      // fee: re-deriving folds postage into the base and skips the
+      // min-rate floor lib/orderPricing.ts owns.
+      platformFeeAmountGbp = Number(orderRow.buyer_protection_fee_gbp);
     } else if (payload.coOwnOrderId) {
       const coOwnOrder = await client.query<{
         id: number;
@@ -29643,6 +30398,13 @@ app.post('/payments/intents', async (request, reply) => {
     // Commit Phase 1 â€” release all DB locks before provider I/O.
     await client.query('COMMIT');
     client.release();
+
+    // Provider-side cancel for intents released during the bundle reprice —
+    // post-commit, best-effort (a parked provider intent left open can still
+    // be confirmed by a replayed client call at the stale amount).
+    for (const intent of releasedIntentRefs) {
+      await cancelProviderParkedIntent(intent, request.log);
+    }
 
     // â”€â”€ Phase 2: Provider I/O (no DB locks held) â”€â”€
     // If the provider call fails or times out, the intent remains in
@@ -32519,12 +33281,18 @@ app.post('/shipping/quote', async (request, reply) => {
   await ensureUserExists(actorUserId);
 
   let sellerId = payload.sellerId ?? null;
-  if (!sellerId && payload.listingId) {
-    const listing = await db.query<{ seller_id: string }>(
-      'SELECT seller_id FROM listings WHERE id = $1 LIMIT 1',
+  // W30-A: the listing's postage payer — returned on the quote so a
+  // client can render "seller covers postage" WITHOUT mistaking the
+  // carrier's label price for the buyer's charge. The order write reads
+  // the same column server-side; this field is display truth only.
+  let listingShippingPayer: 'buyer' | 'seller' | null = null;
+  if (payload.listingId) {
+    const listing = await db.query<{ seller_id: string; shipping_payer: string | null }>(
+      'SELECT seller_id, shipping_payer FROM listings WHERE id = $1 LIMIT 1',
       [payload.listingId]
     );
-    sellerId = listing.rows[0]?.seller_id ?? null;
+    sellerId = sellerId ?? listing.rows[0]?.seller_id ?? null;
+    listingShippingPayer = listing.rows[0]?.shipping_payer === 'seller' ? 'seller' : 'buyer';
   }
 
   if (!sellerId && !payload.originPostcode) {
@@ -32657,6 +33425,10 @@ app.post('/shipping/quote', async (request, reply) => {
       addressId: payload.addressId ?? null,
       carrierId: quote.carrierId,
       priceGbp: quote.priceGbp,
+      // W30-A: the listing's postage payer rides inside the hash — a
+      // seller re-flagging the listing produces a different quote hash,
+      // so a stale quote can never bill postage the new flag wouldn't.
+      shippingPayer: listingShippingPayer,
       currency: 'GBP',
       source: quote.source,
       expiresAt: quoteExpiresAt,
@@ -32704,6 +33476,11 @@ app.post('/shipping/quote', async (request, reply) => {
       carrierId: quote.carrierId,
       label: quote.carrierLabel,
       priceFromGbp: quote.priceGbp,
+      // W30-A: what the buyer's order would actually bill for postage —
+      // the label price minus a seller-covered line's £0. priceFromGbp
+      // stays the carrier quote (the label still costs that).
+      buyerPostageGbp: listingShippingPayer === 'seller' ? 0 : quote.priceGbp,
+      shippingPayer: listingShippingPayer,
       etaMinDays: quote.etaMinDays,
       etaMaxDays: quote.etaMaxDays,
       tracking: quote.tracking,
@@ -32914,6 +33691,15 @@ type CheckoutOrderRow = {
   buyer_protection_fee_gbp: number | string;
   postage_fee_gbp: number | string;
   total_gbp: number | string;
+  // W26-B: migration 346 — the applied seller-funded bundle discount and
+  // the percent snapshot that priced it (0 when the checkout had no bundle).
+  bundle_discount_gbp: number | string;
+  bundle_discount_pct: number | string;
+  // W30-A: migration 354 — how postage_fee_gbp was priced
+  // ('per_item' | 'seller_covered' | 'combined_payer' | 'combined_member')
+  // plus the quote_snapshot whose postage block carries the group audit.
+  postage_model: string;
+  quote_snapshot: Record<string, unknown> | null;
   status: string;
   address_id: number | null;
   payment_method_id: number | null;
@@ -32932,6 +33718,8 @@ type CheckoutOrderRow = {
 const CHECKOUT_ORDER_COLUMNS = `
   id, buyer_id, seller_id, listing_id,
   subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
+  bundle_discount_gbp, bundle_discount_pct,
+  postage_model, quote_snapshot,
   status, address_id, payment_method_id, shipping_carrier_id,
   shipping_provider, tracking_number, shipping_label_url,
   shipping_quote_gbp, verification_requested,
@@ -32951,6 +33739,19 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     // settlement ledger at the payments layer).
     platformChargeGbp: Number(row.buyer_protection_fee_gbp),
     postageFeeGbp: Number(row.postage_fee_gbp),
+    // W26-B: subtotal_gbp is the NET merchandise amount — the gross list
+    // price is subtotal + bundle_discount_gbp (see migration 346).
+    bundleDiscountGbp: Number(row.bundle_discount_gbp ?? 0),
+    bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+    listSubtotalGbp: roundTo(
+      Number(row.subtotal_gbp) + Number(row.bundle_discount_gbp ?? 0),
+      2,
+    ),
+    // W30-A: the postage pricing classification + the frozen group
+    // breakdown from quote_snapshot.postage — null on orders written
+    // before postage model v2 (they bill per-item, nothing to explain).
+    postageModel: row.postage_model ?? 'per_item',
+    postage: postageBreakdownFromSnapshot(row.quote_snapshot),
     totalGbp: Number(row.total_gbp),
     status: row.status,
     addressId: row.address_id,
@@ -32999,6 +33800,16 @@ app.post('/orders', async (request, reply) => {
     // through the authentication pipeline. No fee is charged — the backend
     // exposes no verification price, so this is a request marker only.
     verificationRequested: z.boolean().optional(),
+    // W26-B bundle discount: the other listing ids the buyer is checking
+    // out alongside this one (one POST per item). These are DECLARED
+    // inputs only — resolveBundleDiscountContext validates each against
+    // durable PURCHASE evidence (a 'created' sibling order holding a live
+    // checkout reservation, or a settled sibling order paid inside the
+    // session window) before it counts toward the seller's
+    // bundle_discount_pct. A shipping quote alone is intent, not
+    // purchase — free and renewable, so it can never be evidence.
+    // Declaring extra ids can never manufacture a discount.
+    bundleListingIds: z.array(z.string().min(2).max(80)).max(24).optional(),
   });
 
   const payload = bodySchema.parse(request.body);
@@ -33023,9 +33834,13 @@ app.post('/orders', async (request, reply) => {
     shippingCarrierId: payload.shippingCarrierId ?? null,
     shippingQuoteId: payload.shippingQuoteId ?? null,
     verificationRequested: payload.verificationRequested ?? false,
+    // The declared bundle set is part of the request's identity — a replay
+    // that drops a sibling (buyer removed it from the bag) must not
+    // silently replay the discounted write.
+    bundleListingIds: [...new Set(payload.bundleListingIds ?? [])].sort(),
   });
   const checkoutExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
-  const quoteVersion = 'commerce-gbp-2026-07-28.1';
+  const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
   const client = await db.connect();
 
   try {
@@ -33078,7 +33893,11 @@ app.post('/orders', async (request, reply) => {
             await createAuthenticationRequest(redis, {
               listingId: existing.listing_id,
               orderId: existing.id,
-              itemValue: Number(existing.subtotal_gbp),
+              // Gross item value — subtotal_gbp is net of the bundle discount.
+              itemValue: roundTo(
+                Number(existing.subtotal_gbp) + Number(existing.bundle_discount_gbp ?? 0),
+                2,
+              ),
               category: listingMeta.rows[0]?.category ?? 'general',
               brand: listingMeta.rows[0]?.brand ?? undefined,
               sellerId: existing.seller_id,
@@ -33108,8 +33927,9 @@ app.post('/orders', async (request, reply) => {
       status: string;
       category: string | null;
       brand: string | null;
+      shipping_payer: string | null;
     }>(
-      `SELECT id, seller_id, price_gbp, status, category, brand
+      `SELECT id, seller_id, price_gbp, status, category, brand, shipping_payer
        FROM listings
        WHERE id = $1
        LIMIT 1
@@ -33353,10 +34173,43 @@ app.post('/orders', async (request, reply) => {
       };
     }
 
-    const subtotalGbp = roundTo(Number(listing.price_gbp), 2);
-    const platformChargeGbp = calculateCommercePlatformChargeGbp(subtotalGbp);
-    const postageFeeGbp = roundTo(Number(shippingQuote.price_gbp), 2);
-    const totalGbp = roundTo(subtotalGbp + platformChargeGbp + postageFeeGbp, 2);
+    // W26-B: the shared pricing path (lib/orderPricing.ts). The bundle
+    // context resolves the seller's postage_bundle_discount +
+    // bundle_discount_pct and validates the declared sibling set against
+    // checkout evidence — the same function PATCH /orders/:id/checkout
+    // calls, so quote and order-write can never diverge.
+    const bundleContext = await resolveBundleDiscountContext(client, {
+      sellerId: listing.seller_id,
+      buyerId: actorUserId,
+      listingId: listing.id,
+      addressId: payload.addressId ?? null,
+      declaredListingIds: payload.bundleListingIds,
+    });
+    // W30-A: postage model v2 — the bound carrier quote is the raw
+    // single-item rate; what the order CHARGES comes from the shared
+    // decision: a seller-covered listing bills the buyer £0, and a
+    // combined-postage group (the seller's opt-in + validated sibling
+    // order evidence, the same declared set the bundle gate reads) bills
+    // the max single-item quote across the group rather than the sum.
+    const postageCtx = await resolvePostageGroupContext(client, {
+      sellerId: listing.seller_id,
+      buyerId: actorUserId,
+      listingId: listing.id,
+      shippingPayer: listing.shipping_payer,
+      quoteGbp: Number(shippingQuote.price_gbp),
+      declaredListingIds: payload.bundleListingIds,
+    });
+    const postageDecision = decidePostageCharge(postageCtx);
+    const pricing = computeCheckoutOrderPricing({
+      listSubtotalGbp: Number(listing.price_gbp),
+      postageFeeGbp: penceToGbp(postageDecision.chargedPence),
+      bundleDiscountPct: bundleContext.pct,
+      bundleItemCount: bundleContext.itemCount,
+    });
+    const subtotalGbp = pricing.subtotalGbp;
+    const platformChargeGbp = pricing.platformChargeGbp;
+    const postageFeeGbp = pricing.postageFeeGbp;
+    const totalGbp = pricing.totalGbp;
     const orderId = request.authUser?.role === 'admin' && payload.orderId
       ? payload.orderId
       : createRuntimeId('ord');
@@ -33366,8 +34219,18 @@ app.post('/orders', async (request, reply) => {
       source: 'direct',
       listingId: listing.id,
       subtotalGbp,
+      listSubtotalGbp: pricing.listSubtotalGbp,
+      bundleDiscountGbp: pricing.bundleDiscountGbp,
+      bundleDiscountPct: pricing.bundleDiscountPct,
+      // The validated bundle set — PATCH /orders/:id/checkout re-resolves
+      // it so a re-bind keeps the same discount context.
+      bundleListingIds: bundleContext.qualifyingListingIds,
       platformChargeGbp,
       postageFeeGbp,
+      // W30-A: the surcharge breakdown row — the postage classification
+      // plus the frozen group facts (members, max quote, payer listing,
+      // shipping_payer) so receipts and re-binds stay honest.
+      postage: postageBreakdownSnapshot(postageDecision, postageCtx.self),
       totalGbp,
       currency: 'GBP',
       expiresAt: checkoutExpiresAt,
@@ -33383,15 +34246,16 @@ app.post('/orders', async (request, reply) => {
       `INSERT INTO orders (
          id, buyer_id, seller_id, listing_id,
          subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
+         bundle_discount_gbp, bundle_discount_pct,
          status, address_id, payment_method_id, shipping_carrier_id,
          idempotency_key, request_hash, checkout_expires_at,
          quote_version, quote_hash, quote_snapshot, shipping_quote_id,
-         verification_requested
+         verification_requested, postage_model
        )
        VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8,
-         'created', $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb, $18,
-         $19
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+         'created', $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20,
+         $21, $22
        )
        RETURNING ${CHECKOUT_ORDER_COLUMNS}`,
       [
@@ -33403,6 +34267,8 @@ app.post('/orders', async (request, reply) => {
         platformChargeGbp,
         postageFeeGbp,
         totalGbp,
+        pricing.bundleDiscountGbp,
+        pricing.bundleDiscountPct,
         payload.addressId ?? null,
         payload.paymentMethodId ?? null,
         payload.shippingCarrierId ?? null,
@@ -33414,6 +34280,8 @@ app.post('/orders', async (request, reply) => {
         toJsonString(quoteSnapshot),
         shippingQuote.id,
         verificationRequested,
+        // W30-A: the postage classification this write priced.
+        postageDecision.model,
       ]
     );
 
@@ -33483,7 +34351,24 @@ app.post('/orders', async (request, reply) => {
         totalGbp,
       },
     });
+
+    // W30-A: a new group member can change the group's postage allocation
+    // — a higher-quote joiner becomes the payer and every other live
+    // member's postage drops to £0 so the group still bills exactly the
+    // max single-item quote. Sibling rows move inside this transaction;
+    // their parked intents release here and cancel provider-side below.
+    const postageReprices = await applyCombinedPostageReprices(client, {
+      ctx: postageCtx,
+      selfOrderId: orderId,
+      actorId: actorUserId,
+    });
     await client.query('COMMIT');
+
+    // Provider-side cancel for parked intents released by the group
+    // reprice — same post-commit contract as PATCH /orders/:id/checkout.
+    for (const released of postageReprices.releasedIntents) {
+      await cancelProviderParkedIntent(released, request.log);
+    }
 
     // In-thread commerce cards: the new order is placed; if this checkout
     // reconciled a stale reservation, its order was cancelled too.
@@ -33525,7 +34410,9 @@ app.post('/orders', async (request, reply) => {
         await createAuthenticationRequest(redis, {
           listingId: listing.id,
           orderId,
-          itemValue: subtotalGbp,
+          // The item's authentication value is its list price — a bundle
+          // discount reduces what the buyer paid, not what the item is worth.
+          itemValue: pricing.listSubtotalGbp,
           category: listing.category ?? 'general',
           brand: listing.brand ?? undefined,
           sellerId: listing.seller_id,
@@ -33604,11 +34491,15 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       payment_intent_id: string | null;
       checkout_expires_at: string | null;
       verification_requested: boolean | null;
+      // W26-B: the applied discount + the snapshot's validated bundle set —
+      // both needed to reprice the order through the shared pricing path.
+      bundle_discount_gbp: number | string;
+      quote_snapshot: Record<string, unknown> | null;
     }>(
       `SELECT
          id, buyer_id, seller_id, listing_id, subtotal_gbp,
          status, payment_intent_id, checkout_expires_at::text,
-         verification_requested
+         verification_requested, bundle_discount_gbp, quote_snapshot
        FROM orders
        WHERE id = $1
        LIMIT 1
@@ -33776,18 +34667,74 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       };
     }
 
-    const subtotalGbp = roundTo(Number(order.subtotal_gbp), 2);
-    const platformChargeGbp = calculateCommercePlatformChargeGbp(subtotalGbp);
-    const postageFeeGbp = roundTo(Number(shippingQuote.price_gbp), 2);
-    const totalGbp = roundTo(subtotalGbp + platformChargeGbp + postageFeeGbp, 2);
-    const quoteVersion = 'commerce-gbp-2026-07-28.1';
+    // W26-B: reprice through the shared lib/orderPricing.ts path — the
+    // same function POST /orders ran. subtotal_gbp stores the NET amount,
+    // so the gross list price is subtotal + the persisted discount. The
+    // write-time quote_snapshot carries the validated bundle set: a rebind
+    // re-resolves it against fresh evidence (a cancelled sibling order
+    // drops out; the discount recalculates instead of ghosting).
+    const priorDiscountGbp = Number(order.bundle_discount_gbp ?? 0);
+    const listSubtotalGbp = roundTo(Number(order.subtotal_gbp) + priorDiscountGbp, 2);
+    const priorBundleListingIds = bundleListingIdsFromSnapshot(order.quote_snapshot);
+    const bundleContext = await resolveBundleDiscountContext(client, {
+      sellerId: order.seller_id,
+      buyerId: order.buyer_id,
+      listingId: order.listing_id,
+      addressId: payload.addressId,
+      declaredListingIds: priorBundleListingIds,
+    });
+    // W30-A: the postage line re-prices through the same shared decision
+    // as POST /orders. shipping_payer is the flag frozen at write (a
+    // seller re-flagging the listing mid-checkout never silently
+    // re-prices the buyer's postage); pre-v2 snapshots fall back to the
+    // live listing flag. The group set is the one frozen in
+    // quote_snapshot.postage — the same declared ids the bundle context
+    // re-validates — so a re-bind can never join a group the buyer never
+    // declared.
+    const priorPostage = postageBreakdownFromSnapshot(order.quote_snapshot);
+    let shippingPayer = priorPostage?.shippingPayer ?? null;
+    if (shippingPayer === null) {
+      const payerRow = await client.query<{ shipping_payer: string | null }>(
+        `SELECT shipping_payer FROM listings WHERE id = $1 LIMIT 1`,
+        [order.listing_id]
+      );
+      shippingPayer = payerRow.rows[0]?.shipping_payer === 'seller' ? 'seller' : 'buyer';
+    }
+    const postageCtx = await resolvePostageGroupContext(client, {
+      sellerId: order.seller_id,
+      buyerId: order.buyer_id,
+      listingId: order.listing_id,
+      shippingPayer,
+      quoteGbp: Number(shippingQuote.price_gbp),
+      selfOrderId: orderId,
+      declaredListingIds: priorPostage?.groupListingIds ?? priorBundleListingIds,
+    });
+    const postageDecision = decidePostageCharge(postageCtx);
+    const pricing = computeCheckoutOrderPricing({
+      listSubtotalGbp,
+      postageFeeGbp: penceToGbp(postageDecision.chargedPence),
+      bundleDiscountPct: bundleContext.pct,
+      bundleItemCount: bundleContext.itemCount,
+    });
+    const subtotalGbp = pricing.subtotalGbp;
+    const platformChargeGbp = pricing.platformChargeGbp;
+    const postageFeeGbp = pricing.postageFeeGbp;
+    const totalGbp = pricing.totalGbp;
+    const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
     const quoteSnapshot = {
       source: 'checkout_completion',
       orderId,
       listingId: order.listing_id,
       subtotalGbp,
+      listSubtotalGbp: pricing.listSubtotalGbp,
+      bundleDiscountGbp: pricing.bundleDiscountGbp,
+      bundleDiscountPct: pricing.bundleDiscountPct,
+      bundleListingIds: bundleContext.qualifyingListingIds,
       platformChargeGbp,
       postageFeeGbp,
+      // W30-A: the postage surcharge breakdown — the classification and
+      // the group facts the re-bound charge was priced on.
+      postage: postageBreakdownSnapshot(postageDecision, postageCtx.self),
       totalGbp,
       currency: 'GBP',
       shippingQuoteId: shippingQuote.id,
@@ -33812,6 +34759,10 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
            quote_hash = $10,
            quote_snapshot = $11::jsonb,
            verification_requested = COALESCE($12, verification_requested),
+           subtotal_gbp = $13,
+           bundle_discount_gbp = $14,
+           bundle_discount_pct = $15,
+           postage_model = $16,
            updated_at = NOW()
        WHERE id = $1`,
       [
@@ -33827,6 +34778,10 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         quoteHash,
         toJsonString(quoteSnapshot),
         payload.verificationRequested ?? null,
+        subtotalGbp,
+        pricing.bundleDiscountGbp,
+        pricing.bundleDiscountPct,
+        postageDecision.model,
       ]
     );
     await client.query(
@@ -33851,6 +34806,15 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         toJsonString({ quoteHash, shippingQuoteId: shippingQuote.id }),
       ]
     );
+    // W30-A: a re-bound group member can change the group's postage
+    // allocation (a new quote may carry the group max) — converge the
+    // group's other live 'created' orders onto the same decision.
+    const postageReprices = await applyCombinedPostageReprices(client, {
+      ctx: postageCtx,
+      selfOrderId: orderId,
+      actorId: actorUserId,
+    });
+    releasedIntentRefs.push(...postageReprices.releasedIntents);
     await client.query('COMMIT');
 
     // Provider-side cancel for the released parked intents — post-commit,
@@ -33876,7 +34840,7 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         await createAuthenticationRequest(redis, {
           listingId: order.listing_id,
           orderId,
-          itemValue: subtotalGbp,
+          itemValue: listSubtotalGbp,
           category: listingMeta.rows[0]?.category ?? 'general',
           brand: listingMeta.rows[0]?.brand ?? undefined,
           sellerId: order.seller_id,
@@ -33901,8 +34865,15 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         shippingQuoteId: shippingQuote.id,
         verificationRequested: verificationNowRequested,
         subtotalGbp,
+        listSubtotalGbp: pricing.listSubtotalGbp,
+        bundleDiscountGbp: pricing.bundleDiscountGbp,
+        bundleDiscountPct: pricing.bundleDiscountPct,
         platformChargeGbp,
         postageFeeGbp,
+        // W30-A: the postage classification + group breakdown the re-bound
+        // charge was priced on — the client renders these verbatim.
+        postageModel: postageDecision.model,
+        postage: postageBreakdownSnapshot(postageDecision, postageCtx.self),
         totalGbp,
         quoteVersion,
         quoteHash,
@@ -34366,6 +35337,12 @@ app.get('/orders/:orderId/parcel/events', async (request, reply) => {
 // Seller fulfilment: POST /orders/:orderId/shipping-label and
 // POST /orders/:orderId/fulfilment/handoff-assertion (src/routes/orderFulfilment.ts).
 registerOrderFulfilmentRoutes({ app, db });
+// W28-A: party-gated live-sale receipt (sale-moment timeline + bounded
+// session-recording clip). Buyer/seller/admin only — never a public URL.
+registerOrderSaleReceiptRoutes({ app, db });
+// W28-C: seller-only drop-off QR payload + parcel-size recommendation
+// (src/routes/orderDropoff.ts).
+registerOrderDropoffRoutes({ app, db });
 
 app.get('/orders/:orderId/events', async (request, reply) => {
   const paramsSchema = z.object({ orderId: z.string().min(4).max(64) });
@@ -34537,6 +35514,10 @@ app.get('/orders/:orderId', async (request, reply) => {
     buyer_protection_fee_gbp: number | string;
     postage_fee_gbp: number | string;
     total_gbp: number | string;
+    bundle_discount_gbp: number | string | null;
+    bundle_discount_pct: number | string | null;
+    postage_model: string | null;
+    quote_snapshot: Record<string, unknown> | null;
     status: string;
     address_id: number | null;
     payment_method_id: number | null;
@@ -34576,6 +35557,10 @@ app.get('/orders/:orderId', async (request, reply) => {
         o.buyer_protection_fee_gbp,
         o.postage_fee_gbp,
         o.total_gbp,
+        o.bundle_discount_gbp,
+        o.bundle_discount_pct,
+        o.postage_model,
+        o.quote_snapshot,
         o.status,
         o.address_id,
         o.payment_method_id,
@@ -34755,6 +35740,7 @@ app.get('/orders/:orderId', async (request, reply) => {
     : null;
 
   const platformChargeGbp = Number(row.buyer_protection_fee_gbp);
+  const bundleDiscountGbp = Number(row.bundle_discount_gbp ?? 0);
   return {
     ok: true,
     order: {
@@ -34762,10 +35748,20 @@ app.get('/orders/:orderId', async (request, reply) => {
       buyerId: row.buyer_id,
       sellerId: row.seller_id,
       listingId: row.listing_id,
+      // subtotal_gbp is the NET merchandise amount — listSubtotalGbp
+      // restores the gross listing price for ledger display.
       subtotalGbp: Number(row.subtotal_gbp),
+      listSubtotalGbp: roundTo(Number(row.subtotal_gbp) + bundleDiscountGbp, 2),
+      bundleDiscountGbp,
+      bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
       buyerProtectionFeeGbp: platformChargeGbp,
       platformChargeGbp,
       postageFeeGbp: Number(row.postage_fee_gbp),
+      // W30-A: the postage classification + frozen group breakdown
+      // (quote_snapshot.postage) — receipts render these verbatim; null
+      // on orders written before postage model v2.
+      postageModel: row.postage_model ?? 'per_item',
+      postage: postageBreakdownFromSnapshot(row.quote_snapshot),
       totalGbp: Number(row.total_gbp),
       status: row.status,
       addressId: row.address_id,
@@ -34977,6 +35973,10 @@ app.get('/users/:userId/orders', async (request) => {
     subtotal_gbp: number | string;
     postage_fee_gbp: number | string;
     total_gbp: number | string;
+    bundle_discount_gbp: number | string | null;
+    bundle_discount_pct: number | string | null;
+    postage_model: string | null;
+    quote_snapshot: Record<string, unknown> | null;
     tracking_number: string | null;
     shipping_provider: string | null;
     shipped_at: string | null;
@@ -35008,6 +36008,10 @@ app.get('/users/:userId/orders', async (request) => {
         o.subtotal_gbp,
         o.postage_fee_gbp,
         o.total_gbp,
+        o.bundle_discount_gbp,
+        o.bundle_discount_pct,
+        o.postage_model,
+        o.quote_snapshot,
         o.tracking_number,
         o.shipping_provider,
         o.shipped_at::text,
@@ -35120,8 +36124,22 @@ app.get('/users/:userId/orders', async (request) => {
         listingTitle: row.listing_title,
         listingImageUrl: row.listing_image_url,
         status: row.status,
+        // subtotal_gbp is the NET merchandise amount — W26-B emits the
+        // applied discount and the reconstructed gross item price beside it
+        // so list consumers never render a discounted figure as "item price".
         subtotalGbp: Number(row.subtotal_gbp),
+        bundleDiscountGbp: Number(row.bundle_discount_gbp ?? 0),
+        bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+        listSubtotalGbp: roundTo(
+          Number(row.subtotal_gbp) + Number(row.bundle_discount_gbp ?? 0),
+          2,
+        ),
         postageFeeGbp: Number(row.postage_fee_gbp),
+        // W30-A: the postage classification + frozen group breakdown —
+        // list rows can render "Combined postage"/seller-covered honesty
+        // without a detail fetch.
+        postageModel: row.postage_model ?? 'per_item',
+        postage: postageBreakdownFromSnapshot(row.quote_snapshot),
         totalGbp: Number(row.total_gbp),
         trackingNumber: row.tracking_number,
         shippingProvider: row.shipping_provider,
@@ -36552,11 +37570,13 @@ app.get('/users/:userId/market-history', async (request, reply) => {
           NULL::INTEGER AS filled_units,
           NULL::INTEGER AS remaining_units,
           NULL::NUMERIC AS unit_price_gbp,
-          CASE
-            WHEN a.status = 'ended' AND a.winner_bid_id = ab.id
-              THEN ROUND(ab.amount_gbp * $6::numeric, 2)
-            ELSE NULL::NUMERIC
-          END AS fee_gbp,
+          -- The bidder is never charged a fee: a competitive win captures
+          -- exactly the winning bid (the 3% platform charge is carved out
+          -- of the seller's escrow share — postAuctionSettlementLedgerEntries,
+          -- workerRuntime.ts), and a Buy-Now win writes the order with
+          -- buyer_protection_fee_gbp = 0. Projecting a fee on a bid row
+          -- would assert a debit that never posts to the bidder.
+          NULL::NUMERIC AS fee_gbp,
           NULL::TEXT AS status,
           NULL::TEXT AS order_type,
           l.title AS note,
@@ -36594,7 +37614,7 @@ app.get('/users/:userId/market-history', async (request, reply) => {
       ORDER BY history.timestamp DESC, history.entry_id DESC
       LIMIT $5
     `,
-    [userId, channel, cursorTs ?? null, cursorId ?? null, fetchLimit, AUCTION_PLATFORM_FEE_RATE]
+    [userId, channel, cursorTs ?? null, cursorId ?? null, fetchLimit]
   );
 
   const hasMore = result.rows.length > limit;
@@ -36664,6 +37684,10 @@ app.get('/auctions/home', async (request, reply) => {
       a.starting_bid_gbp, a.current_bid_gbp, a.buy_now_price_gbp,
       a.reserve_price_gbp, a.min_increment_gbp, a.bid_count, a.status, a.cancelled_at, a.settled_at,
       a.winner_bidder_id AS auction_winner_id, a.created_at,
+      -- Pending absentee commitments — truthful public count, never
+      -- amounts (privacy is projection-level, not UI-only).
+      (SELECT COUNT(*)::int FROM auction_prebids pb
+        WHERE pb.auction_id = a.id AND pb.cancelled_at IS NULL AND pb.folded_at IS NULL) AS pre_bid_count,
       l.title,
       COALESCE(
         CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
@@ -36789,6 +37813,7 @@ app.get('/auctions/home', async (request, reply) => {
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
       reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
       bidCount: row.bid_count,
+      preBidCount: Number(row.pre_bid_count ?? 0),
       lifecycle: canonical.lifecycle,
       terminalReason: canonical.terminalReason,
       viewerState,
@@ -37292,6 +38317,7 @@ app.get('/auctions', async (request, reply) => {
     is_watched: boolean | null;
     viewer_highest_bid: string | null;
     auction_winner_id: string | null;
+    pre_bid_count: number;
     created_at: string;
   }>(
     `
@@ -37311,6 +38337,11 @@ app.get('/auctions', async (request, reply) => {
         a.cancelled_at,
         a.settled_at,
         a.winner_bidder_id AS auction_winner_id,
+        -- Truthful pending pre-bid count — the public demand signal.
+        -- Amounts stay in auction_prebids; only the bidder ever sees
+        -- their own commitment.
+        (SELECT COUNT(*)::int FROM auction_prebids pb
+          WHERE pb.auction_id = a.id AND pb.cancelled_at IS NULL AND pb.folded_at IS NULL) AS pre_bid_count,
         a.created_at,
         l.title,
         COALESCE(
@@ -37399,6 +38430,8 @@ app.get('/auctions', async (request, reply) => {
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
       reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
       bidCount: row.bid_count,
+      // Pending absentee commitments on scheduled lots — count only.
+      preBidCount: Number(row.pre_bid_count ?? 0),
       lifecycle: computedStatus,
       terminalReason: canonical.terminalReason,
       viewerState,
@@ -37959,6 +38992,21 @@ app.post('/auctions/:auctionId/bids', {
       return { ok: false, error: 'This auction has ended. Bidding is no longer available.', code: 'AUCTION_ENDED' };
     }
 
+    // Scheduled-lot pre-bids fold into the ledger the moment the lot is
+    // live (lib/auctionPreBids.ts): the absentee stack enters the book
+    // in commitment order through the same proxy resolver, so this bid
+    // resolves against the real standing price — never an empty book.
+    // The auction row lock above serialises the fold. If this bid later
+    // fails a gate and rolls back, the fold rolls back with it and runs
+    // again on the next write or sweep tick.
+    const preBidFold = await foldDueAuctionPreBids(client, {
+      auctionId,
+      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+    });
+    if (preBidFold.rowsWritten > 0) {
+      request.log.info({ auctionId, folded: preBidFold.foldedPreBids }, 'Pre-bids folded into live ledger on first live write');
+    }
+
     // Holiday mode is a hard pause — same gate as POST /orders and
     // POST /auctions/:auctionId/buy-now: a bid is new purchase intent that
     // can bind an away seller to fulfil, so it is rejected, not silently
@@ -37990,7 +39038,9 @@ app.post('/auctions/:auctionId/bids', {
       };
     }
 
-    const currentBid = Number(auction.current_bid_gbp);
+    // Post-fold standing price — the folded absentee stack sets the
+    // floor this incoming bid must beat.
+    const currentBid = preBidFold.currentBidGbp ?? Number(auction.current_bid_gbp);
     const minIncrement = Number(auction.min_increment_gbp) || 0.01;
     const amountGbp = roundTo(payload.amountGbp, 2);
     const maxBidGbp = payload.maxBidGbp === undefined ? null : roundTo(payload.maxBidGbp, 2);
@@ -38173,7 +39223,7 @@ app.post('/auctions/:auctionId/bids', {
       }
     }
 
-    const nextBidCount = auction.bid_count + proxyPlan.rows.length;
+    const nextBidCount = auction.bid_count + preBidFold.rowsWritten + proxyPlan.rows.length;
     const resolvedCurrentBidGbp = proxyPlan.currentBidGbp;
 
     // Anti-sniping — a bid landing inside the configured window extends
@@ -38944,6 +39994,580 @@ app.post('/auctions/:auctionId/bids/:bidId/cancel', {
   });
 });
 
+// ── Scheduled-auction pre-bids (W27-A — absentee bidding) ──
+//
+// Pre-bids are real commitments placed while a lot is scheduled:
+//   POST   /auctions/:auctionId/prebids       — place/raise own pre-bid
+//   DELETE /auctions/:auctionId/prebids/mine  — withdraw before go-live
+//   GET    /auctions/:auctionId/prebids       — public count + own row
+//
+// Privacy contract: auction_prebids never reaches spectator or seller
+// reads — only the bidder sees their own amounts; everyone else sees
+// the pending COUNT. At go-live the rows fold into auction_bids in
+// commitment order through the proxy resolver (lib/auctionPreBids.ts).
+
+app.post('/auctions/:auctionId/prebids', {
+  config: {
+    rateLimit: {
+      max: 30,
+      timeWindow: '1 minute',
+    },
+  },
+  schema: {
+    params: {
+      type: 'object',
+      required: ['auctionId'],
+      properties: {
+        auctionId: { type: 'string', minLength: 2 },
+      },
+    },
+    body: {
+      type: 'object',
+      required: ['amountGbp'],
+      properties: {
+        amountGbp: { type: 'number', exclusiveMinimum: 0 },
+        maxBidGbp: { type: 'number', exclusiveMinimum: 0, maximum: 10000000 },
+        idempotencyKey: { type: 'string', minLength: 4, maxLength: 140 },
+      },
+      additionalProperties: false,
+    },
+  },
+}, async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const paramsSchema = z.object({ auctionId: z.string().min(2) });
+  const bodySchema = z.object({
+    amountGbp: z.number().positive(),
+    // Same proxy-ceiling semantics as the live bid route — the ceiling
+    // arms when the pre-bid folds into the book.
+    maxBidGbp: z.number().positive().finite().max(10_000_000).optional(),
+    idempotencyKey: z.string().min(4).max(140).optional(),
+  }).refine(
+    (value) => value.maxBidGbp === undefined || value.maxBidGbp >= value.amountGbp,
+    { message: 'maxBidGbp must be greater than or equal to amountGbp' },
+  );
+
+  const { auctionId } = paramsSchema.parse(request.params);
+  const payload = bodySchema.parse(request.body);
+  const bidderId = request.authUser.userId;
+
+  const idempotencyKey = payload.idempotencyKey;
+  const scopedKey = idempotencyKey ? `pre_bid:${idempotencyKey}` : null;
+  const requestHash = computeRequestHash({ auctionId, bidderId, amountGbp: payload.amountGbp, maxBidGbp: payload.maxBidGbp ?? null, operation: 'pre_bid' });
+
+  const client = await db.connect();
+  let amlAlert: { alertId: string; status: string } | null = null;
+  try {
+    await client.query('BEGIN');
+
+    // Atomic idempotency claim — same TOCTOU machinery as bids/buy-now.
+    if (scopedKey) {
+      const claim = await claimIdempotency(client, {
+        idempotencyKey: scopedKey,
+        operationType: 'pre_bid',
+        auctionId,
+        userId: bidderId,
+        requestHash,
+      });
+      if (!claim.claimed && claim.existing) {
+        if (claim.existing.requestHash !== requestHash) {
+          await client.query('ROLLBACK');
+          reply.code(409);
+          return { ok: false, error: 'Idempotency key already used with a different payload.', code: 'IDEMPOTENCY_KEY_REUSED' };
+        }
+        await client.query('ROLLBACK');
+        reply.code(claim.existing.responseStatus);
+        return claim.existing.responseBody as any;
+      }
+    }
+
+    const auctionResult = await client.query<{
+      id: string;
+      seller_id: string;
+      listing_id: string;
+      starts_at: string;
+      ends_at: string;
+      starting_bid_gbp: number | string;
+      min_increment_gbp: number | string;
+      buy_now_price_gbp: number | string | null;
+      cancelled_at: string | null;
+      settled_at: string | null;
+      winner_bidder_id: string | null;
+      listing_title: string | null;
+      listing_image_url: string | null;
+    }>(
+      `
+        SELECT a.id, a.seller_id, a.listing_id, a.starts_at, a.ends_at,
+               a.starting_bid_gbp, a.min_increment_gbp,
+               a.buy_now_price_gbp, a.cancelled_at, a.settled_at,
+               a.winner_bidder_id,
+               l.title AS listing_title,
+               COALESCE(
+                 CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
+                 l.image_url
+               ) AS listing_image_url
+        FROM auctions a
+        LEFT JOIN listings l ON l.id = a.listing_id
+        LEFT JOIN LATERAL (
+          SELECT li.media_type, li.poster_url
+          FROM listing_images li
+          WHERE li.listing_id = l.id
+          ORDER BY li.sort_order, li.created_at
+          LIMIT 1
+        ) cover_media ON true
+        WHERE a.id = $1
+        FOR UPDATE OF a
+      `,
+      [auctionId]
+    );
+
+    const auction = auctionResult.rows[0];
+    if (!auction) {
+      await client.query('ROLLBACK');
+      reply.code(404);
+      return { ok: false, error: 'Auction not found' };
+    }
+
+    const canonical = resolveCanonicalLifecycle({
+      cancelledAt: auction.cancelled_at,
+      settledAt: auction.settled_at,
+      winnerBidderId: auction.winner_bidder_id,
+      startsAt: auction.starts_at,
+      endsAt: auction.ends_at,
+    });
+
+    const amountGbp = roundTo(payload.amountGbp, 2);
+    const maxBidGbp = payload.maxBidGbp === undefined ? null : roundTo(payload.maxBidGbp, 2);
+
+    // The pure guard chain (lib/auctionPreBids.ts): scheduled-only,
+    // seller excluded, opening floor, buy-now parity.
+    const decision = evaluatePreBidPlacement({
+      lifecycle: canonical.lifecycle,
+      sellerId: auction.seller_id,
+      bidderId,
+      amountGbp,
+      maxBidGbp,
+      startingBidGbp: Number(auction.starting_bid_gbp),
+      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+      buyNowPriceGbp: auction.buy_now_price_gbp === null ? null : Number(auction.buy_now_price_gbp),
+    });
+    if (!decision.ok) {
+      await client.query('ROLLBACK');
+      reply.code(decision.status);
+      return {
+        ok: false,
+        error: decision.error,
+        code: decision.code,
+        ...(decision.minimumPreBidGbp != null ? { minimumPreBidGbp: decision.minimumPreBidGbp } : {}),
+      };
+    }
+
+    // Same posture as the live bid route — a pre-bid is real purchase
+    // intent that binds on go-live, so the away/suspended gates apply.
+    const sellerAway = await fetchSellerAwayState(client, auction.seller_id);
+    if (sellerAway.away) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This seller is away — their listings are paused until they return',
+        code: 'SELLER_AWAY',
+        sellerAwayUntil: sellerAway.awayUntil,
+        awayMessage: sellerAway.awayMessage,
+      };
+    }
+
+    const preBidSellerReach = await getSellerReach(client, auction.seller_id);
+    if (preBidSellerReach?.state === 'suspended') {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This seller is currently restricted — their auctions are not available',
+        code: 'SELLER_RESTRICTED',
+      };
+    }
+
+    // Eligibility and AML run against the true commitment — the armed
+    // ceiling when supplied, otherwise the committed amount.
+    const committedGbp = maxBidGbp ?? amountGbp;
+    const eligibility = await evaluateMarketEligibility(client, {
+      userId: bidderId,
+      market: 'auctions',
+      orderNotionalGbp: committedGbp,
+    });
+
+    if (!eligibility.allowed) {
+      await client.query('ROLLBACK');
+      await appendComplianceAuditSafe(request, {
+        eventType: 'auction.prebid.blocked.eligibility',
+        subjectUserId: bidderId,
+        payload: { auctionId, amountGbp, maxBidGbp, code: eligibility.code, message: eligibility.message },
+      });
+      reply.code(403);
+      return { ok: false, error: eligibility.message, code: eligibility.code };
+    }
+
+    const amlAssessment = await evaluateAmlRisk(client, {
+      userId: bidderId,
+      market: 'auctions',
+      amountGbp: committedGbp,
+      counterpartyUserId: auction.seller_id,
+    });
+
+    if (amlAssessment.shouldBlock) {
+      await client.query('ROLLBACK');
+      if (amlAssessment.shouldCreateAlert) {
+        amlAlert = await createAmlAlert(db, {
+          userId: bidderId,
+          relatedUserId: auction.seller_id,
+          market: 'auctions',
+          eventType: 'pre_bid',
+          amountGbp: committedGbp,
+          referenceId: auctionId,
+          ruleCode: 'AML_PRE_TRADE_BLOCK',
+          notes: 'Auction pre-bid blocked by AML pre-trade evaluation',
+          context: { auctionId, bidderId, sellerId: auction.seller_id },
+          assessment: amlAssessment,
+        });
+      }
+      await appendComplianceAuditSafe(request, {
+        eventType: 'auction.prebid.blocked.aml',
+        subjectUserId: bidderId,
+        payload: {
+          auctionId,
+          amountGbp,
+          riskScore: amlAssessment.riskScore,
+          riskLevel: amlAssessment.riskLevel,
+          alertId: amlAlert?.alertId ?? null,
+        },
+      });
+      reply.code(403);
+      return {
+        ok: false,
+        error: 'Pre-bid blocked by AML controls. Please contact support for manual review.',
+        code: 'AML_BLOCKED',
+        riskLevel: amlAssessment.riskLevel,
+        alertId: amlAlert?.alertId ?? null,
+      };
+    }
+
+    // One live commitment per bidder — a repeat POST raises it in place.
+    // created_at is preserved on a raise: the earlier commitment keeps
+    // the tie-break at the fold (earliest wins equal ceilings).
+    const existing = await client.query<{ id: number; created_at: string }>(
+      `SELECT id, created_at FROM auction_prebids
+        WHERE auction_id = $1 AND bidder_id = $2
+          AND cancelled_at IS NULL AND folded_at IS NULL`,
+      [auctionId, bidderId],
+    );
+
+    let preBidId: number;
+    let preBidCreatedAt: string;
+    let replaced = false;
+    if (existing.rows[0]) {
+      const upd = await client.query<{ id: number; created_at: string }>(
+        `UPDATE auction_prebids
+            SET amount_gbp = $3, max_bid_gbp = $4, updated_at = NOW()
+          WHERE id = $2
+          RETURNING id, created_at`,
+        [auctionId, existing.rows[0].id, amountGbp, maxBidGbp],
+      );
+      preBidId = upd.rows[0].id;
+      preBidCreatedAt = upd.rows[0].created_at;
+      replaced = true;
+    } else {
+      const ins = await client.query<{ id: number; created_at: string }>(
+        `INSERT INTO auction_prebids (auction_id, bidder_id, amount_gbp, max_bid_gbp, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, created_at`,
+        [auctionId, bidderId, amountGbp, maxBidGbp, scopedKey],
+      );
+      preBidId = ins.rows[0].id;
+      preBidCreatedAt = ins.rows[0].created_at;
+    }
+
+    const countResult = await client.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count FROM auction_prebids
+        WHERE auction_id = $1 AND cancelled_at IS NULL AND folded_at IS NULL`,
+      [auctionId],
+    );
+    const preBidCount = Number(countResult.rows[0]?.count ?? 0);
+
+    // Post-commit AML monitor — same posture as the live bid route: a
+    // pre-bid is a real commitment that binds at go-live, so elevated
+    // risk flags here, not after the fold.
+    if (amlAssessment.shouldCreateAlert) {
+      amlAlert = await createAmlAlert(client, {
+        userId: bidderId,
+        relatedUserId: auction.seller_id,
+        market: 'auctions',
+        eventType: 'pre_bid',
+        amountGbp: committedGbp,
+        referenceId: auctionId,
+        ruleCode: 'AML_POST_BID_MONITOR',
+        notes: 'Auction pre-bid generated elevated AML risk score',
+        context: {
+          auctionId,
+          bidderId,
+          sellerId: auction.seller_id,
+        },
+        assessment: amlAssessment,
+      });
+    }
+
+    const responseBody = {
+      ok: true,
+      preBid: {
+        id: preBidId,
+        auctionId,
+        bidderId,
+        amountGbp,
+        maxBidGbp,
+        createdAt: preBidCreatedAt,
+      },
+      auction: { id: auctionId, startsAt: auction.starts_at, endsAt: auction.ends_at },
+      preBidCount,
+      replaced,
+      aml: amlAlert ? { alertId: amlAlert.alertId, status: amlAlert.status } : null,
+    };
+
+    if (scopedKey) {
+      await storeIdempotencyResponse(client, {
+        idempotencyKey: scopedKey,
+        operationType: 'pre_bid',
+        auctionId,
+        userId: bidderId,
+        responseStatus: 201,
+        responseBody,
+      });
+    }
+
+    await client.query('COMMIT');
+
+    // Count-only realtime — the truthful public signal. Amounts never
+    // leave the auction_prebids row on any broadcast.
+    publishRealtimeEvent({
+      topic: `auction:${auctionId}`,
+      type: 'auction.prebid.updated',
+      payload: { auctionId, preBidCount },
+      seq: true,
+      version: 1,
+    });
+    publishRealtimeEvent({
+      topic: 'auctions.market',
+      type: 'auction.prebid.updated',
+      payload: { auctionId, preBidCount },
+      seq: true,
+      version: 1,
+    });
+
+    // Seller demand signal — count only, never the committed amount.
+    try {
+      await queueUserNotification({
+        userId: auction.seller_id,
+        title: 'New pre-bid',
+        body: `A pre-bid was placed on ${auction.listing_title ?? `auction ${auctionId}`} — ${preBidCount} ${preBidCount === 1 ? 'pre-bid' : 'pre-bids'} waiting for go-live.`,
+        eventType: 'auction_prebid',
+        payload: {
+          auctionId,
+          listingId: auction.listing_id,
+          auctionTitle: auction.listing_title ?? undefined,
+          listingImage: auction.listing_image_url ?? undefined,
+          bidderId,
+          event: 'auction_prebid',
+        },
+        route: { screen: 'AuctionDetail', params: { auctionId } },
+        idempotencyKey: `auction-prebid-${auctionId}-${preBidId}`,
+        metadata: { source: 'auction_prebid_route' },
+      });
+    } catch (error) {
+      request.log.error({ err: error, auctionId }, 'Failed to queue seller pre-bid notification');
+    }
+
+    await appendComplianceAuditSafe(request, {
+      eventType: 'auction.prebid.placed',
+      subjectUserId: bidderId,
+      payload: { auctionId, amountGbp, maxBidGbp, replaced, preBidCount, amlAlertId: amlAlert?.alertId ?? null },
+    });
+
+    reply.code(201);
+    return responseBody;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    reply.code(500);
+    return { ok: false, error: `Unable to place pre-bid: ${(error as Error).message}` };
+  } finally {
+    client.release();
+  }
+});
+
+// Withdraw a pending pre-bid — free cancellation while the lot is
+// scheduled. After go-live the commitment belongs to the ledger and the
+// retraction route owns it (evaluatePreBidCancellation encodes the gate).
+app.delete('/auctions/:auctionId/prebids/mine', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const paramsSchema = z.object({ auctionId: z.string().min(2) });
+  const { auctionId } = paramsSchema.parse(request.params);
+  const bidderId = request.authUser.userId;
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+
+    const auctionResult = await client.query<{
+      id: string;
+      starts_at: string;
+      ends_at: string;
+      cancelled_at: string | null;
+      settled_at: string | null;
+      winner_bidder_id: string | null;
+    }>(
+      `SELECT id, starts_at, ends_at, cancelled_at, settled_at, winner_bidder_id
+       FROM auctions WHERE id = $1 FOR UPDATE`,
+      [auctionId],
+    );
+
+    const auction = auctionResult.rows[0];
+    if (!auction) {
+      await client.query('ROLLBACK');
+      reply.code(404);
+      return { ok: false, error: 'Auction not found' };
+    }
+
+    const canonical = resolveCanonicalLifecycle({
+      cancelledAt: auction.cancelled_at,
+      settledAt: auction.settled_at,
+      winnerBidderId: auction.winner_bidder_id,
+      startsAt: auction.starts_at,
+      endsAt: auction.ends_at,
+    });
+
+    const rows = await client.query<{ id: number; folded: boolean }>(
+      `SELECT id, (folded_at IS NOT NULL) AS folded FROM auction_prebids
+        WHERE auction_id = $1 AND bidder_id = $2 AND cancelled_at IS NULL`,
+      [auctionId, bidderId],
+    );
+    const pending = rows.rows.find((row) => !row.folded);
+    const folded = rows.rows.find((row) => row.folded);
+
+    const decision = evaluatePreBidCancellation({
+      lifecycle: canonical.lifecycle,
+      hasPreBid: pending != null,
+      hasFoldedPreBid: folded != null,
+    });
+    if (!decision.ok) {
+      await client.query('ROLLBACK');
+      reply.code(decision.status);
+      return { ok: false, error: decision.error, code: decision.code };
+    }
+
+    await client.query(
+      `UPDATE auction_prebids SET cancelled_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [pending!.id],
+    );
+
+    const countResult = await client.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count FROM auction_prebids
+        WHERE auction_id = $1 AND cancelled_at IS NULL AND folded_at IS NULL`,
+      [auctionId],
+    );
+    const preBidCount = Number(countResult.rows[0]?.count ?? 0);
+
+    await client.query('COMMIT');
+
+    publishRealtimeEvent({
+      topic: `auction:${auctionId}`,
+      type: 'auction.prebid.updated',
+      payload: { auctionId, preBidCount },
+      seq: true,
+      version: 1,
+    });
+    publishRealtimeEvent({
+      topic: 'auctions.market',
+      type: 'auction.prebid.updated',
+      payload: { auctionId, preBidCount },
+      seq: true,
+      version: 1,
+    });
+
+    return { ok: true, preBidId: pending!.id, preBidCount };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    reply.code(500);
+    return { ok: false, error: `Unable to cancel pre-bid: ${(error as Error).message}` };
+  } finally {
+    client.release();
+  }
+});
+
+// Public pre-bid state for a scheduled lot — the truthful pending count
+// for everyone; the caller's own commitment only when authenticated.
+app.get('/auctions/:auctionId/prebids', async (request, reply) => {
+  await optionalAuthenticate(request, '/auctions/:auctionId/prebids');
+  const paramsSchema = z.object({ auctionId: z.string().min(2) });
+  const { auctionId } = paramsSchema.parse(request.params);
+  const viewerUserId = request.authUser?.userId ?? null;
+
+  const auctionResult = await db.query<{ id: string }>(
+    `SELECT id FROM auctions WHERE id = $1`,
+    [auctionId],
+  );
+  if (!auctionResult.rows[0]) {
+    reply.code(404);
+    return { ok: false, error: 'Auction not found' };
+  }
+
+  const countResult = await db.query<{ count: number }>(
+    `SELECT COUNT(*)::int AS count FROM auction_prebids
+      WHERE auction_id = $1 AND cancelled_at IS NULL AND folded_at IS NULL`,
+    [auctionId],
+  );
+
+  let viewerPreBid: {
+    id: number;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  } | null = null;
+  if (viewerUserId) {
+    const own = await db.query<{
+      id: number;
+      amount_gbp: number | string;
+      max_bid_gbp: number | string | null;
+      created_at: string;
+    }>(
+      `SELECT id, amount_gbp, max_bid_gbp, created_at FROM auction_prebids
+        WHERE auction_id = $1 AND bidder_id = $2
+          AND cancelled_at IS NULL AND folded_at IS NULL`,
+      [auctionId, viewerUserId],
+    );
+    const row = own.rows[0];
+    if (row) {
+      viewerPreBid = {
+        id: row.id,
+        amountGbp: Number(row.amount_gbp),
+        maxBidGbp: row.max_bid_gbp === null ? null : Number(row.max_bid_gbp),
+        createdAt: row.created_at,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    preBidCount: Number(countResult.rows[0]?.count ?? 0),
+    viewerPreBid,
+    serverNow: new Date().toISOString(),
+  };
+});
+
 // ── Dedicated Buy Now endpoint — atomic fixed-price purchase ──
 app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
   if (!request.authUser) {
@@ -39064,6 +40688,15 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       reply.code(409);
       return { ok: false, error: 'This auction has ended. Buy Now is no longer available.', code: 'AUCTION_ENDED' };
     }
+
+    // Scheduled-lot pre-bids fold into the ledger the moment the lot is
+    // live: a pending absentee stack counts as bidding having opened,
+    // so an absentee-backed lot can never be bought outright once it
+    // opens — the ever-bid check below sees the folded rows.
+    await foldDueAuctionPreBids(client, {
+      auctionId,
+      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+    });
 
     // eBay parity — Buy Now is withdrawn the moment bidding opens and is
     // NEVER re-armed. bid_count counts non-retracted rows only (the
@@ -39491,6 +41124,13 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     anti_sniping_max_extensions: number | null;
     auction_sequence: number | null;
     has_bid_history: boolean;
+    pre_bid_count: number;
+    viewer_prebid: {
+      id: number;
+      amountGbp: number;
+      maxBidGbp: number | null;
+      createdAt: string;
+    } | null;
     created_at: string;
     title: string | null;
     image_url: string | null;
@@ -39537,6 +41177,14 @@ app.get('/auctions/:auctionId', async (request, reply) => {
         -- Buy Now never re-arms once bidding opened: existence over the
         -- full ledger (retracted rows included), not the live bid_count.
         EXISTS (SELECT 1 FROM auction_bids abh WHERE abh.auction_id = a.id) AS has_bid_history,
+        -- Pending absentee commitments — the public count only; amounts
+        -- are private and never projected to spectators or the seller.
+        (SELECT COUNT(*)::int FROM auction_prebids pb
+          WHERE pb.auction_id = a.id AND pb.cancelled_at IS NULL AND pb.folded_at IS NULL) AS pre_bid_count,
+        ${viewerUserId ? `(SELECT json_build_object('id', p.id, 'amountGbp', p.amount_gbp::float, 'maxBidGbp', p.max_bid_gbp::float, 'createdAt', p.created_at)
+            FROM auction_prebids p
+            WHERE p.auction_id = a.id AND p.bidder_id = $2
+              AND p.cancelled_at IS NULL AND p.folded_at IS NULL)` : 'NULL'} AS viewer_prebid,
         a.created_at,
         l.title,
         COALESCE(
@@ -39726,6 +41374,12 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       // NULL means no reserve set (auction is effectively reserve-met).
       reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
       bidCount: row.bid_count,
+      // Pending absentee commitments on a scheduled lot — count only.
+      preBidCount: Number(row.pre_bid_count ?? 0),
+      // The caller's own pending pre-bid — private by construction (the
+      // subquery binds bidder_id to the caller). NULL once it folds
+      // into the ledger or is cancelled.
+      viewerPreBid: row.viewer_prebid ?? null,
       lifecycle: computedStatus,
       terminalReason: canonical.terminalReason,
       // Post-end settlement state — the sweep writes awaiting_payment /
@@ -42446,6 +44100,7 @@ registerListingIntelligenceRoutes({
   resolveAuthenticatedUserId,
 });
 
+registerListingTemplateRoutes({ app, db, readDb, resolveAuthenticatedUserId });
 registerChatComposerStateRoutes({ app, db, resolveAuthenticatedUserId });
 registerVoiceMessageRoutes({ app, db, resolveAuthenticatedUserId });
 

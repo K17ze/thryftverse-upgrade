@@ -5,7 +5,9 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import {
   chargePromotionForToday,
+  enrolShopBoostListings,
   getSellerPayableBalanceMinor,
+  settlePromotionLifecycle,
   type PromotionChargeOutcome,
 } from '../lib/promotionServing.js';
 import { checkFraudNonBlocking } from '../lib/fraudDetection.js';
@@ -76,9 +78,13 @@ interface PromotionRow {
    *  NULL for seller-initiated pauses and never-paused promotions. */
   paused_reason: string | null;
   starts_at: string;
-  ends_at: string;
+  /** NULL for boost-shop enrolments — open-ended while the boost is on
+   *  (migration 350; CHECK makes NULL lawful only with shop_boost_id). */
+  ends_at: string | null;
   created_at: string;
   idempotency_key: string | null;
+  /** Set when this row was created by a Boost shop enrolment. */
+  shop_boost_id: string | null;
 }
 
 function toPromotionPayload(row: PromotionRow) {
@@ -94,6 +100,7 @@ function toPromotionPayload(row: PromotionRow) {
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     createdAt: row.created_at,
+    shopBoostId: row.shop_boost_id ?? null,
   };
 }
 
@@ -397,7 +404,10 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
         error: `Cannot resume a promotion in status '${promotion.status}'`,
       };
     }
-    if (new Date(promotion.ends_at).getTime() <= Date.now()) {
+    if (
+      promotion.ends_at != null &&
+      new Date(promotion.ends_at).getTime() <= Date.now()
+    ) {
       // Past its window — resume is meaningless; mark it ended honestly.
       await db.query(
         `UPDATE listing_promotions SET status = 'ended', updated_at = NOW() WHERE id = $1`,
@@ -417,12 +427,33 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
       return insufficientBalancePayload(availableMinor, promotion.daily_budget_minor);
     }
 
-    const updated = await db.query<PromotionRow>(
-      `UPDATE listing_promotions
-       SET status = 'active', paused_reason = NULL, updated_at = NOW()
-       WHERE id = $1 RETURNING *`,
-      [id]
-    );
+    // The flip to 'active' can hit the one-active-promotion-per-listing
+    // index — e.g. a paused standalone row on a listing a Boost shop
+    // enrolment has since claimed. Same contract as create: 409, not a 500.
+    let updated: PromotionRow;
+    try {
+      const updateResult = await db.query<PromotionRow>(
+        `UPDATE listing_promotions
+         SET status = 'active', paused_reason = NULL, updated_at = NOW()
+         WHERE id = $1 RETURNING *`,
+        [id]
+      );
+      updated = updateResult.rows[0];
+    } catch (err) {
+      const pgErr = err as { code?: string; constraint?: string };
+      if (
+        pgErr.code === '23505' &&
+        pgErr.constraint === 'listing_promotions_active_listing_idx'
+      ) {
+        reply.code(409);
+        return {
+          ok: false,
+          code: 'PROMOTION_ALREADY_ACTIVE',
+          error: 'This listing already has an active promotion',
+        };
+      }
+      throw err;
+    }
     // Resuming bills today's flat fee (no-op if already charged today).
     // The charge path also re-checks serveability — if the listing/seller
     // can no longer serve it auto-pauses with a paused_reason, which the
@@ -451,7 +482,7 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
               [id]
             )
           ).rows[0]
-        : updated.rows[0];
+        : updated;
 
     return {
       ok: true,
@@ -547,6 +578,347 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
         impressions: Number(events?.impressions ?? '0'),
         clicks: Number(events?.clicks ?? '0'),
       },
+    };
+  });
+
+  // ── Boost shop — whole-shop promotion scope (migration 350) ────────────
+  //
+  // One toggle boosts every live listing. The billing model is unchanged:
+  // each enrolled listing is its own `listing_promotions` row at the
+  // boost's per-listing daily budget, so the honest daily cost is
+  // per-listing-budget × boosted listings. Auto-boost of future listings
+  // is durable backend state — the `settlePromotionLifecycle` sweep (run
+  // on every serving request, and before this status read) enrols any
+  // listing activated through ANY create path, and POST /listings hooks
+  // the same enrolment at publish for immediate day-1 billing.
+  //
+  //   GET  /seller/shop-boost       — status + honest spend/reach rollup
+  //   POST /seller/shop-boost       — enable: { perListingDailyBudgetMinor }
+  //   POST /seller/shop-boost/end   — turn off, ending every enrolment
+
+  const createShopBoostSchema = z.object({
+    /** Flat daily fee per boosted listing, GBP minor — same £1–£500/day
+     *  bounds as a standalone promotion. */
+    perListingDailyBudgetMinor: z
+      .number()
+      .int()
+      .min(MIN_DAILY_BUDGET_MINOR)
+      .max(MAX_DAILY_BUDGET_MINOR),
+  });
+
+  interface ShopBoostRow {
+    id: string;
+    seller_id: string;
+    per_listing_daily_budget_minor: number;
+    status: 'active' | 'ended';
+    created_at: string;
+    ended_at: string | null;
+  }
+
+  const loadActiveShopBoost = async (
+    sellerId: string
+  ): Promise<ShopBoostRow | null> => {
+    const result = await db.query<ShopBoostRow>(
+      `SELECT * FROM shop_boosts
+       WHERE seller_id = $1 AND status = 'active'
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [sellerId]
+    );
+    return result.rows[0] ?? null;
+  };
+
+  /**
+   * The honest rollup the seller hub renders. Every number is real posted
+   * state: boosted/paused/exhausted counts over the boost's enrolment
+   * rows, the committed per-day total (sum of active enrolment budgets —
+   * the ceiling a charged day can cost), today's actually-posted amount,
+   * lifetime spend from promotion_charges, and served impressions/taps.
+   * `enrolments` breaks the same truth down per listing (bounded at 500,
+   * top spenders first). Nothing is estimated.
+   */
+  const shopBoostPayload = async (boost: ShopBoostRow) => {
+    const [counts, spend, events, enrolments] = await Promise.all([
+      db.query<{
+        boosted: string;
+        paused: string;
+        exhausted: string;
+        daily_total_minor: string;
+        charged_today_minor: string;
+      }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE p.status = 'active')::text AS boosted,
+           COUNT(*) FILTER (WHERE p.status = 'paused')::text AS paused,
+           COUNT(*) FILTER (WHERE p.status = 'exhausted')::text AS exhausted,
+           COALESCE(SUM(p.daily_budget_minor)
+             FILTER (WHERE p.status = 'active'), 0)::text AS daily_total_minor,
+           COALESCE(SUM(p.daily_spend_minor)
+             FILTER (WHERE p.status = 'active' AND p.spend_day = CURRENT_DATE),
+             0)::text AS charged_today_minor
+         FROM listing_promotions p
+         WHERE p.shop_boost_id = $1`,
+        [boost.id]
+      ),
+      db.query<{ total_spend_minor: string }>(
+        `SELECT COALESCE(SUM(c.amount_minor), 0)::text AS total_spend_minor
+         FROM promotion_charges c
+         JOIN listing_promotions p ON p.id = c.promotion_id
+         WHERE p.shop_boost_id = $1 AND c.status = 'charged'`,
+        [boost.id]
+      ),
+      db.query<{ impressions: string; clicks: string }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE i.event_type = 'impression')::text AS impressions,
+           COUNT(*) FILTER (WHERE i.event_type = 'click')::text AS clicks
+         FROM promotion_impressions i
+         JOIN listing_promotions p ON p.id = i.promotion_id
+         WHERE p.shop_boost_id = $1`,
+        [boost.id]
+      ),
+      // Per-listing breakdown — the aggregate counts answer "how many",
+      // this answers "which". Live enrolments only (a row the seller ended
+      // stays under the boost for history but isn't boosted anymore);
+      // ordered by lifetime posted spend so the listings costing the most
+      // lead, bounded so a huge catalogue can't blow up the payload.
+      db.query<{
+        id: string;
+        listing_id: string;
+        status: PromotionRow['status'];
+        daily_budget_minor: number;
+        spend_today_minor: number;
+        listing_title: string | null;
+        listing_image_url: string | null;
+        total_spend_minor: string;
+      }>(
+        `SELECT p.id, p.listing_id, p.status, p.daily_budget_minor,
+                CASE WHEN p.spend_day = CURRENT_DATE
+                     THEN p.daily_spend_minor ELSE 0 END AS spend_today_minor,
+                l.title AS listing_title, l.image_url AS listing_image_url,
+                COALESCE(c.total_spend_minor, 0)::text AS total_spend_minor
+         FROM listing_promotions p
+         LEFT JOIN listings l ON l.id = p.listing_id
+         LEFT JOIN LATERAL (
+           SELECT SUM(ch.amount_minor) AS total_spend_minor
+           FROM promotion_charges ch
+           WHERE ch.promotion_id = p.id AND ch.status = 'charged'
+         ) c ON TRUE
+         WHERE p.shop_boost_id = $1 AND p.status <> 'ended'
+         ORDER BY COALESCE(c.total_spend_minor, 0) DESC, p.id
+         LIMIT 500`,
+        [boost.id]
+      ),
+    ]);
+
+    const c = counts.rows[0];
+    const totalSpendMinor = Number(spend.rows[0]?.total_spend_minor ?? '0');
+    const dailyTotalMinor = Number(c?.daily_total_minor ?? '0');
+    return {
+      id: boost.id,
+      status: boost.status,
+      perListingDailyBudgetMinor: boost.per_listing_daily_budget_minor,
+      perListingDailyBudgetGbp: boost.per_listing_daily_budget_minor / 100,
+      startedAt: boost.created_at,
+      endedAt: boost.ended_at,
+      boostedListings: Number(c?.boosted ?? '0'),
+      pausedListings: Number(c?.paused ?? '0'),
+      exhaustedListings: Number(c?.exhausted ?? '0'),
+      // Committed per-day cost if every active enrolment charges — the
+      // figure the UI quotes as "up to £X/day".
+      dailyTotalMinor,
+      dailyTotalGbp: dailyTotalMinor / 100,
+      // Actually posted for the current UTC day.
+      chargedTodayMinor: Number(c?.charged_today_minor ?? '0'),
+      totalSpendMinor,
+      totalSpendGbp: totalSpendMinor / 100,
+      impressions: Number(events.rows[0]?.impressions ?? '0'),
+      clicks: Number(events.rows[0]?.clicks ?? '0'),
+      enrolments: enrolments.rows.map((row) => ({
+        listingId: row.listing_id,
+        title: row.listing_title,
+        thumb: row.listing_image_url,
+        dailyBudgetMinor: row.daily_budget_minor,
+        spendTodayMinor: row.spend_today_minor,
+        totalSpendMinor: Number(row.total_spend_minor),
+        status: row.status,
+      })),
+    };
+  };
+
+  app.get('/seller/shop-boost', async (request, reply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+    // Settle first so the rollup counts today's real state — newly
+    // activated listings enrol and charge before they are counted.
+    await settlePromotionLifecycle(db);
+    const boost = await loadActiveShopBoost(request.authUser.userId);
+    if (!boost) return { ok: true, shopBoost: null };
+    return { ok: true, shopBoost: await shopBoostPayload(boost) };
+  });
+
+  app.post('/seller/shop-boost', async (request, reply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+    const sellerId = request.authUser.userId;
+
+    let body: z.infer<typeof createShopBoostSchema>;
+    try {
+      body = createShopBoostSchema.parse(request.body ?? {});
+    } catch (err) {
+      reply.code(400);
+      const first =
+        err instanceof z.ZodError ? err.issues[0]?.message : undefined;
+      return {
+        ok: false,
+        error:
+          first ??
+          `Expected { perListingDailyBudgetMinor ${MIN_DAILY_BUDGET_MINOR}-${MAX_DAILY_BUDGET_MINOR} }`,
+      };
+    }
+
+    // One active boost per seller — the partial unique index is the
+    // durable rule; a retried enable returns the live boost unchanged.
+    const existing = await loadActiveShopBoost(sellerId);
+    if (existing) {
+      reply.code(409);
+      return {
+        ok: false,
+        code: 'SHOP_BOOST_ALREADY_ACTIVE',
+        error: 'Boost shop is already on — end it to change the daily budget',
+        shopBoost: await shopBoostPayload(existing),
+      };
+    }
+
+    // Fail-closed budget gate, same rule as a standalone promotion: the
+    // payable balance must cover at least one listing's daily fee before
+    // the boost exists. Enrolments that outrun the balance self-report as
+    // 'exhausted' rather than serving unbilled.
+    const availableMinor = await getSellerPayableBalanceMinor(db, sellerId);
+    if (availableMinor < body.perListingDailyBudgetMinor) {
+      reply.code(402);
+      return insufficientBalancePayload(
+        availableMinor,
+        body.perListingDailyBudgetMinor
+      );
+    }
+
+    const boostId = `sboost_${randomUUID()}`;
+    let boost: ShopBoostRow;
+    try {
+      const inserted = await db.query<ShopBoostRow>(
+        `INSERT INTO shop_boosts
+           (id, seller_id, per_listing_daily_budget_minor, status)
+         VALUES ($1, $2, $3, 'active')
+         RETURNING *`,
+        [boostId, sellerId, body.perListingDailyBudgetMinor]
+      );
+      boost = inserted.rows[0];
+    } catch (err) {
+      const pgErr = err as { code?: string; constraint?: string };
+      if (
+        pgErr.code === '23505' &&
+        pgErr.constraint === 'shop_boosts_active_seller_idx'
+      ) {
+        // Lost a concurrent enable race — report the boost that won.
+        const winner = await loadActiveShopBoost(sellerId);
+        reply.code(409);
+        return {
+          ok: false,
+          code: 'SHOP_BOOST_ALREADY_ACTIVE',
+          error: 'Boost shop is already on',
+          shopBoost: winner ? await shopBoostPayload(winner) : undefined,
+        };
+      }
+      throw err;
+    }
+
+    // Enrol every live listing now (the sweep is the same one the serving
+    // path runs) and bill day 1 per enrolment — identical to creating each
+    // promotion individually. Outcomes are counted, not hidden: a listing
+    // the balance can't cover lands 'exhausted' and is reported as such.
+    // Scoped to this boost so the reported enrolment count is this
+    // seller's real number, not a global sweep tally.
+    const enrolledIds = await enrolShopBoostListings(db, boost.id);
+    let chargedToday = 0;
+    let coveredToday = 0;
+    let exhaustedToday = 0;
+    let unservableToday = 0;
+    for (const promotionId of enrolledIds) {
+      const outcome = await chargePromotionForToday(db, promotionId);
+      if (outcome === 'charged' || outcome === 'already_charged') {
+        chargedToday += 1;
+      } else if (outcome === 'listing_day_covered') {
+        // The listing's day fee already posted under another promotion
+        // (e.g. an ended-then-reenabled boost) — counted honestly, billed
+        // once.
+        coveredToday += 1;
+      } else if (outcome === 'insufficient_balance') {
+        exhaustedToday += 1;
+      } else if (outcome === 'unservable') {
+        unservableToday += 1;
+      }
+    }
+
+    reply.code(201);
+    return {
+      ok: true,
+      shopBoost: await shopBoostPayload(boost),
+      enrolment: {
+        enrolled: enrolledIds.length,
+        chargedToday,
+        coveredToday,
+        exhaustedToday,
+        unservableToday,
+      },
+    };
+  });
+
+  app.post('/seller/shop-boost/end', async (request, reply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+    const sellerId = request.authUser.userId;
+    const boost = await loadActiveShopBoost(sellerId);
+    if (!boost) {
+      reply.code(404);
+      return {
+        ok: false,
+        code: 'NO_ACTIVE_BOOST',
+        error: 'Boost shop is not on',
+      };
+    }
+
+    const updated = await db.query<ShopBoostRow>(
+      `UPDATE shop_boosts
+       SET status = 'ended', ended_at = NOW(), updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [boost.id]
+    );
+
+    // End every enrolment under this boost — listings leave Sponsored
+    // placements immediately and no further daily charges run. Charges
+    // already posted for today stand (same truth rule as ending a
+    // standalone promotion).
+    const ended = await db.query<{ id: string }>(
+      `UPDATE listing_promotions
+       SET status = 'ended', updated_at = NOW()
+       WHERE shop_boost_id = $1 AND status <> 'ended'
+       RETURNING id`,
+      [boost.id]
+    );
+
+    return {
+      ok: true,
+      shopBoost: {
+        id: updated.rows[0].id,
+        status: 'ended' as const,
+        endedAt: updated.rows[0].ended_at,
+      },
+      endedListings: ended.rowCount ?? ended.rows.length,
     };
   });
 

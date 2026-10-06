@@ -281,6 +281,15 @@ export const config = {
   jwtEd25519PublicKey: process.env.JWT_ED25519_PUBLIC_KEY?.trim() || '',
   authAccessTokenTtlSeconds: asNumber(process.env.AUTH_ACCESS_TOKEN_TTL_SECONDS, 15 * 60),
   authRefreshTokenTtlSeconds: asNumber(process.env.AUTH_REFRESH_TOKEN_TTL_SECONDS, 30 * 24 * 60 * 60),
+  /**
+   * Refresh-rotation leeway (OAuth 2.0 BCP / Auth0 semantics). A just-rotated
+   * refresh token may be exchanged once more within this window to absorb
+   * benign races — two browser tabs rotating at once, or a client retrying
+   * after the rotation response was lost. Beyond the window, presenting a
+   * revoked token is a reuse signal and the whole token family + session is
+   * revoked.
+   */
+  authRefreshRotationLeewaySeconds: asNumber(process.env.AUTH_REFRESH_ROTATION_LEEWAY_SECONDS, 60),
   authPasswordHashCost: asNumber(process.env.AUTH_PASSWORD_HASH_COST, 12),
   authPasswordResetTokenTtlSeconds: asNumber(process.env.AUTH_PASSWORD_RESET_TOKEN_TTL_SECONDS, 20 * 60),
   authMagicLinkTtlSeconds: asNumber(process.env.AUTH_MAGIC_LINK_TTL_SECONDS, 15 * 60),
@@ -638,8 +647,47 @@ export const config = {
   livekitUrl: process.env.LIVEKIT_URL?.trim() || '',
   livekitApiKey: process.env.LIVEKIT_API_KEY?.trim() || '',
   livekitApiSecret: process.env.LIVEKIT_API_SECRET?.trim() || '',
+  // ── LiveKit per-lot clip egress (W29-F) ─────────────────────────────
+  // Per-lot clip capture is OFF unless LIVEKIT_EGRESS_ENABLED=true AND the
+  // LiveKit credentials above are set. Unconfigured installs get the
+  // disabled no-op provider and receipts report truthful states — no clip
+  // URL is ever fabricated.
+  livekitEgressEnabled: asBoolean(process.env.LIVEKIT_EGRESS_ENABLED, false),
+  // Object-key prefix for the EncodedFileOutput filepath of each lot clip.
+  livekitEgressFilePrefix:
+    process.env.LIVEKIT_EGRESS_FILE_PREFIX?.trim() || 'live-lot-clips',
+  // ── LiveKit egress cloud output (W30-C) ─────────────────────────────
+  // A per-lot clip only yields a fetchable URL when the egress writes to
+  // object storage. When all four of bucket/region/access-key/secret are
+  // set, the EncodedFileOutput carries an S3Upload so the clip lands in
+  // the bucket and the egress_ended webhook reports a real location.
+  // Unset or partial → the plain local file output is kept and clip_url
+  // honestly stays absent (receipts report 'pending'/'no_recording').
+  livekitEgressS3Bucket: process.env.LIVEKIT_EGRESS_S3_BUCKET?.trim() || '',
+  livekitEgressS3Region: process.env.LIVEKIT_EGRESS_S3_REGION?.trim() || '',
+  livekitEgressS3AccessKey: process.env.LIVEKIT_EGRESS_S3_ACCESS_KEY?.trim() || '',
+  livekitEgressS3Secret: process.env.LIVEKIT_EGRESS_S3_SECRET?.trim() || '',
+  // Optional — set only for S3-compatible stores (Cloudflare R2,
+  // Backblaze B2, MinIO); leave empty for AWS S3.
+  livekitEgressS3Endpoint: process.env.LIVEKIT_EGRESS_S3_ENDPOINT?.trim() || '',
+  // Path-style bucket addressing — required by MinIO and some
+  // S3-compatible stores behind a custom endpoint. Default: virtual-hosted.
+  livekitEgressS3ForcePathStyle: asBoolean(
+    process.env.LIVEKIT_EGRESS_S3_FORCE_PATH_STYLE,
+    false
+  ),
   presenceHeartbeatIntervalMs: asNumber(process.env.PRESENCE_HEARTBEAT_INTERVAL_MS, 15_000),
   presenceTtlSeconds: asNumber(process.env.PRESENCE_TTL_SECONDS, 30),
+  // ── Live sale receipts (W28-A) ─────────────────────────────────────
+  // How long an order's sale-moment clip stays retrievable after the lot
+  // sold (days). The receipt API withholds the clip URL past this window.
+  saleReceiptRetentionDays: asIntegerInRange(
+    'SALE_RECEIPT_RETENTION_DAYS',
+    process.env.SALE_RECEIPT_RETENTION_DAYS,
+    60,
+    1,
+    365
+  ),
   // ── Workforce / Ops Console ─────────────────────────────────────────
   // Separate identity plane for the operations console. Consumer JWTs
   // (audience "thryftverse-app") are cryptographically rejected by ops

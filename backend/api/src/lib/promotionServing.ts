@@ -111,6 +111,9 @@ export type PromotionChargeOutcome =
   | 'charged'
   | 'insufficient_balance'
   | 'already_charged'
+  /** Another promotion for the SAME listing already posted today's fee —
+   *  same-day coverage is never billed twice (migration 351). */
+  | 'listing_day_covered'
   | 'unservable'
   | 'not_active';
 
@@ -302,18 +305,53 @@ export async function chargePromotionForToday(
     }
 
     const chargeId = `pch_${randomUUID()}`;
+    // Bare ON CONFLICT absorbs BOTH durable dedup keys: the (promotion_id,
+    // charge_day) claim that makes the daily debit idempotent, and the
+    // (listing_id, charge_day) partial unique index (migration 351) that
+    // makes same-day coverage idempotent ACROSS promotions — ending a shop
+    // boost and re-enabling it creates fresh promotion ids, so only a
+    // listing-level key can stop a same-day rebill of the same placement.
     const claim = await client.query<{ id: string }>(
       `INSERT INTO promotion_charges
-         (id, promotion_id, seller_id, charge_day, amount_minor, status)
-       VALUES ($1, $2, $3, CURRENT_DATE, $4, 'charged')
-       ON CONFLICT (promotion_id, charge_day) DO NOTHING
+         (id, promotion_id, seller_id, listing_id, charge_day, amount_minor, status)
+       VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'charged')
+       ON CONFLICT DO NOTHING
        RETURNING id`,
-      [chargeId, promo.id, promo.seller_id, promo.daily_budget_minor]
+      [chargeId, promo.id, promo.seller_id, promo.listing_id, promo.daily_budget_minor]
     );
 
     if (claim.rowCount === 0) {
+      // Find which key absorbed the insert — this promotion's own row
+      // (idempotent replay) or another promotion covering this listing
+      // today. The promotion's own row wins precedence: it is the
+      // authoritative replay state for this campaign.
+      const prior = await client.query<{ promotion_id: string }>(
+        `SELECT promotion_id FROM promotion_charges
+         WHERE charge_day = CURRENT_DATE
+           AND (promotion_id = $1 OR (listing_id = $2 AND status = 'charged'))
+         ORDER BY (promotion_id = $1) DESC
+         LIMIT 1`,
+        [promo.id, promo.listing_id]
+      );
+      const blocker = prior.rows[0];
+      if (!blocker || blocker.promotion_id === promo.id) {
+        await client.query('COMMIT');
+        return 'already_charged';
+      }
+      // Today's fee for this listing already posted under another
+      // promotion — mark the day settled without billing it again. The
+      // promotion re-enters normal billing tomorrow; with
+      // daily_spend_minor 0 it does not serve today, and the audit trail
+      // stays honest: no charge row, no ledger debit, coverage traceable
+      // to the charge that actually paid it.
+      await client.query(
+        `UPDATE listing_promotions
+         SET spend_day = CURRENT_DATE, daily_spend_minor = 0, updated_at = NOW()
+         WHERE id = $1`,
+        [promo.id]
+      );
       await client.query('COMMIT');
-      return 'already_charged';
+      return 'listing_day_covered';
     }
 
     // Serialize every debit against the seller's payable account BEFORE the
@@ -412,6 +450,14 @@ export async function settlePromotionLifecycle(db: Pool): Promise<void> {
      WHERE status = 'active' AND ends_at <= NOW()`
   );
 
+  // Shop-boost enrolment sweep — every live listing of a seller whose
+  // boost is on gets its own promotion row. Running it here (every
+  // serving request) makes enrolment durable across EVERY listing-create
+  // path — POST /listings, PATCH →active, catalog import, sync — not just
+  // the create-handler hook. New rows land with spend_day NULL, so the
+  // due-charge loop below bills their first day in this same pass.
+  await enrolShopBoostListings(db);
+
   const due = await db.query<{ id: string }>(
     `SELECT id FROM listing_promotions
      WHERE status = 'active'
@@ -420,6 +466,120 @@ export async function settlePromotionLifecycle(db: Pool): Promise<void> {
   for (const row of due.rows) {
     await chargePromotionForToday(db, row.id);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Shop boost (migration 350) — whole-shop enrolment
+// ---------------------------------------------------------------------------
+//
+// A seller with an active `shop_boosts` row gets every live listing its
+// own `listing_promotions` row at the boost's per-listing daily budget —
+// the flat per-day fee model is unchanged, only the scope widens. The
+// honest daily cost is per-listing-budget × enrolled listings; no shared
+// cap or fee-on-sale is invented. Enrolment rows are open-ended
+// (ends_at NULL, lawful only via shop_boost_id) so they run while the
+// boost is on and are ended in bulk when it turns off.
+//
+// The NOT EXISTS guard encodes both durable rules:
+//   - a listing with ANY active promotion is skipped (manual promotions
+//     win; the one-active-per-listing index is the belt to this brace)
+//   - a listing enrolled under THIS boost before is never re-enrolled —
+//     a seller who paused/ended that one listing keeps the choice
+// ON CONFLICT DO NOTHING absorbs the residual race: two concurrent
+// enrollers (sweep vs the create-hook vs a second sweep) can both pass
+// NOT EXISTS on the same listing — the loser skips the row instead of
+// propagating a 23505 to a status read or a fire-and-forget caller.
+
+/**
+ * Enrols every eligible live listing of every seller with an active shop
+ * boost. Pass `boostId` to scope the sweep to a single boost (the enable
+ * route does this so its enrolment count is honest for that seller).
+ * Returns the ids of promotions created this pass (charged by the
+ * caller — inside settlePromotionLifecycle they join the due list).
+ */
+export async function enrolShopBoostListings(
+  db: Pool,
+  boostId?: string
+): Promise<string[]> {
+  const params: string[] = [];
+  let scopeClause = '';
+  if (boostId) {
+    params.push(boostId);
+    scopeClause = 'AND sb.id = $1';
+  }
+  const result = await db.query<{ id: string }>(
+    `INSERT INTO listing_promotions
+       (id, listing_id, seller_id, daily_budget_minor, status,
+        starts_at, ends_at, shop_boost_id)
+     SELECT 'prm_' || gen_random_uuid()::text,
+            l.id,
+            sb.seller_id,
+            sb.per_listing_daily_budget_minor,
+            'active',
+            NOW(),
+            NULL,
+            sb.id
+     FROM shop_boosts sb
+     JOIN listings l ON l.seller_id = sb.seller_id AND l.status = 'active'
+     WHERE sb.status = 'active'
+       ${scopeClause}
+       AND NOT EXISTS (
+         SELECT 1 FROM listing_promotions p
+         WHERE p.listing_id = l.id
+           AND (p.status = 'active' OR p.shop_boost_id = sb.id)
+       )
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
+    params
+  );
+  return result.rows.map((row) => row.id);
+}
+
+/**
+ * Single-listing fast path for the create handler: enrols one freshly
+ * activated listing under the seller's active boost and posts today's
+ * fee immediately. Returns the new promotion id, or null when the seller
+ * has no active boost or the listing is already covered. The sweep above
+ * remains the durable backstop — a failure here is retried by the next
+ * serving request, so callers may fire-and-forget.
+ */
+export async function enrolListingInActiveShopBoost(
+  db: Pool,
+  sellerId: string,
+  listingId: string
+): Promise<string | null> {
+  const result = await db.query<{ id: string }>(
+    `INSERT INTO listing_promotions
+       (id, listing_id, seller_id, daily_budget_minor, status,
+        starts_at, ends_at, shop_boost_id)
+     SELECT 'prm_' || gen_random_uuid()::text,
+            l.id,
+            sb.seller_id,
+            sb.per_listing_daily_budget_minor,
+            'active',
+            NOW(),
+            NULL,
+            sb.id
+     FROM shop_boosts sb
+     JOIN listings l
+       ON l.id = $2 AND l.seller_id = sb.seller_id AND l.status = 'active'
+     WHERE sb.seller_id = $1
+       AND sb.status = 'active'
+       AND NOT EXISTS (
+         SELECT 1 FROM listing_promotions p
+         WHERE p.listing_id = l.id
+           AND (p.status = 'active' OR p.shop_boost_id = sb.id)
+       )
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
+    [sellerId, listingId]
+  );
+  const promotionId = result.rows[0]?.id ?? null;
+  // Bill day 1 at publish, matching the single-promotion create path —
+  // the charge transaction re-checks serveability and fails closed to
+  // 'exhausted' when the payable balance can't cover the fee.
+  if (promotionId) await chargePromotionForToday(db, promotionId);
+  return promotionId;
 }
 
 // ---------------------------------------------------------------------------
@@ -452,7 +612,9 @@ export async function fetchPromotedListingsForQuery(
   const clauses: string[] = [
     `p.status = 'active'`,
     `p.starts_at <= NOW()`,
-    `p.ends_at > NOW()`,
+    // ends_at NULL = open-ended boost-shop enrolment ("while the boost is
+    // on"); standalone promotions still carry a concrete end window.
+    `(p.ends_at IS NULL OR p.ends_at > NOW())`,
     `p.spend_day = CURRENT_DATE`,
     `p.daily_spend_minor > 0`,
     `l.status = 'active'`,

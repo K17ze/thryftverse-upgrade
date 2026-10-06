@@ -11,11 +11,17 @@
  *   4. Check if an embedding already exists for this
  *      (media_asset_id, model_id, model_version, preprocessing_version,
  *      checksum) — skip if so (idempotency).
- *   5. Call the embedding service. Until a real model is loaded and
- *      benchmarked (Phase 3 GPU work), the service returns a zero vector
- *      and logs that no model is loaded. This is honest: the row is
- *      written with quality_flags.placeholder = true so downstream
- *      consumers never mistake it for a real embedding.
+ *   5. Call the registered image encoder (W28-E: resolveImageEncoder from
+ *      lib/mediaEmbeddings.ts — an in-process adapter registered via
+ *      registerImageEncoder, or the env-configured HTTP service activated
+ *      by VISUAL_EMBEDDING_SERVICE_URL + model identity env vars). When no
+ *      encoder is registered, the job no-ops with an honest log line — the
+ *      previous zero-vector placeholder writer was removed (W28-E): fake
+ *      rows obscured the capability gap and polluted the lineage. The
+ *      encoder's declared lineage must equal the job's (model_id,
+ *      model_version, preprocessing_version) tuple — a mismatch means the
+ *      job was queued for a model the active encoder cannot produce, so it
+ *      is skipped rather than written under a false identity.
  *   6. Store the embedding in media_embeddings.
  *   7. Log the result.
  *
@@ -29,13 +35,14 @@
  *   multi-checksum lineage is needed.
  *
  * Anti-AI policy:
- * - This is infrastructure, not a user-facing surface. The placeholder
- *   embedding service is explicitly honest: it returns a zero vector and
- *   sets quality_flags.placeholder = true. No "AI-powered visual search"
- *   claims are made. The existing colour-histogram heuristic
- *   (visualSimilarity.ts) remains the user-facing visual search method
- *   until a real model is benchmarked and promoted via the model artifact
- *   registry.
+ * - This is infrastructure, not a user-facing surface. No "AI-powered
+ *   visual search" claims are made. The existing colour-histogram
+ *   heuristic (visualSimilarity.ts) remains the user-facing visual search
+ *   method until a real model is benchmarked and promoted via the model
+ *   artifact registry. A misbehaving encoder still cannot leak a bad
+ *   vector into serving: embeddingServingStatus forces any
+ *   placeholder-flagged or zero-norm output to status='placeholder', and
+ *   every serving query filters status='ready' AND norm>0.
  *
  * @packageDocumentation
  */
@@ -50,6 +57,9 @@ import { safeFetchMediaBuffer } from '../../lib/safeRemoteMediaFetch.js';
 import {
   EMBEDDING_VECTOR_DIMENSIONS,
   hasMediaEmbeddingVectorColumn,
+  resolveImageEncoder,
+  validateEncoderEmbedding,
+  type ImageEncoderLineage,
 } from '../../lib/mediaEmbeddings.js';
 import {
   computeL2Norm,
@@ -71,8 +81,6 @@ export { computeL2Norm, embeddingServingStatus, serialiseEmbedding } from './med
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 /** Maximum image size we will download (50 MB). */
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-/** Embedding dimensionality for the placeholder model. */
-const PLACEHOLDER_DIMENSIONS = 512;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -86,7 +94,12 @@ interface EmbeddingResult {
   dimensions: number;
   /** Quality flags from preprocessing + inference. */
   qualityFlags: Record<string, unknown>;
-  /** True when no real model was loaded (placeholder zero vector). */
+  /**
+   * True only if the producing path cannot vouch for a real vector (e.g. a
+   * degenerate/mocked encoder output). The write-side guard
+   * `embeddingServingStatus` re-derives this anyway — a zero-norm or
+   * placeholder-flagged result never reaches status='ready'.
+   */
   placeholder: boolean;
 }
 
@@ -154,40 +167,18 @@ async function assessImageQuality(
 }
 
 // ---------------------------------------------------------------------------
-// Placeholder embedding service
+// Encoder dispatch
 // ---------------------------------------------------------------------------
 
-/**
- * Placeholder embedding service.
- *
- * Returns a zero vector of PLACEHOLDER_DIMENSIONS. No ML model is loaded.
- * This exists so the offline pipeline, storage, and lineage infrastructure
- * can be built and tested before a real model (e.g. SigLIP 2) is deployed.
- *
- * When a real model is available, replace this function with a call to the
- * model serving endpoint. The model must be registered in the
- * model_artifacts table (migration 144) and its (model_id, model_version)
- * must match the job payload.
- */
-async function generatePlaceholderEmbedding(
-  qualityFlags: Record<string, unknown>,
-): Promise<EmbeddingResult> {
-  logger.info(
-    { dimensions: PLACEHOLDER_DIMENSIONS },
-    'mediaEmbedding.placeholder_model_no_model_loaded',
+function lineageMatchesJob(
+  lineage: ImageEncoderLineage,
+  job: { modelId: string; modelVersion: string; preprocessingVersion: string },
+): boolean {
+  return (
+    lineage.modelId === job.modelId &&
+    lineage.modelVersion === job.modelVersion &&
+    lineage.preprocessingVersion === job.preprocessingVersion
   );
-
-  const vector = new Array<number>(PLACEHOLDER_DIMENSIONS).fill(0);
-  return {
-    vector,
-    dimensions: PLACEHOLDER_DIMENSIONS,
-    qualityFlags: {
-      ...qualityFlags,
-      placeholder: true,
-      model_loaded: false,
-    },
-    placeholder: true,
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -299,8 +290,60 @@ export async function processMediaEmbeddingJob(
   // ── 4. Assess image quality ──────────────────────────────────────────
   const qualityFlags = await assessImageQuality(imageBuffer);
 
-  // ── 5. Generate embedding (placeholder) ──────────────────────────────
-  const embeddingResult = await generatePlaceholderEmbedding(qualityFlags);
+  // ── 5. Generate embedding via the registered encoder (W28-E) ─────────
+  // No encoder registered → honest no-op. The previous placeholder writer
+  // emitted zero vectors parked at status='placeholder' — rows that could
+  // never serve but padded the corpus counts. Coverage telemetry
+  // (mediaEmbeddingCoverageReport) now reports the gap truthfully instead.
+  const encoder = resolveImageEncoder();
+  if (!encoder) {
+    logger.warn(
+      { mediaAssetId, modelId, modelVersion, preprocessingVersion },
+      'mediaEmbedding.no_encoder_registered',
+    );
+    return;
+  }
+  if (
+    !lineageMatchesJob(encoder.lineage, {
+      modelId,
+      modelVersion,
+      preprocessingVersion,
+    })
+  ) {
+    // The job names a model the active encoder cannot produce. Writing the
+    // encoder's output under the job's tuple would store a vector under a
+    // false lineage — skip honestly instead.
+    logger.warn(
+      {
+        mediaAssetId,
+        modelId,
+        modelVersion,
+        preprocessingVersion,
+        encoder: encoder.name,
+        encoderLineage: encoder.lineage,
+      },
+      'mediaEmbedding.encoder_lineage_mismatch',
+    );
+    return;
+  }
+
+  // Encoder failures propagate → BullMQ retries → DLQ. A malformed vector
+  // (wrong dims / non-finite) is a provider malfunction and throws via
+  // validateEncoderEmbedding before anything is written.
+  const vector = await encoder.embedImage(imageBuffer);
+  validateEncoderEmbedding(vector, encoder.lineage);
+
+  const embeddingResult: EmbeddingResult = {
+    vector,
+    dimensions: encoder.lineage.dimensions,
+    qualityFlags: {
+      ...qualityFlags,
+      placeholder: false,
+      model_loaded: true,
+      encoder: encoder.name,
+    },
+    placeholder: false,
+  };
 
   // ── 6. Serialise and store ───────────────────────────────────────────
   const embeddingBytes = serialiseEmbedding(embeddingResult.vector);

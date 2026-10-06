@@ -11,6 +11,13 @@ import {
   listingEditPatchSchema,
 } from '../lib/listingPatch.js';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
+import {
+  PROGRAM_CRITERIA,
+  evaluateSellerProgramQualification,
+  getSellerMetrics,
+  persistSellerMetrics,
+  type ProgramQualification,
+} from '../lib/sellerPerformance.js';
 
 type SellerHubRouteDependencies = {
   app: FastifyInstance;
@@ -1007,6 +1014,104 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
     };
 
     return { ok: true, overview };
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // GET /seller-hub/programme — performance-programme qualification
+  //
+  // Serves the Redis-projected evaluation (24h metrics cache) that the
+  // daily sellerTrustRecompute worker keeps fresh — a GET is read-safe and
+  // never runs the recompute write pipeline while a cached projection
+  // exists. Only a cold cache (first read for the seller, or expiry before
+  // the daily sweep) runs persistSellerMetrics once — metrics → Redis →
+  // seller_trust → evidence → qualification — and the route reuses the
+  // qualification that pass produced rather than evaluating a second time.
+  // The per-criterion results and PROGRAM_CRITERIA thresholds are projected
+  // verbatim — the client never derives or invents thresholds.
+  // ════════════════════════════════════════════════════════════════════════
+  app.get('/seller-hub/programme', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const sellerId = request.authUser.userId;
+    try {
+      // Shared Redis client — lazy import, same as routes/bots.ts, so the
+      // registration signature (and its tests) stay unchanged.
+      const { redis } = await import('../lib/redis.js');
+
+      // Warm path — the cached metrics are fresh enough to serve; the
+      // single evaluation below also refreshes the qualification/tier
+      // projections this response reads.
+      let metrics = await getSellerMetrics(redis, sellerId);
+      let qualification: ProgramQualification | null = null;
+      if (metrics) {
+        qualification = await evaluateSellerProgramQualification(redis, sellerId);
+      } else {
+        // Cold path — no cached projection: run the recompute pipeline
+        // once (Redis cache → seller_trust upsert → evidence maintenance →
+        // evaluation). persistSellerMetrics returns the qualification it
+        // just produced so the route never pays a second evaluation. A
+        // null metrics result means no committed orders in the 90-day
+        // window (new seller) — reported as measured:false rather than as
+        // zeroed "facts" that could falsely satisfy <= thresholds.
+        const persisted = await persistSellerMetrics(db, redis, sellerId);
+        metrics = persisted?.metrics ?? null;
+        qualification = persisted?.qualification ?? null;
+      }
+      if (!qualification) {
+        // Unmeasured seller (metrics legitimately null) or the evaluation
+        // inside the cold path failed — evaluate once against the metrics
+        // (or their absence) so the wire still carries per-criterion truth
+        // instead of a half-computed payload.
+        qualification = await evaluateSellerProgramQualification(redis, sellerId);
+      }
+
+      return {
+        ok: true,
+        programme: {
+          measured: metrics !== null,
+          tier: qualification.tier.toLowerCase(),
+          qualified: qualification.qualified,
+          evaluatedAt: qualification.evaluatedAt,
+          nextEvaluationAt: qualification.nextEvaluationDate,
+          metrics: metrics
+            ? {
+                lifetimeOrders: metrics.lifetimeOrdersShipped,
+                orders90d: metrics.ordersShipped90d,
+                sales90dGbp: metrics.salesVolume90d,
+                averageShipTimeHours90d: metrics.averageShipTimeHours90d,
+                cancellationRate90d: metrics.cancellationRate90d,
+                returnCaseRate90d: metrics.approvedReturnCaseRate90d,
+              }
+            : null,
+          // Per-criterion pass/fail + actuals, verbatim from the evaluation.
+          criteria: qualification.criteria,
+          // The full ladder: Performer is the base criteria set; Top
+          // performer additionally requires the tighter thresholds below.
+          thresholds: {
+            performer: {
+              lifetimeOrders: PROGRAM_CRITERIA.lifetimeOrdersRequired,
+              orders90d: PROGRAM_CRITERIA.orders90dRequired,
+              sales90dGbp: PROGRAM_CRITERIA.sales90dRequired,
+              maxShipTimeHours: PROGRAM_CRITERIA.maxShipTimeHours,
+              maxCancellationRate: PROGRAM_CRITERIA.maxCancellationRate,
+              maxReturnCaseRate: PROGRAM_CRITERIA.maxReturnCaseRate,
+            },
+            topPerformer: {
+              lifetimeOrders: PROGRAM_CRITERIA.topPerformerLifetimeOrders,
+              maxShipTimeHours: PROGRAM_CRITERIA.topPerformerMaxShipTimeHours,
+              maxCancellationRate: PROGRAM_CRITERIA.topPerformerMaxCancellationRate,
+            },
+          },
+        },
+      };
+    } catch (err) {
+      request.log.error({ err, sellerId }, 'seller-hub programme fetch failed');
+      reply.code(500);
+      return { ok: false, error: 'Could not load seller programme' };
+    }
   });
 
   // ════════════════════════════════════════════════════════════════════════

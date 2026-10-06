@@ -5,8 +5,12 @@
  *   POST /admin/media-embeddings/queue  — queue embedding jobs for media
  *                                          assets that don't have embeddings
  *                                          yet.
- *   GET  /admin/media-embeddings/status — report how many media assets have
- *                                          embeddings, by model version.
+ *   GET  /admin/media-embeddings/status — coverage telemetry: per-lineage
+ *                                          ready/placeholder counts and
+ *                                          coverage %, the elected serving
+ *                                          lineage, and the W28-E encoder-
+ *                                          seam state (registered / source /
+ *                                          lineage).
  *
  * These are infrastructure endpoints. They do not expose any user-facing
  * "AI visual search" capability. The existing colour-histogram heuristic
@@ -18,6 +22,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { enqueueMediaEmbeddingJob } from '../lib/queues.js';
+import {
+  describeImageEncoder,
+  mediaEmbeddingCoverageReport,
+} from '../lib/mediaEmbeddings.js';
 
 type MediaEmbeddingRouteDependencies = {
   app: FastifyInstance;
@@ -50,18 +58,6 @@ type MediaAssetRow = {
   canonical_url: string;
 };
 
-type EmbeddingStatusRow = {
-  model_id: string;
-  model_version: string;
-  preprocessing_version: string;
-  embedding_count: string;
-  placeholder_count: string;
-};
-
-type TotalAssetsRow = {
-  total_assets: string;
-};
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -89,8 +85,10 @@ export const registerMediaEmbeddingRoutes = ({
   // Queues embedding jobs for published image media assets that do not yet
   // have an embedding for the specified (model_id, model_version,
   // preprocessing_version). This is the backfill trigger — call it after
-  // registering a new model in model_artifacts to start generating
-  // embeddings for the existing asset corpus.
+  // registering a model in model_artifacts AND activating an encoder whose
+  // lineage matches the tuple (W28-E: the response's encoder* fields show
+  // whether queued jobs will actually produce embeddings — without an
+  // encoder the worker logs a no-op and writes nothing).
   app.post('/admin/media-embeddings/queue', async (request, reply) => {
     ensureAdmin(request, createApiError);
 
@@ -132,6 +130,18 @@ export const registerMediaEmbeddingRoutes = ({
       enqueued++;
     }
 
+    // W28-E: disclose whether an encoder is actually registered and
+    // whether its lineage matches the requested tuple — without one the
+    // queued jobs no-op honestly (the worker writes nothing rather than
+    // placeholder rows), so the caller must see that up front.
+    const encoder = describeImageEncoder();
+    const encoderLineageMatch =
+      encoder.registered &&
+      encoder.lineage !== null &&
+      encoder.lineage.modelId === payload.modelId &&
+      encoder.lineage.modelVersion === payload.modelVersion &&
+      encoder.lineage.preprocessingVersion === payload.preprocessingVersion;
+
     reply.code(202);
     return {
       ok: true,
@@ -140,61 +150,58 @@ export const registerMediaEmbeddingRoutes = ({
       preprocessingVersion: payload.preprocessingVersion,
       candidatesFound: assets.length,
       enqueued,
+      encoderRegistered: encoder.registered,
+      encoderSource: encoder.source,
+      encoderLineageMatch,
+      ...(encoder.lineage ? { encoderLineage: encoder.lineage } : {}),
     };
   });
 
   // GET /admin/media-embeddings/status
   //
-  // Reports how many media assets have embeddings, grouped by
-  // (model_id, model_version, preprocessing_version). Also reports the
-  // total number of published image assets so the coverage ratio is
-  // visible. Optionally filter by model_id.
+  // W28-E: backed by mediaEmbeddingCoverageReport — per-lineage row counts
+  // split into ready vs placeholder, coverage % against the published
+  // image corpus, the elected serving lineage, and the encoder-seam state.
+  // `coverage` keeps its pre-existing semantics (all rows / assets) for
+  // wire compat; `readyCoverage`/`readyCoveragePct` is the honest serving
+  // figure — 0 while only placeholder rows exist.
   app.get('/admin/media-embeddings/status', async (request, reply) => {
     ensureAdmin(request, createApiError);
 
     const query = statusQuerySchema.parse(request.query ?? {});
 
-    const statusResult = await db.query<EmbeddingStatusRow>(
-      `SELECT
-         me.model_id,
-         me.model_version,
-         me.preprocessing_version,
-         COUNT(*)::TEXT AS embedding_count,
-         COUNT(*) FILTER (
-           WHERE (me.quality_flags ->> 'placeholder')::boolean = true
-         )::TEXT AS placeholder_count
-       FROM media_embeddings me
-       ${query.modelId ? 'WHERE me.model_id = $1' : ''}
-       GROUP BY me.model_id, me.model_version, me.preprocessing_version
-       ORDER BY me.model_id, me.model_version, me.preprocessing_version`,
-      query.modelId ? [query.modelId] : [],
-    );
+    const report = await mediaEmbeddingCoverageReport(db);
+    const totalAssets = report.totalPublishedImageAssets;
 
-    const totalResult = await db.query<TotalAssetsRow>(
-      `SELECT COUNT(*)::TEXT AS total_assets
-       FROM media_assets
-       WHERE media_kind = 'image'
-         AND status = 'published'`,
-    );
-
-    const totalAssets = parseInt(totalResult.rows[0]?.total_assets ?? '0', 10);
-
-    const byModel = statusResult.rows.map((row) => ({
-      modelId: row.model_id,
-      modelVersion: row.model_version,
-      preprocessingVersion: row.preprocessing_version,
-      embeddingCount: parseInt(row.embedding_count, 10),
-      placeholderCount: parseInt(row.placeholder_count, 10),
-      coverage: totalAssets > 0
-        ? parseFloat((parseInt(row.embedding_count, 10) / totalAssets).toFixed(4))
-        : 0,
-    }));
+    const byModel = report.lineages
+      .filter((l) => !query.modelId || l.modelId === query.modelId)
+      .map((l) => ({
+        modelId: l.modelId,
+        modelVersion: l.modelVersion,
+        preprocessingVersion: l.preprocessingVersion,
+        dimensions: l.dimensions,
+        embeddingCount: l.embeddingCount,
+        readyCount: l.readyCount,
+        placeholderCount: l.placeholderCount,
+        coverage:
+          totalAssets > 0
+            ? parseFloat((l.embeddingCount / totalAssets).toFixed(4))
+            : 0,
+        coveragePct: l.coveragePct,
+        readyCoverage:
+          totalAssets > 0
+            ? parseFloat((l.readyCount / totalAssets).toFixed(4))
+            : 0,
+        readyCoveragePct: l.readyCoveragePct,
+      }));
 
     reply.code(200);
     return {
       ok: true,
       totalPublishedImageAssets: totalAssets,
       models: byModel,
+      servingLineage: report.servingLineage,
+      encoder: report.encoder,
     };
   });
 };

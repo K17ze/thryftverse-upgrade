@@ -1,0 +1,133 @@
+{
+  "schema": "search-eval-baseline/v1",
+  "label": "corpus-eval",
+  "mode": "fixture",
+  "generatedAt": "2026-10-05T23:01:21.716Z",
+  "k": 10,
+  "tolerance": {
+    "aggregateMetricDrop": 0.05,
+    "perQueryMetricDrop": 0.34
+  },
+  "aggregate": {
+    "queriesRun": 16,
+    "hardFailures": 0,
+    "meanPrecisionAtK": 1,
+    "meanRecallAtK": 1,
+    "hitRate": 1,
+    "zeroResultAccuracy": 1
+  },
+  "queries": {
+    "brand-nike": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-levis-synonymish": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "typo-nikee": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-chanel-bag": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "desc-term-trainers": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "category-filter-dress": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "electronics-iphone": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "accent-fold-pokemon": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-north-face": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "brand-hm": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "price-cap-nike": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "include-sold-nike": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "suspended-seller-supreme": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    },
+    "limited-seller-palace": {
+      "total": 1,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "sort-price-asc-jacket": {
+      "total": 2,
+      "precisionAtK": 1,
+      "recallAtK": 1,
+      "hit": true,
+      "passed": true
+    },
+    "zero-gibberish": {
+      "total": 0,
+      "precisionAtK": null,
+      "recallAtK": null,
+      "hit": false,
+      "passed": true
+    }
+  }
+}

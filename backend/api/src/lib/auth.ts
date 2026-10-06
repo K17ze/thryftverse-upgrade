@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import { SignJWT, jwtVerify, importPKCS8, importSPKI, type KeyLike } from 'jose';
 import { db } from '../db/pool.js';
 import { config } from '../config.js';
+import { appendComplianceAuditEvent } from './compliance.js';
+import { logger } from './logger.js';
 
 export type AuthRole = 'user' | 'seller' | 'moderator' | 'admin';
 
@@ -278,6 +280,67 @@ export async function rotateRefreshSession(
 ) {
   const refreshTokenHash = hashOpaqueToken(refreshToken);
   const client = await db.connect();
+  let reuseDetected: { userId: string; sessionId: string } | null = null;
+
+  /** Mints the successor token for `rotatedFromId`, updates the session's
+   *  activity projection and commits. `sourceAlreadyRevoked` covers the
+   *  leeway path where the presented row is already revoked — we do not
+   *  re-mark it, and the earlier successor stays valid alongside the new
+   *  one (each holder rotates its own line thereafter). */
+  const issueSuccessor = async (
+    sessionId: string,
+    userId: string,
+    role: AuthRole,
+    rotatedFromId: number,
+    sourceAlreadyRevoked: boolean
+  ) => {
+    const nextRefreshToken = createOpaqueToken('rft');
+    const nextRefreshTokenHash = hashOpaqueToken(nextRefreshToken);
+    const nextRefreshTokenExpiresAt = futureTimestamp(config.authRefreshTokenTtlSeconds);
+
+    if (!sourceAlreadyRevoked) {
+      await client.query(
+        `
+          UPDATE refresh_tokens
+          SET revoked_at = NOW()
+          WHERE id = $1
+        `,
+        [rotatedFromId]
+      );
+    }
+
+    await client.query(
+      `
+        INSERT INTO refresh_tokens (session_id, user_id, token_hash, expires_at, rotated_from_id)
+        VALUES ($1, $2, $3, $4, $5)
+      `,
+      [sessionId, userId, nextRefreshTokenHash, nextRefreshTokenExpiresAt, rotatedFromId]
+    );
+
+    await client.query(
+      `
+        UPDATE user_sessions
+        SET
+          last_seen_at = NOW(),
+          user_agent = COALESCE($2, user_agent),
+          ip_address = COALESCE($3, ip_address)
+        WHERE id = $1
+      `,
+      [sessionId, context.userAgent ?? null, context.ipAddress ?? null]
+    );
+
+    await client.query('COMMIT');
+
+    return {
+      userId,
+      role,
+      sessionId,
+      accessToken: await signAccessToken(userId, role, sessionId),
+      refreshToken: nextRefreshToken,
+      accessTokenExpiresInSeconds: config.authAccessTokenTtlSeconds,
+      refreshTokenExpiresAt: nextRefreshTokenExpiresAt,
+    };
+  };
 
   try {
     await client.query('BEGIN');
@@ -308,64 +371,106 @@ export async function rotateRefreshSession(
       throw new Error('Invalid refresh token');
     }
 
-    if (row.revoked_at || row.session_revoked_at) {
+    // A deliberately revoked session (logout, admin action, security reset)
+    // is a plain rejection — replaying its dead tokens is expected noise,
+    // not a theft signal.
+    if (row.session_revoked_at) {
       throw new Error('Refresh token is revoked');
     }
 
-    if (new Date(row.expires_at).getTime() <= Date.now()) {
-      throw new Error('Refresh token expired');
+    if (row.revoked_at) {
+      // The presented token was already rotated. Two interpretations:
+      //
+      //  a) Rotation race — two clients holding the same token (web tabs,
+      //     a retried response, a suspended app) both present it around the
+      //     same time. Inside the leeway window and with a live successor
+      //     on record, we mint a second successor from this row rather than
+      //     punish the race. Without this, parallel web + mobile sessions
+      //     would randomly log each other out.
+      //  b) Stale reuse — a revoked token replayed beyond the window (or
+      //     with no live successor to race against) is the OAuth 2.0 BCP
+      //     reuse signal: the token family is likely compromised, so the
+      //     whole session family is revoked atomically.
+      const revokedAtMs = new Date(row.revoked_at).getTime();
+      const leewayMs = config.authRefreshRotationLeewaySeconds * 1000;
+      const withinLeeway =
+        Number.isFinite(revokedAtMs) && Date.now() - revokedAtMs <= leewayMs;
+
+      if (withinLeeway) {
+        const successorResult = await client.query<{ id: number }>(
+          `
+            SELECT id
+            FROM refresh_tokens
+            WHERE session_id = $1
+              AND revoked_at IS NULL
+              AND expires_at > NOW()
+            LIMIT 1
+          `,
+          [row.session_id]
+        );
+
+        if (successorResult.rows.length > 0) {
+          return await issueSuccessor(
+            row.session_id,
+            row.user_id,
+            row.role,
+            row.id,
+            true
+          );
+        }
+      }
+
+      await client.query(
+        `
+          UPDATE refresh_tokens
+          SET revoked_at = NOW()
+          WHERE session_id = $1
+            AND revoked_at IS NULL
+        `,
+        [row.session_id]
+      );
+
+      await client.query(
+        `
+          UPDATE user_sessions
+          SET revoked_at = NOW()
+          WHERE id = $1
+        `,
+        [row.session_id]
+      );
+
+      await client.query('COMMIT');
+      reuseDetected = { userId: row.user_id, sessionId: row.session_id };
+    } else {
+      if (new Date(row.expires_at).getTime() <= Date.now()) {
+        throw new Error('Refresh token expired');
+      }
+
+      return await issueSuccessor(row.session_id, row.user_id, row.role, row.id, false);
     }
-
-    const nextRefreshToken = createOpaqueToken('rft');
-    const nextRefreshTokenHash = hashOpaqueToken(nextRefreshToken);
-    const nextRefreshTokenExpiresAt = futureTimestamp(config.authRefreshTokenTtlSeconds);
-
-    await client.query(
-      `
-        UPDATE refresh_tokens
-        SET revoked_at = NOW()
-        WHERE id = $1
-      `,
-      [row.id]
-    );
-
-    await client.query(
-      `
-        INSERT INTO refresh_tokens (session_id, user_id, token_hash, expires_at, rotated_from_id)
-        VALUES ($1, $2, $3, $4, $5)
-      `,
-      [row.session_id, row.user_id, nextRefreshTokenHash, nextRefreshTokenExpiresAt, row.id]
-    );
-
-    await client.query(
-      `
-        UPDATE user_sessions
-        SET
-          last_seen_at = NOW(),
-          user_agent = COALESCE($2, user_agent),
-          ip_address = COALESCE($3, ip_address)
-        WHERE id = $1
-      `,
-      [row.session_id, context.userAgent ?? null, context.ipAddress ?? null]
-    );
-
-    await client.query('COMMIT');
-
-    return {
-      userId: row.user_id,
-      role: row.role,
-      sessionId: row.session_id,
-      accessToken: await signAccessToken(row.user_id, row.role, row.session_id),
-      refreshToken: nextRefreshToken,
-      accessTokenExpiresInSeconds: config.authAccessTokenTtlSeconds,
-      refreshTokenExpiresAt: nextRefreshTokenExpiresAt,
-    };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+
+  if (reuseDetected) {
+    // Evidence, post-commit — the revocation above is the security control
+    // and must not be rolled back by an audit-pipeline failure.
+    void appendComplianceAuditEvent(db, {
+      eventType: 'auth.refresh_token_reuse_detected',
+      subjectUserId: reuseDetected.userId,
+      ipAddress: context.ipAddress ?? null,
+      userAgent: context.userAgent ?? null,
+      payload: { sessionId: reuseDetected.sessionId },
+    }).catch((error) => {
+      logger.error({ err: error }, 'auth.refresh_reuse.audit_failed');
+    });
+    throw new Error('Refresh token reuse detected');
+  }
+
+  throw new Error('Refresh token is revoked');
 }
 
 export async function revokeSessionByRefreshToken(refreshToken: string) {

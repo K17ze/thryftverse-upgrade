@@ -192,10 +192,13 @@ test("structured filters carry into the fallback query", async () => {
 
   const fallbackCall = db.fallbackCalls()[0];
   assert.ok(fallbackCall, "fallback query should have run");
-  assert.match(fallbackCall.text, /l\.category = \$\d+/);
+  assert.match(fallbackCall.text, /LOWER\(l\.category\) = ANY\(\$\d+\)/);
   assert.match(fallbackCall.text, /l\.price_gbp <= \$\d+/);
   const params = (fallbackCall.params ?? []) as unknown[];
-  assert.ok(params.includes("Shoes"));
+  assert.ok(
+    params.some((p) => Array.isArray(p) && p.includes("shoes")),
+    "category is bound as a resolved lowercase storable set",
+  );
   assert.ok(params.includes(100));
 });
 
@@ -286,13 +289,17 @@ test("the promoted-slot fetch receives the full explicit filter set", async () =
   });
   assert.equal(res.statusCode, 200);
 
+  // The shop-boost enrolment sweep INSERT also references
+  // `listing_promotions p` and JOINs listings — discriminate on the
+  // serving SELECT's paid-today clause, which only it carries.
   const promotedCall = db.calls.find((c) =>
-    c.text.includes("FROM listing_promotions p"),
+    c.text.includes("FROM listing_promotions p") &&
+    c.text.includes("spend_day = CURRENT_DATE"),
   );
   assert.ok(promotedCall, "the promoted serving query should run");
   // Every explicit filter is translated into a clause on the sponsored
   // candidate set — a Sponsored unit can never bypass them.
-  assert.match(promotedCall.text, /l\.category = \$\d+/);
+  assert.match(promotedCall.text, /LOWER\(l\.category\) = \$\d+/);
   assert.match(promotedCall.text, /l\.condition = \$\d+/);
   assert.match(promotedCall.text, /l\.brand = ANY\(\$\d+\)/);
   assert.match(promotedCall.text, /l\.size = ANY\(\$\d+\)/);
@@ -301,7 +308,7 @@ test("the promoted-slot fetch receives the full explicit filter set", async () =
   assert.match(promotedCall.text, /sustainability_grade IN \('A', 'B'\)/);
 
   const params = (promotedCall.params ?? []) as unknown[];
-  assert.ok(params.includes("Shoes"));
+  assert.ok(params.includes("shoes"));
   assert.ok(params.includes("good"));
   assert.ok(params.includes(10));
   assert.ok(params.includes(100));

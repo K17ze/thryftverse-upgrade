@@ -69,6 +69,14 @@ interface RetractDecisionInput {
   actor: 'bidder' | 'seller';
   actorUserId: string;
   reason?: string;
+  /**
+   * created_at of the bidder's OLDEST live non-auto row — their
+   * earliest binding participation, which the window binds (never the
+   * targeted row's freshness). Omitted = the targeted row is the
+   * oldest manual row; null = the bidder has no live manual row at
+   * all (auto rows never qualify a bidder).
+   */
+  oldestLiveManualBidCreatedAt?: string | null;
   now: Date;
 }
 
@@ -115,9 +123,17 @@ function evaluateRetractionDecision(input: RetractDecisionInput): RetractDecisio
   }
 
   if (actor === 'bidder') {
+    // Mirrors the route's oldest-live-manual-row lookup: the window
+    // binds the bidder's earliest binding participation, not the
+    // targeted row. Epoch fallback = no live manual row — auto rows
+    // never qualify inside the close window.
+    const participationStartedAt =
+      input.oldestLiveManualBidCreatedAt === undefined
+        ? bid.created_at
+        : input.oldestLiveManualBidCreatedAt;
     const window = evaluateBidRetractionWindow({
       endsAt: auction.ends_at,
-      bidCreatedAt: bid.created_at,
+      bidCreatedAt: participationStartedAt ?? new Date(0),
       now,
     });
     if (window === 'window_closed') {
@@ -520,10 +536,13 @@ test('recompute: resolved price is capped by the new leader\'s armed ceiling', (
   assert.equal(capped.currentBidGbp, 50.5);
 });
 
-test('recompute: ceiling retraction drops the price to the runner-up + increment', () => {
+test('recompute: same-bidder ladder is not a second-price anchor — leader stays at their top row', () => {
   // Classic proxy ledger: A@50 ceiling 100; B bids 60 max 70 → B@60 then
   // A auto-defends at 61 (max 100). B retracts ALL of their rows →
-  // remaining A@61 (ceil 100), A@50 → price = min(100, 50 + 1) = 51.
+  // remaining A@61 (ceil 100), A@50 — every live row is A's. The A@50
+  // row is A's own earlier bid, never competition: A leads at their top
+  // row's £61 — the binding commitment the settlement sweep crowns —
+  // not £51 against themselves.
   const resolution = retractAndResolve(
     [
       { id: 1, bidderId: 'A', amountGbp: 50, maxBidGbp: 100, retracted: false },
@@ -533,7 +552,8 @@ test('recompute: ceiling retraction drops the price to the runner-up + increment
     'B',
   );
   assert.equal(resolution.leadingBidderId, 'A');
-  assert.equal(resolution.currentBidGbp, 51);
+  assert.equal(resolution.leadingBidId, 3);
+  assert.equal(resolution.currentBidGbp, 61);
 });
 
 test('recompute: participation is the unit — every row the bidder owns retracts together', () => {
@@ -545,9 +565,11 @@ test('recompute: participation is the unit — every row the bidder owns retract
     { id: 4, bidderId: 'A', amountGbp: 61, maxBidGbp: 100, retracted: false },  // A's auto-defence
   ];
   const resolution = retractAndResolve(ledger, 'B');
-  // Live rows: A@61 (ceil 100), A@50 → leader A at min(100, 51) = 51.
+  // Live rows: A@61 (ceil 100), A@50 — all A's ladder → leader A at
+  // their top row's amount (61), never re-priced against their own
+  // earlier row.
   assert.equal(resolution.leadingBidderId, 'A');
-  assert.equal(resolution.currentBidGbp, 51);
+  assert.equal(resolution.currentBidGbp, 61);
   // All of B's rows are marked — none remain live.
   assert.equal(ledger.filter((r) => r.bidderId === 'B').every((r) => r.retracted), true);
 });
@@ -591,6 +613,304 @@ test('recompute: increment floor of 0.01 applies', () => {
     startingBidGbp: 10,
   });
   assert.equal(resolution.currentBidGbp, 50.01);
+});
+
+test('recompute: same-bidder runner-up can never re-price the leader against themselves', () => {
+  // The exact settlement-divergence ledger: A@80, B@79, A@50. B
+  // retracts → remaining A@80, A@50. The A@50 row is A's own earlier
+  // bid — anchoring on it would publish ~£50 while the sweep crowns
+  // the £80 row. The leader leads at their top row's amount: £80.
+  const resolution = retractAndResolve(
+    [
+      { id: 1, bidderId: 'A', amountGbp: 80, maxBidGbp: null, retracted: false },
+      { id: 2, bidderId: 'B', amountGbp: 79, maxBidGbp: null, retracted: false },
+      { id: 3, bidderId: 'A', amountGbp: 50, maxBidGbp: null, retracted: false },
+    ],
+    'B',
+    1,
+    5,
+  );
+  assert.equal(resolution.leadingBidderId, 'A');
+  assert.equal(resolution.leadingBidId, 1);
+  assert.equal(resolution.currentBidGbp, 80);
+});
+
+test('recompute: a different-bidder row below the leader\'s ladder still anchors the second price', () => {
+  // Remaining A@80, A@50, C@45 — the anchor is C's £45 (top live row of
+  // a DIFFERENT bidder), skipping A's own £50 row: price = min(80, 46).
+  const resolution = resolvePostRetractionResolution({
+    rows: [
+      { id: 1, bidderId: 'A', amountGbp: 80, maxBidGbp: null },
+      { id: 3, bidderId: 'A', amountGbp: 50, maxBidGbp: null },
+      { id: 7, bidderId: 'C', amountGbp: 45, maxBidGbp: null },
+    ],
+    incrementGbp: 1,
+    startingBidGbp: 5,
+  });
+  assert.equal(resolution.leadingBidderId, 'A');
+  assert.equal(resolution.currentBidGbp, 46);
+});
+
+test('recompute: sole-bidder retraction leaves a lone leader at their top row — never below it', () => {
+  // B retracts their only row; A@80, A@50 remain → all one bidder.
+  const resolution = retractAndResolve(
+    [
+      { id: 1, bidderId: 'A', amountGbp: 80, maxBidGbp: null, retracted: false },
+      { id: 2, bidderId: 'B', amountGbp: 79, maxBidGbp: null, retracted: false },
+      { id: 3, bidderId: 'A', amountGbp: 50, maxBidGbp: null, retracted: false },
+      { id: 4, bidderId: 'B', amountGbp: 70, maxBidGbp: null, retracted: false },
+    ],
+    'B',
+  );
+  assert.equal(resolution.currentBidGbp, 80);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// FINAL-12H PARTICIPATION WINDOW — the targeted row's freshness is
+// irrelevant; the bidder's OLDEST live manual row is what the window
+// binds (mirror of the route's oldest-live-non-auto lookup).
+// ═══════════════════════════════════════════════════════════════
+
+test('window: fresh minimum bid inside final 12h cannot launder a stale participation', () => {
+  // Vector (a): bidder's earliest binding bid is 2h old (window-closed
+  // age) — a 30-minute-old top-up bid does not reopen retraction for
+  // the whole participation.
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-15T18:00:00.000Z' }), // 6h out
+    bid: makeBid({ created_at: '2025-06-15T11:30:00.000Z' }), // targeted row: 30min old
+    oldestLiveManualBidCreatedAt: '2025-06-15T10:00:00.000Z', // earliest binding bid: 2h old
+    actor: 'bidder',
+    actorUserId: 'bidder_1',
+    reason: 'wrong_amount',
+    now: NOW,
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, 'RETRACTION_WINDOW_CLOSED');
+});
+
+test('window: a fresh proxy auto row cannot qualify a stale participation', () => {
+  // Vector (b): server-written auto rows always carry a fresh
+  // created_at — targeting one must not bypass the window. The bidder's
+  // oldest live MANUAL row is 2h old → closed.
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-15T18:00:00.000Z' }),
+    bid: makeBid({ id: 99, created_at: '2025-06-15T11:55:00.000Z' }), // fresh auto row, 5min old
+    oldestLiveManualBidCreatedAt: '2025-06-15T10:00:00.000Z',
+    actor: 'bidder',
+    actorUserId: 'bidder_1',
+    reason: 'wrong_amount',
+    now: NOW,
+  });
+  assert.equal(result.code, 'RETRACTION_WINDOW_CLOSED');
+});
+
+test('window: retracting the newest manual row is still denied when the oldest is stale', () => {
+  // The targeted row is a genuine manual bid placed 30min ago — alone
+  // it would satisfy the ≤60min rule — but the participation began 3h
+  // ago and retracts wholesale, so the window is closed.
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-15T18:00:00.000Z' }),
+    bid: makeBid({ created_at: '2025-06-15T11:30:00.000Z' }),
+    oldestLiveManualBidCreatedAt: '2025-06-15T09:00:00.000Z',
+    actor: 'bidder',
+    actorUserId: 'bidder_1',
+    reason: 'wrong_amount',
+    now: NOW,
+  });
+  assert.equal(result.code, 'RETRACTION_WINDOW_CLOSED');
+});
+
+test('window: auto-only participation never qualifies inside the close window', () => {
+  // No live manual row at all — auto rows cannot qualify a bidder, so
+  // inside the final 12h the retraction is denied.
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-15T18:00:00.000Z' }),
+    bid: makeBid({ created_at: '2025-06-15T11:55:00.000Z' }),
+    oldestLiveManualBidCreatedAt: null,
+    actor: 'bidder',
+    actorUserId: 'bidder_1',
+    reason: 'wrong_amount',
+    now: NOW,
+  });
+  assert.equal(result.code, 'RETRACTION_WINDOW_CLOSED');
+});
+
+test('window: oldest manual row ≤60min old inside final 12h still retracts', () => {
+  // The whole participation is fresh — the window binds the oldest
+  // row and it passes.
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-15T18:00:00.000Z' }),
+    bid: makeBid({ created_at: '2025-06-15T11:50:00.000Z' }),
+    oldestLiveManualBidCreatedAt: '2025-06-15T11:10:00.000Z', // 50min old
+    actor: 'bidder',
+    actorUserId: 'bidder_1',
+    reason: 'wrong_amount',
+    now: NOW,
+  });
+  assert.equal(result.allowed, true);
+});
+
+test('window: stale participation outside the close window still retracts (≥12h rule)', () => {
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-20T00:00:00.000Z' }), // days out
+    bid: makeBid({ created_at: '2025-06-15T11:55:00.000Z' }),
+    oldestLiveManualBidCreatedAt: '2025-06-10T00:00:00.000Z', // days old
+    actor: 'bidder',
+    actorUserId: 'bidder_1',
+    reason: 'wrong_amount',
+    now: NOW,
+  });
+  assert.equal(result.allowed, true);
+});
+
+test('window: seller-cancel is not participation-window gated', () => {
+  // Even a days-old binding bid inside the last hour cancels — the
+  // window only binds the bidder path.
+  const result = evaluateRetractionDecision({
+    auction: makeLiveAuction({ ends_at: '2025-06-15T13:00:00.000Z' }), // 1h out
+    bid: makeBid({ bidder_id: 'bidder_7', created_at: '2025-06-10T00:00:00.000Z' }),
+    oldestLiveManualBidCreatedAt: '2025-06-10T00:00:00.000Z',
+    actor: 'seller',
+    actorUserId: 'seller_1',
+    now: NOW,
+  });
+  assert.equal(result.allowed, true);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// BUY NOW NEVER RE-ARMS — mirror of the buy-now route's ever-bid gate
+// and the detail serve's buyNowWithdrawn projection.
+// ═══════════════════════════════════════════════════════════════
+
+// The wire gate: EXISTS (SELECT 1 FROM auction_bids WHERE auction_id)
+// — bid HISTORY, not bid_count. A sole-bidder retraction rewrites
+// bid_count to 0 but the ledger rows persist, so Buy Now stays
+// withdrawn forever once bidding opened.
+function evaluateBuyNowGate(input: { hasBidHistory: boolean }): 'available' | 'BUY_NOW_WITHDRAWN' {
+  return input.hasBidHistory ? 'BUY_NOW_WITHDRAWN' : 'available';
+}
+
+// The detail projection: buyNowWithdrawn mirrors the same EXISTS read
+// so the CTA stays hidden when every bid row is retracted (bidCount
+// alone would read 0 and resurface it).
+function projectBuyNowWithdrawn(input: { hasBidHistory: boolean }): boolean {
+  return input.hasBidHistory;
+}
+
+test('buy-now: sole-bidder full retraction does not re-arm Buy Now', () => {
+  // bid_count was rewritten to 0, but a ledger row exists → withdrawn.
+  assert.equal(evaluateBuyNowGate({ hasBidHistory: true }), 'BUY_NOW_WITHDRAWN');
+  assert.equal(projectBuyNowWithdrawn({ hasBidHistory: true }), true);
+});
+
+test('buy-now: retracted rows still count — bid history includes dead ledger', () => {
+  // Even when every bid row is retracted, history exists → withdrawn.
+  assert.equal(evaluateBuyNowGate({ hasBidHistory: true }), 'BUY_NOW_WITHDRAWN');
+});
+
+test('buy-now: an auction that never saw a bid keeps Buy Now armed', () => {
+  assert.equal(evaluateBuyNowGate({ hasBidHistory: false }), 'available');
+  assert.equal(projectBuyNowWithdrawn({ hasBidHistory: false }), false);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// RETRACTED REASON SCOPING — mirror of the bid-history + bidActivity
+// projection: the reason is private to the bid owner and the seller.
+// ═══════════════════════════════════════════════════════════════
+
+function projectRetractedReason(input: {
+  viewerUserId: string | null;
+  bidBidderId: string;
+  auctionSellerId: string;
+  retractedReason: string | null;
+}): string | null {
+  const { viewerUserId, bidBidderId, auctionSellerId, retractedReason } = input;
+  return viewerUserId !== null &&
+    (viewerUserId === bidBidderId || viewerUserId === auctionSellerId)
+    ? retractedReason
+    : null;
+}
+
+test('retracted_reason: the bid owner sees their own reason', () => {
+  assert.equal(
+    projectRetractedReason({
+      viewerUserId: 'bidder_1',
+      bidBidderId: 'bidder_1',
+      auctionSellerId: 'seller_1',
+      retractedReason: 'wrong_amount',
+    }),
+    'wrong_amount',
+  );
+});
+
+test('retracted_reason: the auction seller sees the reason', () => {
+  assert.equal(
+    projectRetractedReason({
+      viewerUserId: 'seller_1',
+      bidBidderId: 'bidder_1',
+      auctionSellerId: 'seller_1',
+      retractedReason: 'seller_unreachable',
+    }),
+    'seller_unreachable',
+  );
+});
+
+test('retracted_reason: other authenticated viewers get null', () => {
+  assert.equal(
+    projectRetractedReason({
+      viewerUserId: 'bidder_2',
+      bidBidderId: 'bidder_1',
+      auctionSellerId: 'seller_1',
+      retractedReason: 'wrong_amount',
+    }),
+    null,
+  );
+});
+
+test('retracted_reason: anonymous viewers get null', () => {
+  assert.equal(
+    projectRetractedReason({
+      viewerUserId: null,
+      bidBidderId: 'bidder_1',
+      auctionSellerId: 'seller_1',
+      retractedReason: 'seller_cancelled',
+    }),
+    null,
+  );
+});
+
+// ═══════════════════════════════════════════════════════════════
+// RETRACTED EVENT PAYLOAD — the public auction topic must not unmask
+// who dropped out (the masked-ledger grammar).
+// ═══════════════════════════════════════════════════════════════
+
+// Mirrors the auction:{id} publishRealtimeEvent payload — identity is
+// deliberately absent; private notifications carry bidderId instead.
+function buildRetractedTopicPayload(input: {
+  auctionId: string;
+  bidCount: number;
+  currentBidGbp: number;
+  minimumNextBidGbp: number;
+}): Record<string, unknown> {
+  return {
+    auctionId: input.auctionId,
+    bidCount: input.bidCount,
+    currentBidGbp: input.currentBidGbp,
+    minimumNextBidGbp: input.minimumNextBidGbp,
+  };
+}
+
+test('retracted event: auction topic payload carries no bidderId', () => {
+  const payload = buildRetractedTopicPayload({
+    auctionId: 'auc_1',
+    bidCount: 2,
+    currentBidGbp: 51,
+    minimumNextBidGbp: 52,
+  });
+  assert.equal('bidderId' in payload, false);
+  assert.equal(payload.auctionId, 'auc_1');
+  assert.equal(payload.bidCount, 2);
+  assert.equal(payload.currentBidGbp, 51);
 });
 
 // ═══════════════════════════════════════════════════════════════

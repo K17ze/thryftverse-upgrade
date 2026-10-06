@@ -2185,6 +2185,38 @@ export const registerStreamingRoutes = ({
             [info.roomName, recordingUrl],
           );
         }
+
+        // Per-lot clip attribution (W29-F, W30-C): the egressId persisted on
+        // live_lots.clip_egress_id at lot-open ties this result back to
+        // exactly one lot. A confirmed file result's http(s) location — the
+        // S3-uploaded clip's URL — is the only clip_url ever written. An
+        // errored egress or a non-fetchable result marks the lot 'failed'
+        // so receipts don't wait 'pending' forever. Best-effort: a pre-353
+        // schema lacks the clip columns, and a missing-column failure must
+        // not turn a verified webhook into a 401.
+        if (info.egressId) {
+          try {
+            const clipUrl = info.error
+              ? null
+              : (info.fileResults
+                    .find((f) => /^https?:\/\//.test(f.location))
+                    ?.location ?? null);
+            await db.query(
+              `UPDATE live_lots
+                 SET clip_egress_status = $2,
+                     clip_url = $3,
+                     updated_at = NOW()
+               WHERE clip_egress_id = $1`,
+              [info.egressId, clipUrl ? "ended" : "failed", clipUrl],
+            );
+          } catch (error) {
+            logger.warn(
+              { err: error, egressId: info.egressId, roomName: info.roomName },
+              "[streaming] per-lot egress attribution failed",
+            );
+          }
+        }
+
         if (info.error) {
           console.warn(
             `[streaming] egress ${info.egressId} ended with error for room ${info.roomName}: ${info.error}`,

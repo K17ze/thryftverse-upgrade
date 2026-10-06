@@ -5,7 +5,9 @@
  * listing-sold + ledger on payment confirmation, and handles payment
  * deadline expiry with second-chance offers to the next-highest bidder.
  *
- * Three sweep passes per invocation:
+ * Four sweep passes per invocation:
+ *   0. Fold pending pre-bids on lots whose starts_at has passed —
+ *      absentee commitments enter the live ledger in commitment order
  *   1. End expired auctions (ends_at <= NOW, status in live/upcoming)
  *      → reserve_not_met | awaiting_payment
  *   2. Expire overdue payments (status = awaiting_payment, deadline passed)
@@ -20,6 +22,7 @@ import { db } from '../../db/pool.js';
 import { recordAuctionSettlement } from '../../lib/metrics.js';
 import { publishRealtimeEvent } from '../../lib/realtime.js';
 import { queueUserNotification } from '../../lib/workerRuntime.js';
+import { foldDueAuctionPreBids } from '../../lib/auctionPreBids.js';
 
 export type AuctionSweepHandlerDeps = {
   /** Uses shared db singleton + worker runtime helpers. */
@@ -236,6 +239,13 @@ export async function sweepExpiredAuctions(reason: 'interval' | 'manual'): Promi
   try {
     await client.query('BEGIN');
 
+    // ── Pass 0: Fold due pre-bids into live ledgers ──
+    // Scheduled lots that have opened (starts_at <= NOW()) carry their
+    // pending absentee commitments into auction_bids in commitment
+    // order — BEFORE pass 1 crowns anything, so a lot that opened and
+    // closed inside one sweep gap still settles against the folded book.
+    processed += await sweepPreBidFolds(client);
+
     // ── Pass 1: End expired auctions ──
     processed += await sweepEndedAuctions(client, reason);
 
@@ -259,6 +269,69 @@ export async function sweepExpiredAuctions(reason: 'interval' | 'manual'): Promi
   } finally {
     client.release();
   }
+}
+
+// ── Pass 0: Fold pending pre-bids on lots whose starts_at has passed ──
+
+async function sweepPreBidFolds(client: SweepClient): Promise<number> {
+  const due = await client.query<{ id: string; min_increment_gbp: string | null }>(
+    `
+      SELECT a.id, a.min_increment_gbp::text
+      FROM auctions a
+      WHERE a.starts_at <= NOW()
+        AND a.cancelled_at IS NULL
+        AND a.settled_at IS NULL
+        AND a.winner_bidder_id IS NULL
+        AND EXISTS (
+          SELECT 1 FROM auction_prebids pb
+          WHERE pb.auction_id = a.id
+            AND pb.cancelled_at IS NULL
+            AND pb.folded_at IS NULL
+        )
+      ORDER BY a.starts_at ASC
+      FOR UPDATE OF a SKIP LOCKED
+    `,
+  );
+
+  if (!due.rowCount) return 0;
+
+  let count = 0;
+  for (const auction of due.rows) {
+    const folded = await foldDueAuctionPreBids(client, {
+      auctionId: auction.id,
+      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+    });
+    if (folded.rowsWritten === 0) continue;
+    count += folded.foldedPreBids;
+
+    // Public truth only — the folded book (price + count) is live-ledger
+    // data; the pending count reads 0 from here on.
+    publishRealtimeEvent({
+      topic: `auction:${auction.id}`,
+      type: 'auction.prebid.folded',
+      payload: {
+        auctionId: auction.id,
+        foldedPreBids: folded.foldedPreBids,
+        currentBidGbp: folded.currentBidGbp,
+        bidCount: folded.bidCount,
+      },
+      seq: true,
+      version: 1,
+    });
+    publishRealtimeEvent({
+      topic: 'auctions.market',
+      type: 'auction.prebid.folded',
+      payload: {
+        auctionId: auction.id,
+        foldedPreBids: folded.foldedPreBids,
+        currentBidGbp: folded.currentBidGbp,
+        bidCount: folded.bidCount,
+      },
+      seq: true,
+      version: 1,
+    });
+  }
+  return count;
 }
 
 // ── Pass 1: End auctions whose ends_at has passed ──

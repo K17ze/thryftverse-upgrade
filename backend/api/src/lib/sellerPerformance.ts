@@ -287,6 +287,18 @@ export async function recomputeSellerMetrics(
   }
 }
 
+export interface PersistSellerMetricsResult {
+  metrics: SellerMetrics;
+  /**
+   * The qualification evaluated against `metrics` inside this pass and
+   * already consumed by the evidence sync — returned so a serving caller
+   * never pays a second evaluation. Null only when the evaluation itself
+   * failed — the metrics remain valid; the caller should fall back to a
+   * single fresh evaluation or an honest error.
+   */
+  qualification: ProgramQualification | null;
+}
+
 /**
  * Recomputes authoritative seller metrics, persists them to Redis (with TTL)
  * and upserts a projection into the `seller_trust` table (migration 166).
@@ -295,17 +307,28 @@ export async function recomputeSellerMetrics(
  * recomputed from the orders database. The parameter is retained only for
  * signature stability during the migration period.
  *
- * @returns The persisted metrics, or `null` if the seller has no committed
- *          orders in the 90-day window or a query failed.
+ * @returns The persisted metrics plus the programme qualification evaluated
+ *          against them in the same pass, or `null` if the seller has no
+ *          committed orders in the 90-day window or a query failed.
  */
 export async function persistSellerMetrics(
   db: Queryable,
   redis: Redis,
   sellerId: string,
   _metrics?: SellerMetrics
-): Promise<SellerMetrics | null> {
+): Promise<PersistSellerMetricsResult | null> {
   const metrics = await recomputeSellerMetrics(db, sellerId);
   if (!metrics) {
+    // No committed orders in the window (new seller, or orders aged out) —
+    // or the recompute query failed. Either way a previously cached
+    // snapshot must not survive: leaving it would let readers project
+    // stale metrics and a stale qualification/tier against an honest
+    // measured:false response.
+    await redis.del(
+      redisKey('metrics', sellerId),
+      redisKey('qualification', sellerId),
+      redisKey('tier', sellerId)
+    );
     return null;
   }
 
@@ -406,7 +429,125 @@ export async function persistSellerMetrics(
     );
   }
 
-  return metrics;
+  // ── Programme evaluation + behavioural trust evidence ─────────────────
+  // This recompute pass is the only writer of performance-derived
+  // seller_trust_evidence rows (migration 205). The evaluation runs against
+  // the metrics just cached above — never caller-supplied values — and also
+  // refreshes the Redis qualification/tier projections the
+  // /seller-hub/programme route serves. A failure here must not invalidate
+  // the authoritative metrics already persisted.
+  let qualification: ProgramQualification | null = null;
+  try {
+    qualification = await evaluateSellerProgramQualification(redis, sellerId);
+    await syncSellerProgrammeEvidence(db, sellerId, metrics, qualification);
+  } catch (err) {
+    console.error(
+      `[sellerPerformance] persistSellerMetrics: programme evidence sync ` +
+        `failed for seller ${sellerId}:`,
+      err
+    );
+  }
+
+  return { metrics, qualification };
+}
+
+// ---------------------------------------------------------------------------
+// Programme trust evidence
+// ---------------------------------------------------------------------------
+
+/** Policy version stamped on programme-derived trust evidence rows. */
+const EVIDENCE_POLICY_VERSION = 'seller_programme_v1';
+
+/**
+ * Upserts or lapses the seller's performance-derived seller_trust_evidence
+ * rows (migration 205) from a fresh programme evaluation.
+ *
+ * Managed claims (the only codes this pipeline measures):
+ *  - 'top_rated'     — the qualification passed at TOP_PERFORMER AND at
+ *                      least one order actually shipped in the window. The
+ *                      lower PERFORMER tier never writes it: routes/sellers.ts
+ *                      projects this code as the public "top seller" badge,
+ *                      so a mid-tier grant would overclaim — and TOP_PERFORMER's
+ *                      ship-time test passes vacuously on zero dispatches,
+ *                      so a no-dispatch grant would too.
+ *  - 'fast_dispatch' — the dispatch-time criterion is met AND at least one
+ *                      order actually shipped in the window. A 0h average
+ *                      over zero dispatches is absence of evidence, not
+ *                      proof of fast dispatch.
+ *
+ * Grants upsert one row per (seller_id, code) — re-qualification replaces
+ * the row rather than accumulating duplicates. Lapses expire the row
+ * (expires_at = NOW()): every badge reader already filters
+ * expires_at > NOW(), so the claim drops without abusing 'revoked', which
+ * stays an administrative-only action. A revoked row is never resurrected —
+ * the upsert's conflict clause skips it. 'identity_checked' and
+ * 'trader_verified' belong to the compliance producers and are never
+ * touched here. Behavioural evidence expires 3 days out: one missed daily
+ * recompute sweep doesn't strip a badge, two do.
+ */
+async function syncSellerProgrammeEvidence(
+  db: Queryable,
+  sellerId: string,
+  metrics: SellerMetrics,
+  qualification: ProgramQualification
+): Promise<void> {
+  const claims: ReadonlyArray<{
+    code: 'top_rated' | 'fast_dispatch';
+    tier: string | null;
+    granted: boolean;
+  }> = [
+    {
+      code: 'top_rated',
+      tier: 'top_performer',
+      granted:
+        qualification.tier === 'TOP_PERFORMER' && metrics.ordersShipped90d > 0,
+    },
+    {
+      code: 'fast_dispatch',
+      tier: null,
+      granted:
+        qualification.criteria.shipTime90d.met && metrics.ordersShipped90d > 0,
+    },
+  ];
+
+  for (const claim of claims) {
+    if (claim.granted) {
+      await db.query(
+        `INSERT INTO seller_trust_evidence
+           (id, seller_id, code, tier, measured_from, measured_to, computed_at, expires_at, policy_version, state)
+         VALUES ($1, $2, $3, $4, NOW() - INTERVAL '90 days', NOW(), NOW(), NOW() + $6::interval, $5, 'active')
+         ON CONFLICT (seller_id, code) DO UPDATE SET
+           tier = EXCLUDED.tier,
+           measured_from = EXCLUDED.measured_from,
+           measured_to = EXCLUDED.measured_to,
+           computed_at = EXCLUDED.computed_at,
+           expires_at = EXCLUDED.expires_at,
+           policy_version = EXCLUDED.policy_version,
+           revocation_reason = NULL,
+           revoked_at = NULL
+         WHERE seller_trust_evidence.state <> 'revoked'`,
+        [
+          `ste_${sellerId}_${claim.code}`,
+          sellerId,
+          claim.code,
+          claim.tier,
+          EVIDENCE_POLICY_VERSION,
+          '3 days',
+        ]
+      );
+    } else {
+      // Lapse: expire the claim rather than deleting it — the audit trail
+      // of what was measured survives, and every badge reader filters
+      // expires_at > NOW() so the claim stops rendering immediately.
+      await db.query(
+        `UPDATE seller_trust_evidence
+            SET expires_at = NOW()
+          WHERE seller_id = $1 AND code = $2 AND state = 'active'
+            AND (expires_at IS NULL OR expires_at > NOW())`,
+        [sellerId, claim.code]
+      );
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -730,6 +871,13 @@ export function createMockRedis(): Redis {
     async setex(key: string, _seconds: number, value: string): Promise<string> {
       store.set(key, value);
       return 'OK';
+    },
+    async del(...keys: string[]): Promise<number> {
+      let removed = 0;
+      for (const key of keys) {
+        if (store.delete(key)) removed += 1;
+      }
+      return removed;
     },
     async lpush(key: string, ...values: string[]): Promise<number> {
       let list = lists.get(key);

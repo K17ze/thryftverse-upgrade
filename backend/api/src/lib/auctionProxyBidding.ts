@@ -246,10 +246,15 @@ export type PostRetractionResolution = {
  * retracted. `rows` must be the remaining NON-retracted ledger rows in
  * leader order (amount DESC, id DESC — the unified winner rule).
  *
- * Price rule: with two or more rows the leader pays one increment over
- * the second-highest amount, capped by the top row's armed ceiling
- * (COALESCE(max_bid_gbp, amount_gbp)). A single remaining row leads at
- * its own amount; no remaining rows falls back to the starting bid.
+ * Price rule: the second-price anchor is the top live row owned by a
+ * DIFFERENT bidder — the leader pays one increment over that amount,
+ * capped by the top row's armed ceiling (COALESCE(max_bid_gbp,
+ * amount_gbp)). Rows the leader owns below their top are their own
+ * proxy ladder, never competition: a same-bidder "runner-up" must not
+ * pull the leader's price down. When every remaining row belongs to the
+ * leader they lead at their top row's amount — a live binding
+ * commitment the settlement sweep crowns verbatim. No remaining rows
+ * falls back to the starting bid.
  */
 export function resolvePostRetractionResolution(input: {
   rows: LiveBidRow[];
@@ -259,7 +264,7 @@ export function resolvePostRetractionResolution(input: {
   startingBidGbp: number;
 }): PostRetractionResolution {
   const increment = roundTo(Math.max(input.incrementGbp, 0.01), 2);
-  const [top, second] = input.rows;
+  const [top] = input.rows;
 
   if (!top) {
     return {
@@ -269,7 +274,18 @@ export function resolvePostRetractionResolution(input: {
     };
   }
 
-  if (!second) {
+  // Second-price anchor: the highest live row of a DIFFERENT bidder.
+  // Same-bidder rows below the top are the leader's own ladder (earlier
+  // bids plus auto defence/advance rows) — dedupe by bidder so a
+  // retracted rival can never leave the leader bidding against
+  // themselves down to their own older row.
+  const runnerUp = input.rows.find((row) => row.bidderId !== top.bidderId);
+
+  if (!runnerUp) {
+    // One bidder left standing — they lead at their top row's amount.
+    // Never drop below it: the settlement sweep crowns the top live
+    // ledger row, so publishing less would charge the winner more than
+    // the price they were shown.
     return {
       leadingBidderId: top.bidderId,
       leadingBidId: top.id,
@@ -282,7 +298,7 @@ export function resolvePostRetractionResolution(input: {
     leadingBidderId: top.bidderId,
     leadingBidId: top.id,
     currentBidGbp: roundTo(
-      Math.min(topCeiling, roundTo(second.amountGbp + increment, 2)),
+      Math.min(topCeiling, roundTo(runnerUp.amountGbp + increment, 2)),
       2,
     ),
   };

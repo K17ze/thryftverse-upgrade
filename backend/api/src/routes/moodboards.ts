@@ -24,6 +24,11 @@ const listMoodboardsQuerySchema = z.object({
   theme: z.string().trim().max(80).optional(),
 });
 
+const relatedMoodboardsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(24).default(12),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 const createMoodboardSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).default(''),
@@ -596,7 +601,8 @@ export function registerMoodboardRoutes({
       params.push(theme);
       whereClause += ` AND m.theme = $${params.length}`;
     }
-    params.push(limit, offset);
+    // Fetch one row past the page so hasMore is truthful without a COUNT.
+    params.push(limit + 1, offset);
 
     const result = await db.query<MoodboardRow>(
       `
@@ -610,7 +616,10 @@ export function registerMoodboardRoutes({
       params
     );
 
-    const moodboardIds = result.rows.map((r) => r.id);
+    const hasMore = result.rows.length > limit;
+    const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
+    const moodboardIds = pageRows.map((r) => r.id);
     const itemsResult = moodboardIds.length
       ? await db.query<MoodboardItemRow>(
           `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
@@ -629,9 +638,11 @@ export function registerMoodboardRoutes({
     }
 
     return {
-      items: result.rows.map((row) =>
+      items: pageRows.map((row) =>
         mapMoodboard(row, itemsByMoodboard.get(row.id) ?? [])
       ),
+      hasMore,
+      nextOffset: hasMore ? offset + pageRows.length : null,
     };
   });
 
@@ -748,7 +759,8 @@ export function registerMoodboardRoutes({
       params.push(theme);
       whereClause += ` AND m.theme = $${params.length}`;
     }
-    params.push(limit, offset);
+    // Fetch one row past the page so hasMore is truthful without a COUNT.
+    params.push(limit + 1, offset);
 
     const result = await db.query<MoodboardRow>(
       `
@@ -762,7 +774,10 @@ export function registerMoodboardRoutes({
       params
     );
 
-    const moodboardIds = result.rows.map((r) => r.id);
+    const hasMore = result.rows.length > limit;
+    const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
+    const moodboardIds = pageRows.map((r) => r.id);
     const itemsResult = moodboardIds.length
       ? await db.query<MoodboardItemRow>(
           `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
@@ -781,9 +796,11 @@ export function registerMoodboardRoutes({
     }
 
     return {
-      items: result.rows.map((row) =>
+      items: pageRows.map((row) =>
         mapMoodboard(row, itemsByMoodboard.get(row.id) ?? [])
       ),
+      hasMore,
+      nextOffset: hasMore ? offset + pageRows.length : null,
     };
   });
 
@@ -832,6 +849,111 @@ export function registerMoodboardRoutes({
       );
 
       return mapMoodboard(moodboard, itemsResult.rows.map(mapItem));
+    }
+  );
+
+  // ── GET /moodboards/:moodboardId/related — continuation rail ──
+  // Boards that share real moodboard_items listing overlap with this
+  // board or come from the same curator, ranked overlap-first then
+  // recency. Same visibility gate as the detail read — a private board's
+  // related set must not leak its existence to non-members — and only
+  // public boards are ever suggested. Same {items, hasMore, nextOffset}
+  // page contract as the list routes.
+  app.get<{ Params: { moodboardId: string } }>(
+    '/moodboards/:moodboardId/related',
+    async (request, reply) => {
+      const { moodboardId } = request.params;
+      const viewerUserId = request.authUser?.userId ?? null;
+      const { limit, offset } = relatedMoodboardsQuerySchema.parse(request.query);
+
+      const sourceResult = await db.query<MoodboardRow & { viewer_role: string | null }>(
+        `
+          SELECT ${MOODBOARD_SELECT_COLUMNS}, mm.role AS viewer_role
+          FROM moodboards m
+          LEFT JOIN users u ON u.id = m.creator_id
+          LEFT JOIN moodboard_members mm
+            ON mm.board_id = m.id AND mm.user_id = $2 AND mm.state = 'active'
+          WHERE m.id = $1 AND m.deleted_at IS NULL
+          LIMIT 1
+        `,
+        [moodboardId, viewerUserId]
+      );
+
+      if (!sourceResult.rowCount) {
+        reply.code(404);
+        return { ok: false, error: 'Moodboard not found' };
+      }
+
+      const source = sourceResult.rows[0];
+      if (
+        source.visibility === 'private' &&
+        source.creator_id !== viewerUserId &&
+        !source.viewer_role
+      ) {
+        reply.code(404);
+        return { ok: false, error: 'Moodboard not found' };
+      }
+
+      // Fetch one row past the page so hasMore is truthful without a COUNT.
+      const result = await db.query<MoodboardRow>(
+        `
+          SELECT ${MOODBOARD_SELECT_COLUMNS}
+          FROM moodboards m
+          LEFT JOIN users u ON u.id = m.creator_id
+          LEFT JOIN (
+            SELECT mi.moodboard_id, COUNT(*) AS overlap_count
+            FROM moodboard_items mi
+            WHERE mi.deleted_at IS NULL
+              AND mi.listing_id IS NOT NULL
+              AND mi.listing_id IN (
+                SELECT listing_id
+                FROM moodboard_items
+                WHERE moodboard_id = $1
+                  AND deleted_at IS NULL
+                  AND listing_id IS NOT NULL
+              )
+            GROUP BY mi.moodboard_id
+          ) overlap ON overlap.moodboard_id = m.id
+          WHERE m.visibility = 'public'
+            AND m.deleted_at IS NULL
+            AND m.id <> $1
+            AND (m.creator_id = $2 OR COALESCE(overlap.overlap_count, 0) > 0)
+          ORDER BY COALESCE(overlap.overlap_count, 0) DESC,
+                   (m.creator_id = $2) DESC,
+                   m.updated_at DESC
+          LIMIT $3 OFFSET $4
+        `,
+        [moodboardId, source.creator_id, limit + 1, offset]
+      );
+
+      const hasMore = result.rows.length > limit;
+      const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
+      const moodboardIds = pageRows.map((r) => r.id);
+      const itemsResult = moodboardIds.length
+        ? await db.query<MoodboardItemRow>(
+            `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
+             FROM moodboard_items
+             WHERE moodboard_id = ANY($1) AND deleted_at IS NULL
+             ORDER BY sort_order`,
+            [moodboardIds]
+          )
+        : { rows: [] };
+
+      const itemsByMoodboard = new Map<string, ReturnType<typeof mapItem>[]>();
+      for (const itemRow of itemsResult.rows) {
+        const arr = itemsByMoodboard.get(itemRow.moodboard_id) ?? [];
+        arr.push(mapItem(itemRow));
+        itemsByMoodboard.set(itemRow.moodboard_id, arr);
+      }
+
+      return {
+        items: pageRows.map((row) =>
+          mapMoodboard(row, itemsByMoodboard.get(row.id) ?? [])
+        ),
+        hasMore,
+        nextOffset: hasMore ? offset + pageRows.length : null,
+      };
     }
   );
 

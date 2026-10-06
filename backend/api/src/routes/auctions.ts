@@ -692,6 +692,14 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
       return { ok: false, error: 'Cannot cancel an auction with a confirmed winner', code: 'AUCTION_HAS_WINNER' };
     }
 
+    // Pending pre-bidders are stakeholders too — capture them before the
+    // void so the notification loop below reaches them.
+    const preBidders = await client.query<{ bidder_id: string }>(
+      `SELECT DISTINCT bidder_id FROM auction_prebids
+       WHERE auction_id = $1 AND cancelled_at IS NULL AND folded_at IS NULL`,
+      [auctionId],
+    );
+
     // Cancel the auction and reactivate the listing
     await client.query(
       `UPDATE auctions
@@ -700,6 +708,14 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
        WHERE id = $1`,
       [auctionId, userId, payload.reason ?? null],
     );
+    // Void any pending pre-bids — a cancelled lot never opens, so its
+    // absentee commitments are dead. The rows stay for audit; the count
+    // surfaces stop projecting them because the auction is cancelled.
+    await client.query(
+      `UPDATE auction_prebids SET cancelled_at = NOW(), updated_at = NOW()
+       WHERE auction_id = $1 AND cancelled_at IS NULL AND folded_at IS NULL`,
+      [auctionId],
+    );
     await client.query(
       `UPDATE listings SET status = 'active', pause_source = NULL, updated_at = NOW()
        WHERE id = $1 AND status = 'paused' AND pause_source = 'auction'`,
@@ -707,11 +723,17 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
     );
 
     // Notify all live bidders — a retracted participation is no longer a
-    // stakeholder in the cancellation.
+    // stakeholder in the cancellation. Pending pre-bidders (collected
+    // above before the void) are unioned in — their commitment was real
+    // even though it never reached the ledger.
     const bidders = await client.query<{ bidder_id: string }>(
       `SELECT DISTINCT bidder_id FROM auction_bids WHERE auction_id = $1 AND retracted_at IS NULL`,
       [auctionId],
     );
+    const notifyBidderIds = new Set([
+      ...bidders.rows.map((row) => row.bidder_id),
+      ...preBidders.rows.map((row) => row.bidder_id),
+    ]);
 
     await client.query('COMMIT');
 
@@ -728,10 +750,10 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
       version: 1,
     });
 
-    for (const row of bidders.rows) {
+    for (const bidderId of notifyBidderIds) {
       try {
         await queueUserNotification({
-          userId: row.bidder_id,
+          userId: bidderId,
           title: 'Auction cancelled',
           body: payload.reason
             ? `The seller cancelled this auction: ${payload.reason}`
@@ -739,7 +761,7 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
           eventType: 'auction_cancelled',
           payload: { auctionId, event: 'auction_cancelled' },
           route: { screen: 'AuctionDetail', params: { auctionId } },
-          idempotencyKey: `auction-cancel-${auctionId}-${row.bidder_id}`,
+          idempotencyKey: `auction-cancel-${auctionId}-${bidderId}`,
         });
       } catch (error) {
         request.log.error({ err: error, auctionId }, 'Failed to queue cancellation notification');

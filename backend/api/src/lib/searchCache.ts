@@ -32,6 +32,7 @@ export const QUERY_FREQUENCY_WINDOW_SECONDS = 300;
 const CACHE_PREFIX = 'thryftverse:search';
 const SEARCH_KEY_PREFIX = `${CACHE_PREFIX}:results`;
 const AUTOCOMPLETE_KEY_PREFIX = `${CACHE_PREFIX}:autocomplete`;
+const HISTOGRAM_KEY_PREFIX = `${CACHE_PREFIX}:price-histogram`;
 const HOT_QUERY_KEY_PREFIX = `${CACHE_PREFIX}:hot`;
 const FREQUENCY_KEY = `${CACHE_PREFIX}:freq`;
 const FREQUENCY_LABELS_KEY = `${CACHE_PREFIX}:freq:labels`;
@@ -107,6 +108,49 @@ export interface SearchAnalytics {
   cacheHitCount: number;
   cacheMissCount: number;
   cacheHitRate: number;
+}
+
+// ── Price histogram facet (W29-B) ────────────────────────────────────────────
+// The /search/price-histogram payload cached under the same TTL +
+// stale-while-revalidate semantics as the result cache — a stale
+// distribution is still honest to draw while the fresh one re-computes.
+
+export interface PriceHistogramQueryParams {
+  /** Normalised query text — '' for browse scope (no q). */
+  q: string;
+  /** Requested bucket count (pre-clamp — the payload itself is capped). */
+  buckets: number;
+  filters?: {
+    category?: string;
+    categories?: string[];
+    subcategory?: string;
+    brand?: string;
+    brands?: string[];
+    size?: string;
+    sizes?: string[];
+    condition?: string;
+    conditions?: string[];
+    priceMin?: number;
+    priceMax?: number;
+    sustainableOnly?: boolean;
+    includeSold?: boolean;
+  };
+}
+
+export interface CachedPriceHistogram {
+  ok: boolean;
+  currency: 'GBP';
+  /** Integer-pence domain of the filtered set — null on an empty set. */
+  minPence: number | null;
+  maxPence: number | null;
+  /** Integer-pence bucket width — null when no buckets were emitted. */
+  bucketWidthPence: number | null;
+  buckets: Array<{ startPence: number; endPence: number; count: number }>;
+  /** Set when the trgm/substring leg served the distribution. */
+  fallback?: true;
+  cachedAt: number;
+  fromCache: boolean;
+  stale?: boolean;
 }
 
 // ── Query hashing ─────────────────────────────────────────────────────────────
@@ -233,6 +277,74 @@ export async function getCachedOrRevalidate(
     return cached;
   }
   return null;
+}
+
+// ── Price histogram caching ─────────────────────────────────────────────────
+// Same hash discipline as result caching (sorted filters, normalized query)
+// minus sort/page/limit — the distribution is pagination-agnostic, so
+// paginating never fragments the histogram cache.
+
+function priceHistogramCacheKey(params: PriceHistogramQueryParams): string {
+  const normalized: Record<string, unknown> = {
+    q: params.q.trim().toLowerCase(),
+    buckets: params.buckets,
+    filters: params.filters
+      ? Object.fromEntries(
+          Object.entries(params.filters)
+            .filter(([, v]) => v !== undefined && v !== null && v !== '')
+            .sort(([a], [b]) => a.localeCompare(b)),
+        )
+      : {},
+  };
+  const hash = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(normalized))
+    .digest('hex')
+    .slice(0, 32);
+  return `${HISTOGRAM_KEY_PREFIX}:${hash}`;
+}
+
+/**
+ * Retrieve a cached price histogram. Stale entries are returned flagged
+ * (`stale: true`) so the caller can refresh in the background — same
+ * stale-while-revalidate grammar as result caching.
+ */
+export async function getCachedPriceHistogram(
+  redis: Redis,
+  params: PriceHistogramQueryParams,
+): Promise<CachedPriceHistogram | null> {
+  const key = priceHistogramCacheKey(params);
+  const raw = await redis.get(key);
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as CachedPriceHistogram;
+    const ageSeconds = (Date.now() - parsed.cachedAt) / 1000;
+    if (ageSeconds > SEARCH_CACHE_TTL_SECONDS) {
+      return { ...parsed, fromCache: true, stale: true };
+    }
+    return { ...parsed, fromCache: true, stale: false };
+  } catch {
+    return null;
+  }
+}
+
+/** Store a price histogram with the result-cache TTL (2x grace retained). */
+export async function setCachedPriceHistogram(
+  redis: Redis,
+  params: PriceHistogramQueryParams,
+  result: Omit<CachedPriceHistogram, 'cachedAt' | 'fromCache' | 'stale'>,
+  ttlSeconds: number = SEARCH_CACHE_TTL_SECONDS,
+): Promise<void> {
+  const key = priceHistogramCacheKey(params);
+  const entry: CachedPriceHistogram = {
+    ...result,
+    cachedAt: Date.now(),
+    fromCache: false,
+    stale: false,
+  };
+  await redis.set(key, JSON.stringify(entry), 'EX', ttlSeconds * 2);
 }
 
 // ── Autocomplete caching ──────────────────────────────────────────────────────
@@ -452,6 +564,7 @@ export async function invalidateSearchCache(
   const patterns = [
     `${SEARCH_KEY_PREFIX}:*`,
     `${AUTOCOMPLETE_KEY_PREFIX}:*`,
+    `${HISTOGRAM_KEY_PREFIX}:*`,
     `${HOT_QUERY_KEY_PREFIX}:*`,
   ];
 

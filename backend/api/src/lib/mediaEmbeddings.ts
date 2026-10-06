@@ -18,11 +18,14 @@
  *     rows, decode BYTEA in application code, and compute exact cosine
  *     similarity. It never fabricates ANN results.
  *
- * No route consumes this module yet — visualSearch.ts ranks candidates with
- * the colour-histogram heuristic (lib/visualSimilarity.ts). This is the
- * serving seam a future visual-search / similar-items route calls; it is
- * deliberately a lib, not a route, so the capability lands without a
- * serving endpoint that doesn't exist yet.
+ * Consumers (W26-G/W28-E): routes/visualSearch.ts ranks candidates through
+ * `nearestMediaEmbeddings` + `resolveServingEmbeddingLineage` via the
+ * query leg in lib/visualQueryEmbeddings.ts, routes/mediaEmbeddings.ts
+ * serves `mediaEmbeddingCoverageReport` for admin/ops, and the
+ * media_embedding worker resolves its encoder through this module. The
+ * final section holds the W28-E registered-encoder seam — the single
+ * place a real image→vector model plugs in (in-process registration or an
+ * env-configured HTTP service) without touching the ranking pipeline.
  */
 
 import {
@@ -260,6 +263,7 @@ export interface ServingEmbeddingLineage {
 
 export async function resolveServingEmbeddingLineage(
   db: Queryable,
+  opts?: { throwOnError?: boolean },
 ): Promise<ServingEmbeddingLineage | null> {
   try {
     const res = await db.query(
@@ -303,7 +307,13 @@ export async function resolveServingEmbeddingLineage(
       preprocessingVersion: row.preprocessing_version,
       dimensions: Number(row.dimensions),
     };
-  } catch {
+  } catch (err) {
+    // The default contract stays null-on-error for callers that only ask
+    // "is there a serving lineage". `throwOnError` lets consumers that
+    // disclose outcomes (POST /visual-search) distinguish a failed lookup
+    // from genuinely empty coverage — a query that threw must not be
+    // reported as 'no_serving_lineage'.
+    if (opts?.throwOnError) throw err;
     return null;
   }
 }
@@ -538,5 +548,437 @@ export async function nearestMediaEmbeddings(
     scannedRows: res.rows.length,
     scanTruncated: res.rows.length >= BYTEA_SCAN_CAP,
     skippedRows,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// W28-E — Registered image-encoder seam
+// ---------------------------------------------------------------------------
+//
+// The one missing capability in the visual-search stack is a callable
+// image→vector encoder. Everything downstream of it — storage, serving
+// lineage election, ANN/exact/BYTEA nearest-neighbour ranking, the
+// checksum-anchor query leg, and the `status='ready' AND norm>0` honesty
+// guards — is already wired. This section is the single seam an encoder
+// plugs into; both write paths (the media_embedding worker) and the
+// request-time path (lib/visualQueryEmbeddings.ts) resolve through it.
+//
+// Two ways an encoder becomes active, in precedence order:
+//   1. `registerImageEncoder(enc)` — an in-process adapter registered by
+//      composition code (tests, or a future embedded model runtime).
+//   2. Environment config — a compliant HTTP embedding service. Setting
+//      VISUAL_EMBEDDING_SERVICE_URL + VISUAL_EMBEDDING_MODEL_ID +
+//      VISUAL_EMBEDDING_MODEL_VERSION + VISUAL_EMBEDDING_DIMENSIONS (and
+//      optionally VISUAL_EMBEDDING_SERVICE_TOKEN /
+//      VISUAL_EMBEDDING_PREPROCESSING_VERSION / VISUAL_EMBEDDING_TIMEOUT_MS)
+//      activates the seam with zero code changes. The env vars are read
+//      here (not config.ts) following the mediaEnhancementProvider.ts
+//      precedent — provider env lives next to its adapter.
+//
+// Honesty contract: this module NEVER fabricates a vector. When no encoder
+// resolves, `resolveImageEncoder()` returns null and every caller fails
+// closed — the worker writes nothing, the query leg falls back to the
+// byte-identical checksum anchor, and coverage telemetry reports 0%.
+
+/** The model lineage an encoder's output vectors belong to. Vectors are
+ *  only comparable within one lineage tuple — this is the identity under
+ *  which the worker writes `media_embeddings` rows. */
+export interface ImageEncoderLineage {
+  modelId: string;
+  modelVersion: string;
+  preprocessingVersion: string;
+  /** Declared output dimensionality — validated on every returned vector. */
+  dimensions: number;
+}
+
+export interface ImageEmbeddingEncoder {
+  /** Adapter identifier for logs/telemetry (e.g. 'http', 'test-encoder'). */
+  readonly name: string;
+  readonly lineage: ImageEncoderLineage;
+  /**
+   * Embed one image's raw bytes into a float32 vector of
+   * `lineage.dimensions` length. Implementations must throw on failure —
+   * callers fail closed and never substitute a synthetic vector.
+   */
+  embedImage(imageBytes: Buffer): Promise<number[]>;
+}
+
+function isValidEncoderLineage(lineage: ImageEncoderLineage): boolean {
+  return (
+    typeof lineage.modelId === 'string' &&
+    lineage.modelId.trim().length >= 2 &&
+    typeof lineage.modelVersion === 'string' &&
+    lineage.modelVersion.trim().length > 0 &&
+    typeof lineage.preprocessingVersion === 'string' &&
+    lineage.preprocessingVersion.trim().length > 0 &&
+    Number.isInteger(lineage.dimensions) &&
+    lineage.dimensions > 0
+  );
+}
+
+/**
+ * Validate an encoder-returned vector against its declared lineage. A
+ * wrong-length or non-finite vector is a provider malfunction — throwing
+ * here keeps it out of both the store (worker) and the query path rather
+ * than letting a malformed vector produce a fabricated ranking. Zero-norm
+ * vectors are NOT rejected here: the write path's `embeddingServingStatus`
+ * guard already forces them to 'placeholder', and `nearestMediaEmbeddings`
+ * returns an honest empty result for a zero-norm query.
+ */
+export function validateEncoderEmbedding(
+  vector: number[],
+  lineage: ImageEncoderLineage,
+): void {
+  if (!Array.isArray(vector) || vector.length !== lineage.dimensions) {
+    throw new Error(
+      `EMBEDDING_ENCODER_BAD_DIMENSIONS: expected ${lineage.dimensions}, got ${
+        Array.isArray(vector) ? vector.length : 'non-array'
+      }`,
+    );
+  }
+  if (!vector.every((v) => Number.isFinite(v))) {
+    throw new Error('EMBEDDING_ENCODER_NON_FINITE_VECTOR');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Registered (in-process) encoder
+// ---------------------------------------------------------------------------
+
+let registeredEncoder: ImageEmbeddingEncoder | null = null;
+
+/**
+ * Register the process-wide image encoder. Returns an unregister function.
+ * Throws on an invalid lineage — a misdeclared encoder must fail at
+ * registration, not mid-request.
+ */
+export function registerImageEncoder(
+  encoder: ImageEmbeddingEncoder,
+): () => void {
+  if (!isValidEncoderLineage(encoder.lineage)) {
+    throw new Error('EMBEDDING_ENCODER_INVALID_LINEAGE');
+  }
+  registeredEncoder = encoder;
+  return () => {
+    if (registeredEncoder === encoder) {
+      registeredEncoder = null;
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Env-configured HTTP encoder
+// ---------------------------------------------------------------------------
+//
+// Wire contract for a compliant embedding service (any provider that can
+// satisfy it — an ml-service route, a dedicated encoder sidecar, a hosted
+// inference endpoint):
+//
+//   POST <VISUAL_EMBEDDING_SERVICE_URL>
+//   headers: content-type: application/json
+//            authorization: Bearer <VISUAL_EMBEDDING_SERVICE_TOKEN>  (if set)
+//   body: {
+//     image_base64: string,
+//     model_id, model_version, preprocessing_version: string
+//   }
+//   → 200 { "embedding": number[], "dimensions"?: number }
+//
+// The response is validated strictly: `embedding` must be an array of
+// finite numbers whose length equals VISUAL_EMBEDDING_DIMENSIONS (and
+// `dimensions`, when present, must agree). Anything else throws — a bad
+// response is a provider outage, never a vector.
+
+const ENV_ENCODER_URL = 'VISUAL_EMBEDDING_SERVICE_URL';
+const ENV_ENCODER_TOKEN = 'VISUAL_EMBEDDING_SERVICE_TOKEN';
+const ENV_ENCODER_MODEL_ID = 'VISUAL_EMBEDDING_MODEL_ID';
+const ENV_ENCODER_MODEL_VERSION = 'VISUAL_EMBEDDING_MODEL_VERSION';
+const ENV_ENCODER_PREPROCESSING = 'VISUAL_EMBEDDING_PREPROCESSING_VERSION';
+const ENV_ENCODER_DIMENSIONS = 'VISUAL_EMBEDDING_DIMENSIONS';
+const ENV_ENCODER_TIMEOUT_MS = 'VISUAL_EMBEDDING_TIMEOUT_MS';
+
+const DEFAULT_ENCODER_TIMEOUT_MS = 5_000;
+const MIN_ENCODER_TIMEOUT_MS = 100;
+const MAX_ENCODER_TIMEOUT_MS = 30_000;
+
+export class HttpImageEmbeddingEncoder implements ImageEmbeddingEncoder {
+  readonly name = 'http';
+  readonly lineage: ImageEncoderLineage;
+
+  private readonly endpointUrl: string;
+  private readonly token: string | null;
+  private readonly timeoutMs: number;
+
+  constructor(opts: {
+    endpointUrl: string;
+    token?: string | null;
+    lineage: ImageEncoderLineage;
+    timeoutMs?: number;
+  }) {
+    if (!isValidEncoderLineage(opts.lineage)) {
+      throw new Error('EMBEDDING_ENCODER_INVALID_LINEAGE');
+    }
+    const parsed = new URL(opts.endpointUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('EMBEDDING_ENCODER_BAD_URL');
+    }
+    this.endpointUrl = opts.endpointUrl;
+    this.token = opts.token?.trim() || null;
+    this.lineage = opts.lineage;
+    this.timeoutMs = Math.min(
+      MAX_ENCODER_TIMEOUT_MS,
+      Math.max(
+        MIN_ENCODER_TIMEOUT_MS,
+        Math.trunc(opts.timeoutMs ?? DEFAULT_ENCODER_TIMEOUT_MS),
+      ),
+    );
+  }
+
+  async embedImage(imageBytes: Buffer): Promise<number[]> {
+    // Operator-configured service URL (not user input) — a plain fetch is
+    // the established pattern for internal service calls
+    // (lib/fraudShadowScoring.ts calls the ml-service the same way).
+    const response = await fetch(this.endpointUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
+      },
+      signal: AbortSignal.timeout(this.timeoutMs),
+      body: JSON.stringify({
+        image_base64: imageBytes.toString('base64'),
+        model_id: this.lineage.modelId,
+        model_version: this.lineage.modelVersion,
+        preprocessing_version: this.lineage.preprocessingVersion,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`EMBEDDING_SERVICE_HTTP_${response.status}`);
+    }
+    const json: unknown = await response.json();
+    const obj = (json ?? {}) as Record<string, unknown>;
+    const embedding = obj['embedding'];
+    if (obj['dimensions'] !== undefined && obj['dimensions'] !== this.lineage.dimensions) {
+      throw new Error('EMBEDDING_SERVICE_DIMENSION_MISMATCH');
+    }
+    if (!Array.isArray(embedding)) {
+      throw new Error('EMBEDDING_SERVICE_INVALID_RESPONSE');
+    }
+    const vector = embedding.map((v) => Number(v));
+    validateEncoderEmbedding(vector, this.lineage);
+    return vector;
+  }
+}
+
+/**
+ * Build the env-configured encoder, or null when the required env vars are
+ * absent/malformed. Every required field must be present — a partially
+ * configured seam stays dormant rather than guessing a model identity,
+ * because the lineage tuple is the storage identity of every vector.
+ */
+function envConfiguredImageEncoder(): ImageEmbeddingEncoder | null {
+  const url = process.env[ENV_ENCODER_URL]?.trim();
+  const modelId = process.env[ENV_ENCODER_MODEL_ID]?.trim();
+  const modelVersion = process.env[ENV_ENCODER_MODEL_VERSION]?.trim();
+  const dimensionsRaw = process.env[ENV_ENCODER_DIMENSIONS]?.trim();
+  if (!url || !modelId || !modelVersion || !dimensionsRaw) {
+    return null;
+  }
+  const dimensions = Number(dimensionsRaw);
+  const timeoutRaw = Number(process.env[ENV_ENCODER_TIMEOUT_MS]?.trim());
+  try {
+    return new HttpImageEmbeddingEncoder({
+      endpointUrl: url,
+      token: process.env[ENV_ENCODER_TOKEN],
+      lineage: {
+        modelId,
+        modelVersion,
+        preprocessingVersion:
+          process.env[ENV_ENCODER_PREPROCESSING]?.trim() || 'v1',
+        dimensions,
+      },
+      timeoutMs: Number.isFinite(timeoutRaw) ? timeoutRaw : undefined,
+    });
+  } catch {
+    return null;
+  }
+}
+
+// Memoised on the env signature so a config change mid-process re-resolves
+// without a restart, while steady-state calls don't re-parse env.
+let envEncoderCache: { signature: string; encoder: ImageEmbeddingEncoder | null } | null =
+  null;
+
+function envEncoderSignature(): string {
+  return [
+    ENV_ENCODER_URL,
+    ENV_ENCODER_TOKEN,
+    ENV_ENCODER_MODEL_ID,
+    ENV_ENCODER_MODEL_VERSION,
+    ENV_ENCODER_PREPROCESSING,
+    ENV_ENCODER_DIMENSIONS,
+    ENV_ENCODER_TIMEOUT_MS,
+  ]
+    .map((name) => process.env[name] ?? '')
+    .join('');
+}
+
+/**
+ * Resolve the active image encoder: a registered in-process encoder wins;
+ * otherwise an env-configured HTTP encoder; otherwise null (fail closed —
+ * the honest "no encoder" state of this deployment today).
+ */
+export function resolveImageEncoder(): ImageEmbeddingEncoder | null {
+  if (registeredEncoder) {
+    return registeredEncoder;
+  }
+  const signature = envEncoderSignature();
+  if (!envEncoderCache || envEncoderCache.signature !== signature) {
+    envEncoderCache = { signature, encoder: envConfiguredImageEncoder() };
+  }
+  return envEncoderCache.encoder;
+}
+
+export interface ActiveImageEncoderDescription {
+  registered: boolean;
+  source: 'registered' | 'env' | null;
+  name: string | null;
+  lineage: ImageEncoderLineage | null;
+}
+
+/** Non-throwing description of the encoder seam for ops/route disclosure. */
+export function describeImageEncoder(): ActiveImageEncoderDescription {
+  if (registeredEncoder) {
+    return {
+      registered: true,
+      source: 'registered',
+      name: registeredEncoder.name,
+      lineage: registeredEncoder.lineage,
+    };
+  }
+  const env = resolveImageEncoder();
+  if (env) {
+    return {
+      registered: true,
+      source: 'env',
+      name: env.name,
+      lineage: env.lineage,
+    };
+  }
+  return { registered: false, source: null, name: null, lineage: null };
+}
+
+// ---------------------------------------------------------------------------
+// W28-E — Embedding coverage telemetry
+// ---------------------------------------------------------------------------
+
+export interface MediaEmbeddingLineageCoverage {
+  modelId: string;
+  modelVersion: string;
+  preprocessingVersion: string;
+  dimensions: number;
+  /** All stored rows for the lineage (including placeholder rows). */
+  embeddingCount: number;
+  /** Rows that actually serve: status='ready' AND norm>0. */
+  readyCount: number;
+  /** Rows parked at status='placeholder' (zero-vector / not servable). */
+  placeholderCount: number;
+  /** embeddingCount / totalPublishedImageAssets — kept for wire compat. */
+  coveragePct: number;
+  /**
+   * readyCount / totalPublishedImageAssets — the coverage figure that
+   * describes real serving capability. This is 0 whenever only placeholder
+   * rows exist, which is the honest picture of the dormant leg.
+   */
+  readyCoveragePct: number;
+}
+
+export interface MediaEmbeddingCoverageReport {
+  totalPublishedImageAssets: number;
+  lineages: MediaEmbeddingLineageCoverage[];
+  /** The lineage serving queries would elect today (null = nothing serves). */
+  servingLineage: ServingEmbeddingLineage | null;
+  /** Whether an image encoder is registered/configured on this deploy. */
+  encoder: ActiveImageEncoderDescription;
+}
+
+/**
+ * Admin/ops visibility for the embedding leg: per-lineage row counts split
+ * into ready vs placeholder, coverage percentages against the published
+ * image corpus, the currently elected serving lineage, and whether a
+ * request-time/backfill encoder is even plugged in. Answers "how close is
+ * visual search to real embeddings" in one call.
+ */
+export async function mediaEmbeddingCoverageReport(
+  db: Queryable,
+): Promise<MediaEmbeddingCoverageReport> {
+  const [statusRes, totalRes, servingLineage] = await Promise.all([
+    db.query(
+      `SELECT
+         me.model_id,
+         me.model_version,
+         me.preprocessing_version,
+         me.dimensions,
+         COUNT(*)::int AS embedding_count,
+         COUNT(*) FILTER (
+           WHERE me.status = 'ready' AND me.norm > 0
+         )::int AS ready_count,
+         COUNT(*) FILTER (
+           WHERE me.status = 'placeholder'
+         )::int AS placeholder_count
+       FROM media_embeddings me
+       GROUP BY me.model_id, me.model_version, me.preprocessing_version, me.dimensions
+       ORDER BY me.model_id, me.model_version, me.preprocessing_version`,
+    ),
+    db.query(
+      `SELECT COUNT(*)::int AS total_assets
+       FROM media_assets
+       WHERE media_kind = 'image'
+         AND status = 'published'`,
+    ),
+    resolveServingEmbeddingLineage(db),
+  ]);
+
+  const totalAssets = Number(
+    (totalRes.rows[0] as { total_assets: number | string } | undefined)
+      ?.total_assets ?? 0,
+  );
+
+  const lineages = (
+    statusRes.rows as {
+      model_id: string;
+      model_version: string;
+      preprocessing_version: string;
+      dimensions: number;
+      embedding_count: number | string;
+      ready_count: number | string;
+      placeholder_count: number | string;
+    }[]
+  ).map((row) => {
+    const embeddingCount = Number(row.embedding_count);
+    const readyCount = Number(row.ready_count);
+    return {
+      modelId: row.model_id,
+      modelVersion: row.model_version,
+      preprocessingVersion: row.preprocessing_version,
+      dimensions: Number(row.dimensions),
+      embeddingCount,
+      readyCount,
+      placeholderCount: Number(row.placeholder_count),
+      coveragePct:
+        totalAssets > 0
+          ? Number(((embeddingCount / totalAssets) * 100).toFixed(2))
+          : 0,
+      readyCoveragePct:
+        totalAssets > 0
+          ? Number(((readyCount / totalAssets) * 100).toFixed(2))
+          : 0,
+    };
+  });
+
+  return {
+    totalPublishedImageAssets: totalAssets,
+    lineages,
+    servingLineage,
+    encoder: describeImageEncoder(),
   };
 }

@@ -26,6 +26,13 @@ vi.mock('../lib/visualSimilarity.js', () => ({
   mapWithConcurrency: vi.fn(),
 }));
 
+// W26-G: the embedding leg is mocked at its module seam — default answer
+// is "no query embedding derivable" so existing tests exercise the pure
+// histogram path exactly as before.
+vi.mock('../lib/visualQueryEmbeddings.js', () => ({
+  rankCandidatesByUploadEmbedding: vi.fn(),
+}));
+
 // Imported after mocks so the route picks up the mocked dependencies.
 import { registerVisualSearchRoutes } from '../routes/visualSearch.js';
 import { safeFetchMediaBuffer } from '../lib/safeRemoteMediaFetch.js';
@@ -35,6 +42,7 @@ import {
   computeSimilarity,
   mapWithConcurrency,
 } from '../lib/visualSimilarity.js';
+import { rankCandidatesByUploadEmbedding } from '../lib/visualQueryEmbeddings.js';
 
 // ── Test fixtures ─────────────────────────────────────────────────────────────
 
@@ -155,6 +163,13 @@ beforeEach(() => {
   vi.mocked(extractRemoteImageFeatures).mockResolvedValue(FAKE_FEATURES);
   vi.mocked(computeSimilarity).mockReturnValue(0.87);
   vi.mocked(mapWithConcurrency).mockResolvedValue([]);
+  // Default: no embedding can be derived for the upload — the honest
+  // 'no_query_embedding' outcome for this deploy.
+  vi.mocked(rankCandidatesByUploadEmbedding).mockResolvedValue({
+    status: 'no_query_embedding',
+    similarityByListing: new Map(),
+    scoredCandidates: 0,
+  });
 });
 
 afterEach(() => {
@@ -385,7 +400,11 @@ describe('Honest retrieval metadata', () => {
     const body = result as {
       similarityMethod: string;
       visualMatching: boolean;
-      retrievalMeta: { method: string; fallbackReason?: string };
+      retrievalMeta: {
+        method: string;
+        fallbackReason?: string;
+        embedderConfigured: boolean;
+      };
       items: { similarityScore: number | null }[];
     };
 
@@ -393,6 +412,9 @@ describe('Honest retrieval metadata', () => {
     expect(body.visualMatching).toBe(true);
     expect(body.retrievalMeta.method).toBe('heuristic_color_features');
     expect(body.retrievalMeta.fallbackReason).toBeUndefined();
+    // No request-time image encoder exists — the wire must say so even on
+    // the happy path.
+    expect(body.retrievalMeta.embedderConfigured).toBe(false);
     expect(body.items[0].similarityScore).toBe(0.87);
   });
 });
@@ -501,6 +523,63 @@ describe('Retrieval-scoped facets (F08)', () => {
     expect(styleScopeArgs).toHaveLength(9);
     expect(styleScopeArgs[0]).toBe('%Red%');
   });
+
+  it('unions plural facet/category/brand terms (M1) — the pool widens, never narrows', async () => {
+    const readDb = createFacetAwareReadDb();
+    const handler = registerFacetApp(readDb);
+
+    await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+      regions: [
+        { x: 0.05, y: 0.05, width: 0.4, height: 0.4 },
+        { x: 0.55, y: 0.55, width: 0.4, height: 0.4 },
+      ],
+      // A secondary object's detected category/brand/colour join the pool
+      // as OR terms alongside the primary object's.
+      category: 'shoes',
+      categories: ['shoes', 'bags'],
+      brands: ['nike', 'adidas'],
+      facets: { colors: ['Blue', 'Red'] },
+    });
+
+    const candidateCall = readDb.query.mock.calls.find(
+      (c) => String(c[0]).includes('ORDER BY') && String(c[0]).includes('LIMIT'),
+    );
+    expect(candidateCall).toBeDefined();
+    const sql = String(candidateCall![0]);
+    const callArgs = candidateCall![1] as unknown[];
+    // Multi-term dimensions emit ANY predicates over one array parameter.
+    expect(sql).toContain('l.category = ANY(');
+    expect(sql).toContain('l.brand ILIKE ANY(');
+    expect(sql).toContain('ILIKE ANY(');
+    expect(callArgs).toContainEqual(['shoes', 'bags']);
+    expect(callArgs).toContainEqual(['%nike%', '%adidas%']);
+    expect(callArgs).toContainEqual(['%Blue%', '%Red%']);
+  });
+
+  it('keeps the single-value predicates unchanged for singular fields', async () => {
+    const readDb = createFacetAwareReadDb();
+    const handler = registerFacetApp(readDb);
+
+    await invokeHandler(handler, {
+      category: 'shoes',
+      brand: 'nike',
+      facets: { color: 'Red' },
+    });
+
+    const candidateCall = readDb.query.mock.calls.find(
+      (c) => String(c[0]).includes('ORDER BY') && String(c[0]).includes('LIMIT'),
+    );
+    expect(candidateCall).toBeDefined();
+    const sql = String(candidateCall![0]);
+    // Singular wire fields must produce the same single-term SQL as before
+    // — no ANY() wrapping, identical parameterisation.
+    expect(sql).not.toContain('ANY(');
+    const callArgs = candidateCall![1] as unknown[];
+    expect(callArgs).toContain('shoes');
+    expect(callArgs).toContain('%nike%');
+    expect(callArgs).toContain('%Red%');
+  });
 });
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -594,5 +673,311 @@ describe('R24 region-of-interest visual search', () => {
         region: { x: 0, y: 0, width: 0.01, height: 0.01 },
       }),
     ).rejects.toThrow();
+  });
+});
+
+// ── W26-G multi-object regions ────────────────────────────────────────────────
+
+describe('W26-G multi-object regions', () => {
+  const REGION_A = { x: 0.05, y: 0.05, width: 0.4, height: 0.4 };
+  const REGION_B = { x: 0.55, y: 0.55, width: 0.4, height: 0.4 };
+
+  function register() {
+    const { app, handler } = createMockApp();
+    registerVisualSearchRoutes({
+      app,
+      db: createMockDb(),
+      readDb: createMockReadDb(),
+    } as unknown as Parameters<typeof registerVisualSearchRoutes>[0]);
+    return handler;
+  }
+
+  it('extracts a feature set per region and annotates items per object', async () => {
+    const handler = register();
+    vi.mocked(mapWithConcurrency).mockResolvedValue([
+      { idx: 0, features: FAKE_FEATURES },
+    ]);
+    // Region A scores 0.5, region B scores 0.9 — the item's score is the
+    // best across objects and objectIndex points at B.
+    vi.mocked(computeSimilarity)
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0.9);
+
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+      regions: [REGION_A, REGION_B],
+    });
+
+    // One extraction per requested region, each carrying its own rect.
+    expect(extractImageFeatures).toHaveBeenCalledTimes(2);
+    expect(extractImageFeatures).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Buffer),
+      expect.objectContaining({ region: REGION_A }),
+    );
+    expect(extractImageFeatures).toHaveBeenNthCalledWith(
+      2,
+      expect.any(Buffer),
+      expect.objectContaining({ region: REGION_B }),
+    );
+
+    const body = result as {
+      items: {
+        similarityScore: number | null;
+        objectScores?: (number | null)[];
+        objectIndex?: number;
+      }[];
+      embeddingRanking?: { status: string; scoredCandidates: number };
+    };
+    expect(body.items[0].similarityScore).toBeCloseTo(0.9);
+    expect(body.items[0].objectScores).toEqual([0.5, 0.9]);
+    expect(body.items[0].objectIndex).toBe(1);
+    // A region-scoped query must not invoke the whole-image embedding leg,
+    // and the wire must say so — never imply the leg ran.
+    expect(rankCandidatesByUploadEmbedding).not.toHaveBeenCalled();
+    expect(body.embeddingRanking?.status).toBe('skipped_region_scope');
+    expect(body.embeddingRanking?.scoredCandidates).toBe(0);
+  });
+
+  it('treats `regions: []` as absent — no rejection, `region` still applies', async () => {
+    const handler = register();
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+      region: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
+      regions: [],
+    });
+    // The empty array must not fail schema validation nor suppress the
+    // singular field — the request resolves exactly as if `regions` was
+    // never sent.
+    expect(extractImageFeatures).toHaveBeenCalledTimes(1);
+    expect(extractImageFeatures).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      expect.objectContaining({
+        region: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
+      }),
+    );
+    expect((result as { ok: boolean }).ok).toBe(true);
+  });
+
+  it('prefers `regions` over the singular `region` when both are sent', async () => {
+    const handler = register();
+    await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+      region: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
+      regions: [REGION_A],
+    });
+    expect(extractImageFeatures).toHaveBeenCalledTimes(1);
+    expect(extractImageFeatures).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      expect.objectContaining({ region: REGION_A }),
+    );
+  });
+
+  it('keeps single-region behaviour and skips per-object annotation', async () => {
+    const handler = register();
+    vi.mocked(mapWithConcurrency).mockResolvedValue([
+      { idx: 0, features: FAKE_FEATURES },
+    ]);
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+      region: REGION_A,
+    });
+    const body = result as {
+      items: { objectScores?: unknown; objectIndex?: unknown }[];
+    };
+    expect(extractImageFeatures).toHaveBeenCalledTimes(1);
+    expect(body.items[0].objectScores).toBeUndefined();
+    expect(body.items[0].objectIndex).toBeUndefined();
+  });
+
+  it('rejects more than the max object regions', async () => {
+    const handler = register();
+    await expect(
+      invokeHandler(handler, {
+        imageUrl: 'https://cdn.example.com/query.jpg',
+        regions: [REGION_A, REGION_B, REGION_A, REGION_B, REGION_A],
+      }),
+    ).rejects.toThrow();
+  });
+});
+
+// ── W26-G media-embedding ranking leg ─────────────────────────────────────────
+
+describe('W26-G media-embedding ranking', () => {
+  function register(rows: unknown[] = [LISTING_ROW]) {
+    const { app, handler } = createMockApp();
+    registerVisualSearchRoutes({
+      app,
+      db: createMockDb(),
+      readDb: createMockReadDb(rows),
+    } as unknown as Parameters<typeof registerVisualSearchRoutes>[0]);
+    return handler;
+  }
+
+  it('invokes the embedding leg for whole-image queries and reports its status', async () => {
+    const handler = register();
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+    });
+    expect(rankCandidatesByUploadEmbedding).toHaveBeenCalled();
+    const body = result as {
+      similarityMethod: string;
+      embeddingRanking?: { status: string; scoredCandidates: number };
+    };
+    // Mocked leg derived no query embedding — histogram method stands.
+    expect(body.similarityMethod).toBe('heuristic_color_features');
+    expect(body.embeddingRanking?.status).toBe('no_query_embedding');
+    expect(body.embeddingRanking?.scoredCandidates).toBe(0);
+  });
+
+  it('reports media_embedding and blends scores when the leg scores candidates', async () => {
+    const handler = register();
+    vi.mocked(mapWithConcurrency).mockResolvedValue([
+      { idx: 0, features: FAKE_FEATURES },
+    ]);
+    vi.mocked(rankCandidatesByUploadEmbedding).mockResolvedValue({
+      status: 'scored',
+      similarityByListing: new Map([['l1', 0.9]]),
+      scoredCandidates: 1,
+      method: 'pgvector_ann',
+      degraded: false,
+    });
+
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+    });
+    const body = result as {
+      similarityMethod: string;
+      visualMatching: boolean;
+      retrievalMeta: { method: string; embedderConfigured: boolean };
+      embeddingRanking?: {
+        status: string;
+        method?: string;
+        scoredCandidates: number;
+      };
+      items: { similarityScore: number | null }[];
+    };
+    expect(body.similarityMethod).toBe('media_embedding');
+    expect(body.visualMatching).toBe(true);
+    expect(body.retrievalMeta.method).toBe('media_embedding');
+    // Even when stored embeddings did the ranking, no request-time
+    // encoder exists — the wire must not imply one.
+    expect(body.retrievalMeta.embedderConfigured).toBe(false);
+    expect(body.embeddingRanking?.status).toBe('scored');
+    expect(body.embeddingRanking?.method).toBe('pgvector_ann');
+    expect(body.embeddingRanking?.scoredCandidates).toBe(1);
+    // Blend: 0.65 * 0.9 (embedding) + 0.35 * 0.87 (histogram).
+    expect(body.items[0].similarityScore).toBeCloseTo(
+      0.65 * 0.9 + 0.35 * 0.87,
+    );
+  });
+
+  it('keeps uncovered candidates on their pure histogram score — no zero-vector penalty', async () => {
+    const handler = register([
+      LISTING_ROW,
+      { ...LISTING_ROW, id: 'l2', title: 'Adidas Gazelle', brand: 'adidas' },
+    ]);
+    vi.mocked(mapWithConcurrency).mockResolvedValue([
+      { idx: 0, features: FAKE_FEATURES },
+      { idx: 1, features: FAKE_FEATURES },
+    ]);
+    // The leg covers only l1 — l2 must keep its histogram score rather
+    // than being zeroed out or dropped.
+    vi.mocked(rankCandidatesByUploadEmbedding).mockResolvedValue({
+      status: 'scored',
+      similarityByListing: new Map([['l1', 0.9]]),
+      scoredCandidates: 1,
+      method: 'pgvector_ann',
+      degraded: false,
+    });
+
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+    });
+    const body = result as {
+      items: { id: string; similarityScore: number | null }[];
+      embeddingRanking?: { scoredCandidates: number };
+    };
+    const l1 = body.items.find((i) => i.id === 'l1');
+    const l2 = body.items.find((i) => i.id === 'l2');
+    expect(l1?.similarityScore).toBeCloseTo(0.65 * 0.9 + 0.35 * 0.87);
+    // Uncovered → pure histScore, exactly the pre-blend rank.
+    expect(l2?.similarityScore).toBeCloseTo(0.87);
+    expect(body.embeddingRanking?.scoredCandidates).toBe(1);
+  });
+
+  it('ranks on pure embedding when the query cannot be feature-extracted — no blend claim', async () => {
+    const handler = register();
+    // sharp fails on the query → no histogram leg, but the checksum
+    // anchor still scored.
+    vi.mocked(extractImageFeatures).mockRejectedValue(new Error('decode'));
+    vi.mocked(rankCandidatesByUploadEmbedding).mockResolvedValue({
+      status: 'scored',
+      similarityByListing: new Map([['l1', 0.9]]),
+      scoredCandidates: 1,
+      method: 'pgvector_ann',
+      degraded: false,
+    });
+
+    const { result } = await invokeHandler(handler, {
+      imageUrl: 'https://cdn.example.com/query.jpg',
+    });
+    const body = result as {
+      similarityMethod: string;
+      visualMatching: boolean;
+      note?: string;
+      items: { similarityScore: number | null }[];
+    };
+    expect(body.similarityMethod).toBe('media_embedding');
+    expect(body.visualMatching).toBe(true);
+    // Embedding-only: score is the raw cosine, not the blend formula.
+    expect(body.items[0].similarityScore).toBeCloseTo(0.9);
+    // The note must not claim a blend that never ran (repair N1).
+    expect(body.note).toBeDefined();
+    expect(body.note).not.toContain('blended');
+  });
+});
+
+// ── W26-G refinementGuides ────────────────────────────────────────────────────
+
+describe('W26-G refinementGuides', () => {
+  it('derives dominant facets of the match pool', async () => {
+    const { app, handler } = createMockApp();
+    registerVisualSearchRoutes({
+      app,
+      db: createMockDb(),
+      readDb: createMockReadDb([
+        LISTING_ROW, // category 'shoes', brand 'nike'
+        {
+          ...LISTING_ROW,
+          id: 'l2',
+          category: 'shoes',
+          brand: 'adidas',
+          title: 'Adidas Gazelle Red suede',
+        },
+      ]),
+    } as unknown as Parameters<typeof registerVisualSearchRoutes>[0]);
+
+    const { result } = await invokeHandler(handler, { limit: 24 });
+    const body = result as {
+      refinementGuides?: {
+        categories: { value: string; count: number }[];
+        brands: { value: string; count: number }[];
+        colors: { value: string; count: number }[];
+      };
+    };
+    expect(body.refinementGuides).toBeDefined();
+    expect(body.refinementGuides?.categories[0]).toEqual({
+      value: 'shoes',
+      count: 2,
+    });
+    // Brand counts derive from the pool's own values.
+    const brands = body.refinementGuides?.brands ?? [];
+    expect(brands.map((b) => b.value).sort()).toEqual(['adidas', 'nike']);
+    // 'Red' is named in l2's title — colour guides reuse the facet
+    // vocabulary's substring matching over pool text.
+    expect(body.refinementGuides?.colors).toEqual([
+      { value: 'Red', count: 1 },
+    ]);
   });
 });

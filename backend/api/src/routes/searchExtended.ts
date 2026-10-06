@@ -5,11 +5,19 @@ import { z } from 'zod';
 import {
   getCachedOrRevalidate,
   setCachedSearchResult,
+  getCachedPriceHistogram,
+  setCachedPriceHistogram,
   recordSearchAnalytics,
   trackQueryFrequency,
   type SearchQueryParams,
   type CachedSearchResult,
+  type PriceHistogramQueryParams,
+  type CachedPriceHistogram,
 } from '../lib/searchCache.js';
+import {
+  planPriceBuckets,
+  bucketBounds,
+} from '../lib/priceHistogram.js';
 import type { RetrievalMeta, RetrievalFallbackReason } from '../lib/retrievalMeta.js';
 import {
   loadListingMedia,
@@ -71,9 +79,11 @@ const searchListingsQuerySchema = z.object({
 /**
  * Compute search results from the database. Extracted as a helper
  * so it can be called both on cache miss and during background
- * revalidation.
+ * revalidation. Exported for the search-eval harness (scripts/
+ * run-search-eval.ts), which drives it over a fixture pool in
+ * corpus-eval mode or a real pool under --live.
  */
-async function computeSearchResults(
+export async function computeSearchResults(
   dbPool: Pool,
   q: string,
   limit: number,
@@ -469,11 +479,293 @@ async function computeSearchResults(
   };
 }
 
+// ── Price histogram facet (W29-B) ───────────────────────────────────────────
+// The range slider's distribution read. Accepts the union of the
+// /search/listings and /listings filter params (the two contracts the web
+// price facet can ride) and mirrors their match semantics: a usable query
+// (q ≥ 2 chars) is the FTS path with the same trgm/substring fallback leg;
+// anything else is the browse ILIKE predicate — the same rule the web
+// `data.listings` router applies. The bucket plan itself lives in
+// lib/priceHistogram.ts: MIN/MAX of the filtered set drives the layout and
+// the per-bucket COUNT runs with the planned integer-pence width bound, so
+// the boundary math has one tested source of truth. An empty set or a
+// degenerate (min == max) domain emits { buckets: [] } — the honest "no
+// distribution" signal; clients render the plain slider.
+
+const priceHistogramQuerySchema = z.object({
+  q: z.string().trim().min(1).max(120).optional(),
+  category: z.string().min(1).optional(),
+  categories: z.string().min(1).optional(),
+  /** Browse-only scope (GET /listings honours it; /search/listings does
+   *  not) — accepted so a subcategory-railed surface still narrows. */
+  subcategory: z.string().min(1).optional(),
+  brand: z.string().min(1).optional(),
+  brands: z.string().min(1).optional(),
+  size: z.string().min(1).optional(),
+  sizes: z.string().min(1).optional(),
+  condition: z.string().min(1).optional(),
+  conditions: z.string().min(1).optional(),
+  /** Both bound spellings ride the wire: /listings uses min/maxPrice,
+   *  /search/listings uses priceMin/priceMax — either resolves here. */
+  minPrice: z.coerce.number().min(0).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
+  priceMin: z.coerce.number().min(0).optional(),
+  priceMax: z.coerce.number().min(0).optional(),
+  includeSold: z.coerce.boolean().optional().default(false),
+  sustainableOnly: z.coerce.boolean().optional().default(false),
+  /** Requested bucket count — the plan clamps it to ≤ 30 regardless. */
+  buckets: z.coerce.number().int().min(1).max(120).default(20),
+});
+
+type HistogramMatchLeg = 'primary' | 'fallback' | 'browse';
+
+interface PriceHistogramFilterInput {
+  q?: string;
+  category?: string;
+  categories?: string[];
+  subcategory?: string;
+  brand?: string;
+  brands?: string[];
+  size?: string;
+  sizes?: string[];
+  condition?: string;
+  conditions?: string[];
+  priceMin?: number;
+  priceMax?: number;
+  includeSold: boolean;
+  sustainableOnly: boolean;
+}
+
+/**
+ * Build the WHERE conditions + bound args for one histogram leg — the same
+ * predicates the parent endpoint applies for each dimension:
+ *   'primary'  — /search/listings' FTS + substring match
+ *   'fallback' — its trgm/substring zero-result leg (same thresholds)
+ *   'browse'   — GET /listings' ILIKE match
+ * Structured facets differ subtly between the two parents (search matches
+ * brand/size/condition exactly, browse substring-matches); `mode` selects
+ * which grammar the leg runs under.
+ */
+async function histogramWhere(
+  dbPool: Pool,
+  leg: HistogramMatchLeg,
+  mode: 'search' | 'browse',
+  f: PriceHistogramFilterInput,
+): Promise<{ conditions: string[]; args: unknown[] }> {
+  const conditions: string[] = [
+    f.includeSold ? `l.status IN ('active', 'sold')` : `l.status = 'active'`,
+  ];
+  const args: unknown[] = [];
+  const bind = (v: unknown) => {
+    args.push(v);
+    return `$${args.length}`;
+  };
+
+  if (f.q) {
+    if (leg === 'primary') {
+      const i = bind(f.q);
+      // Same compound match as computeSearchResults' primary query —
+      // FTS over the folded vector plus infix checks on the metadata
+      // columns the tsvector doesn't weight well.
+      conditions.push(`(
+          l.search_vector @@ websearch_to_tsquery('simple', f_unaccent(${i}))
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0
+        )`);
+    } else if (leg === 'fallback') {
+      const i = bind(f.q);
+      // The zero-result leg: substring matching over the same columns
+      // plus — at 3+ chars only — pg_trgm similarity on title/brand
+      // (same thresholds as computeSearchResults; shorter strings make
+      // trigrams garbage).
+      const trgmClause =
+        f.q.trim().length >= TRGM_MIN_QUERY_LENGTH
+          ? `
+          OR f_unaccent(l.title) % f_unaccent(${i})
+          OR similarity(f_unaccent(l.title), f_unaccent(${i})) > ${TRGM_TITLE_THRESHOLD}
+          OR f_unaccent(COALESCE(l.brand, '')) % f_unaccent(${i})
+          OR similarity(f_unaccent(COALESCE(l.brand, '')), f_unaccent(${i})) > ${TRGM_BRAND_THRESHOLD}`
+          : '';
+      conditions.push(`(
+          POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(l.title))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(l.description))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.brand, '')))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.category, '')))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.size, '')))) > 0
+          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(COALESCE(l.condition, '')))) > 0${trgmClause}
+        )`);
+    } else {
+      const i = bind(`%${f.q}%`);
+      // GET /listings' match predicate — plain ILIKE over the four
+      // searchable columns (browse mode, q ≥ 1).
+      conditions.push(`(
+          l.title ILIKE ${i}
+          OR COALESCE(l.description, '') ILIKE ${i}
+          OR COALESCE(l.brand, '') ILIKE ${i}
+          OR COALESCE(l.category, '') ILIKE ${i}
+        )`);
+    }
+  }
+
+  if (f.categories && f.categories.length > 0) {
+    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTermsMany(dbPool, f.categories))})`);
+  } else if (f.category) {
+    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTerms(dbPool, f.category))})`);
+  }
+  if (f.subcategory) {
+    const subTerms = await categoryAliasTerms(dbPool, f.subcategory);
+    conditions.push(`l.subcategory ILIKE ANY(${bind(subTerms.map((t) => `%${t}%`))})`);
+  }
+  if (f.brands && f.brands.length > 0) {
+    // Search matches the stored brand exactly; browse substring-matches.
+    conditions.push(
+      mode === 'search'
+        ? `l.brand = ANY(${bind(f.brands)})`
+        : `l.brand ILIKE ANY(${bind(f.brands.map((b) => `%${b}%`))})`,
+    );
+  } else if (f.brand) {
+    conditions.push(`l.brand ILIKE ${bind(`%${f.brand}%`)}`);
+  }
+  if (f.sizes && f.sizes.length > 0) {
+    conditions.push(
+      mode === 'search'
+        ? `l.size = ANY(${bind(f.sizes)})`
+        : `l.size ILIKE ANY(${bind(f.sizes.map((s) => `%${s}%`))})`,
+    );
+  } else if (f.size) {
+    conditions.push(
+      mode === 'search'
+        ? `l.size = ${bind(f.size)}`
+        : `l.size ILIKE ${bind(`%${f.size}%`)}`,
+    );
+  }
+  if (f.conditions && f.conditions.length > 0) {
+    conditions.push(`l.condition = ANY(${bind(f.conditions)})`);
+  } else if (f.condition) {
+    conditions.push(
+      mode === 'search'
+        ? `l.condition = ${bind(f.condition)}`
+        : `l.condition ILIKE ${bind(`%${f.condition}%`)}`,
+    );
+  }
+  if (f.priceMin !== undefined) {
+    conditions.push(`l.price_gbp >= ${bind(f.priceMin)}`);
+  }
+  if (f.priceMax !== undefined) {
+    conditions.push(`l.price_gbp <= ${bind(f.priceMax)}`);
+  }
+  if (f.sustainableOnly) {
+    conditions.push(`l.sustainability_grade IN ('A', 'B')`);
+  }
+  return { conditions, args };
+}
+
+/**
+ * Compute the price histogram over the filtered set. `matchLeg` chooses
+ * the WHERE grammar; `stats` reports whether the leg matched anything so
+ * the search path can escalate to its fallback exactly like the parent.
+ * Exported for the route tests.
+ */
+export async function computePriceHistogram(
+  dbPool: Pool,
+  filters: PriceHistogramFilterInput,
+  requestedBuckets: number,
+): Promise<Omit<CachedPriceHistogram, 'cachedAt' | 'fromCache' | 'stale'>> {
+  const q = filters.q?.trim() || undefined;
+  // The client routing rule, mirrored: q ≥ 2 is the search contract,
+  // anything else is browse — so a 1-char q runs the ILIKE predicate.
+  const mode: 'search' | 'browse' = q && q.length >= 2 ? 'search' : 'browse';
+  const legs: HistogramMatchLeg[] =
+    mode === 'search' ? ['primary', 'fallback'] : ['browse'];
+
+  const empty = {
+    ok: true as const,
+    currency: 'GBP' as const,
+    minPence: null,
+    maxPence: null,
+    bucketWidthPence: null,
+    buckets: [],
+  };
+
+  for (const leg of legs) {
+    const { conditions, args } = await histogramWhere(dbPool, leg, mode, {
+      ...filters,
+      q,
+    });
+    const stats = await dbPool.query<{
+      min_pence: string | null;
+      max_pence: string | null;
+      n: number;
+    }>(
+      `SELECT
+         MIN(ROUND(l.price_gbp * 100))::bigint AS min_pence,
+         MAX(ROUND(l.price_gbp * 100))::bigint AS max_pence,
+         COUNT(*)::int AS n
+       FROM listings l
+       LEFT JOIN users u ON u.id = l.seller_id
+       WHERE ${conditions.join(' AND ')}
+         ${reachExcludedSql('u')}`,
+      args,
+    );
+    const n = stats.rows[0]?.n ?? 0;
+    // The search contract escalates to the trgm/substring leg only when
+    // the primary matched nothing — the histogram must describe the set
+    // the user actually sees.
+    if (n === 0 && leg !== legs[legs.length - 1]) continue;
+    if (n === 0) return empty;
+
+    const minPence = Number(stats.rows[0]!.min_pence);
+    const maxPence = Number(stats.rows[0]!.max_pence);
+    const plan = planPriceBuckets(minPence, maxPence, requestedBuckets);
+    // Degenerate domain — a single price point has no distribution.
+    if (!plan) {
+      return { ...empty, minPence, maxPence };
+    }
+
+    const counts = await dbPool.query<{ bucket_index: number; count: number }>(
+      `SELECT
+         FLOOR((ROUND(l.price_gbp * 100)::bigint - $${args.length + 1})::numeric
+               / $${args.length + 2})::int AS bucket_index,
+         COUNT(*)::int AS count
+       FROM listings l
+       LEFT JOIN users u ON u.id = l.seller_id
+       WHERE ${conditions.join(' AND ')}
+         ${reachExcludedSql('u')}
+       GROUP BY bucket_index`,
+      [...args, minPence, plan.widthPence],
+    );
+    const countByIndex = new Map(counts.rows.map((r) => [r.bucket_index, r.count]));
+    const buckets = Array.from({ length: plan.bucketCount }, (_, i) => ({
+      ...bucketBounds(plan, i),
+      // Interior zero-count buckets are real data — a gap in the
+      // distribution is what the histogram is FOR.
+      count: countByIndex.get(i) ?? 0,
+    }));
+
+    return {
+      ok: true as const,
+      currency: 'GBP' as const,
+      minPence,
+      maxPence,
+      bucketWidthPence: plan.widthPence,
+      buckets,
+      // Disclose the leg the same way /search/listings does — a trgm-
+      // served distribution is disclosed, never hidden.
+      ...(leg === 'fallback' ? { fallback: true as const } : {}),
+    };
+  }
+  return empty;
+}
+
 /**
  * Register the remaining inline search routes that are not already handled
  * by `registerSearchRoutes` in `search.ts`:
- *   GET /search/listings      — cached postgres full-text listing search
- *   GET /search/analytics     — recent search analytics summary
+ *   GET /search/listings        — cached postgres full-text listing search
+ *   GET /search/price-histogram — integer-pence price buckets for the
+ *                                 range slider (W29-B)
+ *   GET /search/analytics       — recent search analytics summary
  *
  * NOTE: `/search`, `/search/autocomplete`, `/search/health`,
  * `/search/semantic` and `/search/reindex` are registered by `search.ts`.
@@ -726,6 +1018,99 @@ export const registerSearchExtendedRoutes = ({
       items: await applyPromotedSlots(request, computed.items as SearchListingItem[], q, promotionFilters),
       fromCache: false,
       responseTimeMs,
+    };
+  });
+
+  // ── Price histogram facet ─────────────────────────────────────────────────
+  // The same facet params as the result endpoints — the slider fetches with
+  // the current facet state MINUS the price bounds so the domain never
+  // collapses while a bound is applied (the bounds are still honoured when
+  // a caller does send them). Cached under the same TTL/SWR grammar as the
+  // result cache; paginating or sorting never refetches it.
+
+  app.get('/search/price-histogram', async (request, reply) => {
+    const parsed = priceHistogramQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      reply.code(400);
+      return { ok: false, error: 'Invalid price histogram query', details: parsed.error.flatten() };
+    }
+    const p = parsed.data;
+    const priceMin = p.priceMin ?? p.minPrice;
+    const priceMax = p.priceMax ?? p.maxPrice;
+    if (priceMin !== undefined && priceMax !== undefined && priceMin > priceMax) {
+      reply.code(400);
+      // Same contract line as GET /listings — the range can't be inverted.
+      return { ok: false, error: 'priceMin must not exceed priceMax', code: 'INVALID_PRICE_RANGE' };
+    }
+    const startTime = Date.now();
+    const q = p.q?.trim() || undefined;
+
+    // Multi-value filters arrive as CSV strings; normalise to sorted
+    // arrays (sorted for stable cache-key hashing — mirrors /search/listings).
+    const csvList = (raw?: string) =>
+      raw ? raw.split(',').map((v) => v.trim()).filter(Boolean).sort() : undefined;
+
+    const filterInput = {
+      q,
+      category: p.category,
+      categories: csvList(p.categories),
+      subcategory: p.subcategory,
+      brand: p.brand,
+      brands: csvList(p.brands),
+      size: p.size,
+      sizes: csvList(p.sizes),
+      condition: p.condition,
+      conditions: csvList(p.conditions),
+      priceMin,
+      priceMax,
+      includeSold: p.includeSold,
+      sustainableOnly: p.sustainableOnly,
+    };
+
+    const cacheParams: PriceHistogramQueryParams = {
+      q: q ?? '',
+      buckets: p.buckets,
+      filters: {
+        category: p.category,
+        categories: filterInput.categories,
+        subcategory: p.subcategory,
+        brand: p.brand,
+        brands: filterInput.brands,
+        size: p.size,
+        sizes: filterInput.sizes,
+        condition: p.condition,
+        conditions: filterInput.conditions,
+        priceMin,
+        priceMax,
+        includeSold: p.includeSold,
+        sustainableOnly: p.sustainableOnly,
+      },
+    };
+
+    // ── Cache-first read with the same stale-while-revalidate grammar ──
+    const cached = await getCachedPriceHistogram(redis, cacheParams);
+    if (cached) {
+      if (cached.stale) {
+        // Serve the stale distribution and refresh in the background —
+        // a 60s-old histogram is still honest to draw.
+        void computePriceHistogram(readDb, filterInput, p.buckets)
+          .then((fresh) => setCachedPriceHistogram(redis, cacheParams, fresh))
+          .catch(() => {});
+      }
+      return {
+        ...cached,
+        fromCache: true,
+        responseTimeMs: Date.now() - startTime,
+      };
+    }
+
+    const computed = await computePriceHistogram(readDb, filterInput, p.buckets);
+    // Fire-and-forget — identical to /search/listings' cache write.
+    void setCachedPriceHistogram(redis, cacheParams, computed);
+    return {
+      ...computed,
+      fromCache: false,
+      responseTimeMs: Date.now() - startTime,
     };
   });
 

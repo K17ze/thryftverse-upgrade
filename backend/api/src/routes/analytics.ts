@@ -111,9 +111,9 @@ export const registerAnalyticsRoutes = ({
         .query(
           `INSERT INTO analytics_events (
              event_name, schema_version, event_time, actor_user_id,
-             session_id, request_id, surface, properties
+             session_id, request_id, surface, platform, properties
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
           [
             evt.event,
             ANALYTICS_ENVELOPE_VERSION,
@@ -122,6 +122,13 @@ export const registerAnalyticsRoutes = ({
             evt.session_id ?? null,
             request.id,
             typeof safePayload.surface === 'string' ? safePayload.surface : null,
+            // Platform is read from the RAW payload, not safePayload: the
+            // PII scrub drops any key containing 'lat' — a substring match
+            // that hits 'platform'. The value is a coarse client class
+            // ('web'/'ios'/'android'), not a coordinate, so lifting it into
+            // the migration-352 column is safe and keeps it queryable for
+            // the vitals read path.
+            typeof evt.payload.platform === 'string' ? evt.payload.platform : null,
             JSON.stringify(properties),
           ],
         )
