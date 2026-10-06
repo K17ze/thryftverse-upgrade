@@ -100,18 +100,16 @@ frontend/.maestro/screenshots/
 # Browser/device smoke-run artifacts (MCP session logs, page dumps, screenshots)
 .playwright-mcp/
 output/
-# .flagship/ is campaign scratch/evidence — untracked. Exceptions: the three
-# files CI gates consume as triage/authority inputs stay tracked.
+# .flagship/ is campaign scratch/evidence. Run artifacts (logs, screenshots,
+# patches, scratch js) stay untracked; the durable evidence — wave reports (.md),
+# triage/manifest JSONs the CI gates consume, and the Next-16 spike measurements
+# — is tracked so the parity ledger survives `git clean`.
 .flagship/*
-!.flagship/wave31/
-!.flagship/wave32/
-!.flagship/upx-2026-10/
-.flagship/wave31/*
-!.flagship/wave31/style-triage.json
-.flagship/wave32/*
-!.flagship/wave32/rgba-triage.json
-.flagship/upx-2026-10/*
-!.flagship/upx-2026-10/upx2-anti-patterns.md
+.flagship/**/*
+!.flagship/**/
+!.flagship/**/*.md
+!.flagship/**/*.json
+!.flagship/wave31/next16-spike/*
 
 # Nested duplicate directory
 thryftverse-upgrade/

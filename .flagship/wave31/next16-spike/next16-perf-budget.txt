@@ -1,0 +1,94 @@
+perf budgets — 145 routes, 14 surfaces (.next\diagnostics\route-bundle-stats.json)
+  OVER  messaging     5 routes, worst  1474.6 KB /  1464.8 KB  /inbox/[id]/info
+  OVER  discovery    23 routes, worst  1437.6 KB /  1416.0 KB  /search
+  OVER  identity      8 routes, worst  1405.7 KB /  1269.5 KB  /profile
+  OVER  item          1 routes, worst  1353.0 KB /  1318.4 KB  /item/[id]
+  OVER  live          8 routes, worst  1348.2 KB /  1318.4 KB  /auctions/[id]
+  OVER  commerce     15 routes, worst  1344.7 KB /  1269.5 KB  /orders/[id]
+  OVER  home          1 routes, worst  1333.0 KB /  1220.7 KB  /
+  OVER  co-own       18 routes, worst  1317.7 KB /  1220.7 KB  /co-own/[id]
+  OVER  seller       16 routes, worst  1296.6 KB /  1220.7 KB  /seller-hub/import
+  OVER  agents        7 routes, worst  1293.2 KB /  1123.0 KB  /agents/ledger
+  OVER  settings     17 routes, worst  1252.6 KB /  1171.9 KB  /settings/privacy
+  OVER  auth         11 routes, worst  1227.5 KB /  1171.9 KB  /verification
+  OVER  content      13 routes, worst  1226.5 KB /  1074.2 KB  /help
+  OVER  other         2 routes, worst  1172.4 KB /  1123.0 KB  /_not-found
+
+77 route(s) over budget:
+  /inbox/[id]/info (messaging): 1474.6 KB > 1464.8 KB
+  /search (discovery): 1437.6 KB > 1416.0 KB
+  /profile (identity): 1405.7 KB > 1269.5 KB
+  /item/[id] (item): 1353.0 KB > 1318.4 KB
+  /u/[username] (identity): 1351.0 KB > 1269.5 KB
+  /auctions/[id] (live): 1348.2 KB > 1318.4 KB
+  /orders/[id] (commerce): 1344.7 KB > 1269.5 KB
+  / (home): 1333.0 KB > 1220.7 KB
+  /auctions (live): 1329.0 KB > 1318.4 KB
+  /co-own/[id] (co-own): 1317.7 KB > 1220.7 KB
+  /seller-hub/import (seller): 1296.6 KB > 1220.7 KB
+  /agents/ledger (agents): 1293.2 KB > 1123.0 KB
+  /agents/[id] (agents): 1292.8 KB > 1123.0 KB
+  /agents/memory (agents): 1292.8 KB > 1123.0 KB
+  /agents/studio (agents): 1292.8 KB > 1123.0 KB
+  /agents/algorithm (agents): 1292.7 KB > 1123.0 KB
+  /agents/builder (agents): 1292.7 KB > 1123.0 KB
+  /agents (agents): 1292.7 KB > 1123.0 KB
+  /seller-hub/listings/[id] (seller): 1289.7 KB > 1220.7 KB
+  /seller-hub/listings (seller): 1284.2 KB > 1220.7 KB
+  /seller-hub/auctions (seller): 1282.9 KB > 1220.7 KB
+  /seller-hub/fulfilment (seller): 1281.1 KB > 1220.7 KB
+  /sell (seller): 1279.1 KB > 1220.7 KB
+  /checkout (commerce): 1271.3 KB > 1269.5 KB
+  /seller-hub/fulfilment/label (seller): 1269.7 KB > 1220.7 KB
+  /seller-hub (seller): 1260.3 KB > 1220.7 KB
+  /seller-hub/promotions (seller): 1258.6 KB > 1220.7 KB
+  /seller-hub/settings (seller): 1257.3 KB > 1220.7 KB
+  /seller-hub/analytics (seller): 1253.6 KB > 1220.7 KB
+  /seller-hub/storefront (seller): 1253.1 KB > 1220.7 KB
+  /settings/privacy (settings): 1252.6 KB > 1171.9 KB
+  /settings (settings): 1251.9 KB > 1171.9 KB
+  /seller-hub/quick-replies (seller): 1250.3 KB > 1220.7 KB
+  /seller-hub/bulk (seller): 1247.5 KB > 1220.7 KB
+  /co-own/portfolio (co-own): 1245.3 KB > 1220.7 KB
+  /seller-hub/earnings (seller): 1244.0 KB > 1220.7 KB
+  /verification (auth): 1227.5 KB > 1171.9 KB
+  /help (content): 1226.5 KB > 1074.2 KB
+  /support (content): 1221.3 KB > 1074.2 KB
+  /support/[id] (content): 1219.1 KB > 1074.2 KB
+  /settings/security (settings): 1217.3 KB > 1171.9 KB
+  /settings/payments (settings): 1213.6 KB > 1171.9 KB
+  /settings/addresses (settings): 1212.0 KB > 1171.9 KB
+  /appeal (content): 1206.7 KB > 1074.2 KB
+  /settings/postage (settings): 1201.6 KB > 1171.9 KB
+  /settings/security/connected (settings): 1201.3 KB > 1171.9 KB
+  /settings/messaging (settings): 1200.9 KB > 1171.9 KB
+  /settings/security/control (settings): 1198.4 KB > 1171.9 KB
+  /settings/data (settings): 1197.3 KB > 1171.9 KB
+  /verification/demands/[id] (auth): 1196.9 KB > 1171.9 KB
+  /settings/notifications (settings): 1196.6 KB > 1171.9 KB
+  /settings/personalisation (settings): 1194.5 KB > 1171.9 KB
+  /settings/sustainability (settings): 1194.4 KB > 1171.9 KB
+  /settings/security/recovery (settings): 1192.1 KB > 1171.9 KB
+  /settings/recommendations (settings): 1191.7 KB > 1171.9 KB
+  /settings/personal (settings): 1190.9 KB > 1171.9 KB
+  /verification/demands (auth): 1190.7 KB > 1171.9 KB
+  /settings/accessibility (settings): 1190.2 KB > 1171.9 KB
+  /auth/signup (auth): 1185.4 KB > 1171.9 KB
+  /invite (auth): 1184.3 KB > 1171.9 KB
+  /auth/reset (auth): 1182.9 KB > 1171.9 KB
+  /auth/login (auth): 1182.7 KB > 1171.9 KB
+  /auth (auth): 1181.1 KB > 1171.9 KB
+  /onboarding (auth): 1180.9 KB > 1171.9 KB
+  /auth/forgot (auth): 1179.9 KB > 1171.9 KB
+  /invite/[code] (auth): 1174.5 KB > 1171.9 KB
+  /_not-found (other): 1172.4 KB > 1123.0 KB
+  /about (content): 1172.4 KB > 1074.2 KB
+  /accessibility (other): 1172.4 KB > 1123.0 KB
+  /buyer-protection (content): 1172.4 KB > 1074.2 KB
+  /help/fees (content): 1172.4 KB > 1074.2 KB
+  /help/promotion (content): 1172.4 KB > 1074.2 KB
+  /help/ranking (content): 1172.4 KB > 1074.2 KB
+  /help/verification (content): 1172.4 KB > 1074.2 KB
+  /privacy (content): 1172.4 KB > 1074.2 KB
+  /sustainability (content): 1172.4 KB > 1074.2 KB
+  /terms (content): 1172.4 KB > 1074.2 KB
