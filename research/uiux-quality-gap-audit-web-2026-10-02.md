@@ -71,7 +71,9 @@ Consequence, measured:
 - `text-2xl` (24px) … `text-4xl` (36px) coexist with the editorial scale. Off-token type measured in 5 files: `AuthShell` 26px wordmark, `Logo`/`AppShell` 22px wordmark, **`GalleriaHero` 56px** (above the display scale entirely), `PdpBuyDock` 11px trust microcopy ×2.
 - No `--spacing-*` tokens exist by deliberate decision, documented in-file: *"no named --spacing-\* tokens — they shadow Tailwind's named max-w/container scale (max-w-xl resolved to --spacing-xl = 32px)."* That decision is correct and shows real understanding — but it is the **cause** of the 251 arbitrary dimension usages. The escape hatch was chosen; the arbitrary values are its interest payment.
 
-**Owner-layer fix:** add the namespace wipe plus the three missing radius tokens. This is a ~10-line change to `globals.css` that mechanically converts 251 arbitrary values from "allowed" to "compile-visible violations." It is the single highest-leverage change in the entire audit.
+> **STATUS CORRECTION (re-verified 2026-10, §7 item 1):** the paragraph above was true at the time of writing and is **no longer true**. The namespace wipe (`--radius-*: initial`, `--text-*: initial`, `--container-*: initial`) and the complete radius map (`rail` 18, `xxl` 24, `full` 999) are now present in `web/src/app/globals.css`. The `text-[Npx]`, `rounded-[N]`, `border-[N]`, `shadow-[#…]`, `font-[…]` arbitrary-value families now measure **zero occurrences** in `web/src`. The owner-layer fix below is therefore DONE, and the remaining gap is purely component-level adoption — measured in §8.
+
+**Owner-layer fix (now applied):** add the namespace wipe plus the three missing radius tokens. This was a ~10-line change to `globals.css` that mechanically converted the arbitrary values from "allowed" to "compile-visible violations." It was the single highest-leverage change in the audit, and it is in the tree.
 
 ```css
 @theme {
@@ -103,7 +105,7 @@ loading.tsx (17):   auctions, auctions/[id], browse, co-own/[id], collection/[id
                     orders, profile, search, sell, u/[username], wallet
 ```
 
-Departments with **zero** loading and **zero** error boundary: `seller-hub` (15 route files), `settings` (19), `agents` (7), `live` (8), `galleria` (5), `poster` (5), `verification` (3), `offers`, `bag`, `categories`, `support`, `creator-analytics`, `outfits`, `moodboards`, `review`, `pulse`, `saved`, `auth` (5), `onboarding`, `co-own` (except `[id]`).
+Departments with **zero** loading + zero error boundary: `seller-hub` (15 route files), `settings` (19), `agents` (7), `live` (8), `galleria` (5), `poster` (5), `verification` (3), `offers`, `bag`, `categories`, `support`, `creator-analytics`, `outfits`, `moodboards`, `review`, `pulse`, `saved`, `auth` (5), `onboarding`, `co-own` (except `[id]`).
 
 `EmptyState` is imported 115× and `Skeleton` 143× — so state *components* are widely adopted. What is missing is the **gate**: the decision logic that picks which state to show. Without it, each route composes its own ad-hoc combination, which is why 19 departments have zero error handling while 115 files render an empty state. A route can look complete and have no failure path at all.
 
@@ -265,7 +267,7 @@ Routes: `search` 4 files, 9 loading-handlers, 0 error, 0 arbitrary.
 
 - **Autocomplete 100 ms target.** With 12 `useEffect` vs 1 `useQuery` in `search`, the query flow is effect-driven: keystroke → effect → fetch. That is a debounce-in-effect pattern, not a cached query with a prefetch. The 100 ms suggestion bar is not architecturally guaranteed.
 - **Lockable / persistent filters (eBay 2026).** `filters` is 7 files with 1 arbitrary value and near-zero a11y — there is no persisted-filter concept.
-- **Popular Ranking Search Aid / aggregated refinements at entry (2026 research).** `RefinedResults` refines *after* results; nothing presents aggregated popular categories *at the entry point*. **Verified live as a shipping feature:** Depop's "Popular this week" rail presents `Hoka shoes +5k searches`, `Trench coat +8.8k searches`, `Rain boots +5.4k searches`, `Intimissimi long sleeve +1.1k searches` — each a search deep-link with the demand count attached, plus "Shop by style" labels that resolve to queries (`q=whimsygoth`, `q=baggy denim`) and "Shop by price" rails. The entry point *is* the refinement UI there. Our search entry has none of this.
+- **Popular Ranking Search Aid / aggregated refinements at entry (2026 research).** `RefinedResults` refines *after* results; nothing presents aggregated popular categories *at the entry point*. **Verified live as a shipping feature:** Depop's "Popular this week" rail presents `Hoka shoes +5k searches`, `Intimissimi long sleeve +1.1k searches`, `Trench coat +8.8k searches`, `Rain boots +5.4k searches`, `Hoka shoes +5k searches`, `Intimissimi long sleeve +1.1k searches`, `Trench coat +8.8k searches`, `Rain boots +5.4k searches`. This is the **Popular Ranking Search Aid (PRSA)** pattern from `AGENTS.md` §33.1 verified as a shipping feature, not a research claim: aggregated popular demand presented *at the entry point*, with the evidence number attached.
 - **Saved searches with named searches and per-search alert frequency (2026).** Not present in the route inventory — there is no saved-search route. Note the adjacent pattern Vestiaire actually ships: **its home rails are saved filter states encoded in the URL** (`#categoryParent=Bags#5_gender=Women#1_localCountries=1`, `priceMax=50000`, `condition=Never worn, with tag#1-…`, `discount=20%-30%-40%-50%`, `editorPicks=We love`). A shareable, bookmarkable filter state is the cheaper and more robust version of "saved searches" and it is what our `FilterSheet` state should serialise to.
 - **Visual search multi-object selection (Pixel Circle to Search, Pinterest 2026).** `visualsearch` has 3 raw `<img>` sites, which means the viewfinder image is not optimised and region selection over it is not coordinate-stable.
 
@@ -488,6 +490,9 @@ Routes: `settings` 19 files, 7 loading / 0 empty / 0 error, 3 arbitrary. `agents
 
 ## 4. PRIORITISED FIX ORDER (owner-layer, by measured severity)
 
+> **STATUS (2026-10, re-verified).** This is the **owner-layer / architectural** order. It is not the component-level order. §8.11 (C1–C9) is the component half and is the order to follow for anything that changes how a screen *looks*; C2 (collapse the flat type middle, make `item-title` mandatory) is the single highest-leverage change in the whole report.
+> Item **1 is closed** (namespace wipe + full radius/type bridge landed; arbitrary `text-[Npx]`/`rounded-[N]`/`border-[N]`/`shadow-[#…]` now measure **zero**). Item **2 is closed at the route boundary** (§7 item 2) but **not at the component level** — see §8.8. Item **12 is closed** (`web-vitals@6.2.2` wired). Item **18 is closed** (`AVATAR_PALETTE` tokenised). Items 3–11, 13–17, 19–22 remain open as written.
+
 | # | Fix | Why first | Scope |
 |---|---|---|---|
 | 1 | **Wipe Tailwind default namespaces; map `rail`/`xxl`/`full`** | Mechanically converts 251 arbitrary values and 5 off-token type sizes into visible violations; restores one grammar | ~10 lines in `globals.css` |
@@ -570,6 +575,8 @@ Final status:         AUDIT COMPLETE — NO IMPLEMENTATION PERFORMED
 
 **Honest one-line summary:** the web app's UI/UX quality gap is not a design-taste gap — a canonical token system and strong primitives already exist and are used well in places. It is an **enforcement gap**: 1/139 canonical state adoption, 19 departments with no failure path, 251 values outside the layout grammar because the Tailwind defaults were never wiped, 499 effects against 202 queries, 1 cross-surface refetch, 15 unknown-outcome states against 275 idempotency keys, ~21 unoptimised images, ~22 reduced-motion guards across 139 routes, and 147 fixture imports standing where live rows should be.
 
+> **STATUS NOTE ON §6 (2026-10, HEAD `05fddc78`).** The block above is the original §0–§6 audit as written and is kept as history. Several of its numbers are now superseded: the Tailwind namespace wipe landed, so **251 arbitrary layout values → 0**; `error.tsx` now exists in every department family; `web-vitals` is wired; `GroupAvatarMosaic` hexes are tokenised. See §7 for the item-by-item re-measurement and **§8 for the current component-level numbers**, which supersede this summary. The corrected one-line summary is: *the grammar is now defined; the components do not use it.* Six of nine component grammars fail (radius, type, icon, chrome, media, motion), one is partial (state), two pass (accent scarcity, palette). The loudest is the type scale — 91.2% of 4,970 type usages render between 10px and 16px.
+
 ---
 
 ## 7. RESOLUTION ADDENDUM (verified 2026-10 — post waves 16–20)
@@ -604,3 +611,266 @@ Each §4 fix re-measured against the live tree. Statuses are verified by command
 **Additional fixes since the audit:** axe-core harness (`scripts/_axe-audit.mjs`, `_axe-full.mjs`); light-theme `--overlay` → 0.6 (`e3501875`); pulse neighbour-slide dim 55%→70% for the off-centre LiveBadge contrast (`d57c1c21`). **Expanded axe result: 83/83 routes, 0 serious+ violations.**
 
 **Remaining honest frontier:** (a) single `DataProvider` boundary replacing per-component `DATA_MODE` branches — architectural, multi-wave; (b) sell staged-flow redesign — needs a design pass; (c) PPR/App-Shell — Next 16 upgrade; (d) PPR/App-Shell — Next 16 upgrade.
+
+---
+
+## 8. COMPONENT-LEVEL "AI-MADE" DIAGNOSIS — MEASURED GRAMMAR vs COMPETITOR DESIGN SYSTEMS
+
+> This section answers the actual question: **why does the web app read as AI-made at component level**, measured against the design-system logic of eBay, Pinterest, Depop and Uber Base as extracted from online sources (§9).
+>
+> Method: two static census passes over `web/src` (1,551 `.tsx`/`.ts`/`.css` files) — `.ui-audit.mjs` (geometry, chrome, state, a11y, glyph) and `.ui-audit2.mjs` (full 24-role type census, arbitrary-value census, accent scarcity, media grammar, motion grammar). No screenshots, no visual analysis. Every number below is command output.
+>
+> **Framing correction to §0/§1.1:** the token bridge is now complete. Arbitrary `text-[Npx]`, `rounded-[N]`, `border-[N]`, `shadow-[#…]`, `font-[…]` measure **zero** in `web/src`. So the diagnosis is no longer "the grammar is undefined." It is: **the grammar is defined and the components do not use it.** That is precisely the mechanism the AI-made literature describes — a system that is *token-complete and adoption-empty* renders as a competent scaffold, not as an authored product.
+
+### 8.0 The nine grammars, scored
+
+| # | Grammar axis | Ours (measured) | Competitor rule (verified) | Verdict |
+|---|---|---|---|---|
+| 1 | Radius | 7 live utilities → **5 distinct values** (4/8/12/16/999) | Pinterest: **exactly 3** (16 / 32 / pill), "don't introduce a third value between 16 and 32px". eBay: role-named `photoSmall`/`formInput`/`popoverContainer` on a 0–300 relative scale | **FAIL** |
+| 2 | Type scale | **91.2% of 4,970 type usages sit in the 10–16px band**; only 8.8% at ≥17px | Pinterest: "70px drops directly to 16px with no intermediate tier". Uber Base: "Go big", 14px × 1.125 stepped scale | **FAIL — this is the primary tell** |
+| 3 | Icon optical size | **24 distinct sizes**; 64.4% off the declared IconGrammar bands | Charter §4/§38.2: one family, one optical band (22/16/12/28) | **FAIL** |
+| 4 | Accent scarcity | 258 brand usages across 160 files; only 2 files reach 6 | Pinterest: red "reserved for primary CTA, active-tab, wordmark. Never decorative." Uber Base: near-monochrome + one blue | **PASS (with caveat, §8.4)** |
+| 5 | Chrome (shadow/gradient/blur) | 912 `rounded-md/lg` + 526 surface fills + 301 bordered boxes; 56 gradients, 4 blur, 18 spin | Pinterest: "no drop shadows on cards… effectively no shadow elevation in its content surfaces." "Depth comes entirely from the imagery, not from CSS effects." | **FAIL — card-fatigue, not shadow-abuse** |
+| 6 | Media | **78 arbitrary aspect ratios**, 9 square, 3 video; `object-position` used **once** in 1,551 files | Pinterest: enumerated natural ratios 1:1 / 2:3 / 3:4 / 4:5, "never landscape"; pin-card `padding: 0`, "the photograph IS the card". Vinted: fixed 310×430 tile | **FAIL** |
+| 7 | Motion | 727 `hover:` affordances, 61 bare `transition`, **0 `duration-[N]`**, 2 `motion-safe`, 1 `motion-reduce` | Charter §17/§27.2: 160–240ms transitions, token spring configs, reduced-motion fallback for all motion | **FAIL — timing is not tokenised** |
+| 8 | State | live-region markers: orders 0, seller 0, profile 0, lib/api 0, search 3 across 35 files | §14 state completeness; eBay/Uber role-token model makes state a token, not a per-route decision | **PARTIAL** |
+| 9 | Accessible name | 991 literal glyph characters (`▲▼↑↓★✓→`) used as UI content | Vinted/Vestiaire tile names carry brand + item + size + price + ship-from; StockX counter-example "Product Tile Link" | **FAIL** |
+
+Nine axes: **six fail, one partial, two pass.** That ratio is the definition of "looks AI-made": the primitives are correct, the composition is unowned.
+
+### 8.1 Radius grammar — five values in one viewport, no role names
+
+Measured histogram (`web/src`, 1,551 files):
+
+```
+rounded-md    559   → 8px
+rounded-full  416   → 999
+rounded-lg    353   → 12px
+rounded-sm     89   → 4px
+rounded-xl     82   → 16px
+rounded        15   → 4px (pinned by --radius: 4px)
+rounded-2xl     1   → orphan
+```
+
+`chat` 20, `xxl` 24 and `rail` 18 are mapped into Tailwind and used almost nowhere. The token file defines **ten** radius roles; the components render **five** values, chosen by feel rather than by role.
+
+**What the competitors actually do.** eBay's shape tokens are *role-named*, not size-named: `radius.photoSmall`, `radius.photoLarge`, `radius.formInput`, `radius.popoverContainer`, on a relative 0/50/100/200/300 scale. A component never asks "how round am I", it asks "what am I". Pinterest goes further and *deletes* options: three active values, `rounded.none` reserved for structural surfaces (nav, footer, page sections), `rounded.sm` 8px documented as "rare", and an explicit prohibition — *"Don't introduce a third radius value between 16px and 32px. The system jumps directly from md to lg with nothing in between."*
+
+**Why ours reads as AI-made.** `rounded-md` (559) and `rounded-lg` (353) are 99% of the volume and they are adjacent values with no role difference. Adjacent-value churn is the mechanical signature of a generator picking "a normal corner radius" per component. A human-owned system has a *gap* in its radius ladder on purpose; ours has a ladder with no gaps and no names.
+
+**Component-level fix (owner-layer).**
+1. Rename the utility vocabulary to roles in the bridge: `rounded-media` (12), `rounded-field` (8), `rounded-control` (8), `rounded-dock` (18), `rounded-sheet` (20), `rounded-pill` (999). Keep the numeric tokens as values; delete the numeric *utility* names from component code.
+2. Add a lint rule — the AI-made literature's strongest recommendation, "lint banned class patterns": more than two non-avatar radius roles in one file = error.
+3. Retire bare `rounded` and `rounded-2xl`.
+
+### 8.2 Type scale — the flat middle, which is the single loudest tell
+
+Full 24-role census (`web/src`, 4,970 type-role usages):
+
+```
+body              1588  32.0%   14px
+caption           1026  20.6%   12px
+meta              1003  20.2%   11px
+body-emphasis      453   9.1%   15px
+label              344   6.9%   11px w600 ls .5px
+section-title      162   3.3%   17px
+screen-title       138   2.8%   24px
+micro               60   1.2%   10px
+body-large          37   0.7%   16px
+item-title          33   0.7%   18px
+editorial-display   26   0.5%
+price-list          21   0.4%   20px
+price-hero          20   0.4%   28px
+editorial-title     14   0.3%
+caption-elevated    11   0.2%
+wordmark            11   0.2%
+numeric-meta         7   0.1%
+editorial-hero       6   0.1%
+hero                 5   0.1%
+wordmark-lg          5   0.1%
+h1 / h2 / h3 / eyebrow 0   declared in the bridge, never used
+```
+
+**91.2% of every piece of text in the app renders between 10px and 16px. 8.8% is above 17px.** The display end of the declared scale — `price-hero`, `hero`, `editorial-hero`, `editorial-display`, `screen-title` — totals 189 usages across 1,551 files. `item-title` (18px), the role that should own every product card, is used **33 times** while `text-body` is used 1,588 times.
+
+This is exactly the defect cssdna.com names as "weak type scale" and slicer.dev names as "type scale ratio" — and it is the inverse of what both Pinterest and Uber Base do deliberately:
+
+- Pinterest: *"an unusually steep size jump between display and body — 70px drops directly to 16px with no intermediate tier."* Their scale is 70 / 44 / 28 / 22 / 18 / 16 / 14 / 12. The gap **is** the design.
+- Uber Base: base 14px multiplied by 1.125 per step, line-height = size × 1.45 rounded to the nearest 4, on a 4px baseline grid, four role names only. Stated principles: **"Go big," "Less is more," "Simple semantics."**
+- Pinterest's second rule, which we also break: *"Build hierarchy from font weight (400→600→700) and size, not from color tinting. Body stays `{colors.body}` regardless of section context."* Our scale encodes hierarchy primarily as *1px size steps* (10/11/12/13/14/15/16) — five adjacent sizes that all read as "small grey text" at a glance. That is why screens squint flat.
+
+**Label-everything.** `text-label` (11px, weight 600, letter-spacing 0.5px) is used **344 times**, plus 22 `uppercase` utilities. eBay's typography roles restrict uppercase + letter-spacing to `signal1`/`signal2` only — the small operational-status roles. Pinterest has no uppercase label role at all. 344 eyebrows across ~130 routes is ~2.6 per route, and an eyebrow above an obvious object is the "label-everything disease" of §4.
+
+**Component-level fix.**
+1. Delete the 1px-step middle. Collapse `micro/meta/caption/caption-elevated/numeric-meta` into two roles (11px meta, 12–13px caption). A scale with five sizes inside a 6px range is not a scale.
+2. Make `item-title` (18px) mandatory on every product/card tile — currently 33 uses against 912 card surfaces.
+3. Enforce a **minimum 2-step jump** between adjacent roles on the same surface (lint: two type roles within 2px in one element subtree = warning).
+4. Budget: ≤3 type sizes + ≤1 eyebrow per first viewport (charter §4 text budget), enforced per route file.
+5. Move hierarchy from size to weight (400→600→700) inside the 11–15px band, matching Pinterest.
+
+### 8.3 Icon grammar — 24 optical sizes, 64% off-band
+
+Measured `size={N}` distribution (1,254 icon size literals):
+
+```
+14 × 334   16 × 298   18 × 179   20 × 137   12 × 109   22 × 37    24 × 37
+32 × 43    40 × 34    26 × 2     27 × 1     28 × 2     30 × 4     34 × 4
+36 × 7     38 × 4     42 × 1     44 × 4     48 × 7     64 × 5     72 × 1
+80 × 1     88 × 1     96 × 2      → 24 distinct values
+```
+
+IconGrammar declares four bands (standard 22, metadata 16, badge 12, hero 28). On-band usage = 109 + 298 + 37 + 2 = **446 of 1,254 = 35.6%**. The three most-used sizes in the entire app — 14, 18, 20 — are **all off-band**.
+
+This is the "inconsistent primitives" AI tell from §4, and it is the same defect §38.6 documented and fixed on the *native* side (100+ hardcoded sizes migrated to bands). The web app never received that pass. Two adjacent sizes in the same row (14 beside 16, 18 beside 20) is what makes a toolbar look assembled: the eye reads line-weight inconsistency as carelessness.
+
+**Component-level fix.** Mechanical and zero design risk: codemod `size={14|15|17|19}` → `IconGrammar.metadata` (16), `size={18|20|21}` → `IconGrammar.standard` (22), `size={26|27|30|32|34|36|38|40}` → `IconGrammar.hero` (28) or a new documented `IconGrammar.display` band for the 40–48 hero cases. Then lint: `size={literal}` in component source = error.
+
+### 8.4 Accent / colour grammar — genuinely good, with two leaks
+
+Measured: 308 accent usages total; brand-family 258 (`text-brand` 125, `bg-brand` 99, `border-brand` 34), semantic 50 (`bg-coown` 20, `bg-danger` 13, `bg-success` 8, `bg-warning` 5, `bg-antique-gold` 4). **160 of 1,551 files touch brand at all; exactly 2 files reach 6 brand usages** (`components/inbox/ConversationRow.tsx`, `components/wallet/withdraw/PayoutsView.tsx`).
+
+Against Pinterest's rule — red "reserved for primary CTA, active-tab indicator, and wordmark. Never decorative… at most one red CTA per fold" — and Uber Base's palette (near-monochrome mono100/mono200/mono400 + one accent `#276EF1`), **this is a real strength.** The palette is custom, themed, and the accent is scarce at file level. This is not an AI-made defect and the audit must say so plainly.
+
+Two honest caveats:
+1. "Per fold" cannot be verified without visual analysis, which was explicitly out of scope. File-level scarcity is a proxy, not proof.
+2. Off-palette hexes: **46 literal hexes in 6 files** — `lib/accent/accent.ts` 20, `lib/data/fixtures-content.ts` 18, and 2 each in `app/apple-icon.tsx`, `app/icon.tsx`, `app/layout.tsx`, `app/manifest.ts`. The first two are a generated accent ramp and fixture content; the four `app/` files are brand chrome that should read the token. `GroupAvatarMosaic` is fixed (§7 item 18) and `AVATAR_PALETTE` is now a token in `tokens.ts`.
+
+**Component-level fix.** Point the four `app/` icon/manifest hexes at tokens; document `accent.ts` as the one legitimate colour generator; keep fixture hexes out of production paths via the §7 item 17 DataProvider boundary.
+
+### 8.5 Chrome grammar — the problem is card count, not shadow count
+
+Measured: `rounded-md|lg` **912**, `bg-surface*` fills **526**, `border border-*` boxes **301**, gradients **56**, `backdrop-blur` **4**, `animate-spin|pulse|bounce|ping` **18**, rendered glyph characters **991**.
+
+The shadow/gradient/blur numbers are *low* — 56 gradients and 4 blurs across 1,551 files is genuine restraint, and it matches the AI-made literature's advice to kill gradient heroes and glowing borders. What is not restrained is **containment**: 912 mid-radius surfaces + 526 surface fills + 301 explicit borders. That is the "repeated rounded rectangles of equal weight stacked into a vertical list" silhouette of §4, and it is what the thumbnail test fails.
+
+Pinterest's counter-position is the single most useful passage in the whole competitor corpus:
+
+> *"Don't introduce drop shadows on cards. The only shadow in the system is the 16px ambient under `modal-card`."*
+> *"Pinterest's system has effectively no shadow elevation in its content surfaces."*
+> *"Depth comes entirely from the imagery itself, not from CSS effects."*
+> `pin-card` → **`padding: 0` — "the photograph IS the card."** Metadata is an overlay pill, not a block below the image.
+
+Our media cards wrap the image in a padded, filled, rounded container and put the title and price *below* it. That is the generic-dashboard construction. Vinted also repeats a tile identically across the whole app — a fixed 310×430 geometry — but it reads as authored because the repetition is deliberate and the tile *is* a media object, not a panel with a label under it.
+
+**Component-level fix.**
+1. Every media-bearing card: `padding: 0`, media fills the rounded container, price/title become an overlay pill (`bg-overlay` + `text-scrim-*`), radius `rounded-media` (12). One primitive change at a time on the §2 offender list: `ProductTile`, `FeedUnits`, `LooksRail`, `LiveNowCard`, `PulseCard`, `CollectionHeader`, `MoodboardCoverHeader`, `ProfileCoverBand`.
+2. Utility surfaces (settings rows, order rows, wallet rows, seller console): flat canvas + hairline separator, zero fill, zero radius. The charter §4 Surface Budget and the §36.4 `FlatRow` precedent already exist — extend `FlatRow` to `orders` (47 rounded-md/lg, 8 surface fills), `seller` (60 rounded-md/lg, 40 surface fills), `pdp` (54 rounded-md/lg).
+3. Gradient audit on the 56 usages, concentrated in `AuthShell`, `FeedUnits`, `PulseCard`, `GalleriaBanner`, `LiveNowCard`, `CreatorAnalyticsHero`, `LooksMoodboards`, `CollectionHeader`: keep only the ones doing legibility work over media (the §36.4 HomeScreen-scrim decision), delete the decorative ones.
+
+### 8.6 Media grammar — 78 arbitrary aspect ratios, one focal point
+
+Measured: `aspect-[arbitrary]` **78**, `aspect-square` 9, `aspect-video` 3, `object-cover` 14, `object-contain` 3, **`object-position` 1**, `next/image` 15 imports, raw `<img>` 11, `blurDataURL|placeholderBlur` 9.
+
+1. **78 different aspect ratios.** Pinterest enumerates a closed set — 1:1, 2:3, 3:4, 4:5, *"never landscape"* — and the stagger in their masonry comes from *content-driven* heights inside that closed set (AGENTS.md §35.1: shortest-column algorithm, heights from image aspect ratio, never random). Our 78 arbitrary ratios produce a grid that looks varied but is not *rhythmic*. The §35.1 "every 4th item looks the same" tell is replaced by "no two items share a proportion", which reads as unowned.
+2. **`object-position` appears once in 1,551 files.** AGENTS.md §15 requires category-sensitive focal positioning and says explicitly "Do not rely on `cover` blindly." The native app has `getCategoryFocalPoint` (§36.4 lists it as a strength). The web app has no equivalent. For a fashion marketplace where "shoes and bags are not cropped at critical edges" is a stated product requirement, one focal declaration across the entire web surface is the clearest component-level gap in the media axis.
+
+**Component-level fix.**
+1. Port `getCategoryFocalPoint` to `web/src/lib/media/focalPoint.ts` and apply it in the shared tile / `AppImage` layer — one owner, every consumer.
+2. Replace `aspect-[x/y]` with a declared ratio token set (`--aspect-portrait-4-5`, `-3-4`, `-2-3`, `-square`) plus a lint rule: arbitrary `aspect-[` = error.
+3. Keep raw `<img>` only in the three documented exceptions already recorded in §7 item 15.
+
+### 8.7 Motion grammar — 727 hover affordances, zero tokenised durations
+
+Measured: `hover:` **727**, bare `transition` **61**, `group-hover:` 28, `transition-all` 3, `motion-safe:` 2, `motion-reduce:` 1, **`duration-[N]` 0**, `animate-[…]` 0.
+
+- `duration-[N] = 0` means **every transition duration in the app is Tailwind's default 150ms**. The `Motion` spring/duration tokens in `tokens.ts` are not reachable from CSS utilities at all. Charter §17 (160–240ms) and §27.2 (50–100ms feedback, 100–200ms state change, 200–300ms transition) are therefore unenforceable on web: the timing grammar exists in JS tokens and is used by nothing.
+- 727 `hover:` affordances against 3 reduced-motion-gated variants. Tailwind v4 makes `hover:` hover-capability-only by default (verified against the v4 docs this session), so pointer capability is handled — *motion* reduction is not.
+- 61 bare `transition` utilities animate Tailwind's default property set rather than the properties that actually change, which works against the §16 "no dropped-frame clusters" target.
+
+**Component-level fix.**
+1. Expose the motion scale as CSS custom properties in the bridge (`--duration-feedback: 80ms; --duration-state: 160ms; --duration-transition: 220ms; --ease-standard: cubic-bezier(…)`) and use `duration-(feedback)` / `duration-(state)` named utilities — the same `@theme` mechanism already used successfully for radius and type.
+2. Replace bare `transition` with `transition-colors` / `transition-opacity` / `transition-transform` as appropriate.
+3. Make one of the three existing `prefers-reduced-motion` blocks (§7 item 16) a global floor so the 727 hover affordances inherit a fallback instead of each needing its own.
+
+### 8.8 State grammar — canonical state exists, adoption is still per-route
+
+Re-measured per department (files / skeletons / empty-states / retry actions / live-region markers):
+
+```
+components/orders     50   skel  52  empty   4  retry 13  live  0
+components/seller     60   skel  51  empty   6  retry  1  live  0
+components/pdp        33   skel  54  empty   0  retry 10  live  4
+components/search     35   skel  15  empty   8  retry 13  live  3
+components/sell       36   skel  10  empty   0  retry  7  live  4
+components/coown     108   skel 156  empty  73  retry 47  live 21   ← the good one
+components/wallet      65   skel  93  empty  33  retry 71  live  5   ← the good one
+lib/api                49   skel   0  empty   1  retry  9  live  0
+lib/hooks              47   skel   0  empty   0  retry  6  live  0
+```
+
+`coown` and `wallet` prove the app can do this properly — 156/73/47 and 93/33/71. `orders` (50 files, 4 empties, 0 live regions) and `seller` (60 files, 1 retry, 0 live regions) are the same class of operational surface and do not. The difference is not taste or capability: `coown` and `wallet` were passed through the loop, the others were not. That is an orchestration finding, not a design one. §7 item 2 added `error.tsx` to every department family, which closes the *route* boundary; the *component* state matrix inside `orders`, `seller`, `pdp`, `search`, `sell` is still hand-rolled.
+
+`live_region` totals 107 across 1,551 files. Every mutation confirmation, every "loading more", every unknown-outcome banner needs a polite live region (§18; §33.2 `aria-live="polite"`; §35.4). 107 is not enough for 275 idempotency keys.
+
+**Component-level fix.** Adopt `StateGate` (already canonical) inside the `orders`, `seller`, `pdp`, `search`, `sell` component trees — at the data-consuming component level, not the route level — so retry/empty/live markup comes from the primitive rather than from each file. This is the §37.6 propagation argument applied to state instead of data.
+
+### 8.9 Accessible-name grammar — 991 glyph characters, the cheapest fix on the list
+
+Measured: **991** occurrences of `▲ ▼ ↑ ↓ ★ ✓ ✔ • →` used as rendered text content, and 1,283 `aria-label=` attributes.
+
+The AI-made literature does not name this tell, but it is the most mechanical one found in this audit, and it fails three charter rules at once:
+
+- §18 "Do not use colour alone to communicate state" — a `▲` is colour *and* glyph, and a screen reader announces it as "black up-pointing triangle".
+- §4 "Inconsistent primitives" — a `✓` in one component and a lucide check in another is two checkmarks in one product.
+- §38.2 icon grammar — the native side banned metaphor glyphs and standardised on one family; the web side substitutes Unicode.
+
+991 instances is roughly 7 per file across ~140 files. In price-delta, rating and status contexts this is also a *data-truth* problem: a `★` character is not a rating component and cannot carry a value.
+
+**Component-level fix.** One mechanical pass: replace every rendered `▲▼↑↓` with the directional icon at `IconGrammar.metadata`, every `★` with the rating-star component, every `✓✔` with the check component, every `•` separator with a hairline or a `·` inside a labelled meta row, every `→` with a chevron control that has an accessible name. Then lint: rendered Unicode glyph in JSX text = error.
+
+### 8.10 What the competitor corpus actually teaches (extracted design-system logic)
+
+This is the part that was asked for — the *logic*, not the hex codes.
+
+**eBay (official, `playbook.ebay.com/design-system/tokens`).** Four token layers: **raw → core → semantic → component**. Token *names* are built from `category · behaviour · property · modifier` (`color`, `background`, `text`, `state`, `scale`, `context`). Theming is defined as *"semantic token mappings"*, not colour swaps. Shape tokens are role-named (`photoSmall`, `formInput`, `popoverContainer`) on a relative 0–300 scale. Stroke is exactly three weights: `thin` 0.5 / `medium` 1 / `thick` 2. Typography roles are `display1-3 / title1-3 / subtitle1-2 / body / caption / signal1-2`, and **uppercase + letter-spacing are permitted only on `signal` roles**.
+→ *Transferable rule:* **name tokens by role, never by value.** Our `rounded-md` / `text-meta` vocabulary is value-named; that is precisely why components pick values instead of roles.
+
+**Pinterest (secondary extraction of the official system; Gestalt itself is Okta-gated).** The organising instruction is *"get out of the photograph's way."* The implementable consequences: three radius values with a deliberate gap and a written prohibition on filling it; **no card shadows at all**; `pin-card padding: 0`; media in a closed ratio set; 8px pin-grid gutters "designed so imagery effectively touches across columns"; hierarchy from **weight and size, never colour tinting**; a steep display→body jump with no middle tier; one accent colour with a written "never decorative" clause and a per-fold CTA budget; a double-ring focus signal (2px ink inner + 4px blue outer); filter chips that flip **fully inverted** (ink background, white text) when active; and an iteration rule: *"ask whether it can be expressed with the existing pin-card + 16px-radius + cream-surface vocabulary before adding new tokens. The system's strength is that it almost never needs new ones."*
+→ *Transferable rule:* **the quality of a system is measured by how rarely it needs a new token.** Our 78 arbitrary aspect ratios and 24 icon sizes are the opposite signal.
+
+**Uber Base / Base Web (verified).** Near-monochrome palette (`#000000`, `#FFFFFF`, `mono200 #F6F6F6`, `mono400 #E2E2E4`) with exactly one accent (`accent400 #276EF1`) and three semantic colours. Type: base 14px × **1.125 per step**, line-height = size × 1.45 rounded to the nearest 4, 4px baseline grid, four role names only. Stated principles: **"Go big," "Less is more," "Simple semantics."**
+→ *Transferable rule:* a multiplicative ratio plus a baseline grid makes a scale self-generating. Our scale is hand-typed per role, which is exactly how it drifted into a 1px-step middle.
+
+**Depop — stated as an honest gap.** There is **no public Depop design system.** `VoltAgent/awesome-design-md/design-md/depop/DESIGN.md` returns HTTP 404 (checked twice); depop.com publishes no token docs; only brand-asset aggregators (Behance 2022 identity, Brandfetch) exist. What *is* verifiable about Depop is product behaviour, not tokens: aggregate social proof, "Shop by style" labels that resolve to queries, "Popular this week" with live search-volume counts, taste-based onboarding, skip links. So the Depop comparison in §2 is a *product-surface* comparison; any token-level Depop claim in this report would be invented, and none is made.
+
+**StackOverflow / cross-framework token literature.** The consistent finding across Fluent UI, Ant Design v5, Carbon and MUI threads is one sentence, quoted from the Fluent UI answer: *"consistency over flexibility… The styling of a component is based on one or more design tokens. These tokens make up a theme. Changing a design token changes all elements that use that token for styling."* This corroborates §8.1–§8.3 exactly: our tokens exist, and changing them does **not** change all elements, because components bypass them with adjacent values.
+
+**The AI-made diagnosis literature (four sources, verified).** Named tells: default Tailwind palette, `bg-indigo-600`, gradient hero, three equal rounded feature cards, `rounded-2xl` reflex, uniform spacing, weak type-scale contrast, gradient text, glowing borders, fade-up motion, one-weight Inter, placeholder copy, lucide icon defaults. Named fixes: replace the default palette, **break the layout grammar**, kill the radius reflex, predefine aesthetic axioms (spacing density, border radius, type-scale ratio, colour saturation, motion timing), reference real components, and — the most actionable of all — **lint banned class patterns**.
+→ Applied to us: palette ✅ fixed · layout grammar ❌ (card count) · radius reflex ❌ (5 values) · type-scale ratio ❌ (91% inside a 6px band) · motion timing ❌ (0 tokenised durations) · linting ❌ (no grammar lint exists).
+
+### 8.11 Component-level fix order (the component half of §4, not a replacement for it)
+
+| Priority | Change | Why it is first | Measured target |
+|---|---|---|---|
+| **C1** | Role-named radius + `rounded-*` lint; retire bare `rounded` and `rounded-2xl` | Removes visible value-churn at the primitive level; every later fix depends on a role vocabulary | 5 values → 4 role-named; 912 `rounded-md\|lg` → role utilities |
+| **C2** | Collapse the 1px-step type middle; make `item-title` mandatory on tiles; enforce a 2-step jump between adjacent roles | The loudest tell and the cheapest structural win | 91.2% ≤16px → ≤70%; `item-title` 33 → every tile |
+| **C3** | Icon band codemod + `size={literal}` lint | Mechanical, zero design risk, fixes 1,254 sites | 24 sizes → 4 bands + 1 documented display band |
+| **C4** | Unicode-glyph replacement + lint | 991 sites; fixes accessibility and primitive consistency in one pass | 991 → 0 |
+| **C5** | Media: port `getCategoryFocalPoint`, closed aspect-ratio token set, `aspect-[` lint | Fashion-crop correctness is a product requirement; 78 ratios is the masonry tell | 78 arbitrary → 4 declared; `object-position` 1 → per-category |
+| **C6** | Card de-scaffolding: `padding: 0` media cards + `FlatRow` for `orders`/`seller`/`pdp` utility surfaces | Fixes the thumbnail test, which no token change can fix | 912 mid-radius surfaces materially reduced on the offender list |
+| **C7** | Motion durations as named CSS tokens + one global reduced-motion floor | 0 tokenised durations today; 727 hover affordances with no fallback | 0 → named durations on all transitions; 1 global floor |
+| **C8** | `StateGate` inside the `orders`/`seller`/`pdp`/`search`/`sell` component trees | Route boundaries exist (§7 item 2); component state matrices do not | live-region 0 → present in every mutation surface |
+| **C9** | Four `app/` brand-chrome hexes → tokens; DataProvider boundary (carried from §7 item 17) | Closes the last off-palette leaks and the fixture default | 46 hexes → generator + fixtures only |
+
+**If only one thing is done: C2.** A surface with five radius values still looks competent. A surface where 91% of the type is 10–16px and no object is visually dominant is the thing people mean when they say "this looks AI-made."
+
+---
+
+## 9. SOURCES FOR §8 (and what could not be reached)
+
+**Fetched and used (component-level design-system logic):**
+- `playbook.ebay.com/design-system/tokens` and `…/tokens/shape` — official eBay token model, shape tokens, stroke weights, typography role families. Reached only after `ebay.github.io/marigold` → `opensource.ebay.com` → 404, `www.ebay.design` failure, and two empty GitHub searches. **`marigold-ui.io` is a different project from eBay Marigold and is not cited.**
+- `raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/pinterest/DESIGN.md` — full Pinterest token, component, grid, elevation and iteration extraction. **Secondary source:** official `gestalt.pinterest.systems` redirects to Okta sign-in and is not publicly reachable.
+- Uber Base / Base Web documentation — palette roles, 14px × 1.125 type scale, line-height formula, 4px baseline grid, four role names only. Stated principles: **"Go big," "Less is more," "Simple semantics."**
+- dev.to (Alan West), cssdna.com, slicer.dev, alexlavaee.me — the four AI-made-UI essays: tells, causes, and the "lint banned class patterns" / "predefine aesthetic axioms" fixes.
+- StackOverflow threads on Fluent UI, Ant Design v5, Carbon and MUI token theming — the token-enforcement principle quoted in §8.10.
+- Live HTML: Vinted (fixed 310×430 tile, all-in price + Buyer Protection, data-complete `alt` text), Vestiaire Collective (named rails, filter state in URL, tile accessible names), Depop (aggregate social proof, style-label→query resolution, live search-volume counts), StockX (counter-example: accessible name "Product Tile Link").
+- Official Tailwind v4 docs — namespace-wipe semantics (`--radius-*: initial`, `--text-*: initial`, `--container-*: initial`), renamed scales, `hover:` hover-capability-only, `@theme inline`. Official Next.js docs — `cacheComponents` is Next 16+, `use cache`/`cacheLife`/`cacheTag` semantics, `reset()` vs `retry()`. `web.dev/vitals/` — LCP/INP/CLS thresholds at p75.
+
+**Could not be reached (stated, not inferred):**
+- **Depop design system: does not exist publicly.** `awesome-design-md/design-md/depop/DESIGN.md` → HTTP 404 twice. No Depop token-level claim appears anywhere in this report.
+- Official Pinterest Gestalt docs (Okta-gated); Material 3 shape/colour pages (JS SPA, extraction returned no numeric tokens); Whatnot (HTTP 429 on every attempt); Instagram (login wall).
+- eBay **colour** tokens and **core dimension numeric values** were not captured — only the semantic structure and the shape scale.
+- **No Gemini / ChatGPT / open-model chat tool exists in this harness.** The request to "interact with Gemini AI's or other open AI's online" was served by fetching the published design-system documents and the AI-made-UI essays those models are trained on, plus StackOverflow threads. It was not served by a model-to-model conversation, and no such conversation is claimed.
+
+**Measurement scripts (uncommitted tooling at repo root — per AGENTS.md §21, not to be committed):** `.ui-audit.mjs` (geometry / chrome / state / a11y / glyph census), `.ui-audit2.mjs` (24-role type census, arbitrary-value census, accent scarcity, media grammar, motion grammar), and their outputs `.ui-audit-out.txt`, `.ui-audit-out2.txt`, `.ui-audit2-out.txt`. Both auditors were re-run against the current tree at HEAD `05fddc78`, 1,551 files.

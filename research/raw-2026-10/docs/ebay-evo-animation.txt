@@ -1,0 +1,114 @@
+URL: https://opensource.ebay.com/evo-web/guides/animation
+FINAL: https://opensource.ebay.com/evo-web/guides/animation
+TITLE: Skin CSS Animation Guide
+STATUS: 200
+
+Skip to main content
+Evo Web
+Components
+Accessibility
+Guides
+Theme:
+Evo
+Search
+Ctrl
+K
+GUIDES
+Page Grid Use Guide
+Skeleton Use Guide
+Animation Guide
+Theming Guide
+
+You are here
+
+Evo Web
+Guides
+Animation
+Animation Guide
+
+This section provides information on CSS animations/transitions that are common across one or more CSS components.
+
+Dialog Transitions
+
+Skin currently supports two types of dialog transition: fade and slide. Because CSS cannot transition an element to and from hidden (i.e. "display:none"), transitions are acheived using two classes applied during different stages of the animation. Before applying an animation class to the dialog component you must first apply the primer class which will be $name-init where $name is the base class. The dialog component has two different animation base classes dialog--show and dialog--hide .
+
+Firstly the -init postfix must be applied to dialog component to prime animation. One animation frame later the -init postfix must be removed and the base class applied to start the animation. Finally once the animation has completed remove the base class.
+
+An example implementation is shown below.
+
+const dialogEl = document.querySelector(".dialog");
+const windowEl = dialogEl.querySelector(".dialog__window");
+const openBtnEl = document.querySelector("#dialog-open");
+const closeBtnEl = dialogEl.querySelector(".dialog__close");
+
+// Trigger dialog show animation.
+openBtnEl.addEventListener("click", () => {
+  dialogEl.classList.add("dialog--show-init");
+  dialogEl.removeAttribute("hidden");
+
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Two RAFS to ensure this happens on the next animation frame.
+      dialogEl.classList.remove("dialog--show-init");
+      dialogEl.classList.add("dialog--show");
+
+      windowEl.addEventListener(
+        "transitionend",
+        () => {
+          /**
+           * The window animation is the longest, so we wait for it to
+           * finish before removing the classes.
+           */
+          dialogEl.classList.remove("dialog--show");
+        },
+        { once: true },
+      );
+    }),
+  );
+});
+
+// Trigger dialog hide animation. (In the real world the dialog mask) should also be handled.
+closeBtnEl.addEventListener("click", () => {
+  dialogEl.classList.add("dialog--hide-init");
+  dialogEl.setAttribute("hidden", "");
+
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Two RAFS to ensure this happens on the next animation frame.
+      dialogEl.classList.remove("dialog--hide-init");
+      dialogEl.classList.add("dialog--hide");
+
+      windowEl.addEventListener(
+        "transitionend",
+        () => {
+          /**
+           * The window animation is the longest, so we wait for it to
+           * finish before removing the classes.
+           */
+          dialogEl.classList.remove("dialog--hide");
+        },
+        { once: true },
+      );
+    }),
+  );
+});
+
+Evo Web
+
+Building accessible and performant components for the modern, responsive web. Empowering developers to create inclusive user experiences.
+
+© 2026 Evo Web. All rights reserved.
+
+Main
+Components
+Accessibility
+Guides
+Evo CSS Components
+Evo Marko Components
+Evo React Components
+Sitemap
+Web Guides and Best Practices
+Page Grid Use Guide
+Animation Guide
+Skeleton Use Guide
+Theming Guide

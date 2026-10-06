@@ -1,0 +1,130 @@
+[
+ {
+  "name": "ebay-evo-page-grid",
+  "url": "https://opensource.ebay.com/evo-web/guides/page-grid",
+  "status": 200,
+  "finalUrl": "https://opensource.ebay.com/evo-web/guides/page-grid",
+  "title": "CSS Page Grid Templates",
+  "textLen": 978
+ },
+ {
+  "name": "ebay-evo-animation",
+  "url": "https://opensource.ebay.com/evo-web/guides/animation",
+  "status": 200,
+  "finalUrl": "https://opensource.ebay.com/evo-web/guides/animation",
+  "title": "Skin CSS Animation Guide",
+  "textLen": 3308
+ },
+ {
+  "name": "ebay-evo-theming",
+  "url": "https://opensource.ebay.com/evo-web/guides/theming",
+  "status": 200,
+  "finalUrl": "https://opensource.ebay.com/evo-web/guides/theming",
+  "title": "Skin CSS Theming Guide",
+  "textLen": 8420
+ },
+ {
+  "name": "ebay-evo-css-tokens",
+  "url": "https://opensource.ebay.com/evo-web/components/tokens/css",
+  "status": 200,
+  "finalUrl": "https://opensource.ebay.com/evo-web/components/tokens/css",
+  "title": "Tokens CSS Component",
+  "textLen": 9050
+ },
+ {
+  "name": "ebay-evo-accessibility",
+  "url": "https://opensource.ebay.com/evo-web/accessibility",
+  "status": 200,
+  "finalUrl": "https://opensource.ebay.com/evo-web/accessibility",
+  "title": "Accessibility Standards and Patterns",
+  "textLen": 3436
+ },
+ {
+  "name": "ebay-evo-skeleton",
+  "url": "https://opensource.ebay.com/evo-web/guides/skeleton",
+  "status": 200,
+  "finalUrl": "https://opensource.ebay.com/evo-web/guides/skeleton",
+  "title": "CSS Skeleton Examples",
+  "textLen": 14429
+ },
+ {
+  "name": "gestalt-overview",
+  "url": "https://gestalt.pinterest.systems/foundations/overview",
+  "status": 200,
+  "finalUrl": "https://gestalt.pinterest.systems/auth/signin?callbackUrl=%2Ffoundations%2Foverview",
+  "title": "Okta Sign In | Gestalt - Pinterest's Design System",
+  "textLen": 118
+ },
+ {
+  "name": "gestalt-text",
+  "url": "https://gestalt.pinterest.systems/web/text",
+  "status": 200,
+  "finalUrl": "https://gestalt.pinterest.systems/v1/web/text",
+  "title": "Text - Gestalt",
+  "textLen": 22062
+ },
+ {
+  "name": "gestalt-new-home",
+  "url": "https://gestalt.pinterest.systems/",
+  "status": 200,
+  "finalUrl": "https://gestalt.pinterest.systems/",
+  "title": "Welcome to Gestalt - Pinterest's Design System",
+  "textLen": 1249
+ },
+ {
+  "name": "pinterest-accessibility",
+  "url": "https://policy.pinterest.com/en/accessibility",
+  "status": 404,
+  "finalUrl": "https://policy.pinterest.com/en/accessibility",
+  "title": "Pinterest Policy",
+  "textLen": 1074
+ },
+ {
+  "name": "ebayinc-accessibility",
+  "url": "https://www.ebayinc.com/accessibility/",
+  "status": 403,
+  "finalUrl": "https://www.ebayinc.com/accessibility/",
+  "title": "Error Page | eBay",
+  "textLen": 193
+ },
+ {
+  "name": "ebay-accessibility",
+  "url": "https://www.ebay.com/accessibility",
+  "status": 403,
+  "finalUrl": "https://www.ebayinc.com/accessibility/",
+  "title": "Error Page | eBay",
+  "textLen": 193
+ },
+ {
+  "name": "almanac-css-2024",
+  "url": "https://almanac.httparchive.org/en/2024/css",
+  "status": 404,
+  "finalUrl": "https://almanac.httparchive.org/en/2024/css",
+  "title": "Page Not Found",
+  "textLen": 433
+ },
+ {
+  "name": "almanac-css-2025",
+  "url": "https://almanac.httparchive.org/en/2025/css",
+  "status": 404,
+  "finalUrl": "https://almanac.httparchive.org/en/2025/css",
+  "title": "Page Not Found",
+  "textLen": 349
+ },
+ {
+  "name": "almanac-pageweight-2024",
+  "url": "https://almanac.httparchive.org/en/2024/page-weight",
+  "status": 200,
+  "finalUrl": "https://almanac.httparchive.org/en/2024/page-weight",
+  "title": "Page Weight | 2024 | The Web Almanac by HTTP Archive",
+  "textLen": 45262
+ },
+ {
+  "name": "almanac-a11y-2024",
+  "url": "https://almanac.httparchive.org/en/2024/accessibility",
+  "status": 200,
+  "finalUrl": "https://almanac.httparchive.org/en/2024/accessibility",
+  "title": "Accessibility | 2024 | The Web Almanac by HTTP Archive",
+  "textLen": 65181
+ }
+]

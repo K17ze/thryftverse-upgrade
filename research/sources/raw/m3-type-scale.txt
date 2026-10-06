@@ -1,0 +1,5 @@
+URL: https://m3.material.io/styles/typography/type-scale-tokens
+STATUS: 200
+NOTE: Material 3 type scale tokens page
+
+Typography – Material Design 3 This website requires JavaScript.

@@ -1,0 +1,115 @@
+{
+ "generatedAt": "2026-10-05T13:45:35.356Z",
+ "summary": [
+  {
+   "site": "ebay_archive",
+   "file": "ebay_archive-tokens.json",
+   "pages": [
+    {
+     "kind": "home",
+     "vw": 1440,
+     "ok": true,
+     "status": 200,
+     "url": "https://web.archive.org/web/20260601115904/https://www.ebay.com/",
+     "title": "Electronics, Cars, Fashion, Collectibles & More | eBay",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "listing",
+     "vw": 1440,
+     "ok": true,
+     "status": 200,
+     "url": "https://web.archive.org/web/20260102071219/https://www.ebay.com/splashui/challenge?ap=1&appName=orch&ru=https%3A%2F%2Fwww.ebay.com%2Fsch%2Fi.html%3F_nkw%3Dsneakers&iid=472127d2-5882-41ab-9ea6-0e4417404d74&iim=KMjA3Lja&iia=AxI0MS4yhZ&iiz=aRrMzEuMTk*zFw",
+     "title": "Wayback Machine",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "home",
+     "vw": 390,
+     "ok": true,
+     "status": 200,
+     "url": "https://web.archive.org/web/20260601115904/https://www.ebay.com/",
+     "title": "Electronics, Cars, Fashion, Collectibles & More | eBay",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "listing",
+     "vw": 390,
+     "ok": true,
+     "status": 200,
+     "url": "https://web.archive.org/web/20260102071219/https://www.ebay.com/splashui/challenge?ap=1&appName=orch&ru=https%3A%2F%2Fwww.ebay.com%2Fsch%2Fi.html%3F_nkw%3Dsneakers&iid=472127d2-5882-41ab-9ea6-0e4417404d74&iim=KMjA3Lja&iia=AxI0MS4yhZ&iiz=aRrMzEuMTk*zFw",
+     "title": "Wayback Machine",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "pdp",
+     "vw": null,
+     "ok": false,
+     "status": null,
+     "title": null,
+     "blocked": null,
+     "err": "could not resolve a product-detail href from the listing page"
+    }
+   ]
+  },
+  {
+   "site": "etsy_archive",
+   "file": "etsy_archive-tokens.json",
+   "pages": [
+    {
+     "kind": "home",
+     "vw": 1440,
+     "ok": true,
+     "status": 200,
+     "url": "https://web.archive.org/web/20260601172910/https://www.etsy.com/",
+     "title": "Etsy - Shop for handmade, vintage, custom, and unique gifts for everyo",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "listing",
+     "vw": 1440,
+     "ok": true,
+     "status": 404,
+     "url": "https://web.archive.org/web/20260601172910/https://www.etsy.com/search?q=vintage%20jacket",
+     "title": "Wayback Machine",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "home",
+     "vw": 390,
+     "ok": true,
+     "status": 200,
+     "url": "https://web.archive.org/web/20260601172910/https://www.etsy.com/",
+     "title": "Etsy - Shop for handmade, vintage, custom, and unique gifts for everyo",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "listing",
+     "vw": 390,
+     "ok": true,
+     "status": 404,
+     "url": "https://web.archive.org/web/20260601172910/https://www.etsy.com/search?q=vintage%20jacket",
+     "title": "Wayback Machine",
+     "blocked": [],
+     "err": null
+    },
+    {
+     "kind": "pdp",
+     "vw": null,
+     "ok": false,
+     "status": null,
+     "title": null,
+     "blocked": null,
+     "err": "could not resolve a product-detail href from the listing page"
+    }
+   ]
+  }
+ ]
+}

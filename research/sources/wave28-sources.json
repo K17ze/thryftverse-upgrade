@@ -1,0 +1,87 @@
+[
+  {
+    "id": "ebay-skin-home",
+    "url": "https://opensource.ebay.com/skin/",
+    "note": "Wave28 R1 - eBay skin public home (GitHub repo archived 2025-04, npm latest 19.37.0): where the live source of truth moved."
+  },
+  {
+    "id": "ebay-skin-npm-latest",
+    "url": "https://registry.npmjs.org/@ebay%2Fskin/latest",
+    "note": "Wave28 R1 - freshest @ebay/skin version + publish date + scripts (stylelint/lint gates) as primary evidence of active DS release cadence."
+  },
+  {
+    "id": "ebay-evo-css-tokens-2026",
+    "url": "https://opensource.ebay.com/evo-web/components/tokens/css",
+    "note": "Wave28 R1 - re-harvest of eBay token CSS component (baseline already stored at research/raw-2026-10/docs/ebay-evo-css-tokens.txt) to detect drift since 2026-10-04 harvest."
+  },
+  {
+    "id": "ebay-skin-playwright-workflow",
+    "url": "https://raw.githubusercontent.com/pinterest/gestalt/master/.github/workflows/playwright.yml",
+    "note": "Wave28 R1 - PRIMARY: Pinterest Gestalt sharded Playwright integration-test workflow (5 shards, chromium, build before tests, artifact upload). Evidence for CI-enforced UI regression."
+  },
+  {
+    "id": "gestalt-playwright-spec-surface",
+    "url": "https://api.github.com/repos/pinterest/gestalt/contents/playwright",
+    "note": "Wave28 R1 - PRIMARY: layout of Gestalt's playwright directory (spec structure, fixtures) via GitHub contents API."
+  },
+  {
+    "id": "gestalt-visual-test-surface",
+    "url": "https://api.github.com/repos/pinterest/gestalt/contents/web/whats_new",
+    "note": "Wave28 R1 - PRIMARY: whats_new directory listing = public changelog surface; also probes visual test infrastructure presence."
+  },
+  {
+    "id": "depop-app-store-release-notes",
+    "url": "https://api.github.com/repos/monzs/Depop-UI-Redesign/contents/",
+    "note": "Wave28 R2 placeholder - Depop surface probe. Will be replaced by direct Depop sources after DDG triage."
+  },
+  {
+    "id": "axe-core-latest",
+    "url": "https://registry.npmjs.org/axe-core/latest",
+    "note": "Wave28 R3 - axe-core latest version + release date (our web lockfile pins 4.13.0 via @axe-core/playwright? verify) to size the a11y scanner upgrade."
+  },
+  {
+    "id": "wcag22-quickref",
+    "url": "https://www.w3.org/TR/WCAG22/",
+    "note": "Wave28 R3 - WCAG 2.2 normative reference snapshot for the a11y gate rule set (target size, focus appearance, dragging movements, consistent help)."
+  },
+  {
+    "id": "eaa-compliance-guide-2026",
+    "url": "https://accessibility.build/compliance/eaa",
+    "note": "Wave28 R3 - European Accessibility Act compliance state as of 2026-09 review: e-commerce scope, enforcement, EN 301 549 mapping. Relevant because we deploy in the EU."
+  },
+  {
+    "id": "eaa-frontend-guide",
+    "url": "https://www.thefrontendcompany.com/posts/european-accessibility-act-guide",
+    "note": "Wave28 R3 - practitioner view of EAA obligations for a web storefront (secondary, practitioner)."
+  },
+  {
+    "id": "cwv-thresholds-2026",
+    "url": "https://web.dev/articles/vitals",
+    "note": "Wave28 R4 - Core Web Vitals thresholds and measurement guidance (LCP/INP/CLS) for the per-surface performance-budget gate."
+  },
+  {
+    "id": "nextjs-vitals-doc",
+    "url": "https://nextjs.org/docs/app/building-your-application/optimize/measure-core-web-vitals",
+    "note": "Wave28 R4 - Next.js App Router guidance for reporting Web Vitals with next/vitals; we are on next 15.5.26."
+  },
+  {
+    "id": "playwright-visual-comparison-doc",
+    "url": "https://playwright.dev/docs/other-assertions-screenshot",
+    "note": "Wave28 R4 - Playwright built-in screenshot comparison (toHaveScreenshot) semantics: maxDiffPixelRatio, mask, animations disabled by default, CI vs local baselines."
+  },
+  {
+    "id": "baymard-category-experience-2026",
+    "url": "https://www.baymard.com/blog/product-grid-usability",
+    "note": "Wave28 R5 - Baymard product-grid / listing-page research signals for tile hierarchy and pagination quality."
+  },
+  {
+    "id": "baymard-search-usability-2026",
+    "url": "https://www.baymard.com/blog/search-usability",
+    "note": "Wave28 R5 - Baymard e-commerce search usability findings for the search-surface polish candidates."
+  },
+  {
+    "id": "pinterest-engineering-visual-ai-2026",
+    "url": "https://medium.com/pinterest-engineering/product-discovery-with-generative-ai-bb8b0a4b5dfc",
+    "note": "Wave28 R5 - Pinterest engineering posture on visual/AI product discovery (secondary) to keep the visual-search roadmap honest."
+  }
+]

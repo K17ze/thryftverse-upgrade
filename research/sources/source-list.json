@@ -1,0 +1,102 @@
+[
+  {
+    "id": "evo-global-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/skin/dist/global/global.css",
+    "note": "eBay Evo skin global tokens"
+  },
+  {
+    "id": "evo-button-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/skin/dist/button/button.css",
+    "note": "eBay button component css"
+  },
+  {
+    "id": "evo-card-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/skin/dist/card/card.css",
+    "note": "eBay card component css"
+  },
+  {
+    "id": "evo-item-tile-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/skin/dist/item-tile/item-tile.css",
+    "note": "eBay search results item tile css"
+  },
+  {
+    "id": "evo-filter-button-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/skin/dist/filter-button/filter-button.css",
+    "note": "eBay filter button css"
+  },
+  {
+    "id": "evo-badge-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/skin/dist/badge/badge.css",
+    "note": "eBay badge css"
+  },
+  {
+    "id": "evo-typography-css",
+    "url": "https://raw.githubusercontent.com/eBay/evo-web/HEAD/packages/evo-typography/dist/evo-typography.css",
+    "note": "eBay Evo type scale tokens"
+  },
+  {
+    "id": "gestalt-tokens-doc",
+    "url": "https://raw.githubusercontent.com/pinterest/gestalt/HEAD/docs/pages/foundations/design_tokens/overview.tsx",
+    "note": "Pinterest Gestalt design tokens docs"
+  },
+  {
+    "id": "gestalt-masonry-doc",
+    "url": "https://raw.githubusercontent.com/pinterest/gestalt/HEAD/docs/pages/web/masonry.tsx",
+    "note": "Pinterest Gestalt Masonry docs"
+  },
+  {
+    "id": "gestalt-searchguide-doc",
+    "url": "https://raw.githubusercontent.com/pinterest/gestalt/HEAD/docs/pages/web/searchguide.tsx",
+    "note": "Pinterest Gestalt SearchGuide docs"
+  },
+  {
+    "id": "gestalt-button-doc",
+    "url": "https://raw.githubusercontent.com/pinterest/gestalt/HEAD/docs/pages/web/button.tsx",
+    "note": "Pinterest Gestalt Button docs"
+  },
+  {
+    "id": "m3-type-scale",
+    "url": "https://m3.material.io/styles/typography/type-scale-tokens",
+    "note": "Material 3 type scale tokens page"
+  },
+  {
+    "id": "apple-hig-typography",
+    "url": "https://developer.apple.com/design/human-interface-guidelines/typography",
+    "note": "Apple HIG typography"
+  },
+  {
+    "id": "apple-hig-buttons",
+    "url": "https://developer.apple.com/design/human-interface-guidelines/buttons",
+    "note": "Apple HIG buttons"
+  },
+  {
+    "id": "shadcn-theming",
+    "url": "https://ui.shadcn.com/docs/theming",
+    "note": "shadcn default radius token (the AI-default)"
+  },
+  {
+    "id": "wcag-contrast",
+    "url": "https://www.w3.org/TR/WCAG21/#contrast-minimum",
+    "note": "WCAG 2.1 contrast requirements"
+  },
+  {
+    "id": "baymard-abandonment",
+    "url": "https://baymard.com/lists/cart-abandonment-rate",
+    "note": "Baymard cart abandonment research"
+  },
+  {
+    "id": "laws-of-ux",
+    "url": "https://lawsofux.com/",
+    "note": "Laws of UX corpus"
+  },
+  {
+    "id": "nn-g-design-systems",
+    "url": "https://www.nngroup.com/articles/design-systems-101/",
+    "note": "NN/g design systems primer"
+  },
+  {
+    "id": "webaim-contrast",
+    "url": "https://webaim.org/articles/contrast/",
+    "note": "WebAIM contrast guidance"
+  }
+]

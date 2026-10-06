@@ -1,0 +1,9 @@
+URL: https://api.github.com/repos/monzs/Depop-UI-Redesign/contents/
+STATUS: 404
+NOTE: Wave28 R2 placeholder - Depop surface probe. Will be replaced by direct Depop sources after DDG triage.
+
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/repos/contents#get-repository-content",
+  "status": "404"
+}

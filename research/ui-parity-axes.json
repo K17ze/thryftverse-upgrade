@@ -1,0 +1,113 @@
+[
+  {
+    "id": "A1-radius",
+    "name": "Radius / containment grammar",
+    "patterns": {
+      "pill rounded-full": "\\\\brounded-full\\\\b",
+      "named rungs used": "\\\\brounded-(sm|md|lg|xl|xxl|rail|chat|sheet|full)\\\\b",
+      "arbitrary rounded-[Npx]": "\\\\brounded-\\\\[[^\\\\]]+\\\\]",
+      "inline numeric borderRadius": "borderRadius:\\\\s*\\\\d"
+    },
+    "benchmark": "Pinterest Gestalt sema/rounding = 0,4,8,12,16,20,24,28,32,pill,circle built on a 4px unit (11 named roles); eBay skin uses var(--border-radius-100/150) for cards and var(--btn-border-radius,16/20/24px) for buttons. Rule: role-named rungs, no raw numbers in components."
+  },
+  {
+    "id": "A2-typography",
+    "name": "Type role grammar",
+    "patterns": {
+      "named type roles": "\\\\btext-(micro|caption|meta|label|body|body-emphasis|body-large|section-title|item-title|price-list|screen-title|price-hero|hero|editorial-title|editorial-hero|editorial-display|wordmark|eyebrow|h1|h2|h3)\\\\b",
+      "arbitrary text-[Npx]": "\\\\btext-\\\\[\\\\d+(\\\\.\\\\d+)?px\\\\]",
+      "arbitrary text-[N]": "\\\\btext-\\\\[\\\\d+\\\\](?![a-z])",
+      "arbitrary leading-[N]": "\\\\bleading-\\\\[[^\\\\]]+\\\\]",
+      "arbitrary tracking-[N]": "\\\\btracking-\\\\[[^\\\\]]+\\\\]",
+      "uppercase label overrides": "\\\\buppercase\\\\b",
+      "inline fontSize": "fontSize:\\\\s*\\\\d"
+    },
+    "benchmark": "eBay skin ships role classes giant-3(52lh)/giant-2(46)/giant-1(40)/large-2(32)/large-1(28)/medium(24)/regular(20)/small(16) plus product-title and section-title role variants; M3 publishes a 15-role scale with fixed size/line-height/weight; Gestalt comp-web-font tunes line-height per writing system (ja/th/vi/tall scripts)."
+  },
+  {
+    "id": "A3-spacing",
+    "name": "Spacing / rhythm grammar",
+    "patterns": {
+      "arbitrary gap-[N]": "\\\\bgap(?:-x|-y)?-\\\\[\\\\d",
+      "arbitrary padding utility": "\\\\bp(?:x|y|t|b|l|r)?-\\\\[\\\\d",
+      "arbitrary margin utility": "\\\\bm(?:x|y|t|b|l|r)?-\\\\[\\\\d",
+      "inline numeric padding": "padding:\\\\s*\\\\d",
+      "inline numeric margin": "margin:\\\\s*\\\\d",
+      "inline fixed height": "height:\\\\s*\\\\d{2,}"
+    },
+    "benchmark": "Gestalt base/rounding.unit=4px drives a sema/space scale consumed by components; eBay global.css consumes var(--spacing-100) rather than raw px; M3 layout is a 4dp grid with named gutter tokens."
+  },
+  {
+    "id": "A4-motion",
+    "name": "Motion grammar",
+    "patterns": {
+      "literal transition duration": "transition:[^;\\\\n]{0,160}\\\\d+m?s",
+      "literal animation duration": "animation:[^;\\\\n]{0,160}\\\\d+m?s",
+      "tailwind duration-[N]": "\\\\bduration-\\\\[",
+      "tailwind animate-* presets": "\\\\banimate-(spin|pulse|bounce|ping)\\\\b",
+      "reduced-motion respected": "prefers-reduced-motion|useReducedMotion|accessibilityReduceMotion"
+    },
+    "benchmark": "Gestalt sema/motion names intents (enter/exit/fadein/fadeout/on/off) and maps them to duration tokens (200/300ms) plus named easings (bounce/lateral/exit); M3 motion tokens define duration + easing scales per intent."
+  },
+  {
+    "id": "A5-chrome",
+    "name": "Chrome / elevation grammar",
+    "patterns": {
+      "tailwind shadow utilities": "\\\\bshadow-(sm|md|lg|xl|2xl)\\\\b",
+      "css box-shadow": "box-shadow:",
+      "backdrop blur chrome": "backdrop-blur",
+      "gradient chrome": "bg-gradient-to|bg-linear-to|from-\\\\[",
+      "hairline borders": "\\\\bborder\\\\s+border-",
+      "surface fills": "\\\\bbg-surface(-alt|-raised|-elevated)?\\\\b",
+      "rn shadow props": "shadowColor|shadowOpacity|shadowRadius"
+    },
+    "benchmark": "Pinterest ships elevation as tokens (sema/elevation light+dark) with rules on when elevation is allowed; M3 expresses elevation primarily via tonal surface overlays, not drop shadows; eBay card.css uses var(--border-radius-*) plus flat fills."
+  },
+  {
+    "id": "A6-imagery",
+    "name": "Media / imagery grammar",
+    "patterns": {
+      "forced cover crop": "object-fit:\\\\s*cover|object-cover|contentFit=.(cover)",
+      "forced contain": "object-fit:\\\\s*contain|object-contain|contentFit=.(contain)",
+      "arbitrary aspect ratio": "aspect-\\\\[|aspectRatio:\\\\s*\\\\d",
+      "image placeholder / progressive load": "blurDataURL|placeholderBlurhash|thumbhash|blurhash|Thumbnail placeholder"
+    },
+    "benchmark": "Pinterest renders a variable-height masonry off a fixed column width (Gestalt Masonry keeps item height in the component, gutter from tokens); eBay item-tile.css defines a dedicated media radius token for search tiles; market apps default to portrait crops derived from the source aspect."
+  },
+  {
+    "id": "A7-state",
+    "name": "Loading / empty / error state grammar",
+    "patterns": {
+      "skeleton usage": "Skeleton",
+      "spinner presets": "animate-spin",
+      "status announcement regions": "aria-live=|role=.status",
+      "busy state": "aria-busy",
+      "empty-state components": "EmptyState|EmptyView|NoResults",
+      "error boundary usage": "ErrorBoundary|error.tsx|not-found"
+    },
+    "benchmark": "Baymard: 17 pct of major e-commerce sites show no results page feedback; M3/Gestalt both require explicit progress, empty and error states as first-class component states."
+  },
+  {
+    "id": "A8-a11y",
+    "name": "Accessible-name and input grammar",
+    "patterns": {
+      "aria-label usage": "aria-label=",
+      "bare glyph characters": "[▲▼↑↓★✓✔•→×]",
+      "icon-only buttons without label": "aria-hidden=true",
+      "focus visibility utilities": "focus-visible|focusRing|focusRingColor",
+      "touch target sizing": "minHeight:\\\\s*4[4-9]|minHeight:\\\\s*[5-9][0-9]|minHeight:\\\\s*[1-9][0-9]{2,}"
+    },
+    "benchmark": "WCAG 2.1 SC 1.4.3/1.4.11 (4.5:1 text, 3:1 UI components); Apple HIG 44x44pt minimum hit target; Material 3 48dp target; eBay skin ships focus/focus-outline mixins per component."
+  },
+  {
+    "id": "A9-trust",
+    "name": "Trust / truthfulness grammar",
+    "patterns": {
+      "unverified aggregate claims": "thousands of|hundreds of|trusted by",
+      "placeholder or fixture copy": "coming soon|Lorem|placeholder|TODO|FIXME",
+      "review count surfaced": "reviewCount|reviews\\\\b",
+      "verified/authentic signal": "verified|authenticity|buyer protection"
+    },
+    "benchmark": "Baymard + FTC substantiation rules: aggregate social proof must be evidenced; market apps surface rating with review COUNT (a 4.6 with 500 reviews outperforms a 5.0 with 6) and confine trust badges to PDP/checkout."
+  }
+]

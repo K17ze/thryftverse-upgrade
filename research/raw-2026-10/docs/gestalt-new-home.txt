@@ -1,0 +1,39 @@
+URL: https://gestalt.pinterest.systems/
+FINAL: https://gestalt.pinterest.systems/
+TITLE: Welcome to Gestalt - Pinterest's Design System
+STATUS: 200
+
+Skip to main content
+Home page
+Gestalt
+Gestalt 1.0
+; Opens a new tab
+Login
+Pinterest’s Design System
+We’re here to help you build experiences that inspire
+people to create the life they love
+Get Started
+Explore our standards, docs, and guidelines for quality experiences at scale.
+Foundations
+Guidelines on our color palettes, typography, iconography, and design principles.
+Components
+A robust library of ready-to-use UI components for building intuitive, delightful experiences.
+Gestalt is for everyone making Pinterest’s product
+The system is for all team members—from Designers and Engineers to Product Managers and Marketers. It fuels every part of Pinterest’s product experience with a shared language and reusable code.
+QA News and articles
+Product design
+Leadership
+Mentorship
+Design systems
+Reasons to mentor high schoolers: Reflections from my first year
+It was the mid ’80s, I was in junior high school and I was stoked to find out that we had a substitute teacher for one class that day.
+Read more
+Accessibility
+Product design
+Inclusive research and design
+How we work
+Design systems
+Accessible design is easier than you think
+Easy-to-follow guidelines can make accessibility part of your everyday design process
+Read more
+Pinterest 2026

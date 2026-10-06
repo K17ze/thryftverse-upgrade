@@ -1,0 +1,671 @@
+{
+ "site": "etsy",
+ "label": "Etsy",
+ "urls": {
+  "home": "https://www.etsy.com/",
+  "listing": "https://www.etsy.com/search?q=vintage%20jacket"
+ },
+ "generatedAt": "2026-10-05T13:41:35.686Z",
+ "pages": [
+  {
+   "site": "etsy",
+   "kind": "home",
+   "requestedUrl": "https://www.etsy.com/",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "startedAt": "2026-10-05T13:41:35.863Z",
+   "httpStatus": 403,
+   "responseHeaders": {
+    "accept-ch": "Sec-CH-UA,Sec-CH-UA-Mobile,Sec-CH-UA-Platform,Sec-CH-UA-Arch,Sec-CH-UA-Full-Version-List,Sec-CH-UA-Model,Sec-CH-Device-Memory,Sec-CH-UA-Platform-Version",
+    "accept-ranges": "bytes",
+    "access-control-allow-credentials": "true",
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "x-dd-b, x-set-cookie",
+    "cache-control": "max-age=0, private, no-cache, no-store, must-revalidate",
+    "charset": "utf-8",
+    "content-length": "779",
+    "content-type": "text/html;charset=utf-8",
+    "date": "Mon, 05 Oct 2026 13:41:35 GMT",
+    "pragma": "no-cache",
+    "server": "DataDome",
+    "via": "1.1 varnish",
+    "x-cache": "MISS",
+    "x-cache-hits": "0",
+    "x-datadome": "protected",
+    "x-datadome-cid": "AHrlqAAAAAMAZxGK3mRUW38AUgCpEA==",
+    "x-datadome-riskscore": "0.13294195063092398",
+    "x-dd-b": "259",
+    "x-fastly-backend-reqs": "26",
+    "x-served-by": "cache-lcy-eglc8600058-LCY",
+    "x-timer": "S1791207696.971135,VS0,VE5"
+   },
+   "consentClicked": [],
+   "extract": {
+    "pageFacts": {
+     "url": "https://www.etsy.com/",
+     "title": "etsy.com",
+     "lang": "en",
+     "readyState": "complete",
+     "viewport": {
+      "w": 1440,
+      "h": 900,
+      "dpr": 1,
+      "scrollY": 0
+     },
+     "bodyTextLen": 0,
+     "bodyTextHead": "",
+     "blockPatternsMatched": [],
+     "iframeCount": 1,
+     "captchaIframes": [
+      "https://geo.captcha-delivery.com/interstitial/?initialCid=AHrlqAAAAAMAZxGK3mRUW38AUgCpEA%3D%3D&hash=D013AA612AB2224D03B2"
+     ],
+     "dialogs": [],
+     "consentMarkers": {
+      "oneTrust": false,
+      "cookiebot": false,
+      "usercentrics": false,
+      "quantcast": false,
+      "trustarc": false,
+      "genericCookieText": false
+     },
+     "scripts": [],
+     "metaGenerator": null,
+     "htmlClasses": "",
+     "bodyClasses": "",
+     "frameworkHints": {
+      "nextData": false,
+      "nextFlight": false,
+      "nuxt": false,
+      "reactRoot": false,
+      "webpackChunks": 0,
+      "styledComponents": false,
+      "emotion": false,
+      "tailwindLike": 0
+     },
+     "perf": {
+      "domContentLoaded": 1100,
+      "loadEvent": 1387,
+      "transferSizeKB": 1,
+      "fcp": null,
+      "resourceCount": 3
+     }
+    },
+    "cssVars": {
+     "definedInRules": [],
+     "definedCount": 0,
+     "sheetStats": {
+      "totalSheets": 1,
+      "readableSheets": 1,
+      "blockedSheets": 0,
+      "rulesScanned": 5
+     },
+     "computedOnHtml": {
+      "total": 0,
+      "sample": {}
+     },
+     "computedOnBody": {
+      "total": 0,
+      "sample": {}
+     }
+    },
+    "fonts": {
+     "stacks": [],
+     "bodyComputed": "\"Times New Roman\"",
+     "htmlComputed": "\"Times New Roman\""
+    },
+    "typeScale": [],
+    "radii": [],
+    "shadows": [],
+    "motion": [],
+    "maxWidths": [],
+    "grids": [],
+    "backgrounds": [],
+    "buttonHeights": [],
+    "buttonSamplesTotal": 0,
+    "chipHeights": [],
+    "tiles": {
+     "detected": false,
+     "tiles": 0,
+     "note": "fewer than 3 tile candidates — page may be blocked/empty"
+    },
+    "chrome": {
+     "headers": [],
+     "bottomBars": [],
+     "containers": [],
+     "stickyCount": 0,
+     "fixedCount": 0,
+     "widestContentBox": 1440
+    },
+    "elementCensusCount": 1
+   },
+   "extractAfterScroll": {
+    "chrome": [],
+    "headerStillPinned": null,
+    "scrollY": 0
+   },
+   "screenshot": "shots/etsy-home-1440.png",
+   "cssAndJsResponses": [
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/i.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/interstitial.1.33.1.202610050.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/captcha.1.34.1.202610051.js"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/common/fonts/roboto/font-face.css"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/captcha/assets/tpl/6dc485c0c428c35b53577b146dc6f9179f55ef9ad41b327a2a179998839364bf/"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "site": "etsy",
+   "kind": "listing",
+   "requestedUrl": "https://www.etsy.com/search?q=vintage%20jacket",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "startedAt": "2026-10-05T13:41:43.563Z",
+   "httpStatus": 403,
+   "responseHeaders": {
+    "accept-ch": "Sec-CH-UA,Sec-CH-UA-Mobile,Sec-CH-UA-Platform,Sec-CH-UA-Arch,Sec-CH-UA-Full-Version-List,Sec-CH-UA-Model,Sec-CH-Device-Memory,Sec-CH-UA-Platform-Version",
+    "accept-ranges": "bytes",
+    "access-control-allow-credentials": "true",
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "x-dd-b, x-set-cookie",
+    "cache-control": "max-age=0, private, no-cache, no-store, must-revalidate",
+    "charset": "utf-8",
+    "content-length": "801",
+    "content-type": "text/html;charset=utf-8",
+    "date": "Mon, 05 Oct 2026 13:41:43 GMT",
+    "pragma": "no-cache",
+    "server": "DataDome",
+    "via": "1.1 varnish",
+    "x-cache": "MISS",
+    "x-cache-hits": "0",
+    "x-datadome": "protected",
+    "x-datadome-cid": "AHrlqAAAAAMAQjPaw8tpJfsAUgCpEA==",
+    "x-datadome-riskscore": "0.13294195063092398",
+    "x-dd-b": "259",
+    "x-fastly-backend-reqs": "19",
+    "x-served-by": "cache-lcy-eglc8600029-LCY",
+    "x-timer": "S1791207704.519789,VS0,VE6"
+   },
+   "consentClicked": [],
+   "extract": {
+    "pageFacts": {
+     "url": "https://www.etsy.com/search?q=vintage%20jacket",
+     "title": "etsy.com",
+     "lang": "en",
+     "readyState": "complete",
+     "viewport": {
+      "w": 1440,
+      "h": 900,
+      "dpr": 1,
+      "scrollY": 0
+     },
+     "bodyTextLen": 0,
+     "bodyTextHead": "",
+     "blockPatternsMatched": [],
+     "iframeCount": 1,
+     "captchaIframes": [
+      "https://geo.captcha-delivery.com/interstitial/?initialCid=AHrlqAAAAAMAQjPaw8tpJfsAUgCpEA%3D%3D&hash=D013AA612AB2224D03B2"
+     ],
+     "dialogs": [],
+     "consentMarkers": {
+      "oneTrust": false,
+      "cookiebot": false,
+      "usercentrics": false,
+      "quantcast": false,
+      "trustarc": false,
+      "genericCookieText": false
+     },
+     "scripts": [],
+     "metaGenerator": null,
+     "htmlClasses": "",
+     "bodyClasses": "",
+     "frameworkHints": {
+      "nextData": false,
+      "nextFlight": false,
+      "nuxt": false,
+      "reactRoot": false,
+      "webpackChunks": 0,
+      "styledComponents": false,
+      "emotion": false,
+      "tailwindLike": 0
+     },
+     "perf": {
+      "domContentLoaded": 983,
+      "loadEvent": 1307,
+      "transferSizeKB": 1,
+      "fcp": null,
+      "resourceCount": 3
+     }
+    },
+    "cssVars": {
+     "definedInRules": [],
+     "definedCount": 0,
+     "sheetStats": {
+      "totalSheets": 1,
+      "readableSheets": 1,
+      "blockedSheets": 0,
+      "rulesScanned": 5
+     },
+     "computedOnHtml": {
+      "total": 0,
+      "sample": {}
+     },
+     "computedOnBody": {
+      "total": 0,
+      "sample": {}
+     }
+    },
+    "fonts": {
+     "stacks": [],
+     "bodyComputed": "\"Times New Roman\"",
+     "htmlComputed": "\"Times New Roman\""
+    },
+    "typeScale": [],
+    "radii": [],
+    "shadows": [],
+    "motion": [],
+    "maxWidths": [],
+    "grids": [],
+    "backgrounds": [],
+    "buttonHeights": [],
+    "buttonSamplesTotal": 0,
+    "chipHeights": [],
+    "tiles": {
+     "detected": false,
+     "tiles": 0,
+     "note": "fewer than 3 tile candidates — page may be blocked/empty"
+    },
+    "chrome": {
+     "headers": [],
+     "bottomBars": [],
+     "containers": [],
+     "stickyCount": 0,
+     "fixedCount": 0,
+     "widestContentBox": 1440
+    },
+    "elementCensusCount": 1
+   },
+   "extractAfterScroll": {
+    "chrome": [],
+    "headerStillPinned": null,
+    "scrollY": 0
+   },
+   "screenshot": "shots/etsy-listing-1440.png",
+   "cssAndJsResponses": [
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/i.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/interstitial.1.33.1.202610050.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/captcha.1.34.1.202610051.js"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/captcha/assets/tpl/6dc485c0c428c35b53577b146dc6f9179f55ef9ad41b327a2a179998839364bf/"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/common/fonts/roboto/font-face.css"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "site": "etsy",
+   "kind": "home",
+   "requestedUrl": "https://www.etsy.com/",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "startedAt": "2026-10-05T13:41:50.965Z",
+   "httpStatus": 403,
+   "responseHeaders": {
+    "accept-ch": "Sec-CH-UA,Sec-CH-UA-Mobile,Sec-CH-UA-Platform,Sec-CH-UA-Arch,Sec-CH-UA-Full-Version-List,Sec-CH-UA-Model,Sec-CH-Device-Memory,Sec-CH-UA-Platform-Version",
+    "accept-ranges": "bytes",
+    "access-control-allow-credentials": "true",
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "x-dd-b, x-set-cookie",
+    "cache-control": "max-age=0, private, no-cache, no-store, must-revalidate",
+    "charset": "utf-8",
+    "content-length": "779",
+    "content-type": "text/html;charset=utf-8",
+    "date": "Mon, 05 Oct 2026 13:41:51 GMT",
+    "pragma": "no-cache",
+    "server": "DataDome",
+    "via": "1.1 varnish",
+    "x-cache": "MISS",
+    "x-cache-hits": "0",
+    "x-datadome": "protected",
+    "x-datadome-cid": "AHrlqAAAAAMArykkPiwOwFgAUgCpEA==",
+    "x-datadome-riskscore": "0.13294195063092398",
+    "x-dd-b": "259",
+    "x-fastly-backend-reqs": "38",
+    "x-served-by": "cache-lcy-eglc8600061-LCY",
+    "x-timer": "S1791207711.031360,VS0,VE5"
+   },
+   "consentClicked": [],
+   "extract": {
+    "pageFacts": {
+     "url": "https://www.etsy.com/",
+     "title": "etsy.com",
+     "lang": "en",
+     "readyState": "complete",
+     "viewport": {
+      "w": 390,
+      "h": 844,
+      "dpr": 1,
+      "scrollY": 0
+     },
+     "bodyTextLen": 0,
+     "bodyTextHead": "",
+     "blockPatternsMatched": [],
+     "iframeCount": 1,
+     "captchaIframes": [
+      "https://geo.captcha-delivery.com/interstitial/?initialCid=AHrlqAAAAAMArykkPiwOwFgAUgCpEA%3D%3D&hash=D013AA612AB2224D03B2"
+     ],
+     "dialogs": [],
+     "consentMarkers": {
+      "oneTrust": false,
+      "cookiebot": false,
+      "usercentrics": false,
+      "quantcast": false,
+      "trustarc": false,
+      "genericCookieText": false
+     },
+     "scripts": [],
+     "metaGenerator": null,
+     "htmlClasses": "",
+     "bodyClasses": "",
+     "frameworkHints": {
+      "nextData": false,
+      "nextFlight": false,
+      "nuxt": false,
+      "reactRoot": false,
+      "webpackChunks": 0,
+      "styledComponents": false,
+      "emotion": false,
+      "tailwindLike": 0
+     },
+     "perf": {
+      "domContentLoaded": 1071,
+      "loadEvent": 1382,
+      "transferSizeKB": 1,
+      "fcp": null,
+      "resourceCount": 3
+     }
+    },
+    "cssVars": {
+     "definedInRules": [],
+     "definedCount": 0,
+     "sheetStats": {
+      "totalSheets": 1,
+      "readableSheets": 1,
+      "blockedSheets": 0,
+      "rulesScanned": 5
+     },
+     "computedOnHtml": {
+      "total": 0,
+      "sample": {}
+     },
+     "computedOnBody": {
+      "total": 0,
+      "sample": {}
+     }
+    },
+    "fonts": {
+     "stacks": [],
+     "bodyComputed": "\"Times New Roman\"",
+     "htmlComputed": "\"Times New Roman\""
+    },
+    "typeScale": [],
+    "radii": [],
+    "shadows": [],
+    "motion": [],
+    "maxWidths": [],
+    "grids": [],
+    "backgrounds": [],
+    "buttonHeights": [],
+    "buttonSamplesTotal": 0,
+    "chipHeights": [],
+    "tiles": {
+     "detected": false,
+     "tiles": 0,
+     "note": "fewer than 3 tile candidates — page may be blocked/empty"
+    },
+    "chrome": {
+     "headers": [],
+     "bottomBars": [],
+     "containers": [],
+     "stickyCount": 0,
+     "fixedCount": 0,
+     "widestContentBox": null
+    },
+    "elementCensusCount": 1
+   },
+   "extractAfterScroll": {
+    "chrome": [],
+    "headerStillPinned": null,
+    "scrollY": 0
+   },
+   "screenshot": "shots/etsy-home-390.png",
+   "cssAndJsResponses": [
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/i.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/interstitial.1.33.1.202610050.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/captcha.1.34.1.202610051.js"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/captcha/assets/tpl/6dc485c0c428c35b53577b146dc6f9179f55ef9ad41b327a2a179998839364bf/"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/common/fonts/roboto/font-face.css"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "site": "etsy",
+   "kind": "listing",
+   "requestedUrl": "https://www.etsy.com/search?q=vintage%20jacket",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "startedAt": "2026-10-05T13:41:58.377Z",
+   "httpStatus": 403,
+   "responseHeaders": {
+    "accept-ch": "Sec-CH-UA,Sec-CH-UA-Mobile,Sec-CH-UA-Platform,Sec-CH-UA-Arch,Sec-CH-UA-Full-Version-List,Sec-CH-UA-Model,Sec-CH-Device-Memory,Sec-CH-UA-Platform-Version",
+    "accept-ranges": "bytes",
+    "access-control-allow-credentials": "true",
+    "access-control-allow-origin": "*",
+    "access-control-expose-headers": "x-dd-b, x-set-cookie",
+    "cache-control": "max-age=0, private, no-cache, no-store, must-revalidate",
+    "charset": "utf-8",
+    "content-length": "801",
+    "content-type": "text/html;charset=utf-8",
+    "date": "Mon, 05 Oct 2026 13:41:58 GMT",
+    "pragma": "no-cache",
+    "server": "DataDome",
+    "via": "1.1 varnish",
+    "x-cache": "MISS",
+    "x-cache-hits": "0",
+    "x-datadome": "protected",
+    "x-datadome-cid": "AHrlqAAAAAMAkKxc-W7fnekAUgCpEA==",
+    "x-datadome-riskscore": "0.13294195063092398",
+    "x-dd-b": "259",
+    "x-fastly-backend-reqs": "7",
+    "x-served-by": "cache-lcy-eglc8600074-LCY",
+    "x-timer": "S1791207718.459069,VS0,VE6"
+   },
+   "consentClicked": [],
+   "extract": {
+    "pageFacts": {
+     "url": "https://www.etsy.com/search?q=vintage%20jacket",
+     "title": "etsy.com",
+     "lang": "en",
+     "readyState": "complete",
+     "viewport": {
+      "w": 390,
+      "h": 844,
+      "dpr": 1,
+      "scrollY": 0
+     },
+     "bodyTextLen": 0,
+     "bodyTextHead": "",
+     "blockPatternsMatched": [],
+     "iframeCount": 1,
+     "captchaIframes": [
+      "https://geo.captcha-delivery.com/interstitial/?initialCid=AHrlqAAAAAMAkKxc-W7fnekAUgCpEA%3D%3D&hash=D013AA612AB2224D03B2"
+     ],
+     "dialogs": [],
+     "consentMarkers": {
+      "oneTrust": false,
+      "cookiebot": false,
+      "usercentrics": false,
+      "quantcast": false,
+      "trustarc": false,
+      "genericCookieText": false
+     },
+     "scripts": [],
+     "metaGenerator": null,
+     "htmlClasses": "",
+     "bodyClasses": "",
+     "frameworkHints": {
+      "nextData": false,
+      "nextFlight": false,
+      "nuxt": false,
+      "reactRoot": false,
+      "webpackChunks": 0,
+      "styledComponents": false,
+      "emotion": false,
+      "tailwindLike": 0
+     },
+     "perf": {
+      "domContentLoaded": 1096,
+      "loadEvent": 1389,
+      "transferSizeKB": 1,
+      "fcp": null,
+      "resourceCount": 3
+     }
+    },
+    "cssVars": {
+     "definedInRules": [],
+     "definedCount": 0,
+     "sheetStats": {
+      "totalSheets": 1,
+      "readableSheets": 1,
+      "blockedSheets": 0,
+      "rulesScanned": 5
+     },
+     "computedOnHtml": {
+      "total": 0,
+      "sample": {}
+     },
+     "computedOnBody": {
+      "total": 0,
+      "sample": {}
+     }
+    },
+    "fonts": {
+     "stacks": [],
+     "bodyComputed": "\"Times New Roman\"",
+     "htmlComputed": "\"Times New Roman\""
+    },
+    "typeScale": [],
+    "radii": [],
+    "shadows": [],
+    "motion": [],
+    "maxWidths": [],
+    "grids": [],
+    "backgrounds": [],
+    "buttonHeights": [],
+    "buttonSamplesTotal": 0,
+    "chipHeights": [],
+    "tiles": {
+     "detected": false,
+     "tiles": 0,
+     "note": "fewer than 3 tile candidates — page may be blocked/empty"
+    },
+    "chrome": {
+     "headers": [],
+     "bottomBars": [],
+     "containers": [],
+     "stickyCount": 0,
+     "fixedCount": 0,
+     "widestContentBox": null
+    },
+    "elementCensusCount": 1
+   },
+   "extractAfterScroll": {
+    "chrome": [],
+    "headerStillPinned": null,
+    "scrollY": 0
+   },
+   "screenshot": "shots/etsy-listing-390.png",
+   "cssAndJsResponses": [
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/i.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/interstitial.1.33.1.202610050.js"
+    },
+    {
+     "s": 200,
+     "u": "https://ct.captcha-delivery.com/captcha.1.34.1.202610051.js"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/captcha/assets/tpl/6dc485c0c428c35b53577b146dc6f9179f55ef9ad41b327a2a179998839364bf/"
+    },
+    {
+     "s": 200,
+     "u": "https://static.captcha-delivery.com/common/fonts/roboto/font-face.css"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "site": "etsy",
+   "kind": "pdp",
+   "ok": false,
+   "error": "could not resolve a product-detail href from the listing page",
+   "extract": null
+  }
+ ],
+ "resolvedPdp": null
+}

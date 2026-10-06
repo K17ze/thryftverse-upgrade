@@ -1,0 +1,10 @@
+URL: https://gestalt.pinterest.systems/foundations/overview
+FINAL: https://gestalt.pinterest.systems/auth/signin?callbackUrl=%2Ffoundations%2Foverview
+TITLE: Okta Sign In | Gestalt - Pinterest's Design System
+STATUS: 200
+
+Skip to main content
+Signin
+Sign in to Gestalt Internal
+Sign in with Okta
+You need to sign in to access internal pages

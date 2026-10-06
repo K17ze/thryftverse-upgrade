@@ -1,0 +1,30 @@
+URL: https://almanac.httparchive.org/en/2025/css
+FINAL: https://almanac.httparchive.org/en/2025/css
+TITLE: Page Not Found
+STATUS: 404
+
+Skip navigation
+Web Almanac
+By HTTP Archive
+Contributors
+Methodology
+Search
+Table of Contents
+2025
+English
+Error: Page Not Found
+
+404 Not Found: Unsupported chapter requested
+
+Home
+Web Almanac
+By HTTP Archive
+Contributors
+Methodology
+Search
+Table of Contents
+2025
+English
+
+© Web Almanac. Licensed under Apache 2.0.
+Accessibility Statement • RSS Feed

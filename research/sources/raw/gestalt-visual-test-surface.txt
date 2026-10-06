@@ -1,0 +1,9 @@
+URL: https://api.github.com/repos/pinterest/gestalt/contents/web/whats_new
+STATUS: 404
+NOTE: Wave28 R1 - PRIMARY: whats_new directory listing = public changelog surface; also probes visual test infrastructure presence.
+
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/repos/contents#get-repository-content",
+  "status": "404"
+}

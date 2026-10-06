@@ -73,3 +73,25 @@ task reports `t1..t6-*.md`, `adversarial-review-auctions.md`, `rereview-auctions
 - Watchers count — backend doesn't expose it; not fabricated.
 - Web market-topic subscription (`auctions.market`) for hub live freshness.
 - Commit/PR decision pending user — nothing committed.
+
+---
+
+## Wave 17 — eBay parity deep pass (2026-10-03)
+
+**Research** (live eBay Help): bid retraction rules, listing durations/scheduling, relist policy, automatic bidding, second-chance offers. Registry: `.flagship/auction-ebay-parity-2026-10.md`.
+
+**Feature gaps closed**
+- Bid retraction end-to-end (buyer, eBay reason-gated: wrong_amount/description_changed/seller_unreachable; <12h→60min window bound to oldest live manual row). Participation-wide retraction, second-price re-resolution with bidder dedupe, realtime `auction.bid.retracted`, `auction_bid_retracted` notification. Migration 343.
+- Seller cancel-bid (`POST /auctions/:id/bids/:bidId/cancel`, `seller_cancelled` reason).
+- Buy Now withdrawn on first bid — permanent (ever-bid EXISTS gate + `buyNowWithdrawn` on detail; web + mobile CTAs).
+- One-tap Relist (`/auctions/create?relist=<id>` prefill; seller board + ended-state CTAs; `minIncrementGbp` projected so it carries).
+- `watcherCount` on detail → "N watching" meta.
+- Retraction UI web+mobile (reason sheets, "Retracted" ledger rows, private reason labels, realtime).
+
+**UX audit** (`.flagship/wave17/ux-audit-auctions.md`) — 30 findings; closed all 10 P0 + 7 P1 + 9 P2: board revalidation (refetchInterval on all 4 boards), full `auction.*` realtime grammar, server-side mostBids sort, watching-scope pagination + invalidation, fixture buy-now terminal stamp, create-replay identity honesty, guest gate, offline StateGate, labelled Watch CTA, upcoming dock → Watch lot, seller second-chance visibility, skew-corrected deadline, `role=status` announcer, message-seller + share on the room.
+
+**Adversarial review** (`.flagship/wave17/adversarial-review.md`) — 12 findings incl. 2 P0 money-path (settlement price divergence on same-bidder re-resolution; final-12h window bypass). All repaired; migration 344 (analytics view).
+
+**Verification**: web+backend tsc clean · auction suites 202/202 · build 112 routes · smoke 88/88 · journeys 6/6 · ui-contract 17/17.
+
+**Remaining backlog**: P2 minors in adversarial-review.md §12; revise-auction + auto-collect-on-win remain product decisions; DB-dependent test suites need a live postgres.

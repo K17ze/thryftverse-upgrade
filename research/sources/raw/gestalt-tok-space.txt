@@ -1,0 +1,13 @@
+URL: https://raw.githubusercontent.com/pinterest/gestalt/HEAD/packages/gestalt-design-tokens/tokens/vr-theme/base/space.json
+STATUS: 200
+
+{
+  "base": {
+    "space": {
+      "unit": {
+        "value": "4px",
+        "type": "other"
+      }
+    }
+  }
+}
