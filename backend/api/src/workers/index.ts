@@ -45,6 +45,7 @@ import {
   processSearchIndexSync,
   processSupportAgentTurnJob,
   processVendorSyncJob,
+  processVerificationSlaSweep,
 } from './handlers/index.js';
 
 /**
@@ -115,6 +116,9 @@ async function main(): Promise<void> {
       },
       handleOrphanUploadIntentSweepJob: async ({ reason }) => {
         await sweepOrphanedUploadIntents(reason);
+      },
+      handleVerificationSlaSweepJob: async (job) => {
+        await processVerificationSlaSweep({ reason: job.reason, batchSize: job.batchSize });
       },
       handleMediaEmbeddingJob: async (job) => {
         await processMediaEmbeddingJob(job);

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { cancelVerificationRecordForOrder } from './verificationRecord.js';
 
 export type CommercePaymentFailureStatus = 'failed' | 'cancelled';
 
@@ -265,6 +266,14 @@ export async function cancelOrderOnReservationExpiry(
      RETURNING id`,
     [orderId],
   );
+  if (cancelled.rowCount) {
+    // O3: the bound VerificationRecord reaches its 'cancelled' terminal
+    // state with the order (guarded — no-op when migration 355 is absent).
+    await cancelVerificationRecordForOrder(client, {
+      orderId,
+      reason: 'checkout_reservation_expired',
+    });
+  }
   return cancelled.rowCount ? 'cancelled' : 'already_terminal';
 }
 

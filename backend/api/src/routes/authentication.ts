@@ -33,6 +33,11 @@ import {
   type AuthenticationRequest,
   type AuthenticationStatus,
 } from '../lib/authenticationPipeline.js';
+import {
+  getVerificationRecordForOrder,
+  verificationTablesAvailable,
+  type VerificationRecordRow,
+} from '../lib/verificationRecord.js';
 
 type AuthenticationRouteDependencies = {
   app: FastifyInstance;
@@ -154,6 +159,23 @@ export function registerAuthenticationRoutes({
       };
     }
 
+    // O3: the durable VerificationRecord (migration 355) is the artefact of
+    // record — the Redis pipeline remains working state only. When a record
+    // exists the response reports 'durable' persistence and the record id;
+    // absent a record (pre-355 orders, or a create that the SLA sweep has
+    // not yet healed) the response stays honestly 'ephemeral'.
+    let verificationRecord: VerificationRecordRow | null = null;
+    try {
+      if (await verificationTablesAvailable(db)) {
+        verificationRecord = await getVerificationRecordForOrder(db, orderId);
+      }
+    } catch (error) {
+      request.log.warn(
+        { err: error, orderId },
+        'Verification record lookup failed — falling back to pipeline state'
+      );
+    }
+
     // The durable flag is set — read the live pipeline record. A Redis
     // outage must not fail the endpoint: report the request as recorded
     // with no live state rather than 500ing on an order surface.
@@ -184,8 +206,17 @@ export function registerAuthenticationRoutes({
           | AuthenticationStatus
           | 'request_pending',
         request: pipelineRequest ? publicRequestView(pipelineRequest) : null,
+        verificationRecord: verificationRecord
+          ? {
+              id: verificationRecord.id,
+              path: verificationRecord.path,
+              status: verificationRecord.status,
+              verdict: verificationRecord.verdict,
+            }
+          : null,
         storage: {
-          persistence: 'ephemeral',
+          persistence: verificationRecord ? 'durable' : 'ephemeral',
+          verificationRecordId: verificationRecord?.id ?? null,
           recordExpiresAt,
         },
       },
@@ -212,9 +243,65 @@ export function registerAuthenticationRoutes({
         return { ok: false, error: 'Certificate verification unavailable' };
       }
 
+      // O3: the durable VerificationRecord is the source of truth once it
+      // exists (spec §5 — the certificate lookup re-bases on Postgres
+      // rather than the Redis-only store). Certificate payloads never got
+      // a Postgres table of their own, so on a Redis miss resolve the id
+      // against verification_records.certificate_id and return only what
+      // the row itself evidences — never fabricated badge fields
+      // (confidence, authenticator) the record cannot prove.
       if (!result.valid) {
-        reply.code(404);
-        return { ok: false, error: result.error ?? 'Certificate not found' };
+        let recordCertificate: Record<string, unknown> | null = null;
+        try {
+          if (await verificationTablesAvailable(db)) {
+            const recordResult = await db.query<{
+              id: string;
+              order_id: string | null;
+              listing_id: string;
+              status: string;
+              verdict: string | null;
+              method: string | null;
+              authenticity_result: string | null;
+              verdict_recorded_at: string | null;
+            }>(
+              `SELECT id, order_id, listing_id, status, verdict, method,
+                      authenticity_result, verdict_recorded_at::text
+               FROM verification_records
+               WHERE certificate_id = $1
+               LIMIT 1`,
+              [certificateId]
+            );
+            const record = recordResult.rows[0];
+            // Only a completed-positive record backs a public certificate —
+            // a differs/rejected record never vouches for the item.
+            if (record && record.status === 'verified') {
+              recordCertificate = {
+                certificateId,
+                type: 'ORDER_VERIFICATION',
+                listingId: record.listing_id,
+                orderId: record.order_id,
+                verdict: record.verdict,
+                authenticityResult: record.authenticity_result,
+                method: record.method,
+                issuedAt: record.verdict_recorded_at,
+                source: 'verification_record',
+                certificateUrl: `https://thryftverse.com/verify/${certificateId}`,
+              };
+            }
+          }
+        } catch (error) {
+          request.log.warn(
+            { err: error, certificateId },
+            'Certificate record fallback read failed'
+          );
+        }
+
+        if (!recordCertificate) {
+          reply.code(404);
+          return { ok: false, error: result.error ?? 'Certificate not found' };
+        }
+
+        return { ok: true, certificate: recordCertificate };
       }
 
       return { ok: true, certificate: result.certificate };

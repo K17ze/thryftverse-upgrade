@@ -469,6 +469,60 @@ export const config = {
     process.env.SELLER_RISK_TIER_HIGH_RESERVE_PCT,
     15
   ),
+  // ── Order verification (O3 — verification_records, migration 355) ──────
+  /**
+   * Server-owned auto-include threshold for checkout verification —
+   * replaces the fixture-only AUTHENTICATION_THRESHOLD_GBP the web client
+   * previously owned. `orders.subtotal_gbp >= threshold` creates a
+   * remote_check VerificationRecord inside the order transaction even when
+   * the buyer left the toggle off.
+   */
+  verificationAutoIncludeGbp: asNumber(
+    process.env.VERIFICATION_AUTO_INCLUDE_GBP,
+    150
+  ),
+  /** A listing-level verified record stays consumable by checkout for this
+   *  window — mirrors the 1-year certificate TTL in authenticationPipeline. */
+  verificationBadgeValidityDays: asIntegerInRange(
+    'VERIFICATION_BADGE_VALIDITY_DAYS',
+    process.env.VERIFICATION_BADGE_VALIDITY_DAYS,
+    365,
+    1,
+    3650
+  ),
+  /** remote_check verdict SLA — "within 2 business days of paid". */
+  verificationSlaBusinessDays: asIntegerInRange(
+    'VERIFICATION_SLA_BUSINESS_DAYS',
+    process.env.VERIFICATION_SLA_BUSINESS_DAYS,
+    2,
+    1,
+    15
+  ),
+  /** Escalated verdict SLA — "5 business days" after QA escalation. */
+  verificationEscalatedSlaBusinessDays: asIntegerInRange(
+    'VERIFICATION_ESCALATED_SLA_BUSINESS_DAYS',
+    process.env.VERIFICATION_ESCALATED_SLA_BUSINESS_DAYS,
+    5,
+    1,
+    30
+  ),
+  /** Buyer decision window on differs_* verdicts (Vestiaire 72h). */
+  verificationBuyerDecisionWindowHours: asIntegerInRange(
+    'VERIFICATION_BUYER_DECISION_WINDOW_HOURS',
+    process.env.VERIFICATION_BUYER_DECISION_WINDOW_HOURS,
+    72,
+    1,
+    24 * 30
+  ),
+  /** Periodic verification SLA sweep cadence (mark breaches, close windows,
+   *  heal orphan flags). */
+  verificationSlaSweepIntervalMs: asIntegerInRange(
+    'VERIFICATION_SLA_SWEEP_INTERVAL_MS',
+    process.env.VERIFICATION_SLA_SWEEP_INTERVAL_MS,
+    5 * 60 * 1000,
+    30_000,
+    60 * 60 * 1000
+  ),
   paypalClientId: process.env.PAYPAL_CLIENT_ID?.trim() || null,
   paypalClientSecret: process.env.PAYPAL_CLIENT_SECRET?.trim() || null,
   paypalApiBaseUrl:

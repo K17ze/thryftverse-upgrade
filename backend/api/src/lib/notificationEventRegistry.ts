@@ -273,6 +273,38 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     objectExtractor: getOrderObject,
   },
 
+  // VerificationRecord lifecycle (O3 — verification_records). A verdict
+  // lands on the party-visible QC report; differs_* opens the buyer's
+  // 72h decision window, which is why decision_required is an action.
+  order_verification_verdict: {
+    semanticRole: "commerce",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: getOrderObject,
+  },
+  order_verification_decision_required: {
+    semanticRole: "commerce",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: getOrderObject,
+  },
+  order_verification_sla_breached: {
+    semanticRole: "commerce",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: getOrderObject,
+  },
+  order_verification_refund_initiated: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: getOrderObject,
+  },
+
   // Resolution events
   resolution_opened: {
     semanticRole: "system",

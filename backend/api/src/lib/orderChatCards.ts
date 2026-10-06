@@ -42,7 +42,9 @@ export type OrderCommerceCardState =
   | 'extension_requested'
   | 'order_cancelled'
   | 'order_refunded'
-  | 'order_partially_refunded';
+  | 'order_partially_refunded'
+  | 'order_verified'
+  | 'order_verification_failed';
 
 type EmitLog = {
   error(obj: Record<string, unknown>, msg: string): void;
@@ -98,6 +100,8 @@ const CARD_BODY: Record<OrderCommerceCardState, string> = {
   order_cancelled: 'Order cancelled',
   order_refunded: 'Order refunded',
   order_partially_refunded: 'Partial refund issued',
+  order_verified: 'Item verified — matches its listing',
+  order_verification_failed: 'Verification failed — refund initiated',
 };
 
 /**
@@ -134,6 +138,14 @@ const STATE_ALLOWED_STATUSES: Record<OrderCommerceCardState, ReadonlySet<string>
   // consistent, plus 'refunding'/'refunded' for provider-refund flows that
   // transition the order before the last partial settles.
   order_partially_refunded: new Set([
+    'paid', 'shipped', 'delivered', 'completed', 'refunding', 'refunded',
+  ]),
+  // Verification verdicts can land any time after payment — including late
+  // edges (auto-refund after delivery, refund closing before the drain ran).
+  order_verified: new Set([
+    'paid', 'shipped', 'delivered', 'completed', 'refunding', 'refunded',
+  ]),
+  order_verification_failed: new Set([
     'paid', 'shipped', 'delivered', 'completed', 'refunding', 'refunded',
   ]),
 };

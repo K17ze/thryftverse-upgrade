@@ -44,6 +44,12 @@ import {
 } from '../lib/countryCapabilities.js';
 import { createShipment } from '../lib/shippingProvider.js';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
+import {
+  getVerificationRecordForOrder,
+  verificationBlocksDispatch,
+  verificationTablesAvailable,
+  type VerificationRecordRow,
+} from '../lib/verificationRecord.js';
 
 /** workerRuntime owns the canonical notification queue. Imported lazily —
  *  the module instantiates the Redis singleton at load time, which must not
@@ -141,6 +147,26 @@ function hasShippingArtifact(order: OrderRow): boolean {
   );
 }
 
+/**
+ * O3 remote_check dispatch gate (verification-record-spec §3.4): a bound
+ * verification record blocks label generation and handoff until the record
+ * releases dispatch (verdict 'matches', or buyer accepted a differs_*
+ * verdict — both set dispatch_released_at). 'rejected' never releases: the
+ * item never ships and the money routes to the refund path. The
+ * pre_verified path binds already-'verified' with dispatch released at
+ * checkout, so it passes through untouched.
+ */
+async function dispatchBlockingVerificationRecord(
+  client: DbQueryable,
+  orderId: string,
+): Promise<VerificationRecordRow | null> {
+  if (!(await verificationTablesAvailable(client))) {
+    return null;
+  }
+  const record = await getVerificationRecordForOrder(client, orderId);
+  return record && verificationBlocksDispatch(record) ? record : null;
+}
+
 export interface OrderFulfilmentRouteDeps {
   app: FastifyInstance;
   db: Pool;
@@ -227,6 +253,21 @@ export function registerOrderFulfilmentRoutes({
           ok: false,
           error: `Shipping labels can only be generated for paid orders (status: ${order.status})`,
           code: order.status === 'shipped' ? 'ORDER_ALREADY_SHIPPED' : 'ORDER_NOT_PAID',
+        };
+      }
+
+      // O3: remote_check verification must release dispatch first — a label
+      // created now would be a shipped parcel against an unchecked item.
+      const blockingRecord = await dispatchBlockingVerificationRecord(client, orderId);
+      if (blockingRecord) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Dispatch is blocked until item verification completes',
+          code: 'VERIFICATION_PENDING',
+          verificationStatus: blockingRecord.status,
+          verificationRecordId: blockingRecord.id,
         };
       }
 
@@ -487,6 +528,21 @@ export function registerOrderFulfilmentRoutes({
           error: `Handoff can only be asserted while the order is paid and awaiting dispatch (status: ${order.status})`,
           code: 'ORDER_NOT_PAID',
           status: order.status,
+        };
+      }
+
+      // O3: remote_check verification must release dispatch first — a
+      // handoff claim is dispatch evidence and cannot precede the check.
+      const blockingRecord = await dispatchBlockingVerificationRecord(client, orderId);
+      if (blockingRecord) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Dispatch is blocked until item verification completes',
+          code: 'VERIFICATION_PENDING',
+          verificationStatus: blockingRecord.status,
+          verificationRecordId: blockingRecord.id,
         };
       }
 

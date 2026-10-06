@@ -85,6 +85,11 @@ export interface OrphanUploadIntentSweepJobData {
   reason: 'scheduled' | 'manual';
 }
 
+export interface VerificationSlaSweepJobData {
+  reason: 'scheduled' | 'manual';
+  batchSize?: number;
+}
+
 export interface BackupExpiryJobData {
   reason: 'scheduled' | 'manual';
 }
@@ -272,6 +277,7 @@ type InfraJobData =
   | MediaIngestReconcileJobData
   | MultipartSessionSweepJobData
   | OrphanUploadIntentSweepJobData
+  | VerificationSlaSweepJobData
   | VendorSyncJobData;
 
 interface QueueHandlers {
@@ -296,6 +302,7 @@ interface QueueHandlers {
   handleMediaIngestReconcileJob: (job: MediaIngestReconcileJobData) => Promise<void>;
   handleMultipartSessionSweepJob: (job: MultipartSessionSweepJobData) => Promise<void>;
   handleOrphanUploadIntentSweepJob: (job: OrphanUploadIntentSweepJobData) => Promise<void>;
+  handleVerificationSlaSweepJob: (job: VerificationSlaSweepJobData) => Promise<void>;
   handleMediaIngestJob: (job: MediaIngestJobData) => Promise<void>;
   handleMediaEmbeddingJob: (job: MediaEmbeddingJobData) => Promise<void>;
   handleModerationTriageJob: (job: ModerationTriageJobData) => Promise<void>;
@@ -674,6 +681,8 @@ export function startBackgroundWorkers(
             await handlers.handleMultipartSessionSweepJob(job.data as MultipartSessionSweepJobData);
           } else if (job.name === 'orphan_upload_intent_sweep') {
             await handlers.handleOrphanUploadIntentSweepJob(job.data as OrphanUploadIntentSweepJobData);
+          } else if (job.name === 'verification_sla_sweep') {
+            await handlers.handleVerificationSlaSweepJob(job.data as VerificationSlaSweepJobData);
           } else if (job.name === 'vendor_sync') {
             const handleVendorSync = handlers.handleVendorSyncJob
               ?? (await import('../workers/handlers/vendorSyncHandler.js')).processVendorSyncJob;
@@ -1555,6 +1564,29 @@ export async function enqueueOrphanUploadIntentSweepJob(
     { reason },
     {
       jobId: `orphan_upload_intent_sweep_${reason}_${timeBucket}`,
+      attempts: 2,
+      backoff: {
+        type: 'exponential',
+        delay: 30_000,
+      },
+      removeOnComplete: true,
+      removeOnFail: { age: 5 * 60, count: 100 },
+    },
+  );
+}
+
+export async function enqueueVerificationSlaSweepJob(
+  reason: VerificationSlaSweepJobData['reason'] = 'scheduled',
+): Promise<void> {
+  // Cadence: every 5 minutes — marking SLA breaches and closing expired
+  // buyer-decision windows is not second-latency work, and overlapping
+  // schedulers collapse into one run per bucket.
+  const timeBucket = Math.floor(Date.now() / (5 * 60 * 1000));
+  await infraQueue.add(
+    'verification_sla_sweep',
+    { reason },
+    {
+      jobId: `verification_sla_sweep_${reason}_${timeBucket}`,
       attempts: 2,
       backoff: {
         type: 'exponential',

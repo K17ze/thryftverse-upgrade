@@ -173,6 +173,7 @@ import {
   enqueueMediaIngestReconcileJob,
   enqueueMultipartSessionSweepJob,
   enqueueOrphanUploadIntentSweepJob,
+  enqueueVerificationSlaSweepJob,
   enqueueOnezeWithdrawalExecuteJob,
   enqueuePushNotificationJob,
   enqueueMediaIngestJob,
@@ -412,6 +413,18 @@ import { registerStorefrontRoutes } from './routes/storefronts.js';
 import { registerSellerHubRoutes } from './routes/sellerHub.js';
 import { registerPoliciesRoutes } from './routes/policies.js';
 import { registerAuthenticationRoutes } from './routes/authentication.js';
+import { registerVerificationRecordRoutes } from './routes/verificationRecords.js';
+import {
+  cancelVerificationRecordForOrder,
+  createVerificationRecordForOrder,
+  findLivePreVerifiedRecord,
+  getVerificationRecordForOrder,
+  markVerificationSlaStarted,
+  orderVerificationColumnsAvailable,
+  rebindPreVerifiedRecordToOrder,
+  verificationBlocksEscrowRelease,
+  verificationTablesAvailable,
+} from './lib/verificationRecord.js';
 import { registerFeedRoutes } from './routes/feed.js';
 import { registerPromotionRoutes } from './routes/promotions.js';
 import { enrolListingInActiveShopBoost } from './lib/promotionServing.js';
@@ -1055,6 +1068,13 @@ const PARCEL_SHIPPING_PROGRESS_EVENTS = new Set<ParcelEventType>([
   'in_transit',
   'out_for_delivery',
 ]);
+// O3: pre_verified escrow releases at FIRST CARRIER CUSTODY — the check
+// predates the sale, so the delivery+hold window is not the payout gate.
+const PRE_VERIFIED_CUSTODY_EVENTS = new Set<ParcelEventType>([
+  'picked_up',
+  'in_transit',
+  'collection_confirmed',
+]);
 const COMMERCE_ORDER_STATUSES = [
   'created',
   'paid',
@@ -1548,6 +1568,13 @@ function isPublicRoute(method: string, path: string) {
   }
 
   if (method === 'GET' && path === '/feed/discover') {
+    return true;
+  }
+
+  // Taxonomy is browse infrastructure — names, counts, covers for active
+  // listings. Guests must read it: every marketplace lets anonymous
+  // visitors browse categories. Only GET routes exist on this prefix.
+  if (method === 'GET' && (path === '/taxonomy' || path.startsWith('/taxonomy/'))) {
     return true;
   }
 
@@ -5581,6 +5608,12 @@ async function releaseCommerceOrderEscrowToSeller(
     parcelEventType: ParcelEventType;
     trackingId?: string;
     providerEventId?: string;
+    /** Ledger-truthful release policy — 'parcel_delivery_confirmation' is
+     *  the historic default; 'pre_verified_at_handoff' marks an O3
+     *  pre_verified payout at first carrier custody. */
+    releasePolicy?: string;
+    /** O3: the VerificationRecord this release was gated on (when bound). */
+    verificationRecordId?: string | null;
   }
 ): Promise<{ released: boolean; alreadyReleased: boolean }> {
   const subtotalGbp = roundTo(Math.max(0, input.subtotalGbp), 2);
@@ -5643,7 +5676,8 @@ async function releaseCommerceOrderEscrowToSeller(
       parcelEventType: input.parcelEventType,
       trackingId: input.trackingId ?? null,
       providerEventId: input.providerEventId ?? null,
-      releasePolicy: 'parcel_delivery_confirmation',
+      releasePolicy: input.releasePolicy ?? 'parcel_delivery_confirmation',
+      verificationRecordId: input.verificationRecordId ?? null,
     },
   });
 
@@ -6037,7 +6071,10 @@ async function applyOrderParcelEvent(
     updatedAt: string;
   };
   settlement: {
-    releasePolicy: 'parcel_delivery_confirmation' | 'buyer_protection_hold';
+    releasePolicy:
+      | 'parcel_delivery_confirmation'
+      | 'buyer_protection_hold'
+      | 'pre_verified_at_handoff';
     sellerEscrowHeldGbp: number;
     sellerPayableReleasedGbp: number;
     sellerCashoutEligible: boolean;
@@ -6255,6 +6292,50 @@ async function applyOrderParcelEvent(
   let sellerPayableReleasedGbp = 0;
   let alreadyReleased = false;
   let escrowReleaseScheduledAt: string | null = null;
+
+  // O3 verification gate — one read feeds both the custody early-release
+  // below and the delivery-path hold. An in-flight remote_check record or
+  // an open buyer-decision window blocks payout; 'rejected' routes the
+  // money to the refund path, never to the seller.
+  const orderVerificationRecord = (await verificationTablesAvailable(client))
+    ? await getVerificationRecordForOrder(client, order.id)
+    : null;
+  const verificationEscrowBlocked = orderVerificationRecord
+    ? verificationBlocksEscrowRelease(orderVerificationRecord)
+    : false;
+
+  // O3 pre_verified path: escrow releases at first carrier custody
+  // (picked_up / in_transit / collection_confirmed) with the
+  // 'pre_verified_at_handoff' release policy.
+  if (
+    PRE_VERIFIED_CUSTODY_EVENTS.has(input.eventType)
+    && orderVerificationRecord
+    && orderVerificationRecord.path === 'pre_verified'
+    && orderVerificationRecord.status === 'verified'
+    && !verificationEscrowBlocked
+    && (await ledgerTablesAvailable(client))
+  ) {
+    const release = await releaseCommerceOrderEscrowToSeller(client, {
+      orderId: order.id,
+      sellerId: order.seller_id,
+      subtotalGbp: Number(order.subtotal_gbp),
+      parcelProvider: input.provider,
+      parcelEventType: input.eventType,
+      trackingId: input.trackingId,
+      providerEventId: input.providerEventId,
+      releasePolicy: 'pre_verified_at_handoff',
+      verificationRecordId: orderVerificationRecord.id,
+    });
+    sellerPayableReleasedGbp = release.released ? Number(order.subtotal_gbp) : 0;
+    alreadyReleased = release.alreadyReleased;
+    if (release.released) {
+      await client.query(
+        `UPDATE orders SET escrow_released_at = NOW(), updated_at = NOW() WHERE id = $1`,
+        [order.id]
+      );
+    }
+  }
+
   if (PARCEL_DELIVERY_RELEASE_EVENTS.has(input.eventType)) {
     // 'completed' is included: a late/duplicate carrier 'delivered' webhook on
     // a buyer-confirmed order is a no-op, not an invalid state.
@@ -6288,6 +6369,11 @@ async function applyOrderParcelEvent(
 
       if (alreadyReleasedCheck || existingReleasedAt) {
         alreadyReleased = true;
+      } else if (verificationEscrowBlocked) {
+        // O3: a non-terminal VerificationRecord (or an open buyer-decision
+        // window, or a rejected record) holds escrow regardless of the
+        // buyer-protection hold setting — nothing is scheduled while the
+        // record is unresolved; the release sweep re-checks the record.
       } else if (holdHours > 0) {
         // Schedule release for delivered_at + hold_hours
         const deliveredTimestamp = deliveredAt ?? new Date().toISOString();
@@ -6305,7 +6391,7 @@ async function applyOrderParcelEvent(
         // Escrow is NOT released yet â€” it will be released by the sweep
         // when the hold expires and no dispute/claim is open.
       } else {
-        // No hold configured â€” release immediately (backward compatible)
+        // No hold configured — release immediately (backward compatible)
         const release = await releaseCommerceOrderEscrowToSeller(client, {
           orderId: order.id,
           sellerId: order.seller_id,
@@ -6314,6 +6400,7 @@ async function applyOrderParcelEvent(
           parcelEventType: input.eventType,
           trackingId: input.trackingId,
           providerEventId: input.providerEventId,
+          verificationRecordId: orderVerificationRecord?.id ?? null,
         });
         sellerPayableReleasedGbp = release.released ? Number(order.subtotal_gbp) : 0;
         alreadyReleased = release.alreadyReleased;
@@ -6466,7 +6553,13 @@ async function applyOrderParcelEvent(
       updatedAt,
     },
     settlement: {
-      releasePolicy: config.buyerProtectionHoldHours > 0 ? 'buyer_protection_hold' : 'parcel_delivery_confirmation',
+      releasePolicy:
+        sellerPayableReleasedGbp > 0
+        && orderVerificationRecord?.path === 'pre_verified'
+          ? 'pre_verified_at_handoff'
+          : config.buyerProtectionHoldHours > 0
+            ? 'buyer_protection_hold'
+            : 'parcel_delivery_confirmation',
       sellerEscrowHeldGbp,
       sellerPayableReleasedGbp,
       sellerCashoutEligible: status === 'delivered' && sellerPayableReleasedGbp > 0,
@@ -7610,6 +7703,15 @@ async function settlePaymentIntent(
 
     const paidOrder = paidOrderResult.rows[0];
     if (paidOrder) {
+      // O3: the remote_check verdict clock starts at paid — two business
+      // days from orders.paid_at. WHERE sla_due_at IS NULL keeps repeats
+      // no-ops (idempotent settle replays never shift the deadline).
+      if (await verificationTablesAvailable(client)) {
+        await markVerificationSlaStarted(client, {
+          orderId: paidOrder.id,
+          slaBusinessDays: config.verificationSlaBusinessDays,
+        });
+      }
       // Compliance gate: verify the buyer is permitted to spend via the
       // marketplace.  This runs before any ledger entries or shipment
       // provisioning so a blocked buyer never triggers downstream effects.
@@ -11303,6 +11405,45 @@ function stopOrphanIntentSweepScheduler(): void {
   orphanIntentSweepTimer = null;
 }
 
+// O3 verification SLA sweep — marks remote_check SLA breaches, closes
+// expired 72h buyer-decision windows (auto-refund), and heals orphan
+// verification_requested flags. Same enqueue-bucketed pattern as the
+// other infra sweeps; the POST /ops/verification/sla-sweep route is the
+// on-demand trigger.
+let verificationSlaSweepTimer: NodeJS.Timeout | null = null;
+let verificationSlaSweepStartupTimer: NodeJS.Timeout | null = null;
+
+function startVerificationSlaSweepScheduler(): void {
+  if (verificationSlaSweepTimer) {
+    return;
+  }
+
+  const enqueueSweep = () => {
+    void enqueueVerificationSlaSweepJob('scheduled').catch((error) => {
+      app.log.error({ err: error }, 'Failed scheduling verification SLA sweep job');
+    });
+  };
+
+  verificationSlaSweepTimer = setInterval(enqueueSweep, config.verificationSlaSweepIntervalMs);
+  verificationSlaSweepTimer.unref?.();
+
+  // Startup pass closes decision windows/breaches that elapsed while down.
+  verificationSlaSweepStartupTimer = setTimeout(enqueueSweep, 45_000);
+  verificationSlaSweepStartupTimer.unref?.();
+}
+
+function stopVerificationSlaSweepScheduler(): void {
+  if (verificationSlaSweepStartupTimer) {
+    clearTimeout(verificationSlaSweepStartupTimer);
+    verificationSlaSweepStartupTimer = null;
+  }
+  if (!verificationSlaSweepTimer) {
+    return;
+  }
+  clearInterval(verificationSlaSweepTimer);
+  verificationSlaSweepTimer = null;
+}
+
 // ─── P1: stale payment-submission + expired-checkout-reservation reconcilers ─
 // Both are direct in-process DB sweeps (like the oneze reconciliation jobs)
 // guarded by withScheduledJobGuard. The submission reconciler runs every
@@ -13852,6 +13993,8 @@ app.post('/ops/escrow/release-sweep', async (request, reply) => {
 
   const client = await db.connect();
   const released: Array<{ orderId: string; sellerId: string; amountGbp: number }> = [];
+  const verificationHeld: Array<{ orderId: string; recordId: string; status: string }> = [];
+  const verificationTablesReady = await verificationTablesAvailable(db);
   try {
     await client.query('BEGIN');
 
@@ -13954,6 +14097,24 @@ app.post('/ops/escrow/release-sweep', async (request, reply) => {
         // Table may not exist yet â€” skip this check.
       }
 
+      // O3: a bound VerificationRecord gates payout — an in-flight check or
+      // an open buyer-decision window holds escrow past the protection-hold
+      // expiry, and 'rejected' holds forever (the money routes to the
+      // refund path, never to the seller).
+      let sweepVerificationRecordId: string | null = null;
+      if (verificationTablesReady) {
+        const verificationRecord = await getVerificationRecordForOrder(client, order.id);
+        if (verificationRecord && verificationBlocksEscrowRelease(verificationRecord)) {
+          verificationHeld.push({
+            orderId: order.id,
+            recordId: verificationRecord.id,
+            status: verificationRecord.status,
+          });
+          continue;
+        }
+        sweepVerificationRecordId = verificationRecord?.id ?? null;
+      }
+
       if (await ledgerTablesAvailable(client)) {
         const release = await releaseCommerceOrderEscrowToSeller(client, {
           orderId: order.id,
@@ -13961,6 +14122,7 @@ app.post('/ops/escrow/release-sweep', async (request, reply) => {
           subtotalGbp: Number(order.subtotal_gbp),
           parcelProvider: 'release_sweep',
           parcelEventType: 'delivered' as ParcelEventType,
+          verificationRecordId: sweepVerificationRecordId,
         });
         if (release.released) {
           // Funds released after the protection hold — the order reaches its
@@ -14034,6 +14196,8 @@ app.post('/ops/escrow/release-sweep', async (request, reply) => {
       ok: true,
       releasedCount: released.length,
       released,
+      verificationHeldCount: verificationHeld.length,
+      verificationHeld,
     };
   } catch (error) {
     await client.query('ROLLBACK');
@@ -34215,6 +34379,12 @@ app.post('/orders', async (request, reply) => {
       : createRuntimeId('ord');
     const reservationId = createRuntimeId('lres');
     const verificationRequested = payload.verificationRequested === true;
+    // O3: server-owned auto-include — subtotal_gbp at or above the
+    // configured threshold gets a durable VerificationRecord even when the
+    // buyer left the toggle off. Replaces the fixture-only
+    // AUTHENTICATION_THRESHOLD_GBP the web client previously owned.
+    const verificationAutoIncluded =
+      !verificationRequested && subtotalGbp >= config.verificationAutoIncludeGbp;
     const quoteSnapshot = {
       source: 'direct',
       listingId: listing.id,
@@ -34236,6 +34406,7 @@ app.post('/orders', async (request, reply) => {
       expiresAt: checkoutExpiresAt,
       policyVersion: quoteVersion,
       verificationRequested,
+      verificationAutoIncluded,
     };
     const quoteHash = crypto
       .createHash('sha256')
@@ -34279,7 +34450,9 @@ app.post('/orders', async (request, reply) => {
         quoteHash,
         toJsonString(quoteSnapshot),
         shippingQuote.id,
-        verificationRequested,
+        // Durable marker covers the server auto-include too — the
+        // VerificationRecord is created below in this same transaction.
+        verificationRequested || verificationAutoIncluded,
         // W30-A: the postage classification this write priced.
         postageDecision.model,
       ]
@@ -34362,6 +34535,60 @@ app.post('/orders', async (request, reply) => {
       selfOrderId: orderId,
       actorId: actorUserId,
     });
+
+    // O3: the durable VerificationRecord is part of the order contract —
+    // created inside this transaction, never post-commit best-effort.
+    // Path resolution: a live listing-level verified record makes this a
+    // pre_verified checkout (the check predates the sale, so dispatch is
+    // already released); otherwise a remote_check record opens whenever
+    // the buyer asked or the server threshold auto-included it.
+    let verificationPath: 'remote_check' | 'pre_verified' | null = null;
+    let verificationRecordId: string | null = null;
+    let verificationOnOrder = verificationRequested || verificationAutoIncluded;
+    if (
+      (await verificationTablesAvailable(client))
+      && (await orderVerificationColumnsAvailable(client))
+    ) {
+      const preVerified = await findLivePreVerifiedRecord(client, {
+        listingId: listing.id,
+        badgeValidityDays: config.verificationBadgeValidityDays,
+      });
+      if (preVerified) {
+        const rebound = await rebindPreVerifiedRecordToOrder(client, {
+          recordId: preVerified.id,
+          orderId,
+          buyerId: actorUserId,
+          actorId: actorUserId,
+        });
+        if (rebound) {
+          verificationPath = 'pre_verified';
+          verificationRecordId = rebound.id;
+          verificationOnOrder = true;
+          await client.query(
+            `UPDATE orders SET verification_requested = TRUE WHERE id = $1`,
+            [orderId],
+          );
+        }
+      }
+      if (
+        verificationPath === null
+        && (verificationRequested || verificationAutoIncluded)
+      ) {
+        const { record } = await createVerificationRecordForOrder(client, {
+          orderId,
+          listingId: listing.id,
+          buyerId: actorUserId,
+          sellerId: listing.seller_id,
+          actorId: actorUserId,
+          autoIncluded: verificationAutoIncluded,
+          pipelineRequestId: `auth_order_${orderId}`,
+        });
+        if (record) {
+          verificationPath = 'remote_check';
+          verificationRecordId = record.id;
+        }
+      }
+    }
     await client.query('COMMIT');
 
     // Provider-side cancel for parked intents released by the group
@@ -34403,9 +34630,10 @@ app.post('/orders', async (request, reply) => {
 
     // Item verification add-on: record a real authentication request in the
     // tiered pipeline (AI photo triage → expert/lab escalation by value).
-    // Best-effort — a Redis outage must not break checkout; the
-    // verification_requested flag on the order row remains the durable record.
-    if (verificationRequested) {
+    // Best-effort — a Redis outage must not break checkout; the durable
+    // VerificationRecord (created in-transaction above, healed by the SLA
+    // sweep if it ever missed) is the record of truth.
+    if (verificationRequested || verificationAutoIncluded) {
       try {
         await createAuthenticationRequest(redis, {
           listingId: listing.id,
@@ -34447,7 +34675,21 @@ app.post('/orders', async (request, reply) => {
         quoteVersion,
         quoteHash,
       },
-      order: serializeCheckoutOrder(row),
+      order: {
+        ...serializeCheckoutOrder(row),
+        // The INSERT RETURNING row predates the auto-include/pre-verified
+        // writes above — report the flag the transaction actually left.
+        verificationRequested: verificationOnOrder,
+      },
+      // O3: server-owned verification contract — the web checkout label
+      // reads this block instead of its own threshold constant.
+      verification: {
+        requested: verificationOnOrder,
+        autoIncluded: verificationAutoIncluded,
+        thresholdGbp: config.verificationAutoIncludeGbp,
+        path: verificationPath,
+        recordId: verificationRecordId,
+      },
     };
   } catch (error) {
     await client.query('ROLLBACK');
@@ -34721,6 +34963,15 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
     const postageFeeGbp = pricing.postageFeeGbp;
     const totalGbp = pricing.totalGbp;
     const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
+    // O3: same server-owned contract as POST /orders — the re-priced
+    // subtotal still auto-includes verification at/above the threshold,
+    // and an explicit buyer opt-out cannot remove a threshold-included
+    // record (the flag is what the order was priced against).
+    const buyerFlagRequested =
+      payload.verificationRequested ?? (order.verification_requested === true);
+    const verificationAutoIncluded =
+      !buyerFlagRequested && subtotalGbp >= config.verificationAutoIncludeGbp;
+    const verificationNowRequested = buyerFlagRequested || verificationAutoIncluded;
     const quoteSnapshot = {
       source: 'checkout_completion',
       orderId,
@@ -34740,7 +34991,8 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       shippingQuoteId: shippingQuote.id,
       shippingQuoteHash: shippingQuote.quote_hash,
       policyVersion: quoteVersion,
-      verificationRequested: payload.verificationRequested ?? (order.verification_requested === true),
+      verificationRequested: verificationNowRequested,
+      verificationAutoIncluded,
     };
     const quoteHash = crypto
       .createHash('sha256')
@@ -34758,7 +35010,10 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
            quote_version = $9,
            quote_hash = $10,
            quote_snapshot = $11::jsonb,
-           verification_requested = COALESCE($12, verification_requested),
+           verification_requested = CASE
+             WHEN $17 THEN TRUE
+             ELSE COALESCE($12, verification_requested)
+           END,
            subtotal_gbp = $13,
            bundle_discount_gbp = $14,
            bundle_discount_pct = $15,
@@ -34782,6 +35037,7 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         pricing.bundleDiscountGbp,
         pricing.bundleDiscountPct,
         postageDecision.model,
+        verificationAutoIncluded,
       ]
     );
     await client.query(
@@ -34815,6 +35071,63 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       actorId: actorUserId,
     });
     releasedIntentRefs.push(...postageReprices.releasedIntents);
+
+    // O3: reconcile the durable VerificationRecord with the re-bound flag —
+    // create when verification is now on (idempotent per order), consume a
+    // live listing-level verified record first (pre_verified path), or
+    // cancel a still-'requested' record when the buyer turned the add-on
+    // off below the auto-include threshold. A consumed pre_verified record
+    // is terminal 'verified' — a checkbox toggle can never cancel it.
+    let patchVerificationPath: 'remote_check' | 'pre_verified' | null = null;
+    let patchVerificationRecordId: string | null = null;
+    if (
+      (await verificationTablesAvailable(client))
+      && (await orderVerificationColumnsAvailable(client))
+    ) {
+      if (verificationNowRequested) {
+        const preVerified = await findLivePreVerifiedRecord(client, {
+          listingId: order.listing_id,
+          badgeValidityDays: config.verificationBadgeValidityDays,
+        });
+        if (preVerified) {
+          const rebound = await rebindPreVerifiedRecordToOrder(client, {
+            recordId: preVerified.id,
+            orderId,
+            buyerId: actorUserId,
+            actorId: actorUserId,
+          });
+          if (rebound) {
+            patchVerificationPath = 'pre_verified';
+            patchVerificationRecordId = rebound.id;
+            await client.query(
+              `UPDATE orders SET verification_requested = TRUE WHERE id = $1`,
+              [orderId],
+            );
+          }
+        }
+        if (patchVerificationPath === null) {
+          const { record } = await createVerificationRecordForOrder(client, {
+            orderId,
+            listingId: order.listing_id,
+            buyerId: actorUserId,
+            sellerId: order.seller_id,
+            actorId: actorUserId,
+            autoIncluded: verificationAutoIncluded,
+            pipelineRequestId: `auth_order_${orderId}`,
+          });
+          if (record) {
+            patchVerificationPath = 'remote_check';
+            patchVerificationRecordId = record.id;
+          }
+        }
+      } else {
+        await cancelVerificationRecordForOrder(client, {
+          orderId,
+          actorId: actorUserId,
+          reason: 'checkout_flag_removed',
+        });
+      }
+    }
     await client.query('COMMIT');
 
     // Provider-side cancel for the released parked intents — post-commit,
@@ -34829,8 +35142,6 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
     // it on every verification-requested PATCH is safe — re-binds return the
     // existing request, and a first create that failed post-commit heals on
     // the next replay instead of being skipped by the durable flag.
-    const verificationNowRequested =
-      payload.verificationRequested ?? (order.verification_requested === true);
     if (verificationNowRequested) {
       try {
         const listingMeta = await db.query<{ category: string | null; brand: string | null }>(
@@ -34877,6 +35188,13 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         totalGbp,
         quoteVersion,
         quoteHash,
+      },
+      verification: {
+        requested: verificationNowRequested,
+        autoIncluded: verificationAutoIncluded,
+        thresholdGbp: config.verificationAutoIncludeGbp,
+        path: patchVerificationPath,
+        recordId: patchVerificationRecordId,
       },
     };
   } catch (error) {
@@ -34959,6 +35277,15 @@ app.post('/orders/:orderId/pay', async (request, reply) => {
     }
 
     const paidRow = paid.rows[0];
+
+    // O3: remote_check verdict SLA anchors at paid — same write as the
+    // payment-settle path (idempotent via sla_due_at IS NULL).
+    if (await verificationTablesAvailable(client)) {
+      await markVerificationSlaStarted(client, {
+        orderId: paidRow.id,
+        slaBusinessDays: config.verificationSlaBusinessDays,
+      });
+    }
 
     if (await ledgerTablesAvailable(client)) {
       await postCommerceOrderLedgerEntries(client, {
@@ -35401,6 +35728,10 @@ app.get('/orders/:orderId/events', async (request, reply) => {
 //   GET /authentication/certificates/:id      — public certificate verify
 registerAuthenticationRoutes({ app, db, redis });
 
+// VerificationRecord (O3): party read + buyer decision + inspector/ops write
+// surface + manual SLA sweep trigger (src/routes/verificationRecords.ts).
+registerVerificationRecordRoutes({ app, db });
+
 app.get('/orders/:orderId/ledger', async (request, reply) => {
   const paramsSchema = z.object({ orderId: z.string().min(4).max(64) });
   const { orderId } = paramsSchema.parse(request.params);
@@ -35622,6 +35953,29 @@ app.get('/orders/:orderId', async (request, reply) => {
     return { ok: false, error: 'Forbidden: you do not have access to this order' };
   }
 
+  // Verification gate columns (migration 355) — optional; probe before
+  // selecting so pre-migration deployments still serve the route. The party
+  // report itself lives on GET /orders/:orderId/verification; the order
+  // payload carries only the pointer fields the client needs to decide
+  // whether to fetch it.
+  let verificationRecordId: string | null = null;
+  let verificationPath: 'remote_check' | 'pre_verified' | null = null;
+  if (await orderVerificationColumnsAvailable(db)) {
+    const gateRow = await db.query<{
+      verification_record_id: string | null;
+      verification_path: string | null;
+    }>(
+      `SELECT verification_record_id, verification_path
+       FROM orders
+       WHERE id = $1`,
+      [orderId]
+    );
+    verificationRecordId = gateRow.rows[0]?.verification_record_id ?? null;
+    const rawPath = gateRow.rows[0]?.verification_path;
+    verificationPath =
+      rawPath === 'remote_check' || rawPath === 'pre_verified' ? rawPath : null;
+  }
+
   // Dispatch-extension state: accepted rows shift shipByDate; a pending row
   // is surfaced so the buyer can respond. The table is optional (migration
   // 280) so probe availability first.
@@ -35772,6 +36126,8 @@ app.get('/orders/:orderId', async (request, reply) => {
       shippingLabelUrl: row.shipping_label_url,
       shippingQuoteGbp: row.shipping_quote_gbp === null ? null : Number(row.shipping_quote_gbp),
       verificationRequested: row.verification_requested === true,
+      verificationRecordId,
+      verificationPath,
       shippedAt: row.shipped_at,
       deliveredAt: row.delivered_at,
       paidAt: row.paid_at,
@@ -36445,6 +36801,14 @@ app.post('/orders/:orderId/cancel', async (request, reply) => {
     }
 
     await client.query(`UPDATE orders SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [orderId]);
+    // O3: a bound verification record reaches its 'cancelled' terminal
+    // state with the order — check rows freeze as-is, the inspector queue
+    // skips it.
+    await cancelVerificationRecordForOrder(client, {
+      orderId,
+      actorId: userId,
+      reason: 'order_cancelled',
+    });
     await client.query(
       `INSERT INTO order_events (
          order_id, event_type, actor_id, source, deduplication_key, metadata
@@ -36543,6 +36907,27 @@ app.post('/orders/:orderId/ship', async (request, reply) => {
       await client.query('ROLLBACK');
       reply.code(409);
       return { ok: false, error: `Cannot mark as shipped from status: ${order.status}` };
+    }
+
+    // O3: remote_check verification must release dispatch first — manual
+    // shipping is still dispatch and cannot precede the check.
+    if (await verificationTablesAvailable(client)) {
+      const blockingRecord = await getVerificationRecordForOrder(client, orderId);
+      if (
+        blockingRecord
+        && blockingRecord.path === 'remote_check'
+        && blockingRecord.dispatch_released_at === null
+      ) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Dispatch is blocked until item verification completes',
+          code: 'VERIFICATION_PENDING',
+          verificationStatus: blockingRecord.status,
+          verificationRecordId: blockingRecord.id,
+        };
+      }
     }
 
     const provider = body.shippingProvider ?? order.shipping_provider ?? 'manual';
@@ -36698,7 +37083,17 @@ app.post('/orders/:orderId/deliver', async (request, reply) => {
       hasOpenGatewayDispute = Boolean(gatewayDispute.rows[0]?.exists);
     }
 
-    const holdActive = hasOpenBlockingDispute || hasOpenGatewayDispute || hasOpenReturnCase;
+    // O3: a bound VerificationRecord gates payout — buyer confirmation must
+    // not release money while a remote_check is in flight, a differs_*
+    // decision window is open, or the record ended 'rejected' (refund path).
+    const deliverVerificationRecord = (await verificationTablesAvailable(client))
+      ? await getVerificationRecordForOrder(client, orderId)
+      : null;
+    const hasVerificationHold = deliverVerificationRecord
+      ? verificationBlocksEscrowRelease(deliverVerificationRecord)
+      : false;
+
+    const holdActive = hasOpenBlockingDispute || hasOpenGatewayDispute || hasOpenReturnCase || hasVerificationHold;
     const ledgerReady = await ledgerTablesAvailable(client);
 
     if (holdActive || !ledgerReady) {
@@ -36726,6 +37121,9 @@ app.post('/orders/:orderId/deliver', async (request, reply) => {
           ticketIds: blockingTicketsResult.rows.map(r => r.id),
           hasOpenGatewayDispute,
           hasOpenReturnCase,
+          hasVerificationHold,
+          verificationRecordId: deliverVerificationRecord?.id ?? null,
+          verificationStatus: deliverVerificationRecord?.status ?? null,
           ledgerReady,
         },
         'Escrow release blocked — delivery confirmed, funds held for sweep'
@@ -36747,10 +37145,16 @@ app.post('/orders/:orderId/deliver', async (request, reply) => {
         orderId,
         status: 'delivered',
         escrowHeld: true,
-        holdReason: holdActive ? 'OPEN_DISPUTE' : 'LEDGER_UNAVAILABLE',
-        message: holdActive
-          ? 'Delivery confirmed. Funds are held while an open dispute is resolved.'
-          : 'Delivery confirmed. Funds release is deferred to the settlement sweep.',
+        holdReason: hasVerificationHold
+          ? 'VERIFICATION_PENDING'
+          : holdActive
+            ? 'OPEN_DISPUTE'
+            : 'LEDGER_UNAVAILABLE',
+        message: hasVerificationHold
+          ? 'Delivery confirmed. Funds are held until item verification resolves.'
+          : holdActive
+            ? 'Delivery confirmed. Funds are held while an open dispute is resolved.'
+            : 'Delivery confirmed. Funds release is deferred to the settlement sweep.',
       };
     }
 
@@ -36773,6 +37177,7 @@ app.post('/orders/:orderId/deliver', async (request, reply) => {
       subtotalGbp: Number(order.subtotal_gbp),
       parcelProvider: order.shipping_provider ?? 'manual',
       parcelEventType: 'delivered',
+      verificationRecordId: deliverVerificationRecord?.id ?? null,
     });
     if (release.released || release.alreadyReleased) {
       await client.query(
@@ -42090,6 +42495,10 @@ const start = async () => {
         handleVendorSyncJob: async ({ vendorName }) => {
           await processVendorSyncJob({ vendorName });
         },
+        handleVerificationSlaSweepJob: async (job) => {
+          const { processVerificationSlaSweep } = await import('./workers/handlers/verificationSlaSweepHandler.js');
+          await processVerificationSlaSweep({ reason: job.reason, batchSize: job.batchSize });
+        },
       });
     } else {
       app.log.info('[api] background workers disabled â€” running in separate container');
@@ -42112,6 +42521,7 @@ const start = async () => {
     startMediaIngestReconcileScheduler();
     startMultipartSessionSweepScheduler();
     startOrphanIntentSweepScheduler();
+    startVerificationSlaSweepScheduler();
     startPlatformReconciliationScheduler();
     startPlatformRevenueSweepScheduler();
     startOpsAlertingScheduler();
@@ -44163,6 +44573,7 @@ const shutdown = async () => {
   stopMediaIngestReconcileScheduler();
   stopMultipartSessionSweepScheduler();
   stopOrphanIntentSweepScheduler();
+  stopVerificationSlaSweepScheduler();
   stopPlatformReconciliationScheduler();
   stopPlatformRevenueSweepScheduler();
   stopOpsAlertingScheduler();

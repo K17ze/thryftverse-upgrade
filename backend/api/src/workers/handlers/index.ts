@@ -78,6 +78,12 @@ export type { VendorSyncJobData } from './vendorSyncHandler.js';
 export { processSlaEscalationJob } from './slaEscalationHandler.js';
 export type { SlaEscalationJobData } from './slaEscalationHandler.js';
 
+export { processVerificationSlaSweep } from './verificationSlaSweepHandler.js';
+export type {
+  VerificationSlaSweepJobData,
+  VerificationSlaSweepHandlerDeps,
+} from './verificationSlaSweepHandler.js';
+
 export { processRetentionSweep } from './retentionSweepHandler.js';
 export type { RetentionSweepJobData } from './retentionSweepHandler.js';
 
