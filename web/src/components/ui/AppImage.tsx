@@ -31,6 +31,15 @@ interface AppImageProps {
   fill?: boolean;
   width?: number;
   height?: number;
+  /** Natural pixel dims of the source asset (the data layer's
+   *  `media[].width`/`height`, `coverWidth`/`coverHeight`). Two jobs:
+   *  reserve the frame when no `aspectRatio` was declared — a declared
+   *  ratio always wins since it is the authored crop slot, not a bug —
+   *  and emit width/height attrs on non-fill and local-<img> renders.
+   *  Never distorts: the attrs describe the file; the reserved box and
+   *  object-fit still own the slot. */
+  naturalWidth?: number | null;
+  naturalHeight?: number | null;
   fallbackIcon?: AppIconName;
   quality?: number;
 }
@@ -49,6 +58,8 @@ export function AppImage({
   fill,
   width,
   height,
+  naturalWidth,
+  naturalHeight,
   fallbackIcon = 'image',
   quality = 80,
 }: AppImageProps) {
@@ -65,12 +76,22 @@ export function AppImage({
   const usable = isUsableUri(src) && !failed;
   const local = usable && isLocalMediaUri(src);
 
+  const intrinsicW =
+    typeof naturalWidth === 'number' && naturalWidth > 0 ? naturalWidth : null;
+  const intrinsicH =
+    typeof naturalHeight === 'number' && naturalHeight > 0 ? naturalHeight : null;
+  // A declared aspectRatio is the authored slot and always wins; natural
+  // dims reserve the box only when nothing was declared (resolveCoverAspectRatio).
+  const boxRatio =
+    aspectRatio ?? (intrinsicW != null && intrinsicH != null ? intrinsicW / intrinsicH : undefined);
+  const useFill = fill ?? !width;
+
   const objectPosition = fit === 'contain' ? '50% 50%' : focalPointToObjectPosition(focalPoint);
 
   return (
     <div
       className={`appimg relative overflow-hidden bg-surface-alt ${className}`}
-      style={aspectRatio ? { aspectRatio: String(aspectRatio) } : undefined}
+      style={boxRatio ? { aspectRatio: String(boxRatio) } : undefined}
     >
       {/* Shimmer under the fading img while a real source loads — the
           flat bg-surface-alt alone read as a dead box. Skipped when a
@@ -87,6 +108,11 @@ export function AppImage({
             src={src}
             alt={alt}
             decoding="async"
+            // Intrinsic dims as attrs — the w-full/h-full classes still own
+            // the rendered size; the attrs hand the UA the real ratio
+            // (aspect-ratio: auto) before CSS settles.
+            width={intrinsicW ?? undefined}
+            height={intrinsicH ?? undefined}
             // Hydration edge: a blob/data image can finish before React
             // attaches onLoad — check completeness on mount too.
             ref={(el) => {
@@ -106,9 +132,16 @@ export function AppImage({
           <Image
             src={src}
             alt={alt}
-            fill={fill ?? !width}
-            width={!fill && width ? width : undefined}
-            height={!fill && height ? height : undefined}
+            fill={useFill}
+            // Sized renders keep the caller's explicit dims; the intrinsic
+            // pair backstops only when no explicit width was given, so a
+            // mismatched pair can never reach the attrs.
+            width={!useFill ? (width ?? intrinsicW ?? undefined) : undefined}
+            height={
+              !useFill
+                ? (height ?? (width == null ? (intrinsicH ?? undefined) : undefined))
+                : undefined
+            }
             sizes={sizes}
             quality={quality}
             priority={priority}

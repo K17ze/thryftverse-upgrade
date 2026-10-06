@@ -33,6 +33,7 @@ import {
 } from '@/lib/data/fixtures-auctions';
 import {
   getCategoryFocalPoint,
+  getMediaRecordForUri,
   getPrimaryMedia,
   resolveListingMediaAspectRatio,
   DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
@@ -70,6 +71,12 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   const current = Math.min(active, Math.max(0, images.length - 1));
   const stageSrc = images[current];
   const stageIsVideo = !!stageSrc && isVideoUri(stageSrc);
+  /** The active frame's own media record — per-image dims/focal when the
+   *  pipeline measured them; the cover record backstops. The stage box
+   *  keeps the single listing `ratio` on purpose: one authored geometry
+   *  for the whole gallery so paging photos never reflows the layout —
+   *  the crop inside it is object-cover + focal point, not distortion. */
+  const stageMedia = getMediaRecordForUri(listing.media, stageSrc) ?? primaryMedia;
 
   const showSustainability =
     !listing.isSold &&
@@ -236,8 +243,10 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                   src={images[current]}
                   alt={listing.title}
                   aspectRatio={ratio}
+                  naturalWidth={stageMedia?.width}
+                  naturalHeight={stageMedia?.height}
                   focalPoint={focalPoint}
-                  blurDataURL={primaryMedia?.lqip ?? null}
+                  blurDataURL={stageMedia?.lqip ?? null}
                   priority
                   sizes="(max-width: 1024px) 100vw, (max-width: 1440px) 62vw, 950px"
                   className="w-full lg:max-h-[75vh]"
@@ -396,6 +405,7 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
           title={listing.title}
           aspectRatio={ratio}
           focalPoint={focalPoint}
+          media={listing.media}
         />
       ) : null}
     </div>

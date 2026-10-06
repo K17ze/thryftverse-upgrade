@@ -117,6 +117,8 @@ async function fetchFeedFixture(_cursor?: string): Promise<FeedPage> {
         lookId: look.id,
         coverImageUri: look.coverImageUri,
         coverAspectRatio: look.coverAspectRatio,
+        coverWidth: look.coverWidth ?? null,
+        coverHeight: look.coverHeight ?? null,
         creatorUsername: userById(look.creatorId)?.username ?? null,
         creatorAvatarUri: userById(look.creatorId)?.avatar ?? null,
         itemCount: look.itemIds.length,
@@ -129,6 +131,8 @@ async function fetchFeedFixture(_cursor?: string): Promise<FeedPage> {
         storyId: poster.id,
         coverUri: poster.coverUri,
         aspectRatio: poster.aspectRatio,
+        coverWidth: poster.coverWidth ?? null,
+        coverHeight: poster.coverHeight ?? null,
         authorUsername: userById(poster.authorId)?.username ?? null,
         authorAvatarUri: userById(poster.authorId)?.avatar ?? null,
       });
@@ -140,6 +144,8 @@ async function fetchFeedFixture(_cursor?: string): Promise<FeedPage> {
         moodboardId: moodboard.id,
         coverUri: moodboard.coverUri,
         aspectRatio: moodboard.aspectRatio,
+        coverWidth: moodboard.coverWidth ?? null,
+        coverHeight: moodboard.coverHeight ?? null,
         title: moodboard.title,
         ownerUsername: userById(moodboard.ownerId)?.username ?? null,
       });
@@ -203,6 +209,8 @@ async function fetchFeedLive(cursor?: string, signal?: AbortSignal): Promise<Fee
           lookId: u.look.id,
           coverImageUri: u.look.coverImageUri,
           coverAspectRatio: u.look.coverAspectRatio,
+          coverWidth: u.look.coverWidth ?? null,
+          coverHeight: u.look.coverHeight ?? null,
           creatorUsername: u.look.creatorUsername ?? null,
           creatorAvatarUri: u.look.creatorAvatar ?? null,
           itemCount: u.look.itemIds.length,
@@ -217,6 +225,8 @@ async function fetchFeedLive(cursor?: string, signal?: AbortSignal): Promise<Fee
           storyId: u.poster.id,
           coverUri: u.poster.coverUri,
           aspectRatio: u.poster.aspectRatio,
+          coverWidth: u.poster.coverWidth ?? null,
+          coverHeight: u.poster.coverHeight ?? null,
           authorUsername: u.poster.authorUsername ?? null,
           authorAvatarUri: u.poster.authorAvatar ?? null,
         };
@@ -228,6 +238,8 @@ async function fetchFeedLive(cursor?: string, signal?: AbortSignal): Promise<Fee
           moodboardId: u.moodboard.id,
           coverUri: u.moodboard.coverUri,
           aspectRatio: u.moodboard.aspectRatio ?? null,
+          coverWidth: u.moodboard.coverWidth ?? null,
+          coverHeight: u.moodboard.coverHeight ?? null,
           title: u.moodboard.title ?? null,
           ownerUsername: u.moodboard.curator ?? null,
         };

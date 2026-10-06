@@ -21,6 +21,7 @@
 import Link from 'next/link';
 import { memo } from 'react';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
+import { useTransitionLink } from '@/lib/transitions';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
@@ -28,6 +29,7 @@ import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SoldOverlay } from '@/components/ui/SoldOverlay';
 import {
   getListingCoverUri,
+  getMediaRecordForUri,
   getPrimaryMedia,
   resolveListingMediaAspectRatio,
   DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
@@ -84,6 +86,7 @@ function ProductTileImpl({
   moduleOrigin,
   showSeller = false,
 }: ProductTileProps) {
+  const transitionLink = useTransitionLink();
   const usableImages = item.images.filter(isUsableUri);
   const cover = getListingCoverUri(item.images);
   const primaryMedia = getPrimaryMedia(item);
@@ -103,6 +106,9 @@ function ProductTileImpl({
   const altImage = coverIsVideo
     ? undefined
     : usableImages.find((u) => u !== cover && !isVideoUri(u));
+  /** Per-image record for the hover frame — its own dims, not the
+   *  cover's. */
+  const altMedia = altImage ? getMediaRecordForUri(item.media, altImage) : null;
 
   /** Seller chip — opt-in, bottom-left on the media. Gated on a usable
    *  avatar so the wall never fabricates identity: a null seller or a
@@ -132,6 +138,8 @@ function ProductTileImpl({
             src={cover}
             alt={tileLabel}
             aspectRatio={ratio}
+            naturalWidth={primaryMedia?.width}
+            naturalHeight={primaryMedia?.height}
             focalPoint={
               primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)
             }
@@ -147,7 +155,9 @@ function ProductTileImpl({
               src={altImage}
               alt=""
               fill
-              focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
+              naturalWidth={altMedia?.width}
+              naturalHeight={altMedia?.height}
+              focalPoint={altMedia?.focalPoint ?? primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
               sizes={sizes}
             />
           </div>
@@ -207,6 +217,7 @@ function ProductTileImpl({
           component aren't in Link's typed surface. */}
       <Link
         href={`/item/${item.id}`}
+        onClick={(e) => transitionLink(e, `/item/${item.id}`)}
         className="absolute inset-0 z-[1] rounded-lg"
         aria-label={tileLabel}
         {...(moduleOrigin ? { 'data-module-origin': moduleOrigin } : null)}

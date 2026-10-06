@@ -129,6 +129,13 @@ function mapFeedRow(row: FeedRow): FeedUnit | null {
       id: storyId,
       authorId: str(src.creatorId) ?? str(src.authorId) ?? '',
       coverUri,
+      // Authored crop ratio + natural dims — the serve projects these on
+      // the unit payload (or the envelope's mediaAspectRatio) when it has
+      // them; absent stays absent, never a placeholder number.
+      aspectRatio:
+        num(src.aspectRatio) ?? num(src.aspect_ratio) ?? num(src.mediaAspectRatio) ?? num(row.mediaAspectRatio),
+      coverWidth: num(src.coverWidth) ?? num(src.cover_width) ?? num(src.mediaWidth) ?? num(src.media_width),
+      coverHeight: num(src.coverHeight) ?? num(src.cover_height) ?? num(src.mediaHeight) ?? num(src.media_height),
       caption: str(src.caption),
       createdAt: str(src.createdAt) ?? undefined,
       authorUsername: str(src.creatorUsername),
@@ -145,6 +152,10 @@ function mapFeedRow(row: FeedRow): FeedUnit | null {
       id,
       creatorId: str(src.creatorId) ?? '',
       coverImageUri,
+      coverAspectRatio:
+        num(src.coverAspectRatio) ?? num(src.cover_aspect_ratio) ?? num(src.mediaAspectRatio) ?? num(row.mediaAspectRatio),
+      coverWidth: num(src.coverWidth) ?? num(src.cover_width) ?? num(src.mediaWidth) ?? num(src.media_width),
+      coverHeight: num(src.coverHeight) ?? num(src.cover_height) ?? num(src.mediaHeight) ?? num(src.media_height),
       title: str(src.title),
       itemIds: Array.isArray(src.itemIds) ? (src.itemIds as string[]) : [],
       createdAt: str(src.createdAt) ?? undefined,
@@ -171,6 +182,10 @@ function mapFeedRow(row: FeedRow): FeedUnit | null {
       curator: str(src.creatorUsername) ?? str(src.curator),
       curatorAvatar: str(src.creatorAvatarUrl) ?? str(src.curatorAvatar),
       aspectRatio: null,
+      // Natural cover dims thread when the payload measures them — the
+      // serve's 1.0 aspectRatio stays unread for the same honesty reason.
+      coverWidth: num(src.coverWidth) ?? num(src.cover_width) ?? num(src.mediaWidth) ?? num(src.media_width),
+      coverHeight: num(src.coverHeight) ?? num(src.cover_height) ?? num(src.mediaHeight) ?? num(src.media_height),
       itemCount: num(src.itemCount),
       createdAt: str(src.createdAt) ?? undefined,
       updatedAt: str(src.updatedAt) ?? undefined,

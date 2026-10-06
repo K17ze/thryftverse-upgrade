@@ -18,6 +18,8 @@
 import { createPortal } from 'react-dom';
 import { AppImage } from '@/components/ui/AppImage';
 import { IconButton } from '@/components/ui/IconButton';
+import { getMediaRecordForUri } from '@/lib/utils/media';
+import type { ListingMediaRecord } from '@/lib/contracts/domain';
 import { useLightboxWorkflow, ZOOM_SCALE } from './useLightboxWorkflow';
 import { LightboxBottomBar } from './LightboxBottomBar';
 
@@ -31,6 +33,9 @@ interface PdpLightboxProps {
    *  are never cropped inside the viewer. */
   aspectRatio: number;
   focalPoint?: { x: number; y: number } | null;
+  /** Per-image media records — the active frame's own dims/focal resolve
+   *  through getMediaRecordForUri when the listing carried a media[] row. */
+  media?: ListingMediaRecord[] | null;
 }
 
 export function PdpLightbox({
@@ -41,6 +46,7 @@ export function PdpLightbox({
   title,
   aspectRatio,
   focalPoint,
+  media,
 }: PdpLightboxProps) {
   const {
     dialogRef,
@@ -68,6 +74,8 @@ export function PdpLightbox({
     onIndexChange,
     onClose,
   });
+
+  const activeMedia = getMediaRecordForUri(media, images[current]);
 
   return createPortal(
     <div
@@ -164,8 +172,10 @@ export function PdpLightbox({
                 src={images[current]}
                 alt={`${title} — photo ${current + 1} of ${count}`}
                 aspectRatio={aspectRatio}
+                naturalWidth={activeMedia?.width}
+                naturalHeight={activeMedia?.height}
                 fit="contain"
-                focalPoint={focalPoint}
+                focalPoint={activeMedia?.focalPoint ?? focalPoint}
                 sizes="92vw"
                 quality={90}
                 className="w-full rounded-lg lg:bg-scrim-ink"

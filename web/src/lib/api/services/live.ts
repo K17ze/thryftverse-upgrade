@@ -28,6 +28,12 @@ interface BackendStreamRoom {
   currentLotTitle?: string | null;
   currentLotPriceMinor?: number | null;
   thumbnailUrl?: string | null;
+  /** Natural pixel dims of the thumbnail — projected only when the stream
+   *  pipeline measured the file; absent stays absent. */
+  thumbnailWidth?: number | null;
+  thumbnailHeight?: number | null;
+  thumbnail_width?: number | null;
+  thumbnail_height?: number | null;
   reminded?: boolean | null;
 }
 
@@ -85,6 +91,8 @@ function mapRoom(room: BackendStreamRoom): LiveSession {
     category: undefined,
     coverUri: room.thumbnailUrl ?? '',
     aspectRatio: 16 / 10,
+    coverWidth: room.thumbnailWidth ?? room.thumbnail_width ?? null,
+    coverHeight: room.thumbnailHeight ?? room.thumbnail_height ?? null,
     viewers: room.viewerCount,
     status:
       room.status === 'live' || (room.status as string) === 'ending'

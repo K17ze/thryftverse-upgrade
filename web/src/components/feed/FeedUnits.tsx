@@ -19,6 +19,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { ProductTile, PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
+import { unitRatio } from './masonry/MasonryTypes';
 import { useStore, useHydrated } from '@/lib/store/useStore';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
@@ -86,7 +87,11 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
         <AppImage
           src={unit.coverImageUri}
           alt="Look"
-          aspectRatio={unit.coverAspectRatio ?? 0.75}
+          // unitRatio is the shared resolver the masonry distributor uses —
+          // render and span estimate must agree or the column heights lie.
+          aspectRatio={unitRatio(unit)}
+          naturalWidth={unit.coverWidth}
+          naturalHeight={unit.coverHeight}
           sizes={PRODUCT_TILE_SIZES}
           priority={priority}
           className="media-zoom"
@@ -148,7 +153,9 @@ export function PosterTile({ unit, priority }: { unit: PosterFeedUnit; priority?
         <AppImage
           src={unit.coverUri}
           alt="Poster"
-          aspectRatio={unit.aspectRatio ?? 0.75}
+          aspectRatio={unitRatio(unit)}
+          naturalWidth={unit.coverWidth}
+          naturalHeight={unit.coverHeight}
           sizes={PRODUCT_TILE_SIZES}
           priority={priority}
           className="media-zoom"
@@ -174,7 +181,9 @@ export function MoodboardTile({ unit, priority }: { unit: MoodboardFeedUnit; pri
         <AppImage
           src={unit.coverUri}
           alt={unit.title ?? 'Moodboard'}
-          aspectRatio={unit.aspectRatio ?? 0.8}
+          aspectRatio={unitRatio(unit)}
+          naturalWidth={unit.coverWidth}
+          naturalHeight={unit.coverHeight}
           sizes={PRODUCT_TILE_SIZES}
           priority={priority}
           className="media-zoom"
@@ -196,7 +205,9 @@ export function EditorialTile({ unit, priority }: { unit: EditorialFeedUnit; pri
       <AppImage
         src={unit.mediaUri}
         alt={unit.headline ?? 'Editorial'}
-        aspectRatio={unit.aspectRatio ?? DEFAULT_EDITORIAL_ASPECT_RATIO}
+        aspectRatio={unitRatio(unit)}
+        naturalWidth={unit.mediaWidth}
+        naturalHeight={unit.mediaHeight}
         sizes="(max-width: 640px) 100vw, 90vw"
         priority={priority}
         className="media-zoom"

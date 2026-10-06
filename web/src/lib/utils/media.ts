@@ -39,6 +39,70 @@ export function getPrimaryMedia(
   );
 }
 
+/** Per-image record lookup — gallery stages resolve the active frame's own
+ *  dims/focal/LQIP instead of borrowing the cover record's. */
+export function getMediaRecordForUri(
+  media: ListingMediaRecord[] | null | undefined,
+  uri: string | null | undefined,
+): ListingMediaRecord | null {
+  if (!uri) return null;
+  return (
+    (media ?? []).find((m) => m.uri === uri || m.url === uri) ?? null
+  );
+}
+
+/** Natural pixel dims of a listing's primary media — the cover record's own
+ *  width/height first (per-image truth), then the row-level
+ *  mediaWidth/mediaHeight the list payload projects. `null` means the
+ *  source never measured the file; consumers must not backfill. */
+export function resolveListingMediaDims(
+  listing: Pick<Listing, 'images' | 'media' | 'mediaWidth' | 'mediaHeight'>,
+): { width: number; height: number } | null {
+  const primary = getPrimaryMedia(listing);
+  if (primary?.width && primary?.height && primary.width > 0 && primary.height > 0) {
+    return { width: primary.width, height: primary.height };
+  }
+  if (
+    typeof listing.mediaWidth === 'number' &&
+    typeof listing.mediaHeight === 'number' &&
+    listing.mediaWidth > 0 &&
+    listing.mediaHeight > 0
+  ) {
+    return { width: listing.mediaWidth, height: listing.mediaHeight };
+  }
+  return null;
+}
+
+/**
+ * Resolve a cover/media box ratio (w/h). The declared ratio wins when
+ * present — a `coverAspectRatio`/`aspectRatio` field or a fixed `aspect-*`
+ * slot is the authored crop, never an accident to be "corrected" by the
+ * file. Natural dims fill the gap only when nothing was declared; `null`
+ * when neither exists, so callers keep their own honest fallback rather
+ * than inventing geometry. This is also why the rung classes are never
+ * snapped: a fixed rung slot crops on purpose (uniform rails, thumb
+ * columns) — bending media to fit it would be the distortion the contract
+ * exists to prevent.
+ */
+export function resolveCoverAspectRatio(
+  aspectRatio: number | null | undefined,
+  naturalWidth: number | null | undefined,
+  naturalHeight: number | null | undefined,
+): number | null {
+  if (typeof aspectRatio === 'number' && aspectRatio > 0) {
+    return aspectRatio;
+  }
+  if (
+    typeof naturalWidth === 'number' &&
+    typeof naturalHeight === 'number' &&
+    naturalWidth > 0 &&
+    naturalHeight > 0
+  ) {
+    return naturalWidth / naturalHeight;
+  }
+  return null;
+}
+
 /** Server-truth aspect ratio for a listing's primary media. */
 export function resolveListingMediaAspectRatio(
   listing: Pick<Listing, 'mediaAspectRatio' | 'mediaWidth' | 'mediaHeight' | 'media'>,

@@ -544,6 +544,51 @@ check('on-media-status-token-advisory', 'canvas status token in a file that rend
   }
 }
 
+// ── 16 · media-intrinsic-dims-ignored (report-only, heuristic) ────────────
+// The media contract carries natural pixel dims — media[].width/height on
+// listings, coverWidth/coverHeight on look/poster/moodboard/live covers,
+// mediaWidth/mediaHeight on editorial units — precisely so a render can
+// reserve honest geometry instead of a guessed box. A file that has those
+// fields in scope but still mounts <img>/<Image>/<AppImage> with NO
+// geometry mechanism at all (no aspectRatio prop, no aspect-* class, no
+// width/height/naturalWidth attrs, no fill) is the CLS gap the contract
+// was built to close. File-level gate + tag-level reservation scan, both
+// heuristic: a hit means "verify this element consumes the available dims
+// or reserves its box another way" — never a hard failure.
+check('media-intrinsic-dims-ignored', 'image render with no reserved geometry while natural-dims fields are in scope', true);
+{
+  const DIMS_SCOPE =
+    /\b(?:naturalWidth|naturalHeight|mediaWidth|mediaHeight|coverWidth|coverHeight|resolveCoverAspectRatio|resolveListingMediaDims|resolveListingMediaAspectRatio)\b/;
+  const IMG_OPEN = /<(img|Image|AppImage)\b/g;
+  // `sizes` alone is not a reservation — an AppImage with only `sizes`
+  // renders fill inside a wrapper with no height and collapses; that's a
+  // latent bug the detector should see, not exempt.
+  const RESERVES =
+    /\b(?:aspectRatio|naturalWidth|naturalHeight|width|height|fill)\s*=|aspect-[a-z\[]/;
+  for (const f of files) {
+    if (!f.endsWith('.tsx')) continue;
+    const s = stripComments(readFileSync(f, 'utf8'));
+    if (!DIMS_SCOPE.test(s)) continue;
+    for (const m of s.matchAll(IMG_OPEN)) {
+      // Tag end with brace tracking (same as detectors 13/14): a `>` inside
+      // {cond > x} must not end the tag early and hide a width= prop.
+      let depth = 0;
+      let end = -1;
+      for (let j = m.index + m[0].length; j < s.length; j += 1) {
+        const c = s[j];
+        if (c === '{' || c === '(' || c === '[') depth += 1;
+        else if (c === '}' || c === ')' || c === ']') depth -= 1;
+        else if (c === '>' && depth === 0) { end = j; break; }
+        if (depth < 0) break;
+      }
+      const attrs = s.slice(m.index, end < 0 ? m.index + 400 : end);
+      if (!RESERVES.test(attrs))
+        hit('media-intrinsic-dims-ignored', f, s, m.index, `<${m[1]} …>`,
+          'natural dims are in scope — pass naturalWidth/naturalHeight or reserve an aspect box so the frame cannot shift');
+    }
+  }
+}
+
 // ── report ────────────────────────────────────────────────────────────────
 const stamp = new Date().toISOString().slice(0, 10);
 let failed = 0;
@@ -570,7 +615,8 @@ md.push('## Refinement notes', '',
   '- `duplicate-h1-tile-title` is best-effort by design: tile titles are runtime data, so equality is checked against the fixture-title corpus on ProductTile/MasonryGrid surfaces only. Dynamic h1 expressions are unverifiable statically and skipped.',
   '- `radius-off-vocabulary` allow-list is derived from globals.css @theme tokens (adds `rail` 18px to the directive set); arbitrary `rounded-[var(--radius*)]` passes as token-mediated. UPX-7 adds `none` (radius 0 — eBay ships `none 0`) to the vocabulary; `none` is the canonical radius-0 spelling, so off-list spellings (`rounded-0`, `rounded-0.5`) stay flagged.',
   '- No false positives observed for `title-tooltip` (component `title` props such as Sheet/EmptyState are out of scope by construction).',
-  '- `aria-label-text-mismatch` is a heuristic advisory (wave29 Track-I residual): it compares static string-literal `aria-label`s against rendered inner text (raw JSX text + `{\'literal\'}` containers, accumulated through nested elements) on interactive elements only — `aria-label` on a landmark/structure region is the region\'s name, which correctly differs from its content. Dynamic labels, icon-only controls (no visible inner text), `aria-hidden` subtrees, and long inner text (>8 significant tokens / >100 chars — region content, not a label) are skipped; the row count under-reports by design rather than guessing.', '');
+  '- `aria-label-text-mismatch` is a heuristic advisory (wave29 Track-I residual): it compares static string-literal `aria-label`s against rendered inner text (raw JSX text + `{\'literal\'}` containers, accumulated through nested elements) on interactive elements only — `aria-label` on a landmark/structure region is the region\'s name, which correctly differs from its content. Dynamic labels, icon-only controls (no visible inner text), `aria-hidden` subtrees, and long inner text (>8 significant tokens / >100 chars — region content, not a label) are skipped; the row count under-reports by design rather than guessing.',
+  '- `media-intrinsic-dims-ignored` is a burn-in heuristic (wave32 O4): it gates on natural-dims fields being in scope (`naturalWidth`/`naturalHeight`/`mediaWidth`/`mediaHeight`/`coverWidth`/`coverHeight`/the `resolve*` helpers) then flags `<img>`/`<Image>`/`<AppImage>` elements with zero geometry mechanism (`aspectRatio`, `aspect-*`, `width`/`height`, `naturalWidth`/`naturalHeight`, `fill`). `sizes` is deliberately not a reservation — an AppImage with only `sizes` renders fill inside a height-less wrapper and collapses. The file-level gate can over-flag when dims exist for a sibling element, so it stays report-only until the hit pattern proves out.', '');
 
 mkdirSync(dirname(REPORT), { recursive: true });
 writeFileSync(REPORT, md.join('\n'));

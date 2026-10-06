@@ -1,5 +1,6 @@
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import {
+  resolveCoverAspectRatio,
   resolveListingMediaAspectRatio,
   DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
 } from '@/lib/utils/media';
@@ -24,18 +25,23 @@ export interface MasonryGridProps {
   showSeller?: boolean;
 }
 
+/** The media-box aspect for one unit — single source shared by the
+ *  distributor's span estimate and the tile render (FeedUnits passes this
+ *  straight to AppImage); if they ever disagree the column heights lie.
+ *  Declared ratios win (authored crops); natural dims fill in only when
+ *  the unit declares no ratio, then the per-type default stands. */
 export function unitRatio(unit: DiscoveryFeedUnit): number {
   switch (unit.type) {
     case 'listing':
       return resolveListingMediaAspectRatio(unit.listing) ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
     case 'look':
-      return unit.coverAspectRatio ?? 0.75;
+      return resolveCoverAspectRatio(unit.coverAspectRatio, unit.coverWidth, unit.coverHeight) ?? 0.75;
     case 'poster':
-      return unit.aspectRatio ?? 0.75;
+      return resolveCoverAspectRatio(unit.aspectRatio, unit.coverWidth, unit.coverHeight) ?? 0.75;
     case 'moodboard':
-      return unit.aspectRatio ?? 0.8;
+      return resolveCoverAspectRatio(unit.aspectRatio, unit.coverWidth, unit.coverHeight) ?? 0.8;
     case 'editorial':
-      return unit.aspectRatio ?? DEFAULT_EDITORIAL_ASPECT_RATIO;
+      return resolveCoverAspectRatio(unit.aspectRatio, unit.mediaWidth, unit.mediaHeight) ?? DEFAULT_EDITORIAL_ASPECT_RATIO;
     case 'recommendation_break':
       return 0.4;
   }

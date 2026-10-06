@@ -7,6 +7,15 @@ import { fetchJson, ApiRequestError } from '../http';
 import type { Look, Moodboard, Poster } from '@/lib/contracts/domain';
 import type { PosterArchiveStory } from '@/lib/data/fixtures-posters';
 
+/** First finite number across camel/snake wire spellings — null when the
+ *  payload omits the fact (never a placeholder). */
+const numOrNull = (...vs: unknown[]): number | null => {
+  for (const v of vs) {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+  }
+  return null;
+};
+
 // ── Looks ─────────────────────────────────────────────────────────────────────
 
 interface LookListResponse {
@@ -47,6 +56,10 @@ function mapLookRow(row: Record<string, unknown>): LookWithCounts {
     ),
     coverAspectRatio:
       typeof row.coverAspectRatio === 'number' ? row.coverAspectRatio : null,
+    // Natural cover dims — the CLS/art-direction contract; null until the
+    // backend measures the file, never a guess.
+    coverWidth: numOrNull(row.coverWidth, row.cover_width, row.mediaWidth, row.media_width),
+    coverHeight: numOrNull(row.coverHeight, row.cover_height, row.mediaHeight, row.media_height),
     title: typeof row.title === 'string' ? row.title : null,
     itemIds,
     likeCount: typeof row.likeCount === 'number' ? row.likeCount : null,
@@ -229,6 +242,8 @@ function mapPosterRow(row: Record<string, unknown>): Poster {
     authorId: String(row.authorId ?? row.author_id ?? ''),
     coverUri: String(row.coverUri ?? row.coverImageUrl ?? ''),
     aspectRatio: typeof row.aspectRatio === 'number' ? row.aspectRatio : null,
+    coverWidth: numOrNull(row.coverWidth, row.cover_width, row.mediaWidth, row.media_width),
+    coverHeight: numOrNull(row.coverHeight, row.cover_height, row.mediaHeight, row.media_height),
     caption: typeof row.caption === 'string' ? row.caption : null,
     createdAt: typeof row.createdAt === 'string' ? row.createdAt : undefined,
   };
@@ -325,6 +340,8 @@ function mapMoodboardRow(row: Record<string, unknown>): Moodboard {
       .filter(Boolean)
       .slice(0, 4),
     aspectRatio: typeof row.aspectRatio === 'number' ? row.aspectRatio : null,
+    coverWidth: numOrNull(row.coverWidth, row.cover_width, row.mediaWidth, row.media_width),
+    coverHeight: numOrNull(row.coverHeight, row.cover_height, row.mediaHeight, row.media_height),
     itemCount:
       typeof row.itemCount === 'number' ? row.itemCount : items.length || null,
     createdAt: typeof row.createdAt === 'string' ? row.createdAt : undefined,

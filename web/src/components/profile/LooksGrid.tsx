@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatCount } from '@/lib/utils/format';
+import { resolveCoverAspectRatio } from '@/lib/utils/media';
 
 export function LookTile({ look, priority }: { look: Look; priority?: boolean }) {
   return (
@@ -20,7 +21,11 @@ export function LookTile({ look, priority }: { look: Look; priority?: boolean })
         <AppImage
           src={look.coverImageUri}
           alt={look.title ?? 'Look'}
-          aspectRatio={look.coverAspectRatio ?? 0.8}
+          aspectRatio={
+            resolveCoverAspectRatio(look.coverAspectRatio, look.coverWidth, look.coverHeight) ?? 0.8
+          }
+          naturalWidth={look.coverWidth}
+          naturalHeight={look.coverHeight}
           priority={priority}
           sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 20vw, 190px"
           fallbackIcon="images"

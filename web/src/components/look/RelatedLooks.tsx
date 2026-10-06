@@ -118,6 +118,8 @@ function toUnit(
     lookId: look.id,
     coverImageUri: look.coverImageUri,
     coverAspectRatio: look.coverAspectRatio,
+    coverWidth: look.coverWidth ?? null,
+    coverHeight: look.coverHeight ?? null,
     creatorUsername: creator?.username,
     creatorAvatarUri: creator?.avatar,
     itemCount: look.itemIds.length,

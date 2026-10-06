@@ -19,6 +19,10 @@ export interface ListingMediaRecord {
   kind: 'image' | 'video';
   uri: string;
   url?: string;
+  /** Natural pixel dims of the stored asset (post-EXIF orientation) —
+   *  the per-image CLS/art-direction contract `images: string[]` can't
+   *  express. `null` means the pipeline hasn't measured it yet; consumers
+   *  must never backfill a plausible-looking number. */
   width?: number | null;
   height?: number | null;
   blurhash?: string | null;
@@ -235,6 +239,9 @@ export interface LookFeedUnit extends FeedUnitBase {
   lookId: string;
   coverImageUri: string;
   coverAspectRatio?: number | null;
+  /** Natural pixel dims of the cover asset — see `Look.coverWidth`. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   creatorUsername?: string | null;
   creatorAvatarUri?: string | null;
   itemCount?: number | null;
@@ -245,6 +252,9 @@ export interface PosterFeedUnit extends FeedUnitBase {
   storyId: string;
   coverUri: string;
   aspectRatio?: number | null;
+  /** Natural pixel dims of the cover asset — see `Poster.coverWidth`. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   authorUsername?: string | null;
   authorAvatarUri?: string | null;
 }
@@ -254,6 +264,9 @@ export interface MoodboardFeedUnit extends FeedUnitBase {
   moodboardId: string;
   coverUri: string;
   aspectRatio?: number | null;
+  /** Natural pixel dims of the cover asset — see `Moodboard.coverWidth`. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   title?: string | null;
   ownerUsername?: string | null;
 }
@@ -262,6 +275,11 @@ export interface EditorialFeedUnit extends FeedUnitBase {
   type: 'editorial';
   mediaUri: string;
   aspectRatio?: number | null;
+  /** Natural pixel dims of the media asset — null/absent means the source
+   *  never measured it; the unit renders `aspectRatio` (the authored crop)
+   *  or falls back honestly, it never fabricates geometry. */
+  mediaWidth?: number | null;
+  mediaHeight?: number | null;
   headline?: string | null;
   kicker?: string | null;
   href?: string | null;
@@ -923,6 +941,12 @@ export interface Look {
   creatorId: string;
   coverImageUri: string;
   coverAspectRatio?: number | null;
+  /** Natural pixel dims of the cover file — the per-image CLS and
+   *  art-direction signal. `coverAspectRatio` stays the authored crop when
+   *  both exist; `null` means the source never measured the file, which
+   *  consumers must surface honestly rather than invent a number for. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   title?: string | null;
   itemIds: string[];
   likeCount?: number | null;
@@ -938,6 +962,10 @@ export interface Poster {
   authorId: string;
   coverUri: string;
   aspectRatio?: number | null;
+  /** Natural pixel dims of the cover file — same contract as
+   *  `Look.coverWidth`: authored `aspectRatio` wins when both exist. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   caption?: string | null;
   createdAt?: string;
   /** Author identity — joined on the feed read. */
@@ -958,6 +986,10 @@ export interface Moodboard {
   /** Real item image URIs (up to 4) for collage thumbs. */
   thumbs?: string[];
   aspectRatio?: number | null;
+  /** Natural pixel dims of the cover file — same contract as
+   *  `Look.coverWidth`: authored `aspectRatio` wins when both exist. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   itemCount?: number | null;
   createdAt?: string;
   updatedAt?: string;

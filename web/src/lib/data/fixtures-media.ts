@@ -22,6 +22,12 @@ export interface LiveSession {
   coverUri: string;
   /** w/h */
   aspectRatio: number;
+  /** Natural pixel dims of the thumbnail file — null/absent when the
+   *  stream API doesn't project them (today: always absent; the tile
+   *  slots stay authored rungs). Same contract as `Look.coverWidth` —
+   *  never fabricated. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   status: LiveSessionStatus;
   viewers?: number;
   scheduledAt?: string;
@@ -166,6 +172,9 @@ export interface GalleriaHero {
   headline: string;
   subline: string;
   mediaUri: string;
+  /** Natural pixel dims of the hero file — absent when unmeasured. */
+  mediaWidth?: number | null;
+  mediaHeight?: number | null;
   focalPoint?: { x: number; y: number };
 }
 
@@ -184,6 +193,9 @@ export interface GalleriaCollection {
   dek: string;
   coverUri: string;
   aspectRatio: number;
+  /** Natural pixel dims of the cover file — absent when unmeasured. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   focalPoint?: { x: number; y: number };
   listingIds: string[];
 }
@@ -432,6 +444,9 @@ export interface GalleriaArchiveIssue {
   issueLabel: string;
   title: string;
   coverUri: string;
+  /** Natural pixel dims of the cover file — absent when unmeasured. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
   focalPoint?: { x: number; y: number };
   /** ISO date */
   publishedAt: string;

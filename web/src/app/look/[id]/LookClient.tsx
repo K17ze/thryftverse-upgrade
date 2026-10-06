@@ -32,6 +32,7 @@ import { useFollows } from '@/lib/store/follows';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { formatCount, timeAgo } from '@/lib/utils/format';
+import { resolveCoverAspectRatio } from '@/lib/utils/media';
 import { useShare } from '@/components/profile/useShare';
 import { LookCommentsSheet } from '@/components/look/LookCommentsSheet';
 import { RelatedLooks } from '@/components/look/RelatedLooks';
@@ -233,7 +234,11 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
           <AppImage
             src={look.coverImageUri}
             alt={look.title ?? `Look by @${creatorName ?? 'creator'}`}
-            aspectRatio={look.coverAspectRatio ?? 0.75}
+            aspectRatio={
+              resolveCoverAspectRatio(look.coverAspectRatio, look.coverWidth, look.coverHeight) ?? 0.75
+            }
+            naturalWidth={look.coverWidth}
+            naturalHeight={look.coverHeight}
             focalPoint={{ x: 0.5, y: 0.35 }}
             priority
             className="w-full"
