@@ -21,6 +21,8 @@
     "backend:key:install": "npm --prefix backend/key-service install",
     "backend:key:dev": "npm --prefix backend/key-service run dev",
     "backend:key:build": "npm --prefix backend/key-service run build",
+    "tokens:compile": "node packages/tokens/bin/compile.mjs",
+    "tokens:check": "node packages/tokens/bin/compile.mjs --check",
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f api ml-service key-service postgres redis minio",

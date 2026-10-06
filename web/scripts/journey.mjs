@@ -4,7 +4,7 @@
 // session seeded via localStorage before app JS runs.
 import { chromium } from 'playwright';
 
-const BASE = 'http://localhost:3010';
+const BASE = process.env.BASE_URL ?? 'http://localhost:3010';
 const results = [];
 const ok = (name, pass, note = '') => {
   results.push(`${pass ? 'PASS' : 'FAIL'} ${name}${note ? ` — ${note}` : ''}`);

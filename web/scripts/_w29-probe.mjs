@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', e => errors.push('PAGEERR ' + e.message));
+await page.goto('http://localhost:3030/auctions/a1', { waitUntil: 'networkidle', timeout: 120000 });
+await page.waitForTimeout(3000);
+console.log(errors.slice(0, 5).join('\n---\n') || 'no errors');
+await browser.close();

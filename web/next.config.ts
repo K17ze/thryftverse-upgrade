@@ -92,6 +92,11 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
   images: {
     qualities: [75, 80, 90],
+    // Prefer avif where the client accepts it (Next negotiates on the
+    // Accept header, first-listed wins) — materially smaller LCP assets
+    // than the webp/jpeg fallbacks. Canvas/decode paths read original
+    // URLs, never the optimizer, so nothing downstream assumes a format.
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       // Canonical media storage (MinIO/S3-compatible) — the built-in
       // default; deployed hosts come from NEXT_PUBLIC_MEDIA_HOSTNAMES.

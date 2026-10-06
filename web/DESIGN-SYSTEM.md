@@ -106,17 +106,28 @@ Radius: `rounded-sm`(4) `rounded-md`(8) `rounded-lg`(12) `rounded-xl`(16)
 Media/fields use `rounded-lg`/`rounded-xl`. Nothing over `rounded-xl` except
 sheets, rails, pills/avatars.
 
+Aspect rungs: `aspect-product`(4/5) `aspect-portrait`(3/4)
+`aspect-landscape`(4/3) `aspect-hero`(16/10) `aspect-story`(9/16) — media
+frames and their skeletons take the named rung, never a literal ratio, so
+placeholder and final geometry always match.
+
 Type scale (each `text-*` class carries the mobile TypographyV2 role's
 size, line-height, letter-spacing AND default weight — headings tighten,
 microtype opens): `text-micro`(10/500/+0.2) `text-meta`(11/500/+0.15)
 `text-label`(11/600/+0.5, auto-uppercase) `text-caption`(12/400/+0.1)
 `text-caption-elevated`(13/500/0) `text-body`(14/400/−0.2)
-`text-body-emphasis`(15) `text-body-large`(16)
+`text-body-emphasis`(15) `text-body-strong`(15/600/0) `text-body-large`(16)
 `text-section-title`(17/600/−0.4) `text-item-title`(18/600/−0.3)
-`text-price-list`(20/700/−0.3, tabular) `text-numeric-meta`(13/600, tabular)
+`text-module-title`(20/600/−0.5) `text-price-list`(20/700/−0.3, tabular)
+`text-numeric-meta`(13/600, tabular)
 `text-screen-title`(24/700/−0.6) `text-hero`(28/700/−0.5)
 `text-price-hero`(28/700/−0.5, tabular) `text-display`(32/700/−0.5)
 `text-display-large`(40/700/−0.6).
+`text-module-title` is the display register for merchandising section
+headers — `ModuleSection` renders every home-feed rail header plus the
+auctions discovery tail from it. Heavier than tile titles
+(`text-item-title`), quieter than the page h1 (`text-screen-title`);
+sentence case, no eyebrow.
 Editorial serif: `text-editorial-display`(28/700 Playfair) and
 `text-editorial-title`(20/400 Playfair) — for page/section/editorial
 headlines only, sparingly (mobile uses serif only for lot titles,
@@ -148,11 +159,18 @@ Utilities: `pressable` (press feedback), `tnum`, `skeleton`, `clamp-1`,
   'pricetag','tag'), `filled` (selected state), `size`, `className`.
 - `Button` — `variant`: primary|secondary|quiet|outline|danger;
   `size`: sm|md|lg; `icon`, `fullWidth`.
-- `IconButton` — `name`, `filled`, `size`, `onMedia`, `contained`; 44px hit.
+- `IconButton` — `name`, `filled`, `size` (glyph px; hit stays 44px),
+  `href` (renders a link on the same chrome contract), plus ONE mutually
+  exclusive chrome flag: `onMedia` (transparent on media — scrim text +
+  drop-shadow), `onMediaFilled` (filled `bg-overlay` circle on bare media)
+  or `contained` (`surface-alt` chrome for inputs/selected surfaces).
 - `AppImage` — `src`, `alt`, `aspectRatio` (w/h), `focalPoint`, `blurDataURL`,
   `fill`, `sizes`, `priority`, `fallbackIcon`. NEVER raw `<img>`/`next/image`.
 - `Avatar` — `src`, `name`, `size`, `ring`.
-- `Chip` — `selected`, `icon`.
+- `Chip` — `selected`, `icon`, `onRemove`/`removeLabel` (removable
+  token: inert label, nested remove button), `href` (link chip).
+- `SegmentedControl` — `options` ({value, label, count?}), `value`,
+  `onChange`; segmented option switch (aria-pressed), not a tablist.
 - `Badge` — `variant`: neutral|success|warning|danger|trust|brand; `icon`.
   `SustainabilityChip` — `grade` A|B|C|D, `onMedia`.
 - `Sheet` — `open`, `onClose`, `title`, `maxWidth`; bottom sheet on mobile,
@@ -169,7 +187,7 @@ Utilities: `pressable` (press feedback), `tnum`, `skeleton`, `clamp-1`,
   `useMasonryColumns()`), `isLoading`, `emptyTitle`, `emptySubtitle`.
 - `feed/FeedUnits` — LookTile, PosterTile, MoodboardTile, EditorialTile,
   RecommendationBreak.
-- `feed/StoryRail`, `feed/SegmentedControl` (`options`,`value`,`onChange`).
+- `feed/StoryRail`. (`SegmentedControl` lives in `ui/` — see Primitives.)
 - `layout/` — Header, MobileTabBar, Footer (already wired; don't duplicate).
 
 ## Data (`@/lib/`)
@@ -613,6 +631,49 @@ discovery continuing into Looks/collections, seller storefront control,
 trustworthy transaction state, auction urgency, co-own market truth, or
 messaging as a transaction surface. The differentiator must be data-backed;
 never fake uniqueness with ornament.
+
+## Anti-pattern register (CI-enforced)
+
+Named register, eBay Evo-style: every entry has a detector, not an
+adjective. Detectors are static analysis over `src/**/*.{ts,tsx}` in
+`scripts/anti-patterns.mjs` (`npm run anti-patterns`); the DOM contract
+stays in `scripts/ui-contract.mjs`. The register only fails CI — fixing
+violations belongs to the surface owners.
+
+| Check id | Forbidden pattern | Why forbidden |
+|---|---|---|
+| `radius-off-vocabulary` | Any `rounded-*` / `rounded-[Npx]` / `border-radius` outside the token grammar: `none`(0) `rounded`(4) `sm`(4) `md`(8) `lg`(12) `xl`(16) `rail`(18) `chat`/`sheet`(20) `xxl`(24) `full` — radius 0 IS in the vocabulary (eBay ships `none 0`); `none` is its canonical spelling | One radius grammar; off-list values are the assembled-not-authored tell. |
+| `tile-box-shadow` | Any `shadow-*` / `box-shadow` inside `ProductTile` + its card children | Tiles are flat media; shadows turn the grid into card-soup. |
+| `transition-all` | `transition-all` / `transition-property: all` | Layout thrash — animate transform/opacity/background/color/border only. |
+| `font-below-11px` | Sub-11px type (`text-[Npx]` < 11, `font-size` < 11px, `text-micro` — token resolves 10px), scoped to the tile family `components/cards/**`; outside tiles `text-micro` is the canonical microtype and exempt | Nothing on a tile below 11px; eBay itself ships 10px signal type outside tiles, so the floor is tile-scoped. |
+| `hover-lift-scale-glow` | `hover:translate-y`, `hover:scale-105`+, `hover:shadow-*`, `hover:drop-shadow` (`active:scale` ≤ 0.97 press is the allowed motion) | Hover-lift is decorative chrome; `.pressable` owns motion. |
+| `duplicate-h1-tile-title` *(advisory — report-only)* | `<h1>` text equal to a tile title on the same route (best-effort static) | Restated labels read as machine-authored; the object is the label. |
+| `positive-tabindex` | `tabindex` > 0 | Positive tabindex breaks DOM/reading order. |
+| `title-tooltip` | `title=` attribute on native interactive elements | Native tooltips are unstylable, untouchable, delay-hidden. |
+| `primitive-token-reference` | Any `var(--primitive-*)` reference | No primitive tier exists (§5.2); a reference to a tier that does not exist is a token lie. |
+| `raw-hex-in-component` | A raw `#hex` colour literal outside the documented allowlist | Colour comes from the semantic tier or the palette module, never from a hand-typed value. |
+| `aspect-off-rung` | A hardcoded `aspectRatio` literal | Media ratios are role rungs in `globals.css` (`aspect-*`); literal ratios drift per surface. |
+| `backdrop-blur-chrome` | `backdrop-blur` on layout/chrome/sticky surfaces | Chrome stays flat; blur is reserved for media overlays. |
+| `busy-without-live-region` | `aria-busy` on a generic element that is not inside a live region, or `aria-busy` on the node that *carries* the announcement inside an `aria-live` region | `aria-busy` is a live-region state. Measured (`scripts/_a11y-grammar-probe.mjs`): a bare `<div aria-busy aria-label>` with no named content fails axe `aria-prohibited-attr [serious]`; `role="status"` + `aria-busy` + label passes and is announced. The defect is the missing live region, never the label. Controls are exempt — `aria-busy` on the element the user is operating on is legal state. |
+
+The register is the *static* half. The runtime half is `scripts/a11y-gate.mjs`
+(axe-core 4.14 + the house `focus-appearance` / `target-size-minimum` /
+operability probes over the captured surfaces). Two rules live there, not here,
+because they are only decidable in a browser:
+
+- **Loading state:** a skeleton region is `role="status" aria-busy aria-label`
+  *only* when its children are `aria-hidden` shimmer. A region whose content is
+  real text is already a live region — give it `role="status"` and **no**
+  `aria-busy`, which would suppress the message it means to announce.
+- **Scroll containers:** give a scroll region `tabIndex={0}` + `role="group"` +
+  a label *only when the region's own content is not keyboard-reachable* — an
+  image strip or a wide table wrapper. `ui/DataTable.tsx` is the model: it
+  measures `scrollWidth - clientWidth` with a `ResizeObserver` and adds the tab
+  stop only while it actually overflows. axe skips a scrollable region whose
+  children are focusable (`scripts/_a11y-grammar-probe.mjs`: focusable-child,
+  `role="list"` + focusable child, and no-overflow cases all pass), so a
+  blanket tab stop on every chip rail is keyboard noise, not capability —
+  it makes the keyboard path longer without making anything reachable.
 
 ## Final report standard
 

@@ -90,7 +90,7 @@ const effectiveOpacity = (el) => {
   }
   if (want('header-search-placeholder')) {
     const ph = await page.locator('form[role="search"] input').first().getAttribute('placeholder');
-    record('header-search-placeholder', ph === 'Search for anything', `placeholder=${ph}`);
+    record('header-search-placeholder', ph === 'Search items, brands, members', `placeholder=${ph}`);
   }
   if (want('header-no-create-desktop')) {
     const n = await page.$$eval('header button[aria-label]', (els) =>
@@ -129,7 +129,16 @@ if (want('rail-first-card-at-gutter')) {
         };
       }),
   );
-  const bad = rails.filter((r) => r.scrollLeft !== 0 || r.firstLeft < 15 || (r.mask && r.mask !== 'none'));
+  // Edge fades are legitimate affordances (Pinterest/eBay grammar): at
+  // scrollLeft 0 the LEFT edge must stay fully opaque — a right-edge
+  // fade is the honest "content continues" signal. A mask whose first
+  // stop is transparent at position 0 hides content before the start =
+  // dishonest clipping and fails.
+  const leftEdgeOpaque = (mask) =>
+    !mask || mask === 'none' || /^linear-gradient\(to right, rgba?\(0, 0, 0(?:, 1)?\) 0px/.test(mask);
+  const bad = rails.filter(
+    (r) => r.scrollLeft !== 0 || r.firstLeft < 15 || !leftEdgeOpaque(r.mask),
+  );
   record('rail-first-card-at-gutter', rails.length > 0 && bad.length === 0, JSON.stringify(bad.length ? bad : rails.length));
   await ctx.close();
 }
@@ -171,9 +180,15 @@ if (want('rail-arrows-touch-hidden')) {
     lists.reduce(
       (acc, l) =>
         acc +
-        [...l.parentElement.querySelectorAll('button[aria-label*="Scroll"]')].filter(
-          (b) => getComputedStyle(b).display !== 'none',
-        ).length,
+        [...l.parentElement.querySelectorAll('button[aria-label*="Scroll"]')].filter((b) => {
+          // Effective visibility: the touch hide lives on the arrow's
+          // wrapper (`[hover:none]:hidden`) — display is not inherited, so
+          // the leaf's own display can't see it. Walk the ancestor chain.
+          for (let el = b; el && el !== document.body; el = el.parentElement) {
+            if (getComputedStyle(el).display === 'none') return false;
+          }
+          return true;
+        }).length,
       0,
     ),
   );
@@ -249,21 +264,22 @@ if (want('explore-themes-tiles')) {
   record('explore-themes-tiles', railRows.length >= 4 && bad === 0, `desktop ${railRows.length} rows, bad=${bad}`);
   await ctx.close();
 
-  // Mobile: the compact composition renders the media-tile grid.
+  // Mobile: the compact composition renders the same destinations as
+  // text rows (differing-weight module rule — media tiles are the
+  // desktop rail's job). Assert the destinations, not the visual weight.
   const m = await open('/explore', 390, 844);
   const tiles = await m.page
-    .locator('[role="list"][aria-label="Explore themes"] [role="listitem"] a')
+    .locator('ul[aria-label="Explore themes"] a')
     .all();
   let mBad = 0;
   for (const t of tiles) {
     const href = await t.getAttribute('href');
-    const img = await t.locator('img').count();
     const label = (await t.getAttribute('aria-label')) ?? '';
-    if (!/^\/(category|search)/.test(href ?? '') || img === 0 || !label.includes('explore the theme')) {
+    if (!/^\/(category|search)/.test(href ?? '') || !label.includes('explore the theme')) {
       mBad += 1;
     }
   }
-  record('explore-themes-tiles-mobile', tiles.length >= 4 && mBad === 0, `mobile ${tiles.length} tiles, bad=${mBad}`);
+  record('explore-themes-tiles-mobile', tiles.length >= 4 && mBad === 0, `mobile ${tiles.length} destinations, bad=${mBad}`);
   await m.ctx.close();
 }
 

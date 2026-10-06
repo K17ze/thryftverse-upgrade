@@ -25,7 +25,7 @@ const ROUTES = [
   '/seller-hub/import', '/seller-hub/quick-replies', '/seller-hub/analytics',
   '/creator-analytics', '/search/chat', '/search/visual',
   '/poster/archive', '/live/create', '/outfits/builder',
-  '/verification/demands', '/privacy', '/terms', '/sustainability',
+  '/verification/demands', '/privacy', '/terms', '/sustainability', '/accessibility',
   // dynamic routes w/ fixture ids
   '/item/l1', '/item/l10', '/u/mariefullery', '/u/dankdunksuk',
   '/u/mariefullery/followers', '/u/mariefullery/following',
@@ -61,7 +61,7 @@ for (const route of ROUTES) {
   page.on('console', onConsole);
   page.on('pageerror', onPageErr);
   const t0 = Date.now();
-  const res = await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch((e) => null);
+  const res = await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
   await page.waitForTimeout(1200);
   const ms = Date.now() - t0;
   const status = res ? res.status() : 'NAV-FAIL';

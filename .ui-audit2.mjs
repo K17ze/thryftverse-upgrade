@@ -30,8 +30,8 @@ const ARB = {
   "text-[Npx]": /\btext-\[\d+(\.\d+)?px\]/g,
   "text-[N]": /\btext-\[\d+\](?![a-z])/g,
   "text-[clamp]": /\btext-\[clamp/g,
-  "leading-[N]": /\bleading-\[/?[\d.]+\]/g,
-  "tracking-[N]": /\btracking-\[/-?[\d.]+px\]/g,
+  "leading-[N]": /\bleading-\[[\d.]+\]/g,
+  "tracking-[N]": /\btracking-\[(-?[\d.]+px|none)\]/g,
   "uppercase": /\buppercase\b/g,
   "gap-[N]": /\bgap(?:-x|-y)?-\[\d/g,
   "p/px-[N]": /\bp(?:x|y|t|b|l|r)?-\[\d/g,
@@ -48,8 +48,8 @@ const arbTotals = {};
 const accentHist = {};
 const brandPerFile = {};
 const ACCENT = {
-  "bg-brand": /\bbg-brand\b/g,
-  "text-brand": /\btext-brand\b(?!-)g/,
+  "bg-brand": /\bbg-brand\b(?!-)/g,
+  "text-brand": /\btext-brand\b(?!-)/g,
   "border-brand": /\bborder-brand\b(?!-)/g,
   "bg-danger": /\bbg-danger\b(?!-)/g,
   "bg-success": /\bbg-success\b(?!-)/g,
@@ -81,7 +81,7 @@ const motionHist = {};
 const MOTION = {
   "transition-all": /\btransition-all\b/g,
   "transition-generic": /\btransition\b(?!-\w)/g,
-  "duration-arbitrary": /\bduration-\[(?!\d+\])/g,
+  "duration-arbitrary": /\bduration-\[\d+\]/g,
   "animate-arbitrary": /\banimate-\[/g,
   "motion-safe": /\bmotion-safe:/g,
   "motion-reduce": /\bmotion-reduce:/g,

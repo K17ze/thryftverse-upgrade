@@ -5,15 +5,19 @@ on:
     paths:
       - "frontend/**"
       - "backend/**"
+      - "web/**"
+      - "packages/tokens/**"
       - ".github/workflows/ci-gates.yml"
   push:
     branches:
-      - main
+      - "main"
       - "develop"
       - "release/*"
     paths:
       - "frontend/**"
       - "backend/**"
+      - "web/**"
+      - "packages/tokens/**"
       - ".github/workflows/ci-gates.yml"
 
 permissions:
@@ -59,6 +63,279 @@ jobs:
       - name: TypeScript check
         run: npx tsc --noEmit
         working-directory: backend/api
+
+  web:
+    name: Web gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: web
+      - name: TypeScript check
+        run: npx tsc --noEmit
+        working-directory: web
+      - name: ESLint
+        run: npx eslint src/
+        working-directory: web
+      - name: Anti-pattern register
+        run: node scripts/anti-patterns.mjs
+        working-directory: web
+      - name: Build (CSS coverage input)
+        # scripts/css-coverage.mjs reads .next/static/css — it exits 2 when no
+        # built stylesheet exists, so the build is part of the gate, not
+        # optional. This is the same `npm run build` the perf/a11y/visual jobs
+        # already run; keeping it here makes the coverage signal blocking-ready.
+        run: npm run build
+        working-directory: web
+      - name: CSS coverage
+        # Proves every class token the component tree applies has a rule in the
+        # generated CSS — the check that catches dead named utilities (the
+        # aspect-* rungs emitted zero CSS for weeks; the anti-pattern register
+        # bans literals but cannot see a named class that resolves to nothing).
+        # Runs --strict but report-only while the known findings burn down:
+        # prose-string false positives via `const base`/`action` locals
+        # (CLASS_VARIABLE over-match) and two off-grammar classes owned by
+        # other tracks (bg-canvas, border-border-default). Promote to blocking
+        # by dropping continue-on-error once those are resolved.
+        continue-on-error: true
+        run: npm run css:coverage -- --strict
+        working-directory: web
+
+  web-perf-budget:
+    name: Web performance budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Static gate: first-load JS per route vs web/perf-budgets.json, measured
+    # off the `next build` app-build manifest. Wired report-only until the
+    # signal burns in on CI hardware — promote to blocking by dropping
+    # continue-on-error. The field side (CWV vs the same budgets' LCP/INP/CLS
+    # targets) is beacon-tagged but has no reporting query yet.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: web
+      - name: Build
+        run: npm run build
+        working-directory: web
+      - name: Performance budgets
+        run: npm run perf:budget
+        working-directory: web
+      - name: Field vitals gate (non-blocking)
+        # The field half of the perf contract: p75 LCP/INP/CLS from
+        # GET /admin/metrics/vitals vs the field targets in
+        # web/perf-budgets.json. Non-blocking while field traffic burns in —
+        # the script itself fails open (exit 0) on an empty window; unset
+        # env exits 2 and continue-on-error keeps this report-only.
+        # Promote by dropping continue-on-error once real vitals traffic
+        # exists and secrets.VITALS_ADMIN_TOKEN / vars.VITALS_API_BASE_URL
+        # are configured.
+        continue-on-error: true
+        env:
+          VITALS_API_BASE_URL: ${{ vars.VITALS_API_BASE_URL }}
+          VITALS_ADMIN_TOKEN: ${{ secrets.VITALS_ADMIN_TOKEN }}
+        run: npm run vitals:gate
+        working-directory: web
+
+  web-accessibility:
+    name: Web accessibility gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The runtime half of the accessibility contract (web/DESIGN-SYSTEM.md):
+    # axe-core over the core flows served from a real `next build`, plus the two
+    # rules a static scanner cannot see — loading regions that announce, and
+    # scroll containers that stay keyboard-reachable. Blocking, because the rule
+    # set it enforces is the contract, not an experiment: axe blocking rules,
+    # target size, visible focus indicator. Advisory rules are reported, not
+    # failed. A regression here is fixed in the shared component, never by
+    # editing the gate.
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: web
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Build
+        run: npm run build
+        working-directory: web
+      - name: Accessibility gate (dark)
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          npx next start -p 3000 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
+          npm run a11y:gate -- --out=../research/audit-views/a11y-ci
+          kill %1
+      - name: Accessibility gate (light)
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          npx next start -p 3000 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
+          npm run a11y:gate -- --theme=light --out=../research/audit-views/a11y-ci-light
+          kill %1
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-a11y-reports
+          path: research/audit-views/a11y-ci*/
+          retention-days: 14
+
+  web-visual-regression:
+    name: Web visual regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Same capture/compare contract as the mobile screenshot baselines, run on
+    # the built product instead of a mock. Baselines are cached per runner image
+    # because font rasterisation is part of what is being compared: the first run
+    # on a new image records baselines and reports, later runs block on drift.
+    # Pass 0.05% differing pixels, drift warning at 2%, tolerance 8/255.
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: web
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Cache visual baselines
+        id: baselines
+        uses: actions/cache@v4
+        with:
+          path: research/audit-views/visual-baseline
+          key: visual-baseline-${{ runner.os }}-${{ hashFiles('web/src/**', 'web/src/app/globals.css') }}
+          restore-keys: |
+            visual-baseline-${{ runner.os }}-
+      - name: Build
+        run: npm run build
+        working-directory: web
+      - name: Capture and compare
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          npx next start -p 3000 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
+          if [ -z "$(ls -A ../research/audit-views/visual-baseline 2>/dev/null)" ]; then
+            echo "no baselines on this image — recording them; this run reports, it does not block"
+            npm run visual:capture -- --out=../research/audit-views/visual-baseline
+          else
+            npm run visual:capture -- --out=../research/audit-views/visual-current
+            npm run visual:gate -- --baseline=../research/audit-views/visual-baseline --out=../research/audit-views/visual-current
+          fi
+          kill %1
+      - name: Upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-visual-captures
+          path: research/audit-views/visual-current/
+          retention-days: 14
+
+  web-runtime-performance:
+    name: Web runtime performance
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The web answer to the mobile bundle-size gate: JS/CSS bytes and main-thread
+    # cost per core surface, off the built product. Fails when cost grows more
+    # than 5%. Lab numbers on a fixed machine — a drift instrument, not a field
+    # claim; the field claim belongs to the beacon in web/src/lib/vitals.ts.
+    # Baselines are cached per runner image for the same reason as the visual
+    # baselines: absolute milliseconds are a property of the hardware.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: web
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Cache perf baselines
+        id: perf
+        uses: actions/cache@v4
+        with:
+          path: research/audit-views/perf-baseline.json
+          key: perf-baseline-${{ runner.os }}-${{ hashFiles('web/src/**') }}
+          restore-keys: |
+            perf-baseline-${{ runner.os }}-
+      - name: Build
+        run: npm run build
+        working-directory: web
+      - name: Runtime performance gate
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          npx next start -p 3000 > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf "$BASE_URL" > /dev/null && break; sleep 1; done
+          if [ ! -f ../research/audit-views/perf-baseline.json ]; then
+            echo "no baseline on this image — recording it; this run reports, it does not block"
+            npm run perf:gate -- --record
+          else
+            npm run perf:gate
+          fi
+          kill %1
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-runtime-performance
+          path: research/audit-views/perf-*.json
+          retention-days: 14
+
+  token-drift:
+    name: Token compiler drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Zero-dependency script — no npm ci needed. Verifies generated output
+      # matches packages/tokens/tokens.json AND that hand-authored platform
+      # mirrors (mobile + web token tables) still hold the source values.
+      - name: Token drift check
+        run: node packages/tokens/bin/compile.mjs --check
 
   eslint:
     name: ESLint
