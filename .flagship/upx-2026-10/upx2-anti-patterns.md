@@ -1,6 +1,6 @@
 # UPX-2 — Anti-pattern register run (2026-10-06)
 
-Scope: `web/src/**/*.{ts,tsx}` (1600 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
+Scope: `web/src/**/*.{ts,tsx}` (1603 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
 Register authority: DESIGN-SYSTEM.md §"Anti-pattern register". Violations are reported here; fixing them belongs to the owning agents of `web/src/**`.
 
 ## radius-off-vocabulary — 0 violations · PASS
