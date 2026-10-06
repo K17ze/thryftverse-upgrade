@@ -349,6 +349,7 @@ export function DiscoverScene({
       reasonCodes: vm.reasonCodes,
       componentScores: vm.componentScores,
       score: vm.score,
+      policy: vm.policy,
       itemTitle: vm.listing.title,
       itemThumbnail: vm.listing.images?.[0] ?? '',
     };

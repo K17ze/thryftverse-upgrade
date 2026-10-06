@@ -299,6 +299,12 @@ interface PostagePreferences {
   carrierKey: string;
   freeShipping: boolean;
   bundleDiscount: boolean;
+  /** W26-B: integer percent 0–50 off the item subtotal on 2+-item bundles.
+   *  0 = no discount even when the switch is on. */
+  bundleDiscountPct: number;
+  /** W30-A (migration 354): combined-postage opt-in — a same-seller
+   *  multi-item checkout bills the group's max single-item quote. */
+  combinedPostage: boolean;
 }
 
 interface PersonalisationPreferences {
@@ -1622,7 +1628,7 @@ export const useStore = create<StoreState>()(
       paymentPreferences: { ...state.paymentPreferences, ...updates },
     })),
 
-  postagePreferences: { carrierKey: 'evri', freeShipping: false, bundleDiscount: true },
+  postagePreferences: { carrierKey: 'evri', freeShipping: false, bundleDiscount: true, bundleDiscountPct: 0, combinedPostage: false },
   updatePostagePreferences: (updates) => {
     const prev = get().postagePreferences;
     set((state) => ({

@@ -90,6 +90,14 @@ export interface FeedExplanationReason {
 export type ConfidenceLabel = 'Strong match' | 'Moderate match' | 'Exploratory';
 
 /**
+ * Honest placement statement for serves that carry no match-confidence:
+ * 'Sponsored placement' when the serve stamped the `paid_placement`
+ * reason code (matching the server's `disclosure: 'Sponsored'` on the
+ * tile), otherwise 'Suggested for you'.
+ */
+export type FeedPlacementLabel = 'Sponsored placement' | 'Suggested for you';
+
+/**
  * Explains why a specific item appeared in the feed.
  */
 export interface AlgorithmFeedExplanation {
@@ -101,8 +109,15 @@ export interface AlgorithmFeedExplanation {
   itemThumbnail: string;
   /** Ranked reasons contributing to the item's placement. */
   reasons: FeedExplanationReason[];
-  /** Descriptive confidence label (not a percentage). */
-  confidenceLabel: ConfidenceLabel;
+  /** Descriptive confidence label (not a percentage) — only set when a
+   *  real ranked-serve utility score backs it (the bandit's exploit/
+   *  explore items). Null on composed serves and on the topic-fallback
+   *  explanation, where no match score exists to describe. */
+  confidenceLabel: ConfidenceLabel | null;
+  /** Honest placement statement for composed serves — replaces the
+   *  confidence label where a freshness/diversity composition score, not
+   *  a match measure, ordered the unit. Null when confidenceLabel is set. */
+  placementLabel: FeedPlacementLabel | null;
   /** Honest flag — true while this explanation comes from mock data. */
   isDemo: boolean;
 }
@@ -629,8 +644,15 @@ export interface ServedItemExplanationContext {
   reasonCodes: string[];
   /** Interpretable ranking feature scores (0–1) for this item. */
   componentScores: Record<string, number>;
-  /** The item's utility score — drives the confidence label. */
+  /** The item's utility score — drives the confidence label on ranked
+   *  serves only. On a composed serve this is a freshness/diversity
+   *  composition score, not a match measure — see `policy`. */
   score?: number;
+  /** Ranking policy that placed the item — 'exploit'/'explore' on the
+   *  bandit-ranked serve; 'composed' marks a freshness/diversity-composed
+   *  unit whose score is not a match measure (mirrors the web
+   *  ServeItemMeta contract). Absent policy is treated as ranked. */
+  policy?: 'exploit' | 'explore' | 'composed';
   itemTitle?: string;
   itemThumbnail?: string;
 }
@@ -662,7 +684,10 @@ const REASON_CODE_LABEL: Record<string, string> = {
   market_interest: 'Market interest',
   recent_listing: 'Recently listed',
   seller_trust: 'From a trusted seller',
-  decision_service_unavailable: 'Listing quality',
+  // Not a ranking reason — the code marks a degraded serve where the
+  // decision service was unreachable and the fallback heuristic ordered
+  // the feed. Say what actually happened, don't dress it as a match signal.
+  decision_service_unavailable: 'Standard catalogue order — personalisation unavailable',
 };
 
 function humaniseComponentKey(key: string): string {
@@ -716,13 +741,27 @@ export async function fetchFeedExplanation(
   if (served) {
     const reasons = reasonsFromServedContext(served);
     if (reasons.length === 0) return null;
-    const score = served.score ?? reasons.reduce((sum, r) => sum + r.weight, 0) / reasons.length;
+    // The composed serve's score is a deterministic freshness/diversity
+    // composition score — not a match measure. Rendering it through
+    // confidenceFromScore would print "Strong match" on a serve that never
+    // ran personalisation, so composed units state their placement instead:
+    // 'paid_placement' is the sponsored slot (the disclosure the server
+    // stamps on the tile), everything else is a plain suggestion. There is
+    // no confidence bar — no confidence exists to visualise.
+    const isComposed = served.policy === 'composed';
     return {
       itemId,
       itemTitle: served.itemTitle ?? '',
       itemThumbnail: served.itemThumbnail ?? '',
       reasons,
-      confidenceLabel: confidenceFromScore(score),
+      confidenceLabel: !isComposed && served.score != null
+        ? confidenceFromScore(served.score)
+        : null,
+      placementLabel: isComposed
+        ? served.reasonCodes.includes('paid_placement')
+          ? 'Sponsored placement'
+          : 'Suggested for you'
+        : null,
       isDemo: false,
     };
   }
@@ -743,14 +782,16 @@ export async function fetchFeedExplanation(
     weight: weightToValue(t.weight),
   }));
 
-  const score = reasons.reduce((sum, r) => sum + r.weight, 0) / reasons.length;
-
   return {
     itemId,
     itemTitle: '',
     itemThumbnail: '',
     reasons,
-    confidenceLabel: confidenceFromScore(score),
+    // No serve attribution — averaging profile-topic weights is not a
+    // match score, so no confidence exists to report here (mirrors the
+    // web sheet, which renders no confidence block without serve meta).
+    confidenceLabel: null,
+    placementLabel: null,
     isDemo: getAlgorithmDemoMode(),
   };
 }

@@ -27,6 +27,7 @@ export type TransactionErrorKind =
   | 'auction_ended'
   | 'auction_cancelled'
   | 'auction_not_started'
+  | 'auction_opened'
   | 'auction_settled'
   | 'seller_restricted'
   | 'auth_required'
@@ -197,6 +198,141 @@ export function validateBidEntry(
   };
 }
 
+// ── Pre-bid validation ──
+// Scheduled-auction commitments mirror the live-bid grammar with the
+// lifecycle axis inverted: 'upcoming' is the ONLY state that accepts a
+// pre-bid, and the floor is the same opening floor the live route uses
+// (starting bid + min increment — served as minimumNextBidGbp while the
+// lot is still scheduled).
+
+export interface PreBidValidationContext {
+  /** Server-declared opening floor — startingBid + minIncrement. */
+  minimumPreBidGbp: number;
+  isSeller: boolean;
+  effectiveState: AuctionEffectiveState;
+  isSubmitting: boolean;
+}
+
+export function validatePreBidEntry(
+  rawInput: string,
+  currencyCode: SupportedCurrencyCode,
+  fxRates: Partial<FxRates>,
+  ctx: PreBidValidationContext,
+): BidValidationResult {
+  if (ctx.isSubmitting) {
+    return { valid: false, gbpAmount: null, error: null };
+  }
+
+  if (ctx.isSeller) {
+    return {
+      valid: false,
+      gbpAmount: null,
+      error: {
+        kind: 'seller_restricted',
+        message: 'Sellers can\'t pre-bid on their own auctions.',
+        canRetry: false,
+        transactionPossible: false,
+        isAmbiguous: false,
+      },
+    };
+  }
+
+  if (ctx.effectiveState === 'cancelled') {
+    return {
+      valid: false,
+      gbpAmount: null,
+      error: {
+        kind: 'auction_cancelled',
+        message: 'This auction was cancelled.',
+        canRetry: false,
+        transactionPossible: false,
+        isAmbiguous: false,
+      },
+    };
+  }
+
+  if (ctx.effectiveState === 'upcoming') {
+    const amount = Number(rawInput);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return {
+        valid: false,
+        gbpAmount: null,
+        error: {
+          kind: 'invalid_amount',
+          message: 'Enter a pre-bid amount.',
+          canRetry: true,
+          transactionPossible: true,
+          isAmbiguous: false,
+        },
+      };
+    }
+
+    const gbpAmount = convertDisplayToGbpAmount(amount, currencyCode, fxRates);
+    if (!Number.isFinite(gbpAmount) || gbpAmount <= 0) {
+      return {
+        valid: false,
+        gbpAmount: null,
+        error: {
+          kind: 'invalid_amount',
+          message: 'Couldn\'t convert pre-bid to this currency.',
+          canRetry: true,
+          transactionPossible: true,
+          isAmbiguous: false,
+        },
+      };
+    }
+
+    if (gbpAmount < ctx.minimumPreBidGbp) {
+      const minimumDisplay = convertGbpToDisplayAmount(ctx.minimumPreBidGbp, currencyCode, fxRates);
+      return {
+        valid: false,
+        gbpAmount: null,
+        error: {
+          kind: 'below_minimum',
+          message: `Pre-bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`,
+          canRetry: true,
+          transactionPossible: true,
+          isAmbiguous: false,
+        },
+      };
+    }
+
+    return {
+      valid: true,
+      gbpAmount: Number(gbpAmount.toFixed(2)),
+      error: null,
+    };
+  }
+
+  // Anything that is not 'upcoming' means the pre-bid window is closed —
+  // 'live' gets the honest pivot copy, the terminal states get theirs.
+  if (ctx.effectiveState === 'live') {
+    return {
+      valid: false,
+      gbpAmount: null,
+      error: {
+        kind: 'auction_opened',
+        message: 'This auction is live — pre-bids are closed. Place a bid instead.',
+        canRetry: false,
+        transactionPossible: false,
+        isAmbiguous: false,
+      },
+    };
+  }
+
+  return {
+    valid: false,
+    gbpAmount: null,
+    error: {
+      kind: 'auction_ended',
+      message: 'Pre-bids are closed — this auction has ended.',
+      canRetry: false,
+      transactionPossible: false,
+      isAmbiguous: false,
+    },
+  };
+}
+
 // ── Quick increments — PASS 8: currency-correct fallback ──
 
 export function applyQuickIncrement(
@@ -224,6 +360,9 @@ export interface AuctionErrorDetails {
   buyNowPriceGbp?: number;
   currentBuyNowPriceGbp?: number;
   minimumNextBidGbp?: number;
+  /** Server-declared pre-bid floor — POST /auctions/:id/prebids returns
+   *  it alongside PREBID_BELOW_MINIMUM. */
+  minimumPreBidGbp?: number;
 }
 
 export function mapApiErrorToTransactionError(
@@ -289,6 +428,24 @@ export function mapApiErrorToTransactionError(
         message: 'Sellers can\'t bid on their own auctions.',
         canRetry: false,
         transactionPossible: false,
+        isAmbiguous: false,
+      };
+    }
+    // Pre-bid floor — definitive rejection carrying the declared minimum
+    if (parsedCode === 'PREBID_BELOW_MINIMUM') {
+      const updatedMin = structuredDetails?.minimumPreBidGbp
+        ?? (parsedMessage.match(/([\d.]+)\s*GBP/)?.[1] ? Number(parsedMessage.match(/([\d.]+)\s*GBP/)![1]) : undefined);
+      const minimumDisplay = updatedMin != null
+        ? convertGbpToDisplayAmount(updatedMin, currencyCode, fxRates)
+        : undefined;
+      return {
+        kind: 'below_minimum',
+        message: minimumDisplay != null
+          ? `Pre-bid must be at least ${CURRENCIES[currencyCode].symbol}${minimumDisplay.toFixed(2)}.`
+          : 'Your pre-bid is below the opening floor. Raise it and try again.',
+        updatedMinimumGbp: updatedMin,
+        canRetry: true,
+        transactionPossible: true,
         isAmbiguous: false,
       };
     }
@@ -401,6 +558,20 @@ export function mapApiErrorToTransactionError(
       return {
         kind: 'auction_not_started',
         message: 'Auction hasn\'t started yet — check back soon.',
+        canRetry: false,
+        transactionPossible: false,
+        isAmbiguous: false,
+      };
+    }
+    // Pre-bid submitted after the lot opened (or the commitment already
+    // folded) — the scheduled window is closed; the live bid path is
+    // the honest next step, never a silent retry.
+    if (parsedCode === 'AUCTION_NOT_SCHEDULED' || parsedCode === 'PREBID_FOLDED') {
+      return {
+        kind: 'auction_opened',
+        message: parsedCode === 'PREBID_FOLDED'
+          ? 'Your pre-bid has entered the live book — manage it from the bid history.'
+          : 'This auction is live — pre-bids are closed. Place a bid instead.',
         canRetry: false,
         transactionPossible: false,
         isAmbiguous: false,

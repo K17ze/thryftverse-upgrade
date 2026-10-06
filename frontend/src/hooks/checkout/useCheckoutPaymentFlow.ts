@@ -213,6 +213,13 @@ export function useCheckoutPaymentFlow({
   const stageRef = useRef<CheckoutStage>(stage);
   useEffect(() => { stageRef.current = stage; }, [stage]);
 
+  // W30-A: the postage the buyer actually pays. A persisted quote carries
+  // buyerPostageGbp (0 when the listing is seller-covered); carrier
+  // fallbacks and pre-v2 quotes don't, so priceFromGbp remains the
+  // estimate. The server recomputes postage at order write — this only
+  // feeds signatures, totals estimates and the bound-order equality check.
+  const buyerPostageGbp = postageOption.buyerPostageGbp ?? postageOption.priceFromGbp;
+
   const isSubmitting = stage === 'creating_order' || stage === 'opening_payment' || stage === 'authenticating' || stage === 'awaiting_payment';
   // unknown_outcome locks checkout interactions: the intent may already be
   // committed server-side, so the Pay button must stay disabled until
@@ -232,7 +239,7 @@ export function useCheckoutPaymentFlow({
     if (!savedAddressId) return false;
     if (!postageOption.carrierId || !postageOption.quoteId) return false;
     const platformChargeGbp = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(subtotalGbp);
-    const grossTotal = subtotalGbp + platformChargeGbp + postageOption.priceFromGbp;
+    const grossTotal = subtotalGbp + platformChargeGbp + buyerPostageGbp;
     // Terminal payment issues disable Pay — the retry affordance lives on
     // the error card (Buy again / switch to card), not the footer.
     if (paymentIssue === 'sold' || paymentIssue === 'seller_unavailable') return false;
@@ -253,7 +260,7 @@ export function useCheckoutPaymentFlow({
       if (!isPaymentMethodAllowed(checkoutCapabilities, savedPaymentMethod.type)) return false;
     }
     return true;
-  }, [userId, isOffline, item, boundOrder, boundOrderId, isHydrating, isInteractionLocked, savedAddressId, savedPaymentMethod?.id, postageOption.carrierId, postageOption.quoteId, checkoutCapabilities, savedPaymentMethod?.type, useBalance, walletBalance, postageOption.priceFromGbp, useOnezePayment, onezeBalance, onezeRequiredIze, onezeRequiredEstimateIze, paymentIssue]);
+  }, [userId, isOffline, item, boundOrder, boundOrderId, isHydrating, isInteractionLocked, savedAddressId, savedPaymentMethod?.id, postageOption.carrierId, postageOption.quoteId, checkoutCapabilities, savedPaymentMethod?.type, useBalance, walletBalance, buyerPostageGbp, useOnezePayment, onezeBalance, onezeRequiredIze, onezeRequiredEstimateIze, paymentIssue]);
 
   // --- Platform-pay (Apple Pay / Google Pay) eligibility ---
   // The wallet tender supplies its own payment credential at confirm time,
@@ -493,7 +500,7 @@ export function useCheckoutPaymentFlow({
     // still shows the pre-offer list price.
     const itemPriceGbp = boundOrder?.subtotalGbp ?? item?.price ?? 0;
     const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(itemPriceGbp);
-    const POSTAGE_FEE = postageOption.priceFromGbp;
+    const POSTAGE_FEE = buyerPostageGbp;
 
     // Performance mark: checkout flow start (user confirmed payment).
     safeMark('checkout:start');
@@ -1180,7 +1187,7 @@ export function useCheckoutPaymentFlow({
     boundOrder,
     boundReservationId,
     postageOption.carrierId,
-    postageOption.priceFromGbp,
+    buyerPostageGbp,
     postageOption.quoteId,
     savedAddressId,
     savedPaymentMethod?.id,
@@ -1237,7 +1244,7 @@ export function useCheckoutPaymentFlow({
             item_id: statusItemId,
             total: statusSubtotal
               + (boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(statusSubtotal))
-              + postageOption.priceFromGbp,
+              + (boundOrder?.postageFeeGbp ?? buyerPostageGbp),
             payment_method: savedPaymentMethod?.type ?? 'wallet',
           });
         }
@@ -1268,7 +1275,7 @@ export function useCheckoutPaymentFlow({
     item,
     boundOrder,
     boundOrderId,
-    postageOption.priceFromGbp,
+    buyerPostageGbp,
     savedPaymentMethod?.type,
     showError,
     showInfo,

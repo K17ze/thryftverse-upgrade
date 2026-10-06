@@ -6,6 +6,7 @@ import { Space, Control } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { formatShortDate } from '../../../utils/dateFormat';
+import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
 import type { SellerTrustSummary, ListingCommerceContext } from '../../../platform/product/listingDetailContract';
 
 /**
@@ -97,7 +98,7 @@ export function CommerceTrustDossier({
           trustRows.push({
             icon: commerce.shippingPayer === 'seller' ? 'gift-outline' : 'car-outline',
             label: commerce.shippingPayer === 'seller'
-              ? `Free ${commerce.shippingMethod}`
+              ? SELLER_COVERED_POSTAGE_LABEL
               : commerce.shippingMethod,
           });
         }

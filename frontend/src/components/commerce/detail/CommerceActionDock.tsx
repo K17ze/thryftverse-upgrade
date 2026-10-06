@@ -4,6 +4,7 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { FontFamily, LetterSpacing } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { t } from '../../../i18n';
+import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
 import { CommerceDetailStateDock } from './CommerceDetailStateDock';
 import { formatShortDate } from '../../../utils/dateFormat';
 import type { Listing } from '../../../services/listingsApi';
@@ -76,7 +77,7 @@ export function CommerceActionDock({
   // fabricated next to the commitment action.
   const shippingHint = (
     commerce.shippingPayer === 'seller'
-      ? 'Free shipping'
+      ? SELLER_COVERED_POSTAGE_LABEL
       : commerce.shippingMethod
         ? 'Shipping calculated at checkout'
         : null

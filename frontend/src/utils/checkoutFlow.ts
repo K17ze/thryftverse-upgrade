@@ -63,6 +63,16 @@ export interface CheckoutPostageOption {
   label: string;
   etaLabel: string;
   priceFromGbp: number;
+  /**
+   * W30-A: the postage the buyer's order actually bills — 0 when the
+   * listing is seller-covered. Absent on carrier-fallback options and
+   * quotes minted before postage model v2; fall back to priceFromGbp.
+   */
+  buyerPostageGbp?: number;
+  /** W30-A: the listing's shipping_payer is 'seller' — the buyer's
+   *  postage line renders "Free delivery — covered by seller" and the
+   *  order writes £0 postage. */
+  sellerCovered?: boolean;
   liveQuote: boolean;
   tracking: boolean;
 }
@@ -86,6 +96,9 @@ export const UNAVAILABLE_REGION_POSTAGE_OPTION: CheckoutPostageOption = {
   liveQuote: false,
   tracking: false,
 };
+
+/** Exact buyer-facing copy for a seller-covered postage line. */
+export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
 
 export function toEtaLabelFromRange(etaMinDays: number, etaMaxDays: number): string {
   if (etaMinDays === etaMaxDays) {
@@ -111,6 +124,8 @@ export function toPostageOptionFromQuote(quote: ShippingQuoteItem): CheckoutPost
     label: quote.label,
     etaLabel: toEtaLabelFromRange(quote.etaMinDays, quote.etaMaxDays),
     priceFromGbp: quote.priceFromGbp,
+    buyerPostageGbp: quote.buyerPostageGbp,
+    sellerCovered: quote.shippingPayer === 'seller',
     liveQuote: quote.live,
     tracking: quote.tracking,
   };

@@ -232,12 +232,23 @@ export interface PostagePreferences {
   carrierKey: string;
   freeShipping: boolean;
   bundleDiscount: boolean;
+  /** W26-B (migration 346): percent off the item subtotal when a checkout
+   *  bundles 2+ of this seller's listings. 0 = no discount. Integer 0–50. */
+  bundleDiscountPct: number;
+  /** W30-A (migration 354): combined-postage opt-in — a same-seller
+   *  multi-item checkout bills the group's max single-item quote
+   *  instead of the per-item sum. */
+  combinedPostage: boolean;
 }
 
 export interface UpdatePostagePreferencesInput {
   carrierKey?: string;
   freeShipping?: boolean;
   bundleDiscount?: boolean;
+  /** Integer 0–50 — the server validates the same bound. */
+  bundleDiscountPct?: number;
+  /** W30-A: users.combined_postage — boolean, server-validated. */
+  combinedPostage?: boolean;
 }
 
 export async function fetchPostagePreferences(): Promise<PostagePreferences> {

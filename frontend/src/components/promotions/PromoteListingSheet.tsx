@@ -297,6 +297,13 @@ export function PromoteListingSheet({
               Your listing gets a labelled Sponsored slot in discovery. Charged
               daily from your balance.
             </Text>
+            {/* Honest scope of the reporting the seller will see — stats are
+                served impressions and tap-throughs; the backend attributes no
+                sale to a promotion, so neither do we. */}
+            <Text style={styles.attributionNote}>
+              Stats count served impressions and taps on your listing — sales
+              aren’t attributed to a promotion.
+            </Text>
 
             {balanceMinor !== null ? (
               <View style={styles.balanceRow}>
@@ -399,6 +406,14 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textSecondary,
       marginTop: Space.xs,
+      marginBottom: Space.md },
+    attributionNote: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textMuted,
+      marginTop: -Space.xs,
       marginBottom: Space.md },
     // Listing anchor — flat row, hairline below, no card chrome.
     listingRow: {

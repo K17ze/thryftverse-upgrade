@@ -268,6 +268,9 @@ export interface ParsedApiError {
     buyNowPriceGbp?: number;
     currentBuyNowPriceGbp?: number;
     minimumNextBidGbp?: number;
+    /** Declared pre-bid floor — POST /auctions/:id/prebids rejects
+     *  PREBID_BELOW_MINIMUM with it. */
+    minimumPreBidGbp?: number;
   } | null;
 }
 
@@ -651,6 +654,7 @@ function extractStructuredDetails(details: unknown): ParsedApiError['structuredD
   if (typeof details.buyNowPriceGbp === 'number') result.buyNowPriceGbp = details.buyNowPriceGbp;
   if (typeof details.currentBuyNowPriceGbp === 'number') result.currentBuyNowPriceGbp = details.currentBuyNowPriceGbp;
   if (typeof details.minimumNextBidGbp === 'number') result.minimumNextBidGbp = details.minimumNextBidGbp;
+  if (typeof details.minimumPreBidGbp === 'number') result.minimumPreBidGbp = details.minimumPreBidGbp;
   return Object.keys(result).length > 0 ? result : null;
 }
 

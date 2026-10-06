@@ -437,7 +437,22 @@ export default function OrderReceiptScreen() {
             {!feesAreDuplicate && (
               <ReceiptRow label="Platform charge" value={platformCharge} />
             )}
-            <ReceiptRow label="Delivery" value={postage} />
+            {/* W30-A: the postage line names its pricing model — the exact
+                covered-by-seller wording on seller-paid lines, "Combined
+                postage" when the order billed inside a combined group. */}
+            <ReceiptRow
+              label={
+                order.postageModel === 'combined_payer' ||
+                order.postageModel === 'combined_member'
+                  ? 'Combined postage'
+                  : 'Delivery'
+              }
+              value={
+                order.postageModel === 'seller_covered'
+                  ? 'Free delivery — covered by seller'
+                  : postage
+              }
+            />
             <View style={[styles.totalRow, { borderTopColor: colors.border }]}>
               <Text style={[styles.totalLabel, themed.totalLabel]}>Total</Text>
               <Text style={[styles.totalValue, themed.totalValue]}>{total}</Text>

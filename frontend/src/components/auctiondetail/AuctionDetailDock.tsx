@@ -19,6 +19,7 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 export interface AuctionDetailDockTransactions {
   isSubmittingBid: boolean;
+  isSubmittingPreBid: boolean;
   watchToggling: boolean;
   isBuyNowLoading: boolean;
   isPayLoading: boolean;
@@ -26,6 +27,7 @@ export interface AuctionDetailDockTransactions {
   isAcceptSecondChanceLoading: boolean;
   isDeclineSecondChanceLoading: boolean;
   openBidSheet: () => void;
+  openPreBidSheet: () => void;
   toggleWatch: () => Promise<void>;
   openBuyNowSheet: () => void;
   acceptHighestBid: () => Promise<void>;
@@ -92,6 +94,7 @@ export function AuctionDetailDock({
 
   const {
     isSubmittingBid,
+    isSubmittingPreBid,
     watchToggling,
     isBuyNowLoading,
     isPayLoading,
@@ -99,6 +102,7 @@ export function AuctionDetailDock({
     isAcceptSecondChanceLoading,
     isDeclineSecondChanceLoading,
     openBidSheet,
+    openPreBidSheet,
     toggleWatch: handleToggleWatch,
     openBuyNowSheet,
     acceptHighestBid: handleAcceptHighestBid,
@@ -395,6 +399,11 @@ export function AuctionDetailDock({
             if (primaryType === 'placeBid' || primaryType === 'increaseBid' || primaryType === 'bidAgain') {
               HapticPatterns.bidPlaced();
               openBidSheet();
+            } else if (primaryType === 'placePreBid') {
+              // Scheduled lot — the commit is an absentee pre-bid; the
+              // sheet owns entry/review/submit and the withdraw path.
+              HapticPatterns.bidPlaced();
+              openPreBidSheet();
             } else if (primaryType === 'watchAuction') {
               haptics.selection();
               void handleToggleWatch();
@@ -418,12 +427,25 @@ export function AuctionDetailDock({
               navigation.navigate('SellerAuctionCentre');
             }
           },
-          loading: isSubmittingBid || watchToggling,
-          disabled: isSubmittingBid || watchToggling || isOffline,
+          loading: isSubmittingBid || isSubmittingPreBid || watchToggling,
+          disabled: isSubmittingBid || isSubmittingPreBid || watchToggling || isOffline,
           accessibilityLabel: primaryLabel,
         }}
         secondaryAction={
-          buyNowAvailable && stateAction.secondary.type === 'buyNow'
+          stateAction.secondary.type === 'watchingToggle'
+            ? {
+                // Scheduled lots pair the pre-bid verb with the notify
+                // toggle — same quiet grammar as the overflow sheet's.
+                label: watchToggling ? 'Saving…' : stateAction.secondary.label,
+                onPress: () => { haptics.selection(); void handleToggleWatch(); },
+                disabled: watchToggling || isOffline,
+                loading: watchToggling,
+                primary: false,
+                accessibilityLabel: auction.isWatched
+                  ? 'Stop notifying me when this auction goes live'
+                  : 'Notify me when this auction goes live',
+              }
+            : buyNowAvailable && stateAction.secondary.type === 'buyNow'
             ? {
                 // Per spec 02_AUCTION §6: button labels are
                 // "Place bid", "Bid again", "Increase bid", "Buy

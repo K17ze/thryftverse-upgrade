@@ -454,6 +454,17 @@ export function ListingMediaStudio({
         <Text style={styles.lockedNote}>{lockedNote}</Text>
       )}
 
+      {/* Cover hint — truthful mechanism note: the first photo is the cover,
+          and it's also the image visual search matches on (POST
+          /visual-search scores the first listing_images row). Shown only
+          while reorder is live — the clause it ends on names the gesture. */}
+      {reorderEnabled && !lockedNote ? (
+        <Text style={styles.mediaHint}>
+          The first photo is your cover, and the image visual search matches
+          on. Drag to reorder.
+        </Text>
+      ) : null}
+
       {/* ── Quiet action row ── */}
       <View style={styles.studioActions}>
         {items.length < maxCount && (
@@ -650,5 +661,12 @@ function createStyles(colors: ThemeColors, screenWidth: number, coverHeight: num
     color: colors.textMuted,
     paddingHorizontal: Space.md,
     paddingTop: Space.xs,
-    textAlign: 'center' } });
+    textAlign: 'center' },
+  mediaHint: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.xs } });
 }

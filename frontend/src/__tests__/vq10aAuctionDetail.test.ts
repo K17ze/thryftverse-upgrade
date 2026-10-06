@@ -69,11 +69,18 @@ const formatFromFiat = (amount: number) => `£${amount.toFixed(2)}`;
 
 describe('PASS 4.1: State-action resolver', () => {
   describe('upcoming — not participating', () => {
-    it('shows Watch auction as primary', () => {
+    it('shows Pre-bid as primary', () => {
       const auction = makeAuction({ viewerState: 'not_participating', isWatched: false });
       const result = resolveStateAction('upcoming', 'not_participating', auction);
-      expect(result.primary.type).toBe('watchAuction');
-      expect(result.primary.label).toBe('Watch auction');
+      expect(result.primary.type).toBe('placePreBid');
+      expect(result.primary.label).toBe('Pre-bid');
+    });
+
+    it('demotes watch to the secondary slot', () => {
+      const auction = makeAuction({ viewerState: 'not_participating', isWatched: false });
+      const result = resolveStateAction('upcoming', 'not_participating', auction);
+      expect(result.secondary.type).toBe('watchingToggle');
+      expect(result.secondary.label).toBe('Notify me');
     });
 
     it('forbids placeBid and buyNow', () => {
@@ -85,16 +92,35 @@ describe('PASS 4.1: State-action resolver', () => {
   });
 
   describe('upcoming — watching', () => {
-    it('shows Watching as primary label', () => {
+    it('keeps Pre-bid primary with Watching as secondary', () => {
       const auction = makeAuction({ viewerState: 'watching', isWatched: true });
       const result = resolveStateAction('upcoming', 'watching', auction);
-      expect(result.primary.type).toBe('watchAuction');
-      expect(result.primary.label).toBe('Watching');
+      expect(result.primary.type).toBe('placePreBid');
+      expect(result.secondary.type).toBe('watchingToggle');
+      expect(result.secondary.label).toBe('Watching');
     });
 
     it('has restrained treatment', () => {
       const auction = makeAuction({ viewerState: 'watching', isWatched: true });
       const result = resolveStateAction('upcoming', 'watching', auction);
+      expect(result.viewerTreatment).toBe('restrained');
+    });
+  });
+
+  describe('upcoming — pending pre-bid', () => {
+    const pendingPreBid = { id: 7, amountGbp: 80, maxBidGbp: 120, createdAt: '2025-06-14T09:00:00Z' };
+
+    it('labels the primary as Edit pre-bid', () => {
+      const auction = makeAuction({ viewerState: 'not_participating', viewerPreBid: pendingPreBid });
+      const result = resolveStateAction('upcoming', 'not_participating', auction);
+      expect(result.primary.type).toBe('placePreBid');
+      expect(result.primary.label).toBe('Edit pre-bid');
+    });
+
+    it('communicates the queued commitment', () => {
+      const auction = makeAuction({ viewerState: 'not_participating', viewerPreBid: pendingPreBid });
+      const result = resolveStateAction('upcoming', 'not_participating', auction);
+      expect(result.viewerMessage).toBe('Pre-bid placed — it enters the book when bidding opens');
       expect(result.viewerTreatment).toBe('restrained');
     });
   });
@@ -118,9 +144,21 @@ describe('PASS 4.1: State-action resolver', () => {
     });
 
     it('shows Buy Now as secondary when available', () => {
-      const auction = makeAuction({ viewerState: 'not_participating', buyNowPriceGbp: 200 });
+      const auction = makeAuction({ viewerState: 'not_participating', buyNowPriceGbp: 200, bidCount: 0 });
       const result = resolveStateAction('live', 'not_participating', auction);
       expect(result.secondary.type).toBe('buyNow');
+    });
+
+    it('hides Buy Now once any bid ever landed — even fully retracted', () => {
+      const liveBids = makeAuction({ viewerState: 'not_participating', buyNowPriceGbp: 200, bidCount: 3 });
+      expect(resolveStateAction('live', 'not_participating', liveBids).secondary.type).toBe('none');
+      const retracted = makeAuction({
+        viewerState: 'not_participating',
+        buyNowPriceGbp: 200,
+        bidCount: 0,
+        buyNowWithdrawn: true,
+      });
+      expect(resolveStateAction('live', 'not_participating', retracted).secondary.type).toBe('none');
     });
   });
 
@@ -261,8 +299,18 @@ describe('PASS 4.1: State-action resolver', () => {
 
 describe('PASS 4.2: Buy Now availability', () => {
   it('available when live and price exists', () => {
-    const auction = makeAuction({ buyNowPriceGbp: 200 });
+    const auction = makeAuction({ buyNowPriceGbp: 200, bidCount: 0 });
     expect(isBuyNowAvailable(auction, 'live')).toBe(true);
+  });
+
+  it('not available when bids exist', () => {
+    const auction = makeAuction({ buyNowPriceGbp: 200, bidCount: 3 });
+    expect(isBuyNowAvailable(auction, 'live')).toBe(false);
+  });
+
+  it('not available when a retracted bid withdrew the offer', () => {
+    const auction = makeAuction({ buyNowPriceGbp: 200, bidCount: 0, buyNowWithdrawn: true });
+    expect(isBuyNowAvailable(auction, 'live')).toBe(false);
   });
 
   it('not available when upcoming', () => {

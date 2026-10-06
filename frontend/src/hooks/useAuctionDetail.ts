@@ -12,6 +12,8 @@ import {
 import {
   getAuctionDetail,
   placeAuctionBid,
+  placeAuctionPreBid,
+  cancelAuctionPreBid,
   buyAuctionNow,
   cancelAuction,
   payAuction,
@@ -29,6 +31,7 @@ import {
   type BidRetractionReason,
   type BuyNowResult,
   type MarketAuction,
+  type PlaceAuctionPreBidResult,
 } from '../services/marketApi';
 import {
   resolveEffectiveState,
@@ -95,14 +98,27 @@ interface AuctionBidCreatedPayload {
  * (publish site: backend/api index.ts, the shared bid-withdrawal route
  * behind POST …/retract and the seller's …/cancel). The echo carries the
  * post-withdrawal standing price — the retracted bidder's whole ledger
- * (ceiling + auto rows) is already out of it.
+ * (ceiling + auto rows) is already out of it. The wire no longer names
+ * the bidder — the handler only consumes the price/count/minimum echo.
  */
 interface AuctionBidRetractedPayload {
   auctionId: string;
-  bidderId: string;
   bidCount: number;
   currentBidGbp: number;
   minimumNextBidGbp?: number | null;
+}
+
+/**
+ * Payload of `auction.prebid.updated` on the `auction:{auctionId}` topic
+ * (publish site: backend/api index.ts, POST /auctions/:auctionId/prebids
+ * and DELETE …/prebids/mine). Count-only by contract — pre-bid amounts
+ * never ride a realtime frame, so the patch touches `preBidCount` and
+ * nothing else; the viewer's own row still comes back on the next
+ * authoritative detail read.
+ */
+interface AuctionPreBidUpdatedPayload {
+  auctionId: string;
+  preBidCount: number;
 }
 
 export interface UseAuctionDetailResult {
@@ -131,9 +147,12 @@ export interface UseAuctionDetailResult {
   // ── Bidding / transaction state ──
   bidSheetVisible: boolean;
   setBidSheetVisible: React.Dispatch<React.SetStateAction<boolean>>;
+  preBidSheetVisible: boolean;
+  setPreBidSheetVisible: React.Dispatch<React.SetStateAction<boolean>>;
   buyNowSheetVisible: boolean;
   setBuyNowSheetVisible: React.Dispatch<React.SetStateAction<boolean>>;
   isSubmittingBid: boolean;
+  isSubmittingPreBid: boolean;
   isBuyNowLoading: boolean;
   watchToggling: boolean;
   isCancelLoading: boolean;
@@ -149,6 +168,15 @@ export interface UseAuctionDetailResult {
   openBidSheet: () => void;
   closeBidSheet: () => void;
   handleSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<void>;
+  openPreBidSheet: () => void;
+  closePreBidSheet: () => void;
+  /** Place or raise the viewer's scheduled-auction pre-bid. Sheet owns
+   *  error/success presentation; this only performs the write and the
+   *  authoritative refresh. */
+  handleSubmitPreBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<PlaceAuctionPreBidResult>;
+  /** Withdraw the pending pre-bid before go-live — throws so the sheet
+   *  can render the server-declared reason verbatim. */
+  handleWithdrawPreBid: () => Promise<{ ok: true; preBidCount: number }>;
   openBuyNowSheet: () => void;
   closeBuyNowSheet: () => void;
   handleSubmitBuyNow: (gbpAmount: number, idempotencyKey: string) => Promise<BuyNowResult>;
@@ -190,8 +218,10 @@ export function useAuctionDetail(
   const [bidActivityError, setBidActivityError] = React.useState(false);
 
   const [bidSheetVisible, setBidSheetVisible] = React.useState(false);
+  const [preBidSheetVisible, setPreBidSheetVisible] = React.useState(false);
   const [buyNowSheetVisible, setBuyNowSheetVisible] = React.useState(false);
   const [isSubmittingBid, setIsSubmittingBid] = React.useState(false);
+  const [isSubmittingPreBid, setIsSubmittingPreBid] = React.useState(false);
   const [isBuyNowLoading, setIsBuyNowLoading] = React.useState(false);
   const [watchToggling, setWatchToggling] = React.useState(false);
   // Per App Store / Google Play 2026 guidelines, push permission is requested
@@ -248,6 +278,13 @@ export function useAuctionDetail(
   const retractEvent = useRealtimeEvent<AuctionBidRetractedPayload>(
     auctionId ? `auction:${auctionId.trim().toLowerCase()}` : '',
     'auction.bid.retracted',
+  );
+  // Scheduled-lot commitments — count only; the frame never carries an
+  // amount, so the patch is the public counter plus a resync for the
+  // viewer's own private row.
+  const preBidEvent = useRealtimeEvent<AuctionPreBidUpdatedPayload>(
+    auctionId ? `auction:${auctionId.trim().toLowerCase()}` : '',
+    'auction.prebid.updated',
   );
 
   // Guard against async state updates after the component unmounts.
@@ -427,6 +464,37 @@ export function useAuctionDetail(
     void fetchDetail();
   }, [retractEvent, auctionId, fetchDetail]);
 
+  // ── Realtime pre-bid count ──
+  // `auction.prebid.updated` carries the public pending count only —
+  // amounts never ride a frame. Patch the counter instantly, then run
+  // the same trailing resync: the viewer's own commitment row and the
+  // seller projection only exist on the detail read.
+  React.useEffect(() => {
+    const payload = preBidEvent?.payload;
+    if (!payload) return;
+    if (
+      typeof payload.auctionId === 'string' &&
+      payload.auctionId.toLowerCase() !== auctionId.trim().toLowerCase()
+    ) {
+      return;
+    }
+    setAuction((prev) => {
+      if (!prev) return prev;
+      if (
+        typeof payload.auctionId === 'string' &&
+        prev.id.toLowerCase() !== payload.auctionId.toLowerCase()
+      ) {
+        return prev;
+      }
+      return { ...prev, preBidCount: payload.preBidCount };
+    });
+
+    if (isFetchingRef.current) {
+      bidEventPendingRef.current = true;
+    }
+    void fetchDetail();
+  }, [preBidEvent, auctionId, fetchDetail]);
+
   React.useEffect(() => {
     void fetchDetail();
   }, [fetchDetail]);
@@ -508,14 +576,14 @@ export function useAuctionDetail(
 
   React.useEffect(() => {
     if (pollIntervalMs === 0) return;
-    if (isSubmittingBid || isBuyNowLoading) return;
+    if (isSubmittingBid || isSubmittingPreBid || isBuyNowLoading) return;
     const interval = setInterval(() => {
-      if (isMountedRef.current && !isSubmittingBid && !isBuyNowLoading && !isFetchingRef.current) {
+      if (isMountedRef.current && !isSubmittingBid && !isSubmittingPreBid && !isBuyNowLoading && !isFetchingRef.current) {
         void fetchDetail();
       }
     }, pollIntervalMs);
     return () => clearInterval(interval);
-  }, [pollIntervalMs, isLive, isUpcoming, fetchDetail, isSubmittingBid, isBuyNowLoading]);
+  }, [pollIntervalMs, isLive, isUpcoming, fetchDetail, isSubmittingBid, isSubmittingPreBid, isBuyNowLoading]);
 
   // Compound haptic feedback for viewer-state transitions. Fires once on
   const handleRefresh = () => {
@@ -595,8 +663,74 @@ export function useAuctionDetail(
     }
   };
 
+  // ── Scheduled-auction pre-bids ──
+  // Same guards as live bidding (auth wall + offline gate); the sheet
+  // owns entry/review/submitting/success/error, the write goes to the
+  // dedicated prebids route, and the viewer's own row comes back on the
+  // authoritative detail refresh.
+
+  const openPreBidSheet = () => {
+    if (!auction) return;
+    if (!requireAuth('place_bid')) return;
+    if (isOffline) {
+      show('You are offline — reconnect to place a pre-bid.', 'info');
+      return;
+    }
+    setPreBidSheetVisible(true);
+  };
+
+  const closePreBidSheet = () => {
+    setPreBidSheetVisible(false);
+  };
+
+  const handleSubmitPreBid = async (
+    gbpAmount: number,
+    idempotencyKey: string,
+    maxBidGbp?: number,
+  ): Promise<PlaceAuctionPreBidResult> => {
+    if (!auction || isSubmittingPreBid) {
+      throw new Error('A pre-bid submission is already in progress.');
+    }
+    if (isOffline) {
+      throw new Error('You are offline. Reconnect and try again.');
+    }
+    setIsSubmittingPreBid(true);
+    try {
+      const result = await placeAuctionPreBid(auction.id, {
+        amountGbp: gbpAmount,
+        idempotencyKey,
+        maxBidGbp,
+      });
+      // Post-commit refresh — the viewerPreBid row on the detail read is
+      // the proof the commitment persisted.
+      await fetchDetail();
+      return result;
+    } finally {
+      setIsSubmittingPreBid(false);
+    }
+  };
+
+  const handleWithdrawPreBid = async (): Promise<{ ok: true; preBidCount: number }> => {
+    if (!auction || isSubmittingPreBid) {
+      throw new Error('A pre-bid change is already in progress.');
+    }
+    if (isOffline) {
+      throw new Error('You are offline. Reconnect and try again.');
+    }
+    setIsSubmittingPreBid(true);
+    try {
+      const result = await cancelAuctionPreBid(auction.id);
+      await fetchDetail();
+      return result;
+    } finally {
+      setIsSubmittingPreBid(false);
+    }
+  };
+
   const openBuyNowSheet = () => {
-    if (!auction?.buyNowPriceGbp || isBuyNowLoading) return;
+    // Ever-bid lots can't buy-now (the wire 409s BUY_NOW_WITHDRAWN) —
+    // the dock gate already hides the CTA; this guards the direct path.
+    if (!auction?.buyNowPriceGbp || auction.buyNowWithdrawn === true || isBuyNowLoading) return;
     if (!requireAuth('purchase')) return;
     if (isOffline) {
       show('You are offline — reconnect to buy this item.', 'info');
@@ -915,9 +1049,12 @@ export function useAuctionDetail(
     effectiveState,
     bidSheetVisible,
     setBidSheetVisible,
+    preBidSheetVisible,
+    setPreBidSheetVisible,
     buyNowSheetVisible,
     setBuyNowSheetVisible,
     isSubmittingBid,
+    isSubmittingPreBid,
     isBuyNowLoading,
     watchToggling,
     isCancelLoading,
@@ -931,6 +1068,10 @@ export function useAuctionDetail(
     openBidSheet,
     closeBidSheet,
     handleSubmitBid,
+    openPreBidSheet,
+    closePreBidSheet,
+    handleSubmitPreBid,
+    handleWithdrawPreBid,
     openBuyNowSheet,
     closeBuyNowSheet,
     handleSubmitBuyNow,

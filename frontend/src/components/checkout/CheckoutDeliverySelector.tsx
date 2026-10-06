@@ -6,7 +6,7 @@ import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import { toEtaLabelFromRange } from '../../utils/checkoutFlow';
+import { toEtaLabelFromRange, SELLER_COVERED_POSTAGE_LABEL } from '../../utils/checkoutFlow';
 import type { ShippingQuoteItem } from '../../services/commerceApi';
 
 interface Props {
@@ -49,7 +49,12 @@ export function CheckoutDeliverySelector({
         {quotes.map((quote) => {
           const isSelected = quote.quoteId != null && quote.quoteId === selectedQuoteId;
           const eta = toEtaLabelFromRange(quote.etaMinDays, quote.etaMaxDays);
-          const priceLabel = formatFromFiat(quote.priceFromGbp, 'GBP');
+          // W30-A: the price column shows what the buyer pays — a
+          // seller-covered listing renders the covered-by-seller wording,
+          // not the carrier's label price the seller is absorbing.
+          const priceLabel = quote.shippingPayer === 'seller'
+            ? SELLER_COVERED_POSTAGE_LABEL
+            : formatFromFiat(quote.buyerPostageGbp ?? quote.priceFromGbp, 'GBP');
           const meta = [
             eta,
             quote.tracking ? 'Tracked' : null,

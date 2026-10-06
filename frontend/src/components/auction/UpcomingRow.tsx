@@ -53,7 +53,12 @@ export const UpcomingRow = memo(function UpcomingRow({
         )}
       </View>
       <View style={styles.upcomingBody}>
-        <Text style={styles.upcomingDate}>{dateStr} · {timeStr}</Text>
+        <Text style={styles.upcomingDate}>
+          {dateStr} · {timeStr}
+          {(item.preBidCount ?? 0) > 0
+            ? ` · ${item.preBidCount} ${item.preBidCount === 1 ? 'pre-bid' : 'pre-bids'}`
+            : ''}
+        </Text>
         {item.brand ? <Text style={styles.upcomingEyebrow} numberOfLines={1}>{item.brand}</Text> : null}
         <Text style={styles.upcomingTitle} numberOfLines={1}>{item.title}</Text>
         <AuctionValueLockup

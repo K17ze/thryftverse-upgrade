@@ -52,6 +52,15 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Postage'>;
 
 type LoadState = 'loading' | 'populated' | 'error';
 
+/** W26-B server canon — backend lib/orderPricing.ts
+ *  BUNDLE_DISCOUNT_MIN_ITEMS / BUNDLE_DISCOUNT_MAX_PCT. Mirrored here the
+ *  same way web/src/lib/commerce/bundlePricing.ts mirrors it for the web
+ *  surface, so the seller-facing copy names the rule the server prices. */
+const BUNDLE_DISCOUNT_MIN_ITEMS = 2;
+/** Preset rates matching the web PostageView control — every option sits
+ *  inside the server-validated 0–50 bound. */
+const BUNDLE_DISCOUNT_PCT_OPTIONS = [5, 10, 15, 20, 25] as const;
+
 interface CarrierRowData {
   key: string;
   label: string;
@@ -142,8 +151,25 @@ export default function PostageScreen({ navigation }: Props) {
     show(v ? t('postage.toast.bundleEnabled') : t('postage.toast.bundleDisabled'), 'success');
   }, [updatePostagePreferences, show]);
 
+  const handleBundleDiscountPct = useCallback((pct: number) => {
+    updatePostagePreferences({ bundleDiscountPct: pct });
+    show(`${pct}% bundle discount set`, 'success');
+  }, [updatePostagePreferences, show]);
+
+  const handleCombinedPostageToggle = useCallback((v: boolean) => {
+    updatePostagePreferences({ combinedPostage: v });
+    show(v ? 'Combined postage on' : 'Combined postage off', 'success');
+  }, [updatePostagePreferences, show]);
+
   const freeShipping = postagePreferences.freeShipping;
   const bundleDiscount = postagePreferences.bundleDiscount;
+  // Persisted prefs from an older build may not carry the field yet — the
+  // mount-time hydrate replaces them with the server row; until then read
+  // 0 so the control never renders a phantom rate.
+  const bundleDiscountPct = postagePreferences.bundleDiscountPct ?? 0;
+  // Same pre-hydrate guard — persisted prefs from an older build may not
+  // carry the flag; absent reads as off (the server's default).
+  const combinedPostage = postagePreferences.combinedPostage ?? false;
   const selectedCarrier = carriers.find((c) => c.selected);
   const addressCount = savedAddress ? t('postage.address.saved') : t('postage.address.noneSaved');
 
@@ -260,15 +286,73 @@ export default function PostageScreen({ navigation }: Props) {
           onToggle={handleFreeShippingToggle}
           isFirst
         />
+        {/* W26-B: the discount prices off the item subtotal (never
+            postage) — the copy names the rule the server enforces. */}
         <SettingsRow
           icon="car-outline"
           iconColor={colors.brand}
-          title="Bundle discount on postage"
-          subtitle="Save on multi-item orders"
+          title="Bundle discount"
+          subtitle={`Reward buyers who take ${BUNDLE_DISCOUNT_MIN_ITEMS}+ items in one order`}
           toggleValue={bundleDiscount}
           onToggle={handleBundleDiscountToggle}
-          isLast
         />
+        {/* W30-A: the seller's combined-postage opt-in — a buyer checking
+            out 2+ of this seller's items pays one postage (the max single
+            quote) instead of the per-item sum. Priced server-side; the
+            switch is the intent, never the charge itself. */}
+        <SettingsRow
+          icon="cube-outline"
+          iconColor={colors.brand}
+          title="Combined postage"
+          subtitle="Buyers pay one postage when they take 2+ items in one order"
+          toggleValue={combinedPostage}
+          onToggle={handleCombinedPostageToggle}
+          isLast={!bundleDiscount}
+        />
+        {/* The rate the server prices — only meaningful while the switch
+            is on. 0% is stored but discounts nothing; the row guides the
+            seller to a real figure. Same flat chip grammar as the web
+            PostageView control, never a custom control. */}
+        {bundleDiscount ? (
+          <View style={styles.pctBlock}>
+            <Text style={[styles.pctLabel, { color: colors.textSecondary }]}>
+              Discount per item in a bundle
+            </Text>
+            {bundleDiscountPct <= 0 ? (
+              <Text style={[styles.pctHint, { color: colors.textMuted }]}>
+                Pick a rate — 0% discounts nothing
+              </Text>
+            ) : null}
+            <View style={styles.pctChips}>
+              {BUNDLE_DISCOUNT_PCT_OPTIONS.map((pct) => {
+                const selected = bundleDiscountPct === pct;
+                return (
+                  <AnimatedPressable
+                    key={pct}
+                    style={[
+                      styles.pctChip,
+                      selected && { backgroundColor: colors.surfaceAlt },
+                    ]}
+                    onPress={() => handleBundleDiscountPct(pct)}
+                    hapticFeedback="light"
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`${pct}% bundle discount`}
+                  >
+                    <Text
+                      style={[
+                        styles.pctChipLabel,
+                        { color: selected ? colors.textPrimary : colors.textSecondary },
+                      ]}
+                    >
+                      {pct}%
+                    </Text>
+                  </AnimatedPressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </SettingsSection>
 
       {/* ── Delivery addresses ── */}
@@ -362,6 +446,38 @@ function createStyles(colors: ThemeColors) {
       width: 22,
       height: 22,
       borderRadius: Radius.full },
+    // ── Bundle rate picker (flat block under the toggle — hairline
+    //    separation comes from the row above losing isLast). ──
+    pctBlock: {
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm + Space.xs },
+    pctLabel: {
+      fontSize: TypographyV2.captionElevated.size,
+      fontFamily: TypographyV2.captionElevated.fontFamily,
+      letterSpacing: TypographyV2.captionElevated.letterSpacing,
+      lineHeight: TypographyV2.captionElevated.lineHeight },
+    pctHint: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      lineHeight: TypographyV2.meta.lineHeight,
+      marginTop: Space.xs / 2 },
+    pctChips: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      marginTop: Space.sm },
+    pctChip: {
+      minHeight: 36,
+      minWidth: 44,
+      paddingHorizontal: Space.sm,
+      borderRadius: Radius.sm,
+      alignItems: 'center',
+      justifyContent: 'center' },
+    pctChipLabel: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      fontVariant: ['tabular-nums'] as ['tabular-nums'] },
     footerNote: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

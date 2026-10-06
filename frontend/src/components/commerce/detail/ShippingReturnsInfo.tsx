@@ -21,6 +21,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import { CommerceDetailMetricRow } from './CommerceDetailMetricRow';
+import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
 import type { ListingCommerceContext } from '../../../platform/product';
 import type { SupportedCurrencyCode } from '../../../constants/currencies';
 
@@ -52,7 +53,7 @@ export function ShippingReturnsInfo({
   const isFreeShipping = commerce.shippingPayer === 'seller';
   const hasKnownShippingCost = !isFreeShipping && commerce.shippingPrice != null;
   const shippingCostLabel = (() => {
-    if (isFreeShipping) return 'Free shipping';
+    if (isFreeShipping) return SELLER_COVERED_POSTAGE_LABEL;
     if (commerce.shippingPrice != null) {
       return `Shipping: ${formatFromFiat(commerce.shippingPrice, (commerce.currency || currencyCode) as SupportedCurrencyCode, { displayMode: 'fiat' })}`;
     }

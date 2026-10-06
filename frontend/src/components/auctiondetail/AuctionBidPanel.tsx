@@ -19,6 +19,11 @@ interface Props {
   reserveStatus: ReserveStatus | 'none';
   subordinateStateText: string | null;
   isLive: boolean;
+  /** Scheduled lot — switches the activity row to the pre-bid count. */
+  isUpcoming?: boolean;
+  /** Pending absentee commitments — the public count only; the wire
+   *  never projects amounts to anyone but the bidder. */
+  preBidCount?: number;
   viewerState: AuctionViewerState;
   bidCount: number;
   /** Primary-unit text for the "Minimum to lead" row; null when the
@@ -45,6 +50,8 @@ export function AuctionBidPanel({
   reserveStatus,
   subordinateStateText,
   isLive,
+  isUpcoming = false,
+  preBidCount = 0,
   viewerState,
   bidCount,
   minimumNextBidText,
@@ -93,10 +100,14 @@ export function AuctionBidPanel({
       ) : null}
       <View style={[styles.transactionBidActivityRow, { borderTopColor: colors.border }]}>
         <Text style={[styles.transactionBidActivityLabel, { color: colors.textSecondary }]} numberOfLines={1}>
-          {isLive ? 'Live bids' : 'Bid activity'}
+          {isLive ? 'Live bids' : isUpcoming ? 'Pre-bids' : 'Bid activity'}
         </Text>
         <Text style={[styles.transactionBidActivityValue, { color: colors.textPrimary }]} numberOfLines={1}>
-          {bidCount} {bidCount === 1 ? 'bid' : 'bids'}
+          {isUpcoming
+            ? preBidCount > 0
+              ? `${preBidCount} ${preBidCount === 1 ? 'pre-bid' : 'pre-bids'}`
+              : 'No pre-bids yet'
+            : `${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}`}
         </Text>
       </View>
       {/* Minimum to lead (outbid) — actionable emphasis inside the

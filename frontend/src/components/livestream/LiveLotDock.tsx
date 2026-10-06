@@ -17,6 +17,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { LiveLot } from '../../services/liveShoppingApi';
 import {
   deriveLotStatus,
+  describeExtensionBudget,
+  formatExtensionBudget,
   isWinningViewer,
   lotStatusColor,
   lotStatusLabel,
@@ -83,6 +85,10 @@ export function LiveLotDock({
   const isWinner = isWinningViewer(lot, viewerUserId);
   const timeRemaining = timeRemainingSec ?? 0;
   const buyNowPrice = lot.buyNowPrice ?? 0;
+  // Anti-snipe budget — 'ext n/5' beside the clock while extensions remain,
+  // 'final' once exhausted. Null until the first extension.
+  const extensionBudget = formatExtensionBudget(lot.extensionCount);
+  const extensionA11y = describeExtensionBudget(lot.extensionCount);
 
   return (
     <>
@@ -121,7 +127,11 @@ export function LiveLotDock({
           style={styles.lotDockPress}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel={`View ${lot.title} details`}
+          accessibilityLabel={
+            extensionA11y
+              ? `View ${lot.title} details, ${extensionA11y}`
+              : `View ${lot.title} details`
+          }
         >
           {lot.imageUri ? (
             <CachedImage
@@ -148,12 +158,16 @@ export function LiveLotDock({
               ) : null}
               {timeRemaining > 0 ? (
                 <Text
+                  accessibilityRole="timer"
+                  accessibilityLabel={`Closes in ${formatClock(timeRemaining)}${
+                    extensionA11y ? ` — ${extensionA11y}` : ''
+                  }`}
                   style={[
                     styles.lotTimer,
                     { color: timeRemaining <= 10 ? colors.scrimDeltaNegative : colors.scrimTextSecondary },
                   ]}
                 >
-                  {formatClock(timeRemaining)}
+                  {formatClock(timeRemaining)}{extensionBudget ? ` · ${extensionBudget}` : ''}
                 </Text>
               ) : null}
             </View>

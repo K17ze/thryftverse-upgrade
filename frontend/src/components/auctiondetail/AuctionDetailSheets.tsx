@@ -7,6 +7,7 @@ import { formatCountdownSentence } from '../../utils/auctionDetailLogic';
 import { openProductDetail } from '../../platform/product/openProductDetail';
 import { RootStackParamList } from '../../navigation/types';
 import { BidSheet } from '../ui/BidSheet';
+import { PreBidSheet } from '../ui/PreBidSheet';
 import { BuyNowSheet } from '../ui/BuyNowSheet';
 import { FullscreenMediaViewer } from '../product/FullscreenMediaViewer';
 import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
@@ -26,6 +27,7 @@ import type {
   AuctionDetailResponse,
   BidRetractionReason,
   BuyNowResult,
+  PlaceAuctionPreBidResult,
 } from '../../services/marketApi';
 import type { AuctionDetailPresentation } from '../../hooks/auctiondetail/useAuctionDetailPresentation';
 
@@ -45,6 +47,7 @@ interface Props {
   // Sheet visibility
   overflowVisible: boolean;
   bidSheetVisible: boolean;
+  preBidSheetVisible: boolean;
   buyNowSheetVisible: boolean;
   bidHistorySheetVisible: boolean;
   sellerActionsVisible: boolean;
@@ -58,6 +61,11 @@ interface Props {
   onToggleLike: () => void;
   onDismissBidSheet: () => void;
   onSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<void>;
+  // Scheduled-auction pre-bid — the sheet owns its own stage machine;
+  // these perform the write + authoritative refresh (useAuctionDetail).
+  onDismissPreBidSheet: () => void;
+  onSubmitPreBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<PlaceAuctionPreBidResult>;
+  onWithdrawPreBid: () => Promise<{ ok: true; preBidCount: number }>;
   onReviewBuyNow: () => void;
   onDismissBuyNowSheet: () => void;
   onSubmitBuyNow: (gbpAmount: number, idempotencyKey: string) => Promise<BuyNowResult>;
@@ -101,6 +109,7 @@ export function AuctionDetailSheets({
   initialBidAmount,
   overflowVisible,
   bidSheetVisible,
+  preBidSheetVisible,
   buyNowSheetVisible,
   bidHistorySheetVisible,
   sellerActionsVisible,
@@ -113,6 +122,9 @@ export function AuctionDetailSheets({
   onToggleLike,
   onDismissBidSheet,
   onSubmitBid,
+  onDismissPreBidSheet,
+  onSubmitPreBid,
+  onWithdrawPreBid,
   onReviewBuyNow,
   onDismissBuyNowSheet,
   onSubmitBuyNow,
@@ -195,6 +207,35 @@ export function AuctionDetailSheets({
         onReviewBuyNow={onReviewBuyNow}
         serverClockMs={minuteClock}
         initialBidAmount={initialBidAmount}
+      />
+
+      {/* ── Scheduled-auction pre-bid sheet — the wire serves the
+          opening floor as minimumNextBidGbp while the lot is
+          scheduled (current_bid seeds at the starting price). ── */}
+      <PreBidSheet
+        visible={preBidSheetVisible}
+        onDismiss={onDismissPreBidSheet}
+        auction={{
+          id: auction.id,
+          title: auction.title,
+          imageUrl: auction.imageUrl,
+          minimumPreBidGbp: auction.minimumNextBidGbp,
+          sellerName: auction.seller.displayName ?? auction.seller.username,
+          effectiveState: effectiveState ?? 'upcoming',
+          isSeller,
+          preBidCount: auction.preBidCount ?? 0,
+          viewerPreBid: auction.viewerPreBid ?? null,
+          countdownText: isUpcoming && liveMsToStart > 0
+            ? `Starts in ${formatCountdownSentence(liveMsToStart)}`
+            : countdown.text,
+        }}
+        currencyCode={currencyCode}
+        fxRates={fxRates}
+        formatFromFiat={formatFromFiat}
+        onSubmitPreBid={onSubmitPreBid}
+        onWithdrawPreBid={onWithdrawPreBid}
+        onRefreshDetail={onRefreshDetail}
+        serverClockMs={minuteClock}
       />
 
       {/* ── Buy Now transaction sheet ── */}

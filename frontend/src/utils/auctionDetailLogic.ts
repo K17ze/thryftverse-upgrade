@@ -28,6 +28,21 @@ export interface AuctionDetailInput {
   buyNowPriceGbp: number | null;
   reservePriceGbp: number | null;
   bidCount: number;
+  /** Ever-bid flag — true once ANY bid row ever existed (retracted
+   * included); buy-now is dead from then on, even when a retraction
+   * returns bidCount to zero. */
+  buyNowWithdrawn?: boolean | null;
+  /** Pending absentee commitments on a scheduled lot — the public
+   * count only; amounts are private until the go-live fold. */
+  preBidCount?: number;
+  /** The viewer's own pending pre-bid — bidder-only projection; the
+   * wire never serves another bidder's amount. */
+  viewerPreBid?: {
+    id: number;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  } | null;
   viewerState: AuctionViewerState;
   isWatched: boolean;
   cancelledAt: string | null;
@@ -63,6 +78,7 @@ export type PrimaryAction =
   | { type: 'placeBid'; label: string }
   | { type: 'increaseBid'; label: string }
   | { type: 'bidAgain'; label: string }
+  | { type: 'placePreBid'; label: string }
   | { type: 'watchAuction'; label: string }
   | { type: 'viewResult'; label: string }
   | { type: 'viewSimilar'; label: string }
@@ -395,15 +411,23 @@ export function resolveAuctionPresentationState(
     return {
       stateLabel: 'Scheduled',
       colorKey: 'textSecondary',
-      viewerMessage: auction.isWatched ? 'Watching — we’ll notify you when it goes live' : null,
-      viewerTreatment: auction.isWatched ? 'restrained' : 'none',
+      viewerMessage: auction.viewerPreBid
+        ? 'Pre-bid placed — it enters the book when bidding opens'
+        : auction.isWatched
+          ? 'Watching — we’ll notify you when it goes live'
+          : null,
+      viewerTreatment: auction.viewerPreBid || auction.isWatched ? 'restrained' : 'none',
       primaryAction: actionConfig.primary,
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
       showBidControls: false,
       showLiveIndicator: false,
-      accessibilityHint: auction.isWatched ? 'Watching. You will be notified when this auction goes live. Tap to manage.' : 'Tap to get notified when this auction goes live.',
+      accessibilityHint: auction.viewerPreBid
+        ? 'Your pre-bid is queued and enters the book when this auction goes live. Tap to manage.'
+        : auction.isWatched
+          ? 'Watching. You will be notified when this auction goes live. Tap to manage.'
+          : 'Scheduled auction. Tap to place a pre-bid.',
     };
   }
 
@@ -804,12 +828,25 @@ export function resolveStateAction(
         viewerTreatment: 'seller',
       };
     }
+    // Scheduled — genuine absentee commitment is available: the
+    // pre-bid is the primary action and watching demotes to the
+    // secondary slot. The label reflects the viewer's own pending row.
     return {
-      primary: { type: 'watchAuction', label: auction.isWatched ? 'Watching' : 'Watch auction' },
-      secondary: { type: 'share', label: 'Share' },
+      primary: {
+        type: 'placePreBid',
+        label: auction.viewerPreBid ? 'Edit pre-bid' : 'Pre-bid',
+      },
+      secondary: {
+        type: 'watchingToggle',
+        label: auction.isWatched ? 'Watching' : 'Notify me',
+      },
       forbidden: ['placeBid', 'buyNow'],
-      viewerMessage: auction.isWatched ? 'You are watching — we’ll notify you when it goes live' : null,
-      viewerTreatment: auction.isWatched ? 'restrained' : 'none',
+      viewerMessage: auction.viewerPreBid
+        ? 'Pre-bid placed — it enters the book when bidding opens'
+        : auction.isWatched
+          ? 'You are watching — we’ll notify you when it goes live'
+          : null,
+      viewerTreatment: auction.viewerPreBid || auction.isWatched ? 'restrained' : 'none',
     };
   }
 
@@ -824,7 +861,12 @@ export function resolveStateAction(
     };
   }
 
-  const buyNow = auction.buyNowPriceGbp !== null && auction.buyNowPriceGbp > 0
+  // The first bid ever withdraws buy-now (the wire 409s
+  // BUY_NOW_WITHDRAWN) — buyNowWithdrawn strictly covers bidCount > 0
+  // since a full retraction can zero the count while the offer stays
+  // dead; the count stays as the belt for serves that predate the flag.
+  const buyNow = auction.buyNowPriceGbp !== null && auction.buyNowPriceGbp > 0 &&
+      auction.buyNowWithdrawn !== true && auction.bidCount === 0
     ? { type: 'buyNow' as const, label: 'Buy Now', priceGbp: auction.buyNowPriceGbp }
     : { type: 'none' as const, label: '' };
 
@@ -863,6 +905,11 @@ export function resolveStateAction(
 export function isBuyNowAvailable(auction: AuctionDetailInput, effectiveState: AuctionEffectiveState): boolean {
   if (effectiveState !== 'live') return false;
   if (auction.viewerState === 'seller') return false;
+  // Any bid row that ever existed withdraws the offer — the flag covers
+  // bidCount > 0 strictly (a full retraction can zero the count while
+  // the offer stays dead); the count stays as the belt for serves that
+  // predate the field.
+  if (auction.buyNowWithdrawn === true || auction.bidCount > 0) return false;
   return auction.buyNowPriceGbp !== null && auction.buyNowPriceGbp > 0;
 }
 

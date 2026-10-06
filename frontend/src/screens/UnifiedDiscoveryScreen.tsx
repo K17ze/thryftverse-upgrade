@@ -477,6 +477,18 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
     setExplanationItemId(target.id);
   }, [feedbackItem, haptic]);
 
+  // ── Long-press "Search image" — seed the visual-search surface with the
+  //  tile's own photo (remote URIs are passed to the backend as imageUrl,
+  //  same as the camera surface's capture path). ──
+  const handleSearchImage = useCallback(() => {
+    const target = feedbackItem;
+    const seedUri = target?.images?.[0];
+    if (!target || !seedUri) return;
+    haptic.selection();
+    setFeedbackItem(null);
+    navigation.navigate('VisualSearch', { initialImageUri: seedUri });
+  }, [feedbackItem, haptic, navigation]);
+
   const handleExplanationChanged = useCallback(() => {
     void feed.forYouFeed.refresh();
   }, [feed.forYouFeed]);
@@ -491,6 +503,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
       reasonCodes: vm.reasonCodes,
       componentScores: vm.componentScores,
       score: vm.score,
+      policy: vm.policy,
       itemTitle: vm.listing.title,
       itemThumbnail: vm.listing.images?.[0] ?? '',
     };
@@ -712,9 +725,9 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
         )}
       </View>
 
-      {/* ── Feed control sheet — long-press a listing tile. Three honest
-          actions: suppress the item, down-rank the topic, or inspect why it
-          was served. ── */}
+      {/* ── Feed control sheet — long-press a listing tile. Honest actions:
+          search similar by the tile's photo, suppress the item, down-rank
+          the topic, or inspect why it was served. ── */}
       <Modal
         visible={feedbackItem !== null}
         transparent
@@ -736,6 +749,21 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                 <Text style={[feedbackStyles.sheetTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   {feedbackItem.title}
                 </Text>
+
+                {feedbackItem.images[0] ? (
+                  <Pressable
+                    style={feedbackStyles.sheetRow}
+                    onPress={handleSearchImage}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Search image for ${feedbackItem.title}`}
+                    accessibilityHint="Opens visual search seeded with this item's photo"
+                  >
+                    <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" accessible={false} />
+                    <Text style={[feedbackStyles.sheetRowText, { color: colors.textPrimary }]}>
+                      Search image
+                    </Text>
+                  </Pressable>
+                ) : null}
 
                 <Pressable
                   style={feedbackStyles.sheetRow}

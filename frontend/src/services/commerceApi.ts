@@ -98,6 +98,29 @@ export interface StripeOrderSheetConfiguration {
   googlePayEnabled: boolean;
 }
 
+/**
+ * W30-A postage model v2 — the server-persisted postage classification
+ * and the frozen group breakdown (orders.quote_snapshot.postage). The
+ * receipt renders this verbatim so a free/combined line names WHY.
+ */
+export type PostageModel =
+  | 'per_item'
+  | 'seller_covered'
+  | 'combined_payer'
+  | 'combined_member';
+
+export interface PostageBreakdown {
+  model: PostageModel;
+  /** listings.shipping_payer frozen at write — 'seller' lines bill £0. */
+  shippingPayer: 'buyer' | 'seller' | null;
+  /** The line's single-item buyer postage (0 when seller-covered). */
+  itemPostageGbp: number;
+  /** Combined-group facts — present on combined_* models only. */
+  groupListingIds?: string[];
+  groupPostageGbp?: number;
+  payerListingId?: string | null;
+}
+
 export interface CommerceOrder {
   id: string;
   buyerId: string;
@@ -109,6 +132,10 @@ export interface CommerceOrder {
   buyerProtectionFeeGbp: number;
   platformChargeGbp: number;
   postageFeeGbp: number;
+  /** W30-A: how postageFeeGbp was priced + the frozen group breakdown.
+   *  Absent on orders written before postage model v2. */
+  postageModel?: PostageModel;
+  postage?: PostageBreakdown | null;
   totalGbp: number;
   status: string;
   addressId: number | null;
@@ -192,6 +219,16 @@ export interface ShippingQuoteItem {
   carrierId: string;
   label: string;
   priceFromGbp: number;
+  /**
+   * W30-A: what the buyer's order would actually bill for postage — 0
+   * when the listing is seller-covered (shippingPayer 'seller').
+   * priceFromGbp stays the carrier's label price. Optional: absent on
+   * quotes minted before postage model v2.
+   */
+  buyerPostageGbp?: number;
+  /** W30-A: the listing's postage payer at quote time — rides inside the
+   *  quote hash so a seller re-flag produces a different quote. */
+  shippingPayer?: 'buyer' | 'seller' | null;
   etaMinDays: number;
   etaMaxDays: number;
   tracking: boolean;
@@ -300,6 +337,11 @@ export interface CommerceUserOrder {
   status: string;
   subtotalGbp: number;
   postageFeeGbp: number;
+  /** W30-A: the postage classification + frozen group breakdown (the
+   *  list projection emits them — receipts can label the line without
+   *  a detail fetch). Absent on pre-v2 orders. */
+  postageModel?: PostageModel;
+  postage?: PostageBreakdown | null;
   totalGbp: number;
   trackingNumber: string | null;
   shippingProvider: string | null;
@@ -560,6 +602,9 @@ export async function completeOrderCheckout(
     subtotalGbp: number;
     platformChargeGbp: number;
     postageFeeGbp: number;
+    /** W30-A: the re-priced postage classification + group breakdown. */
+    postageModel?: PostageModel;
+    postage?: PostageBreakdown | null;
     totalGbp: number;
     quoteVersion: string;
     quoteHash: string;
@@ -573,6 +618,8 @@ export async function completeOrderCheckout(
       subtotalGbp: number;
       platformChargeGbp: number;
       postageFeeGbp: number;
+      postageModel?: PostageModel;
+      postage?: PostageBreakdown | null;
       totalGbp: number;
       quoteVersion: string;
       quoteHash: string;
@@ -669,6 +716,72 @@ export async function getOrderAuthentication(
     `/orders/${encodeURIComponent(orderId)}/authentication`
   );
   return payload.authentication;
+}
+
+// ── Live sale receipt (W28-A) ────────────────────────────────────────────────
+//
+// GET /orders/:orderId/sale-receipt is party-gated (buyer, seller, admin)
+// and returns the lot's sale-moment timeline plus the bounded clip segment
+// inside the show recording. `receipt: null` means the order was not a
+// live sale — an honest absence, not an error.
+
+/** Clip verdicts the API emits — each non-'available' state is an honest
+ *  reason, never a fabricated clip. */
+export type SaleReceiptClipStatus =
+  | 'available'
+  | 'pending'
+  | 'no_recording'
+  | 'recording_disabled'
+  | 'expired';
+
+export interface SaleReceiptTimelineEntry {
+  type: string;
+  at: string;
+  actorId?: string | null;
+  amountGbp?: number | null;
+  orderId?: string | null;
+  extensionCount?: number | null;
+}
+
+export interface OrderSaleReceipt {
+  orderId: string;
+  lotId: string;
+  sessionId: string;
+  sessionTitle: string;
+  listingId: string;
+  lotNumber: number;
+  soldAt: string;
+  salePriceGbp: number;
+  currency: string;
+  receiptExpiresAt: string | null;
+  expired: boolean;
+  issuedAt?: string | null;
+  clip: {
+    status: SaleReceiptClipStatus;
+    url: string | null;
+    startSeconds: number | null;
+    endSeconds: number | null;
+    source: 'session_recording' | null;
+  };
+  timeline: SaleReceiptTimelineEntry[];
+}
+
+/** Resolves null for a non-live order and for a non-party read (403/404) —
+ *  the section simply stays hidden; other errors propagate to the caller. */
+export async function getOrderSaleReceipt(
+  orderId: string
+): Promise<OrderSaleReceipt | null> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; receipt?: OrderSaleReceipt | null }>(
+      `/orders/${encodeURIComponent(orderId)}/sale-receipt`
+    );
+    if (!payload.ok) return null;
+    return payload.receipt ?? null;
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 403 || status === 404) return null;
+    throw error;
+  }
 }
 
 export async function getShippingQuote(input: ShippingQuoteInput): Promise<ShippingQuoteResponse> {

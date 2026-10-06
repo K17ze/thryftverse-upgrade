@@ -42,7 +42,7 @@ import { CheckoutCapabilityError } from '../components/checkout/CheckoutCapabili
 import { CheckoutFooter } from '../components/checkout/CheckoutFooter';
 import { CheckoutSheets } from '../components/checkout/CheckoutSheets';
 import { isPlatformPaySupported } from '@stripe/stripe-react-native';
-import { STAGE_LABELS } from '../utils/checkoutFlow';
+import { STAGE_LABELS, SELLER_COVERED_POSTAGE_LABEL } from '../utils/checkoutFlow';
 import { CommerceDetailOfflineBanner } from '../components/commerce/detail';
 import { BuyerProtectionStrip } from '../components/product';
 import { haptics } from '../utils/haptics';
@@ -169,7 +169,7 @@ export default function CheckoutScreen() {
   } = useCheckoutData({
     currentUserId: currentUser?.id,
     item,
-    postagePriceGbp: postageOption.priceFromGbp,
+    postagePriceGbp: postageOption.buyerPostageGbp ?? postageOption.priceFromGbp,
   });
 
   // Inline validation — set when the user taps Pay but fields are missing.
@@ -181,7 +181,7 @@ export default function CheckoutScreen() {
   // `onezeRequiredIze` overrides this once an intent response carries it.
   const estimatedGrossGbp = (boundOrder?.subtotalGbp ?? item?.price ?? 0)
     + (boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(boundOrder?.subtotalGbp ?? item?.price ?? 0))
-    + postageOption.priceFromGbp;
+    + (boundOrder?.postageFeeGbp ?? postageOption.buyerPostageGbp ?? postageOption.priceFromGbp);
   const onezeRequiredEstimate = useMemo(
     () => toIze(estimatedGrossGbp, 'GBP', fxRates),
     [estimatedGrossGbp, fxRates]
@@ -622,7 +622,17 @@ export default function CheckoutScreen() {
   // The bound order's stored platform charge is authoritative; the listing
   // path derives it from the item price as before.
   const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(displayItem.price);
-  const POSTAGE_FEE = postageOption.priceFromGbp;
+  // W30-A: what the buyer pays for postage — a bound order's persisted
+  // fee wins; otherwise the quote's buyerPostageGbp (0 when the listing
+  // is seller-covered), with priceFromGbp only as the pre-v2 fallback.
+  const POSTAGE_FEE = boundOrder?.postageFeeGbp
+    ?? postageOption.buyerPostageGbp
+    ?? postageOption.priceFromGbp;
+  const postageSellerCovered =
+    boundOrder?.postageModel === 'seller_covered' || postageOption.sellerCovered === true;
+  const postageDisplayLabel = postageSellerCovered
+    ? SELLER_COVERED_POSTAGE_LABEL
+    : formatFromFiat(POSTAGE_FEE, 'GBP');
   // Money source of truth: a bound order's subtotal is the server-locked
   // price (e.g. an accepted offer), not the listing's current price —
   // displaying displayItem.price here would misquote the order total.
@@ -789,7 +799,7 @@ export default function CheckoutScreen() {
             label: 'Delivery',
             title: postageOption.label,
             subtitle: `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ' (Estimated)'}${postageOption.tracking ? ' · Tracking' : ''}`,
-            actionLabel: formatFromFiat(POSTAGE_FEE, 'GBP'),
+            actionLabel: postageDisplayLabel,
             onPress: canChangePostage ? handleDeliveryPress : undefined,
             icon: 'car-outline',
             isFilled: !!postageOption.carrierId,
@@ -807,7 +817,7 @@ export default function CheckoutScreen() {
               : suppressShippingError
                 ? undefined
                 : shippingError ?? undefined,
-            accessibilityLabel: `Delivery: ${postageOption.label}, ${postageOption.etaLabel}, ${postageOption.liveQuote ? 'Live quote' : 'Estimated'}, ${formatFromFiat(POSTAGE_FEE, 'GBP')}`,
+            accessibilityLabel: `Delivery: ${postageOption.label}, ${postageOption.etaLabel}, ${postageOption.liveQuote ? 'Live quote' : 'Estimated'}, ${postageDisplayLabel}`,
             accessibilityHint: canChangePostage ? 'Change delivery method and carrier' : undefined,
           }}
           paymentRow={{
@@ -1021,7 +1031,7 @@ export default function CheckoutScreen() {
           itemLabel: formatFromFiat(displayItem.price, 'GBP'),
           protectionLabel: formatFromFiat(PLATFORM_CHARGE, 'GBP'),
           deliveryRowLabel: `Delivery${postageOption.liveQuote ? '' : ' (Estimated)'}`,
-          deliveryLabel: formatFromFiat(POSTAGE_FEE, 'GBP'),
+          deliveryLabel: postageDisplayLabel,
           verificationLabel: verificationRequested ? 'Free' : undefined,
           walletAppliedLabel: useBalance && balanceApplied > 0 ? formatFromFiat(balanceApplied, 'GBP') : undefined,
           useBalance,

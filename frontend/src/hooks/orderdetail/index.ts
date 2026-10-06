@@ -18,6 +18,8 @@ export type {
   UseReviewPromptParams,
   UseReviewPromptResult,
 } from './useReviewPrompt';
+export { useOrderSaleReceipt } from './useOrderSaleReceipt';
+export type { UseOrderSaleReceiptResult } from './useOrderSaleReceipt';
 export { useOrderDetailActions } from './useOrderDetailActions';
 export type {
   UseOrderDetailActionsParams,

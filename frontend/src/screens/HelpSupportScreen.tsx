@@ -509,6 +509,11 @@ export default function HelpSupportScreen({ navigation }: Props) {
                 onPress={() => void handleOpenExternal('https://thryftverse.com/privacy')}
               />
               <SettingsRow
+                icon="accessibility-outline"
+                title="Accessibility"
+                onPress={() => void handleOpenExternal('https://thryftverse.com/accessibility')}
+              />
+              <SettingsRow
                 icon="globe-outline"
                 title="Thryftverse Blog"
                 onPress={() => void handleOpenExternal('https://thryftverse.com/blog')}

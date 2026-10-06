@@ -52,6 +52,9 @@ export interface MarketAuction {
   buyNowPriceGbp: number | null;
   reservePriceGbp: number | null;
   bidCount: number;
+  /** Pending absentee commitments on a scheduled lot — the public
+   *  count only; amounts are private until the go-live fold. */
+  preBidCount?: number;
   lifecycle: AuctionLifecycle;
   terminalReason: AuctionTerminalReason;
   viewerState: AuctionViewerState;
@@ -114,6 +117,21 @@ export interface AuctionDetail {
   buyNowPriceGbp: number | null;
   reservePriceGbp: number | null;
   bidCount: number;
+  /** True once ANY bid row ever existed on the run (retracted rows
+   * included) — buy-now is dead from then on and the route 409s
+   * BUY_NOW_WITHDRAWN. Strictly covers bidCount > 0: a full retraction
+   * can zero the count while the offer stays withdrawn. */
+  buyNowWithdrawn?: boolean | null;
+  /** Pending absentee commitments on a scheduled lot — count only;
+   *  the wire never projects amounts to anyone but the bidder. */
+  preBidCount?: number;
+  /** The caller's own pending pre-bid — detail read, bidder-only. */
+  viewerPreBid?: {
+    id: number;
+    amountGbp: number;
+    maxBidGbp: number | null;
+    createdAt: string;
+  } | null;
   lifecycle: AuctionLifecycle;
   terminalReason: AuctionTerminalReason;
   viewerState: AuctionViewerState;
@@ -565,6 +583,10 @@ export interface MarketHistoryItem {
   filledUnits?: number | null;
   remainingUnits?: number | null;
   unitPriceGbp: number | null;
+  /** Null unless the row charges the viewer a fee. Auction bids never
+   *  carry one — a win captures exactly the bid (the platform charge is
+   *  carved out of the seller's escrow share; Buy-Now orders record fee
+   *  0) — so only co-own orders report a fee here. */
   feeGbp: number | null;
   status: 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected' | null;
   orderType: 'market' | 'limit' | 'protected_market' | null;
@@ -1271,6 +1293,106 @@ export async function placeAuctionBid(
     bid: payload.bid,
     auction: payload.auction,
     aml: payload.aml ?? null,
+  };
+}
+
+// ── Scheduled-auction pre-bids — /auctions/:auctionId/prebids ────────
+// Absentee commitments on a lot still scheduled: they live in
+// auction_prebids (private — only the bidder ever sees an amount) and
+// fold into auction_bids in commitment order the moment the lot opens.
+// Same proxy ceilings, same tie-break (earliest wins equal ceilings),
+// same retraction machinery from the fold onward.
+
+export interface PlaceAuctionPreBidInput {
+  amountGbp: number;
+  /** Optional proxy ceiling — armed when the pre-bid folds at go-live. */
+  maxBidGbp?: number;
+  idempotencyKey?: string;
+}
+
+export interface AuctionPreBid {
+  id: number;
+  auctionId: string;
+  amountGbp: number;
+  maxBidGbp: number | null;
+  createdAt: string;
+}
+
+export interface PlaceAuctionPreBidResult {
+  ok: true;
+  preBid: AuctionPreBid;
+  /** Public pending count after this write — the only number the
+   *  seller/spectator surfaces may render. */
+  preBidCount: number;
+  /** True when a repeat POST raised the bidder's pending row in place —
+   *  the earlier created_at keeps the fold tie-break. */
+  replaced: boolean;
+}
+
+export interface AuctionPreBidState {
+  preBidCount: number;
+  /** The caller's own pending row — null for spectators, sellers and
+   *  signed-out viewers. */
+  viewerPreBid: AuctionPreBid | null;
+}
+
+/** Place or raise the caller's pre-bid. The route upserts in place under
+ *  (auction, bidder), so a retry of a lost response is also safe: the
+ *  idempotency key replays the stored 201 before a second write could
+ *  land. */
+export async function placeAuctionPreBid(
+  auctionId: string,
+  input: PlaceAuctionPreBidInput
+): Promise<PlaceAuctionPreBidResult> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    preBid: AuctionPreBid;
+    preBidCount?: number;
+    replaced?: boolean;
+  }>(
+    `/auctions/${encodeURIComponent(auctionId)}/prebids`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }
+  );
+  return {
+    ok: true,
+    preBid: payload.preBid,
+    preBidCount: payload.preBidCount ?? 0,
+    replaced: payload.replaced === true,
+  };
+}
+
+/** Withdraw the caller's pending pre-bid — DELETE
+ *  /auctions/:id/prebids/mine. Once the lot is live the commitment has
+ *  folded into the ledger and withdrawal belongs to the bid-retraction
+ *  route (the wire says so via PREBID_FOLDED / AUCTION_NOT_SCHEDULED). */
+export async function cancelAuctionPreBid(
+  auctionId: string
+): Promise<{ ok: true; preBidCount: number }> {
+  const payload = await fetchJson<{ ok: boolean; preBidCount?: number }>(
+    `/auctions/${encodeURIComponent(auctionId)}/prebids/mine`,
+    { method: 'DELETE' }
+  );
+  return { ok: true, preBidCount: payload.preBidCount ?? 0 };
+}
+
+/** Public count + the caller's own row — GET /auctions/:id/prebids.
+ *  Doubles as the lost-response reconciler for a pre-bid write: the
+ *  viewer's committed row is the proof of record. */
+export async function getAuctionPreBids(
+  auctionId: string
+): Promise<AuctionPreBidState> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    preBidCount?: number;
+    viewerPreBid?: AuctionPreBid | null;
+  }>(`/auctions/${encodeURIComponent(auctionId)}/prebids`);
+  return {
+    preBidCount: payload.preBidCount ?? 0,
+    viewerPreBid: payload.viewerPreBid ?? null,
   };
 }
 

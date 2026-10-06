@@ -434,6 +434,10 @@ export default function MyListingsScreen() {
         visible={promotionsOpen}
         controller={promotions}
         onClose={() => setPromotionsOpen(false)}
+        onOpenWallet={() => {
+          setPromotionsOpen(false);
+          navigation.navigate('Wallet');
+        }}
       />
     </FlagshipScreen>
   );

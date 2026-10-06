@@ -33,6 +33,13 @@ import { OrderSupportSection } from '../components/orders/OrderSupportSection';
 import { OrderAuthenticationSection } from '../components/orders/OrderAuthenticationSection';
 import { ReturnCaseCard } from '../components/orders/ReturnCaseCard';
 import { useReturnCase } from '../hooks/useReturnCase';
+import { OrderSaleReceiptSection } from '../components/orders/OrderSaleReceiptSection';
+import { useOrderSaleReceipt } from '../hooks/orderdetail/useOrderSaleReceipt';
+import {
+  CURRENCIES,
+  DEFAULT_CURRENCY_CODE,
+  type SupportedCurrencyCode,
+} from '../constants/currencies';
 import {
   requestReturnStepIn,
   respondToReturnCase,
@@ -76,6 +83,9 @@ export default function OrderDetailScreen() {
 
   // Active return/refund case for this order (null when none exists).
   const { returnCase, refresh: refreshReturnCase } = useReturnCase(orderId);
+  // Live-sale receipt (W28-A) — null is the verdict for a non-live order;
+  // the section mounts nothing then, so the read is free for plain orders.
+  const { receipt: saleReceipt } = useOrderSaleReceipt(orderId);
   const [isStepInSubmitting, setIsStepInSubmitting] = React.useState(false);
   const [isReturnActionSubmitting, setIsReturnActionSubmitting] = React.useState(false);
 
@@ -449,6 +459,7 @@ export default function OrderDetailScreen() {
           platformCharge={platformCharge}
           buyerProtectionFee={buyerProtectionFee}
           postageFee={postageFee}
+          postageModel={backendOrder?.postageModel ?? null}
           totalPaid={totalPaid}
           formatFromFiat={formatFromFiat}
           fiatOpts={fiatOpts}
@@ -456,7 +467,26 @@ export default function OrderDetailScreen() {
 
         <View style={[styles.sectionDivider, themed.sectionDivider]} />
 
-        {/* 7a. Item verification — only when the buyer requested it at
+        {/* 7a-live. Live-sale receipt — only for orders won during a show.
+            The clip is party-gated server-side; when no recording exists the
+            section renders its honest "no capture" line, never a fake. */}
+        {saleReceipt ? (
+          <>
+            <OrderSaleReceiptSection
+              receipt={saleReceipt}
+              salePriceLabel={formatFromFiat(
+                saleReceipt.salePriceGbp,
+                saleReceipt.currency in CURRENCIES
+                  ? (saleReceipt.currency as SupportedCurrencyCode)
+                  : DEFAULT_CURRENCY_CODE,
+                fiatOpts,
+              )}
+            />
+            <View style={[styles.sectionDivider, themed.sectionDivider]} />
+          </>
+        ) : null}
+
+        {/* 7b. Item verification — only when the buyer requested it at
             checkout. The section renders the durable "requested" state even
             while the live pipeline read is unavailable. */}
         {backendOrder.verificationRequested === true ? (

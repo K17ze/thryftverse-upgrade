@@ -2,9 +2,12 @@
  * FeedExplanationSheet — "Why am I seeing this?" bottom sheet
  *
  * Opens when a user taps "Why am I seeing this?" on a feed item. Shows the
- * AlgorithmFeedExplanation: item thumbnail, title, ranked reasons, a
- * descriptive confidence label (never a raw percentage), and three actions:
- * "See more like this", "Show less like this", "Remove this topic".
+ * AlgorithmFeedExplanation: item thumbnail, title, ranked reasons, and a
+ * descriptive confidence label (never a raw percentage) — but only when a
+ * real ranked-serve utility score backs it. Composed/unpersonalised units
+ * state their placement instead ("Sponsored placement" / "Suggested for
+ * you", no bar), and serve-less explanations render no confidence block.
+ * Actions: "See more like this", "Show less like this", "Remove this topic".
  *
  * Per AGENTS.md §11 (Truthful UI): in demo mode the sheet shows an honest
  * "Demo mode" indicator and never claims the actions affect a live feed.
@@ -241,29 +244,40 @@ export function FeedExplanationSheet({
               </View>
             </View>
 
-            {/* ── Confidence indicator ── */}
-            <View style={[styles.confidenceWrap, { borderColor: colors.border }]}>
-              <View style={styles.confidenceHeader}>
-                <Ionicons
-                  name={CONFIDENCE_META[explanation.confidenceLabel].iconName}
-                  size={18}
-                  color={colors.textPrimary}
-                />
-                <Text style={[styles.confidenceLabel, { color: colors.textPrimary }]}>
-                  {explanation.confidenceLabel}
-                </Text>
+            {/* ── Confidence / placement — only when a real ranked-serve
+                score backs a confidence label; composed units show their
+                placement label with no bar (no confidence to visualise),
+                and serve-less explanations render neither. ── */}
+            {explanation.confidenceLabel || explanation.placementLabel ? (
+              <View style={[styles.confidenceWrap, { borderColor: colors.border }]}>
+                <View style={styles.confidenceHeader}>
+                  <Ionicons
+                    name={
+                      explanation.confidenceLabel
+                        ? CONFIDENCE_META[explanation.confidenceLabel].iconName
+                        : 'compass-outline'
+                    }
+                    size={18}
+                    color={colors.textPrimary}
+                  />
+                  <Text style={[styles.confidenceLabel, { color: colors.textPrimary }]}>
+                    {explanation.confidenceLabel ?? explanation.placementLabel}
+                  </Text>
+                </View>
+                {explanation.confidenceLabel ? (
+                  <View style={[styles.confidenceBar, { backgroundColor: colors.border }]}>
+                    <View
+                      style={[
+                        styles.confidenceFill,
+                        {
+                          width: `${Math.round(CONFIDENCE_META[explanation.confidenceLabel].barWidth * 100)}%`,
+                          backgroundColor: colors.textPrimary },
+                      ]}
+                    />
+                  </View>
+                ) : null}
               </View>
-              <View style={[styles.confidenceBar, { backgroundColor: colors.border }]}>
-                <View
-                  style={[
-                    styles.confidenceFill,
-                    {
-                      width: `${Math.round(CONFIDENCE_META[explanation.confidenceLabel].barWidth * 100)}%`,
-                      backgroundColor: colors.textPrimary },
-                  ]}
-                />
-              </View>
-            </View>
+            ) : null}
 
             {/* ── Reasons ── */}
             <Text style={[styles.reasonsHeader, { color: colors.textMuted }]}>

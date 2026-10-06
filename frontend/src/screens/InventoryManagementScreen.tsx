@@ -310,6 +310,10 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         visible={promotionsOpen}
         controller={promotions}
         onClose={() => setPromotionsOpen(false)}
+        onOpenWallet={() => {
+          setPromotionsOpen(false);
+          navigation.navigate('Wallet');
+        }}
       />
 
       <BulkEditSheet

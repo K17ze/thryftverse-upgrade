@@ -67,6 +67,9 @@ export interface AuctionHomeItem {
   currentBidGbp: number;
   minimumNextBidGbp: number;
   bidCount: number;
+  /** Pending absentee commitments on a scheduled lot — the public
+   *  count only; the wire never projects amounts to spectators. */
+  preBidCount?: number;
   buyNowPriceGbp: number | null;
   reservePriceGbp: number | null;
   viewerState: AuctionViewerState;
@@ -364,6 +367,7 @@ export function toViewModel(api: MarketAuction): AuctionHomeItem {
     currentBidGbp: api.currentBidGbp,
     minimumNextBidGbp: api.minimumNextBidGbp,
     bidCount: api.bidCount,
+    preBidCount: api.preBidCount,
     buyNowPriceGbp: api.buyNowPriceGbp,
     reservePriceGbp: api.reservePriceGbp ?? null,
     viewerState: api.viewerState,

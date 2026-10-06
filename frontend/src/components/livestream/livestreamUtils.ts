@@ -45,6 +45,31 @@ export function formatClock(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/** Live-lot anti-snipe budget — mirrors the fixed server constant
+ *  LIVE_LOT_ANTI_SNIPE_MAX_EXTENSIONS (backend/api/src/routes/
+ *  liveLotEngine.ts). The wire contract carries only the spent count
+ *  (extensionCount); the budget itself is not a per-lot field. */
+export const LIVE_LOT_MAX_EXTENSIONS = 5;
+
+/** Dock-countdown suffix for the anti-snipe budget: 'ext n/max' while
+ *  extensions remain, 'final' once the budget is exhausted, null before
+ *  the first extension so an un-extended lot stays quiet. */
+export function formatExtensionBudget(extensionCount: number | null | undefined): string | null {
+  if (extensionCount == null || extensionCount <= 0) return null;
+  return extensionCount >= LIVE_LOT_MAX_EXTENSIONS
+    ? 'final'
+    : `ext ${extensionCount}/${LIVE_LOT_MAX_EXTENSIONS}`;
+}
+
+/** Screen-reader phrasing for the anti-snipe budget — fuller grammar than
+ *  the compressed 'ext n/max' dock suffix. */
+export function describeExtensionBudget(extensionCount: number | null | undefined): string | null {
+  if (extensionCount == null || extensionCount <= 0) return null;
+  return extensionCount >= LIVE_LOT_MAX_EXTENSIONS
+    ? 'extension budget exhausted'
+    : `extended ${extensionCount} of ${LIVE_LOT_MAX_EXTENSIONS} times`;
+}
+
 export function formatViewerCount(count: number): string | number {
   return count >= 1000 ? `${(count / 1000).toFixed(1)}K` : count;
 }

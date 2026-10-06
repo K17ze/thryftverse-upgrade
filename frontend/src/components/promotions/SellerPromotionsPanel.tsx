@@ -31,6 +31,7 @@ import type {
   SellerPromotionAction,
   SellerPromotionsController,
 } from '../../hooks/inventory';
+import { ShopBoostSection } from './ShopBoostSection';
 
 export interface SellerPromotionsPanelProps {
   visible: boolean;
@@ -41,6 +42,12 @@ export interface SellerPromotionsPanelProps {
    */
   controller: SellerPromotionsController;
   onClose: () => void;
+  /**
+   * Opens the wallet so the seller can top up — forwarded to the Boost shop
+   * enable sheet's insufficient-balance path. The host should usually also
+   * close this panel (navigation from under a full-screen modal).
+   */
+  onOpenWallet?: () => void;
 }
 
 // ── Status presentation ─────────────────────────────────────────────────────
@@ -137,11 +144,26 @@ function PromotionRow({
     if (impressions !== null) metricParts.push(`${impressions} impressions`);
     if (taps !== null) metricParts.push(`${taps} taps`);
   }
-  metricParts.push(
-    promotion.status === 'ended'
-      ? `Ended ${formatDay(promotion.endsAt)}`
-      : `Ends ${formatDay(promotion.endsAt)}`,
-  );
+  // endsAt is NULL on Boost-shop enrolments — open-ended rows that run
+  // while the toggle is on. Formatting null would render the epoch
+  // ("Ends 1 Jan"), so say what it actually means (web parity).
+  if (promotion.endsAt != null) {
+    metricParts.push(
+      promotion.status === 'ended'
+        ? `Ended ${formatDay(promotion.endsAt)}`
+        : `Ends ${formatDay(promotion.endsAt)}`,
+    );
+  } else if (promotion.shopBoostId != null) {
+    metricParts.push(
+      promotion.status === 'ended'
+        ? 'Ran while Boost shop was on'
+        : 'Runs while Boost shop is on',
+    );
+  } else {
+    // A standalone promotion can never carry a null end (CHECK constraint)
+    // — guard anyway rather than render a bogus date.
+    metricParts.push('Ongoing');
+  }
 
   const canPause = promotion.status === 'active';
   const canResume = promotion.status === 'paused' || promotion.status === 'exhausted';
@@ -260,6 +282,7 @@ export function SellerPromotionsPanel({
   visible,
   controller,
   onClose,
+  onOpenWallet,
 }: SellerPromotionsPanelProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -351,6 +374,13 @@ export function SellerPromotionsPanel({
     },
     [controller, haptic, show, loadStats, pendingId],
   );
+
+  // Boost shop mutations create/end enrolment rows wholesale — the list
+  // refetches so the panel agrees with the server (new rows' stats lazy-load
+  // via the missing-ids effect below).
+  const handleBoostChanged = useCallback(() => {
+    void controller.refresh();
+  }, [controller]);
 
   // ── Aggregate ledger — real sums over the loaded list, never estimated ──
   const aggregates = useMemo(() => {
@@ -450,7 +480,16 @@ export function SellerPromotionsPanel({
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
-        {content}
+        {/* Boost shop — the whole-shop Sponsored toggle heads this surface
+            (web parity: ShopBoostSection sits above the seller-hub
+            promotions list). Self-fetches on open; enrolment changes
+            refetch the list. */}
+        <ShopBoostSection
+          active={visible}
+          onChanged={handleBoostChanged}
+          onOpenWallet={onOpenWallet}
+        />
+        <View style={styles.contentWrap}>{content}</View>
       </FlagshipScreen>
 
       {/* End is permanent for the promotion — confirm before committing. */}
@@ -478,6 +517,8 @@ export function SellerPromotionsPanel({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    contentWrap: {
+      flex: 1 },
     emptyWrap: {
       flex: 1,
       justifyContent: 'center' },

@@ -81,9 +81,11 @@ export default function AuctionDetailScreen() {
     effectiveState,
     bidSheetVisible,
     setBidSheetVisible,
+    preBidSheetVisible,
     buyNowSheetVisible,
     setBuyNowSheetVisible,
     isSubmittingBid,
+    isSubmittingPreBid,
     isBuyNowLoading,
     watchToggling,
     isCancelLoading,
@@ -97,6 +99,10 @@ export default function AuctionDetailScreen() {
     openBidSheet,
     closeBidSheet,
     handleSubmitBid,
+    openPreBidSheet,
+    closePreBidSheet,
+    handleSubmitPreBid,
+    handleWithdrawPreBid,
     openBuyNowSheet,
     closeBuyNowSheet,
     handleSubmitBuyNow,
@@ -230,7 +236,7 @@ export default function AuctionDetailScreen() {
   }
 
   const sheetVisible =
-    sellerActionsVisible || bidSheetVisible || buyNowSheetVisible ||
+    sellerActionsVisible || bidSheetVisible || preBidSheetVisible || buyNowSheetVisible ||
     overflowVisible || bidHistorySheetVisible || rulesSheetVisible ||
     mediaViewerVisible;
 
@@ -327,6 +333,8 @@ export default function AuctionDetailScreen() {
           reserveStatus={derived.reserveStatus}
           subordinateStateText={derived.subordinateStateText}
           isLive={derived.isLive}
+          isUpcoming={derived.isUpcoming}
+          preBidCount={auction.preBidCount ?? 0}
           viewerState={derived.viewerState}
           bidCount={auction.bidCount}
           minimumNextBidText={derived.minimumNextBidLockup?.izeText ?? null}
@@ -389,6 +397,7 @@ export default function AuctionDetailScreen() {
         derived={derived}
         transactions={{
           isSubmittingBid,
+          isSubmittingPreBid,
           watchToggling,
           isBuyNowLoading,
           isPayLoading,
@@ -396,6 +405,7 @@ export default function AuctionDetailScreen() {
           isAcceptSecondChanceLoading,
           isDeclineSecondChanceLoading,
           openBidSheet,
+          openPreBidSheet,
           toggleWatch: handleToggleWatch,
           openBuyNowSheet,
           acceptHighestBid: handleAcceptHighestBid,
@@ -420,6 +430,7 @@ export default function AuctionDetailScreen() {
         initialBidAmount={initialBidAmount}
         overflowVisible={overflowVisible}
         bidSheetVisible={bidSheetVisible}
+        preBidSheetVisible={preBidSheetVisible}
         buyNowSheetVisible={buyNowSheetVisible}
         bidHistorySheetVisible={bidHistorySheetVisible}
         sellerActionsVisible={sellerActionsVisible}
@@ -432,6 +443,9 @@ export default function AuctionDetailScreen() {
         onToggleLike={guardedToggleLike}
         onDismissBidSheet={closeBidSheet}
         onSubmitBid={handleTrackBid}
+        onDismissPreBidSheet={closePreBidSheet}
+        onSubmitPreBid={handleSubmitPreBid}
+        onWithdrawPreBid={handleWithdrawPreBid}
         onReviewBuyNow={() => {
           setBidSheetVisible(false);
           setBuyNowSheetVisible(true);
