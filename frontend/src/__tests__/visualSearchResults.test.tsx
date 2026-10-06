@@ -21,6 +21,15 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 // ── Boundary mocks — the hook's only side-effecting imports. ─────────────
 const visualSearchMock = vi.fn();
+const requestMediaLibraryPermissionsMock = vi.fn();
+const launchImageLibraryMock = vi.fn();
+const showToastMock = vi.fn();
+const hapticMock = {
+  selection: vi.fn(),
+  light: vi.fn(),
+  medium: vi.fn(),
+  warning: vi.fn(),
+};
 
 vi.mock('../services/listingsApi', () => ({
   visualSearch: (...args: unknown[]) => visualSearchMock(...args),
@@ -31,7 +40,25 @@ vi.mock('expo-file-system/legacy', () => ({
   EncodingType: { Base64: 'base64' },
 }));
 
+// Boundary mocks for useVisualSearchImage (H-4: gallery-pick contract).
+vi.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: (...args: unknown[]) =>
+    requestMediaLibraryPermissionsMock(...args),
+  launchImageLibraryAsync: (...args: unknown[]) =>
+    launchImageLibraryMock(...args),
+  MediaTypeOptions: { Images: 'images' },
+}));
+
+vi.mock('../hooks/useHaptic', () => ({
+  useHaptic: () => hapticMock,
+}));
+
+vi.mock('../context/ToastContext', () => ({
+  useToast: () => ({ show: showToastMock }),
+}));
+
 import { useVisualSearchResults } from '../hooks/visualsearch/useVisualSearchResults';
+import { useVisualSearchImage } from '../hooks/visualsearch/useVisualSearchImage';
 import type { Listing } from '../domain';
 import type {
   VisualSearchRefinementGuides,
@@ -62,22 +89,24 @@ const makeListing = (id: string): Listing => ({
   description: 'A listing',
 });
 
-const buildFilterPayload = (): VisualSearchFilterPayload => ({
-  sort: 'similarity',
-  limit: 24,
-});
-
+let buildFilterPayloadMock: () => VisualSearchFilterPayload;
 let filterCachedListingsMock: () => Listing[];
 let onRetrievalGuidesMock: ((guides: VisualSearchRefinementGuides | null) => void) | undefined;
 let latest: ReturnType<typeof useVisualSearchResults>;
+let latestImage: ReturnType<typeof useVisualSearchImage>;
 
 function Harness({ imageUri }: { imageUri: string | null }) {
   latest = useVisualSearchResults({
     imageUri,
-    buildFilterPayload,
+    buildFilterPayload: buildFilterPayloadMock,
     filterCachedListings: filterCachedListingsMock,
     onRetrievalGuides: onRetrievalGuidesMock,
   });
+  return null;
+}
+
+function ImageHarness() {
+  latestImage = useVisualSearchImage();
   return null;
 }
 
@@ -91,6 +120,10 @@ async function mount(imageUri: string | null) {
 
 beforeEach(() => {
   visualSearchMock.mockReset();
+  requestMediaLibraryPermissionsMock.mockReset();
+  launchImageLibraryMock.mockReset();
+  showToastMock.mockReset();
+  buildFilterPayloadMock = () => ({ sort: 'similarity', limit: 24 });
   filterCachedListingsMock = () => [];
   onRetrievalGuidesMock = undefined;
 });
@@ -395,5 +428,165 @@ describe('useVisualSearchResults — W34 retrieval disclosures', () => {
 
     expect(latest.coverageText).toBeUndefined();
     expect(latest.provenanceText).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// H-4 — regions[] contract shape + objectIndex provenance
+// ---------------------------------------------------------------------------
+
+describe('useVisualSearchResults — H-4 regions contract', () => {
+  const populatedResult = {
+    listings: [makeListing('api-1')],
+    source: 'api',
+    visualMatching: true,
+    similarityMethod: 'heuristic_color_features',
+    retrievalMeta: { method: 'heuristic', embedderConfigured: true, queryScope: 'region' },
+  } satisfies VisualSearchResult;
+
+  it('sends the confirmed frame as regions: [region], never the singular field', async () => {
+    visualSearchMock.mockResolvedValue(populatedResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    // Whole-image baseline: no region fields on the wire at all.
+    const firstCall = visualSearchMock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(firstCall.regions).toBeUndefined();
+    expect(firstCall.region).toBeUndefined();
+
+    const region = { x: 0.1, y: 0.2, width: 0.5, height: 0.4 };
+    await act(async () => {
+      latest.applyRegion(region);
+    });
+    // applyRegion re-runs immediately once results are showing.
+    const cropCall = visualSearchMock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(cropCall.regions).toEqual([region]);
+    expect(cropCall.region).toBeUndefined();
+    expect(latest.region).toEqual(region);
+
+    // Clearing back to whole image drops the field — the backend treats
+    // an absent/empty regions array as whole-image, and we never send
+    // a synthesised frame.
+    await act(async () => {
+      latest.applyRegion(null);
+    });
+    const clearedCall = visualSearchMock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(clearedCall.regions).toBeUndefined();
+  });
+
+  it('forwards the single-select facet fields verbatim — no union arrays while the UI is single-select', async () => {
+    buildFilterPayloadMock = () => ({
+      query: 'trench coat',
+      category: 'Outerwear',
+      brand: 'Barbour',
+      facets: { color: 'Beige', style: 'Vintage' },
+      sort: 'similarity',
+      limit: 48,
+    });
+    visualSearchMock.mockResolvedValue(populatedResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    const call = visualSearchMock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(call.category).toBe('Outerwear');
+    expect(call.brand).toBe('Barbour');
+    expect(call.facets).toEqual({ color: 'Beige', style: 'Vintage' });
+    // The union fields are reserved for per-object multi-select — the
+    // mobile refinement state holds single selections, so nothing
+    // fabricates a plural field the user never chose.
+    expect(call.categories).toBeUndefined();
+    expect(call.brands).toBeUndefined();
+    expect((call.facets as Record<string, unknown>).colors).toBeUndefined();
+  });
+
+  it('surfaces secondary-object attribution as quiet provenance when the backend emits objectIndex', async () => {
+    const items = [makeListing('api-1'), makeListing('api-2')];
+    visualSearchMock.mockResolvedValue({
+      listings: items,
+      source: 'api',
+      visualMatching: true,
+      similarityMethod: 'heuristic_color_features',
+      matchMethodById: {
+        'api-1': 'heuristic_color_features',
+        'api-2': 'heuristic_color_features',
+      },
+      // Backend only emits objectIndex for multi-object requests — here
+      // api-2's best score came from the second framed object.
+      objectIndexById: { 'api-1': 0, 'api-2': 1 },
+    } satisfies VisualSearchResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    expect(latest.provenanceText).toBe('1 item matched a secondary framed object');
+  });
+
+  it('objectIndex 0 (primary object) produces no attribution line', async () => {
+    visualSearchMock.mockResolvedValue({
+      listings: [makeListing('api-1')],
+      source: 'api',
+      visualMatching: true,
+      similarityMethod: 'heuristic_color_features',
+      matchMethodById: { 'api-1': 'heuristic_color_features' },
+      objectIndexById: { 'api-1': 0 },
+    } satisfies VisualSearchResult);
+
+    await mount('https://img.example/query.jpg');
+    await act(async () => {
+      await latest.runSearch();
+    });
+
+    expect(latest.provenanceText).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// H-4 — gallery pick keeps the native aspect (no forced 1:1 crop)
+// ---------------------------------------------------------------------------
+
+describe('useVisualSearchImage — H-4 native-aspect gallery pick', () => {
+  it('launches the library without allowsEditing/aspect so the full frame reaches the cropper', async () => {
+    requestMediaLibraryPermissionsMock.mockResolvedValue({ granted: true });
+    launchImageLibraryMock.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///gallery-photo.jpg' }],
+    });
+
+    await act(async () => {
+      TestRenderer.create(<ImageHarness />);
+    });
+    await act(async () => {
+      await latestImage.openGallery();
+    });
+
+    expect(launchImageLibraryMock).toHaveBeenCalledTimes(1);
+    const options = launchImageLibraryMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(options).not.toHaveProperty('allowsEditing');
+    expect(options).not.toHaveProperty('aspect');
+    expect(options.mediaTypes).toBe('images');
+    expect(options.quality).toBe(0.92);
+    expect(latestImage.imageUri).toBe('file:///gallery-photo.jpg');
+  });
+
+  it('still reports a permission denial without launching the picker', async () => {
+    requestMediaLibraryPermissionsMock.mockResolvedValue({ granted: false });
+
+    await act(async () => {
+      TestRenderer.create(<ImageHarness />);
+    });
+    await act(async () => {
+      await latestImage.openGallery();
+    });
+
+    expect(launchImageLibraryMock).not.toHaveBeenCalled();
+    expect(showToastMock).toHaveBeenCalledWith('Photo library access required', 'error');
   });
 });

@@ -44,6 +44,12 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
   const [matchMethodById, setMatchMethodById] = useState<Record<string, string> | undefined>(undefined);
   const [matchCount, setMatchCount] = useState<number | undefined>(undefined);
   const [embeddingRanking, setEmbeddingRanking] = useState<VisualSearchEmbeddingRanking | undefined>(undefined);
+  // W26-G: listing id → which framed object produced its best score.
+  // The backend only emits it for multi-object requests (regions > 1),
+  // so under the current single-frame send it stays absent — carried
+  // anyway so a secondary-object match can never silently pass for the
+  // primary object's if the contract ever supplies it.
+  const [objectIndexById, setObjectIndexById] = useState<Record<string, number> | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
 
   // ── R24 region-of-interest ────────────────────────────────────────
@@ -127,9 +133,13 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
         ...payload,
         imageBase64: imageBase64 ?? undefined,
         imageUrl: isRemote ? imageUri : undefined,
-        // R24: sent only when the user confirmed a crop — null/undefined
-        // means the backend scores the whole frame.
-        region: regionRef.current ?? undefined,
+        // W26-G contract shape: the confirmed frame goes out as a
+        // one-element `regions` array — the shared multi-object contract
+        // the backend resolves identically to singular `region` (same
+        // effectiveRegions, same queryScope). The cropper UI is
+        // structurally single-frame; multi-object framing is a separate
+        // build. Null/undefined means the backend scores the whole frame.
+        regions: regionRef.current ? [regionRef.current] : undefined,
         signal: controller.signal });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -138,6 +148,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
       setFacetCounts(null);
       setQueryScope(undefined);
       setMatchMethodById(undefined);
+      setObjectIndexById(undefined);
       setMatchCount(undefined);
       setEmbeddingRanking(undefined);
       onRetrievalGuides?.(null);
@@ -176,6 +187,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     // fallback also produced nothing, show the error state — not empty.
     if (apiResult.error && items.length === 0 && !itemsFromCache) {
       setMatchMethodById(undefined);
+      setObjectIndexById(undefined);
       setMatchCount(undefined);
       setEmbeddingRanking(undefined);
       onRetrievalGuides?.(null);
@@ -203,6 +215,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     // total and the pool's refinement guides all describe the API's
     // candidate set — never attach them to a cached substitution.
     setMatchMethodById(itemsFromCache ? undefined : apiResult.matchMethodById);
+    setObjectIndexById(itemsFromCache ? undefined : apiResult.objectIndexById);
     setMatchCount(itemsFromCache ? undefined : apiResult.matchCount);
     setEmbeddingRanking(itemsFromCache ? undefined : apiResult.embeddingRanking);
     onRetrievalGuides?.(itemsFromCache ? null : apiResult.refinementGuides ?? null);
@@ -250,6 +263,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     setSimilarityMethod(undefined);
     setResultNote(undefined);
     setMatchMethodById(undefined);
+    setObjectIndexById(undefined);
     setMatchCount(undefined);
     setEmbeddingRanking(undefined);
     onRetrievalGuides?.(null);
@@ -284,6 +298,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     // query — drop them while the fresh search loads so a stale guide chip
     // or coverage line can't linger under the new image.
     setMatchMethodById(undefined);
+    setObjectIndexById(undefined);
     setMatchCount(undefined);
     setEmbeddingRanking(undefined);
     onRetrievalGuides?.(null);
@@ -344,8 +359,22 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
       const n = matchMethodBreakdown.filterOnly;
       parts.push(`${n} item${n === 1 ? '' : 's'} matched on filters only`);
     }
+    // W26-G: on a multi-object request an item's best score can come from
+    // a non-primary framed object — that attribution is per-item truth
+    // the pool-level note never carries. Quiet text only; no badge rail.
+    // (Dormant while the cropper sends a single frame — the backend only
+    // emits objectIndex when more than one region was framed.)
+    if (objectIndexById) {
+      const secondary = results.reduce(
+        (count, item) => count + ((objectIndexById[item.id] ?? 0) > 0 ? 1 : 0),
+        0,
+      );
+      if (secondary > 0) {
+        parts.push(`${secondary} item${secondary === 1 ? '' : 's'} matched a secondary framed object`);
+      }
+    }
     return parts.length > 0 ? parts.join(' · ') : undefined;
-  }, [similarityMethod, matchMethodBreakdown]);
+  }, [similarityMethod, matchMethodBreakdown, objectIndexById, results]);
 
   // ── Honest integrated note ────────────────────────────────────────────
   // Labels the matching method truthfully. Never claims AI/ML when the

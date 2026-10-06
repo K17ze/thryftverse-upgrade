@@ -388,9 +388,11 @@ export interface VisualSearchResult {
    */
   matchMethodById?: Record<string, string>;
   /** W26-G multi-object: listing id → index of the request `regions`
-   *  entry that produced its best score. Only present when the request
-   *  framed more than one object (mobile sends `region` only today, so
-   *  this is contract-carried, not yet surfaced). */
+   *  entry that produced its best score. The backend only emits it when
+   *  the request framed more than one object, so under mobile's current
+   *  single-frame `regions: [region]` send it stays absent; the results
+   *  hook still carries it and surfaces a quiet provenance line for
+   *  secondary-object matches if it ever arrives. */
   objectIndexById?: Record<string, number>;
   note?: string;
   error?: string;
@@ -435,8 +437,19 @@ export async function visualSearch(params: {
    * Forwarded verbatim to the backend, which crops feature extraction to
    * that rect and reports `retrievalMeta.queryScope: 'region'`. Sent only
    * when the user actually framed an area — never synthesised.
+   * Retained for single-region callers; `regions` wins when both arrive.
    */
   region?: VisualSearchRegion;
+  /**
+   * W26-G multi-object framing: one normalised rect per framed object
+   * (backend cap 4). The backend resolves `regions` over `region` when
+   * both arrive, treats an empty array as absent, and scores a
+   * single-element array identically to the singular `region` — mobile
+   * sends `regions: [region]` so the request shape is the shared
+   * multi-object contract even while the cropper UI frames one object.
+   * Sent only from user-confirmed frames — never synthesised.
+   */
+  regions?: VisualSearchRegion[];
   sort?: 'newest' | 'price_asc' | 'price_desc' | 'similarity';
   limit?: number;
   /**
@@ -491,6 +504,7 @@ export async function visualSearch(params: {
         maxPrice: params.maxPrice,
         facets: params.facets,
         region: params.region,
+        regions: params.regions,
         sort: params.sort ?? 'similarity',
         limit: params.limit ?? 48,
       }),

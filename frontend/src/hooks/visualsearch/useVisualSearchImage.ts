@@ -28,10 +28,13 @@ export function useVisualSearchImage(initialImageUri?: string) {
         show('Photo library access required', 'error');
         return;
       }
+      // Native aspect, no picker-level crop: the backend decodes the full
+      // frame (its region contract is aspect-free [0,1] fractions) and the
+      // in-app region cropper is the deliberate framing step — a forced
+      // 1:1 square here could crop the query object before search ever
+      // sees it, and offered no contract guarantee to compensate.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1],
         quality: 0.92 });
       if (!result.canceled && result.assets?.[0]?.uri) {
         haptic.light();
