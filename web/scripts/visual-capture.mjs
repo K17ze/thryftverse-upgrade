@@ -2,6 +2,7 @@
 //
 //   node scripts/visual-capture.mjs                       # all surfaces, dark
 //   node scripts/visual-capture.mjs --theme=light         # second theme pass
+//   node scripts/visual-capture.mjs --theme=both          # both passes, one browser
 //   node scripts/visual-capture.mjs --surfaces=browse-1440,item-390
 //   node scripts/visual-capture.mjs --out=../research/audit-views/visual-candidate
 //
@@ -17,9 +18,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, openSurface, shoot, BASE_URL, FROZEN_NOW_ISO } from './_chrome.mjs';
-import { SURFACES, parseSurfaceArg, baselinePath } from './_visual-surfaces.mjs';
-
-const HARNESS_VERSION = '1';
+import { SURFACES, THEMES, HARNESS_VERSION, parseSurfaceArg, baselinePath } from './_visual-surfaces.mjs';
+import { settleForVisual } from './_visual-settle.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -27,17 +27,22 @@ const flag = (name, fallback) => {
   return hit ? hit.slice(name.length + 3) : fallback;
 };
 
-const theme = flag('theme', 'dark');
+const themeArg = flag('theme', 'dark');
+const themes = themeArg === 'both' ? [...THEMES] : [themeArg];
 const outDir = path.resolve(flag('out', '../research/audit-views/visual-baseline'));
 const only = parseSurfaceArg(flag('surfaces', ''));
 
-if (!['dark', 'light'].includes(theme)) {
-  console.error(`theme must be one of dark, light (got "${theme}")`);
+const badTheme = themes.find((t) => !THEMES.includes(t));
+if (badTheme) {
+  console.error(`theme must be one of dark, light, both (got "${badTheme}")`);
   process.exit(2);
 }
 
 mkdirSync(outDir, { recursive: true });
 const browser = await launchBrowser();
+const totals = { captured: 0, failed: 0 };
+
+for (const theme of themes) {
 const entries = [];
 const failures = [];
 
@@ -53,6 +58,7 @@ for (const surface of only) {
       console.log(`FAIL  ${surface.id.padEnd(16)} http ${status}`);
       continue;
     }
+    await settleForVisual(handle.page);
     await shoot(handle.page, target);
     const bytes = readFileSync(target);
     if (bytes.length < 1024) {
@@ -66,7 +72,9 @@ for (const surface of only) {
       viewport: `${surface.width}x${surface.height}@1x`,
       theme,
       file,
-      bytes,
+      // Store the size, not the Buffer — serialising the raw buffer turned a
+      // manifest into a second copy of the pixels (78 MB for 16 surfaces).
+      bytes: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex'),
       consoleErrors: handle.errors.slice(0, 3),
     });
@@ -79,7 +87,6 @@ for (const surface of only) {
     await handle?.context?.close().catch(() => {});
   }
 }
-await browser.close();
 
 writeFileSync(
   path.join(outDir, `manifest-${theme}.json`),
@@ -99,9 +106,18 @@ writeFileSync(
 );
 
 console.log(
-  `\n${entries.length}/${only.length} surfaces captured · ${failures.length} failed → ${outDir}`,
+  `[${theme}] ${entries.length}/${only.length} surfaces captured · ${failures.length} failed → ${outDir}`,
 );
-if (entries.length === 0) {
+totals.captured += entries.length;
+totals.failed += failures.length;
+}
+await browser.close();
+
+if (totals.captured === 0) {
   console.log('nothing captured — is the server up? (BASE_URL=%s)', BASE_URL);
+  process.exit(1);
+}
+if (totals.failed > 0) {
+  console.log(`${totals.failed} surface capture(s) failed — the baseline set is incomplete`);
   process.exit(1);
 }

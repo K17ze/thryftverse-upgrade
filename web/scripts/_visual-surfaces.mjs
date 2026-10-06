@@ -33,6 +33,10 @@ export const SURFACES = [
 
 export const THEMES = ['dark', 'light'];
 
+// Bump when the pinned rendering conditions change (viewport math, frozen
+// clock, harness flags) so old manifests are visibly from another era.
+export const HARNESS_VERSION = '1';
+
 export function surfaceIds() {
   return SURFACES.map((s) => s.id);
 }
