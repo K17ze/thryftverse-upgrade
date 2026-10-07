@@ -16,11 +16,12 @@
  * coverage: skeleton, filtered-empty, empty, populated.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StateGate } from '@/components/flagship/StateGate';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { NoResults } from '@/components/ui/NoResults';
 import { Icon } from '@/components/ui/Icon';
 import { categoryLabel } from '@/components/search/categoryDirectoryStore';
 import {
@@ -235,6 +236,21 @@ export function RefinedResults({
 
   const chips = useResultsChips({ filters, onFiltersChange, categoryName });
 
+  // Append re-announce (wave37 T14 / F14): the toolbar heading sits in an
+  // aria-live region, but it only speaks when the *total* changes — on an
+  // infinite-scroll append the catalogue count is unchanged, so without a
+  // dedicated status a screen reader gets no signal that more items
+  // landed. This sr-only region tracks the loaded count and speaks when
+  // it grows (filter resets shrink it and stay silent — the heading
+  // announce already covers that change).
+  const prevLoadedRef = useRef(0);
+  const [appendedTo, setAppendedTo] = useState<number | null>(null);
+  useEffect(() => {
+    const prev = prevLoadedRef.current;
+    prevLoadedRef.current = units.length;
+    if (!isLoading && prev > 0 && units.length > prev) setAppendedTo(units.length);
+  }, [units.length, isLoading]);
+
   // A deep-linked page can land past the end of the set — the anchored
   // slice comes back empty while the catalogue total proves earlier
   // pages exist. That's an out-of-range recovery, not "no results".
@@ -387,23 +403,38 @@ export function RefinedResults({
             ) : emptyContent ? (
               emptyContent
             ) : activeCount > 0 ? (
-              <EmptyState
+              // No-results pattern (F15): echo the narrowing cause, offer
+              // the reset, leave a forward path — never a dead end.
+              <NoResults
                 icon="filter"
                 title="No matches with these filters"
-                subtitle="Try widening the price range or removing a filter."
-                actionLabel="Clear filters"
-                onAction={() => onFiltersChange(EMPTY_FILTERS)}
+                hint="Try widening the price range or removing a filter."
+                resetLabel="Clear filters"
+                onReset={() => onFiltersChange(EMPTY_FILTERS)}
+                alternatives={[{ label: 'Browse all', href: '/explore' }]}
               />
             ) : (
-              <EmptyState
+              <NoResults
                 icon="search"
+                query={query || undefined}
                 title={emptyTitle}
-                subtitle={emptySubtitle}
-                actionLabel={emptyActionLabel}
-                onAction={onEmptyAction}
+                hint={emptySubtitle}
+                resetLabel={emptyActionLabel}
+                onReset={onEmptyAction}
+                alternatives={[{ label: 'Browse all', href: '/explore' }]}
               />
             )}
           </StateGate>
+
+          {/* Loaded-count announce — speaks only on append growth; the
+              toolbar heading owns count changes (F14). */}
+          <p role="status" className="sr-only">
+            {appendedTo != null
+              ? displayCount > appendedTo
+                ? `Showing ${appendedTo} of ${displayCount} results`
+                : `Showing ${appendedTo} results`
+              : ''}
+          </p>
 
           {/* Load-more sentinel — walks the server's cursor while pages
               remain. A fetching tail reads as a quiet status, not a

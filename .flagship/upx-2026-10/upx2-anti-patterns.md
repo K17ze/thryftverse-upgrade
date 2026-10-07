@@ -1,6 +1,6 @@
 # UPX-2 — Anti-pattern register run (2026-10-07)
 
-Scope: `web/src/**/*.{ts,tsx}` (1604 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
+Scope: `web/src/**/*.{ts,tsx}` (1608 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
 Register authority: DESIGN-SYSTEM.md §"Anti-pattern register". Violations are reported here; fixing them belongs to the owning agents of `web/src/**`.
 
 ## radius-off-vocabulary — 0 violations · PASS
@@ -79,8 +79,8 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 | 8 | `web/src/components/inbox/EditGroupSheet.tsx:192` | `pressable mt-1.5 text-meta font-semibold text-danger-text` — verify this colour never renders over media |
 | 9 | `web/src/components/inbox/GroupInfoHero.tsx:133` | `pressable mt-1.5 inline-flex items-center gap-1 px-2 py-1 text-meta font-semibol` — verify this colour never renders over media |
 | 10 | `web/src/components/inbox/SharedMediaGrid.tsx:100` | `pressable min-h-11 px-2 text-meta font-semibold text-brand` — verify this colour never renders over media |
-| 11 | `web/src/components/live/LiveLotDock.tsx:169` | `text-danger-text` — verify this colour never renders over media |
-| 12 | `web/src/components/live/LiveLotDock.tsx:208` | `text-meta font-semibold text-warning-text` — verify this colour never renders over media |
+| 11 | `web/src/components/live/LiveLotDock.tsx:231` | `text-danger-text` — verify this colour never renders over media |
+| 12 | `web/src/components/live/LiveLotDock.tsx:285` | `text-meta font-semibold text-warning-text` — verify this colour never renders over media |
 | 13 | `web/src/components/live/LiveReactions.tsx:101` | `live-heart-float absolute bottom-1 -translate-x-1/2 text-danger-text` — verify this colour never renders over media |
 | 14 | `web/src/components/orders/EvidencePhotoField.tsx:121` | `pressable absolute -right-1.5 -top-1.5 text-danger-text` — verify this colour never renders over media |
 | 15 | `web/src/components/orders/OrderTimeline.tsx:122` | `bg-success-subtle text-success-text` — verify this colour never renders over media |
@@ -95,6 +95,51 @@ _…18 further hits omitted — the count in the heading is the complete total._
 ## media-intrinsic-dims-ignored — 0 violations · WARN (report-only)
 
 _image render with no reserved geometry while natural-dims fields are in scope_
+
+## entrance-animation-gates-content — 0 violations · WARN (report-only)
+
+_entrance-animation utility on a node without overlay/chrome markers — content must be born visible_
+
+## underline-fill-hover — 0 violations · WARN (report-only)
+
+_pseudo-element underline fill that grows on hover — a text underline is the honest affordance_
+
+## gradient-on-chrome — 0 violations · PASS
+
+_gradient on a non-media container — scrims are the only gradients, and they carry scrim/overlay tokens_
+
+## price-without-tnum — 67 violations · WARN (report-only)
+
+_formatPrice()/formatCount() rendered without a tnum/tabular figure scope_
+
+| # | Location | Match |
+|---|---|---|
+| 1 | `web/src/app/seller-hub/fulfilment/label/page.tsx:212` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 2 | `web/src/app/seller-hub/listings/[id]/page.tsx:149` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 3 | `web/src/components/auctions/AuctionConfirmSheet.tsx:110` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 4 | `web/src/components/auctions/AuctionConfirmSheet.tsx:110` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 5 | `web/src/components/auctions/AuctionConfirmSheet.tsx:111` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 6 | `web/src/components/auctions/AuctionConfirmSheet.tsx:118` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 7 | `web/src/components/auctions/AuctionConfirmSheet.tsx:118` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 8 | `web/src/components/auctions/AuctionConfirmSheet.tsx:119` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 9 | `web/src/components/auctions/AuctionEndedState.tsx:260` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 10 | `web/src/components/auctions/AuctionEndedState.tsx:267` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 11 | `web/src/components/auctions/AuctionEndedState.tsx:269` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 12 | `web/src/components/auctions/AuctionEndedState.tsx:315` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 13 | `web/src/components/auctions/AuctionEndedState.tsx:336` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 14 | `web/src/components/auctions/BidComposer.tsx:192` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 15 | `web/src/components/auctions/BidComposer.tsx:193` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 16 | `web/src/components/auctions/BidHistory.tsx:131` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 17 | `web/src/components/auctions/BidPanel.tsx:263` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 18 | `web/src/components/auctions/BidPanel.tsx:264` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 19 | `web/src/components/auctions/BidPanel.tsx:265` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+| 20 | `web/src/components/auctions/BidPanel.tsx:278` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
+
+_…47 further hits omitted — the count in the heading is the complete total._
+
+## motion-over-budget — 0 violations · WARN (report-only)
+
+_transition/animation duration ≥600ms outside the hero/onboarding whitelist_
 
 ## Refinement notes
 

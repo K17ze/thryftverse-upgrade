@@ -111,6 +111,14 @@ export default function AccessibilityPage() {
           technical, we build to it; where it is about how something feels, we
           test it with a keyboard and a screen reader rather than assume it.
         </p>
+        <p>
+          Where we stand today: partially conformant. The fifteen core flows
+          named below pass WCAG 2.2 Level AA in our automated audit on every
+          build, and the limitations listed further down are the honest gaps —
+          most notably live streams without captions. That is our own
+          engineering measurement, not an independent certification, and the
+          audit covers the flows it names rather than every page on the site.
+        </p>
       </Section>
 
       <Section title="Settings you can change today">
@@ -194,6 +202,14 @@ export default function AccessibilityPage() {
           without text. Accessibility reports are handled as defects, not feature
           requests: they are fixed or answered, and a fix that applies to one
           surface is applied to the shared component the other surfaces use.
+        </p>
+        <p>
+          If a report is not resolved to your satisfaction, a further route
+          exists under law: the European Accessibility Act (Directive (EU)
+          2019/882) is enforced by the designated market-surveillance authority
+          in each EU member state, which handles complaints about e-commerce
+          services that fall short of its requirements. That route sits
+          alongside telling us directly, not instead of it.
         </p>
         <p>
           This statement describes the web app and the mobile apps, and it is

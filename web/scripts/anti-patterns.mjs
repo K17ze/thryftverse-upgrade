@@ -589,6 +589,201 @@ check('media-intrinsic-dims-ignored', 'image render with no reserved geometry wh
   }
 }
 
+// ── 17 · entrance-animation-gates-content (report-only) ──────────────────
+// F17 measured-slop canon: an element born invisible and animated in on
+// mount gates content behind motion — the "invisible-content trap".
+// Entrance utilities in this codebase (globals.css) are the opacity/rise
+// set — fade-in, sheet-enter, toast-enter, hint-in — plus the
+// tailwindcss-animate vocabulary (animate-in, fade-in-N, slide-in-*,
+// zoom-in-*) if it ever lands. Loopers (animate-spin/pulse/ping/bounce)
+// and media-load fades (img-fade, media-zoom) are a different job and
+// stay out. Allowed targets are chrome/overlay: the heuristic treats a
+// class segment carrying a position or overlay marker (fixed, absolute,
+// inset, z-*, overlay, scrim, pointer-events) as chrome. Reduced-motion
+// isn't a per-site question — the global squash + AccessibilityPrefs
+// overrides guard every one of these utilities; what this detector hunts
+// is the pattern itself on content nodes. Report-only: sanctioned
+// entrances (scrim fades, sheet/toast entrances, the search hint) carry
+// the markers, so a hit means "verify this animated node is chrome, not
+// gated content".
+check('entrance-animation-gates-content', 'entrance-animation utility on a node without overlay/chrome markers — content must be born visible', true);
+{
+  const ENTRANCE =
+    /(?<![\w-])(?:animate-in|(?:fade|slide|zoom|spin)-in(?:-[\w[\]./%]+)?|sheet-enter|toast-enter|hint-in)\b/g;
+  const CHROME = /\b(?:fixed|absolute|inset(?:-[a-z0-9.\[\]-]+)?|z-[a-z]+|scrim|overlay|pointer-events|sr-only)\b/;
+  // Template literals too — class strings like `${x ? 'a' : 'b'} pointer-events-auto`
+  // put the marker outside the quoted sub-segments.
+  const SEGMENT = /'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g;
+  for (const f of files) {
+    const s = stripComments(readFileSync(f, 'utf8'));
+    for (const m of s.matchAll(SEGMENT)) {
+      const seg = m[1] ?? m[2] ?? m[3] ?? '';
+      if (!ENTRANCE.test(seg)) continue;
+      ENTRANCE.lastIndex = 0;
+      if (CHROME.test(seg)) continue;
+      hit('entrance-animation-gates-content', f, s, m.index, seg.replace(/\s+/g, ' ').trim().slice(0, 80),
+        'born-invisible entrance on a non-overlay node — gate motion on state changes, not on content existing');
+    }
+  }
+}
+
+// ── 18 · underline-fill-hover ─────────────────────────────────────────────
+// F17 measured-slop canon: the growing/filling underline — a pseudo bar
+// seeded at width/scale 0 and stretched to full on hover — is a hover-boop
+// tell. Plain text `hover:underline` is a different, allowed grammar (the
+// glyph itself gains decoration; nothing slides). Flagged forms:
+//   · hover/focus variants gating a pseudo-element (after:/before: is the
+//     fill layer — `hover:after:w-full`, `group-hover:after:scale-x-100`)
+//   · a zero-size pseudo seed (after:w-0, after:scale-x-0, after:h-0)
+//   · a child-element variant: `w-0` → `group-hover:w-full` on one node
+// Hit-area pseudos (after:-inset-*, the codebase's legal ::after use)
+// match none of these — no grow mechanics, no hover gate.
+check('underline-fill-hover', 'pseudo-element underline fill that grows on hover — a text underline is the honest affordance', true);
+{
+  const PSEUDO_GATE = /(?:group-hover|group-focus(?:-within)?|hover|focus-visible|focus):(after|before):/;
+  const PSEUDO_SEED = /(?<![\w-])(?:after|before):(?:scale-x-0|w-0|h-0|w-\[0|scale-x-\[0)/;
+  const CHILD_FILL = /\bw-0\b[\s\S]*?\b(?:group-hover|hover|group-focus(?:-within)?|focus-visible):w-(?:full|\[)/;
+  const SEGMENT = /'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g;
+  for (const f of files) {
+    const s = stripComments(readFileSync(f, 'utf8'));
+    for (const m of s.matchAll(SEGMENT)) {
+      const seg = m[1] ?? m[2] ?? m[3] ?? '';
+      if (PSEUDO_GATE.test(seg) || PSEUDO_SEED.test(seg) || CHILD_FILL.test(seg))
+        hit('underline-fill-hover', f, s, m.index, seg.replace(/\s+/g, ' ').trim().slice(0, 80),
+          'growing-underline hover is the assembled tell — use text underline/colour or the pressed grammar');
+    }
+  }
+}
+
+// ── 19 · gradient-on-chrome ───────────────────────────────────────────────
+// F17 measured-slop canon (the bg-indigo-500 emblem): a decorative gradient
+// wash on chrome — headers, cards, buttons, panels — is the loudest
+// generated-not-authored tell. The legal gradients in this codebase are
+// media scrims: every one carries a scrim/overlay marker class
+// (from-scrim-ink, media-overlay-scrim) on the same segment, so the
+// detector keys on gradient classes *without* that marker. Leg 2 flags a
+// literal linear-gradient() assigned to background/backgroundImage in an
+// inline style — mask-image fades (Rail, LiveChatRail) are excluded by the
+// property name, and skeleton shimmer files are exempt (the shimmer *is* a
+// sheen gradient, its own grammar).
+check('gradient-on-chrome', 'gradient on a non-media container — scrims are the only gradients, and they carry scrim/overlay tokens');
+{
+  const GRADIENT_CLASS = /(?<![\w-])(?:bg-gradient-(?:to|conic|radial)|bg-linear-(?:to|\[)|bg-radial(?:-|\b)|bg-conic(?:-|\b))/;
+  const SCRIM_MARKER = /scrim|overlay/;
+  const STYLE_GRADIENT = /\bbackground(?:Image)?\s*:\s*['"`][^'"`]*linear-gradient/g;
+  const SEGMENT = /'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g;
+  for (const f of files) {
+    if (/skeleton/i.test(rel(f))) continue; // shimmer sheens are their own grammar
+    const s = stripComments(readFileSync(f, 'utf8'));
+    for (const m of s.matchAll(SEGMENT)) {
+      const seg = m[1] ?? m[2] ?? m[3] ?? '';
+      if (GRADIENT_CLASS.test(seg) && !SCRIM_MARKER.test(seg))
+        hit('gradient-on-chrome', f, s, m.index, seg.replace(/\s+/g, ' ').trim().slice(0, 80),
+          'gradient without a scrim/overlay marker reads as chrome decoration — flat canvas + hairlines carry hierarchy');
+    }
+    for (const m of s.matchAll(STYLE_GRADIENT))
+      hit('gradient-on-chrome', f, s, m.index, m[0].slice(0, 80),
+        'inline background gradient — media scrims use the bg-gradient-to-* + scrim-ink token grammar, not a bespoke linear-gradient()');
+  }
+}
+
+// ── 20 · price-without-tnum (report-only, heuristic) ──────────────────────
+// F8 figure grammar: tabular lining numerals stop changing values from
+// twitching layout — every formatPrice()/formatCount() render needs `tnum`
+// (or a numeric role class) in its element's class scope. The tag-stack
+// scan (same forward parse as detectors 13/14) checks the enclosing
+// element and its ancestors for a tnum marker: the `.tnum` utility,
+// `tabular-nums`, the numeric text roles (text-price-*, text-numeric-meta,
+// text-display-small), a `tnum` boolean prop, or font-variant-numeric.
+// Calls inside attribute expressions (aria-label={formatPrice(…)},
+// title=…) are inside the tag's attr span and never scanned — labels need
+// no figure set. Calls outside any JSX element (CSV builders, string
+// assembly) leave the stack empty and are skipped by construction, so the
+// count under-reports rather than guesses.
+check('price-without-tnum', 'formatPrice()/formatCount() rendered without a tnum/tabular figure scope', true);
+{
+  const PRICE_CALL = /\bformat(?:Price|Count)\s*\(/g;
+  const TNUM = /\btnum\b|tabular-nums|text-price-|text-numeric-meta|text-display-small|fontVariantNumeric|font-variant-numeric/;
+  for (const f of files) {
+    if (!f.endsWith('.tsx')) continue;
+    const s = stripComments(readFileSync(f, 'utf8'));
+    const stack = []; // open elements -> { tag, attrs }
+    const gapScan = (gap, gapStart) => {
+      if (!stack.length) return; // statement context — not a render
+      if (!stack.some((e) => TNUM.test(e.attrs))) {
+        for (const m of gap.matchAll(PRICE_CALL))
+          hit('price-without-tnum', f, s, gapStart + m.index, m[0],
+            'no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures');
+      }
+    };
+    let i = 0;
+    while (i < s.length) {
+      const lt = s.indexOf('<', i);
+      if (lt < 0) break;
+      const head = /^<(\/?)([a-zA-Z][\w.]*)/.exec(s.slice(lt, lt + 64));
+      if (!head) { i = lt + 1; continue; } // `<` in an expression
+      const tag = head[2];
+      let depth = 0;
+      let end = -1;
+      for (let j = lt + head[0].length; j < s.length; j += 1) {
+        const c = s[j];
+        if (c === '{' || c === '(' || c === '[') depth += 1;
+        else if (c === '}' || c === ')' || c === ']') depth -= 1;
+        else if (c === '>' && depth === 0) { end = j; break; }
+        if (depth < 0) break;
+      }
+      if (end < 0) { i = lt + 1; continue; }
+      gapScan(s.slice(i, lt), i);
+      if (head[1] === '/') {
+        let at = -1;
+        for (let k = stack.length - 1; k >= 0; k -= 1)
+          if (stack[k].tag === tag) { at = k; break; }
+        if (at >= 0) stack.length = at;
+        i = end + 1;
+        continue;
+      }
+      const attrs = s.slice(lt + tag.length + 1, end);
+      if (s[end - 1] !== '/') stack.push({ tag, attrs });
+      i = end + 1;
+    }
+  }
+}
+
+// ── 21 · motion-over-budget (report-only) ─────────────────────────────────
+// F5/T15: the duration bands cap at 400ms for consumer surfaces — 600ms+
+// is whitelisted to hero/onboarding motion (and the crawl token itself).
+// Detector legs: Tailwind duration classes (`duration-600`,
+// `duration-[750ms]`), style props (`transitionDuration: '700ms'` /
+// `animationDuration`), style-object literals (`duration: 700` inside
+// style={{…}}), and the MOTION.duration.crawl token consumed off-whitelist.
+// Whitelist is path-scoped: files under a hero/onboarding path segment.
+// Loopers (animate-spin, shimmer) carry no duration class and stay out;
+// JS timers (setTimeout, HOLD_MS) are not motion declarations.
+check('motion-over-budget', 'transition/animation duration ≥600ms outside the hero/onboarding whitelist', true);
+{
+  const WHITELIST = /hero|onboarding|tokens\.ts/i;
+  const CLASS_MS = /(?<![\w-])duration-\[?(\d{3,4})(?:ms)?\]?/g;
+  // Style props — longhand (`transitionDuration: '700ms'`) and shorthand
+  // (`transition: 'opacity 700ms'` / `animation: 'x 800ms …'`).
+  const STYLE_MS = /\b(?:transition|animation)(?:Duration)?\s*[:=]\s*['"][^'"`]*?(\d{3,4})ms/g;
+  const CRAWL = /\bMOTION\.duration\.crawl\b/g;
+  for (const f of files) {
+    if (WHITELIST.test(rel(f))) continue;
+    const s = stripComments(readFileSync(f, 'utf8'));
+    for (const m of s.matchAll(CLASS_MS))
+      if (Number(m[1]) >= 600)
+        hit('motion-over-budget', f, s, m.index, m[0],
+          '≥600ms is hero/onboarding territory — consumer surfaces cap at the 400ms slower rung');
+    for (const m of s.matchAll(STYLE_MS))
+      if (Number(m[1]) >= 600)
+        hit('motion-over-budget', f, s, m.index, m[0].trim(),
+          '≥600ms is hero/onboarding territory — consumer surfaces cap at the 400ms slower rung');
+    for (const m of s.matchAll(CRAWL))
+      hit('motion-over-budget', f, s, m.index, m[0],
+        'duration.crawl is the 600ms rung — whitelisted to hero/onboarding surfaces only');
+  }
+}
+
 // ── report ────────────────────────────────────────────────────────────────
 const stamp = new Date().toISOString().slice(0, 10);
 let failed = 0;

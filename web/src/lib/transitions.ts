@@ -29,6 +29,7 @@ import { useCallback, useMemo } from 'react';
 import type { MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { prefersReducedMotion } from '@/lib/motion';
+import { recordViewTransitionFreeze } from '@/lib/vitals';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
@@ -64,10 +65,23 @@ export function runViewTransition(update: () => void): void {
     return;
   }
   try {
-    document.startViewTransition(async () => {
+    const vt = document.startViewTransition(async () => {
       update();
       await afterTwoFrames();
     });
+    // Freeze telemetry (F1): between `updateCallbackDone` and `ready` the
+    // page cannot paint and the whole gap is charged to the interaction's
+    // INP — the seam's own cost, measured per opted-in navigation. A
+    // skipped or interrupted transition rejects one of the promises; the
+    // catch keeps instrumentation from ever touching the nav itself.
+    vt.updateCallbackDone
+      .then(() => {
+        const callbackDoneAt = performance.now();
+        return vt.ready.then(() =>
+          recordViewTransitionFreeze(performance.now() - callbackDoneAt),
+        );
+      })
+      .catch(() => {});
   } catch {
     update();
   }

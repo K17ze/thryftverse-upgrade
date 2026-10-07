@@ -310,6 +310,18 @@ export function Band({
   // above a feature and prevents later cards filling the space beside it.
   // DOM/keyboard order stays the served order; dense placement only packs
   // these independent discovery objects. Compact layouts stay unchanged.
+  //
+  // Reading-order decision (wave37 T14 / F14): DOM order is the feed's
+  // served ranking order, NOT visual column order — a screen reader walks
+  // items in the rank the backend chose, and `grid-auto-flow: dense`
+  // resolves only where each cell lands visually. The alternative
+  // (Pinterest-style column-major lanes, which MasonrySkeleton uses for
+  // its decorative draw) would read every item in column 1 before column
+  // 2 while sighted users scan row-wise — worse for ranking fidelity and
+  // it would reorder on every re-slot. The one accepted divergence is the
+  // `feature` segment's trail placement, where companions precede their
+  // lead in DOM to match the visual — an authored editorial position, not
+  // a reflow accident.
   if (continuous) {
     return (
       <div className="px-1.5 sm:px-2 lg:px-4">

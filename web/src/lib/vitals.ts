@@ -31,7 +31,10 @@ import { surfaceForPathname } from './perf-surfaces';
 
 let armed = false;
 
-function report(metric: Metric): void {
+/** Single sink for every metric this module reports — web-vitals entries
+ *  and the bespoke timings below share the envelope so field data can be
+ *  sliced by `metric` on the same `feature_usage` column. */
+function sendMetric(metric: string, fields: Record<string, unknown>, devLog: () => void): void {
   if (DATA_MODE === 'live') {
     try {
       const pathname =
@@ -45,13 +48,9 @@ function report(metric: Metric): void {
               platform: 'web',
               surface: pathname ? surfaceForPathname(pathname) : 'unknown',
               feature: 'web_vitals',
-              metric: metric.name,
-              value: metric.value,
-              rating: metric.rating,
-              delta: metric.delta,
-              metric_id: metric.id,
+              metric,
               route: pathname,
-              navigation_type: metric.navigationType,
+              ...fields,
             },
           },
         ],
@@ -71,7 +70,53 @@ function report(metric: Metric): void {
     // Fixture production build — no API to POST to, deliberate no-op.
     return;
   }
-  console.info('[vitals]', `${metric.name}=${metric.value}`, `(${metric.rating})`, metric);
+  devLog();
+}
+
+function report(metric: Metric): void {
+  sendMetric(
+    metric.name,
+    {
+      value: metric.value,
+      rating: metric.rating,
+      delta: metric.delta,
+      metric_id: metric.id,
+      navigation_type: metric.navigationType,
+    },
+    () => console.info('[vitals]', `${metric.name}=${metric.value}`, `(${metric.rating})`, metric),
+  );
+}
+
+/**
+ * View-transition freeze (wave37 T1 / F1). `startViewTransition`'s update
+ * callback runs on the main thread inside the triggering interaction, and
+ * the window between `updateCallbackDone` and `ready` — snapshot raster +
+ * first new-frame render — is dead time the browser cannot paint, charged
+ * to the interaction's INP. Every opted-in navigation reports that gap so
+ * a slow route commit can't silently degrade the field metric.
+ *
+ * Flag line: 80 ms. A route whose commit regularly crosses it should be
+ * dropped from the opt-in list or warmed (prefetched) before the
+ * transition starts (research F1: p75 < 50 ms, p95 < 150 ms).
+ */
+export const VT_FREEZE_FLAG_MS = 80;
+
+export function recordViewTransitionFreeze(freezeMs: number): void {
+  if (!Number.isFinite(freezeMs) || freezeMs < 0) return;
+  const value = Math.round(freezeMs * 10) / 10;
+  const rating = value <= 50 ? 'good' : value <= 150 ? 'needs-improvement' : 'poor';
+  if (value > VT_FREEZE_FLAG_MS) {
+    // Local/dev signal regardless of data mode — this is the route-commit
+    // regression F1 wants caught before it reaches field INP.
+    console.warn(
+      `[vitals] view-transition freeze ${value}ms exceeds the ${VT_FREEZE_FLAG_MS}ms commit line — drop this nav from the opt-in list or prefetch before transitioning`,
+    );
+  }
+  sendMetric(
+    'vt_freeze_ms',
+    { value, rating },
+    () => console.info('[vitals]', `vt_freeze=${value}ms`, `(${rating})`),
+  );
 }
 
 export function initWebVitals(): void {

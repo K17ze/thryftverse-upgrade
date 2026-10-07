@@ -30,7 +30,7 @@ export const TEXT_SIZE_ZOOM: Record<TextSize, number> = {
 };
 
 const ACCESSIBILITY_CSS = `
-html.reduce-motion .skeleton,
+html.reduce-motion .skeleton::before,
 html.reduce-motion .fade-up,
 html.reduce-motion .fade-in,
 html.reduce-motion .sheet-enter,

@@ -649,28 +649,41 @@ body {
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
 }
 
-/* Skeleton shimmer — subtle, restrained */
+/* Skeleton shimmer — subtle, restrained. The sheen rides a ::before layer
+   swept across a flat --surface-alt fill: animating background-position
+   repaints the element every frame on the main thread, while a translateX
+   on a dedicated layer is composite-only — a feed skeleton (~18 tiles)
+   shimmers without competing with the load it masks (F2). The pseudo
+   element inherits the tile's radius so the sheen clips to rounded
+   corners; `inset: 0` keeps it the element's exact size so the sweep is
+   a pure 2D transform. */
 @keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
+  to {
+    transform: translateX(100%);
   }
 }
 .skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+.skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: linear-gradient(
     100deg,
-    var(--surface-alt) 40%,
+    transparent 40%,
     var(--surface-raised) 50%,
-    var(--surface-alt) 60%
+    transparent 60%
   );
-  background-size: 200% 100%;
+  transform: translateX(-100%);
   animation: shimmer 1.6s var(--ease-standard) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton::before {
     animation: none;
   }
   .pressable:active {
