@@ -28,7 +28,7 @@ function AssetCard({ asset }: { asset: ResolvedGalleriaAsset }) {
 
   return (
     <article className="group relative">
-      <div className="relative w-full overflow-hidden rounded-lg">
+      <div className="relative w-full overflow-hidden rounded-xl">
         <AppImage
           src={getListingCoverUri(listing.images)}
           alt={listing.title}
@@ -64,7 +64,7 @@ function AssetCard({ asset }: { asset: ResolvedGalleriaAsset }) {
       {/* Stretched link — whole card routes to the PDP */}
       <Link
         href={`/item/${listing.id}`}
-        className="absolute inset-0 z-[1] rounded-lg"
+        className="absolute inset-0 z-[1] rounded-xl"
         aria-label={`${listing.brand ? `${listing.brand} — ` : ''}${listing.title}${
           listing.price != null ? `, ${formatPrice(listing.price)}` : ''
         }${listing.isSold ? ', Sold' : ''}`}

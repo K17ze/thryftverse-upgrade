@@ -201,8 +201,9 @@ export function ReportIssueView({ id }: { id: string }) {
         </section>
       ) : (
         <>
-          {/* Asset context — the report is anchored to one item. */}
-          <div className="mt-6 flex items-center gap-3 rounded-lg border border-border bg-surface-alt p-3">
+          {/* Asset context — the report is anchored to one item; a
+              hairline band, not a boxed card. */}
+          <div className="mt-6 flex items-center gap-3 border-y border-border-subtle py-3">
             <AssetThumb src={asset.imageUrl} alt={asset.title} className="w-11" />
             <span className="text-meta text-text-muted">Item:</span>
             <span className="min-w-0 flex-1 truncate text-body font-semibold text-text-primary">
@@ -285,8 +286,9 @@ export function ReportIssueView({ id }: { id: string }) {
             ) : null}
           </div>
 
-          {/* How it works — honest fixture-mode note */}
-          <div className="mt-6 flex items-start gap-3 rounded-lg border border-border bg-surface-alt p-4">
+          {/* How it works — honest fixture-mode note; quiet meta text,
+              same grammar as the pool-terms note. */}
+          <div className="mt-6 flex items-start gap-3 px-1">
             <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
             <div>
               <p className="text-body font-semibold text-text-primary">How this works</p>

@@ -28,21 +28,25 @@ export function CropRotateControls({
 }: CropRotateControlsProps) {
   return (
     <div className="mt-4 space-y-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Aspect ratio">
-        {ASPECT_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            aria-pressed={cropAspect === p.aspect}
-            onClick={() => onPickAspect(p.aspect, p.label)}
-            className={`pressable h-9 rounded-md px-4 text-body font-medium ${
-              cropAspect === p.aspect
-                ? 'bg-brand text-text-inverse'
-                : 'bg-surface-alt text-text-primary hover:bg-surface-raised'
-            }`}
-          >
-            {p.label}
-          </button>
+      <div className="flex flex-wrap items-center" role="group" aria-label="Aspect ratio">
+        {ASPECT_PRESETS.map((p, i) => (
+          <span key={p.id} className="flex items-center">
+            {i > 0 ? (
+              <span className="h-3.5 w-px bg-border-subtle" aria-hidden />
+            ) : null}
+            <button
+              type="button"
+              aria-pressed={cropAspect === p.aspect}
+              onClick={() => onPickAspect(p.aspect, p.label)}
+              className={`pressable relative flex h-9 items-center px-3 text-body after:absolute after:-inset-y-1 after:content-[''] ${
+                cropAspect === p.aspect
+                  ? 'font-semibold text-text-primary'
+                  : 'font-medium text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              {p.label}
+            </button>
+          </span>
         ))}
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Rotate and flip">

@@ -2,10 +2,11 @@
 
 /**
  * GalleriaCollectionRail — the featured-collections band. Horizontally
- * snapping editorial cards (mobile GalleriaFeaturedCollectionCard grammar):
- * art-directed cover, theme kicker + serif title on a media scrim, curator
- * and piece count in the meta row beneath. Same snap-x / no-scrollbar rail
- * grammar as ListingRail elsewhere in the app.
+ * snapping editorial cards: art-directed bare cover, then a canvas
+ * caption (theme kicker + serif title + curator/piece-count meta) —
+ * the same bare-media grammar as CuratedCollectionsRail and the
+ * EditorialList TOC rows. Same snap-x / no-scrollbar rail grammar as
+ * ListingRail elsewhere in the app.
  */
 
 import { AppImage } from '@/components/ui/AppImage';
@@ -37,7 +38,7 @@ function CollectionCard({
         className="pressable group block w-full text-left"
         aria-label={`Open ${collection.title} — ${collection.listingIds.length} pieces`}
       >
-        <div className="relative w-full overflow-hidden rounded-lg">
+        <div className="relative w-full overflow-hidden rounded-xl">
           <AppImage
             src={collection.coverUri}
             alt={collection.title}
@@ -47,21 +48,20 @@ function CollectionCard({
             className="h-full w-full media-zoom"
             sizes="(max-width: 640px) 72vw, (max-width: 1024px) 320px, 380px"
           />
-          {/* Media scrim */}
-          <div className="absolute inset-0 bg-gradient-to-t from-scrim-ink/70 via-scrim-ink/15 to-transparent" />
-
-          <div className="absolute inset-x-0 bottom-0 p-4">
-            <p className="text-label text-scrim-text-secondary">
-              {collection.theme}
-            </p>
-            <h3 className="clamp-2 mt-1.5 text-editorial-title text-scrim-text-primary">
-              {collection.title}
-            </h3>
-          </div>
         </div>
 
-        {/* Curator meta — sits off the media, hairline-quiet */}
-        <div className="mt-2.5 flex items-center justify-between gap-3 px-0.5">
+        {/* Caption on canvas — kicker + serif title is the editorial TOC
+            grammar (GalleriaEditorialList rows read the same way); the
+            curator row stays hairline-quiet. */}
+        <div className="mt-3 px-0.5">
+          <p className="text-label text-text-muted">
+            {collection.theme}
+          </p>
+          <h3 className="clamp-2 mt-1 text-editorial-title text-text-primary">
+            {collection.title}
+          </h3>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3 px-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <Avatar
               src={collection.curator.avatarUri}

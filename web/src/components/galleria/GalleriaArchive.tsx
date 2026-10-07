@@ -16,7 +16,7 @@ export function GalleriaArchive({ issues }: { issues: GalleriaArchiveIssue[] }) 
     <ul role="list" className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
       {issues.map((issue) => (
         <li key={issue.id}>
-          <div className="relative w-full overflow-hidden rounded-md">
+          <div className="relative w-full overflow-hidden rounded-xl">
             <AppImage
               src={issue.coverUri}
               alt={`${issue.issueLabel} — ${issue.title}`}

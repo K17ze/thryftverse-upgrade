@@ -203,8 +203,9 @@ export function PulseContextPanel({
           </div>
         ) : null}
 
+        {/* The card's canonical action — it earns the brand fill. */}
         <Button
-          variant="secondary"
+          variant="primary"
           size="md"
           fullWidth
           className="mt-4"

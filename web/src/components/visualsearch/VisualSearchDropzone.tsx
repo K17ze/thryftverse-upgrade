@@ -171,7 +171,7 @@ export function VisualSearchDropzone({
         <button
           type="submit"
           disabled={!url.trim() || urlLoading}
-          className="pressable h-11 shrink-0 rounded-lg bg-surface-alt px-4 text-body font-semibold text-text-primary hover:bg-surface-raised disabled:pointer-events-none disabled:opacity-40"
+          className="pressable h-11 shrink-0 rounded-lg border border-border bg-transparent px-4 text-body font-semibold text-text-primary hover:border-text-muted disabled:pointer-events-none disabled:opacity-40"
         >
           {urlLoading ? 'Loading…' : 'Search'}
         </button>

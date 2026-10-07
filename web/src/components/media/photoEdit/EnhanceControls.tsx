@@ -161,8 +161,9 @@ export function EnhanceControls({
             </div>
           ) : null}
 
+          {/* Commit action — it earns the brand fill. */}
           <Button
-            variant="secondary"
+            variant="primary"
             size="sm"
             disabled={!canApplyAi}
             onClick={() => void onRunAiApply()}

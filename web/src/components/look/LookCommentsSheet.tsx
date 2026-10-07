@@ -253,7 +253,7 @@ export function LookCommentsSheet({ lookId, open, onClose }: LookCommentsSheetPr
                 placeholder="Add a comment…"
                 aria-label="Add a comment"
                 maxLength={500}
-                className="h-10 min-w-0 flex-1 rounded-md bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
+                className="h-10 min-w-0 flex-1 rounded-md bg-input px-4 text-body text-input-text outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
               />
               <IconButton
                 name="send"

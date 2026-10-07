@@ -81,7 +81,10 @@ export function OutfitCanvas({
                 sizes="(max-width: 640px) 50vw, 320px"
                 className="h-full w-full"
               />
-              <SlotChip label={SLOT_LABEL[slot]} />
+              {/* The slot name badge is builder chrome — it only earns a
+                  place on media while the cell is a selectable slot. In
+                  view mode the link's aria-label already names it. */}
+              {editable ? <SlotChip label={SLOT_LABEL[slot]} /> : null}
             </>
           );
           return (
@@ -117,11 +120,11 @@ export function OutfitCanvas({
                   type="button"
                   onClick={() => onRemoveItem?.(slot)}
                   aria-label={`Remove ${item.title} from ${SLOT_LABEL[slot]} slot`}
-                  className="pressable absolute -right-1.5 -top-1.5 flex h-11 w-11 items-center justify-center"
+                  className="pressable absolute right-0 top-0 flex h-11 w-11 items-center justify-center"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-overlay text-scrim-text-primary">
-                    <Icon name="close" size={14} />
-                  </span>
+                  {/* Bare glyph, drop-scrim legibility — the TileQuickActions
+                      grammar; no chrome circle. */}
+                  <Icon name="close" size={18} className="text-scrim-text-primary drop-scrim" />
                 </button>
               ) : null}
             </div>

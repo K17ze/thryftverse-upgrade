@@ -217,15 +217,17 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               {creatorIdentity}
             </span>
           )}
+          {/* Follow — a text-weight cue riding the creator row, not a
+              white pill stamped on media (the short-form grammar is a
+              quiet follow, like TikTok's +follow beside the handle).
+              Transparent 44px target; legibility via drop-scrim. */}
           <button
             type="button"
             onClick={() => onToggleFollow(card.creatorId)}
             aria-pressed={followed}
-            className={
-              followed
-                ? 'pressable h-8 shrink-0 rounded-md border border-scrim-text-primary/50 px-3.5 text-label text-scrim-text-primary'
-                : 'pressable h-8 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-label text-overlay'
-            }
+            className={`pressable -mr-1 flex h-11 shrink-0 items-center px-1 text-caption font-semibold drop-scrim ${
+              followed ? 'text-scrim-text-secondary' : 'text-scrim-text-primary'
+            }`}
           >
             {followed ? 'Following' : 'Follow'}
           </button>
@@ -339,15 +341,16 @@ export function PulseCard({ card, priority, position, total, active = true, foll
             {card.context}
           </p>
         ) : null}
-        {/* One chip row: the live-auction chip (● LIVE · countdown · bid)
-            leads, product chips follow — the caption above stays the
-            single rendering of the item name. */}
+        {/* One strip, not a pill stack: a single quiet scrim surface
+            whose segments are hairline-divided — the live-auction segment
+            (● LIVE · countdown · bid) leads, product segments follow.
+            The caption above stays the single rendering of the item name. */}
         {card.kind === 'auction_live' || items.length > 0 ? (
-          <div className="pointer-events-auto no-scrollbar mt-3 flex items-center gap-2 overflow-x-auto">
+          <div className="pointer-events-auto no-scrollbar mt-3 flex max-w-full items-stretch divide-x divide-scrim-text-primary/15 overflow-x-auto rounded-md bg-overlay">
             {card.kind === 'auction_live' ? (
               <Link
                 href={card.href}
-                className="pressable flex min-w-0 shrink-0 items-center gap-1.5 rounded-md bg-overlay px-3 py-1.5"
+                className="pressable flex min-w-0 shrink-0 items-center gap-1.5 px-3 py-1.5"
                 aria-label={
                   auctionRunning
                     ? `Live auction${meta ? ` — ${meta}` : ''} — open the auction`
@@ -369,7 +372,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               <Link
                 key={item.id}
                 href={`/item/${item.id}`}
-                className="pressable flex min-w-0 max-w-55 shrink-0 items-center gap-2 rounded-md bg-overlay py-1 pl-1 pr-3"
+                className="pressable flex min-w-0 max-w-55 shrink-0 items-center gap-2 py-1 pl-1.5 pr-3"
                 aria-label={`View ${item.title} — ${formatPrice(item.price)}`}
               >
                 {item.image ? (
@@ -378,7 +381,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
                     alt=""
                     fill
                     sizes="28px"
-                    className="h-7 w-7 shrink-0 rounded-full"
+                    className="h-7 w-7 shrink-0 rounded-sm"
                   />
                 ) : null}
                 <span className="clamp-1 min-w-0 text-caption font-medium text-scrim-text-primary">

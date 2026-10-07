@@ -62,21 +62,23 @@ export function AlertRow({
         className="pressable flex min-w-0 flex-1 items-center gap-3 lg:contents"
         aria-label={`View ${title}`}
       >
+        {/* Direction/state glyph — tone carries the meaning; no tinted
+            medallion around a bare icon. */}
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center ${
             fired
-              ? 'bg-brand-subtle text-brand'
+              ? 'text-brand'
               : paused
-                ? 'bg-surface-alt text-text-muted'
+                ? 'text-text-muted'
                 : isAbove
-                  ? 'bg-coown-up-subtle text-coown-up'
-                  : 'bg-coown-down-subtle text-coown-down'
+                  ? 'text-coown-up'
+                  : 'text-coown-down'
           }`}
         >
           <Icon
             name={fired ? 'check' : isAbove ? 'chevronUp' : 'chevronDown'}
             filled={fired}
-            size={16}
+            size={18}
           />
         </span>
         <span className="min-w-0 flex-1">

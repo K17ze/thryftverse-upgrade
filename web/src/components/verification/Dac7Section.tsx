@@ -172,7 +172,7 @@ export function Dac7Section() {
             placeholder="Your TIN / National Insurance number"
             autoCapitalize="characters"
             autoComplete="off"
-            className="h-11 w-full rounded-md border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
+            className="h-11 w-full rounded-md border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
 
           <p className="mb-1.5 mt-4 text-caption font-semibold text-text-secondary">

@@ -150,8 +150,9 @@ export function PhotoEditSheet({
           </div>
         ) : null}
 
-        {/* Tool switcher */}
-        <div className="mt-2 flex gap-2" role="group" aria-label="Edit tools">
+        {/* Tool switcher — hairline-separated text toggles, weight marks
+            the active tool (the filter-bar grammar; no filled thumbs). */}
+        <div className="mt-2 flex items-center" role="group" aria-label="Edit tools">
           {(
             [
               { id: 'crop', label: 'Crop & rotate' },
@@ -160,20 +161,24 @@ export function PhotoEditSheet({
             ] as { id: EditTab; label: string }[]
           )
             .filter((t) => t.id !== 'enhance' || photoEnhancementOn)
-            .map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`pressable h-9 rounded-md px-4 text-body font-medium ${
-                  tab === t.id
-                    ? 'bg-brand text-text-inverse'
-                    : 'bg-surface-alt text-text-primary hover:bg-surface-raised'
-                }`}
-              >
-                {t.label}
-              </button>
+            .map((t, i) => (
+              <span key={t.id} className="flex items-center">
+                {i > 0 ? (
+                  <span className="h-3.5 w-px bg-border-subtle" aria-hidden />
+                ) : null}
+                <button
+                  type="button"
+                  aria-pressed={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={`pressable relative flex h-9 items-center px-3 text-body after:absolute after:-inset-y-1 after:content-[''] ${
+                    tab === t.id
+                      ? 'font-semibold text-text-primary'
+                      : 'font-medium text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              </span>
             ))}
         </div>
 
