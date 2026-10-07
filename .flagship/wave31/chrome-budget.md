@@ -1,6 +1,6 @@
-# Chrome budget — pinned-chrome run (2026-10-06)
+# Chrome budget — pinned-chrome run (2026-10-07)
 
-Scope: `web/src/**/*.{ts,tsx}` (1599 files) · detector: `web/scripts/_chrome-budget.mjs` · budgets: `web/src/lib/chrome/budget.ts`
+Scope: `web/src/**/*.{ts,tsx}` (1604 files) · detector: `web/scripts/_chrome-budget.mjs` · budgets: `web/src/lib/chrome/budget.ts`
 
 ## Occupied chrome per surface (px)
 

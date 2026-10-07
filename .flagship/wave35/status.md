@@ -48,8 +48,40 @@ typography+hairlines over filled chrome · honest data only (fabricated rail
 dies rather than gets styled) · a11y + behavior preserved · gates: tsc +
 eslint + anti-patterns + re-capture eyeball.
 
-## Status
+## Status — CLOSED
 
 - `0d4fb0d8` — salvaged wave-32/33 pass committed (flat text rails, text sort,
   rounded-full search fields, xl media radius, dev-login footnote).
-- All five tracks in flight.
+- `80e50bb3` — 35-A: seller chip → quiet attribution line; feed scrim captions
+  → h-8 meta lines; masonry reserve.
+- `a9b1ad7c` — 35-D: auctions+PDP de-scrim, text-toggle chips, honest status
+  grammar. Includes `audit.md` (4 P0 / 5 P1 / 4 P2 forensic findings).
+- `f367fbac` — 35-B: scrim-cards → bare media; new `OutlineChip` primitive
+  across search/browse/closet.
+- `0f06f31e` — 35-C: hero → full-bleed + flat panel; all home rails →
+  media+caption; ✕ reveal-gated.
+- `b00313a2` — 35-F: `ui/Chip` root fix — outline grammar at rest auto-migrated
+  46 consumer files; 0 filled-chip sites remain.
+
+## Verified
+
+Final captures `final-{home,browse,auctions}-{1440,390}.png` confirm composed
+state: full-bleed hero + flat copy panel; bare-media tiles with quiet
+attribution footers; outlined chips everywhere; text sort toggles; LIVE/
+status badges only where status earns containment.
+
+## Infra note
+
+`next start :3021` (stale build) and `next dev :3023` corrupted `.next` by
+sharing it — both killed, `.next` wiped, single `next dev -p 3021` restarted.
+3021 now serves the current tree.
+
+## Residuals (from audit.md, next wave)
+
+- 57 verified-icon sites — density P1, needs a policy not a sweep.
+- `ui/Chip` ↔ `OutlineChip` duplicated class strings — collapse into one
+  primitive.
+- PDP/poster/look live captures still thin (fixture-id PDP 404s are honest).
+- Radius drift lg-vs-xl on some category tiles.
+- `SegmentedControl` track + seller-hub sort fills — ruled legitimate
+  merchant-surface grammar, documented not fixed.
