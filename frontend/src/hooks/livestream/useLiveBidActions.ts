@@ -135,18 +135,42 @@ export function useLiveBidActions({
     setBuyNowPending(true);
     haptic.medium();
     try {
-      const result = await buyNowDuringStream(sessionId, currentLot.id);
+      // The buy-now route needs the live_lots aggregate id — `id` is the
+      // listing id for real sessions (same identity rule as settle).
+      const result = await buyNowDuringStream(sessionId, currentLot.lotId ?? currentLot.id);
       if (result.success) {
-        show(t('toast.purchaseComplete'), 'success');
+        // Merge the sold-lot delta over the pinned lot — only the fields
+        // the buy-now response carries are replaced (price, winner, order
+        // link, status); the realtime lot.sold/lot.order_created events
+        // converge everything else.
+        if (result.lot) {
+          const delta = result.lot;
+          setCurrentLot((prev) => (prev ? { ...prev, ...delta } : prev));
+        }
+        const orderId = result.orderId ?? result.lot?.orderId ?? null;
+        if (orderId) {
+          haptic.success();
+          // Same order machinery as lot settlement — the order is
+          // reservation-bound, so Checkout takes orderId + reservationId.
+          navigation.navigate('Checkout', {
+            orderId,
+            ...(result.reservationId ? { reservationId: result.reservationId } : {}),
+          });
+          setCurrentLot((prev) => (prev ? { ...prev, orderId } : prev));
+        } else {
+          show(t('toast.purchaseComplete'), 'success');
+        }
       } else {
         show(result.error ?? t('toast.couldNotPurchase'), 'error');
       }
     } catch {
+      // Network-class failure — the purchase may still have committed.
+      // Honest copy only; the realtime sold/order events reconcile truth.
       show(t('toast.couldNotPurchase'), 'error');
     } finally {
       setBuyNowPending(false);
     }
-  }, [currentLot, haptic, sessionId, show, requireAuth, t]);
+  }, [currentLot, haptic, navigation, sessionId, show, requireAuth, t, setCurrentLot]);
 
   const handleCompleteCheckout = useCallback(async () => {
     if (!currentLot) return;

@@ -6,7 +6,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { View, StyleSheet, TextInput } from 'react-native';
+import { View, Text, StyleSheet, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control, Stroke } from '../../theme/designTokens';
@@ -32,6 +32,14 @@ interface LiveChatComposerProps {
   surface?: 'scrim' | 'canvas';
   /** Placeholder override — defaults to the viewer chat placeholder. */
   placeholder?: string;
+  /**
+   * Viewer reaction affordance — a trailing heart hit area carrying the
+   * session like aggregate. Omitted entirely when undefined (the host
+   * console has no like action). Same transparent hit-target grammar as
+   * the send control; the count is hidden while zero (honest absence).
+   */
+  onLike?: () => void;
+  likeCount?: number;
 }
 
 export function LiveChatComposer({
@@ -40,7 +48,9 @@ export function LiveChatComposer({
   onSend,
   muted = false,
   surface = 'scrim',
-  placeholder }: LiveChatComposerProps) {
+  placeholder,
+  onLike,
+  likeCount }: LiveChatComposerProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -83,6 +93,31 @@ export function LiveChatComposer({
           accessible={false}
         />
       </AnimatedPressable>
+      {onLike ? (
+        <AnimatedPressable
+          onPress={onLike}
+          style={styles.iconHit}
+          hapticFeedback="light"
+          accessibilityRole="button"
+          accessibilityLabel={
+            typeof likeCount === 'number' && likeCount > 0
+              ? `Like this stream — ${likeCount} likes`
+              : 'Like this stream'
+          }
+        >
+          <AppIcon
+            name="heart"
+            size={IconSize.md}
+            color={onCanvas ? 'textPrimary' : 'scrimTextPrimary'}
+            accessible={false}
+          />
+          {typeof likeCount === 'number' && likeCount > 0 ? (
+            <Text style={[styles.likeCount, { color: onCanvas ? colors.textMuted : colors.scrimTextSecondary }]}>
+              {likeCount}
+            </Text>
+          ) : null}
+        </AnimatedPressable>
+      ) : null}
     </View>
   );
 }
@@ -105,4 +140,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: Control.hit,
     height: Control.hit,
     alignItems: 'center',
-    justifyContent: 'center' } });
+    justifyContent: 'center' },
+  likeCount: {
+    fontSize: TypographyV2.meta.size - 2,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'] } });

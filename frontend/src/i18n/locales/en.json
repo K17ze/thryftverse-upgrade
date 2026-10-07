@@ -1338,6 +1338,7 @@
     },
     "chat": {
       "seller": "Seller",
+      "pinned": "Pinned",
       "placeholder": "Send a message…",
       "mutedPlaceholder": "The host muted you in this chat"
     },

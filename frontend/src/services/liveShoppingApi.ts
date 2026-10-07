@@ -386,6 +386,9 @@ interface BackendStreamRoom {
   thumbnailUrl?: string | null;
   /** Per-viewer reminder flag for scheduled sessions (auth'd responses). */
   reminded?: boolean | null;
+  /** Aggregate like counter (live_shopping_sessions.like_count). Absent on
+   *  provider-only rows that carry no DB row — honest absence, not a fake 0. */
+  likeCount?: number | null;
 }
 
 interface BackendStreamSessionsResponse {
@@ -416,7 +419,7 @@ const mapBackendSessionToLiveSession = (room: BackendStreamRoom): LiveSession =>
     thumbnail: room.thumbnailUrl ?? '',
     category: 'All',
     viewerCount: room.viewerCount,
-    likeCount: 0,
+    likeCount: room.likeCount ?? 0,
     // 'created' sessions (incl. scheduled shows) surface as upcoming;
     // 'ending' is still live; 'failed' is honestly ended.
     status:
@@ -535,6 +538,9 @@ interface BackendChatResponse {
   ok: boolean;
   messages: BackendChatMessage[];
   message?: BackendChatMessage;
+  /** Server-pinned message resolved through the same visible-only predicate —
+   *  null when nothing is pinned or the pinned row was quarantined. */
+  pinnedMessage?: BackendChatMessage | null;
 }
 
 interface BackendCurrentLot {
@@ -560,6 +566,8 @@ interface BackendCurrentLot {
   /** Minimum bid increment and floor price in minor units. */
   minIncrementMinor?: number | null;
   startPriceMinor?: number | null;
+  /** Fixed buy-now price in minor units — null/absent means auction-only. */
+  buyNowPriceMinor?: number | null;
 }
 
 /** Backend lot status → viewer LotStatus ('active' when unknown — the
@@ -601,6 +609,10 @@ function mapBackendCurrentLot(lot: BackendCurrentLot): LiveLot {
     closesAt: lot.closesAt ?? null,
     extensionCount: lot.extensionCount ?? 0,
     minIncrementMinor: lot.minIncrementMinor ?? null,
+    // Fixed purchase price (major units). Only present when the lot was
+    // scheduled with buyNowPriceMinor — auction-only lots omit it and the
+    // dock shows no buy-now affordance.
+    buyNowPrice: lot.buyNowPriceMinor != null ? lot.buyNowPriceMinor / 100 : undefined,
   };
 }
 
@@ -646,18 +658,29 @@ const mapBackendChatMessage = (msg: BackendChatMessage): LiveStreamChatMessage =
   timestamp: msg.createdAt,
 });
 
-/** Fetch recent chat messages from the backend (paginated). */
-async function fetchChatMessagesFromBackend(
+export interface StreamChatSnapshot {
+  messages: LiveStreamChatMessage[];
+  /** Host-pinned message (live_shopping_sessions.metadata.pinnedMessage,
+   *  resolved through the visible-only predicate). Null when nothing is
+   *  pinned — the UI renders nothing rather than a placeholder. */
+  pinnedMessage: LiveStreamChatMessage | null;
+}
+
+/** Fetch recent chat messages + the pinned message from the backend. */
+async function fetchChatSnapshotFromBackend(
   sessionId: string,
   limit = 50,
-): Promise<LiveStreamChatMessage[]> {
+): Promise<StreamChatSnapshot> {
   try {
     const response = await fetchJson<BackendChatResponse>(
       `/streaming/sessions/${encodeURIComponent(sessionId)}/chat?limit=${limit}`,
     );
-    return (response.messages ?? []).map(mapBackendChatMessage);
+    return {
+      messages: (response.messages ?? []).map(mapBackendChatMessage),
+      pinnedMessage: response.pinnedMessage ? mapBackendChatMessage(response.pinnedMessage) : null,
+    };
   } catch {
-    return [];
+    return { messages: [], pinnedMessage: null };
   }
 }
 
@@ -734,6 +757,31 @@ export async function moderateLiveStreamViewer(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId }),
       },
+    );
+    return { ok: response.ok === true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Pin (or clear) the session's pinned chat message — host only.
+ *  Pass the message id to pin; null clears. State converges through the
+ *  `live.chat.pinned` / `live.chat.unpinned` realtime events on the
+ *  session topic, which this client's subscriptions already consume. */
+export async function setLiveChatPinnedMessage(
+  sessionId: string,
+  messageId: string | null,
+): Promise<{ ok: boolean }> {
+  try {
+    const response = await fetchJson<{ ok: boolean }>(
+      `/streaming/sessions/${encodeURIComponent(sessionId)}/chat/pinned`,
+      messageId == null
+        ? { method: 'DELETE' }
+        : {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messageId }),
+          },
     );
     return { ok: response.ok === true };
   } catch {
@@ -911,7 +959,7 @@ async function connectToStreamFromBackend(streamId: string): Promise<LiveStream 
       scheduledStartAt: session.scheduledStartAt ?? session.scheduled_start_at ?? undefined,
       endedAt: session.endedAt,
       viewerCount: session.viewerCount,
-      likeCount: 0,
+      likeCount: session.likeCount ?? 0,
       currentLotIndex: 0,
       lots,
       chatEnabled: mappedStatus === 'live',
@@ -938,7 +986,10 @@ export function liveSessionTopic(sessionId: string): string {
 }
 
 const LIVE_CHAT_EVENT = 'live.chat.message';
+const LIVE_CHAT_PINNED_EVENT = 'live.chat.pinned';
+const LIVE_CHAT_UNPINNED_EVENT = 'live.chat.unpinned';
 const LIVE_BID_EVENT = 'live.bid.placed';
+const LIVE_LIKE_EVENT = 'live.like';
 const LIVE_CURRENT_LOT_EVENT = 'live.current_lot.update';
 const LIVE_VIEWER_COUNT_EVENT = 'live.viewer_count.update';
 // Host moderation (R48): the server is authoritative — these events tell a
@@ -975,8 +1026,14 @@ function backendToStreamEventType(type: string): StreamEventType | null {
   switch (type) {
     case LIVE_CHAT_EVENT:
       return 'chat';
+    case LIVE_CHAT_PINNED_EVENT:
+      return 'chat_pinned';
+    case LIVE_CHAT_UNPINNED_EVENT:
+      return 'chat_unpinned';
     case LIVE_BID_EVENT:
       return 'bid';
+    case LIVE_LIKE_EVENT:
+      return 'like';
     case LIVE_CURRENT_LOT_EVENT:
       return 'lot_change';
     case LIVE_VIEWER_COUNT_EVENT:
@@ -1386,8 +1443,10 @@ export interface LiveLotAggregate {
    *  count — this stays undefined until the first bid event lands. */
   bidCount?: number;
   /** Realtime-only close reason from `lot.closed`/`lot.passed`
-   *  ('host' | 'auto_close' | 'reserve_not_met' | 'no_bids'). */
+   *  ('host' | 'auto_close' | 'reserve_not_met' | 'no_bids' | 'buy_now'). */
   closeReason?: string | null;
+  /** Fixed buy-now price from the lot schedule (null = auction-only). */
+  buyNowPriceMinor?: number | null;
 }
 
 export interface LiveBid {
@@ -1433,6 +1492,11 @@ export interface LiveStreamChatMessage {
 export type StreamEventType =
   | 'bid'
   | 'chat'
+  /** Host pinned a chat message (live.chat.pinned) / cleared it
+   *  (live.chat.unpinned). The pin is session metadata — the payload
+   *  carries the resolved message row on pin, the messageId on unpin. */
+  | 'chat_pinned'
+  | 'chat_unpinned'
   | 'lot_change'
   | 'viewer_count'
   | 'like'
@@ -1493,6 +1557,9 @@ export type ViewerModerationEventPayload = {
 };
 
 export type LikeEventPayload = {
+  /** Session the like aggregate belongs to — forwarded from the backend
+   *  envelope payload so subscribers can guard cross-topic events. */
+  sessionId?: string;
   totalLikes: number;
 };
 
@@ -1709,15 +1776,26 @@ const STREAM_CHAT_SEED: Omit<LiveStreamChatMessage, 'id' | 'timestamp'>[] = [
 ];
 
 /**
+ * Fetch the chat snapshot for a stream — recent messages plus the
+ * host-pinned message reference the session metadata carries.
+ */
+export async function fetchStreamChatSnapshot(streamId: string): Promise<StreamChatSnapshot> {
+  if (!LIVE_SHOPPING_DEMO_MODE) {
+    return fetchChatSnapshotFromBackend(streamId);
+  }
+  await delay(200);
+  return {
+    messages: STREAM_CHAT_SEED.map((base) => makeStreamChatMessage(base)),
+    // Demo mode has no pin contract — honest absence.
+    pinnedMessage: null,
+  };
+}
+
+/**
  * Fetch the initial seed chat messages for a stream (pre-realtime history).
  */
 export async function fetchStreamChatHistory(streamId: string): Promise<LiveStreamChatMessage[]> {
-  if (!LIVE_SHOPPING_DEMO_MODE) {
-    return fetchChatMessagesFromBackend(streamId);
-  }
-  await delay(200);
-  void streamId;
-  return STREAM_CHAT_SEED.map((base) => makeStreamChatMessage(base));
+  return (await fetchStreamChatSnapshot(streamId)).messages;
 }
 
 /**
@@ -1959,7 +2037,34 @@ export function subscribeToLikes(
 ): () => void {
   return subscribeToStreamEvents(streamId, (event) => {
     if (event.type === 'like') {
-      callback(event.payload as LikeEventPayload);
+      // Backend live.like carries { sessionId, totalLikes } — forward the
+      // aggregate the UI renders, keeping the session identity for guards.
+      const raw = event.payload as { sessionId?: unknown; totalLikes?: unknown };
+      if (typeof raw?.totalLikes === 'number') {
+        callback({
+          sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : undefined,
+          totalLikes: raw.totalLikes,
+        });
+      }
+    }
+  });
+}
+
+/**
+ * Subscribe to the host-pinned chat message for a stream.
+ * `live.chat.pinned` resolves to the pinned message; `live.chat.unpinned`
+ * resolves to null. Converges regardless of which fire order arrives.
+ */
+export function subscribeToPinnedMessage(
+  streamId: string,
+  callback: (message: LiveStreamChatMessage | null) => void,
+): () => void {
+  return subscribeToStreamEvents(streamId, (event) => {
+    if (event.type === 'chat_pinned') {
+      const raw = event.payload as { sessionId?: string; message?: BackendChatMessage | null };
+      callback(raw?.message ? mapBackendChatMessage(raw.message) : null);
+    } else if (event.type === 'chat_unpinned') {
+      callback(null);
     }
   });
 }
@@ -2089,17 +2194,7 @@ export async function fetchCurrentLot(
 ): Promise<LiveLot | null> {
   if (!LIVE_SHOPPING_DEMO_MODE) {
     const lot = await fetchCurrentLotFromBackend(streamId);
-    if (!lot) return null;
-    return {
-      id: lot.listingId,
-      listingId: lot.listingId,
-      title: '',
-      imageUri: '',
-      startingPrice: lot.currentPrice,
-      currentPrice: lot.currentPrice,
-      bidCount: lot.bidCount,
-      status: 'active',
-    };
+    return lot ? mapBackendCurrentLot(lot) : null;
   }
   const conn = connections.get(streamId);
   if (!conn) return null;
@@ -2151,31 +2246,112 @@ export async function setCurrentLot(
   return { success: false, lot: null, error: 'Not available in demo mode' };
 }
 
+interface BackendBuyNowResponse {
+  ok: boolean;
+  /** True when the caller's earlier buy-now already committed — the same
+   *  idempotent-replay contract as bids (clientBidId). */
+  idempotent?: boolean;
+  lot?: BackendLotAggregate;
+  order?: { id: string; status?: string };
+  checkout?: {
+    reservationId?: string;
+    expiresAt?: string;
+    quoteVersion?: number;
+    quoteHash?: string;
+  };
+}
+
+export interface BuyNowResult {
+  success: boolean;
+  /** Truthful delta fields from the sold lot aggregate — merge over the
+   *  current lot; absent fields keep their previous values. */
+  lot: Partial<LiveLot> | null;
+  /** The created order — the Checkout hand-off identity (same order shape
+   *  as winner settlement). */
+  orderId: string | null;
+  reservationId: string | null;
+  idempotent?: boolean;
+  error?: string;
+}
+
 /**
  * Buy now during a stream — instant purchase at the buy-now price.
+ * `lotId` is the live_lots aggregate id (`currentLot.lotId`, with `id` as
+ * the demo fallback). On success the server has already transitioned the
+ * lot to sold and created the reservation-bound order; realtime
+ * lot.sold/lot.order_created events converge the rest of the UI.
  */
 export async function buyNowDuringStream(
   streamId: string,
   lotId: string,
-): Promise<{ success: boolean; lot: LiveLot | null; error?: string }> {
+): Promise<BuyNowResult> {
   if (!LIVE_SHOPPING_DEMO_MODE) {
-    // Backend not yet available — return empty result (AGENTS.md §truthful-UI)
-    return { success: false, lot: null, error: 'Live Shopping not available' };
+    try {
+      const response = await fetchJson<BackendBuyNowResponse>(
+        `/streaming/sessions/${encodeURIComponent(streamId)}/lots/${encodeURIComponent(lotId)}/buy-now`,
+        { method: 'POST' },
+      );
+      if (!response.ok) {
+        return {
+          success: false, lot: null, orderId: null, reservationId: null,
+          error: 'Purchase failed',
+        };
+      }
+      const agg = response.lot;
+      const lot: Partial<LiveLot> | null = agg
+        ? {
+            id: agg.id,
+            lotId: agg.id,
+            listingId: agg.listingId,
+            status: backendLotStatusToLive(agg.status),
+            winnerId: agg.winnerId ?? null,
+            orderId: agg.orderId ?? null,
+            highBidderId: agg.highBidderId ?? null,
+            // The sold lot's committed price is the buy-now price the
+            // server wrote into high_bid_minor.
+            currentPrice: agg.highBidMinor / 100,
+            ...(agg.snapshot?.title ? { title: agg.snapshot.title } : {}),
+            ...(agg.snapshot?.imageUrl ? { imageUri: agg.snapshot.imageUrl } : {}),
+          }
+        : null;
+      return {
+        success: true,
+        lot,
+        orderId: response.order?.id ?? agg?.orderId ?? null,
+        reservationId: response.checkout?.reservationId ?? null,
+        idempotent: response.idempotent === true,
+      };
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status !== undefined) {
+        // Deterministic server rejection (409 LOT_SOLD / NOT_PURCHASABLE /
+        // BUY_NOW_NOT_AVAILABLE / window closed, 403 self-buy) — a real
+        // answer, safe to surface.
+        const parsed = parseApiError(error, 'Purchase failed');
+        return {
+          success: false, lot: null, orderId: null, reservationId: null,
+          error: parsed.message,
+        };
+      }
+      // Network-class failure: the request may have committed. Rethrow so
+      // the caller can treat it as an unknown outcome rather than a
+      // rejection — realtime lot.sold events reconcile the truth.
+      throw error;
+    }
   }
   await delay(350);
   const conn = connections.get(streamId);
   if (!conn) {
-    return { success: false, lot: null, error: 'Not connected to stream' };
+    return { success: false, lot: null, orderId: null, reservationId: null, error: 'Not connected to stream' };
   }
   const lot = conn.stream.lots.find((l) => l.id === lotId);
   if (!lot) {
-    return { success: false, lot: null, error: 'Lot not found' };
+    return { success: false, lot: null, orderId: null, reservationId: null, error: 'Lot not found' };
   }
   if (lot.status !== 'active') {
-    return { success: false, lot, error: 'Lot is not active' };
+    return { success: false, lot, orderId: null, reservationId: null, error: 'Lot is not active' };
   }
   if (lot.buyNowPrice == null) {
-    return { success: false, lot, error: 'Buy now not available' };
+    return { success: false, lot, orderId: null, reservationId: null, error: 'Buy now not available' };
   }
 
   lot.status = 'sold';
@@ -2209,16 +2385,35 @@ export async function buyNowDuringStream(
   });
   emitEvent(conn, 'chat', { message: sysMsg });
 
-  return { success: true, lot };
+  // Demo lots create no order — the honest result carries no Checkout id.
+  return { success: true, lot, orderId: null, reservationId: null };
+}
+
+interface BackendLikeResponse {
+  ok: boolean;
+  totalLikes?: number;
 }
 
 /**
  * Like a live stream. Returns the new total like count.
+ * The backend rate-limits per viewer (15 burst / 4 per second sustained);
+ * callers pace taps client-side so the bucket is never hit in normal use.
+ * The `live.like` broadcast is the authoritative readback — the response
+ * total is a convenience for the sender's own immediate feedback.
  */
 export async function likeStream(streamId: string): Promise<{ success: boolean; totalLikes: number }> {
   if (!LIVE_SHOPPING_DEMO_MODE) {
-    // Backend not yet available — return empty result (AGENTS.md §truthful-UI)
-    return { success: false, totalLikes: 0 };
+    try {
+      const response = await fetchJson<BackendLikeResponse>(
+        `/streaming/sessions/${encodeURIComponent(streamId)}/like`,
+        { method: 'POST' },
+      );
+      return { success: response.ok === true, totalLikes: response.totalLikes ?? 0 };
+    } catch {
+      // Rate-limit and auth rejections land here — a failed heart is
+      // silent: the count simply doesn't move. Never fabricate a bump.
+      return { success: false, totalLikes: 0 };
+    }
   }
   await delay(80);
   const conn = connections.get(streamId);
@@ -2489,6 +2684,9 @@ interface BackendLotAggregate {
   startPriceMinor: number;
   reservePriceMinor: number | null;
   minIncrementMinor: number;
+  /** Fixed buy-now price set at schedule time (migration 357) — null
+   *  means the lot is auction-only. */
+  buyNowPriceMinor?: number | null;
   highBidMinor: number;
   highBidderId: string | null;
   winnerId: string | null;
@@ -2537,6 +2735,7 @@ const mapBackendLotToAggregate = (lot: BackendLotAggregate): LiveLotAggregate =>
   startPriceMinor: lot.startPriceMinor,
   reservePriceMinor: lot.reservePriceMinor,
   minIncrementMinor: lot.minIncrementMinor,
+  buyNowPriceMinor: lot.buyNowPriceMinor ?? null,
   highBidMinor: lot.highBidMinor,
   highBidderId: lot.highBidderId,
   winnerId: lot.winnerId,
@@ -2604,6 +2803,8 @@ export async function scheduleLot(
     lotNumber: number;
     startPriceMinor?: number;
     reservePriceMinor?: number;
+    /** Fixed buy-now price in minor units — omit for auction-only lots. */
+    buyNowPriceMinor?: number;
   },
 ): Promise<LiveLotAggregate> {
   if (!LIVE_SHOPPING_DEMO_MODE) {

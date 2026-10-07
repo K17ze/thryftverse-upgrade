@@ -138,6 +138,8 @@ export function LiveStreamSellerScreen() {
         viewerCount={broadcast.viewerCount}
         liveSeconds={broadcast.liveSeconds}
         messages={broadcast.messages}
+        pinnedMessage={broadcast.pinnedMessage}
+        likeCount={broadcast.likeCount}
         lotPanel={
           lotControls.currentLot ? (
             <LiveSellerLotPanel

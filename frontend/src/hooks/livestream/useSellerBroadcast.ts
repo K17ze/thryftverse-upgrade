@@ -37,8 +37,10 @@ import {
   subscribeToChat,
   subscribeToViewerCount,
   subscribeToBids,
+  subscribeToLikes,
+  subscribeToPinnedMessage,
   subscribeToStreamEvents,
-  fetchStreamChatHistory,
+  fetchStreamChatSnapshot,
   liveSessionTopic,
   type LiveLotAggregate,
   type LiveStreamChatMessage,
@@ -74,6 +76,12 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
   const [currentLotIndex, setCurrentLotIndex] = useState(0);
   const [viewerCount, setViewerCount] = useState(0);
   const [messages, setMessages] = useState<LiveStreamChatMessage[]>([]);
+  // Host-pinned chat message — session metadata; null when nothing pinned.
+  const [pinnedMessage, setPinnedMessage] = useState<LiveStreamChatMessage | null>(null);
+  // Aggregate like counter — null until the first live.like event is
+  // observed (the host's BroadcastSession DTO carries no likeCount seed,
+  // so the meta chip stays hidden rather than fabricating a count).
+  const [likeCount, setLikeCount] = useState<number | null>(null);
   const [liveSeconds, setLiveSeconds] = useState(0);
   const [lotsSold, setLotsSold] = useState(0);
   const [totalSalesMinor, setTotalSalesMinor] = useState(0);
@@ -155,12 +163,18 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     if (phase !== 'live' || !sessionId) return;
 
     let cancelled = false;
-    void fetchStreamChatHistory(sessionId).then((history) => {
-      if (!cancelled) setMessages(history);
+    void fetchStreamChatSnapshot(sessionId).then((snapshot) => {
+      if (cancelled) return;
+      setMessages(snapshot.messages);
+      setPinnedMessage(snapshot.pinnedMessage);
     }).catch(() => {});
 
     const unsubChat = subscribeToChat(sessionId, (payload) => {
       setMessages((prev) => [...prev.slice(-80), payload.message]);
+    });
+    const unsubPinned = subscribeToPinnedMessage(sessionId, setPinnedMessage);
+    const unsubLikes = subscribeToLikes(sessionId, (payload) => {
+      setLikeCount(payload.totalLikes);
     });
     const unsubViewers = subscribeToViewerCount(sessionId, (payload) => {
       setViewerCount(payload.count);
@@ -255,6 +269,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
           if (dto.closesAt !== undefined) next.closesAt = dto.closesAt;
           if (dto.closedAt !== undefined) next.closedAt = dto.closedAt;
           if (typeof dto.extensionCount === 'number') next.extensionCount = dto.extensionCount;
+          if (dto.buyNowPriceMinor !== undefined) next.buyNowPriceMinor = dto.buyNowPriceMinor;
           // Re-open starts a fresh bidding round — the previous round's
           // bid telemetry must not linger on the panel.
           if (dto.status === 'open') {
@@ -301,13 +316,14 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       const epoch = ++resnapshotEpoch.current;
       void (async () => {
         try {
-          const [{ lots: snapshot }, history] = await Promise.all([
+          const [{ lots: snapshot }, chatSnapshot] = await Promise.all([
             fetchSessionLots(sessionId),
-            fetchStreamChatHistory(sessionId),
+            fetchStreamChatSnapshot(sessionId),
           ]);
           if (cancelled || epoch !== resnapshotEpoch.current) return;
           setLots(snapshot.sort((a, b) => a.lotNumber - b.lotNumber));
-          setMessages(history);
+          setMessages(chatSnapshot.messages);
+          setPinnedMessage(chatSnapshot.pinnedMessage);
         } catch {
           // Keep last-known state — the subscriptions stay live and the
           // next resnapshot signal recovers.
@@ -318,6 +334,8 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     return () => {
       cancelled = true;
       unsubChat();
+      unsubPinned();
+      unsubLikes();
       unsubViewers();
       unsubBids();
       unsubEvents();
@@ -408,6 +426,8 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       setCurrentLotIndex(0);
       setViewerCount(0);
       setMessages([]);
+      setPinnedMessage(null);
+      setLikeCount(null);
       setLotsSold(0);
       setTotalSalesMinor(0);
       setSettlementStatus(null);
@@ -520,6 +540,8 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     setSettlementStatus,
     viewerCount,
     messages,
+    pinnedMessage,
+    likeCount,
     liveSeconds,
     lotsSold,
     totalSalesMinor,

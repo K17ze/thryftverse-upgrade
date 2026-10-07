@@ -33,9 +33,15 @@ const bidHandlers: Array<(p: BidPayload) => void> = [];
 const eventHandlers: Array<(e: StreamEvt) => void> = [];
 const chatHandlers: Array<(p: unknown) => void> = [];
 const viewerHandlers: Array<(p: { count: number }) => void> = [];
+// H-6 — the host surface also consumes the like aggregate and the
+// pinned-message channel.
+const likeHandlers: Array<(p: { sessionId?: string; totalLikes: number }) => void> = [];
+const pinnedHandlers: Array<(m: unknown) => void> = [];
 
 const fetchSessionLotsMock = vi.fn<(id: string) => Promise<{ lots: unknown[] }>>();
-const fetchStreamChatHistoryMock = vi.fn<(id: string) => Promise<unknown[]>>();
+const fetchStreamChatSnapshotMock = vi.fn<
+  (id: string) => Promise<{ messages: unknown[]; pinnedMessage: unknown | null }>
+>();
 
 vi.mock('../services/liveShoppingApi', () => ({
   scheduleLot: (sessionId: string, params: { listingId: string; lotNumber: number; startPriceMinor?: number }) =>
@@ -60,11 +66,19 @@ vi.mock('../services/liveShoppingApi', () => ({
     bidHandlers.push(cb);
     return () => {};
   },
+  subscribeToLikes: (_id: string, cb: (p: { sessionId?: string; totalLikes: number }) => void) => {
+    likeHandlers.push(cb);
+    return () => {};
+  },
+  subscribeToPinnedMessage: (_id: string, cb: (m: unknown) => void) => {
+    pinnedHandlers.push(cb);
+    return () => {};
+  },
   subscribeToStreamEvents: (_id: string, cb: (e: StreamEvt) => void) => {
     eventHandlers.push(cb);
     return () => {};
   },
-  fetchStreamChatHistory: (id: string) => fetchStreamChatHistoryMock(id),
+  fetchStreamChatSnapshot: (id: string) => fetchStreamChatSnapshotMock(id),
   liveSessionTopic: (id: string) => `live.session:${id}`,
 }));
 
@@ -240,9 +254,11 @@ beforeEach(() => {
   eventHandlers.length = 0;
   chatHandlers.length = 0;
   viewerHandlers.length = 0;
+  likeHandlers.length = 0;
+  pinnedHandlers.length = 0;
   resnapshotHandlers.clear();
   fetchSessionLotsMock.mockReset();
-  fetchStreamChatHistoryMock.mockReset().mockResolvedValue([]);
+  fetchStreamChatSnapshotMock.mockReset().mockResolvedValue({ messages: [], pinnedMessage: null });
   latest = null;
 });
 
@@ -373,6 +389,42 @@ describe('useSellerBroadcast — lot_update lifecycle merge (H-1)', () => {
       resnapshotHandlers.forEach((h) => h('chat.conv-9'));
     });
     expect(fetchSessionLotsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSellerBroadcast — likes & pinned chat on the host surface (H-6)', () => {
+  const emitLike = async (totalLikes: number) => act(async () => {
+    likeHandlers.forEach((cb) => cb({ sessionId: 's1', totalLikes }));
+  });
+  const emitPinned = async (message: unknown | null) => act(async () => {
+    pinnedHandlers.forEach((cb) => cb(message));
+  });
+
+  it('no like count is shown until the first live.like event lands', async () => {
+    await goLive();
+    // The BroadcastSession DTO carries no like seed — the meta chip stays
+    // hidden rather than fabricating a zero.
+    expect(latest?.likeCount).toBeNull();
+
+    await emitLike(3);
+    expect(latest?.likeCount).toBe(3);
+    await emitLike(9);
+    expect(latest?.likeCount).toBe(9);
+  });
+
+  it('the pinned message seeds from the chat snapshot and converges on pin/unpin', async () => {
+    const pinned = {
+      id: 'msg-1', streamId: 's1', userId: 'v-1', userName: 'sophie_k',
+      message: 'All lots ship today', timestamp: '2026-10-10T10:01:00.000Z',
+      type: 'message', isSeller: false };
+    fetchStreamChatSnapshotMock.mockResolvedValue({ messages: [pinned], pinnedMessage: pinned });
+    await goLive();
+    expect(latest?.pinnedMessage).toMatchObject({ id: 'msg-1' });
+
+    await emitPinned({ ...pinned, id: 'msg-2', message: 'Reserve lowered' });
+    expect(latest?.pinnedMessage).toMatchObject({ id: 'msg-2' });
+    await emitPinned(null);
+    expect(latest?.pinnedMessage).toBeNull();
   });
 });
 

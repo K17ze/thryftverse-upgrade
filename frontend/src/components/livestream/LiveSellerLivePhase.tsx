@@ -30,6 +30,7 @@ import { useLiveChatComposer } from '../../hooks/livestream';
 import {
   fetchLiveStreamMutedViewers,
   moderateLiveStreamViewer,
+  setLiveChatPinnedMessage,
   type LiveStreamChatMessage } from '../../services/liveShoppingApi';
 import { useToast } from '../../context/ToastContext';
 import { useStore } from '../../store/useStore';
@@ -57,6 +58,12 @@ interface LiveSellerLivePhaseProps {
   viewerCount: number;
   liveSeconds: number;
   messages: LiveStreamChatMessage[];
+  /** Session-pinned chat message (live.chat.pinned) — rendered atop the
+   *  chat list; null renders nothing. */
+  pinnedMessage?: LiveStreamChatMessage | null;
+  /** Aggregate like counter — null until the first live.like event is
+   *  observed; the meta chip renders only for a real count. */
+  likeCount?: number | null;
   /** Lot command surface — rendered between the preview and the chat. */
   lotPanel: React.ReactNode;
 }
@@ -73,6 +80,8 @@ export function LiveSellerLivePhase({
   viewerCount,
   liveSeconds,
   messages,
+  pinnedMessage,
+  likeCount,
   lotPanel }: LiveSellerLivePhaseProps) {
   const { colors } = useAppTheme();
   const { height: SCREEN_HEIGHT } = useWindowDimensions();
@@ -134,28 +143,75 @@ export function LiveSellerLivePhase({
     });
   }, [show]);
 
-  const openViewerActions = useCallback((item: LiveStreamChatMessage) => {
+  // Pinned chat (H-6): the host pins/unpins any visible message via
+  // long-press. The pin write goes through the chat-pinned route; state
+  // converges through live.chat.pinned/unpinned on the session topic, so
+  // no local write happens here — a failed call only toasts.
+  const runPinAction = useCallback((item: LiveStreamChatMessage) => {
+    const isPinned = pinnedMessage?.id === item.id;
+    void setLiveChatPinnedMessage(item.streamId, isPinned ? null : item.id).then((res) => {
+      if (!res.ok) show(t('liveModeration.failedToast'), 'error');
+    });
+  }, [pinnedMessage, show]);
+
+  const openMessageActions = useCallback((item: LiveStreamChatMessage) => {
     const name = item.userName || item.userId;
     const isMuted = mutedViewerIds.has(item.userId);
+    // Pin applies to any visible message (the host's own included);
+    // mute/kick only apply to viewer rows.
+    const moderatable = !item.isSeller && item.userId !== hostUserId;
+    const isPinned = pinnedMessage?.id === item.id;
     Alert.alert(
-      t('liveModeration.actionsTitle'),
-      name,
+      moderatable ? t('liveModeration.actionsTitle') : t('liveModeration.messageActionsTitle'),
+      moderatable ? name : undefined,
       [
         {
-          text: isMuted
-            ? t('liveModeration.unmuteAction')
-            : t('liveModeration.muteAction'),
-          onPress: () => runViewerAction(item, isMuted ? 'unmute' : 'mute'),
+          text: isPinned
+            ? t('liveModeration.unpinAction')
+            : t('liveModeration.pinAction'),
+          onPress: () => runPinAction(item),
         },
+        ...(moderatable
+          ? [
+              {
+                text: isMuted
+                  ? t('liveModeration.unmuteAction')
+                  : t('liveModeration.muteAction'),
+                onPress: () => runViewerAction(item, isMuted ? 'unmute' : 'mute'),
+              },
+              {
+                text: t('liveModeration.kickAction'),
+                style: 'destructive' as const,
+                onPress: () => runViewerAction(item, 'kick'),
+              },
+            ]
+          : []),
+        { text: t('liveModeration.cancelAction'), style: 'cancel' as const },
+      ],
+    );
+  }, [hostUserId, mutedViewerIds, pinnedMessage, runPinAction, runViewerAction]);
+
+  // The pinned row itself offers unpin on long-press — the pinned message
+  // can be older than the visible window and missing from the list, so
+  // the banner is the only place it can always be cleared.
+  const confirmUnpin = useCallback(() => {
+    if (!sessionId) return;
+    Alert.alert(
+      t('liveModeration.messageActionsTitle'),
+      undefined,
+      [
         {
-          text: t('liveModeration.kickAction'),
-          style: 'destructive',
-          onPress: () => runViewerAction(item, 'kick'),
+          text: t('liveModeration.unpinAction'),
+          onPress: () => {
+            void setLiveChatPinnedMessage(sessionId, null).then((res) => {
+              if (!res.ok) show(t('liveModeration.failedToast'), 'error');
+            });
+          },
         },
         { text: t('liveModeration.cancelAction'), style: 'cancel' },
       ],
     );
-  }, [mutedViewerIds, runViewerAction]);
+  }, [sessionId, show]);
 
   // Stage caption — every publish state is stated truthfully; nothing
   // claims the camera is broadcasting when it is not.
@@ -181,18 +237,29 @@ export function LiveSellerLivePhase({
         </View>
       );
     }
-    // Host moderation: only viewer messages are actionable — the host's own
-    // rows (isSeller) and system rows never expose the sheet.
+    // Host actions: every visible message is pinnable, so long-press opens
+    // the message sheet on all non-system rows; mute/kick are added inside
+    // only for viewer rows.
     const moderatable = !item.isSeller && item.userId !== hostUserId;
     const isMuted = mutedViewerIds.has(item.userId);
+    const isPinned = pinnedMessage?.id === item.id;
     return (
       <Pressable
         style={[styles.chatRow, { borderBottomColor: colors.border }]}
-        onLongPress={moderatable ? () => openViewerActions(item) : undefined}
-        accessibilityRole={moderatable ? 'button' : 'text'}
-        accessibilityLabel={`${item.userName}: ${item.message}`}
-        accessibilityHint={moderatable ? t('liveModeration.a11yHint') : undefined}
+        onLongPress={() => openMessageActions(item)}
+        accessibilityRole="button"
+        accessibilityLabel={
+          isPinned
+            ? `${item.userName}: ${item.message} — pinned`
+            : `${item.userName}: ${item.message}`
+        }
+        accessibilityHint={t('liveModeration.a11yHint')}
       >
+        {isPinned ? (
+          <Text style={[styles.chatMutedTag, { color: colors.textMuted }]}>
+            {t('liveChat.pinned')}{'  '}
+          </Text>
+        ) : null}
         <Text style={styles.chatLine} numberOfLines={2}>
           <Text style={[styles.chatSender, { color: colors.textMuted }]}>
             {item.userName}{'  '}
@@ -206,7 +273,7 @@ export function LiveSellerLivePhase({
         </Text>
       </Pressable>
     );
-  }, [colors, styles, hostUserId, mutedViewerIds, openViewerActions]);
+  }, [colors, styles, hostUserId, mutedViewerIds, pinnedMessage, openMessageActions, t]);
 
   return (
     <FlagshipScreen
@@ -269,6 +336,19 @@ export function LiveSellerLivePhase({
                   {formatClock(liveSeconds)}
                 </Text>
               </View>
+              {/* Like aggregate — appears only once a real live.like total
+                  has been observed; no seed count is fabricated. */}
+              {likeCount != null && likeCount > 0 ? (
+                <View
+                  style={styles.liveMetaItem}
+                  accessibilityLabel={`${likeCount} likes`}
+                >
+                  <AppIcon name="heart" size={IconSize.xs} color="textSecondary" accessible={false} />
+                  <Text style={[styles.liveMetaText, { color: colors.textSecondary }]}>
+                    {likeCount}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </View>
           <Text style={[styles.previewCaption, { color: colors.textMuted }]}>
@@ -289,8 +369,32 @@ export function LiveSellerLivePhase({
         {/* Lot command — flat panel, status + real actions */}
         {lotPanel}
 
-        {/* Chat — flat list with hairlines; long-press a viewer row for
-            host moderation (mute/unmute/remove) */}
+        {/* Chat — flat list with hairlines; long-press any message for
+            host actions (pin/unpin always; mute/remove on viewer rows).
+            The pinned message sits atop the list; long-press it to unpin
+            when the source row has scrolled out of the window. */}
+        {pinnedMessage ? (
+          <Pressable
+            style={[styles.chatRow, styles.pinnedRow, { borderBottomColor: colors.border }]}
+            onLongPress={confirmUnpin}
+            accessibilityRole="button"
+            accessibilityLabel={`Pinned message from ${pinnedMessage.userName}: ${pinnedMessage.message}`}
+            accessibilityHint={t('liveModeration.unpinHint')}
+          >
+            <AppIcon name="pin" size={IconSize.xs} color="textMuted" accessible={false} />
+            <Text style={styles.chatLine} numberOfLines={2}>
+              <Text style={[styles.chatMutedTag, { color: colors.textMuted }]}>
+                {t('liveChat.pinned')}{'  '}
+              </Text>
+              <Text style={[styles.chatSender, { color: colors.textMuted }]}>
+                {pinnedMessage.userName}{'  '}
+              </Text>
+              <Text style={[styles.chatText, { color: colors.textPrimary }]}>
+                {pinnedMessage.message}
+              </Text>
+            </Text>
+          </Pressable>
+        ) : null}
         <FlatList
           ref={chatListRef}
           data={messages}

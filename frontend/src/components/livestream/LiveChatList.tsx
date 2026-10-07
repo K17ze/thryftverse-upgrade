@@ -12,13 +12,19 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useStore } from '../../store/useStore';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { reportLiveChatMessage, type LiveStreamChatMessage } from '../../services/liveShoppingApi';
 
 interface LiveChatListProps {
   messages: LiveStreamChatMessage[];
+  /** Host-pinned message (live.chat.pinned / GET /chat pinnedMessage).
+   *  Rendered as a quiet pinned row atop the list; nothing renders when
+   *  absent — a pinned row is never stubbed. */
+  pinnedMessage?: LiveStreamChatMessage | null;
 }
 
-export function LiveChatList({ messages }: LiveChatListProps) {
+export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
   const { colors } = useAppTheme();
   const { height: screenHeight } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -87,16 +93,39 @@ export function LiveChatList({ messages }: LiveChatListProps) {
   }, [colors, styles, t, viewerUserId, confirmReport]);
 
   return (
-    <FlatList
-      ref={chatListRef}
-      data={messages}
-      keyExtractor={(item) => item.id}
-      renderItem={renderChatMessage}
-      style={styles.chatList}
-      contentContainerStyle={styles.chatListContent}
-      onContentSizeChange={() => chatListRef.current?.scrollToEnd({ animated: !reducedMotion })}
-      showsVerticalScrollIndicator={false}
-    />
+    <View>
+      {/* Pinned message — hairline grammar, same sender/text treatment as
+          a chat row so it reads as a message, not a banner. */}
+      {pinnedMessage ? (
+        <View
+          style={styles.pinnedRow}
+          accessibilityLabel={`Pinned message from ${pinnedMessage.userName}: ${pinnedMessage.message}`}
+        >
+          <AppIcon name="pin" size={IconSize.xs} color="scrimTextSecondary" accessible={false} />
+          <Text style={styles.chatLine} numberOfLines={2}>
+            <Text style={[styles.chatSellerMark, { color: colors.scrimTextSecondary }]}>
+              {t('chat.pinned')}{'  '}
+            </Text>
+            <Text style={[styles.chatSender, { color: colors.scrimTextSecondary }]}>
+              {pinnedMessage.userName}{'  '}
+            </Text>
+            <Text style={[styles.chatText, { color: colors.scrimTextPrimary }]}>
+              {pinnedMessage.message}
+            </Text>
+          </Text>
+        </View>
+      ) : null}
+      <FlatList
+        ref={chatListRef}
+        data={messages}
+        keyExtractor={(item) => item.id}
+        renderItem={renderChatMessage}
+        style={styles.chatList}
+        contentContainerStyle={styles.chatListContent}
+        onContentSizeChange={() => chatListRef.current?.scrollToEnd({ animated: !reducedMotion })}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
   );
 }
 
@@ -106,6 +135,14 @@ const createStyles = (colors: ThemeColors, screenHeight: number) => StyleSheet.c
     maxHeight: screenHeight * 0.28 },
   chatListContent: {
     paddingHorizontal: Space.md },
+  pinnedRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.xs,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.14)' },
   chatRow: {
     paddingVertical: Space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,

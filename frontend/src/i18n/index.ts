@@ -1999,6 +1999,12 @@ export const EN_TRANSLATIONS = {
   'liveModeration.kickedToast': '{name} removed from the stream',
   'liveModeration.failedToast': "Couldn't update the viewer — try again",
   'liveModeration.a11yHint': 'Long-press for viewer moderation actions',
+  // ── Live stream pinned chat (H-6) — the pin sheet applies to any
+  // visible message; mute/kick stay viewer-scoped inside it. ──
+  'liveModeration.messageActionsTitle': 'Message actions',
+  'liveModeration.pinAction': 'Pin message',
+  'liveModeration.unpinAction': 'Unpin message',
+  'liveModeration.unpinHint': 'Long-press to unpin this message',
 
   // ── Live stream: end-stream confirmation + host composer (H-2) ──
   // The confirm copy mirrors the real /end contract: the backend notifies
@@ -2010,6 +2016,7 @@ export const EN_TRANSLATIONS = {
   'liveEnd.confirmAction': 'End stream',
   'liveEnd.cancelAction': 'Keep streaming',
   'liveChat.hostPlaceholder': 'Message your viewers',
+  'liveChat.pinned': 'Pinned',
 
   // ── Model Registry (operator surface, migration 144) ──────────────────────
   'modelRegistry.title': 'Model registry',

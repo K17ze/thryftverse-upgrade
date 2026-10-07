@@ -30,7 +30,9 @@ import {
   subscribeToViewerCount,
   subscribeToBids,
   subscribeToLotChanges,
-  fetchStreamChatHistory,
+  subscribeToLikes,
+  subscribeToPinnedMessage,
+  fetchStreamChatSnapshot,
   liveSessionTopic,
   type ViewerModerationEventPayload } from '../../services/liveShoppingApi';
 import { useRealtimeSafe } from '../../platform/realtime';
@@ -41,7 +43,13 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const [stream, setStream] = useState<LiveStream | null>(null);
   const [messages, setMessages] = useState<LiveStreamChatMessage[]>([]);
+  // Host-pinned chat message — session metadata resolved through the
+  // visible-only predicate; null when nothing is pinned.
+  const [pinnedMessage, setPinnedMessage] = useState<LiveStreamChatMessage | null>(null);
   const [viewerCount, setViewerCount] = useState(0);
+  // Aggregate like counter — seeded from the session DTO, then owned by
+  // the live.like broadcast (monotonic server-side).
+  const [likeCount, setLikeCount] = useState(0);
   // Host moderation (R48): true while the server reports this viewer muted —
   // the composer disables and sends are server-rejected anyway.
   const [viewerMuted, setViewerMuted] = useState(false);
@@ -63,6 +71,8 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
   useEffect(() => {
     let cancelled = false;
     let unsubChat: (() => void) | null = null;
+    let unsubPinned: (() => void) | null = null;
+    let unsubLikes: (() => void) | null = null;
     let unsubViewer: (() => void) | null = null;
     let unsubBids: (() => void) | null = null;
     let unsubLotChanges: (() => void) | null = null;
@@ -83,6 +93,7 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
 
         setStream(connected);
         setViewerCount(connected.viewerCount);
+        setLikeCount(connected.likeCount);
 
         // Non-live sessions render their own states — an ended session gets
         // the ended screen (no summary: stats only exist for a stream the
@@ -125,12 +136,19 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
           });
         }
 
-        const history = await fetchStreamChatHistory(sessionId);
+        const chatSnapshot = await fetchStreamChatSnapshot(sessionId);
         if (cancelled) return;
-        setMessages(history);
+        setMessages(chatSnapshot.messages);
+        setPinnedMessage(chatSnapshot.pinnedMessage);
 
         unsubChat = subscribeToChat(sessionId, (payload) => {
           setMessages((prev) => [...prev.slice(-80), payload.message]);
+        });
+
+        unsubPinned = subscribeToPinnedMessage(sessionId, setPinnedMessage);
+
+        unsubLikes = subscribeToLikes(sessionId, (payload) => {
+          setLikeCount(payload.totalLikes);
         });
 
         unsubViewer = subscribeToViewerCount(sessionId, (payload) => {
@@ -178,6 +196,7 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
             highBidderId?: string | null;
             winnerId?: string | null;
             orderId?: string | null;
+            buyNowPriceMinor?: number | null;
           } | null;
           // lot.opened carries the immutable listing snapshot (title/image).
           const snapshot = (raw.snapshot ?? null) as {
@@ -202,6 +221,13 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
                 next.currentPrice = Math.max(prev.currentPrice, dto.highBidMinor / 100);
               }
               if (dto.highBidderId !== undefined) next.highBidderId = dto.highBidderId;
+              // The buy-now price is immutable after schedule — keep the
+              // dock affordance in step with the authoritative aggregate.
+              if (dto.buyNowPriceMinor !== undefined) {
+                next.buyNowPrice = dto.buyNowPriceMinor != null
+                  ? dto.buyNowPriceMinor / 100
+                  : undefined;
+              }
               if (dto.status === 'open' || dto.status === 'closing') {
                 next.status = 'active';
               } else if (dto.status === 'sold') {
@@ -270,11 +296,13 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
               setConnectionState('error');
               return;
             }
-            const history = await fetchStreamChatHistory(sessionId);
+            const chatSnapshot = await fetchStreamChatSnapshot(sessionId);
             if (cancelled || epoch !== resnapshotEpochRef.current) return;
             setStream(snapshot);
             setViewerCount(snapshot.viewerCount);
-            setMessages(history);
+            setLikeCount(snapshot.likeCount);
+            setMessages(chatSnapshot.messages);
+            setPinnedMessage(chatSnapshot.pinnedMessage);
             if (snapshot.status === 'ended') {
               setConnectionState('ended');
               return;
@@ -323,6 +351,8 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     return () => {
       cancelled = true;
       unsubChat?.();
+      unsubPinned?.();
+      unsubLikes?.();
       unsubViewer?.();
       unsubBids?.();
       unsubLotChanges?.();
@@ -343,6 +373,8 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     setConnectionState('connecting');
     setStream(null);
     setMessages([]);
+    setPinnedMessage(null);
+    setLikeCount(0);
     setStreamEndSummary(null);
     setCurrentLot(null);
     setSellerIdentity(null);
@@ -353,7 +385,13 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     connectionState,
     stream,
     messages,
+    pinnedMessage,
     viewerCount,
+    likeCount,
+    /** Applies the server's confirmed like total — the live.like
+     *  broadcast is authoritative; this exists so the liker's own POST
+     *  response updates the count without waiting for the echo. */
+    setLikeCount,
     sellerIdentity,
     streamEndSummary,
     currentLot,

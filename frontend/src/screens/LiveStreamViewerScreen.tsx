@@ -7,10 +7,11 @@
  * flat list with hairlines, not a card stack. The commerce dock is a single
  * contained panel: current lot, price, and bid/buy actions.
  *
- * Truthful UI (AGENTS §11): viewer counts, chat, bids and lot state come
- * from the realtime contract only. Capabilities the backend does not
- * expose (likes, buy-now price, winner badge on real lots) are omitted —
- * never fabricated. Video playback needs the LiveKit room: when the session
+ * Truthful UI (AGENTS §11): viewer counts, likes, chat, bids and lot
+ * state come from the realtime contract only. Capabilities the backend
+ * does not expose (a buy-now price on auction-only lots, a winner badge
+ * before settlement) are omitted — never fabricated. Video playback needs
+ * the LiveKit room: when the session
  * carries no token, or the native module is unavailable, the stage states
  * it plainly instead of pretending to play.
  *
@@ -39,6 +40,7 @@ import {
   useLiveStreamSession,
   useLiveBidActions,
   useLiveChatComposer,
+  useLiveReactions,
   useLiveSellerActions } from '../hooks/livestream';
 import { LiveStreamTopChrome } from '../components/livestream/LiveStreamTopChrome';
 import { LiveChatList } from '../components/livestream/LiveChatList';
@@ -82,7 +84,10 @@ export function LiveStreamViewerScreen() {
     connectionState,
     stream,
     messages,
+    pinnedMessage,
     viewerCount,
+    likeCount,
+    setLikeCount,
     sellerIdentity,
     streamEndSummary,
     currentLot,
@@ -115,6 +120,11 @@ export function LiveStreamViewerScreen() {
     handleFollowToggle } = useLiveSellerActions({ sellerId: stream?.sellerId, sellerName: sellerIdentity?.name });
 
   const { chatInput, setChatInput, handleSendChat } = useLiveChatComposer(sessionId);
+
+  // Reactions — the heart beside the composer. sendLike is paced
+  // client-side (≤ ~3/sec) so taps never exhaust the server's per-viewer
+  // bucket; the count converges through the live.like broadcast.
+  const { sendLike } = useLiveReactions(sessionId, setLikeCount);
 
   const goBack = useCallback(() => navigation.goBack(), [navigation]);
 
@@ -217,8 +227,9 @@ export function LiveStreamViewerScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
-        {/* Chat — flat rows with hairlines over the stage */}
-        <LiveChatList messages={messages} />
+        {/* Chat — flat rows with hairlines over the stage; the host's
+            pinned message sits atop the list when one is set */}
+        <LiveChatList messages={messages} pinnedMessage={pinnedMessage} />
 
         {/* Lot status + winner checkout, then the single contained panel */}
         {currentLot ? (
@@ -240,6 +251,8 @@ export function LiveStreamViewerScreen() {
           onChangeText={setChatInput}
           onSend={handleSendChat}
           muted={viewerMuted}
+          onLike={sendLike}
+          likeCount={likeCount}
         />
       </KeyboardAvoidingView>
 

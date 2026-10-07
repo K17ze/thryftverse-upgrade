@@ -202,6 +202,13 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
   chatRow: {
     paddingVertical: Space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth },
+  // Pinned message row — sits above the list (outside its content
+  // padding), same hairline separator as a chat row.
+  pinnedRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.xs / 2,
+    paddingHorizontal: Space.md },
   chatLine: {
     flexShrink: 1 },
   chatSender: {

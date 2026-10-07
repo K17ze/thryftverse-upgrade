@@ -19,18 +19,32 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 // ── Service boundary ─────────────────────────────────────────────────────
 const connectToStreamMock = vi.fn<(id: string) => Promise<unknown>>();
-const fetchStreamChatHistoryMock = vi.fn<(id: string) => Promise<unknown[]>>();
+const fetchStreamChatSnapshotMock = vi.fn<
+  (id: string) => Promise<{ messages: unknown[]; pinnedMessage: unknown | null }>
+>();
 const disconnectFromStreamMock = vi.fn();
+// Captured realtime subscribers — the hook routes live.like and the
+// pinned/unpinned pair through these.
+const likeHandlers: Array<(p: { sessionId?: string; totalLikes: number }) => void> = [];
+const pinnedHandlers: Array<(m: unknown) => void> = [];
 
 vi.mock('../services/liveShoppingApi', () => ({
   connectToStream: (id: string) => connectToStreamMock(id),
   disconnectFromStream: (id: string) => disconnectFromStreamMock(id),
-  fetchStreamChatHistory: (id: string) => fetchStreamChatHistoryMock(id),
+  fetchStreamChatSnapshot: (id: string) => fetchStreamChatSnapshotMock(id),
   subscribeToStreamEvents: () => () => {},
   subscribeToChat: () => () => {},
   subscribeToViewerCount: () => () => {},
   subscribeToBids: () => () => {},
   subscribeToLotChanges: () => () => {},
+  subscribeToLikes: (_id: string, cb: (p: { sessionId?: string; totalLikes: number }) => void) => {
+    likeHandlers.push(cb);
+    return () => {};
+  },
+  subscribeToPinnedMessage: (_id: string, cb: (m: unknown) => void) => {
+    pinnedHandlers.push(cb);
+    return () => {};
+  },
   liveSessionTopic: (id: string) => `live.session:${id}`,
 }));
 
@@ -133,10 +147,29 @@ async function mount() {
   return renderer;
 }
 
+const emitLike = async (payload: { sessionId?: string; totalLikes: number }) =>
+  act(async () => { likeHandlers.forEach((cb) => cb(payload)); });
+const emitPinned = async (message: unknown | null) =>
+  act(async () => { pinnedHandlers.forEach((cb) => cb(message)); });
+
+const makeChatMessage = (overrides: Record<string, unknown> = {}) => ({
+  id: 'msg-1',
+  streamId: 'session-1',
+  userId: 'viewer-9',
+  userName: 'sophie_k',
+  message: 'Size runs small!',
+  timestamp: '2026-09-20T10:01:00.000Z',
+  type: 'message',
+  isSeller: false,
+  ...overrides,
+});
+
 beforeEach(() => {
   connectToStreamMock.mockReset().mockResolvedValue(makeStream());
-  fetchStreamChatHistoryMock.mockReset().mockResolvedValue([]);
+  fetchStreamChatSnapshotMock.mockReset().mockResolvedValue({ messages: [], pinnedMessage: null });
   disconnectFromStreamMock.mockReset();
+  likeHandlers.length = 0;
+  pinnedHandlers.length = 0;
   stateHandlers.clear();
   resnapshotHandlers.clear();
   latest = null;
@@ -173,14 +206,14 @@ describe('useLiveStreamSession — resnapshot & reconnecting (R8)', () => {
     // The resnapshot kicked off a fresh snapshot fetch while the flag shows
     // the feed is stale.
     expect(connectToStreamMock).toHaveBeenCalledTimes(2);
-    expect(fetchStreamChatHistoryMock).toHaveBeenCalledTimes(1); // initial only — pending second call below
+    expect(fetchStreamChatSnapshotMock).toHaveBeenCalledTimes(1); // initial only — pending second call below
     expect(latest?.reconnecting).toBe(true);
 
     await act(async () => {
       pendingSnapshot.resolve(makeStream({ viewerCount: 250 }));
     });
 
-    expect(fetchStreamChatHistoryMock).toHaveBeenCalledTimes(2);
+    expect(fetchStreamChatSnapshotMock).toHaveBeenCalledTimes(2);
     expect(latest?.reconnecting).toBe(false);
     expect(latest?.connectionState).toBe('live');
     expect(latest?.viewerCount).toBe(250);
@@ -241,5 +274,74 @@ describe('useLiveStreamSession — resnapshot & reconnecting (R8)', () => {
 
     expect(latest?.connectionState).toBe('ended');
     expect(latest?.reconnecting).toBe(false);
+  });
+});
+
+describe('useLiveStreamSession — likes & pinned chat (H-6)', () => {
+  it('seeds the like count from the session DTO and tracks live.like totals', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ likeCount: 12 }));
+    await mount();
+    expect(latest?.likeCount).toBe(12);
+
+    await emitLike({ sessionId: 'session-1', totalLikes: 13 });
+    expect(latest?.likeCount).toBe(13);
+
+    // The aggregate is authoritative — it replaces, never increments.
+    await emitLike({ sessionId: 'session-1', totalLikes: 20 });
+    expect(latest?.likeCount).toBe(20);
+  });
+
+  it('seeds the pinned message from the chat snapshot and converges on pin/unpin', async () => {
+    const pinned = makeChatMessage();
+    fetchStreamChatSnapshotMock.mockResolvedValue({ messages: [pinned], pinnedMessage: pinned });
+    await mount();
+    expect(latest?.pinnedMessage).toMatchObject({ id: 'msg-1' });
+
+    // Host pinned a different message — the event resolves the new pin.
+    const next = makeChatMessage({ id: 'msg-2', message: 'Bid increments are £5' });
+    await emitPinned(next);
+    expect(latest?.pinnedMessage).toMatchObject({ id: 'msg-2' });
+
+    // Unpin clears the row — null, never a stale leftover.
+    await emitPinned(null);
+    expect(latest?.pinnedMessage).toBeNull();
+  });
+
+  it('a resnapshot re-seeds likes and pinned state from the canonical fetch', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ likeCount: 4 }));
+    await mount();
+    await emitLike({ sessionId: 'session-1', totalLikes: 9 });
+    expect(latest?.likeCount).toBe(9);
+    expect(latest?.pinnedMessage).toBeNull();
+
+    const pinned = makeChatMessage({ id: 'msg-9', message: 'Ships worldwide' });
+    connectToStreamMock.mockResolvedValue(makeStream({ likeCount: 30 }));
+    fetchStreamChatSnapshotMock.mockResolvedValue({ messages: [], pinnedMessage: pinned });
+
+    await act(async () => {
+      emitResnapshot('live.session:session-1');
+    });
+
+    expect(latest?.likeCount).toBe(30);
+    expect(latest?.pinnedMessage).toMatchObject({ id: 'msg-9' });
+  });
+
+  it('retry clears pinned + like state so a stale session never bleeds through', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ likeCount: 5 }));
+    fetchStreamChatSnapshotMock.mockResolvedValue({
+      messages: [], pinnedMessage: makeChatMessage() });
+    await mount();
+    expect(latest?.pinnedMessage).not.toBeNull();
+    expect(latest?.likeCount).toBe(5);
+
+    connectToStreamMock.mockResolvedValue(makeStream({ likeCount: 0 }));
+    fetchStreamChatSnapshotMock.mockResolvedValue({ messages: [], pinnedMessage: null });
+    await act(async () => {
+      latest?.retry();
+    });
+
+    expect(latest?.pinnedMessage).toBeNull();
+    expect(latest?.likeCount).toBe(0);
+    expect(latest?.connectionState).toBe('live');
   });
 });
