@@ -10,7 +10,7 @@
  */
 
 import type { LiveSession } from '@/lib/data/fixtures-media';
-import { liveSellerOf } from './useLiveSessions';
+import { hostTierLabel, liveSellerOf } from './useLiveSessions';
 import { useSessionPins } from './livePins';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
@@ -58,13 +58,21 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
         {seller?.isVerified ? (
           <Icon name="verified" size={14} className="text-text-primary" filled />
         ) : null}
-        {/* Seller trust — the rating the fixture user carries; live-mode
-            rooms project no rating/tier, so nothing renders there. */}
+        {/* Seller trust — fixture rows carry the User's rating; live
+            rooms project hostRating/hostReviewCount (wave-38-B) — same
+            render path either way, absent fields simply don't render. */}
         {seller?.rating != null ? (
           <span className="tnum flex shrink-0 items-center gap-0.5 text-meta text-text-muted">
             <Icon name="star" size={12} className="text-rating-star" filled />
             {seller.rating.toFixed(1)}
             {seller.reviewCount != null ? ` (${formatCount(seller.reviewCount)})` : ''}
+          </span>
+        ) : null}
+        {/* Programme tier — real only when the room projects hostTier
+            (an active seller_trust_evidence claim). Never fabricated. */}
+        {seller?.tier ? (
+          <span className="clamp-1 min-w-0 shrink text-meta text-text-muted">
+            · {hostTierLabel(seller.tier)}
           </span>
         ) : null}
         {/* Category context — real session field; live-mode rooms

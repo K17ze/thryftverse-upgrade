@@ -49,12 +49,20 @@ function newClientBidId(): string {
   });
 }
 
-/** The wire carries bidder ids only (mapCurrentLotRow — no display name
- *  on the current-lot projection), so the leader shows as the same
- *  masked-id grammar the host moderation panel uses for unresolvable
- *  viewers — a real identity segment, never an invented handle. */
+/** Fallback mask for wires that predate the server's masked-handle
+ *  projection — a real identity segment, never an invented handle. The
+ *  current-lot projection now carries `bidderHandleMasked` (eBay grammar,
+ *  `m***e`), which wins whenever it's present. */
 function maskedBidder(userId: string): string {
   return `bidder ${userId.slice(0, 4)}…`;
+}
+
+/** The leader/winner display handle — the server's masked handle when
+ *  the wire carries it for that id, else the id-masked fallback. */
+function bidderLabel(lot: liveService.LiveLot, userId: string): string {
+  return lot.highBidderId === userId && lot.bidderHandle
+    ? lot.bidderHandle
+    : maskedBidder(userId);
 }
 
 /** A typed custom bid — the contract's own validation floor is "≥ next
@@ -130,7 +138,16 @@ function LotCountdown({
   );
 }
 
-export function LiveLotDock({ session }: { session: LiveSession }) {
+export function LiveLotDock({
+  session,
+  outbid,
+}: {
+  session: LiveSession;
+  /** `live.bid.placed` reported this viewer displaced — the dock renders
+   *  a quiet "You've been outbid" state until they lead again or the
+   *  table rotates (cleared in useLiveRealtimeChannel). */
+  outbid?: { lotId: string | null; at: number } | null;
+}) {
   const realShow =
     DATA_MODE === 'live' && session.status === 'live' && session.isDemo !== true;
   const { currentLot, queue } = useLiveLots(realShow ? session.id : null, realShow ? 'live' : false);
@@ -142,13 +159,23 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
   const [contractOpen, setContractOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
+  const [maxOpen, setMaxOpen] = useState(false);
+  const [maxDraft, setMaxDraft] = useState('');
+  /** The armed ceiling the last bid response committed (maxBidActive ===
+   *  true). Rendered only while the viewer still leads — the moment the
+   *  merged lot state shows someone else ahead, the ceiling is dead and
+   *  the line hides rather than lying about an active defence. */
+  const [armedMax, setArmedMax] = useState<{ lotId: string; ceiling: number } | null>(null);
 
-  // A typed amount belongs to the lot it was opened against — when the
-  // table rotates, the entry collapses rather than bidding a stale
-  // number on the next lot.
+  // A typed amount or armed ceiling belongs to the lot it was opened
+  // against — when the table rotates, entries collapse and the max-bid
+  // line resets rather than carrying a stale state onto the next lot.
   useEffect(() => {
     setCustomOpen(false);
     setCustomDraft('');
+    setMaxOpen(false);
+    setMaxDraft('');
+    setArmedMax(null);
   }, [currentLot?.id]);
 
   if (!realShow) return null;
@@ -158,8 +185,19 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
   const lotLive =
     currentLot != null &&
     (currentLot.status === 'open' || currentLot.status === 'closing');
+  // The SSE channel flagged this viewer displaced by the live bid engine
+  // — rendered only while the merged lot state agrees someone else leads
+  // (a later defence/advance or a re-bid already resolved it).
+  const viewerOutbid =
+    outbid != null &&
+    currentLot != null &&
+    user != null &&
+    (outbid.lotId == null ||
+      outbid.lotId === currentLot.id ||
+      outbid.lotId === currentLot.listingId) &&
+    currentLot.highBidderId !== user.id;
 
-  const bid = async (lot: liveService.LiveLot, amount: number) => {
+  const bid = async (lot: liveService.LiveLot, amount: number, ceiling?: number) => {
     if (bidding || !requireAuth('place_bid')) return;
     setBidding(true);
     try {
@@ -167,6 +205,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
         session.id,
         amount,
         newClientBidId(),
+        ceiling,
       );
       if (!result.success) {
         // The server's reason lands verbatim — "below increment",
@@ -174,13 +213,47 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
         show(result.error ?? 'Bid was not accepted', 'error');
         return;
       }
-      show(`Bid placed — ${formatPrice(amount)}`, 'success');
+      if (result.maxBidActive === true && result.maxBid != null) {
+        // Armed proxy ceiling on the committed row — state reads from the
+        // response flag, not the request (ceiling carry-over means the
+        // resolved row is the truth).
+        setArmedMax({ lotId: lot.id, ceiling: result.maxBid });
+        show(`Max bid set — ${formatPrice(result.maxBid)}`, 'success');
+      } else {
+        // No armed ceiling on the committed row — a displaced ceiling is
+        // dead (isHighBidder false) and a plain leading bid without proxy
+        // drops any stale "Max bid active" line.
+        setArmedMax(null);
+        if (result.isHighBidder === false) {
+          // The incumbent's armed ceiling already beat this bid — a real
+          // outcome, reported as outbid rather than success.
+          show(
+            result.lot != null && result.lot.highBid > 0
+              ? `You've been outbid — the high bid is ${formatPrice(result.lot.highBid)}`
+              : "You've been outbid",
+            'info',
+          );
+        } else {
+          show(`Bid placed — ${formatPrice(amount)}`, 'success');
+        }
+      }
       setCustomOpen(false);
       setCustomDraft('');
+      setMaxOpen(false);
+      setMaxDraft('');
       // The response lot carries the post-resolution state — including
       // the closesAt a snipe bid just pushed out — so the countdown
-      // re-syncs this frame instead of waiting on the 2.5s poll.
-      if (result.lot) {
+      // re-syncs this frame instead of waiting on the 2.5s poll. The
+      // post-bid frame is join-sparse (no title/postage/lotId), so the
+      // merge keeps the previous lot's settled fields rather than
+      // flickering identity and postage until the refetch lands.
+      if (result.rawLot) {
+        const rawLot = result.rawLot;
+        qc.setQueryData<liveService.LiveLot | null>(
+          ['live-current-lot', session.id],
+          (prev) => liveService.mapCurrentLotWire(rawLot, prev),
+        );
+      } else if (result.lot) {
         qc.setQueryData(['live-current-lot', session.id], result.lot);
       }
       void qc.invalidateQueries({ queryKey: ['live-current-lot', session.id] });
@@ -190,9 +263,9 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
     }
   };
 
-  /** The custom-amount commit — an explicit bid, not a proxy ceiling.
-   *  The bid route has no max-bid field; typed amounts ride the same
-   *  POST the increment button uses and clear the same server floor. */
+  /** The custom-amount commit — an explicit bid at the typed price,
+   *  riding the same POST the increment button uses and clearing the
+   *  same server floor. */
   const submitCustom = (e: FormEvent) => {
     e.preventDefault();
     if (!currentLot || bidding) return;
@@ -203,6 +276,21 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
       return;
     }
     void bid(currentLot, amount);
+  };
+
+  /** The max-bid commit — places the current next bid with the typed
+   *  ceiling armed (placeBidSchema: ceiling ≥ amount). The proxy engine
+   *  defends the bidder up to it, second-price style. */
+  const submitMax = (e: FormEvent) => {
+    e.preventDefault();
+    if (!currentLot || bidding) return;
+    const ceiling = parseCustomBid(maxDraft);
+    const floor = nextBid(currentLot);
+    if (ceiling == null || ceiling < floor) {
+      show(`Enter at least ${formatPrice(floor)}`, 'error');
+      return;
+    }
+    void bid(currentLot, floor, ceiling);
   };
 
   return (
@@ -243,13 +331,18 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
                 <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
                   {currentLot.title || `Lot ${currentLot.lotNumber}`}
                 </p>
-                {/* Pre-first-bid postage honesty — the lot wire carries no
-                    shipping figure (the settle path writes postage at
-                    checkout), so the line states where it lands rather
-                    than estimating one. */}
+                {/* Pre-first-bid postage honesty — migration 359 froze the
+                    listing's postage posture onto the lot snapshot. "Free"
+                    only when the seller covers it (payer='seller' + £0) —
+                    a buyer-pays lot stays address-quoted rather than
+                    estimated, even when the wire carries a £0 figure from
+                    a free-shipping flag (payer stays 'buyer'). */}
                 {lotLive && currentLot.highBid <= 0 && (currentLot.bidCount ?? 0) === 0 ? (
                   <p className="mt-0.5 text-meta text-scrim-text-secondary">
-                    Postage is confirmed at checkout
+                    {currentLot.postageGbp === 0 &&
+                    currentLot.postagePayer === 'seller'
+                      ? 'Free postage'
+                      : 'Postage is confirmed at checkout'}
                   </p>
                 ) : null}
                 <p className="tnum mt-0.5 text-caption font-semibold text-scrim-text-primary">
@@ -258,7 +351,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
                       ? `You won · ${formatPrice(currentLot.highBid)}`
                       : `Sold · ${formatPrice(currentLot.highBid)}${
                           currentLot.winnerId != null
-                            ? ` · ${maskedBidder(currentLot.winnerId)}`
+                            ? ` · ${bidderLabel(currentLot, currentLot.winnerId)}`
                             : ''
                         }`
                     : currentLot.status === 'passed' || currentLot.status === 'cancelled'
@@ -275,9 +368,25 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
                   {lotLive && currentLot.highBidderId != null
                     ? user != null && currentLot.highBidderId === user.id
                       ? ' · You’re winning'
-                      : ` · ${maskedBidder(currentLot.highBidderId)}`
+                      : ` · ${bidderLabel(currentLot, currentLot.highBidderId)}`
                     : ''}
                 </p>
+                {/* Armed proxy ceiling — rendered only while the merged
+                    lot state still shows the viewer leading; a displaced
+                    ceiling is dead, so the line goes quiet rather than
+                    reporting a defence that isn't armed. */}
+                {armedMax != null &&
+                armedMax.lotId === currentLot.id &&
+                user != null &&
+                currentLot.highBidderId === user.id ? (
+                  <p className="tnum mt-0.5 text-meta text-scrim-text-secondary">
+                    Max bid {formatPrice(armedMax.ceiling)} — bidding for you
+                  </p>
+                ) : viewerOutbid ? (
+                  <p className="mt-0.5 text-meta font-semibold text-scrim-danger">
+                    You’ve been outbid
+                  </p>
+                ) : null}
                 {currentLot.reservePrice != null &&
                 currentLot.highBid > 0 &&
                 currentLot.highBid < currentLot.reservePrice &&
@@ -296,20 +405,40 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
                   >
                     {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
                   </button>
-                  <button
-                    type="button"
-                    aria-expanded={customOpen}
-                    onClick={() => setCustomOpen((open) => !open)}
-                    className="pressable min-h-6 px-1 text-meta font-medium text-scrim-text-secondary"
-                  >
-                    Custom
-                  </button>
+                  {/* Secondary bid entries — an explicit amount, or an
+                      armed proxy ceiling (the real max-bid engine,
+                      migration 358). Quiet text toggles; one open at a
+                      time so the dock stays one row deep. */}
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      aria-expanded={customOpen}
+                      onClick={() => {
+                        setMaxOpen(false);
+                        setCustomOpen((open) => !open);
+                      }}
+                      className="pressable min-h-6 px-1 text-meta font-medium text-scrim-text-secondary"
+                    >
+                      Custom
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={maxOpen}
+                      onClick={() => {
+                        setCustomOpen(false);
+                        setMaxOpen((open) => !open);
+                      }}
+                      className="pressable min-h-6 px-1 text-meta font-medium text-scrim-text-secondary"
+                    >
+                      Max bid
+                    </button>
+                  </div>
                 </div>
               ) : null}
             </div>
 
-            {/* Custom amount — an explicit bid through the same contract
-                (no proxy ceiling exists on the wire), disclosed floor. */}
+            {/* Custom amount — an explicit bid through the same
+                contract, disclosed floor. */}
             {lotLive && customOpen ? (
               <form
                 onSubmit={submitCustom}
@@ -344,6 +473,56 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
                 >
                   Place bid
                 </button>
+              </form>
+            ) : null}
+
+            {/* Max bid — bids at the current amount with the typed
+                ceiling armed. The engine defends it second-price style:
+                one increment over the challenger, never above the max.
+                "Active" is only claimed when the response says so —
+                an instantly-outbid ceiling is dead on arrival. */}
+            {lotLive && maxOpen ? (
+              <form
+                onSubmit={submitMax}
+                className="border-t border-scrim-text-primary/10 px-2.5 py-2"
+              >
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor={`max-bid-${currentLot.id}`}
+                    className="shrink-0 text-meta text-scrim-text-secondary"
+                  >
+                    Max bid
+                  </label>
+                  <input
+                    id={`max-bid-${currentLot.id}`}
+                    value={maxDraft}
+                    onChange={(e) => setMaxDraft(e.target.value)}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder={formatPrice(nextBid(currentLot))}
+                    aria-describedby={`max-bid-hint-${currentLot.id} max-bid-min-${currentLot.id}`}
+                    className="tnum h-9 min-w-0 flex-1 rounded-md border border-scrim-text-primary/15 bg-transparent px-2.5 text-caption text-scrim-text-primary placeholder:text-scrim-text-tertiary focus:border-scrim-text-secondary focus:outline-none"
+                  />
+                  <span
+                    id={`max-bid-min-${currentLot.id}`}
+                    className="tnum shrink-0 text-meta text-scrim-text-secondary"
+                  >
+                    Min {formatPrice(nextBid(currentLot))}
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={bidding}
+                    className="pressable h-9 shrink-0 rounded-md border border-scrim-text-primary/25 px-3 text-caption font-semibold text-scrim-text-primary disabled:opacity-50"
+                  >
+                    Set max
+                  </button>
+                </div>
+                <p
+                  id={`max-bid-hint-${currentLot.id}`}
+                  className="mt-1 text-meta text-scrim-text-secondary"
+                >
+                  We bid just enough to keep you ahead, up to this.
+                </p>
               </form>
             ) : null}
           </div>

@@ -239,12 +239,32 @@ export function useHostChatModeration({
       case 'live.viewer.kicked': {
         return;
       }
+      case 'live.bid.placed':
+      case 'live.current_lot.update': {
+        // The `lot` payload is the post-resolution current-lot
+        // projection — merge it so the host lot board's price, leader
+        // and countdown move this frame instead of on the next poll.
+        const lot = payload.lot as liveService.BackendCurrentLot | undefined;
+        if (lot && sessionId) {
+          qc.setQueryData<liveService.LiveLot | null>(
+            ['live-current-lot', sessionId],
+            (prev) => {
+              const lotId =
+                typeof payload.lotId === 'string' ? payload.lotId : null;
+              if (prev && lotId && prev.id !== lotId && prev.listingId !== lot.listingId) {
+                return prev;
+              }
+              // Sparse post-resolution frames (no live_lots join) keep
+              // the previous row's settled fields via same-lot carry-over.
+              return liveService.mapCurrentLotWire(lot, prev);
+            },
+          );
+        }
+        void qc.invalidateQueries({ queryKey: ['live-lots', sessionId] });
+        return;
+      }
       default: {
-        if (
-          event.type === 'live.bid.placed' ||
-          event.type === 'live.current_lot.update' ||
-          (event.type?.startsWith('lot.') ?? false)
-        ) {
+        if (event.type?.startsWith('lot.') ?? false) {
           void qc.invalidateQueries({
             queryKey: ['live-current-lot', sessionId],
           });

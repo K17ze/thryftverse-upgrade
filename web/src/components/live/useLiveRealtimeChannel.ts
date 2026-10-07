@@ -46,6 +46,10 @@ export function useLiveRealtimeChannel({
   const [messages, setMessages] = useState<LiveChatMessage[]>([]);
   const [muted, setMuted] = useState(false);
   const [endSummary, setEndSummary] = useState<LiveRoomEndSummary | null>(null);
+  /** The last `live.bid.placed` that displaced THIS viewer — the dock's
+   *  quiet "You've been outbid" state. Cleared when the viewer leads
+   *  again or the table rotates to a new lot. */
+  const [outbid, setOutbid] = useState<{ lotId: string | null; at: number } | null>(null);
 
   const seenIds = useRef(new Set<string>());
 
@@ -200,12 +204,79 @@ export function useLiveRealtimeChannel({
         if (myId && payload.userId === myId) setMuted(false);
         return;
       }
+      case 'live.bid.placed': {
+        // The `lot` payload is the post-resolution current-lot
+        // projection — merge it so the dock's leader, price, bid count
+        // and countdown update this frame instead of on the next poll.
+        // The leader here is the proxy engine's verdict (leadingBidderId
+        // is already folded into lot.highBidderId), so an instantly-
+        // outbid ceiling never flashes "You're winning" off its own echo.
+        const lot = payload.lot as liveService.BackendCurrentLot | undefined;
+        const lotId = typeof payload.lotId === 'string' ? payload.lotId : null;
+        if (lot && sessionId) {
+          qc.setQueryData<liveService.LiveLot | null>(
+            ['live-current-lot', sessionId],
+            (prev) => {
+              // A bid event racing in for a just-closed lot after the
+              // table rotated must not corrupt the new lot's state —
+              // same guard the mobile dock applies.
+              if (prev && lotId && prev.id !== lotId && prev.listingId !== lot.listingId) {
+                return prev;
+              }
+              // The post-resolution frame carries no live_lots join —
+              // same-lot carry-over keeps title/postage/lot identity.
+              return liveService.mapCurrentLotWire(lot, prev);
+            },
+          );
+        }
+        if (myId) {
+          if (payload.outbidUserId === myId) {
+            setOutbid({ lotId, at: Date.now() });
+          } else if (payload.leadingBidderId === myId) {
+            setOutbid((prev) => (prev && prev.lotId === lotId ? null : prev));
+          }
+        }
+        // The queue rows carry bid counts the merge can't supply.
+        void qc.invalidateQueries({ queryKey: ['live-lots', sessionId] });
+        return;
+      }
+      case 'live.current_lot.update': {
+        // The pin moved — the payload's lot is the full projection, so
+        // the dock swaps lots this frame (title/image/postage included).
+        const lot = payload.lot as liveService.BackendCurrentLot | undefined;
+        if (lot && sessionId) {
+          qc.setQueryData<liveService.LiveLot | null>(
+            ['live-current-lot', sessionId],
+            (prev) => liveService.mapCurrentLotWire(lot, prev),
+          );
+        }
+        setOutbid(null); // outbid notices never carry across lots
+        void qc.invalidateQueries({ queryKey: ['live-lots', sessionId] });
+        return;
+      }
       default: {
-        if (
-          event.type === 'live.bid.placed' ||
-          event.type === 'live.current_lot.update' ||
-          (event.type?.startsWith('lot.') ?? false)
-        ) {
+        if (event.type === 'lot.extension' && sessionId) {
+          // Anti-snipe — the extension frame carries the new deadline, so
+          // every viewer's countdown re-syncs now rather than on a poll.
+          const closesAt =
+            typeof payload.closesAt === 'string' ? payload.closesAt : null;
+          const extensionCount =
+            typeof payload.extensionCount === 'number' ? payload.extensionCount : null;
+          if (closesAt != null || extensionCount != null) {
+            qc.setQueryData<liveService.LiveLot | null>(
+              ['live-current-lot', sessionId],
+              (prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      closesAt: closesAt ?? prev.closesAt,
+                      extensionCount: extensionCount ?? prev.extensionCount,
+                    }
+                  : prev,
+            );
+          }
+        }
+        if (event.type?.startsWith('lot.') ?? false) {
           void qc.invalidateQueries({
             queryKey: ['live-current-lot', sessionId],
           });
@@ -254,6 +325,9 @@ export function useLiveRealtimeChannel({
     messages,
     muted,
     endSummary,
+    /** Set when the session topic reported this viewer displaced —
+     *  `{ lotId, at }`; null once they lead again or the table moves. */
+    outbid,
     send,
   };
 }

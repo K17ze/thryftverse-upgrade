@@ -167,8 +167,18 @@ export function liveLotContractRows(
         : `${formatPrice(nextBidAmount)} minimum`,
   });
 
-  // Live lots run no proxy and accept no retraction — bids here are
-  // simply binding once accepted.
+  // Max bid — the lot engine's real proxy path (migration 358): an
+  // armed ceiling defends at one increment over each challenger, capped
+  // at the max. Equal ceilings resolve to the earlier armed max — the
+  // challenger must beat, not match.
+  rows.push({
+    term: 'Max bid',
+    detail:
+      'Optional — we bid the minimum needed to keep you ahead, never above your max. Only you can see it.',
+  });
+
+  // Live lots accept no retraction — bids here are simply binding once
+  // accepted.
   rows.push({ term: 'Bids', detail: 'Binding once accepted.' });
 
   return rows;

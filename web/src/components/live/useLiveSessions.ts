@@ -42,10 +42,11 @@ export function liveSellerOf(session: LiveSession) {
       avatar: session.sellerAvatar ?? null,
       isVerified: session.sellerVerified === true,
       followers: null as number | null,
-      // The stream-room contract carries no seller rating or tier — the
-      // only trust signal live mode projects is hostVerified.
-      rating: null as number | null,
-      reviewCount: null as number | null,
+      // Wave-38-B room enrichment — the published-review aggregate and
+      // seller_trust_evidence tier. null stays null; nothing fabricates.
+      rating: session.hostRating ?? null,
+      reviewCount: session.hostReviewCount ?? null,
+      tier: session.hostTier ?? null,
     };
   }
   if (DATA_MODE === 'live') return null;
@@ -58,6 +59,20 @@ export function liveSellerOf(session: LiveSession) {
         followers: u.followers,
         rating: u.rating ?? null,
         reviewCount: u.reviewCount ?? null,
+        tier: null as string | null,
       }
     : null;
+}
+
+/** Display label for a seller_trust_evidence tier — the same vocabulary
+ *  the seller-standards surface uses ('top_performer' → "Top performer").
+ *  Unknown values get a plain humanization of the wire token — the tier
+ *  is a real projected field, never a fabricated claim. */
+export function hostTierLabel(tier: string | null | undefined): string | null {
+  if (!tier) return null;
+  const known: Record<string, string> = {
+    top_performer: 'Top performer',
+    performer: 'Performer',
+  };
+  return known[tier] ?? `${tier.charAt(0).toUpperCase()}${tier.slice(1).replace(/_/g, ' ')}`;
 }

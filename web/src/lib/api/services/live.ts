@@ -25,6 +25,14 @@ interface BackendStreamRoom {
   hostUsername?: string | null;
   hostAvatarUrl?: string | null;
   hostVerified?: boolean | null;
+  /** Wave-38-B room enrichment — the published-review aggregate the
+   *  seller profile serves (auto reviews excluded from the mean). NULL
+   *  when the host has no visible reviews. */
+  hostRating?: number | null;
+  hostReviewCount?: number | null;
+  /** seller_trust_evidence.tier on the active 'top_rated' claim —
+   *  'top_performer' today. NULL when no active claim carries a tier. */
+  hostTier?: string | null;
   currentLotTitle?: string | null;
   currentLotPriceMinor?: number | null;
   thumbnailUrl?: string | null;
@@ -85,6 +93,10 @@ function mapRoom(room: BackendStreamRoom): LiveSession {
     sellerName: room.hostUsername ?? '',
     sellerAvatar: room.hostAvatarUrl ?? '',
     sellerVerified: room.hostVerified ?? false,
+    hostRating: room.hostRating ?? null,
+    hostReviewCount:
+      room.hostReviewCount != null ? Number(room.hostReviewCount) : null,
+    hostTier: room.hostTier ?? null,
     title: room.title,
     // No category field on the room contract — the hub's segment filter
     // stays absent in live mode rather than inventing a taxonomy value.
@@ -469,12 +481,29 @@ export interface LiveLot {
   closesAt: string | null;
   /** Anti-snipe extensions applied so far. */
   extensionCount: number;
+  /** Migration 359 — postage posture frozen at schedule time. 'seller'
+   *  means the seller covers postage; anything else is buyer-pays and
+   *  address-quoted at checkout. */
+  postagePayer: string | null;
+  /** £0 only when the seller covers postage (payer='seller' or the
+   *  seller's free-shipping switch); null when buyer-pays — the figure is
+   *  address-quoted at checkout, never estimated here. */
+  postageGbp: number | null;
+  /** eBay-grammar masked handle for the standing high bidder (`m***e`),
+   *  projected server-side (mapCurrentLotRow.bidderHandleMasked). Null
+   *  until a bid lands — the dock never renders a raw user id. */
+  bidderHandle: string | null;
 }
 
 interface BackendLotSnapshot {
   title?: string | null;
   imageUrl?: string | null;
   priceGbp?: number | null;
+  /** Migration 359 — frozen at schedule time; NULL on snapshots written
+   *  before the columns existed. */
+  postagePayer?: string | null;
+  shippingMethod?: string | null;
+  postageGbp?: number | null;
 }
 
 interface BackendLotAggregate {
@@ -520,12 +549,20 @@ function mapBackendLot(lot: BackendLotAggregate): LiveLot {
     imageUrl: lot.snapshot?.imageUrl ?? '',
     closesAt: lot.closesAt,
     extensionCount: lot.extensionCount ?? 0,
+    postagePayer: lot.snapshot?.postagePayer ?? null,
+    postageGbp: lot.snapshot?.postageGbp ?? null,
+    // The queue aggregate projects no bidder handle — the dock's masked
+    // line only renders off the current-lot wire.
+    bidderHandle: null,
   };
 }
 
 /** The pinned-lot projection — leaner than the aggregate: no position,
  *  the listing carries the identity. */
-interface BackendCurrentLot {
+/** The `mapCurrentLotRow` projection — also the `lot` payload on
+ *  live.bid.placed / live.current_lot.update frames, so the SSE merge
+ *  path reuses the same mapper (mapCurrentLotWire below). */
+export interface BackendCurrentLot {
   sessionId: string;
   listingId: string;
   lotNumber: number;
@@ -536,12 +573,19 @@ interface BackendCurrentLot {
   lotStatus?: string | null;
   winnerId?: string | null;
   highBidderId?: string | null;
+  /** Masked handle for the current high bidder (`m***e`) — stamped on
+   *  the event payload's lot for the post-resolution leader too. */
+  bidderHandleMasked?: string | null;
   title?: string | null;
   imageUrl?: string | null;
   closesAt?: string | null;
   extensionCount?: number;
   minIncrementMinor?: number | null;
   startPriceMinor?: number | null;
+  /** Migration 359 — same projection rule as the lot-aggregate snapshot. */
+  postagePayer?: string | null;
+  shippingMethod?: string | null;
+  postageGbp?: number | null;
 }
 
 interface BackendCurrentLotResponse {
@@ -568,25 +612,69 @@ function currentLotStatus(status: string | null | undefined): LiveLotStatus {
   }
 }
 
-function mapBackendCurrentLot(lot: BackendCurrentLot): LiveLot {
+/** Maps the `mapCurrentLotRow` wire shape onto the dock's LiveLot —
+ *  shared by the REST current-lot read and the `live.bid.placed` /
+ *  `live.current_lot.update` event merge (the `lot` payload is the same
+ *  projection).
+ *
+ *  `prev` carry-over: the POST /bids response and `live.bid.placed` lot
+ *  frames are the post-resolution projection WITHOUT the live_lots join
+ *  (UPDATE … RETURNING * on live_shopping_current_lots only) — lotId,
+ *  status, title, increments and postage arrive null even though the lot
+ *  has them. A same-lot merge keeps the previous row's settled fields so
+ *  identity (`id`), "Free postage" and the title never flicker between
+ *  frames; a rotated table (different listingId) or a cold fetch still
+ *  reads the wire verbatim — absence stays absence there. */
+export function mapCurrentLotWire(
+  lot: BackendCurrentLot,
+  prev?: LiveLot | null,
+): LiveLot {
+  const sameLot =
+    prev != null &&
+    prev.sessionId === lot.sessionId &&
+    prev.listingId === lot.listingId;
   return {
-    id: lot.lotId ?? `${lot.sessionId}:${lot.lotNumber}`,
+    id: lot.lotId ?? (sameLot ? prev.id : `${lot.sessionId}:${lot.lotNumber}`),
     sessionId: lot.sessionId,
     listingId: lot.listingId,
     lotNumber: lot.lotNumber,
-    position: lot.lotNumber,
-    status: currentLotStatus(lot.lotStatus),
-    startPrice: (lot.startPriceMinor ?? 0) / 100,
+    position: sameLot ? prev.position : lot.lotNumber,
+    status:
+      lot.lotStatus != null
+        ? currentLotStatus(lot.lotStatus)
+        : sameLot
+          ? prev.status
+          : 'open',
+    startPrice:
+      lot.startPriceMinor != null
+        ? lot.startPriceMinor / 100
+        : sameLot
+          ? prev.startPrice
+          : 0,
     highBid: lot.currentPrice,
     highBidderId: lot.highBidderId ?? null,
     winnerId: lot.winnerId ?? null,
     bidCount: lot.bidCount ?? null,
-    minIncrement: (lot.minIncrementMinor ?? 100) / 100,
-    reservePrice: null,
-    title: lot.title ?? '',
-    imageUrl: lot.imageUrl ?? '',
+    minIncrement:
+      lot.minIncrementMinor != null
+        ? lot.minIncrementMinor / 100
+        : sameLot
+          ? prev.minIncrement
+          : 1,
+    reservePrice: sameLot ? prev.reservePrice : null,
+    title: lot.title ?? (sameLot ? prev.title : ''),
+    imageUrl: lot.imageUrl ?? (sameLot ? prev.imageUrl : ''),
     closesAt: lot.closesAt ?? null,
     extensionCount: lot.extensionCount ?? 0,
+    postagePayer: lot.postagePayer ?? (sameLot ? prev.postagePayer : null),
+    postageGbp: lot.postageGbp ?? (sameLot ? prev.postageGbp : null),
+    // Only carry the previous handle while the leader is unchanged — a
+    // new high bidder with no wire handle must not inherit the old one.
+    bidderHandle:
+      lot.bidderHandleMasked ??
+      (sameLot && prev.highBidderId === (lot.highBidderId ?? null)
+        ? prev.bidderHandle
+        : null),
   };
 }
 
@@ -616,7 +704,7 @@ export async function fetchCurrentLot(
     undefined,
     { signal },
   );
-  return res.lot ? mapBackendCurrentLot(res.lot) : null;
+  return res.lot ? mapCurrentLotWire(res.lot) : null;
 }
 
 interface BackendBidResponse {
@@ -626,9 +714,20 @@ interface BackendBidResponse {
     listingId: string;
     bidderId: string;
     bidderName: string;
+    bidderHandleMasked?: string | null;
     amount: number;
+    /** Migration 358 — the ceiling the durable row carries (null on a
+     *  plain bid) and whether proxy defence is armed on it. */
+    maxBid?: number | null;
+    isProxy?: boolean;
     createdAt: string;
   };
+  /** True only while this bid's armed ceiling still leads — an
+   *  instantly-outbid ceiling reports false, not "active". */
+  maxBidActive?: boolean;
+  /** Post-resolution leadership — a plain bid can still land instantly
+   *  outbid under the incumbent's armed ceiling. */
+  isHighBidder?: boolean;
   lot?: BackendCurrentLot;
   error?: string;
   idempotent?: boolean;
@@ -637,21 +736,35 @@ interface BackendBidResponse {
 export interface StreamBidResult {
   success: boolean;
   /** The lot after the bid — carries the post-extension closesAt when a
-   *  snipe bid pushed the close out. */
+   *  snipe bid pushed the close out. Absent on idempotent replays. */
   lot: LiveLot | null;
+  /** The unmapped `lot` frame — the post-bid projection is joined-row
+   *  sparse (no live_lots columns), so callers merging into the
+   *  current-lot cache pass this to `mapCurrentLotWire` with the
+   *  previous lot for carry-over instead of writing a degraded row. */
+  rawLot?: BackendCurrentLot | null;
   /** The server's rejection reason when the bid didn't land — surfaced
    *  verbatim, never flattened to "Bid failed". */
   error?: string;
   clientBidId: string;
   idempotent?: boolean;
+  /** Armed proxy ceiling on the committed row — only meaningful with
+   *  maxBidActive; a dead ceiling stays invisible. */
+  maxBid?: number | null;
+  maxBidActive?: boolean;
+  isHighBidder?: boolean;
 }
 
 /** Place a bid on the pinned lot — POST /streaming/sessions/:id/bids,
- *  idempotent on clientBidId like the mobile placeStreamBid. */
+ *  idempotent on clientBidId like the mobile placeStreamBid. `ceilingGbp`
+ *  arms the proxy/max-bid engine (migration 358): it must be ≥ amount,
+ *  and the response's maxBidActive/isHighBidder carry the post-resolution
+ *  truth — an instantly-outbid ceiling is never reported as "active". */
 export async function placeStreamBid(
   sessionId: string,
   amountGbp: number,
   clientBidId: string,
+  ceilingGbp?: number,
 ): Promise<StreamBidResult> {
   try {
     const res = await fetchJson<BackendBidResponse>(
@@ -659,10 +772,14 @@ export async function placeStreamBid(
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amountGbp, clientBidId }),
+        body: JSON.stringify({
+          amount: amountGbp,
+          clientBidId,
+          ...(ceilingGbp != null ? { ceiling: ceilingGbp } : {}),
+        }),
       },
     );
-    const lot = res.lot ? mapBackendCurrentLot(res.lot) : null;
+    const lot = res.lot ? mapCurrentLotWire(res.lot) : null;
     if (!res.ok) {
       return {
         success: false,
@@ -672,7 +789,16 @@ export async function placeStreamBid(
         idempotent: res.idempotent,
       };
     }
-    return { success: true, lot, clientBidId, idempotent: res.idempotent };
+    return {
+      success: true,
+      lot,
+      rawLot: res.lot ?? null,
+      clientBidId,
+      idempotent: res.idempotent,
+      maxBid: res.bid?.maxBid ?? null,
+      maxBidActive: res.maxBidActive === true,
+      isHighBidder: res.isHighBidder,
+    };
   } catch (error) {
     return {
       success: false,
@@ -726,7 +852,7 @@ export async function setStreamCurrentLot(
     },
   );
   if (!res.lot) throw new Error('The current lot was not set');
-  return mapBackendCurrentLot(res.lot);
+  return mapCurrentLotWire(res.lot);
 }
 
 /** POST .../lots/:lotId/open — opens bidding on a scheduled (or passed)

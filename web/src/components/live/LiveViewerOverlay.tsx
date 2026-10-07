@@ -30,7 +30,7 @@ import { LiveReactions } from './LiveReactions';
 import { useLiveChat } from './useLiveChat';
 import { useLivePresence } from './useLivePresence';
 import { useLiveRoom } from './useLiveRoom';
-import { liveSellerOf, useLiveSessions } from './useLiveSessions';
+import { hostTierLabel, liveSellerOf, useLiveSessions } from './useLiveSessions';
 import { formatScheduled } from './UpcomingRail';
 import { usePinnedChatNote } from './livePins';
 import { lockBodyScroll } from '@/lib/a11y/scrollLock';
@@ -236,6 +236,21 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
               <p className="tnum hidden text-meta text-scrim-text-secondary sm:block">
                 {formatCount(seller.followers)} followers
               </p>
+            ) : seller?.rating != null || hostTierLabel(seller?.tier) ? (
+              /* Live-mode host trust — the wave-38-B room projection:
+                 published-review aggregate + seller_trust_evidence tier.
+                 Each segment renders only when the field exists. */
+              <p className="hidden items-center gap-1 text-meta text-scrim-text-secondary sm:flex">
+                {seller?.rating != null ? (
+                  <span className="tnum inline-flex items-center gap-0.5">
+                    <Icon name="star" size={11} className="text-rating-star" filled aria-hidden />
+                    {seller.rating.toFixed(1)}
+                    {seller.reviewCount != null ? ` (${formatCount(seller.reviewCount)})` : ''}
+                  </span>
+                ) : null}
+                {seller?.rating != null && hostTierLabel(seller?.tier) ? ' · ' : ''}
+                {hostTierLabel(seller?.tier)}
+              </p>
             ) : null}
           </div>
           <button
@@ -313,7 +328,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
               hides itself on fixture/demo shows rather than faking a
               queue. */}
           <div className="mt-2.5">
-            <LiveLotDock session={session} />
+            <LiveLotDock session={session} outbid={room.outbid} />
           </div>
           <div className="mt-2.5">
             <LiveProductRail session={session} />

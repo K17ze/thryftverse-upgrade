@@ -79,8 +79,8 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 | 8 | `web/src/components/inbox/EditGroupSheet.tsx:192` | `pressable mt-1.5 text-meta font-semibold text-danger-text` — verify this colour never renders over media |
 | 9 | `web/src/components/inbox/GroupInfoHero.tsx:133` | `pressable mt-1.5 inline-flex items-center gap-1 px-2 py-1 text-meta font-semibol` — verify this colour never renders over media |
 | 10 | `web/src/components/inbox/SharedMediaGrid.tsx:100` | `pressable min-h-11 px-2 text-meta font-semibold text-brand` — verify this colour never renders over media |
-| 11 | `web/src/components/live/LiveLotDock.tsx:231` | `text-danger-text` — verify this colour never renders over media |
-| 12 | `web/src/components/live/LiveLotDock.tsx:285` | `text-meta font-semibold text-warning-text` — verify this colour never renders over media |
+| 11 | `web/src/components/live/LiveLotDock.tsx:319` | `text-danger-text` — verify this colour never renders over media |
+| 12 | `web/src/components/live/LiveLotDock.tsx:394` | `text-meta font-semibold text-warning-text` — verify this colour never renders over media |
 | 13 | `web/src/components/live/LiveReactions.tsx:101` | `live-heart-float absolute bottom-1 -translate-x-1/2 text-danger-text` — verify this colour never renders over media |
 | 14 | `web/src/components/orders/EvidencePhotoField.tsx:121` | `pressable absolute -right-1.5 -top-1.5 text-danger-text` — verify this colour never renders over media |
 | 15 | `web/src/components/orders/OrderTimeline.tsx:122` | `bg-success-subtle text-success-text` — verify this colour never renders over media |
@@ -108,7 +108,7 @@ _pseudo-element underline fill that grows on hover — a text underline is the h
 
 _gradient on a non-media container — scrims are the only gradients, and they carry scrim/overlay tokens_
 
-## price-without-tnum — 67 violations · WARN (report-only)
+## price-without-tnum — 68 violations · WARN (report-only)
 
 _formatPrice()/formatCount() rendered without a tnum/tabular figure scope_
 
@@ -135,7 +135,7 @@ _formatPrice()/formatCount() rendered without a tnum/tabular figure scope_
 | 19 | `web/src/components/auctions/BidPanel.tsx:265` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
 | 20 | `web/src/components/auctions/BidPanel.tsx:278` | `formatPrice(` — no tnum scope on the element or its ancestors — prices/counts must set tabular lining figures |
 
-_…47 further hits omitted — the count in the heading is the complete total._
+_…48 further hits omitted — the count in the heading is the complete total._
 
 ## motion-over-budget — 0 violations · WARN (report-only)
 

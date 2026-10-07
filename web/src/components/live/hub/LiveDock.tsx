@@ -6,7 +6,7 @@ import { formatCount } from '@/lib/utils/format';
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import { ReminderToggle } from '../ReminderToggle';
 import { formatScheduled } from '../UpcomingRail';
-import { liveSellerOf } from '../useLiveSessions';
+import { hostTierLabel, liveSellerOf } from '../useLiveSessions';
 
 /** Compact on-air row — media thumb, live dot, title, seller + viewers. */
 function LiveDockRow({
@@ -52,6 +52,7 @@ function LiveDockRow({
                   <span className="tnum">{seller.rating.toFixed(1)}</span>
                 </>
               ) : null}
+              {seller?.tier ? ` · ${hostTierLabel(seller.tier)}` : null}
             </span>
           </span>
         </span>

@@ -38,6 +38,12 @@ export interface LiveSession {
   sellerName?: string;
   sellerAvatar?: string;
   sellerVerified?: boolean;
+  /** Wave-38-B host trust projection — the published-review aggregate +
+   *  seller_trust_evidence tier. null/absent = no visible reviews or no
+   *  tier claim; surfaces render the field only when it exists. */
+  hostRating?: number | null;
+  hostReviewCount?: number | null;
+  hostTier?: string | null;
   likeCount?: number;
   startedAt?: string;
   endedAt?: string;

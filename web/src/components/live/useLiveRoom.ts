@@ -62,6 +62,7 @@ export function useLiveRoom(session: LiveSession | null) {
     viewerCount,
     messages,
     endSummary,
+    outbid,
     send,
   } = useLiveRealtimeChannel({
     live,
@@ -86,6 +87,9 @@ export function useLiveRoom(session: LiveSession | null) {
      *  server count otherwise — never a simulated drift. */
     viewerCount: live ? viewerCount ?? session?.viewers ?? null : null,
     messages,
+    /** `live.bid.placed` displaced this viewer — the dock's outbid
+     *  state; null once they lead again or the lot rotates. */
+    outbid,
     send,
     retry,
   };
