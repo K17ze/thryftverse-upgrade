@@ -1028,28 +1028,6 @@ h2 {
   }
 }
 
-/* Tile hover swap — second photo crossfades in on hover-capable devices.
-   Touch devices never load-show it (display none keeps it out of paint). */
-@media (hover: hover) {
-  .tile-alt {
-    opacity: 0;
-    transition: opacity 200ms var(--ease-standard);
-  }
-  .group:hover .tile-alt {
-    opacity: 1;
-  }
-}
-@media (hover: none) {
-  .tile-alt {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tile-alt {
-    transition: none;
-  }
-}
-
 /* Reduced motion — new utilities collapse to instant, matching the global
    squash above. `animation: none` also skips the `both` fill entirely. */
 @media (prefers-reduced-motion: reduce) {
