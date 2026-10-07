@@ -34,3 +34,21 @@ defect repair + container rebuild. 31-B debt fully paid.
 - Bid-history route absent — `is_auto` rows not surfaced to clients
 - Same-bidder ceiling-only re-arm (eBay affordance — contract decision)
 - Docker stack restarted once mid-run (recovered, no data loss)
+
+## Follow-on closure (2026-10-07 evening) — all residuals discharged
+
+- `domain_outbox_drain` 42P18 — **fixed live** (38-E, `967e51a7`): drain jobs complete every interval, outbox at 0 pending, zero errors in container logs since rebuild
+- Masked bidder handles — **live-verified**: bid history returns `s***t`/`d***k`, new bids echo `m***y`
+- `live_outbid` — **live-verified end-to-end**: real £75 bid displaced seed_u1, `notification_events` row written 21:37:08
+- Bid-history route — **live-verified**: masked handles + isAuto/isProxy on real proxy-war rows
+- Notification contract drift — **fixed** (`e6c2b8f8`): all four `order_verification_*` declared + literal emit sites; contract test 7/7
+- **Re-pin residue found + fixed** (`2f8f3b86`): `PUT /current-lot` was leaking `high_bidder_id`/`winner_id`/`status`/`closes_at` across lots — the seed_u2-at-£0 ghost; same-lot re-pin preserves, cross-lot resets
+- 38-D committed `6c4a3005` — web consumes max-bid/outbid/host-trust/honest-postage live; same-lot carry merge for join-sparse bid.placed frame
+- Union gates: tsc clean (both trees), notificationContract 7/7, verificationRecords 19/19, liveLotTiming 60+, streamingDiscovery 11/11, anti-patterns 14/14 = 0 violations
+
+## Remaining honest deferrals
+
+- Same-bidder ceiling-only re-arm (eBay affordance — contract decision)
+- LiveKit ws://localhost:7880 unreachable locally (mock provider) — playback path untestable in this env
+- `seller_trust_evidence` sweep re-expires synthetic tier claims (~20 min) — honest-absence verified live
+- Guest-mode 401 noise on private widgets — accepted posture (sign-in walls now honest)
