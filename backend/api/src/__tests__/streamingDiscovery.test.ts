@@ -378,6 +378,9 @@ describe('GET /streaming/sessions', () => {
           host_username: 'vintage_vic',
           host_avatar_url: 'https://cdn.example.com/avatars/vic.png',
           host_verified: true,
+          host_avg_rating: '4.87',
+          host_review_count: '212',
+          host_tier: 'top_performer',
           current_lot_title: 'Y2K Utility Bag',
           current_lot_price_major: '89.00',
           current_lot_currency: 'GBP',
@@ -399,6 +402,9 @@ describe('GET /streaming/sessions', () => {
     assert.equal(session.hostUsername, 'vintage_vic');
     assert.equal(session.hostAvatarUrl, 'https://cdn.example.com/avatars/vic.png');
     assert.equal(session.hostVerified, true);
+    assert.equal(session.hostRating, 4.87);
+    assert.equal(session.hostReviewCount, 212);
+    assert.equal(session.hostTier, 'top_performer');
     assert.equal(session.currentLotTitle, 'Y2K Utility Bag');
     assert.equal(session.currentLotPriceMinor, 8900);
     assert.equal(session.currentLotCurrency, 'GBP');
@@ -418,8 +424,44 @@ describe('GET /streaming/sessions', () => {
     assert.ok(session);
     assert.equal(session.hostUsername, null);
     assert.equal(session.hostVerified, false);
+    assert.equal(session.hostRating, null);
+    assert.equal(session.hostReviewCount, 0);
+    assert.equal(session.hostTier, null);
     assert.equal(session.currentLotTitle, null);
     assert.equal(session.thumbnailUrl, null);
+  });
+
+  it('projects the same host-trust fields on the single-session room payload', async () => {
+    // GET /streaming/sessions/:roomId is the row the viewer's room screen
+    // reads — it must carry the same hostRating/hostTier projection as the
+    // discovery cards, not only the verified boolean.
+    const db = createMockDb({
+      sessions: [SESSION_ROW({ id: 'sess-room-1', status: 'live' })],
+      enrichmentRows: [
+        {
+          session_id: 'sess-room-1',
+          host_username: 'vintage_vic',
+          host_verified: true,
+          host_avg_rating: '4.90',
+          host_review_count: '88',
+          host_tier: 'top_performer',
+        },
+      ],
+    });
+    const handlers = setup(db);
+
+    const { result } = await invoke(
+      handlers,
+      'GET',
+      '/streaming/sessions/:roomId',
+      { params: { roomId: 'sess-room-1' } },
+    );
+    const session = (result as { session: Record<string, unknown> }).session;
+    assert.equal(session.roomId, 'sess-room-1');
+    assert.equal(session.hostUsername, 'vintage_vic');
+    assert.equal(session.hostRating, 4.9);
+    assert.equal(session.hostReviewCount, 88);
+    assert.equal(session.hostTier, 'top_performer');
   });
 });
 

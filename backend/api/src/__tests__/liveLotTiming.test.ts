@@ -255,9 +255,37 @@ function createEngineClient(lotRows: Record<string, unknown>[]) {
         return { rows: [] };
       }
       // The open route re-verifies the lot's listing is still
-      // auction-eligible before opening a bidding window.
+      // auction-eligible before opening a bidding window; the schedule
+      // route locks the same row for the immutable snapshot (postage
+      // fields ride along from migration 359).
       if (sql.includes('FROM listings')) {
-        return { rows: [{ status: 'active' }] };
+        return {
+          rows: [{
+            status: 'active',
+            shipping_payer: 'seller',
+            shipping_method: 'tracked',
+            postage_free_shipping: false,
+          }],
+        };
+      }
+      if (sql.includes('INSERT INTO live_lots')) {
+        // Reflect RETURNING * on the schedule insert — the args bind
+        // (id, session, listing, lot_number, position, currency, start,
+        // reserve, buy_now, min_increment).
+        return {
+          rows: [LIVE_LOT_ROW({
+            id: String(args[0]),
+            status: 'scheduled',
+            opens_at: null,
+            high_bid_minor: '0',
+            high_bidder_id: null,
+            lot_number: Number(args[3]),
+            position: Number(args[4]),
+          })],
+        };
+      }
+      if (sql.includes('INSERT INTO live_lot_snapshots')) {
+        return { rows: [] };
       }
       return { rows: [] };
     },
@@ -269,6 +297,9 @@ function createEngineClient(lotRows: Record<string, unknown>[]) {
 function createEngineDb(client: PoolClient, opts: {
   dueLotIds?: { id: string; session_id: string }[];
   sessionRow?: Record<string, unknown> | null;
+  /** Rows served to the GET /lots list + single-lot reads. */
+  lotRows?: Record<string, unknown>[];
+  snapshotRows?: Record<string, unknown>[];
 } = {}) {
   const queries: QueryCall[] = [];
   const db = {
@@ -281,7 +312,10 @@ function createEngineDb(client: PoolClient, opts: {
         return { rows: opts.sessionRow === null ? [] : [opts.sessionRow ?? SESSION_ROW()] };
       }
       if (sql.includes('live_lot_snapshots')) {
-        return { rows: [] };
+        return { rows: opts.snapshotRows ?? [] };
+      }
+      if (sql.includes('FROM live_lots')) {
+        return { rows: opts.lotRows ?? [] };
       }
       return { rows: [] };
     },
@@ -296,6 +330,9 @@ function createBidClient(opts: {
   lot: Record<string, unknown>;
   extensionRow?: Record<string, unknown> | null;
   currentLot?: Record<string, unknown>;
+  /** The incumbent's top accepted ledger row the armed-ceiling read
+   *  returns (migration 358) — null means the lot has no prior bids. */
+  topBidRow?: Record<string, unknown> | null;
 }) {
   const queries: QueryCall[] = [];
   const client: PoolClient = {
@@ -309,6 +346,10 @@ function createBidClient(opts: {
       }
       if (sql.includes('FROM live_shopping_current_lots')) {
         return { rows: opts.currentLot ? [opts.currentLot] : [CURRENT_LOT_ROW()] };
+      }
+      // Armed-ceiling read (migration 358): the top accepted ledger row.
+      if (sql.includes('FROM live_shopping_bids') && sql.includes('max_bid_gbp')) {
+        return { rows: opts.topBidRow ? [opts.topBidRow] : [] };
       }
       if (sql.includes('SELECT id FROM live_shopping_bids')) {
         return { rows: [] };
@@ -332,11 +373,17 @@ function createBidClient(opts: {
   return { client, queries };
 }
 
-function setupBidRoute(client: PoolClient) {
+function setupBidRoute(client: PoolClient, opts: {
+  /** Durable row the clientBidId replay lookup returns. */
+  priorBidRow?: Record<string, unknown>;
+} = {}) {
   const { app, handlers } = createMockApp();
   const db = {
     query: async (sql: string) => {
       if (sql.includes('live_shopping_sessions')) return { rows: [SESSION_ROW()] };
+      if (sql.includes('FROM live_shopping_bids')) {
+        return { rows: opts.priorBidRow ? [opts.priorBidRow] : [] };
+      }
       if (sql.includes('live_shopping_current_lots')) return { rows: [CURRENT_LOT_ROW()] };
       return { rows: [] };
     },
@@ -1062,5 +1109,415 @@ describe('bid integrity guards', () => {
 
     const { reply } = await invoke(handlers, bidPath, bidParams, { amount: 60 });
     assert.equal(reply._sentCode, 201, 'bid at the start-price floor must be accepted');
+  });
+});
+
+// ── 8. Proxy (max-bid) ceiling — migration 358 ─────────────────────────────
+//
+// The live bid path reuses the auction second-price resolver
+// (lib/auctionProxyBidding.resolveProxyBidPlan): the incoming bid lands at
+// its submitted amount, then armed ceilings fire — the incumbent
+// auto-defends and/or the challenger auto-advances to the winning
+// increment. Only the leader's max is armed.
+
+describe('proxy max-bid ceiling', () => {
+  const bidPath = '/streaming/sessions/:sessionId/bids';
+  const bidParams = { sessionId: 'sess-1' };
+
+  const bidInserts = (queries: QueryCall[]) =>
+    queries.filter((q) => q.sql.includes('INSERT INTO live_shopping_bids'));
+
+  it('rejects a ceiling below the submitted amount at schema validation', async () => {
+    const bidClient = createBidClient({ lot: LIVE_LOT_ROW() });
+    const { handlers } = setupBidRoute(bidClient.client);
+
+    await assert.rejects(
+      invoke(handlers, bidPath, bidParams, { amount: 60, ceiling: 50 }),
+      /ceiling must be greater than or equal to amount/,
+    );
+    assert.equal(bidInserts(bidClient.queries).length, 0);
+  });
+
+  it('arms the ceiling on a first bid and keeps leadership', async () => {
+    // No prior bids — the challenger leads at their submitted amount with
+    // the ceiling armed on their ledger row for later challengers.
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '0',
+      high_bidder_id: null,
+      high_bid_id: null,
+    });
+    const bidClient = createBidClient({ lot, topBidRow: null });
+    const { handlers } = setupBidRoute(bidClient.client);
+
+    const { result, reply } = await invoke(
+      handlers, bidPath, bidParams, { amount: 60, ceiling: 100 },
+    );
+    assert.equal(reply._sentCode, 201);
+    const body = result as {
+      maxBidActive: boolean;
+      isHighBidder: boolean;
+      bid: { maxBid: number | null; isProxy: boolean };
+    };
+    assert.equal(body.isHighBidder, true);
+    assert.equal(body.maxBidActive, true);
+    assert.equal(body.bid.isProxy, true);
+    assert.equal(body.bid.maxBid, 100);
+
+    const inserts = bidInserts(bidClient.queries);
+    assert.equal(inserts.length, 1, 'no prior bids → a single ledger row');
+    // Args: (id, session, listing, lot_number, bidder, amount, lot,
+    //        client_bid_id, max_bid_gbp, is_proxy, is_auto)
+    assert.equal(inserts[0].args[8], 100, 'the armed ceiling persists as max_bid_gbp');
+    assert.equal(inserts[0].args[9], true);
+    assert.equal(inserts[0].args[10], false, 'a human bid is never an auto row');
+  });
+
+  it('defends to the second price when the challenger ceiling wins (takeover)', async () => {
+    // Incumbent bidder-1 leads at £50 with an armed £60 ceiling. The
+    // challenger bids £55 with a £70 ceiling: the ledger records the £55
+    // bid, the incumbent's £56 auto-defence, then the challenger's £61
+    // auto-advance — never the full £70 max.
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'bidder-1', amount: '50.00', max_bid_gbp: '60.00' },
+    });
+    const { handlers } = setupBidRoute(bidClient.client);
+
+    const { result, reply } = await invoke(
+      handlers, bidPath, bidParams, { amount: 55, ceiling: 70 },
+    );
+    assert.equal(reply._sentCode, 201);
+
+    const inserts = bidInserts(bidClient.queries);
+    assert.equal(inserts.length, 3);
+    assert.equal(inserts[0].args[4], 'user-1');
+    assert.equal(inserts[0].args[5], 55);
+    assert.equal(inserts[0].args[10], false);
+    assert.equal(inserts[1].args[4], 'bidder-1');
+    assert.equal(inserts[1].args[5], 56, 'defence = min(ceiling 60, bid 55 + inc 1)');
+    assert.equal(inserts[1].args[10], true, 'defence is server-generated');
+    assert.equal(inserts[2].args[4], 'user-1');
+    assert.equal(inserts[2].args[5], 61, 'second price = beaten ceiling 60 + inc 1');
+    assert.equal(inserts[2].args[10], true);
+
+    // live_lots carries the resolved leader + second price; high_bid_id
+    // anchors the challenger's auto-advance row.
+    const lotUpdate = bidClient.queries.find(
+      (q) => q.sql.includes('UPDATE live_lots') && q.sql.includes('high_bid_minor'),
+    );
+    assert.ok(lotUpdate);
+    assert.equal(lotUpdate!.args[1], 6100);
+    assert.equal(lotUpdate!.args[2], 'user-1');
+    assert.equal(lotUpdate!.args[3], inserts[2].args[0]);
+
+    // The projection counts every resolved ledger row, not just the tap.
+    const projUpdate = bidClient.queries.find(
+      (q) => q.sql.includes('UPDATE live_shopping_current_lots'),
+    );
+    assert.equal(projUpdate!.args[2], 3);
+    assert.equal(projUpdate!.args[3], 'user-1');
+
+    const body = result as { isHighBidder: boolean; maxBidActive: boolean };
+    assert.equal(body.isHighBidder, true);
+    assert.equal(body.maxBidActive, true, 'winner keeps their armed ceiling');
+  });
+
+  it('instantly outbids a challenger whose ceiling loses', async () => {
+    // Same £50 lead, but the incumbent's armed ceiling is £80 — the
+    // challenger's £60 max dies: the incumbent auto-defends to £61 and
+    // keeps the lot. eBay's instant "you were outbid" beat.
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'bidder-1', amount: '50.00', max_bid_gbp: '80.00' },
+    });
+    const { handlers } = setupBidRoute(bidClient.client);
+
+    const { result, reply } = await invoke(
+      handlers, bidPath, bidParams, { amount: 55, ceiling: 60 },
+    );
+    assert.equal(reply._sentCode, 201);
+
+    const inserts = bidInserts(bidClient.queries);
+    assert.equal(inserts.length, 2);
+    assert.equal(inserts[1].args[4], 'bidder-1');
+    assert.equal(inserts[1].args[5], 61, 'defence = min(incumbent 80, dead ceiling 60 + inc 1)');
+
+    const lotUpdate = bidClient.queries.find(
+      (q) => q.sql.includes('UPDATE live_lots') && q.sql.includes('high_bid_minor'),
+    );
+    assert.equal(lotUpdate!.args[1], 6100);
+    assert.equal(lotUpdate!.args[2], 'bidder-1', 'the incumbent keeps the lead');
+    assert.equal(lotUpdate!.args[3], inserts[1].args[0], 'high_bid anchors the defence row');
+
+    const body = result as { isHighBidder: boolean; maxBidActive: boolean };
+    assert.equal(body.isHighBidder, false, 'the challenger was instantly outbid');
+    assert.equal(
+      body.maxBidActive,
+      false,
+      'a displaced ceiling is dead — maxBidActive must not claim it is armed',
+    );
+  });
+
+  it('re-arms (never collapses) the leader ceiling on a same-bidder re-bid', async () => {
+    // The leader bids again with a higher ceiling — the resolver honours
+    // the new max verbatim on their row; nobody is displaced.
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'user-1',
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'user-1', amount: '50.00', max_bid_gbp: '70.00' },
+    });
+    const { handlers } = setupBidRoute(bidClient.client);
+
+    const { result, reply } = await invoke(
+      handlers, bidPath, bidParams, { amount: 60, ceiling: 90 },
+    );
+    assert.equal(reply._sentCode, 201);
+    const inserts = bidInserts(bidClient.queries);
+    assert.equal(inserts.length, 1, 'same-bidder re-bid writes one row');
+    assert.equal(inserts[0].args[8], 90, 'the new ceiling is honoured verbatim');
+    const body = result as { isHighBidder: boolean; bid: { maxBid: number } };
+    assert.equal(body.isHighBidder, true);
+    assert.equal(body.bid.maxBid, 90);
+  });
+
+  it('bounds the committed ceiling below the lot buy-now price', async () => {
+    // Same rule the auctions engine enforces: a bid whose commitment meets
+    // the fixed price must take the dedicated buy-now path — auto-
+    // resolution can never push the standing price past it.
+    const lot = LIVE_LOT_ROW({
+      buy_now_price_minor: '10000',
+      high_bid_minor: '0',
+      high_bidder_id: null,
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({ lot });
+    const { handlers } = setupBidRoute(bidClient.client);
+
+    const { result, reply } = await invoke(
+      handlers, bidPath, bidParams, { amount: 60, ceiling: 120 },
+    );
+    assert.equal(reply._sentCode, 409);
+    assert.equal((result as { code: string }).code, 'BUY_NOW_REVIEW_REQUIRED');
+    assert.equal(bidInserts(bidClient.queries).length, 0);
+  });
+
+  it('replays a ceiling bid with its armed contract fields intact', async () => {
+    // Idempotent replay must echo the durable row's ceiling — a retried
+    // max-bid must not read back as a plain bid.
+    const bidClient = createBidClient({ lot: LIVE_LOT_ROW() });
+    const { handlers } = setupBidRoute(bidClient.client, {
+      priorBidRow: {
+        id: 'bid-1',
+        session_id: 'sess-1',
+        listing_id: 'listing-1',
+        lot_number: 1,
+        lot_id: 'lot-1',
+        bidder_id: 'user-1',
+        amount: '55.00',
+        max_bid_gbp: '70.00',
+        is_proxy: true,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { result, reply } = await invoke(handlers, bidPath, bidParams, {
+      amount: 55,
+      clientBidId: '11111111-2222-4333-8444-555555555555',
+    });
+    assert.equal(reply._sentCode, 200);
+    const body = result as {
+      idempotent: boolean;
+      bid: { maxBid: number | null; isProxy: boolean };
+    };
+    assert.equal(body.idempotent, true);
+    assert.equal(body.bid.isProxy, true);
+    assert.equal(body.bid.maxBid, 70);
+    assert.equal(
+      bidClient.queries.filter((q) => q.sql.includes('INSERT INTO live_shopping_bids')).length,
+      0,
+      'a replay must never insert',
+    );
+  });
+});
+
+// ── 9. Lot postage estimate — migration 359 ────────────────────────────────
+
+describe('lot postage estimate', () => {
+  const lotsPath = '/streaming/sessions/:sessionId/lots';
+  const params = { sessionId: 'sess-1' };
+
+  const SNAPSHOT_ROW = (overrides: Record<string, unknown> = {}) => ({
+    lot_id: 'lot-1',
+    listing_id: 'listing-1',
+    seller_id: 'seller-1',
+    title: 'Y2K bag',
+    description: null,
+    condition: 'good',
+    category: 'bags',
+    brand: null,
+    size: null,
+    price_gbp: '40.00',
+    image_url: 'https://cdn/bag.png',
+    images: null,
+    captured_at: new Date().toISOString(),
+    ...overrides,
+  });
+
+  it('projects postageGbp 0 when the snapshot says the seller covers postage', async () => {
+    const engine = createEngineClient([]);
+    const { db } = createEngineDb(engine.client, {
+      lotRows: [LIVE_LOT_ROW({ status: 'scheduled' })],
+      snapshotRows: [SNAPSHOT_ROW({
+        shipping_payer: 'seller',
+        shipping_method: 'tracked',
+        postage_free_shipping: false,
+      })],
+    });
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+
+    const { result } = await invoke(handlers, lotsPath, params, undefined);
+    const lot = (result as {
+      lots: { snapshot: { postageGbp: number | null; postagePayer: string; shippingMethod: string } }[];
+    }).lots[0];
+    assert.equal(lot.snapshot.postagePayer, 'seller');
+    assert.equal(lot.snapshot.shippingMethod, 'tracked');
+    assert.equal(lot.snapshot.postageGbp, 0, 'seller-covered postage is free for the buyer');
+  });
+
+  it('projects postageGbp 0 when the seller free-shipping switch was captured', async () => {
+    const engine = createEngineClient([]);
+    const { db } = createEngineDb(engine.client, {
+      lotRows: [LIVE_LOT_ROW({ status: 'scheduled' })],
+      snapshotRows: [SNAPSHOT_ROW({
+        shipping_payer: 'buyer',
+        shipping_method: 'standard',
+        postage_free_shipping: true,
+      })],
+    });
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+
+    const { result } = await invoke(handlers, lotsPath, params, undefined);
+    const lot = (result as {
+      lots: { snapshot: { postageGbp: number | null } }[];
+    }).lots[0];
+    assert.equal(lot.snapshot.postageGbp, 0);
+  });
+
+  it('emits NULL postageGbp for buyer-pays postage — never a fabricated figure', async () => {
+    // Buyer-pays postage is address-quoted at checkout; the lot emits the
+    // payer and NULL rather than an invented price.
+    const engine = createEngineClient([]);
+    const { db } = createEngineDb(engine.client, {
+      lotRows: [LIVE_LOT_ROW({ status: 'scheduled' })],
+      snapshotRows: [SNAPSHOT_ROW({
+        shipping_payer: 'buyer',
+        shipping_method: 'standard',
+        postage_free_shipping: false,
+      })],
+    });
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+
+    const { result } = await invoke(handlers, lotsPath, params, undefined);
+    const lot = (result as {
+      lots: { snapshot: { postageGbp: number | null; postagePayer: string } }[];
+    }).lots[0];
+    assert.equal(lot.snapshot.postagePayer, 'buyer');
+    assert.equal(lot.snapshot.postageGbp, null);
+  });
+
+  it('freezes the postage posture into the snapshot at schedule time', async () => {
+    // The schedule route's snapshot INSERT must bind the listing's
+    // shipping_payer/shipping_method plus the seller's free-shipping
+    // switch — the immutable snapshot is what the dock reads all round.
+    // Method-keyed harness: POST /lots shares the GET path in the
+    // plain-key mock (last registration wins).
+    const handlers = new Map<string, RouteHandler>();
+    const capture = (method: string) => (
+      path: string,
+      optsOrHandler: unknown,
+      maybeHandler?: RouteHandler,
+    ) => {
+      handlers.set(
+        `${method} ${path}`,
+        maybeHandler ?? (optsOrHandler as RouteHandler),
+      );
+    };
+    const app = {
+      post: capture('POST'),
+      get: capture('GET'),
+      put: capture('PUT'),
+      patch: capture('PATCH'),
+      delete: capture('DELETE'),
+    };
+    const engine = createEngineClient([]);
+    const { db } = createEngineDb(engine.client);
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+
+    const handler = handlers.get('POST /streaming/sessions/:sessionId/lots');
+    assert.ok(handler, 'schedule route registered');
+    const reply = createMockReply();
+    const result = await handler!(
+      { params, body: { listingId: 'listing-1', lotNumber: 1 }, authUser: { userId: 'host-1' } },
+      reply,
+    );
+    assert.equal(reply._sentCode, 201);
+    assert.equal((result as { ok: boolean }).ok, true);
+
+    const snapshotInsert = engine.queries.find(
+      (q) => q.sql.includes('INSERT INTO live_lot_snapshots'),
+    );
+    assert.ok(snapshotInsert, 'the snapshot insert must run');
+    for (const col of ['shipping_payer', 'shipping_method', 'postage_free_shipping']) {
+      assert.ok(
+        snapshotInsert!.sql.includes(col),
+        `snapshot insert must persist ${col}`,
+      );
+    }
+    // Args: (lot, listing, seller, title, desc, condition, category, brand,
+    //        size, price, image, images, shipping_payer, method, free)
+    assert.equal(snapshotInsert!.args[12], 'seller');
+    assert.equal(snapshotInsert!.args[13], 'tracked');
+    assert.equal(snapshotInsert!.args[14], false);
   });
 });

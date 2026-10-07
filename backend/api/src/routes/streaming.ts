@@ -19,7 +19,8 @@ import { moderateListingText } from "../lib/moderation/moderationService.js";
 import { scanMessageForScamPatterns } from "../lib/messageScamScanner.js";
 import { recordConsumerReport } from "../lib/safetyCaseService.js";
 import { writeAuditEvent } from "../lib/immutableAudit.js";
-import { createRuntimeId } from "../lib/workerHelpers.js";
+import { createRuntimeId, roundTo } from "../lib/workerHelpers.js";
+import { resolveProxyBidPlan } from "../lib/auctionProxyBidding.js";
 
 /**
  * Signature of the notification queueing seam — mirrors `queueUserNotification`
@@ -118,6 +119,11 @@ type LiveShoppingCurrentLotRow = {
   /** Migration 357 — host-declared fixed buy-now price (minor units);
    *  NULL means the lot is auction-only. */
   lot_buy_now_price_minor?: string | null;
+  /** Migration 359 — postage posture captured on the lot snapshot at
+   *  schedule time (NULL on snapshots written before the columns). */
+  lot_shipping_payer?: string | null;
+  lot_shipping_method?: string | null;
+  lot_postage_free_shipping?: boolean | null;
 };
 
 type LiveLotRow = {
@@ -139,6 +145,9 @@ type LiveLotRow = {
   winner_id: string | null;
   order_id: string | null;
   extension_count: number;
+  /** Migration 357 — host-declared fixed buy-now price (minor units);
+   *  NULL means the lot is auction-only. */
+  buy_now_price_minor?: string | null;
   /** Joined from live_lot_snapshots (seller captured at schedule time). */
   seller_id?: string | null;
   /** Joined from listings — the live status re-checked before a bid lands. */
@@ -154,6 +163,10 @@ type LiveShoppingBidReplayRow = {
   lot_id: string | null;
   bidder_id: string;
   amount: string;
+  /** Migration 358 — armed ceiling / proxy flag echoed on replay so a
+   *  retried ceiling bid reports the same contract as the original. */
+  max_bid_gbp: string | null;
+  is_proxy: boolean;
   created_at: string;
 };
 
@@ -204,10 +217,20 @@ const viewerModerationSchema = z.object({
   userId: z.string().min(2).max(200),
 });
 
-const placeBidSchema = z.object({
-  amount: z.coerce.number().positive().max(1_000_000),
-  clientBidId: z.string().uuid().optional(),
-});
+const placeBidSchema = z
+  .object({
+    amount: z.coerce.number().positive().max(1_000_000),
+    clientBidId: z.string().uuid().optional(),
+    /** Optional proxy ceiling in the same GBP-major units as `amount` — the
+     *  max the bidder authorises the engine to defend up to. Migration 358
+     *  persists it as live_shopping_bids.max_bid_gbp; resolution reuses the
+     *  auction proxy engine (lib/auctionProxyBidding.ts). */
+    ceiling: z.coerce.number().positive().max(1_000_000).optional(),
+  })
+  .refine(
+    (value) => value.ceiling === undefined || value.ceiling >= value.amount,
+    { message: "ceiling must be greater than or equal to amount" },
+  );
 
 const unauthorized = (reply: FastifyReply) => {
   reply.code(401);
@@ -481,6 +504,9 @@ const fetchCurrentLotRow = async (
             l.min_increment_minor AS lot_min_increment_minor,
             l.start_price_minor AS lot_start_price_minor,
             l.buy_now_price_minor AS lot_buy_now_price_minor,
+            snap.shipping_payer AS lot_shipping_payer,
+            snap.shipping_method AS lot_shipping_method,
+            snap.postage_free_shipping AS lot_postage_free_shipping,
             COALESCE(snap.title, li.title) AS lot_title,
             COALESCE(snap.image_url, li.image_url) AS lot_image_url
        FROM live_shopping_current_lots c
@@ -534,6 +560,16 @@ const mapCurrentLotRow = (row: LiveShoppingCurrentLotRow) => ({
   // Migration 357 — fixed buy-now price in minor units; null when the lot
   // is auction-only. Mobile maps this onto LiveLot.buyNowPrice.
   buyNowPriceMinor: row.lot_buy_now_price_minor == null ? null : Number(row.lot_buy_now_price_minor),
+  // Migration 359 — the dock's postage line. £0 only when the schedule-time
+  // snapshot says the seller covers postage; a buyer-pays figure is
+  // address-quoted at checkout, so the field stays NULL rather than a
+  // fabricated estimate. Same projection rule as the lot-aggregate snapshot.
+  postagePayer: row.lot_shipping_payer ?? null,
+  shippingMethod: row.lot_shipping_method ?? null,
+  postageGbp:
+    row.lot_shipping_payer === 'seller' || row.lot_postage_free_shipping === true
+      ? 0
+      : null,
 });
 
 // ── Discovery enrichment ─────────────────────────────────────────────
@@ -543,6 +579,16 @@ type SessionDiscoveryEnrichment = {
   hostUsername: string | null;
   hostAvatarUrl: string | null;
   hostVerified: boolean;
+  /** Public rating aggregate — the same published-review projection
+   *  routes/sellers.ts serves the seller profile (auto reviews excluded
+   *  from the mean, counted in the total). NULL when the host has no
+   *  visible reviews. */
+  hostRating: number | null;
+  hostReviewCount: number;
+  /** Seller-programme tier from seller_trust_evidence.tier on the active
+   *  'top_rated' claim ('top_performer' today). NULL when no active claim
+   *  carries a tier — no tier is fabricated from other evidence codes. */
+  hostTier: string | null;
   currentLotTitle: string | null;
   /** Current high bid / start price in integer minor units (e.g. pence). */
   currentLotPriceMinor: number | null;
@@ -554,6 +600,9 @@ const EMPTY_ENRICHMENT: SessionDiscoveryEnrichment = {
   hostUsername: null,
   hostAvatarUrl: null,
   hostVerified: false,
+  hostRating: null,
+  hostReviewCount: 0,
+  hostTier: null,
   currentLotTitle: null,
   currentLotPriceMinor: null,
   currentLotCurrency: null,
@@ -581,6 +630,9 @@ const loadSessionDiscoveryEnrichment = async (
       host_username: string | null;
       host_avatar_url: string | null;
       host_verified: boolean;
+      host_avg_rating: string | null;
+      host_review_count: string | number | null;
+      host_tier: string | null;
       current_lot_title: string | null;
       current_lot_price_major: string | null;
       current_lot_currency: string | null;
@@ -598,12 +650,39 @@ const loadSessionDiscoveryEnrichment = async (
              AND ste.code IN ('identity_checked', 'trader_verified', 'top_rated')
              AND (ste.expires_at IS NULL OR ste.expires_at > NOW())
          ) AS host_verified,
+         rev.avg_rating AS host_avg_rating,
+         rev.review_count AS host_review_count,
+         tr.tier AS host_tier,
          li.title AS current_lot_title,
          cl.current_price AS current_lot_price_major,
          COALESCE(lot.currency, 'GBP') AS current_lot_currency,
          COALESCE(img.image_url, li.image_url) AS thumbnail_url
        FROM live_shopping_sessions s
        LEFT JOIN users u ON u.id = s.host_user_id
+       LEFT JOIN LATERAL (
+         -- The same published-review projection routes/sellers.ts serves:
+         -- published/restored reviews only, auto reviews excluded from the
+         -- mean but counted in the total.
+         SELECT AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2) AS avg_rating,
+                COUNT(*) AS review_count
+         FROM order_reviews r
+         LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+         WHERE r.seller_id = s.host_user_id
+           AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+       ) rev ON true
+       LEFT JOIN LATERAL (
+         -- The programme tier behind the 'top_rated' claim ('top_performer'
+         -- is the only tier writer today — see lib/sellerPerformance.ts).
+         -- Projected, never derived client-side.
+         SELECT ste.tier
+         FROM seller_trust_evidence ste
+         WHERE ste.seller_id = s.host_user_id
+           AND ste.state = 'active'
+           AND ste.code = 'top_rated'
+           AND ste.tier IS NOT NULL
+           AND (ste.expires_at IS NULL OR ste.expires_at > NOW())
+         LIMIT 1
+       ) tr ON true
        LEFT JOIN live_shopping_current_lots cl ON cl.session_id = s.id
        LEFT JOIN listings li ON li.id = cl.listing_id
        LEFT JOIN live_lots lot
@@ -629,6 +708,10 @@ const loadSessionDiscoveryEnrichment = async (
         hostUsername: row.host_username,
         hostAvatarUrl: row.host_avatar_url,
         hostVerified: Boolean(row.host_verified),
+        hostRating:
+          row.host_avg_rating == null ? null : Number(row.host_avg_rating),
+        hostReviewCount: Number(row.host_review_count ?? 0),
+        hostTier: row.host_tier ?? null,
         currentLotTitle: row.current_lot_title,
         currentLotPriceMinor:
           row.current_lot_price_major === null
@@ -1119,7 +1202,16 @@ export const registerStreamingRoutes = ({
       }
       return { ok: true, session: stream };
     }
-    return { ok: true, session: mapRowToStreamRoom(row) };
+    // The room payload gets the same host-trust projection as the list
+    // cards — the viewer's room screen reads this row, not the list.
+    const enrichment = await loadSessionDiscoveryEnrichment(db, [row.id]);
+    return {
+      ok: true,
+      session: {
+        ...mapRowToStreamRoom(row),
+        ...(enrichment.get(row.id) ?? EMPTY_ENRICHMENT),
+      },
+    };
   });
 
   // ── "Remind me" for scheduled shows ──
@@ -2039,7 +2131,7 @@ export const registerStreamingRoutes = ({
   app.post("/streaming/sessions/:sessionId/bids", async (request, reply) => {
     const userId = resolveAuthenticatedUserId(request);
     const { sessionId } = sessionIdParamsSchema.parse(request.params);
-    const { amount, clientBidId } = placeBidSchema.parse(request.body);
+    const { amount, clientBidId, ceiling } = placeBidSchema.parse(request.body);
 
     // Idempotent replay, resolved for the authenticated bidder BEFORE any
     // session/lot-state gate: a retried bid whose original insert committed
@@ -2054,7 +2146,7 @@ export const registerStreamingRoutes = ({
       if (!clientBidId) return null;
       const prior = await db.query<LiveShoppingBidReplayRow>(
         `SELECT id, session_id, listing_id, lot_number, lot_id, bidder_id,
-                amount, created_at::text
+                amount, max_bid_gbp, is_proxy, created_at::text
            FROM live_shopping_bids
           WHERE bidder_id = $1 AND client_bid_id = $2
           LIMIT 1`,
@@ -2076,8 +2168,16 @@ export const registerStreamingRoutes = ({
           lotNumber: priorBid.lot_number,
           bidderId: priorBid.bidder_id,
           amount: Number(priorBid.amount),
+          // Echo the armed ceiling the durable row actually carries — a
+          // retried ceiling bid replays the same contract it committed.
+          maxBid: priorBid.max_bid_gbp === null ? null : Number(priorBid.max_bid_gbp),
+          isProxy: priorBid.is_proxy === true,
           createdAt: priorBid.created_at,
         },
+        // Armed only while the row's bidder still leads — a displaced
+        // bidder's ceiling is dead (same rule as the live resolution).
+        maxBidActive:
+          priorBid.is_proxy === true && lotRow?.high_bidder_id === userId,
         ...(lotState && lotRow
           ? {
               currentBid: lotState.currentPrice,
@@ -2217,16 +2317,102 @@ export const registerStreamingRoutes = ({
         };
       }
 
-      // `client_bid_id` carries the client's dedupe key (partial unique
-      // index on (bidder_id, client_bid_id), migration 186); `status` is
-      // 'accepted' — this row only ever exists once the bid cleared every
-      // gate above.
-      await client.query(
-        `INSERT INTO live_shopping_bids
-           (id, session_id, listing_id, lot_number, bidder_id, amount, lot_id, client_bid_id, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'accepted')`,
-        [bidId, sessionId, lockedLot.listing_id, lotNumber, userId, amount, lockedLot.id, clientBidId ?? null],
+      // The bidder's true commitment is the armed ceiling when supplied —
+      // bound it by the same buy-now rule the auctions engine enforces so
+      // auto-resolution can never push the standing price into buy-now
+      // territory. A bidder willing to pay the fixed price uses the
+      // dedicated buy-now path.
+      const buyNowMinor =
+        lockedLot.buy_now_price_minor === null || lockedLot.buy_now_price_minor === undefined
+          ? null
+          : Number(lockedLot.buy_now_price_minor);
+      const ceilingMinor = ceiling === undefined ? null : Math.round(ceiling * 100);
+      if (buyNowMinor !== null && (ceilingMinor ?? amountMinor) >= buyNowMinor) {
+        await client.query("ROLLBACK");
+        reply.code(409);
+        return {
+          ok: false,
+          error: "Your bid meets or exceeds the Buy Now price. Use Buy Now to purchase this lot immediately.",
+          code: "BUY_NOW_REVIEW_REQUIRED",
+          buyNowPriceMinor: buyNowMinor,
+        };
+      }
+
+      // The incumbent's armed ceiling: COALESCE(max_bid_gbp, amount) of the
+      // top accepted ledger row on this lot — only the leader's max is
+      // armed; every displaced bidder's ceiling died when they were outbid
+      // (same rule as auction_bids, migration 342 → 358).
+      const topBidRow = await client.query<{
+        bidder_id: string;
+        amount: string;
+        max_bid_gbp: string | null;
+      }>(
+        `SELECT bidder_id, amount, max_bid_gbp
+           FROM live_shopping_bids
+          WHERE lot_id = $1 AND status = 'accepted'
+          ORDER BY amount DESC, created_at ASC
+          LIMIT 1`,
+        [lockedLot.id],
       );
+      const topBid = topBidRow.rows[0] ?? null;
+      const topBidderId = topBid?.bidder_id ?? lockedLot.high_bidder_id;
+      const topCeilingGbp = topBid
+        ? Number(topBid.max_bid_gbp ?? topBid.amount)
+        : null;
+
+      // Second-price proxy resolution (lib/auctionProxyBidding.ts): the
+      // incoming bid lands at its submitted amount, then armed ceilings
+      // fire — the incumbent auto-defends and/or the challenger's proxy
+      // advances to the winning increment. Every resolved step is a real
+      // ledger row counted in bid_count; only the first row carries the
+      // caller's client_bid_id dedupe key.
+      const proxyPlan = resolveProxyBidPlan({
+        bidderId: userId,
+        amountGbp: roundTo(amount, 2),
+        maxBidGbp: ceiling === undefined ? null : roundTo(ceiling, 2),
+        incrementGbp: minIncrement / 100,
+        topBidderId,
+        topCeilingGbp,
+      });
+
+      const insertedBidIds: string[] = [];
+      for (const [index, planRow] of proxyPlan.rows.entries()) {
+        const rowId = index === 0 ? bidId : randomUUID();
+        insertedBidIds.push(rowId);
+        await client.query(
+          `INSERT INTO live_shopping_bids
+             (id, session_id, listing_id, lot_number, bidder_id, amount, lot_id, client_bid_id, status,
+              max_bid_gbp, is_proxy, is_auto)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'accepted', $9, $10, $11)`,
+          [
+            rowId,
+            sessionId,
+            lockedLot.listing_id,
+            lotNumber,
+            planRow.bidderId,
+            planRow.amountGbp,
+            lockedLot.id,
+            index === 0 ? clientBidId ?? null : null,
+            planRow.maxBidGbp,
+            planRow.isProxy,
+            planRow.isAuto,
+          ],
+        );
+      }
+
+      // The row that owns the resolved top price anchors high_bid_id — on
+      // a defence win that's the incumbent's auto row, on a takeover the
+      // challenger's auto-advance (or their own row when no advance ran).
+      let leadingBidRowId: string = bidId;
+      const resolvedMinor = Math.round(proxyPlan.currentBidGbp * 100);
+      for (const [index, planRow] of proxyPlan.rows.entries()) {
+        if (
+          planRow.bidderId === proxyPlan.leadingBidderId
+          && Math.round(planRow.amountGbp * 100) === resolvedMinor
+        ) {
+          leadingBidRowId = insertedBidIds[index];
+        }
+      }
 
       await client.query(
         `UPDATE live_lots
@@ -2235,7 +2421,7 @@ export const registerStreamingRoutes = ({
                high_bid_id = $4,
                version = version + 1
          WHERE id = $1`,
-        [lockedLot.id, amountMinor, userId, bidId],
+        [lockedLot.id, resolvedMinor, proxyPlan.leadingBidderId, leadingBidRowId],
       );
 
       // Anti-snipe: a bid landing inside the closing window pushes closes_at
@@ -2295,12 +2481,12 @@ export const registerStreamingRoutes = ({
       const updated = await client.query<LiveShoppingCurrentLotRow>(
         `UPDATE live_shopping_current_lots
            SET current_price = GREATEST(current_price, $2),
-               bid_count = bid_count + 1,
-               high_bidder_id = $3,
+               bid_count = bid_count + $3,
+               high_bidder_id = $4,
                updated_at = NOW()
          WHERE session_id = $1
          RETURNING *`,
-        [sessionId, amount, userId],
+        [sessionId, proxyPlan.currentBidGbp, proxyPlan.rows.length, proxyPlan.leadingBidderId],
       );
 
       await client.query("COMMIT");
@@ -2310,8 +2496,8 @@ export const registerStreamingRoutes = ({
         sessionId,
         listingId: lockedLot.listing_id,
         lotNumber,
-        currentPrice: amount,
-        bidCount: (projection?.bid_count ?? 0) + 1,
+        currentPrice: proxyPlan.currentBidGbp,
+        bidCount: (projection?.bid_count ?? 0) + proxyPlan.rows.length,
         updatedAt: new Date().toISOString(),
         closesAt: null as string | null,
         extensionCount: 0,
@@ -2337,11 +2523,18 @@ export const registerStreamingRoutes = ({
             bidderId: userId,
             bidderName,
             amount,
+            maxBid: proxyPlan.rows[0].maxBidGbp,
+            isProxy: proxyPlan.rows[0].isProxy,
             createdAt,
           },
           lot: lotState,
           newCurrentPrice: lotState.currentPrice,
           newBidCount: lotState.bidCount,
+          // Post-resolution leadership — proxy defence/advance can move the
+          // lead beyond the submitted amount or straight past the bidder.
+          leadingBidderId: proxyPlan.leadingBidderId,
+          defenceFired: proxyPlan.defenceFired,
+          outbidUserId: proxyPlan.outbidUserId,
         },
         seq: true,
         version: 1,
@@ -2376,8 +2569,22 @@ export const registerStreamingRoutes = ({
           bidderId: userId,
           bidderName,
           amount,
+          // The stored row's ceiling — a leader's plain re-bid can still be
+          // proxy-armed via ceiling carry-over (resolveProxyBidPlan
+          // same-bidder rule), so the echo reads the resolved row, not the
+          // request field.
+          maxBid: proxyPlan.rows[0].maxBidGbp,
+          isProxy: proxyPlan.rows[0].isProxy,
           createdAt,
         },
+        // Contract flag the dock's max-bid affordance reads. Armed only
+        // while the bidder still leads — an instantly-outbid ceiling is
+        // dead, not active.
+        maxBidActive:
+          proxyPlan.rows[0].isProxy && proxyPlan.leadingBidderId === userId,
+        // A ceiling bid can be instantly outbid by the incumbent's armed
+        // max — the response must not imply the caller leads.
+        isHighBidder: proxyPlan.leadingBidderId === userId,
         lot: lotState,
       };
     } catch (err) {

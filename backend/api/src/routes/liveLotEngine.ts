@@ -67,6 +67,11 @@ type LiveLotSnapshotRow = {
   price_gbp: string;
   image_url: string | null;
   images: unknown;
+  /** Migration 359 — postage posture frozen at schedule time; NULL on
+   *  snapshots written before the columns existed. */
+  shipping_payer?: string | null;
+  shipping_method?: string | null;
+  postage_free_shipping?: boolean | null;
   captured_at: string;
 };
 
@@ -176,6 +181,16 @@ const mapSnapshotRow = (row: LiveLotSnapshotRow) => ({
   priceGbp: Number(row.price_gbp),
   imageUrl: row.image_url,
   images: row.images,
+  // Migration 359 — the dock's postage line. £0 only when the schedule-time
+  // snapshot says the seller covers postage (shipping_payer='seller' or the
+  // seller's free-shipping switch); a buyer-pays figure is address-quoted
+  // at checkout, so it stays NULL rather than a fabricated estimate.
+  postagePayer: row.shipping_payer ?? null,
+  shippingMethod: row.shipping_method ?? null,
+  postageGbp:
+    row.shipping_payer === 'seller' || row.postage_free_shipping === true
+      ? 0
+      : null,
   capturedAt: row.captured_at,
 });
 
@@ -909,7 +924,10 @@ export const registerLiveLotEngineRoutes = ({
     try {
       await client.query('BEGIN');
 
-      // Lock the listing to read a consistent snapshot.
+      // Lock the listing to read a consistent snapshot. The postage fields
+      // (migration 359) freeze the listing's shipping posture — and the
+      // seller's free-shipping switch — at schedule time so the dock's
+      // postage line stays stable for the whole round.
       const listingResult = await client.query<{
         id: string;
         seller_id: string;
@@ -922,13 +940,18 @@ export const registerLiveLotEngineRoutes = ({
         price_gbp: number | string;
         image_url: string | null;
         status: string;
+        shipping_payer: string | null;
+        shipping_method: string | null;
+        postage_free_shipping: boolean | null;
       }>(
-        `SELECT id, seller_id, title, description, condition, category, brand, size,
-                price_gbp, image_url, status
-         FROM listings
-         WHERE id = $1
+        `SELECT l.id, l.seller_id, l.title, l.description, l.condition, l.category, l.brand, l.size,
+                l.price_gbp, l.image_url, l.status,
+                l.shipping_payer, l.shipping_method, u.postage_free_shipping
+         FROM listings l
+         LEFT JOIN users u ON u.id = l.seller_id
+         WHERE l.id = $1
          LIMIT 1
-         FOR UPDATE`,
+         FOR UPDATE OF l`,
         [payload.listingId],
       );
       const listing = listingResult.rows[0];
@@ -977,12 +1000,15 @@ export const registerLiveLotEngineRoutes = ({
       );
       const lot = lotInsert.rows[0];
 
-      // Capture an immutable snapshot of the listing at schedule time.
+      // Capture an immutable snapshot of the listing at schedule time —
+      // including the postage posture (migration 359) the dock renders.
       await client.query(
         `INSERT INTO live_lot_snapshots
            (lot_id, listing_id, seller_id, title, description, condition,
-            category, brand, size, price_gbp, image_url, images)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)`,
+            category, brand, size, price_gbp, image_url, images,
+            shipping_payer, shipping_method, postage_free_shipping)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
+                 $13, $14, $15)`,
         [
           lotId,
           listing.id,
@@ -996,6 +1022,9 @@ export const registerLiveLotEngineRoutes = ({
           roundTo(Number(listing.price_gbp), 2),
           listing.image_url,
           null,
+          listing.shipping_payer,
+          listing.shipping_method,
+          listing.postage_free_shipping === true,
         ],
       );
 
@@ -1361,14 +1390,19 @@ export const registerLiveLotEngineRoutes = ({
 
     const snapshot = await fetchSnapshotRow(db, lotId);
 
-    // Current high bid info from the bid ledger.
+    // Current high bid info from the bid ledger — including the armed
+    // ceiling fields (migration 358) so a proxy-armed leader reads back
+    // the same contract the bid response committed.
     const highBidResult = await db.query<{
       id: string;
       bidder_id: string;
       amount: string;
+      max_bid_gbp: string | null;
+      is_proxy: boolean;
+      is_auto: boolean;
       created_at: string;
     }>(
-      `SELECT id, bidder_id, amount, created_at
+      `SELECT id, bidder_id, amount, max_bid_gbp, is_proxy, is_auto, created_at
          FROM live_shopping_bids
         WHERE lot_id = $1
         ORDER BY amount DESC, created_at ASC
@@ -1386,6 +1420,9 @@ export const registerLiveLotEngineRoutes = ({
             id: highBid.id,
             bidderId: highBid.bidder_id,
             amount: Number(highBid.amount),
+            maxBid: highBid.max_bid_gbp === null ? null : Number(highBid.max_bid_gbp),
+            isProxy: highBid.is_proxy === true,
+            isAuto: highBid.is_auto === true,
             createdAt: highBid.created_at,
           }
         : null,
