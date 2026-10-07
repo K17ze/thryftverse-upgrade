@@ -62,6 +62,17 @@ export type ListingSummary = {
   originalPriceGbp: number | null;
   createdAt: string;
   /**
+   * Live-auction market state + declared postage posture — the same
+   * projection GET /listings and /search/listings emit. NULL legs mean
+   * "no live auction / undeclared", never zero; the web tile simply
+   * doesn't render them.
+   */
+  auctionEndsAt?: string | null;
+  bidCount?: number | null;
+  currentBidGbp?: number | null;
+  shippingMethod?: string | null;
+  shippingPayer?: string | null;
+  /**
    * Paid-placement disclosure — present only on units blended from an
    * active, billed promotion. Server-stamped; clients render the
    * `disclosure` label verbatim and never infer sponsorship themselves.
@@ -183,6 +194,14 @@ function toPromotedListingSummary(
     originalPriceGbp:
       row.original_price_gbp === null ? null : Number(row.original_price_gbp),
     createdAt: row.created_at,
+    auctionEndsAt: row.auction_ends_at ?? null,
+    bidCount: row.auction_bid_count ?? null,
+    currentBidGbp:
+      row.auction_current_bid_gbp == null
+        ? null
+        : Number(row.auction_current_bid_gbp),
+    shippingMethod: row.shipping_method ?? null,
+    shippingPayer: row.shipping_payer ?? null,
     promoted: true,
     disclosure: PROMOTED_DISCLOSURE,
     promotionId: placement.promotionId,
@@ -382,14 +401,24 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       size: string | null;
       condition: string | null;
       original_price_gbp: number | string | null;
+      shipping_method: string | null;
+      shipping_payer: string | null;
       created_at: string;
+      auction_ends_at: string | null;
+      auction_bid_count: number | null;
+      auction_current_bid_gbp: number | string | null;
     }>(
       `
         SELECT listings.id, listings.seller_id, listings.title, listings.description,
           listings.price_gbp, listings.image_url, listings.status, listings.category,
           listings.brand, listings.size, listings.condition, listings.original_price_gbp,
-          listings.created_at
+          listings.shipping_method, listings.shipping_payer,
+          listings.created_at,
+          live_a.ends_at AS auction_ends_at,
+          live_a.bid_count AS auction_bid_count,
+          live_a.current_bid_gbp AS auction_current_bid_gbp
         FROM listings
+        LEFT JOIN auctions live_a ON live_a.listing_id = listings.id AND live_a.status = 'live'
         ${reachJoinSql('reach_u', 'listings.seller_id')}
         WHERE listings.status = 'active'
           ${reachExcludedSql('reach_u')}
@@ -477,6 +506,14 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           condition: row.condition,
           originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
           createdAt: row.created_at,
+          auctionEndsAt: row.auction_ends_at,
+          bidCount: row.auction_bid_count,
+          currentBidGbp:
+            row.auction_current_bid_gbp === null
+              ? null
+              : Number(row.auction_current_bid_gbp),
+          shippingMethod: row.shipping_method,
+          shippingPayer: row.shipping_payer,
         },
       })),
       ...postersResult.rows.map((row) => ({
@@ -620,20 +657,29 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       size: string | null;
       condition: string | null;
       original_price_gbp: number | string | null;
+      shipping_method: string | null;
+      shipping_payer: string | null;
       created_at: string;
+      auction_ends_at: string | null;
+      auction_bid_count: number | null;
+      auction_current_bid_gbp: number | string | null;
       recent_events: string | number;
       velocity: string | number;
     }>(
       `
         SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
                l.status, l.category, l.brand, l.size, l.condition,
-               l.original_price_gbp, l.created_at,
+               l.original_price_gbp, l.shipping_method, l.shipping_payer, l.created_at,
+               live_a.ends_at AS auction_ends_at,
+               live_a.bid_count AS auction_bid_count,
+               live_a.current_bid_gbp AS auction_current_bid_gbp,
                COALESCE(e.recent_events, 0) AS recent_events,
                COALESCE(e.recent_events, 0)::float /
                  GREATEST(EXTRACT(EPOCH FROM (NOW() - l.created_at)) / 3600, 1)
                  * ${reachRankMultiplierExpr('reach_u')} AS velocity
         FROM listings l
         ${reachJoinSql('reach_u', 'l.seller_id')}
+        LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
         LEFT JOIN (
           SELECT listing_id, COUNT(*) AS recent_events
           FROM listing_events
@@ -677,6 +723,14 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         condition: row.condition,
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
         createdAt: row.created_at,
+        auctionEndsAt: row.auction_ends_at,
+        bidCount: row.auction_bid_count,
+        currentBidGbp:
+          row.auction_current_bid_gbp === null
+            ? null
+            : Number(row.auction_current_bid_gbp),
+        shippingMethod: row.shipping_method,
+        shippingPayer: row.shipping_payer,
         velocity: Number(row.velocity),
       })),
     };
@@ -833,18 +887,25 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       size: string | null;
       condition: string | null;
       original_price_gbp: number | string | null;
+      shipping_method: string | null;
+      shipping_payer: string | null;
       created_at: string;
       seller_username: string | null;
       like_count: number;
       auction_ends_at: string | null;
+      auction_bid_count: number | null;
+      auction_current_bid_gbp: number | string | null;
     }>(
       `
         SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp,
                l.image_url, l.status, l.category, l.subcategory, l.brand,
-               l.size, l.condition, l.original_price_gbp, l.created_at,
+               l.size, l.condition, l.original_price_gbp,
+               l.shipping_method, l.shipping_payer, l.created_at,
                u.username AS seller_username,
                COALESCE(li.like_count, 0) AS like_count,
-               a.ends_at AS auction_ends_at
+               a.ends_at AS auction_ends_at,
+               a.bid_count AS auction_bid_count,
+               a.current_bid_gbp AS auction_current_bid_gbp
         FROM listings l
         JOIN user_follows uf ON uf.following_id = l.seller_id
         LEFT JOIN users u ON u.id = l.seller_id
@@ -918,6 +979,13 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
           createdAt: row.created_at,
           auctionEndsAt: row.auction_ends_at,
+          bidCount: row.auction_bid_count,
+          currentBidGbp:
+            row.auction_current_bid_gbp === null
+              ? null
+              : Number(row.auction_current_bid_gbp),
+          shippingMethod: row.shipping_method,
+          shippingPayer: row.shipping_payer,
           seller: row.seller_username
             ? {
                 id: row.seller_id,
@@ -994,15 +1062,25 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       size: string | null;
       condition: string | null;
       original_price_gbp: number | string | null;
+      shipping_method: string | null;
+      shipping_payer: string | null;
       created_at: string;
+      auction_ends_at: string | null;
+      auction_bid_count: number | null;
+      auction_current_bid_gbp: number | string | null;
       seller_reach_state: string;
     }>(
       `
         SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp,
                l.image_url, l.status, l.category, l.brand, l.size,
-               l.condition, l.original_price_gbp, l.created_at,
+               l.condition, l.original_price_gbp,
+               l.shipping_method, l.shipping_payer, l.created_at,
+               live_a.ends_at AS auction_ends_at,
+               live_a.bid_count AS auction_bid_count,
+               live_a.current_bid_gbp AS auction_current_bid_gbp,
                COALESCE(reach_u.reach_state, 'normal') AS seller_reach_state
         FROM listings l
+        LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
         ${reachJoinSql('reach_u', 'l.seller_id')}
         WHERE l.status = 'active'
           ${reachExcludedSql('reach_u')}
@@ -1166,6 +1244,14 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           originalPriceGbp:
             row.original_price_gbp === null ? null : Number(row.original_price_gbp),
           createdAt: row.created_at,
+          auctionEndsAt: row.auction_ends_at,
+          bidCount: row.auction_bid_count,
+          currentBidGbp:
+            row.auction_current_bid_gbp === null
+              ? null
+              : Number(row.auction_current_bid_gbp),
+          shippingMethod: row.shipping_method,
+          shippingPayer: row.shipping_payer,
         },
       });
     }

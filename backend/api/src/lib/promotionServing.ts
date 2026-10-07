@@ -99,6 +99,14 @@ export interface PromotedListingRow {
   size: string | null;
   condition: string | null;
   original_price_gbp: number | string | null;
+  /** Declared postage posture + live-auction projection — the same
+   *  columns the organic list rows carry, so a Sponsored unit renders the
+   *  same market truth. NULL when undeclared / no live auction. */
+  shipping_method: string | null;
+  shipping_payer: string | null;
+  auction_ends_at: string | null;
+  auction_bid_count: number | null;
+  auction_current_bid_gbp: number | string | null;
   created_at: string;
 }
 
@@ -697,10 +705,15 @@ export async function fetchPromotedListingsForQuery(
     `SELECT p.id AS promotion_id,
             l.id, l.seller_id, l.title, l.description, l.price_gbp,
             l.image_url, l.status, l.category, l.brand, l.size,
-            l.condition, l.original_price_gbp, l.created_at
+            l.condition, l.original_price_gbp, l.shipping_method, l.shipping_payer,
+            live_a.ends_at AS auction_ends_at,
+            live_a.bid_count AS auction_bid_count,
+            live_a.current_bid_gbp AS auction_current_bid_gbp,
+            l.created_at
      FROM listing_promotions p
      JOIN listings l ON l.id = p.listing_id
      JOIN users reach_u ON reach_u.id = p.seller_id
+     LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
      WHERE ${clauses.join('\n       AND ')}
        AND COALESCE(reach_u.reach_state, 'normal') = 'normal'
      ORDER BY p.created_at ASC
@@ -723,6 +736,11 @@ export async function fetchPromotedListingsForQuery(
       size: row.size,
       condition: row.condition,
       original_price_gbp: row.original_price_gbp,
+      shipping_method: row.shipping_method,
+      shipping_payer: row.shipping_payer,
+      auction_ends_at: row.auction_ends_at,
+      auction_bid_count: row.auction_bid_count,
+      auction_current_bid_gbp: row.auction_current_bid_gbp,
       created_at: row.created_at,
     },
   }));

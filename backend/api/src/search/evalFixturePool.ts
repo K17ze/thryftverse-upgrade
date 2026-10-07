@@ -329,6 +329,17 @@ function project(row: Scored, hasRank: boolean, text: string) {
   if (hasRank) out.rank_score = String(row.rank_score);
   if (text.includes('like_count')) out.like_count = 0;
   if (text.includes('a.ends_at')) out.ends_at = null;
+  // The corpus has no auctions or postage declarations — the projected
+  // live-auction/shipping legs are honestly null on every row.
+  if (text.includes('auction_ends_at')) {
+    out.auction_ends_at = null;
+    out.auction_bid_count = null;
+    out.auction_current_bid_gbp = null;
+  }
+  if (text.includes('shipping_payer')) {
+    out.shipping_method = null;
+    out.shipping_payer = null;
+  }
   return out;
 }
 

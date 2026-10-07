@@ -17720,18 +17720,25 @@ app.get('/listings', async (request, reply) => {
     size: string | null;
     condition: string | null;
     original_price_gbp: number | string | null;
+    shipping_method: string | null;
+    shipping_payer: string | null;
     created_at: string;
     seller_username: string | null;
     like_count: number;
     auction_ends_at: string | null;
+    auction_bid_count: number | null;
+    auction_current_bid_gbp: number | string | null;
   }>(
     `
       SELECT
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
+        l.shipping_method, l.shipping_payer,
         u.username AS seller_username,
         COALESCE(li.like_count, 0) AS like_count,
-        a.ends_at AS auction_ends_at
+        a.ends_at AS auction_ends_at,
+        a.bid_count AS auction_bid_count,
+        a.current_bid_gbp AS auction_current_bid_gbp
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       LEFT JOIN (
@@ -17823,6 +17830,20 @@ app.get('/listings', async (request, reply) => {
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
         createdAt: row.created_at,
         auctionEndsAt: row.auction_ends_at,
+        // Live-auction market state off the same 'live' join that projects
+        // auctionEndsAt — NULL when the listing has no live auction (a
+        // fixed-price row), never a fabricated zero/price.
+        bidCount: row.auction_bid_count,
+        currentBidGbp:
+          row.auction_current_bid_gbp === null
+            ? null
+            : Number(row.auction_current_bid_gbp),
+        // Declared postage posture — the real listings columns the write
+        // path accepts and the detail payload already emits. No declared
+        // per-listing postage PRICE exists in the schema (postage is
+        // quote-priced at checkout), so none is emitted.
+        shippingMethod: row.shipping_method,
+        shippingPayer: row.shipping_payer,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -19126,16 +19147,26 @@ app.get('/listings/:listingId/related', async (request, reply) => {
     size: string | null;
     condition: string | null;
     original_price_gbp: number | string | null;
+    shipping_method: string | null;
+    shipping_payer: string | null;
     created_at: string;
+    auction_ends_at: string | null;
+    auction_bid_count: number | null;
+    auction_current_bid_gbp: number | string | null;
     seller_username: string | null;
   }>(
     `
       SELECT
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
-        l.status, l.category, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
+        l.status, l.category, l.brand, l.size, l.condition, l.original_price_gbp,
+        l.shipping_method, l.shipping_payer, l.created_at,
+        live_a.ends_at AS auction_ends_at,
+        live_a.bid_count AS auction_bid_count,
+        live_a.current_bid_gbp AS auction_current_bid_gbp,
         u.username AS seller_username
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       WHERE l.id != $1
         AND l.status = 'active'
         AND (l.category = $2 OR l.brand ILIKE $3)
@@ -19172,6 +19203,14 @@ app.get('/listings/:listingId/related', async (request, reply) => {
       condition: row.condition,
       originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
       createdAt: row.created_at,
+      auctionEndsAt: row.auction_ends_at,
+      bidCount: row.auction_bid_count,
+      currentBidGbp:
+        row.auction_current_bid_gbp === null
+          ? null
+          : Number(row.auction_current_bid_gbp),
+      shippingMethod: row.shipping_method,
+      shippingPayer: row.shipping_payer,
       seller: row.seller_username
         ? {
             id: row.seller_id,
@@ -19255,7 +19294,12 @@ app.get('/listings/:listingId/recommendations', async (request, reply) => {
     size: string | null;
     condition: string | null;
     original_price_gbp: number | string | null;
+    shipping_method: string | null;
+    shipping_payer: string | null;
     created_at: string;
+    auction_ends_at: string | null;
+    auction_bid_count: number | null;
+    auction_current_bid_gbp: number | string | null;
     seller_username: string | null;
     seller_reach_state: string;
   };
@@ -19265,11 +19309,16 @@ app.get('/listings/:listingId/recommendations', async (request, reply) => {
       `
         SELECT
           l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
-          l.status, l.category, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
+          l.status, l.category, l.brand, l.size, l.condition, l.original_price_gbp,
+          l.shipping_method, l.shipping_payer, l.created_at,
+          live_a.ends_at AS auction_ends_at,
+          live_a.bid_count AS auction_bid_count,
+          live_a.current_bid_gbp AS auction_current_bid_gbp,
           u.username AS seller_username,
           COALESCE(u.reach_state, 'normal') AS seller_reach_state
         FROM listings l
         LEFT JOIN users u ON u.id = l.seller_id
+        LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
         WHERE ${whereClause}
           ${reachExcludedSql('u')}
         ORDER BY l.created_at DESC
@@ -19309,6 +19358,14 @@ app.get('/listings/:listingId/recommendations', async (request, reply) => {
     condition: candidate.row.condition,
     originalPriceGbp: candidate.row.original_price_gbp === null ? null : Number(candidate.row.original_price_gbp),
     createdAt: candidate.row.created_at,
+    auctionEndsAt: candidate.row.auction_ends_at,
+    bidCount: candidate.row.auction_bid_count,
+    currentBidGbp:
+      candidate.row.auction_current_bid_gbp === null
+        ? null
+        : Number(candidate.row.auction_current_bid_gbp),
+    shippingMethod: candidate.row.shipping_method,
+    shippingPayer: candidate.row.shipping_payer,
     seller: candidate.row.seller_username
       ? {
           id: candidate.row.seller_id,
@@ -20348,11 +20405,11 @@ app.get('/users/:userId/listings', async (request) => {
   const viewerUserId = request.authUser?.userId ?? null;
   const viewerIsOwner = viewerUserId === userId || request.authUser?.role === 'admin';
 
-  const conditions: string[] = ['seller_id = $1'];
+  const conditions: string[] = ['l.seller_id = $1'];
   const args: unknown[] = [userId];
 
   if (status) {
-    conditions.push(`status = $${args.length + 1}`);
+    conditions.push(`l.status = $${args.length + 1}`);
     args.push(status);
   }
 
@@ -20399,6 +20456,9 @@ app.get('/users/:userId/listings', async (request) => {
     original_price_gbp: number | string | null;
     created_at: string;
     updated_at: string;
+    auction_ends_at: string | null;
+    auction_bid_count: number | null;
+    auction_current_bid_gbp: number | string | null;
     seller_username: string | null;
   }>(
     `
@@ -20407,9 +20467,13 @@ app.get('/users/:userId/listings', async (request) => {
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition,
         l.shipping_method, l.shipping_payer,
         l.original_price_gbp, l.created_at, l.updated_at,
+        live_a.ends_at AS auction_ends_at,
+        live_a.bid_count AS auction_bid_count,
+        live_a.current_bid_gbp AS auction_current_bid_gbp,
         u.username AS seller_username
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       WHERE ${conditions.join(' AND ')}
         ${viewerIsOwner ? '' : reachExcludedSql('u')}
       ORDER BY l.created_at DESC, l.id DESC
@@ -20513,6 +20577,12 @@ app.get('/users/:userId/listings', async (request) => {
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
+        auctionEndsAt: row.auction_ends_at,
+        bidCount: row.auction_bid_count,
+        currentBidGbp:
+          row.auction_current_bid_gbp === null
+            ? null
+            : Number(row.auction_current_bid_gbp),
         engagement: engagementByListing.has(row.id)
           ? {
               listingId: row.id,

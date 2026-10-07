@@ -196,10 +196,10 @@ export async function computeSearchResults(
       `LEFT JOIN (SELECT listing_id, COUNT(DISTINCT user_id) AS like_count FROM interactions WHERE action = 'wishlist' GROUP BY listing_id) wl ON wl.listing_id = l.id`,
     );
   }
-  if (sort === 'ending_soon') {
-    extraSelects.push('a.ends_at');
-    extraJoins.push('LEFT JOIN auctions a ON a.listing_id = l.id');
-  }
+  // The live-auction join is unconditional (see the FROM clauses): it
+  // projects auctionEndsAt/bidCount/currentBidGbp on every row and is the
+  // same join GET /listings uses, so the 'ending_soon' sort key IS the
+  // timestamp the tile renders — never a historical auction's ends_at.
 
   let orderBy: string;
   switch (sort) {
@@ -216,7 +216,7 @@ export async function computeSearchResults(
       orderBy = 'like_count DESC, l.created_at DESC, l.id DESC';
       break;
     case 'ending_soon':
-      orderBy = 'a.ends_at ASC NULLS LAST, l.created_at DESC, l.id DESC';
+      orderBy = 'live_a.ends_at ASC NULLS LAST, l.created_at DESC, l.id DESC';
       break;
     case 'relevance':
     default:
@@ -247,8 +247,13 @@ export async function computeSearchResults(
     size: string | null;
     condition: string | null;
     category: string | null;
+    shipping_method?: string | null;
+    shipping_payer?: string | null;
     like_count?: string | number | null;
     ends_at?: string | null;
+    auction_ends_at?: string | null;
+    auction_bid_count?: number | null;
+    auction_current_bid_gbp?: number | string | null;
   }>(
     `
       SELECT
@@ -264,9 +269,15 @@ export async function computeSearchResults(
         l.brand,
         l.size,
         l.condition,
-        l.category${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
+        l.category,
+        l.shipping_method,
+        l.shipping_payer,
+        live_a.ends_at AS auction_ends_at,
+        live_a.bid_count AS auction_bid_count,
+        live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       ${extraJoins.join('\n      ')}
       WHERE ${statusClause}
         AND (
@@ -346,6 +357,16 @@ export async function computeSearchResults(
         size: row.size,
         condition: row.condition,
         category: row.category,
+        // Live-auction market state + declared postage posture — same
+        // projection as GET /listings; NULL legs stay absent, never 0.
+        auctionEndsAt: row.auction_ends_at ?? null,
+        bidCount: row.auction_bid_count ?? null,
+        currentBidGbp:
+          row.auction_current_bid_gbp == null
+            ? null
+            : Number(row.auction_current_bid_gbp),
+        shippingMethod: row.shipping_method ?? null,
+        shippingPayer: row.shipping_payer ?? null,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -399,13 +420,23 @@ export async function computeSearchResults(
     size: string | null;
     condition: string | null;
     category: string | null;
+    shipping_method?: string | null;
+    shipping_payer?: string | null;
+    auction_ends_at?: string | null;
+    auction_bid_count?: number | null;
+    auction_current_bid_gbp?: number | string | null;
   }>(
     `
       SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp::text, l.image_url, l.created_at::text,
         u.username AS seller_username,
-        l.brand, l.size, l.condition, l.category${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
+        l.brand, l.size, l.condition, l.category,
+        l.shipping_method, l.shipping_payer,
+        live_a.ends_at AS auction_ends_at,
+        live_a.bid_count AS auction_bid_count,
+        live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       ${extraJoins.join('\n      ')}
       WHERE ${statusClause}
         AND (
@@ -492,6 +523,15 @@ export async function computeSearchResults(
       size: row.size,
       condition: row.condition,
       category: row.category,
+      // Same live-auction + postage projection as the primary leg.
+      auctionEndsAt: row.auction_ends_at ?? null,
+      bidCount: row.auction_bid_count ?? null,
+      currentBidGbp:
+        row.auction_current_bid_gbp == null
+          ? null
+          : Number(row.auction_current_bid_gbp),
+      shippingMethod: row.shipping_method ?? null,
+      shippingPayer: row.shipping_payer ?? null,
       seller: row.seller_username
         ? {
             id: row.seller_id,
@@ -825,6 +865,13 @@ type SearchListingItem = {
   size: string | null;
   condition: string | null;
   category: string | null;
+  /** Live-auction + declared-postage projection — NULL when the row
+   *  carries no live auction or declaration (never fabricated). */
+  auctionEndsAt: string | null;
+  bidCount: number | null;
+  currentBidGbp: number | null;
+  shippingMethod: string | null;
+  shippingPayer: string | null;
   seller: { id: string; username: string; avatar: null; rating: null; reviewCount: null; location: null } | null;
   promoted?: boolean;
   disclosure?: string;
@@ -855,6 +902,17 @@ function toPromotedSearchItem(
     size: row.size,
     condition: row.condition,
     category: row.category,
+    // Sponsored units carry the same market/postage projection as organic
+    // rows — a promoted listing under a live auction must not render
+    // less truthfully than its neighbours.
+    auctionEndsAt: row.auction_ends_at ?? null,
+    bidCount: row.auction_bid_count ?? null,
+    currentBidGbp:
+      row.auction_current_bid_gbp == null
+        ? null
+        : Number(row.auction_current_bid_gbp),
+    shippingMethod: row.shipping_method ?? null,
+    shippingPayer: row.shipping_payer ?? null,
     seller: null,
   };
 }
