@@ -146,7 +146,7 @@ export function TradeFormComposer({
                   key={frac}
                   type="button"
                   onClick={() => setUnitsText(String(Math.max(1, Math.floor(holdingUnits * frac))))}
-                  className="pressable rounded-md border border-border bg-surface-alt px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:text-text-primary"
+                  className="pressable rounded-md border border-border px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:border-text-muted hover:text-text-primary"
                 >
                   {frac === 1 ? 'Max' : `${frac * 100}%`}
                 </button>

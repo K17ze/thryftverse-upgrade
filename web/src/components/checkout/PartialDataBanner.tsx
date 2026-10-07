@@ -30,7 +30,7 @@ export function PartialDataBanner({
         <button
           type="button"
           onClick={onAction}
-          className="pressable rounded-md border border-border bg-surface-alt px-2.5 py-1 text-meta font-semibold text-warning-text hover:text-text-primary"
+          className="pressable rounded-md border border-border px-2.5 py-1 text-meta font-semibold text-warning-text hover:border-text-muted hover:text-text-primary"
         >
           {actionLabel}
         </button>

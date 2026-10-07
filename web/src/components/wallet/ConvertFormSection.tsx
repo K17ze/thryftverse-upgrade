@@ -111,7 +111,7 @@ export function ConvertFormSection({
               type="button"
               onClick={() => onSetPercentage(pct)}
               disabled={maxAmount <= 0}
-              className="pressable h-8 flex-1 rounded border border-border bg-surface-alt text-caption font-medium text-text-secondary hover:bg-surface-raised hover:text-text-primary transition-colors disabled:opacity-40"
+              className="pressable h-8 flex-1 rounded border border-border text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
             >
               {pct === 1.0 ? 'Max' : `${pct * 100}%`}
             </button>

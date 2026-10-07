@@ -243,9 +243,12 @@ export function SearchSuggestions({
                 <Chip
                   key={option.id}
                   {...optionProps(index, option)}
+                  // Keyboard-active emphasis stays a stroke, not a fill —
+                  // ring-inset stacks on the chip's hairline so the active
+                  // option reads as the same control at higher emphasis.
                   className={`h-8 px-3 text-caption ${
                     index === activeIndex
-                      ? 'bg-surface-raised ring-1 ring-inset ring-text-muted'
+                      ? 'ring-1 ring-inset ring-text-primary'
                       : ''
                   }`}
                 >

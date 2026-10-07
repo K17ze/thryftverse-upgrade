@@ -161,7 +161,7 @@ export function ExchangeFormSection({
                 type="button"
                 onClick={() => handleQuickPercent(frac)}
                 disabled={sourceBalanceMinor <= 0}
-                className="pressable rounded border border-border bg-surface-alt px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:text-text-primary disabled:opacity-40"
+                className="pressable rounded border border-border px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:border-text-muted hover:text-text-primary disabled:opacity-40"
               >
                 {frac === 1 ? 'Max' : `${frac * 100}%`}
               </button>

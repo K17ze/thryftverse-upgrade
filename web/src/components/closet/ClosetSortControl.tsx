@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Icon } from '@/components/ui/Icon';
+import { outlineChipClass } from '@/components/search/OutlineChip';
 import { CLOSET_SORT_OPTIONS, type ClosetSortKey } from './closetFilters';
 
 interface ClosetSortControlProps {
@@ -28,7 +29,9 @@ export function ClosetSortControl({ value, onChange }: ClosetSortControlProps) {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Sort closet, currently ${current.label}`}
-        className="pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface-alt px-3.5 text-caption font-semibold text-text-primary hover:bg-surface-raised"
+        // Vinted "Sort by ⌄" parity — the trigger wears the same
+        // thin-outline chip grammar as the rail it sits beside.
+        className={outlineChipClass(false)}
       >
         <Icon name="sort" size={16} />
         {current.label}

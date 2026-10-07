@@ -120,7 +120,9 @@ function ConstraintChipButton({
   onRemove: (chip: ConstraintChip) => void;
 }) {
   return (
-    <span className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface-alt pl-3 pr-1 text-caption font-medium text-text-primary">
+    // Applied-constraint token — same thin-outline grammar as
+    // ActiveFilterChips: hairline border on the canvas, no fill.
+    <span className="inline-flex h-8 items-center gap-1 rounded-full border border-border pl-3 pr-1 text-caption font-medium text-text-primary">
       {chip.label}
       <button
         type="button"

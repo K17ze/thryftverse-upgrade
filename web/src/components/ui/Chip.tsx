@@ -21,9 +21,21 @@ interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   href?: string;
 }
 
-/** Category/filter pill — one chip grammar across the app. The visible
- *  pill stays compact (h-9); the ::after pad-out stretches the hit area to
- *  44px tall so taps land on the control, not the gap beside it.
+/** Category/filter pill — one chip grammar across the app: the thin-stroke
+ *  outline grammar (Vinted/Depop parity — a 1px hairline border on the
+ *  canvas, no fill). Selection is a stronger stroke, never a fill — the
+ *  chip keeps its silhouette so an applied scope reads as the same control
+ *  at higher emphasis, not a different object.
+ *
+ *  The class string below is identical to `outlineChipClass` in
+ *  components/search/OutlineChip.tsx — the two chips are the same grammar
+ *  and must stay in sync (OutlineChip predates this restyle; this
+ *  primitive is the root so every legacy consumer inherits the grammar
+ *  without a call-site migration).
+ *
+ *  The visible pill stays compact (h-9); the ::after pad-out stretches the
+ *  hit area to 44px tall so taps land on the control, not the gap beside
+ *  it.
  *  Modes: toggle (default button with aria-pressed), removable token
  *  (`onRemove`), navigation (`href`). */
 export const Chip = forwardRef<
@@ -45,16 +57,14 @@ export const Chip = forwardRef<
 ) {
   const labelId = useId();
   const chipClass = [
-    'pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""]',
+    'pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""]',
     'disabled:opacity-40 disabled:pointer-events-none',
     selected
-      ? 'bg-brand text-text-inverse'
-      : 'bg-surface-alt text-text-primary hover:bg-surface-raised',
+      ? 'border-text-primary text-text-primary'
+      : 'border-border text-text-primary hover:border-text-muted',
     className,
   ].join(' ');
-  const iconNode = icon ? (
-    <Icon name={icon} filled={selected} size={16} />
-  ) : null;
+  const iconNode = icon ? <Icon name={icon} size={16} /> : null;
 
   if (href) {
     // `rest` is typed for the button mode; shared handler types
@@ -99,11 +109,7 @@ export const Chip = forwardRef<
             e.stopPropagation();
             onRemove();
           }}
-          className={`pressable -mr-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${
-            selected
-              ? 'text-text-inverse/80 hover:text-text-inverse'
-              : 'text-text-muted hover:text-text-primary'
-          }`}
+          className="pressable -mr-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text-primary disabled:opacity-40"
         >
           <Icon name="close" size={14} className="shrink-0" />
         </button>

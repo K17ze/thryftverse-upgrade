@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Icon } from '@/components/ui/Icon';
+import { outlineChipClass } from '@/components/search/OutlineChip';
 import { BOARD_SORT_OPTIONS, useBoardPrefs } from './boardPrefs';
 
 export function BoardSortControl() {
@@ -25,7 +26,10 @@ export function BoardSortControl() {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Sort boards, currently ${current.label}`}
-        className="pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface-alt px-3.5 text-caption font-semibold text-text-primary hover:bg-surface-raised"
+        // Same thin-outline chip grammar as the rail it sits beside
+        // (Vinted "Sort by ⌄" parity — the chevron carries the dropdown
+        // meaning).
+        className={outlineChipClass(false)}
       >
         <Icon name="sort" size={16} />
         {current.label}
