@@ -7,11 +7,18 @@
  * priceWithProtection minus the row price, never a client-guessed rate),
  * structured facts grid (Condition, Size, Category), and size guide
  * modal trigger.
+ *
+ * The Condition fact is a disclosure, not just a value (eBay VI grammar):
+ * its affordance expands the canonical grade definition plus the
+ * seller's own condition notes where the listing declares them — the
+ * terms are decided before the CTA, not discovered below the fold.
  */
 
+import { useState } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
+import { CONDITION_META } from './PdpAbout';
 
 interface PdpPriceBlockProps {
   listing: Listing;
@@ -31,6 +38,22 @@ export function PdpPriceBlock({
   const discountPercent = hasPriceDrop
     ? Math.round(((listing.originalPrice! - listing.price) / listing.originalPrice!) * 100)
     : 0;
+
+  // Condition disclosure — the canonical grade definition (one shared
+  // vocabulary with PdpAbout) plus the seller's own condition notes
+  // where the contract declares them (attributes; the same keys the
+  // evidence ledger resolves).
+  const conditionMeta = CONDITION_META[listing.condition];
+  const record = listing as unknown as Record<string, unknown>;
+  const sellerNotes = (() => {
+    for (const key of ['conditionNotes', 'condition_notes', 'flaws']) {
+      const v = record[key] ?? listing.attributes?.[key];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+    return null;
+  })();
+  const [conditionOpen, setConditionOpen] = useState(false);
+  const canDisclose = Boolean(conditionMeta) || Boolean(sellerNotes);
 
   const facts = [
     { label: 'Condition', value: listing.condition },
@@ -112,16 +135,55 @@ export function PdpPriceBlock({
         </p>
       ) : null}
 
-      {/* Facts grid */}
+      {/* Facts grid — the condition cell carries the disclosure
+          affordance: definition + seller notes expand in place inside
+          the same ledger block. */}
       <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-border-subtle py-4">
         {facts.map((f) => (
           <div key={f.label}>
             <dt className="text-meta text-text-muted">{f.label}</dt>
-            <dd className="clamp-1 mt-0.5 text-body font-medium capitalize text-text-primary">
-              {f.value}
+            <dd
+              className={`mt-0.5 text-body font-medium capitalize text-text-primary ${
+                f.label === 'Condition' && canDisclose ? '' : 'clamp-1'
+              }`}
+            >
+              {f.label === 'Condition' && canDisclose ? (
+                <button
+                  type="button"
+                  aria-expanded={conditionOpen}
+                  onClick={() => setConditionOpen((v) => !v)}
+                  className="pressable -ml-1 inline-flex items-center gap-1 rounded-md px-1 text-left font-medium text-text-primary hover:text-text-secondary"
+                >
+                  <span className="capitalize">{f.value}</span>
+                  <Icon
+                    name={conditionOpen ? 'chevronUp' : 'info'}
+                    size={14}
+                    className="shrink-0 text-text-muted"
+                  />
+                </button>
+              ) : (
+                f.value
+              )}
             </dd>
           </div>
         ))}
+        {conditionOpen && canDisclose ? (
+          <div className="col-span-3 border-t border-border-subtle pt-3">
+            {conditionMeta ? (
+              <p className="text-caption leading-relaxed text-text-secondary">
+                {conditionMeta.definition}
+              </p>
+            ) : null}
+            {sellerNotes ? (
+              <p className="mt-1 text-caption leading-relaxed text-text-secondary">
+                <span className="font-medium text-text-primary">
+                  Seller notes ·{' '}
+                </span>
+                {sellerNotes}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </dl>
 
       {/* Size guide link */}

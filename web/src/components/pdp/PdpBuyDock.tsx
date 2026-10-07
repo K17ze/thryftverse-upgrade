@@ -196,13 +196,15 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           </div>
         ) : (
           <>
-            {/* Secondary offer action — the dock's other half on mobile;
-                quiet so Buy now stays primary. A standing offer swaps the
-                composer for the standing-amount read + route into Offers. */}
+            {/* Peer offer action — the dock's other half on mobile
+                (Depop's Buy + Make offer pair): same size tier as Buy
+                now, the stroke variant keeps it second in emphasis but
+                not in rank. A standing offer swaps the composer for the
+                standing-amount read + route into Offers. */}
             {activeOffer ? (
               <Button
                 variant="secondary"
-                size="md"
+                size="lg"
                 icon="offer"
                 onClick={() => router.push('/offers')}
                 aria-label={`Your offer ${formatPrice(activeOffer.amount)} — open Offers`}
@@ -212,7 +214,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             ) : (
               <Button
                 variant="secondary"
-                size="md"
+                size="lg"
                 icon="offer"
                 onClick={() => {
                   if (!requireAuth('purchase')) return;

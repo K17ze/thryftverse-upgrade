@@ -38,9 +38,11 @@ interface PdpAboutProps {
  * Condition accent + plain-English definition — mirrors the mobile
  * itemDetailDerived conditionMeta map. 'New without tags' carries the
  * literal meaning of the grade; the definition stays absent only when the
- * grade itself is unmapped.
+ * grade itself is unmapped. Exported: the buy lockup's condition
+ * disclosure (PdpPriceBlock) reads the same canonical vocabulary — one
+ * source, never a paraphrased second set of definitions.
  */
-const CONDITION_META: Partial<
+export const CONDITION_META: Partial<
   Record<ListingCondition, { dot: string; definition: string }>
 > = {
   'New with tags': {

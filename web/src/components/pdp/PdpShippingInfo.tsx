@@ -178,21 +178,37 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
         </div>
       ) : null}
 
-      {/* Buyer Protection disclosure */}
+      {/* Buyer Protection lockup — the eBay "Money Back Guarantee" beat:
+          the named guarantee and its operational promise stay visible
+          (never collapsed), the detail still sits behind the row. The
+          server's own label/summary wins when the commerce block
+          declares them; the platform name and the escrow promise are
+          authored copy, not a per-listing claim. */}
       <button
         type="button"
         aria-expanded={protectionOpen}
         onClick={() => setProtectionOpen((v) => !v)}
-        className="pressable mt-2 flex w-full items-center gap-3 rounded-md py-1.5 text-left"
+        className="pressable mt-2 flex w-full items-start gap-3 rounded-md py-1.5 text-left"
       >
-        <Icon name="shieldCheck" size={20} className="shrink-0 text-commerce-trust" />
-        <span className="text-body font-medium text-text-primary">
-          Buyer Protection covers every order
+        <Icon name="shieldCheck" size={20} className="mt-0.5 shrink-0 text-commerce-trust" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-medium text-text-primary">
+            {listing.protectionPolicy?.available === true &&
+            listing.protectionPolicy.label
+              ? listing.protectionPolicy.label
+              : 'Buyer Protection'}
+          </span>
+          <span className="mt-0.5 block text-caption text-text-secondary">
+            {listing.protectionPolicy?.available === true &&
+            listing.protectionPolicy.summary
+              ? listing.protectionPolicy.summary
+              : 'Get the item you ordered or your money back'}
+          </span>
         </span>
         <Icon
           name={protectionOpen ? 'chevronUp' : 'chevronDown'}
           size={14}
-          className="ml-auto shrink-0 text-text-muted"
+          className="mt-1.5 ml-auto shrink-0 text-text-muted"
         />
       </button>
 

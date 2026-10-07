@@ -14,6 +14,7 @@
  */
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import { SwitchMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
@@ -109,6 +110,8 @@ export function BuyPanel({ listing }: BuyPanelProps) {
         sellerTrust={sellerTrust}
         isOwner={isOwner}
         sellerBlocked={sellerBlocked}
+        canMessage={caps.canMessage}
+        onMessage={handleMessage}
       />
 
       <PdpActions
@@ -193,6 +196,25 @@ export function BuyPanel({ listing }: BuyPanelProps) {
           />
         ) : null}
       </div>
+
+      {/* Sell-side exit (eBay VI "Have one to sell?") — a quiet
+          text-level link under the action row, never competing with the
+          purchase CTAs. Owner view keeps its manage affordance instead.
+          NOTE: the sell flow has no ?from=<id> prefill contract today
+          (it reads ?edit and ?draft only), so this routes to /sell —
+          wire the param when the composer accepts seed values. */}
+      {!isOwner ? (
+        <p className="mt-3 text-caption text-text-muted">
+          Selling one like this?{' '}
+          <Link
+            href="/sell"
+            className="pressable font-semibold text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+            {...{ 'data-module-origin': 'pdp-sell-similar' }}
+          >
+            List yours
+          </Link>
+        </p>
+      ) : null}
 
       {/* Delivery + protection + price-alert disclosure */}
       <PdpShippingInfo listing={listing} sellerLocation={seller?.location}>

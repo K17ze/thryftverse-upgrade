@@ -129,16 +129,21 @@ export function PdpActions({
 
   return (
     <div className="mt-5 flex flex-col gap-2">
-      <Button
-        variant="primary"
-        size="lg"
-        fullWidth
-        onClick={onBuyNow}
-      >
-        Buy now
-      </Button>
+      {/* The primary pair — Depop grammar: negotiation is a first-class
+          purchase path, so Make offer sits at peer weight beside Buy
+          now (same row, same size), never demoted to a second tier.
+          Once an offer stands, the slot swaps for the standing-offer
+          card instead of a dead second-offer control. */}
+      <div className="flex items-stretch gap-2">
+        <Button
+          variant="primary"
+          size="lg"
+          className="min-w-0 flex-1"
+          onClick={onBuyNow}
+        >
+          Buy now
+        </Button>
 
-      <div className="flex gap-2">
         {activeOffer ? (
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border px-3 py-2">
             <div className="min-w-0 flex-1">
@@ -174,28 +179,31 @@ export function PdpActions({
         ) : (
           <Button
             variant="secondary"
-            size="md"
-            fullWidth
+            size="lg"
+            className="min-w-0 flex-1"
             icon="offer"
             onClick={onMakeOffer}
           >
-            Make an offer
+            Make offer
           </Button>
         )}
+      </div>
+
+      {/* Quiet commerce row — bag + message, both below the pair. */}
+      <div className="flex items-center justify-center">
         <Button
-          variant="secondary"
-          size="md"
+          variant="quiet"
+          size="sm"
           icon="bag"
           iconFilled={inBag}
           onClick={onAddToBag}
         >
-          {inBag ? 'View bag' : 'Bag'}
+          {inBag ? 'In bag — view' : 'Add to bag'}
+        </Button>
+        <Button variant="quiet" size="sm" icon="chat" onClick={onMessage}>
+          Message seller
         </Button>
       </div>
-
-      <Button variant="quiet" size="sm" icon="chat" onClick={onMessage} className="self-center">
-        Message seller
-      </Button>
     </div>
   );
 }

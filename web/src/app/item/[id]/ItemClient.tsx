@@ -62,6 +62,9 @@ const PdpRecentlyViewed = dynamic(() =>
     (m) => m.PdpRecentlyViewed,
   ),
 );
+const PdpRelatedWall = dynamic(() =>
+  import('@/components/pdp/PdpRelatedWall').then((m) => m.PdpRelatedWall),
+);
 import { PdpSkeleton } from '@/components/pdp/PdpSkeleton';
 import { PdpBuyDock } from '@/components/pdp/PdpBuyDock';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -180,13 +183,13 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
         </div>
       </div>
 
-      {/* Discovery rails — seller closet preview + basis-stated similar band */}
+      {/* Discovery rails — the seller closet preview stays a bounded
+          shelf; the related set recirculates through the terminal wall
+          at the foot of the page instead. */}
       <PdpRails
         listing={listing}
         sellerItems={sellerItems}
-        similarItems={similar}
         isLoading={sellerLoading}
-        similarLoading={similarLoading}
         hasError={sellerError}
         onRetry={() => void refetchSellerListings()}
       />
@@ -201,6 +204,16 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
       {/* Session trail — the buyer's own recently-viewed set minus this
           item. Hydration-gated; self-omits when empty. */}
       <PdpRecentlyViewed listing={listing} />
+
+      {/* Terminal related wall — the recirculating masonry the page ends
+          on (Pinterest closeup grammar): seeded by the same related set
+          the old bounded rail showed, continuing through the item's
+          department then the catalogue. */}
+      <PdpRelatedWall
+        listing={listing}
+        seedItems={similar}
+        seedLoading={similarLoading}
+      />
 
       {/* Mobile purchase dock — price + buy pinned over the tab bar on
           <lg, where the aside scrolls away. The spacer keeps the last

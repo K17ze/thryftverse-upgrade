@@ -41,6 +41,9 @@ import {
   isVideoUri,
 } from '@/lib/utils/media';
 
+import { useMediaQuery } from '@/components/filters/useMediaQuery';
+import { ZOOM_SCALE } from './useLightboxWorkflow';
+
 // Fullscreen viewer — mounts only behind the expand affordance, so its
 // chunk fetches on first open instead of riding every PDP.
 const PdpLightbox = dynamic(
@@ -57,6 +60,15 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   const images = listing.images.filter(isUsableUri);
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(false);
+  /** Pointer position (px inside the stage box) driving the inline
+   *  magnifier — hover-capable desktops only; null is "no lens". */
+  const [lens, setLens] = useState<{ x: number; y: number } | null>(null);
+  /** Inline hover-magnify is a pointer-fine desktop affordance (eBay VI
+   *  grammar) — touch keeps the tap-to-lightbox path, <lg keeps the
+   *  stage unscaled so paging never fights the crop. */
+  const canMagnify = useMediaQuery(
+    '(hover: hover) and (pointer: fine) and (min-width: 1024px)',
+  );
   const galleryRef = useRef<HTMLDivElement>(null);
   const desktopRailRef = useRef<HTMLDivElement>(null);
   const mobileRailRef = useRef<HTMLDivElement>(null);
@@ -81,6 +93,12 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   const showSustainability =
     !listing.isSold &&
     (listing.sustainabilityGrade === 'A' || listing.sustainabilityGrade === 'B');
+
+  // A photo change drops the lens — magnification never survives onto a
+  // different frame (same rule as the lightbox's zoom reset).
+  useEffect(() => {
+    setLens(null);
+  }, [current]);
 
   // Rails scroll when they overflow — keep the active thumb visible.
   useEffect(() => {
@@ -232,6 +250,16 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                   : 'No item photos available'
               }
               disabled={!hydrated || images.length === 0}
+              onPointerMove={(e) => {
+                // Inline magnifier — pointer-fine desktops only, photos
+                // only (the video stage keeps its player, the sold scrim
+                // keeps its flat state). The pointer offset anchors the
+                // scale origin, the same transform the lightbox applies.
+                if (!canMagnify || stageIsVideo || listing.isSold) return;
+                const r = e.currentTarget.getBoundingClientRect();
+                setLens({ x: e.clientX - r.left, y: e.clientY - r.top });
+              }}
+              onPointerLeave={() => setLens(null)}
               className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-surface-alt text-left disabled:cursor-default"
             >
               {stageIsVideo ? (
@@ -239,18 +267,33 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                    autoplay under the scrim. */
                 <GalleryVideoPoster src={stageSrc ?? ''} aspectRatio={ratio} />
               ) : (
-                <AppImage
-                  src={images[current]}
-                  alt={listing.title}
-                  aspectRatio={ratio}
-                  naturalWidth={stageMedia?.width}
-                  naturalHeight={stageMedia?.height}
-                  focalPoint={focalPoint}
-                  blurDataURL={stageMedia?.lqip ?? null}
-                  priority
-                  sizes="(max-width: 1024px) 100vw, (max-width: 1440px) 62vw, 950px"
-                  className="w-full lg:max-h-[75vh]"
-                />
+                /* The zoom wrap — scale anchored at the pointer, clipped
+                   by the stage's overflow-hidden: hovering pans a 2.5×
+                   inspection view in place while the click still owns
+                   the lightbox (no mode switch for condition checks). */
+                <div
+                  style={
+                    lens
+                      ? {
+                          transform: `scale(${ZOOM_SCALE})`,
+                          transformOrigin: `${lens.x}px ${lens.y}px`,
+                        }
+                      : undefined
+                  }
+                >
+                  <AppImage
+                    src={images[current]}
+                    alt={listing.title}
+                    aspectRatio={ratio}
+                    naturalWidth={stageMedia?.width}
+                    naturalHeight={stageMedia?.height}
+                    focalPoint={focalPoint}
+                    blurDataURL={stageMedia?.lqip ?? null}
+                    priority
+                    sizes="(max-width: 1024px) 100vw, (max-width: 1440px) 62vw, 950px"
+                    className="w-full lg:max-h-[75vh]"
+                  />
+                </div>
               )}
 
               {listing.isSold ? (

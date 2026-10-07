@@ -3,7 +3,9 @@
 /**
  * PdpSellerCard — seller credibility card in the PDP decision column:
  * avatar, username link, verified badge, rating + review count, response
- * speed, completed sales volume, member tenure, and Follow/Visit shop CTA.
+ * speed, completed sales volume, member tenure, and the Depop action
+ * pair — Follow + Message — with Visit shop standing in for owners and
+ * blocked sellers.
  */
 
 import Link from 'next/link';
@@ -11,6 +13,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import type { SellerTrustSummary } from '@/lib/hooks/pdp-queries';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
 import { FollowButton } from '@/components/profile/FollowButton';
 import { formatCount, formatDate } from '@/lib/utils/format';
 
@@ -19,6 +22,11 @@ interface PdpSellerCardProps {
   sellerTrust?: SellerTrustSummary | null;
   isOwner: boolean;
   sellerBlocked: boolean;
+  /** Messaging capability — the Message action renders only when the
+   *  conversation can actually open (capability false or no handler →
+   *  honest omission, not a dead button). */
+  canMessage?: boolean;
+  onMessage?: () => void;
 }
 
 export function PdpSellerCard({
@@ -26,6 +34,8 @@ export function PdpSellerCard({
   sellerTrust,
   isOwner,
   sellerBlocked,
+  canMessage,
+  onMessage,
 }: PdpSellerCardProps) {
   const sellerUsername = seller?.username ?? null;
   if (!sellerUsername) return null;
@@ -100,12 +110,18 @@ export function PdpSellerCard({
           Visit shop
         </Link>
       ) : (
-        <FollowButton
-          userId={seller.id}
-          size="sm"
-          idleVariant="outline"
-          className="shrink-0"
-        />
+        <div className="flex shrink-0 items-center gap-1">
+          {canMessage && onMessage ? (
+            <Button variant="quiet" size="sm" icon="chat" onClick={onMessage}>
+              Message
+            </Button>
+          ) : null}
+          <FollowButton
+            userId={seller.id}
+            size="sm"
+            idleVariant="outline"
+          />
+        </div>
       )}
     </div>
   );
