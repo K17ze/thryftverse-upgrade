@@ -27,6 +27,7 @@ import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabiliti
 import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 import { recordSentOffer } from '@/lib/data/fixtures-commerce';
 import { useMyListingOffer, useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
+import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
 import { formatPrice } from '@/lib/utils/format';
@@ -210,6 +211,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
                 aria-label={`Your offer ${formatPrice(activeOffer.amount)} — open Offers`}
               >
                 <span className="tnum">{formatPrice(activeOffer.amount)}</span>
+                <OfferExpiryText expiresAt={activeOffer.expiresAt} />
               </Button>
             ) : (
               <Button

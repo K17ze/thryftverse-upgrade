@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { OfferToLikers } from './OfferToLikers';
+import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
 
@@ -24,7 +25,7 @@ interface PdpActionsProps {
   effectiveStateCopy: { label: string; subtitle: string } | null;
   canMessage: boolean;
   sellerBlocked: boolean;
-  activeOffer?: { id: string; amount: number; status: string } | null;
+  activeOffer?: { id: string; amount: number; status: string; expiresAt?: string } | null;
   inBag: boolean;
   onBuyNow: () => void;
   onMakeOffer: () => void;
@@ -155,6 +156,7 @@ export function PdpActions({
                   ? 'Countered — reply in Offers'
                   : 'Waiting for the seller'}
               </p>
+              <OfferExpiryText expiresAt={activeOffer.expiresAt} />
             </div>
             <Link
               href="/offers"
