@@ -2,9 +2,9 @@
 
 /**
  * LooksMoodboards — editorial band of authored Looks and member
- * moodboards. Cards lead with media; a bottom scrim carries the kind
- * kicker, serif title and one meta line (creator for looks, piece count
- * for moodboards). Snap-scroll rail on mobile, three-up grid from sm.
+ * moodboards. Bare media with the label below on the canvas — serif
+ * title, then one meta line (creator for looks, piece count for
+ * moodboards). Snap-scroll rail on mobile, three-up grid from sm.
  */
 
 import Link from 'next/link';
@@ -32,14 +32,10 @@ function lookCreator(look: Look | LookWithCounts) {
   return { name: `@${c.username}`, avatar: c.avatar };
 }
 
-const cardClass =
-  'pressable group relative block h-full overflow-hidden rounded-lg';
+const cardClass = 'pressable group block h-full';
 /* listitem geometry lives on the wrapper — the role on the anchor
    itself would strip its implicit link role (see EntryBand). */
 const itemClass = 'w-55 shrink-0 snap-start sm:w-auto';
-
-const scrimClass =
-  'absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent';
 
 function LookCard({ look }: { look: Look | LookWithCounts }) {
   const creator = lookCreator(look);
@@ -51,25 +47,23 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
       aria-label={`${title} — look by ${creator?.name ?? 'member'}`}
       className={cardClass}
     >
-      <AppImage
-        src={look.coverImageUri}
-        alt={title}
-        aspectRatio={look.coverAspectRatio ?? 0.8}
-        sizes="(max-width: 640px) 220px, 30vw"
-        className="w-full media-zoom"
-      />
-      <div className={scrimClass} />
-      <div className="absolute inset-x-0 bottom-0 p-3.5">
-        <span className="text-label text-scrim-text-secondary">
-          Look
-        </span>
-        <h3 className="clamp-1 mt-0.5 text-editorial-title text-scrim-text-primary">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
+        <AppImage
+          src={look.coverImageUri}
+          alt={title}
+          aspectRatio={look.coverAspectRatio ?? 0.8}
+          sizes="(max-width: 640px) 220px, 30vw"
+          className="w-full media-zoom"
+        />
+      </div>
+      <div className="px-0.5 pt-2">
+        <h3 className="clamp-1 text-editorial-title text-text-primary">
           {title}
         </h3>
         {creator ? (
-          <div className="mt-1.5 flex items-center gap-1.5">
+          <div className="mt-1 flex items-center gap-1.5">
             <Avatar src={creator.avatar} name={creator.name} size={18} />
-            <span className="clamp-1 text-caption font-medium text-scrim-text-secondary">
+            <span className="clamp-1 text-meta text-text-muted">
               {creator.name}
             </span>
           </div>
@@ -89,24 +83,22 @@ function MoodboardCard({ board }: { board: Moodboard }) {
       aria-label={`${board.title} — moodboard${pieces > 0 ? `, ${pieces} pieces` : ''}`}
       className={cardClass}
     >
-      <AppImage
-        src={board.coverUri}
-        alt={board.title}
-        aspectRatio={board.aspectRatio ?? 0.8}
-        sizes="(max-width: 640px) 220px, 30vw"
-        className="w-full media-zoom"
-      />
-      <div className={scrimClass} />
-      <div className="absolute inset-x-0 bottom-0 p-3.5">
-        <span className="text-label text-scrim-text-secondary">
-          Moodboard
-        </span>
-        <h3 className="clamp-1 mt-0.5 text-editorial-title text-scrim-text-primary">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
+        <AppImage
+          src={board.coverUri}
+          alt={board.title}
+          aspectRatio={board.aspectRatio ?? 0.8}
+          sizes="(max-width: 640px) 220px, 30vw"
+          className="w-full media-zoom"
+        />
+      </div>
+      <div className="px-0.5 pt-2">
+        <h3 className="clamp-1 text-editorial-title text-text-primary">
           {board.title}
         </h3>
         {pieces > 0 ? (
-          <p className="tnum mt-1.5 text-caption font-medium text-scrim-text-secondary">
-            {pieces} piece{pieces === 1 ? '' : 's'}
+          <p className="tnum mt-1 text-meta text-text-muted">
+            Moodboard · {pieces} piece{pieces === 1 ? '' : 's'}
           </p>
         ) : null}
       </div>

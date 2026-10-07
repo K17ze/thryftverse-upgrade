@@ -137,7 +137,7 @@ export function ModuleSection({
     <section
       ref={fatigue.sectionRef}
       aria-label={title}
-      className={`${bordered ? 'border-t border-border-subtle' : ''} py-5 sm:py-6`}
+      className={`group/module ${bordered ? 'border-t border-border-subtle' : ''} py-5 sm:py-6`}
       onClickCapture={(e) => {
         // Content engagement keeps the band alive — any real activation
         // (link, button) counts. The dismiss control itself is excluded;
@@ -180,7 +180,11 @@ export function ModuleSection({
             {moduleId ? (
               // Dismiss — transparent 44px target, 15px glyph, no chrome.
               // -my-2 keeps the baseline row at text height; -mr-2 aligns
-              // the glyph edge with the content gutter.
+              // the glyph edge with the content gutter. On hover-capable
+              // pointers the control reveals only while the band is
+              // hovered or focused-within (the Rail chevron grammar —
+              // a rest-state ✕ on every section header is chrome noise);
+              // touch keeps it visible since there's no hover to gate on.
               <IconButton
                 quiet
                 name="close"
@@ -188,7 +192,7 @@ export function ModuleSection({
                 data-module-dismiss
                 onClick={() => fatigue.dismiss(title)}
                 aria-label={`Hide ${title}`}
-                className="-my-2 -mr-2"
+                className="-my-2 -mr-2 opacity-0 transition-opacity group-hover/module:opacity-100 group-focus-within/module:opacity-100 [@media(hover:none)]:opacity-100"
               />
             ) : null}
           </div>

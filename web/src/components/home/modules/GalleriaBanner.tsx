@@ -2,8 +2,10 @@
 
 /**
  * GalleriaBanner — slim editorial module band linking to /galleria.
- * Image-backed panel, media scrim, serif (Playfair) headline — the one
- * place in the feed where the editorial voice interrupts the catalogue.
+ * Depop's color-block grammar: a flat surface panel carrying the serif
+ * (Playfair) headline beside the cover media — the one place in the
+ * feed where the editorial voice interrupts the catalogue. No scrim,
+ * no overlay stack.
  */
 
 import Link from 'next/link';
@@ -45,31 +47,31 @@ export function GalleriaBanner() {
       <div className="relative mx-4 sm:mx-6">
         <Link
           href="/galleria"
-          className="group relative block overflow-hidden rounded-xl"
+          className="pressable group grid overflow-hidden rounded-xl sm:grid-cols-2"
         >
-        <div className="relative h-42 sm:h-55">
+        {/* Flat copy half — the editorial voice lives on a plain surface,
+            never on a scrim. Media leads visually on small viewports. */}
+        <div className="order-2 flex flex-col justify-center bg-surface-alt px-5 py-6 sm:order-1 sm:px-8 sm:py-8">
+          <p className="text-label text-text-muted">
+            {isLive ? `The Galleria · ${kicker}` : kicker}
+          </p>
+          <p className="clamp-3 mt-1.5 whitespace-pre-line text-editorial-display text-text-primary">
+            {headline}
+          </p>
+          <span className="mt-3 flex items-center gap-1 text-body font-semibold text-brand">
+            Read the issue
+            <Icon name="forward" size={16} />
+          </span>
+        </div>
+        <div className="relative order-1 h-42 sm:order-2 sm:h-55">
           <AppImage
             src={mediaUri}
             alt={headline.replace('\n', ' ')}
             fill
             focalPoint={focalPoint}
-            sizes="(max-width: 1600px) 100vw, 1600px"
+            sizes="(max-width: 640px) 100vw, 50vw"
             className="h-full w-full"
           />
-          {/* Media scrim — the one allowed gradient, keeps type legible */}
-          <div className="absolute inset-0 bg-gradient-to-r from-media-overlay-scrim via-media-overlay-scrim/40 to-transparent" />
-          <div className="absolute inset-0 flex flex-col justify-center px-5 sm:px-8">
-            <p className="text-label text-scrim-text-secondary">
-              {isLive ? `The Galleria · ${kicker}` : kicker}
-            </p>
-            <p className="mt-1.5 whitespace-pre-line text-editorial-display text-scrim-text-primary">
-              {headline}
-            </p>
-            <span className="mt-3 flex items-center gap-1 text-caption font-semibold text-scrim-text-primary">
-              Read the issue
-              <Icon name="forward" size={14} />
-            </span>
-          </div>
         </div>
         </Link>
         {/* Dismiss — on-media grammar: 44px transparent target, glyph

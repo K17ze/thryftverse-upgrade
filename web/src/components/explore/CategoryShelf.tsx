@@ -29,7 +29,7 @@ export function CategoryShelf() {
         {categories.map((cat, i) => (
           /* listitem wraps the link — the role on the anchor itself
              would strip its implicit link role (see EntryBand). */
-          <div key={cat.slug} role="listitem" className="shrink-0 snap-start">
+          <div key={cat.slug} role="listitem" className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
           <Link
             href={`/category/${cat.slug}`}
             aria-label={
@@ -37,25 +37,29 @@ export function CategoryShelf() {
                 ? `${cat.name} — ${cat.count} item${cat.count === 1 ? '' : 's'}`
                 : `${cat.name} — browse the category`
             }
-            className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-48 lg:h-32 lg:w-56"
+            className="pressable group block"
           >
-            {cat.image ? (
-              <AppImage
-                src={cat.image}
-                alt=""
-                fill
-                sizes="(max-width: 640px) 160px, (max-width: 1024px) 192px, 224px"
-                priority={i < 4}
-                className="h-full w-full media-zoom"
-              />
-            ) : null}
-            <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
-            <span className="absolute bottom-2 left-2.5 right-2.5">
-              <span className="block text-body-emphasis font-semibold text-scrim-text-primary">
+            {/* Bare media + label below — no scrim-label card. A tile
+                with no cover keeps the quiet surface, never a
+                fabricated photo. */}
+            <div className="relative h-24 overflow-hidden rounded-xl bg-surface-alt sm:h-28 lg:h-32">
+              {cat.image ? (
+                <AppImage
+                  src={cat.image}
+                  alt=""
+                  fill
+                  sizes="(max-width: 640px) 160px, (max-width: 1024px) 192px, 224px"
+                  priority={i < 4}
+                  className="h-full w-full media-zoom"
+                />
+              ) : null}
+            </div>
+            <span className="mt-1.5 block px-0.5">
+              <span className="clamp-1 block text-body font-medium text-text-primary">
                 {cat.name}
               </span>
               {cat.count > 0 ? (
-                <span className="tnum mt-0.5 block text-caption font-medium text-scrim-text-secondary">
+                <span className="tnum mt-0.5 block text-meta text-text-muted">
                   {cat.count} item{cat.count === 1 ? '' : 's'}
                 </span>
               ) : null}

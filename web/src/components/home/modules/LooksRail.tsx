@@ -77,28 +77,22 @@ export function LooksRail() {
                   sizes="160px"
                   className="h-full w-full media-zoom"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent px-2.5 pb-2 pt-8">
-                  <div className="flex items-center gap-1.5">
-                    {avatar ? (
-                      <Avatar src={avatar} name={username ?? 'member'} size={20} />
-                    ) : null}
-                    <span className="clamp-1 text-caption font-medium text-scrim-text-primary">
-                      {username ? `@${username}` : 'Look'}
-                    </span>
-                    {/* Whitespace-only text node — invisible inside the
-                        flex row (anonymous whitespace items don't render),
-                        but it keeps the two visible labels tokenising as
-                        separate words, so the link's aria-label contains
-                        the visible text (WCAG 2.5.3). */}
-                    {taggedCount > 0 ? (
-                      <span className="ml-auto flex items-center gap-1 text-meta text-scrim-text-secondary">
-                        <Icon name="pricetag" size={12} />
-                        {' '}
-                        {taggedCount}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+              </div>
+              {/* Bare media + label below — the identity line lives on
+                  the canvas, not on a scrim. */}
+              <div className="mt-1.5 flex items-center gap-1.5 px-0.5">
+                {avatar ? (
+                  <Avatar src={avatar} name={username ?? 'member'} size={18} />
+                ) : null}
+                <span className="clamp-1 text-caption font-medium text-text-primary">
+                  {username ? `@${username}` : 'Look'}
+                </span>
+                {taggedCount > 0 ? (
+                  <span className="tnum ml-auto flex items-center gap-1 text-meta text-text-muted">
+                    <Icon name="pricetag" size={12} />
+                    {taggedCount}
+                  </span>
+                ) : null}
               </div>
             </Link>
             </div>

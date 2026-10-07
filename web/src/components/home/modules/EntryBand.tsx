@@ -146,39 +146,41 @@ export function EntryBand() {
           /* listitem wraps the link — putting the role on the anchor
              itself would strip its implicit link role (keyboard +
              SR lose "this navigates"). */
-          <div key={entry.key} role="listitem" className="shrink-0 snap-start">
-          {/* No aria-label here: the scrim below already carries the entry
-              name and its count, so the link names itself from its content.
-              Overriding it with "{label} — {n} items" broke SC 2.4.4 for
-              every tile in the band (axe label-content-name-mismatch: the
-              visible text must be part of the accessible name) and the em
-              dash made the visible text a non-substring. The cover is
-              decorative for the same reason — the text next to it says the
-              label, so repeating it as alt is noise, not information. */}
+          <div key={entry.key} role="listitem" className="w-40 shrink-0 snap-start sm:w-48">
+          {/* No aria-label here: the caption below the media already
+              carries the entry name and its count, so the link names
+              itself from its content. Overriding it with "{label} — {n}
+              items" broke SC 2.4.4 for every tile in the band (axe
+              label-content-name-mismatch: the visible text must be part
+              of the accessible name) and the em dash made the visible
+              text a non-substring. The cover is decorative for the same
+              reason — the text under it says the label, so repeating it
+              as alt is noise, not information. */}
           <Link
             href={entry.href}
-            className="pressable group relative block h-24 w-40 overflow-hidden rounded-xl sm:h-28 sm:w-48"
+            className="pressable group block"
           >
-            <AppImage
-              src={entry.imageUri}
-              alt=""
-              fill
-              sizes="(max-width: 640px) 160px, 192px"
-              className="h-full w-full media-zoom"
-            />
-            {/* Label scrim — the mid-stop carries real depth (60%) so the
-                label stays legible on near-white media; a 40% haze left
-                pale garments washing the text out. */}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim via-media-overlay-scrim/60 to-transparent px-2.5 pb-2 pt-12">
-              <span className="clamp-1 block text-body-emphasis font-semibold leading-tight text-scrim-text-primary">
+            {/* Bare media + label below — the catalogue-entry grammar
+                (Pinterest/Vinted), not a scrim-label card. */}
+            <div className="relative h-24 overflow-hidden rounded-xl bg-surface-alt sm:h-28">
+              <AppImage
+                src={entry.imageUri}
+                alt=""
+                fill
+                sizes="(max-width: 640px) 160px, 192px"
+                className="h-full w-full media-zoom"
+              />
+            </div>
+            <span className="mt-1.5 block px-0.5">
+              <span className="clamp-1 block text-body font-medium leading-tight text-text-primary">
                 {entry.label}
               </span>
               {entry.count !== null ? (
-                <span className="tnum text-meta text-scrim-text-secondary">
+                <span className="tnum mt-0.5 block text-meta text-text-muted">
                   {entry.count} item{entry.count === 1 ? '' : 's'}
                 </span>
               ) : null}
-            </div>
+            </span>
           </Link>
           </div>
         ))}

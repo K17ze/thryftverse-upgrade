@@ -2,9 +2,10 @@
 
 /**
  * CuratedEditsRail — the "Curated edits" band on Explore. Member-authored
- * collections rendered as cover cards that deep-link to the shareable
- * landing at /explore/collection/[id] — the same mobile mechanic
- * (ExploreCollection opens a real destination, not a sheet).
+ * collections rendered as bare cover media with the caption below —
+ * title plus curator (or theme · piece count) on the canvas, no scrim —
+ * that deep-link to the shareable landing at /explore/collection/[id]
+ * (the same mobile mechanic: a real destination, not a sheet).
  *
  * Live mode reads the real curated content — GET /galleria/collections,
  * the same server-authored source the collections hub's CuratedRail uses
@@ -64,38 +65,48 @@ export const fixtureCuratedEditCard = (c: CuratedCollection): CuratedEditCardDat
 
 export function CuratedEditCard({ collection }: { collection: CuratedEditCardData }) {
   return (
+    /* No aria-label: the caption carries the title and curator/theme
+        meta, so the link names itself from its content — an overriding
+        label that adds "curated by …" trips label-content-name-mismatch
+        when the curator line is absent (EntryBand's lesson). */
     <Link
       href={`/explore/collection/${collection.id}`}
-      aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${
-        collection.curatorName ?? 'ThryftVerse'
-      }`}
-      className="pressable group relative block aspect-portrait w-50 shrink-0 snap-start overflow-hidden rounded-xl bg-surface-alt sm:w-57.5"
+      className="pressable group block w-50 shrink-0 snap-start sm:w-57.5"
     >
-      <AppImage
-        src={collection.coverUri}
-        alt={collection.title}
-        fill
-        sizes="(max-width: 640px) 200px, 230px"
-        className="h-full w-full media-zoom"
-        fallbackIcon="layers"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-3">
-        <p className="text-label text-scrim-text-secondary">
-          {collection.theme}
-        </p>
-        <h3 className="clamp-1 mt-1 text-item-title font-semibold text-scrim-text-primary">
+      {/* Bare media + label below — the rail's cards are catalogue
+          covers with captions, not scrim-label tiles. */}
+      <div className="relative aspect-portrait overflow-hidden rounded-xl bg-surface-alt">
+        <AppImage
+          src={collection.coverUri}
+          alt=""
+          fill
+          sizes="(max-width: 640px) 200px, 230px"
+          className="h-full w-full media-zoom"
+          fallbackIcon="layers"
+        />
+      </div>
+      <div className="mt-2 px-0.5">
+        <h3 className="clamp-1 text-body font-medium text-text-primary">
           {collection.title}
         </h3>
-        {collection.curatorName ? (
-          <div className="mt-1.5 flex items-center gap-1.5 text-meta text-scrim-text-secondary">
-            <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={18} />
-            <span className="clamp-1 font-medium">{collection.curatorName}</span>
-            {collection.curatorVerified ? (
-              <Icon name="verified" filled size={12} className="text-scrim-text-primary" />
-            ) : null}
-          </div>
-        ) : null}
+        <div className="mt-1 flex items-center gap-1.5 text-meta text-text-muted">
+          {collection.curatorName ? (
+            <>
+              <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={16} />
+              <span className="clamp-1">{collection.curatorName}</span>
+              {collection.curatorVerified ? (
+                <Icon name="verified" filled size={12} className="text-commerce-trust" />
+              ) : null}
+            </>
+          ) : (
+            <span className="clamp-1">
+              {collection.theme}
+              {collection.pieceCount > 0
+                ? ` · ${collection.pieceCount} piece${collection.pieceCount === 1 ? '' : 's'}`
+                : ''}
+            </span>
+          )}
+        </div>
       </div>
     </Link>
   );
@@ -149,11 +160,10 @@ export function CuratedEditsRail() {
       >
         {LIVE && liveQuery.isLoading
           ? [0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="skeleton aspect-portrait w-50 shrink-0 rounded-xl sm:w-57.5"
-                aria-hidden
-              />
+              <div key={i} className="w-50 shrink-0 sm:w-57.5" aria-hidden>
+                <div className="skeleton aspect-portrait rounded-xl" />
+                <div className="skeleton mt-2 h-3.5 w-3/4" />
+              </div>
             ))
           : cards.map((c) => (
               /* listitem wraps the card's link — the role on the anchor

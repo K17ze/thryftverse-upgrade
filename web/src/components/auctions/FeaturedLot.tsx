@@ -33,8 +33,14 @@ export function FeaturedLotSkeleton() {
       className="mt-4 lg:mt-0"
     >
       <Skeleton className="h-40 rounded-xl sm:h-56 lg:h-64" />
-      <Skeleton className="mt-3 h-4 w-40" />
-      <Skeleton className="mt-1.5 h-6 w-2/3" />
+      {/* The mobile copy block is in flow under the media — paint its
+          rows so skeleton → lead doesn't re-flow the board; from sm the
+          panel overlays the media and the box alone carries it. */}
+      <div className="mt-3 sm:hidden" aria-hidden>
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="mt-1.5 h-6 w-2/3" />
+        <Skeleton className="mt-3 h-11 w-full rounded-md" />
+      </div>
     </div>
   );
 }

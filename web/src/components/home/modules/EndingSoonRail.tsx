@@ -13,7 +13,6 @@
 
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
-import { AuctionCountdownChip } from '@/components/auctions/AuctionCountdown';
 import {
   auctionChipLabel,
   auctionChipUrgency,
@@ -67,13 +66,22 @@ export function EndingSoonRail() {
   );
 }
 
-/** Compact lot tile — media with a ticking hammer chip, then the title
- *  and the standing bid on the hub tile's metadata grammar. The whole
- *  card navigates via a stretched link (the AuctionCard pattern), so
- *  the on-media chip never sits between the press and the route. */
+/** Compact lot tile — bare media, then the title, the standing bid and
+ *  a quiet ticking "Ends in" line on the hub tile's metadata grammar
+ *  (eBay's time-left text, not an overlay chip). The whole card
+ *  navigates via a stretched link (the AuctionCard pattern). */
 function EndingSoonCard({ auction }: { auction: AuctionViewModel }) {
   const countdown = auctionChipLabel(auction);
+  const urgency = auctionChipUrgency(auction);
   const bids = `${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`;
+  // Escalation on canvas tokens — plain ink with room, warning under
+  // the hour, danger inside the final five (the detail clock's rule).
+  const countdownTone =
+    urgency === 'final'
+      ? 'text-danger-text'
+      : urgency === 'soon'
+        ? 'text-warning-text'
+        : 'text-text-muted';
   return (
     <article className="group relative pressable">
       <div className="relative overflow-hidden rounded-xl bg-surface-alt">
@@ -84,17 +92,6 @@ function EndingSoonCard({ auction }: { auction: AuctionViewModel }) {
           sizes={CARD_SIZES}
           className="media-zoom"
         />
-        {/* Hammer chip — the board's shared now-clock ticks the label
-            every second and AuctionCountdownChip's own leaf carries the
-            hydration suppression (the ClientTime contract). role="timer"
-            with the live region off: a shelf of per-second digits must
-            not announce. */}
-        <span role="timer" aria-live="off" className="absolute left-2 top-2">
-          <AuctionCountdownChip
-            label={countdown}
-            urgency={auctionChipUrgency(auction)}
-          />
-        </span>
       </div>
 
       <div className="flex flex-col px-0.5 pt-2">
@@ -106,6 +103,13 @@ function EndingSoonCard({ auction }: { auction: AuctionViewModel }) {
             {formatPrice(auction.currentBid)}
           </span>
           <span className="tnum text-meta text-text-muted">· {bids}</span>
+        </p>
+        {/* Ticking hammer line — the board's shared now-clock ticks the
+            label every second (the ClientTime contract). role="timer"
+            with the live region off: a shelf of per-second digits must
+            not announce. */}
+        <p role="timer" aria-live="off" className={`tnum mt-1 text-meta font-medium ${countdownTone}`}>
+          <span suppressHydrationWarning>{countdown}</span>
         </p>
         {/* Window progress — the hub tile's hairline mark, live lots. */}
         <div className="mt-1.5 h-px w-full bg-border" aria-hidden="true">

@@ -9,9 +9,13 @@
  * seams — nothing is written for the slot, and a live deployment with
  * no cover story shows nothing.
  *
- * Geometry is the lead zone's contract: the media edge lands on the
- * tile-column edges (px-2.5 sm:px-4 lg:px-2, same wrapper the chunks
- * get) and the height runs one ladder (h-44 → sm:h-60 → lg:h-80).
+ * The copy never sits on the media — no scrim, no overlay stack. Below
+ * sm the copy runs in flow under the media; from sm up it floats as a
+ * flat bordered panel on the media's leading edge (Vinted's hero
+ * grammar), so the lead keeps one silhouette in both states.
+ *
+ * Geometry is the lead zone's contract: the media bleeds to the shell
+ * edge and the height runs one ladder (h-44 → sm:h-60 → lg:h-80).
  * LeadSpotlightSkeleton and HomeFeedSkeleton paint that silhouette, so
  * loading → auction → (rare) cover never re-flows the first viewport.
  */
@@ -31,14 +35,21 @@ import { useModuleFatigue } from './ModuleSection';
 const isLive = DATA_MODE === 'live';
 
 /** The lead's loading silhouette — the resolved hero's exact box, so
- *  auction → cover → nothing swaps without moving the wall.
+ *  auction → cover → nothing swaps without moving the wall. The mobile
+ *  copy block is in flow, so the skeleton paints its rows too; from sm
+ *  the panel overlays the media and the box alone carries the contract.
  *  HomeFeedSkeleton paints the same rungs while the feed itself loads
  *  (the lead isn't mounted yet there), keeping the whole opening
  *  composition CLS-0. */
 export function LeadSpotlightSkeleton() {
   return (
-    <div className="px-2.5 sm:px-4 lg:px-2">
+    <div>
       <Skeleton className="h-44 rounded-xl sm:h-60 lg:h-80" />
+      <div className="mx-4 mt-3 sm:hidden" aria-hidden>
+        <Skeleton className="h-6 w-3/5" />
+        <Skeleton className="mt-2 h-4 w-2/5" />
+        <Skeleton className="mt-3 h-11 w-full rounded-md" />
+      </div>
     </div>
   );
 }
@@ -79,7 +90,6 @@ export function LeadSpotlight() {
     <section
       ref={fatigue.sectionRef}
       aria-label="The Galleria"
-      className="px-2.5 sm:px-4 lg:px-2"
       onClickCapture={(e) => {
         const target = e.target as HTMLElement;
         if (target.closest('[data-module-dismiss]')) return;
@@ -89,36 +99,38 @@ export function LeadSpotlight() {
       <div className="relative">
         <Link
           href="/galleria"
-          className="pressable group relative block overflow-hidden rounded-xl"
+          aria-label={`${headline.replace(/\n+/g, ' ')} — read the issue`}
+          className="pressable group relative block"
         >
-          <div className="relative h-44 sm:h-60 lg:h-80">
+          <div className="relative h-44 overflow-hidden rounded-xl sm:h-60 lg:h-80">
             <AppImage
               src={mediaUri}
-              alt={headline.replace(/\n+/g, ' ')}
+              alt=""
               fill
               focalPoint={focalPoint}
               sizes="(max-width: 1440px) 100vw, 1440px"
               className="h-full w-full media-zoom"
             />
-            {/* Media scrim — the one allowed gradient, keeps type legible */}
-            <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-media-overlay-scrim/60 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 flex flex-col px-4 pb-4 sm:px-6 sm:pb-6">
-              <p className="text-label text-scrim-text-secondary">
-                {isLive ? `The Galleria · ${kicker}` : kicker}
+          </div>
+          {/* Flat copy panel — the same grammar the auction lead uses:
+              in flow under the media below sm, a bordered surface on the
+              media's leading edge from sm up. */}
+          <div className="mx-4 mt-3 sm:absolute sm:left-6 sm:top-1/2 sm:mx-0 sm:mt-0 sm:w-80 sm:max-w-[calc(100%-3rem)] sm:-translate-y-1/2 sm:rounded-lg sm:border sm:border-border-subtle sm:bg-surface-elevated sm:p-5 lg:left-8 lg:w-96">
+            <p className="text-label text-text-muted">
+              {isLive ? `The Galleria · ${kicker}` : kicker}
+            </p>
+            <p className="clamp-3 mt-1.5 whitespace-pre-line text-editorial-display text-text-primary">
+              {headline}
+            </p>
+            {dek ? (
+              <p className="clamp-2 mt-1.5 hidden text-body text-text-secondary sm:block">
+                {dek}
               </p>
-              <p className="mt-1.5 whitespace-pre-line text-editorial-display text-scrim-text-primary">
-                {headline}
-              </p>
-              {dek ? (
-                <p className="clamp-2 mt-1.5 hidden max-w-xl text-body text-scrim-text-secondary sm:block">
-                  {dek}
-                </p>
-              ) : null}
-              <span className="mt-3 flex items-center gap-1 text-caption font-semibold text-scrim-text-primary">
-                Read the issue
-                <Icon name="forward" size={14} />
-              </span>
-            </div>
+            ) : null}
+            <span className="mt-3 flex items-center gap-1 text-body font-semibold text-brand">
+              Read the issue
+              <Icon name="forward" size={16} />
+            </span>
           </div>
         </Link>
         {/* Dismiss — on-media grammar: 44px transparent target, glyph
@@ -137,4 +149,3 @@ export function LeadSpotlight() {
     </section>
   );
 }
-

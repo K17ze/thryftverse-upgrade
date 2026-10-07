@@ -125,8 +125,9 @@ function HomeFeedSkeleton({ hasLead }: { hasLead: boolean }) {
         <>
           {/* Lead silhouette — LeadSpotlightSkeleton's exact rungs, then
               the entry band's rhythm: section padding, a title bar on
-              the page gutter, and the tile rail's own heights/widths
-              (h-24 w-40 → sm:h-28 sm:w-48, gap-3, px-4 sm:px-6). */}
+              the page gutter, and the tile rail's own geometry (media
+              h-24 → sm:h-28 at w-40 → sm:w-48, plus the caption line
+              below, gap-3, px-4 sm:px-6). */}
           <LeadSpotlightSkeleton />
           <div className="py-5 sm:py-6" aria-hidden>
             <div className="mb-3 px-4 sm:px-6">
@@ -134,10 +135,10 @@ function HomeFeedSkeleton({ hasLead }: { hasLead: boolean }) {
             </div>
             <div className="flex gap-3 overflow-hidden px-4 sm:px-6">
               {Array.from({ length: 8 }, (_, i) => (
-                <Skeleton
-                  key={i}
-                  className="h-24 w-40 shrink-0 rounded-xl sm:h-28 sm:w-48"
-                />
+                <div key={i} className="w-40 shrink-0 sm:w-48">
+                  <Skeleton className="h-24 rounded-xl sm:h-28" />
+                  <Skeleton className="mt-1.5 h-3.5 w-3/4" />
+                </div>
               ))}
             </div>
           </div>

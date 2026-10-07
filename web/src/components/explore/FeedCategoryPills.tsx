@@ -3,8 +3,9 @@
 /**
  * FeedCategoryPills — department filters for the "More to explore"
  * masonry (UnifiedDiscoveryScreen parity: pills filter the feed, they
- * don't navigate). One Chip grammar, aria-pressed on the active
- * department, Rail edge fades while the row clips.
+ * don't navigate). One OutlineChip grammar — selection is a stronger
+ * stroke, never a fill — aria-pressed on the active department, Rail
+ * edge fades while the row clips.
  *
  * Roving-tabindex grammar (APG composite widget): the row is a single
  * tab stop — the active department, or "All" when nothing matches — and
@@ -16,7 +17,7 @@
  * listings shows the name alone rather than a fabricated number.
  */
 
-import { Chip } from '@/components/ui/Chip';
+import { OutlineChip } from '@/components/search/OutlineChip';
 import { Rail } from '@/components/ui/Rail';
 import {
   onRovingKeyDown,
@@ -42,7 +43,7 @@ export function FeedCategoryPills({ active, onChange }: FeedCategoryPillsProps) 
     <div onKeyDown={onRovingKeyDown}>
       <Rail label="Filter by department" className="pb-1">
         <div role="listitem" className="flex shrink-0 snap-start">
-          <Chip
+          <OutlineChip
             selected={active === 'all'}
             data-roving-item
             tabIndex={rovingTabIndex(0, focusIndex)}
@@ -50,14 +51,14 @@ export function FeedCategoryPills({ active, onChange }: FeedCategoryPillsProps) 
             aria-label="All departments — show the full feed"
           >
             All
-          </Chip>
+          </OutlineChip>
         </div>
         {categories.map((cat, i) => {
           const selected = active === cat.slug;
           const count = cat.count > 0 ? cat.count : null;
           return (
             <div key={cat.slug} role="listitem" className="flex shrink-0 snap-start">
-              <Chip
+              <OutlineChip
                 selected={selected}
                 data-roving-item
                 tabIndex={rovingTabIndex(i + 1, focusIndex)}
@@ -70,16 +71,11 @@ export function FeedCategoryPills({ active, onChange }: FeedCategoryPillsProps) 
               >
                 {cat.name}
                 {count !== null ? (
-                  <span
-                    aria-hidden
-                    className={`tnum text-meta ${
-                      selected ? 'text-text-inverse/70' : 'text-text-muted'
-                    }`}
-                  >
+                  <span aria-hidden className="tnum text-meta text-text-muted">
                     {count}
                   </span>
                 ) : null}
-              </Chip>
+              </OutlineChip>
             </div>
           );
         })}
