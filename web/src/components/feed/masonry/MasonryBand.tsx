@@ -21,6 +21,7 @@ import {
 } from '../FeedUnits';
 import {
   heightIsDeterministic,
+  metaReservePx,
   unitRatio,
   MASONRY_ROW_PX,
   TILE_INFO_ESTIMATE_PX,
@@ -39,7 +40,7 @@ export const RenderUnit = memo(function RenderUnit({
   unit: DiscoveryFeedUnit;
   priority?: boolean;
   mediaSizes?: string;
-  /** Caller-opted seller chip — discovery walls only. */
+  /** Caller-opted seller attribution line — discovery walls only. */
   showSeller?: boolean;
 }) {
   switch (unit.type) {
@@ -274,7 +275,7 @@ export function Band({
     continuous ? Math.max(1, Math.min(unit.span ?? 1, columns)) : 1;
   const estimateFor = (unit: DiscoveryFeedUnit) =>
     (colWidth * columnsFor(unit) + rowGapPx * (columnsFor(unit) - 1)) / unitRatio(unit) +
-    (heightIsDeterministic(unit) ? 0 : TILE_INFO_ESTIMATE_PX);
+    (heightIsDeterministic(unit) ? metaReservePx(unit) : TILE_INFO_ESTIMATE_PX);
   const heightFor = (unit: DiscoveryFeedUnit) =>
     readMeasuredHeight(unit.id, columns) ?? estimateFor(unit);
   const spanFor = (unit: DiscoveryFeedUnit) =>

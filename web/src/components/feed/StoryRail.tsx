@@ -74,13 +74,13 @@ export function StoryRail() {
         // shown whole — first segment only ("@archive") — or deliberately
         // dropped: "@marie…" reads identically on every tile, so a
         // truncated handle is noise, not identity. Dropped handles leave
-        // the status dot as the on-media marker; the full handle stays
-        // in the aria-label.
+        // the ring as the unwatched marker; the full handle stays in the
+        // aria-label.
         const handle = `@${(story.username || 'member').split(/[._-]/, 1)[0] || 'member'}`;
         const nameFits = handle.length <= 8;
         // WCAG 2.5.3 — the accessible name must open with the text a
-        // sighted voice user actually sees: the truncated handle chip
-        // (when shown) then the "N new" badge. The full handle and the
+        // sighted voice user actually sees: the shown handle line (when
+        // it fits) then the "N new" badge. The full handle and the
         // action trail it.
         const visibleLabel = [
           nameFits ? handle : null,
@@ -116,22 +116,6 @@ export function StoryRail() {
                   sizes="(max-width: 1024px) 76px, 94px"
                   className="h-full w-full media-zoom"
                 />
-                {/* Name chip — scrim pill carrying the handle when it
-                    fits whole, else just the fresh/seen status dot. */}
-                <div className="absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded-md bg-overlay px-1.5 py-1">
-                  {nameFits ? (
-                    <span className="clamp-1 min-w-0 text-meta font-semibold text-scrim-text-primary">
-                      {handle}
-                    </span>
-                  ) : (
-                    <span
-                      aria-hidden
-                      className={`h-1.75 w-1.75 shrink-0 rounded-full ${
-                        isUnwatched ? 'bg-brand' : 'bg-scrim-text-tertiary'
-                      }`}
-                    />
-                  )}
-                </div>
                 {showBadge ? (
                   <span className="absolute right-1 top-1 rounded-md bg-brand px-1.5 py-0.5 text-micro font-semibold text-text-inverse">
                     {unwatched} new
@@ -139,6 +123,13 @@ export function StoryRail() {
                 ) : null}
               </div>
             </div>
+            {/* Handle — quiet text under the tile instead of the old
+                on-media scrim chip (IG rail grammar, media stays bare).
+                Rendered only when it fits whole; the fixed-height line
+                keeps every tile in the rail the same silhouette. */}
+            <p className="mt-1 flex h-3.5 items-center justify-center text-meta text-text-muted">
+              {nameFits ? <span className="truncate">{handle}</span> : null}
+            </p>
           </Link>
           </div>
         );

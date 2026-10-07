@@ -2,8 +2,11 @@
 
 /**
  * Authored feed units — Look, Poster, Moodboard, Editorial tiles and the
- * recommendation break. Media is the label; quiet overlay captions only
- * where the content needs identity (mirrors the mobile unit renderers).
+ * recommendation break. Media is the label: identity rides as a quiet
+ * meta line under the media (Vinted-bare grammar — the gradient scrim
+ * caption was the assembled tell), kept at a fixed SOCIAL_META_PX height
+ * so the masonry distributor's estimate stays exact. Only the editorial
+ * hero keeps an on-media headline — that text IS the art direction.
  */
 
 import Link from 'next/link';
@@ -19,6 +22,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { ProductTile, PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
+import { isUsableUri } from '@/lib/utils/media';
 import { unitRatio } from './masonry/MasonryTypes';
 import { useStore, useHydrated } from '@/lib/store/useStore';
 import { useToast } from '@/components/ui/Toast';
@@ -31,11 +35,10 @@ export const DEFAULT_EDITORIAL_ASPECT_RATIO = 1.9;
 
 /**
  * Content-type badge — the glanceable unit identifier (Instagram's
- * documented micro-badge fix). A bare glyph pinned top-right so it never
- * collides with the identity overlays each unit already owns — `drop-scrim`
- * for legibility over media, no containing circle (the same bare/scrim-only
- * affordance grammar as the tile's save and dismiss glyphs). At a scan,
- * look ≠ poster ≠ board.
+ * documented micro-badge fix). A bare glyph pinned top-right —
+ * `drop-scrim` for legibility over media, no containing circle (the same
+ * bare/scrim-only affordance grammar as the tile's save and dismiss
+ * glyphs). At a scan, look ≠ poster ≠ board.
  */
 function UnitTypeChip({ icon, label }: { icon: AppIconName; label: string }) {
   return (
@@ -79,9 +82,10 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
   };
 
   return (
-    // Stretched-link grammar (same as ProductTile): the media box is the
-    // only in-flow node, so the tile height stays pure aspect math and
-    // the masonry distributor needs no observer for this unit.
+    // Stretched-link grammar (same as ProductTile): the media box plus
+    // the fixed-height caption are the only in-flow nodes — the caption
+    // is exactly SOCIAL_META_PX, which the masonry distributor reserves
+    // verbatim, so this unit still needs no observer.
     <div className="group relative pressable">
       <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
@@ -116,22 +120,21 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
           />
         </button>
         <UnitTypeChip icon="layers" label="Look" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent px-2.5 pb-2 pt-8">
-          <div className="flex items-center gap-1.5">
-            {unit.creatorAvatarUri ? (
-              <Avatar src={unit.creatorAvatarUri} name={unit.creatorUsername} size={20} />
-            ) : null}
-            <span className="clamp-1 text-caption font-medium text-scrim-text-primary">
-              {unit.creatorUsername ? `@${unit.creatorUsername}` : 'Look'}
-            </span>
-            {unit.itemCount ? (
-              <span className="ml-auto flex items-center gap-1 text-meta text-scrim-text-secondary">
-                <Icon name="pricetag" size={12} />
-                {unit.itemCount}
-              </span>
-            ) : null}
-          </div>
-        </div>
+      </div>
+      {/* Identity — under-media meta line, never a scrim caption: the
+          wall reads media-first like the listing tiles around it. The
+          h-8 box is SOCIAL_META_PX exactly (masonry reserves it); a
+          missing handle falls back to the unit's own name. */}
+      <div className="flex h-8 items-center gap-1.5 px-0.5">
+        {isUsableUri(unit.creatorAvatarUri) ? (
+          <Avatar src={unit.creatorAvatarUri} name={unit.creatorUsername} size={16} />
+        ) : null}
+        <span className="min-w-0 truncate text-meta text-text-muted">
+          {unit.creatorUsername ? `@${unit.creatorUsername}` : 'Look'}
+          {unit.itemCount
+            ? ` · ${unit.itemCount} ${unit.itemCount === 1 ? 'item' : 'items'}`
+            : ''}
+        </span>
       </div>
       <Link
         href={`/look/${unit.lookId}`}
@@ -161,14 +164,19 @@ export function PosterTile({ unit, priority }: { unit: PosterFeedUnit; priority?
           className="media-zoom"
         />
         <UnitTypeChip icon="play" label="Poster story" />
-        <div className="absolute inset-x-0 top-0 flex items-center gap-1.5 bg-gradient-to-b from-media-overlay-scrim from-40% to-transparent px-2 pb-8 pt-2">
-          {unit.authorAvatarUri ? (
-            <Avatar src={unit.authorAvatarUri} name={unit.authorUsername} size={20} ring />
-          ) : null}
-          <span className="text-caption font-medium text-scrim-text-primary drop-scrim">
-            {unit.authorUsername ? `@${unit.authorUsername}` : ''}
+      </div>
+      {/* Author — same under-media meta line as the look/board units;
+          the h-8 box renders even with no author so the distributor's
+          SOCIAL_META_PX reservation never lies. */}
+      <div className="flex h-8 items-center gap-1.5 px-0.5">
+        {isUsableUri(unit.authorAvatarUri) ? (
+          <Avatar src={unit.authorAvatarUri} name={unit.authorUsername} size={16} />
+        ) : null}
+        {unit.authorUsername ? (
+          <span className="min-w-0 truncate text-meta text-text-muted">
+            @{unit.authorUsername}
           </span>
-        </div>
+        ) : null}
       </div>
     </Link>
   );
@@ -189,11 +197,13 @@ export function MoodboardTile({ unit, priority }: { unit: MoodboardFeedUnit; pri
           className="media-zoom"
         />
         <UnitTypeChip icon="images" label="Moodboard" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent px-2.5 pb-2 pt-8">
-          <span className="clamp-1 text-caption font-semibold text-scrim-text-primary">
-            {unit.title ?? 'Moodboard'}
-          </span>
-        </div>
+      </div>
+      {/* Board title — the unit's name, so it gets object-weight text
+          (not muted attribution); still the fixed SOCIAL_META_PX line. */}
+      <div className="flex h-8 items-center px-0.5">
+        <span className="min-w-0 truncate text-caption font-medium text-text-primary">
+          {unit.title ?? 'Moodboard'}
+        </span>
       </div>
     </Link>
   );

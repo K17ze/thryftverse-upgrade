@@ -7,11 +7,12 @@
  * always visible on touch), hover crossfade to the second usable image
  * on desktop (single-image tiles keep the 3% media-zoom). Metadata budget:
  * disclosure → brand → title → size·condition → price + was/free
- * delivery. Seller lives on the PDP by default; discovery walls opt
- * into the Depop-grammar on-media seller chip via `showSeller` (avatar
- * + @handle, bottom-left, MediaBadge scrim treatment — never rendered
- * when the row carries no seller). Whole tile navigates via a
- * stretched link; action controls sit above it.
+ * delivery. Media stays bare (Vinted/Grailed grammar) — seller lives on
+ * the PDP by default; discovery walls opt into seller presence via
+ * `showSeller`, rendered as a quiet attribution line inside TileMetadata
+ * (avatar + @handle + verified tick, never an on-media chip, never
+ * rendered when the row carries no seller handle). Whole tile navigates
+ * via a stretched link; action controls sit above it.
  * Decomposed into modular domain components (< 400 LOC standard):
  *  - TileVideo
  *  - TileQuickActions
@@ -23,8 +24,6 @@ import { memo } from 'react';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
 import { useTransitionLink } from '@/lib/transitions';
 import { AppImage } from '@/components/ui/AppImage';
-import { Avatar } from '@/components/ui/Avatar';
-import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SoldOverlay } from '@/components/ui/SoldOverlay';
 import {
@@ -62,10 +61,11 @@ export interface ProductTileProps {
    *  as `data-module-origin` on the tile's stretched link so rails can
    *  attribute their traffic without touching the destination URL. */
   moduleOrigin?: string;
-  /** Opt-in seller presence (Depop signature): overlays a small authored
-   *  chip on the media — 20px avatar + @handle + verified tick — using
-   *  the MediaBadge scrim grammar. Only discovery walls pass this; the
-   *  chip self-omits whenever the row carries no seller avatar. */
+  /** Opt-in seller presence: appends a quiet attribution meta line under
+   *  the media — 16px avatar + @handle + verified tick at text-meta
+   *  weight (bare-media grammar; the on-media chip was the assembled
+   *  tell). Only discovery walls pass this; the line self-omits whenever
+   *  the row carries no seller handle. */
   showSeller?: boolean;
 }
 
@@ -110,21 +110,22 @@ function ProductTileImpl({
    *  cover's. */
   const altMedia = altImage ? getMediaRecordForUri(item.media, altImage) : null;
 
-  /** Seller chip — opt-in, bottom-left on the media. Gated on a usable
-   *  avatar so the wall never fabricates identity: a null seller or a
-   *  dead avatar URI renders nothing. The handle also joins the tile's
-   *  accessible name below, so the chip itself can stay aria-hidden. */
+  /** Seller meta line — opt-in, rendered under the media by TileMetadata.
+   *  Gated on a real handle so the wall never fabricates identity: a null
+   *  seller or a seller with no username renders nothing (a bare avatar
+   *  is not identity). The handle also joins the tile's accessible name
+   *  below, so the line itself stays decorative. */
   const seller = showSeller ? item.seller : null;
   const sellerHandle = seller?.username?.trim() || null;
-  const showSellerChip = seller != null && isUsableUri(seller.avatar);
+  const showSellerMeta = seller != null && sellerHandle != null;
 
   /** Row-generated accessible name (Vinted grammar, lib/utils/listingAlt)
    *  shared by the media alt, the video label, and the stretched link.
-   *  listingTileAlt doesn't carry the seller, so a rendered chip adds
-   *  "by @handle" here instead of double-announcing itself. */
+   *  listingTileAlt doesn't carry the seller, so a rendered attribution
+   *  line adds "by @handle" here instead of double-announcing itself. */
   const tileLabel =
     listingTileAlt(item) +
-    (showSellerChip && sellerHandle ? `, by @${sellerHandle}` : '');
+    (showSellerMeta ? `, by @${sellerHandle}` : '');
 
   return (
     <article
@@ -179,36 +180,14 @@ function ProductTileImpl({
           <MediaBadge icon="play" className="absolute left-2 top-2" aria-label="Has video" />
         ) : null}
 
-        {/* Seller chip — Depop's avatar-on-photo grammar at MediaBadge
-            weight: the same h-6 / rounded-md / bg-overlay scrim fill the
-            status badges use, tuned for an avatar row (pl-1 so the face
-            sits nearly flush). Bottom-left because quick actions own
-            bottom-right; the min() cap + truncate keeps even long
-            handles clear of that 44px cluster on 2-col and wide tiles.
-            Decorative — the stretched link already announces
-            "by @handle"; pointer-events off so it can never sit between
-            the press and the navigation. */}
-        {showSellerChip ? (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute bottom-2 start-2 inline-flex h-6 max-w-[min(62%,10rem)] items-center gap-1.5 rounded-md bg-overlay ps-1 pe-2 text-meta font-semibold text-scrim-text-primary"
-          >
-            <Avatar src={seller.avatar} name={seller.username} size={20} />
-            {sellerHandle ? (
-              <span className="truncate">@{sellerHandle}</span>
-            ) : null}
-            {seller.verified === true ? (
-              <Icon name="verified" size={11} filled className="shrink-0" />
-            ) : null}
-          </span>
-        ) : null}
-
         {/* Quick actions — 44px hit areas, glyph scrim, no chrome circles. */}
         <TileQuickActions item={item} />
       </div>
 
-      {/* Info — metadata budget: disclosure → brand → title → size·condition → price + was/free delivery */}
-      {!visualOnly ? <TileMetadata item={item} /> : null}
+      {/* Info — metadata budget: disclosure → brand → title → size·condition → price + was/free delivery → seller/likes footer */}
+      {!visualOnly ? (
+        <TileMetadata item={item} seller={showSellerMeta ? seller : null} />
+      ) : null}
 
       {/* Stretched link — the whole tile navigates; actions sit above it.
           Same generated name as the media alt so screen readers announce

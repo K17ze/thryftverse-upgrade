@@ -1,13 +1,22 @@
 'use client';
 
-import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
+import type {
+  DiscoveryListingSummary,
+  DiscoverySellerSummary,
+} from '@/lib/contracts/domain';
+import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
+import { isUsableUri } from '@/lib/utils/media';
 import { DATA_MODE } from '@/lib/api/client';
 import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 
 interface TileMetadataProps {
   item: DiscoveryListingSummary;
+  /** Opt-in seller identity (discovery walls only) — rendered as the
+   *  quiet footer attribution line, so the media stays bare. Pre-gated
+   *  by the tile on a real handle; null keeps the footer likes-only. */
+  seller?: DiscoverySellerSummary | null;
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -25,9 +34,11 @@ function stripBrandPrefix(title: string, brand: string): string {
 /**
  * TileMetadata — Vestiaire structure with eBay's "Was" price:
  * disclosure → brand → title → (authenticity) size · condition →
- * price + struck original + free delivery. Seller lives on PDP.
+ * price + struck original + free delivery → seller/likes footer.
+ * Seller attribution is a text-meta line under the media, never an
+ * on-media chip (bare-media grammar); absent `seller` it lives on PDP.
  */
-export function TileMetadata({ item }: TileMetadataProps) {
+export function TileMetadata({ item, seller }: TileMetadataProps) {
   // W30-A: the order write honours listings.shipping_payer — a 'seller'
   // line bills the buyer £0, so the covered claim is true in live mode.
   // A bare "0 shipping" price still isn't a payer flag — fixture only.
@@ -44,6 +55,8 @@ export function TileMetadata({ item }: TileMetadataProps) {
     item.price != null &&
     item.originalPrice > item.price;
   const facts = [item.size, item.condition].filter(Boolean).join(' · ');
+  const sellerHandle = seller?.username?.trim() || null;
+  const hasLikes = item.likes != null && item.likes > 0;
 
   return (
     <div className="flex flex-col px-0.5 pt-2">
@@ -105,14 +118,37 @@ export function TileMetadata({ item }: TileMetadataProps) {
           ) : null}
         </p>
       ) : null}
-      {/* Quiet engagement line (Depop's heart-count texture) — honest
-          gating: live rows may carry no count, so only a real positive
-          number renders. The glyph is the label; decorative like the
-          facts row, the tile's aria-label already covers the tile. */}
-      {item.likes != null && item.likes > 0 ? (
-        <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
-          <Icon name="heart" size={12} className="shrink-0" />
-          <span className="tnum">{item.likes}</span>
+      {/* Footer meta — one muted line carrying seller attribution (when
+          the wall opted in) and the engagement count (Depop's heart
+          texture). Honest gating: only a real handle and a real positive
+          count render — live rows may carry neither, and a seller with
+          no username is no identity. Decorative like the facts row: the
+          tile's aria-label already announces "by @handle". */}
+      {sellerHandle || hasLikes ? (
+        <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
+          {sellerHandle ? (
+            <>
+              {seller != null && isUsableUri(seller.avatar) ? (
+                <Avatar src={seller.avatar} name={seller.username} size={16} />
+              ) : null}
+              <span className="min-w-0 truncate">@{sellerHandle}</span>
+              {seller?.verified === true ? (
+                <Icon
+                  name="verified"
+                  size={11}
+                  filled
+                  className="shrink-0 text-commerce-trust"
+                />
+              ) : null}
+            </>
+          ) : null}
+          {sellerHandle && hasLikes ? <span aria-hidden>·</span> : null}
+          {hasLikes ? (
+            <span className="flex shrink-0 items-center gap-1">
+              <Icon name="heart" size={12} className="shrink-0" />
+              <span className="tnum">{item.likes}</span>
+            </span>
+          ) : null}
         </p>
       ) : null}
     </div>

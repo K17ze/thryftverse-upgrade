@@ -20,8 +20,8 @@ export interface MasonryGridProps {
   /** Commerce results: render a uniform grid at this media aspect ratio
    *  (browse/search/category) instead of masonry. */
   uniformRatio?: number;
-  /** Discovery walls opt into the seller chip on listing tiles;
-   *  compact/seller-owned contexts leave it off. */
+  /** Discovery walls opt into the seller attribution line on listing
+   *  tiles; compact/seller-owned contexts leave it off. */
   showSeller?: boolean;
 }
 
@@ -64,8 +64,29 @@ export const VIRTUAL_BUFFER_ROOT_MARGIN = '70% 0% 70% 0%';
  *  first measure pushes every cell below it down — visible reflow. */
 export const TILE_INFO_ESTIMATE_PX = 88;
 
+/** Exact under-media caption height on the authored social units — the
+ *  look/poster/moodboard tiles render a fixed h-8 meta line (identity
+ *  moved off the media; FeedUnits renders the box even when empty).
+ *  Because the height is fixed by CSS, the estimate can reserve it
+ *  verbatim and these units stay deterministic — no measure pass, no
+ *  reflow. */
+export const SOCIAL_META_PX = 32;
+
 export function heightIsDeterministic(unit: DiscoveryFeedUnit): boolean {
   return unit.type !== 'listing' && unit.type !== 'recommendation_break';
+}
+
+/** Deterministic per-unit meta reservation: social units carry the fixed
+ *  caption; the editorial hero keeps its on-media headline (0). */
+export function metaReservePx(unit: DiscoveryFeedUnit): number {
+  switch (unit.type) {
+    case 'look':
+    case 'poster':
+    case 'moodboard':
+      return SOCIAL_META_PX;
+    default:
+      return 0;
+  }
 }
 
 export function readRowGapPx(el: HTMLElement): number {
