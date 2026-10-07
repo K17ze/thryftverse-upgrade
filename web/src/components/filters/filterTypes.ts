@@ -18,6 +18,7 @@
  */
 
 import type { Listing, ListingCondition } from '@/lib/contracts/domain';
+import { listingOpenToOffers } from '@/lib/contracts/domain';
 import { COLOR_VOCAB } from '@/components/visualsearch/visualSearchTypes';
 
 export type SortKey =
@@ -26,6 +27,7 @@ export type SortKey =
   | 'most-liked'
   | 'price-asc'
   | 'price-desc'
+  | 'delivered-asc'
   | 'discount-desc'
   | 'ending-soon';
 
@@ -40,6 +42,10 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'most-liked', label: 'Most liked' },
   { value: 'price-asc', label: 'Price: Low to High' },
   { value: 'price-desc', label: 'Price: High to Low' },
+  // eBay "Price + Shipping: lowest first" — the landed-cost sort. Client-
+  // only like 'discount-desc' (no backend enum): the wire maps it to the
+  // nearest sticker-price order and RefinedResults re-sorts the loaded set.
+  { value: 'delivered-asc', label: 'Price + delivery: Low to High' },
   { value: 'discount-desc', label: 'Biggest discount' },
 ];
 
@@ -103,6 +109,14 @@ export interface ListingFilters {
    *  above the current price). Client-only like `colours`: no backend
    *  facet exists, so it narrows the loaded set, never the wire. */
   onSale: boolean;
+  /** eBay "Buying format → Accepts offers" — keep only listings the
+   *  platform can actually take an offer on (domain.listingOpenToOffers).
+   *  Client-only: no offers param exists on the wire. */
+  openToOffers: boolean;
+  /** eBay "Free shipping" — keep only seller-covered delivery rows
+   *  (hasFreeDelivery). Client-only: /listings and /search/listings don't
+   *  emit a postage filter param today. */
+  freeDelivery: boolean;
 }
 
 export const EMPTY_FILTERS: ListingFilters = {
@@ -115,6 +129,8 @@ export const EMPTY_FILTERS: ListingFilters = {
   colours: [],
   includeSold: false,
   onSale: false,
+  openToOffers: false,
+  freeDelivery: false,
 };
 
 /** Badge count on the filter entry point — one per selected value. */
@@ -127,7 +143,9 @@ export function countActiveFilters(f: ListingFilters): number {
     f.brands.length +
     f.colours.length +
     (f.includeSold ? 1 : 0) +
-    (f.onSale ? 1 : 0)
+    (f.onSale ? 1 : 0) +
+    (f.openToOffers ? 1 : 0) +
+    (f.freeDelivery ? 1 : 0)
   );
 }
 
@@ -180,6 +198,25 @@ export function isOnSale(l: Listing): boolean {
   return l.originalPrice != null && l.originalPrice > l.price;
 }
 
+/**
+ * Free-delivery predicate — the same honesty rule the tile's postage
+ * claim uses (TileMetadata). `shippingPayer === 'seller'` is free on the
+ * wire (the order write bills the buyer £0 — W30-A). A bare declared
+ * £0 with no payer flag is fixture data stating free delivery — live
+ * rows can't reach it (the backend emits no shipping_price column), so
+ * it stays honest without a DATA_MODE fork. A buyer-paid row is never
+ * free, even with a £0 price declared alongside it.
+ */
+export function hasFreeDelivery(l: {
+  shippingPayer?: string | null;
+  shippingPrice?: number | null;
+}): boolean {
+  return (
+    l.shippingPayer === 'seller' ||
+    (l.shippingPayer == null && l.shippingPrice === 0)
+  );
+}
+
 export function applyListingFilters(
   listings: Listing[],
   f: ListingFilters,
@@ -220,6 +257,12 @@ export function applyListingFilters(
     // On sale = a real markdown — the listing carries a was-price that
     // exceeds its current price. No baseline, no discount claim.
     if (f.onSale && !isOnSale(l)) return false;
+    // Open to offers — the platform rule, not a wire facet: an offerable
+    // listing is a buyable one (domain.listingOpenToOffers).
+    if (f.openToOffers && !listingOpenToOffers(l)) return false;
+    // Free delivery — seller-covered postage or a declared £0 fixture
+    // (hasFreeDelivery); buyer-paid and undeclared postage don't qualify.
+    if (f.freeDelivery && !hasFreeDelivery(l)) return false;
     return true;
   });
 }
@@ -245,6 +288,31 @@ function discountScore(l: Listing): number {
   return l.originalPrice && l.originalPrice > l.price
     ? (l.originalPrice - l.price) / l.originalPrice
     : -1;
+}
+
+/** The buyer-visible landed cost — sticker + the postage the BUYER pays.
+ *  Seller-covered postage is genuinely £0 to the buyer (W30-A). A
+ *  buyer-paid or undeclared payer contributes the declared shippingPrice
+ *  when the wire carries one — the backend has no shipping_price column
+ *  today, so the common live case is "postage cost unknown". */
+function deliveredPrice(l: Listing): number {
+  const postage =
+    l.shippingPayer === 'seller'
+      ? 0
+      : typeof l.shippingPrice === 'number'
+        ? l.shippingPrice
+        : 0;
+  return l.price + postage;
+}
+
+/** Tiebreak rank for equal delivered totals — rows whose postage is
+ *  KNOWN rank ahead of rows where delivery cost is undeclared, so an
+ *  unknown-postage listing can't quietly pose as the cheapest delivery.
+ *  seller-covered (0) → declared price (1) → unknown (2). */
+function postageCertainty(l: Listing): number {
+  if (l.shippingPayer === 'seller') return 0;
+  if (typeof l.shippingPrice === 'number') return 1;
+  return 2;
 }
 
 export function sortListings(
@@ -284,6 +352,18 @@ export function sortListings(
     case 'price-desc':
       out.sort((a, b) => b.price - a.price || a.id.localeCompare(b.id));
       break;
+    // Landed cost, lowest first — sticker + buyer postage (F3). Rows with
+    // undeclared postage compare on sticker and lose equal-total ties to
+    // rows whose postage is known (postageCertainty) — documented
+    // tiebreak, never silently treated as £0.
+    case 'delivered-asc':
+      out.sort(
+        (a, b) =>
+          deliveredPrice(a) - deliveredPrice(b) ||
+          postageCertainty(a) - postageCertainty(b) ||
+          a.id.localeCompare(b.id),
+      );
+      break;
     case 'discount-desc':
       out.sort(
         (a, b) =>
@@ -313,6 +393,8 @@ export const FILTER_PARAM_KEYS = [
   'max',
   'sold',
   'sale',
+  'offers',
+  'freeship',
 ] as const;
 
 /** ','-joined list where each item was encodeURIComponent'd — a literal
@@ -364,6 +446,10 @@ export function filtersFromParams(
     priceMax: max != null && !Number.isNaN(Number(max)) ? Number(max) : null,
     includeSold: params.get('sold') === '1' || params.get('sold') === 'true',
     onSale: params.get('sale') === '1' || params.get('sale') === 'true',
+    openToOffers:
+      params.get('offers') === '1' || params.get('offers') === 'true',
+    freeDelivery:
+      params.get('freeship') === '1' || params.get('freeship') === 'true',
   };
 }
 
@@ -388,6 +474,8 @@ export function writeFilterParams(
   if (f.priceMax != null) sp.set('max', String(f.priceMax));
   if (f.includeSold) sp.set('sold', '1');
   if (f.onSale) sp.set('sale', '1');
+  if (f.openToOffers) sp.set('offers', '1');
+  if (f.freeDelivery) sp.set('freeship', '1');
 }
 
 /**
@@ -424,5 +512,9 @@ export function coerceFilters(raw: unknown): ListingFilters {
     colours: strArr(r.colours),
     includeSold: r.includeSold === true,
     onSale: r.onSale === true,
+    // Wire spellings a saved search could carry — offers/freeDelivery on
+    // web saves, plus the native-style snake_case if one lands.
+    openToOffers: r.openToOffers === true || r.acceptsOffers === true,
+    freeDelivery: r.freeDelivery === true || r.freeShipping === true,
   };
 }

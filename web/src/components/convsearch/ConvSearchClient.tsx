@@ -87,6 +87,10 @@ async function resolveIntentResults(
     // Client-only facet — intents never set it; the field exists so the
     // wire shape stays a complete ListingFilters.
     onSale: false,
+    // Same client-only contract — intents never name these; kept
+    // explicit so the wire shape stays a complete ListingFilters.
+    openToOffers: false,
+    freeDelivery: false,
   };
   const terms = [
     ...intent.itemTerms,

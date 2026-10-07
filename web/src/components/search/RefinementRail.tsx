@@ -21,6 +21,8 @@ import {
   categoryFacets,
   colourFacets,
   conditionFacets,
+  freeDeliveryFacetCount,
+  offersFacetCount,
   optionsWithSelected,
   saleFacetCount,
   soldFacetCount,
@@ -233,8 +235,9 @@ export function RefinementRail({
         },
       },
       {
-        // eBay "Show only" grammar — marked-down and sold listings
-        // surface on demand, each with its real relaxed-base count.
+        // eBay "Show only" grammar — marked-down, offerable, free-
+        // delivery and sold listings surface on demand, each with its
+        // real relaxed-base count.
         key: 'sold',
         title: 'Show',
         options: [
@@ -244,17 +247,37 @@ export function RefinementRail({
             count: saleFacetCount(listings, filters),
           },
           {
+            value: 'offers',
+            label: 'Open to offers',
+            count: offersFacetCount(listings, filters),
+          },
+          {
+            value: 'freeship',
+            label: 'Free delivery',
+            count: freeDeliveryFacetCount(listings, filters),
+          },
+          {
             value: 'sold',
             label: 'Sold items',
             count: soldFacetCount(listings, filters),
           },
         ],
         isSelected: (o) =>
-          o.value === 'sale' ? filters.onSale : filters.includeSold,
+          o.value === 'sale'
+            ? filters.onSale
+            : o.value === 'offers'
+              ? filters.openToOffers
+              : o.value === 'freeship'
+                ? filters.freeDelivery
+                : filters.includeSold,
         toggle: (o) =>
           o.value === 'sale'
             ? onChange({ ...filters, onSale: !filters.onSale })
-            : onChange({ ...filters, includeSold: !filters.includeSold }),
+            : o.value === 'offers'
+              ? onChange({ ...filters, openToOffers: !filters.openToOffers })
+              : o.value === 'freeship'
+                ? onChange({ ...filters, freeDelivery: !filters.freeDelivery })
+                : onChange({ ...filters, includeSold: !filters.includeSold }),
       },
     );
 

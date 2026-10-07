@@ -7,6 +7,8 @@ import {
   categoryFacets,
   colourFacets,
   conditionFacets,
+  freeDeliveryFacetCount,
+  offersFacetCount,
   optionsWithSelected,
   saleFacetCount,
   soldFacetCount,
@@ -99,6 +101,14 @@ export function useFilterSheetWorkflow(
     () => saleFacetCount(listings, filters),
     [listings, filters],
   );
+  const offersCount = useMemo(
+    () => offersFacetCount(listings, filters),
+    [listings, filters],
+  );
+  const freeDeliveryCount = useMemo(
+    () => freeDeliveryFacetCount(listings, filters),
+    [listings, filters],
+  );
 
   const toggleCondition = (c: ListingCondition) => {
     const on = filters.conditions.includes(c);
@@ -120,6 +130,8 @@ export function useFilterSheetWorkflow(
     conditionCounts,
     soldCount,
     saleCount,
+    offersCount,
+    freeDeliveryCount,
     toggleCondition,
   };
 }

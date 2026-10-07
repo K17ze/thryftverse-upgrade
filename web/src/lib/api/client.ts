@@ -77,13 +77,17 @@ export interface FeedPage {
  *  `relevance`; /listings' nearest equivalent is `recommended`.
  *  `discount-desc` has no backend enum — the fetch keeps the default
  *  ranking and RefinedResults re-sorts the loaded set client-side
- *  (same contract as the colour facet). */
+ *  (same contract as the colour facet). `delivered-asc` is client-only
+ *  too — no backend delivered-price enum exists, so the wire asks for
+ *  the nearest honest order (sticker price low→high) and the client
+ *  re-sorts by landed cost. */
 const SEARCH_SORT_WIRE: Record<SortKey, string> = {
   relevance: 'relevance',
   newest: 'recent',
   'most-liked': 'most_liked',
   'price-asc': 'price_asc',
   'price-desc': 'price_desc',
+  'delivered-asc': 'price_asc',
   'discount-desc': 'relevance',
   'ending-soon': 'ending_soon',
 };
@@ -94,6 +98,7 @@ const BROWSE_SORT_WIRE: Record<SortKey, string> = {
   'most-liked': 'most_liked',
   'price-asc': 'price_asc',
   'price-desc': 'price_desc',
+  'delivered-asc': 'price_asc',
   'discount-desc': 'recommended',
   'ending-soon': 'ending_soon',
 };

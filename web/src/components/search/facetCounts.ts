@@ -14,10 +14,12 @@ import type { Listing } from '@/lib/contracts/domain';
 import {
   applyListingFilters,
   CONDITION_OPTIONS,
+  hasFreeDelivery,
   isOnSale,
   listingColourNames,
   type ListingFilters,
 } from '@/components/filters/filterTypes';
+import { listingOpenToOffers } from '@/lib/contracts/domain';
 import { COLOR_VOCAB } from '@/components/visualsearch/visualSearchTypes';
 
 export type FacetGroupKey =
@@ -27,7 +29,9 @@ export type FacetGroupKey =
   | 'condition'
   | 'colour'
   | 'sold'
-  | 'sale';
+  | 'sale'
+  | 'offers'
+  | 'freeship';
 
 export interface FacetOption {
   /** Value written into ListingFilters when selected. */
@@ -86,6 +90,20 @@ function baseExcept(
       if (!filters.colours.some((c) => named.includes(c))) return false;
     }
     if (group !== 'sale' && filters.onSale && !isOnSale(l)) return false;
+    if (
+      group !== 'offers' &&
+      filters.openToOffers &&
+      !listingOpenToOffers(l)
+    ) {
+      return false;
+    }
+    if (
+      group !== 'freeship' &&
+      filters.freeDelivery &&
+      !hasFreeDelivery(l)
+    ) {
+      return false;
+    }
     return true;
   });
 }
@@ -247,6 +265,32 @@ export function saleFacetCount(
 ): number {
   const base = baseExcept(listings, filters, 'sale');
   return base.filter(isOnSale).length;
+}
+
+/**
+ * Open-to-offers count — the offerable listings the relaxed set holds
+ * (the platform rule in domain.listingOpenToOffers, so the count is real
+ * even though the wire emits no per-listing flag).
+ */
+export function offersFacetCount(
+  listings: Listing[],
+  filters: ListingFilters,
+): number {
+  const base = baseExcept(listings, filters, 'offers');
+  return base.filter(listingOpenToOffers).length;
+}
+
+/**
+ * Free-delivery count — seller-covered (or declared-£0) postage rows in
+ * the relaxed set (hasFreeDelivery — the same predicate the filter and
+ * the tile's postage claim share).
+ */
+export function freeDeliveryFacetCount(
+  listings: Listing[],
+  filters: ListingFilters,
+): number {
+  const base = baseExcept(listings, filters, 'freeship');
+  return base.filter(hasFreeDelivery).length;
 }
 
 /**

@@ -213,6 +213,10 @@ export const LISTINGS: Listing[] = [
     subcategory: 'Shirts',
     description: 'Pit to pit 20 in. Simple striped shirt from AMI Paris. Very good condition.',
     createdAt: '2026-09-19T10:00:00Z',
+    // Declared buyer-paid postage — gives the delivered-price sort and
+    // the free-delivery facet a real negative row to discriminate on.
+    shippingPayer: 'buyer',
+    shippingPrice: 3.49,
     sustainabilityGrade: 'B',
   },
   {
@@ -253,6 +257,11 @@ export const LISTINGS: Listing[] = [
     subcategory: 'High tops',
     description: 'Chicago colourway. Worn a handful of times, minimal creasing. Box included, no lid.',
     createdAt: '2026-09-20T09:00:00Z',
+    // Live auction lot in the result set (F5) — relative end time so the
+    // tile's urgency grammar stays true whenever fixtures are rendered.
+    auctionEndsAt: new Date(Date.now() + 47 * 60_000).toISOString(),
+    bidCount: 14,
+    currentBid: 132,
     sustainabilityGrade: 'B',
   },
   {
@@ -273,6 +282,7 @@ export const LISTINGS: Listing[] = [
     subcategory: 'Jeans',
     description: '90s 501s, perfect wash and fade. Button fly, no repairs needed.',
     createdAt: '2026-09-12T16:00:00Z',
+    shippingPayer: 'seller',
     sustainabilityGrade: 'A',
   },
   {
@@ -294,6 +304,8 @@ export const LISTINGS: Listing[] = [
     subcategory: 'Dresses',
     description: '100% silk bias-cut slip. Worn once to a wedding. Dry cleaned.',
     createdAt: '2026-09-21T11:00:00Z',
+    // Real pending-offer count (F6 demand row) — "N offers on the table".
+    activeOfferCount: 3,
     sustainabilityGrade: 'A',
   },
   {
@@ -315,6 +327,8 @@ export const LISTINGS: Listing[] = [
     subcategory: 'Leather jackets',
     description: 'Real leather, beautifully broken in. Zips and hardware all work.',
     createdAt: '2026-09-10T13:00:00Z',
+    // Board saves — the tile's "saved to N boards" demand row (F6).
+    collectionSaveCount: 9,
   },
   {
     id: 'l8',
@@ -357,6 +371,7 @@ export const LISTINGS: Listing[] = [
     subcategory: 'Coats',
     description: 'Camel wool-cashmere blend. Iconic silhouette, immaculate lining.',
     createdAt: '2026-09-17T15:00:00Z',
+    shippingPayer: 'seller',
     sustainabilityGrade: 'A',
   },
   {
@@ -377,6 +392,11 @@ export const LISTINGS: Listing[] = [
     subcategory: 'Watches',
     description: 'Solar chronograph, sapphire crystal. Full kit with papers.',
     createdAt: '2026-09-14T10:00:00Z',
+    // Second live lot at a calm horizon — exercises the non-urgent
+    // auction tone beside l4's final-hour row.
+    auctionEndsAt: new Date(Date.now() + 3.2 * 60 * 60_000).toISOString(),
+    bidCount: 6,
+    currentBid: 244,
   },
   {
     id: 'l11',

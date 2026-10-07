@@ -85,6 +85,17 @@ export interface BackendListingRow {
    *  expectedUpdatedAt for optimistic concurrency. */
   updatedAt?: string | null;
   auctionEndsAt?: string | null;
+  /** Live-auction market state — the /auctions payloads carry these;
+   *  list wires (/listings, /search/listings) project `auctionEndsAt`
+   *  only today, so absent stays absent (never 0). */
+  bidCount?: number | string | null;
+  currentBid?: number | string | null;
+  currentBidGbp?: number | string | null;
+  /** Offerability flag — no list/detail wire emits one today (the
+   *  platform has no per-listing opt-out; see domain.listingOpenToOffers).
+   *  Read tolerantly so a future payload lands without a contract edit. */
+  acceptsOffers?: boolean | null;
+  openToOffers?: boolean | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
   /** Flat delivery/returns fields — present when a payload projects the
@@ -358,6 +369,14 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     createdAt: nonBlank(row.createdAt) ?? undefined,
     updatedAt: toIsoDate(row.updatedAt) ?? undefined,
     auctionEndsAt: nonBlank(row.auctionEndsAt),
+    bidCount: toFinitePrice(row.bidCount),
+    currentBid: toFinitePrice(row.currentBid ?? row.currentBidGbp),
+    openToOffers:
+      typeof row.openToOffers === 'boolean'
+        ? row.openToOffers
+        : typeof row.acceptsOffers === 'boolean'
+          ? row.acceptsOffers
+          : null,
     status,
     shippingMethod: row.shippingMethod ?? null,
     shippingPayer: row.shippingPayer ?? null,

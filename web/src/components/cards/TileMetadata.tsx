@@ -8,8 +8,52 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import { isUsableUri } from '@/lib/utils/media';
-import { DATA_MODE } from '@/lib/api/client';
 import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
+import { hasFreeDelivery } from '@/components/filters/filterTypes';
+import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
+import { formatClock, formatDuration } from '@/lib/data/fixtures-auctions';
+
+/** Final-five-minutes threshold — the same escalation boundary the
+ *  auctions board's countdownUrgency uses. */
+const AUCTION_FINAL_MS = 5 * 60_000;
+
+/**
+ * Quiet auction attribute row for a tile carrying live-auction state
+ * (F5 — eBay's `£X · N bids · Ends in h:mm` grammar). Each leg renders
+ * only when the wire carried it: browse rows emit `auctionEndsAt` alone
+ * today, so "Ends in …" shows without a fabricated bid count. Under the
+ * final hour the time flips to the ticking clock shape the auctions hub
+ * uses; the tile is a snapshot, not a live clock — hydration is
+ * suppressed on the time text rather than faking a stable render.
+ */
+function auctionMeta(item: DiscoveryListingSummary): {
+  text: string;
+  tone: string;
+} | null {
+  if (item.isSold || item.status === 'sold' || !item.auctionEndsAt) return null;
+  const endsAt = Date.parse(item.auctionEndsAt);
+  if (!Number.isFinite(endsAt)) return null;
+  const msToEnd = endsAt - Date.now();
+  const parts: string[] = [];
+  if (typeof item.currentBid === 'number') parts.push(formatPrice(item.currentBid));
+  if (typeof item.bidCount === 'number') {
+    parts.push(`${item.bidCount} ${item.bidCount === 1 ? 'bid' : 'bids'}`);
+  }
+  if (msToEnd <= 0) {
+    parts.push('Ended');
+    return { text: parts.join(' · '), tone: 'text-text-muted' };
+  }
+  parts.push(`Ends in ${msToEnd < URGENT_MS ? formatClock(msToEnd) : formatDuration(msToEnd)}`);
+  return {
+    text: parts.join(' · '),
+    tone:
+      msToEnd < AUCTION_FINAL_MS
+        ? 'font-semibold text-danger-text'
+        : msToEnd < URGENT_MS
+          ? 'text-warning-text'
+          : 'text-text-muted',
+  };
+}
 
 interface TileMetadataProps {
   item: DiscoveryListingSummary;
@@ -32,21 +76,21 @@ function stripBrandPrefix(title: string, brand: string): string {
 }
 
 /**
- * TileMetadata — Vestiaire structure with eBay's "Was" price:
+ * TileMetadata — Vestiaire structure with eBay's "Was" price and
+ * attribute rows:
  * disclosure → brand → title → (authenticity) size · condition →
- * price + struck original + free delivery → seller/likes footer.
+ * price + struck original + free delivery → auction state | or Best
+ * Offer → seller/demand footer.
  * Seller attribution is a text-meta line under the media, never an
  * on-media chip (bare-media grammar); absent `seller` it lives on PDP.
  */
 export function TileMetadata({ item, seller }: TileMetadataProps) {
   // W30-A: the order write honours listings.shipping_payer — a 'seller'
   // line bills the buyer £0, so the covered claim is true in live mode.
-  // A bare "0 shipping" price still isn't a payer flag — fixture only.
-  const isFreePostage =
-    item.shippingPayer === 'seller' ||
-    (DATA_MODE !== 'live' &&
-      typeof item.shippingPrice === 'number' &&
-      item.shippingPrice === 0);
+  // The shared predicate (filterTypes.hasFreeDelivery) keeps the tile's
+  // claim identical to the "Free delivery" facet's counting rule: a bare
+  // declared £0 counts only where a payer flag can't arrive (fixtures).
+  const isFreePostage = hasFreeDelivery(item);
   const isVerifiedAuthentic = item.authenticity?.status === 'verified';
   const hasPriceDrop =
     !item.isSold &&
@@ -56,7 +100,28 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
     item.originalPrice > item.price;
   const facts = [item.size, item.condition].filter(Boolean).join(' · ');
   const sellerHandle = seller?.username?.trim() || null;
-  const hasLikes = item.likes != null && item.likes > 0;
+  const auction = auctionMeta(item);
+
+  // Demand row (F6) — one competitive signal per tile, strongest first:
+  // offers on the table > board saves > likes, thresholded at 2 so a
+  // lone like or a fabricated "0 offers" never renders. Counts come from
+  // the wire's engagement rollup; absent fields pick the next signal.
+  const demand: { icon: 'heart' } | { icon?: never; label: string } | null =
+    typeof item.activeOfferCount === 'number' && item.activeOfferCount >= 2
+      ? { label: `${item.activeOfferCount} offers on the table` }
+      : typeof item.collectionSaveCount === 'number' &&
+          item.collectionSaveCount >= 2
+        ? { label: `saved to ${item.collectionSaveCount} boards` }
+        : item.likes != null && item.likes >= 2
+          ? { icon: 'heart' }
+          : null;
+
+  // "or Best Offer" (F2) — quiet meta line under the price. The platform
+  // has no per-listing opt-out, so `openToOffers` is the resolved truth
+  // (domain.listingOpenToOffers); suppressed on auction tiles where the
+  // market-state row owns the slot and offer-on-live-auction isn't a
+  // proven flow to advertise.
+  const showBestOffer = item.openToOffers === true && auction === null;
 
   return (
     <div className="flex flex-col px-0.5 pt-2">
@@ -118,14 +183,33 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
           ) : null}
         </p>
       ) : null}
+      {/* Auction market state (F5) — eBay's attribute-row grammar; each
+          leg renders only when the wire carried it. Winning the slot
+          suppresses the offer line below: on a live auction the
+          countdown is the market truth, and offer-on-auction isn't a
+          proven flow to advertise. */}
+      {auction ? (
+        <p className={`mt-0.5 text-meta ${auction.tone}`}>
+          <span className="tnum" suppressHydrationWarning>
+            {auction.text}
+          </span>
+        </p>
+      ) : showBestOffer ? (
+        // "or Best Offer" (F2) — the quiet attribute row eBay appends
+        // to offerable cards; resolved offerability, never a guess.
+        <p className="mt-0.5 text-meta text-text-muted">or Best Offer</p>
+      ) : null}
       {/* Footer meta — one muted line carrying seller attribution (when
-          the wall opted in) and the engagement count (Depop's heart
-          texture). Honest gating: only a real handle and a real positive
-          count render — live rows may carry neither, and a seller with
-          no username is no identity. Decorative like the facts row: the
-          tile's aria-label already announces "by @handle". */}
-      {sellerHandle || hasLikes ? (
-        <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
+          the wall opted in) and the strongest demand signal (F6: offers
+          on the table > board saves > likes, each real and ≥2 — a lone
+          like is noise, not proof). Honest gating: only a real handle
+          and a real count render — live rows may carry neither, and a
+          seller with no username is no identity. Decorative like the
+          facts row: the tile's aria-label already announces "by @handle". */}
+      {sellerHandle || demand ? (
+        // <div>, not <p> — Avatar's root is a div, and a block inside a
+        // paragraph is invalid HTML that React flags as a hydration risk.
+        <div className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
           {sellerHandle ? (
             <>
               {seller != null && isUsableUri(seller.avatar) ? (
@@ -142,14 +226,18 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
               ) : null}
             </>
           ) : null}
-          {sellerHandle && hasLikes ? <span aria-hidden>·</span> : null}
-          {hasLikes ? (
-            <span className="flex shrink-0 items-center gap-1">
-              <Icon name="heart" size={12} className="shrink-0" />
-              <span className="tnum">{item.likes}</span>
-            </span>
+          {sellerHandle && demand ? <span aria-hidden>·</span> : null}
+          {demand ? (
+            demand.icon === 'heart' ? (
+              <span className="flex shrink-0 items-center gap-1">
+                <Icon name="heart" size={12} className="shrink-0" />
+                <span className="tnum">{item.likes}</span>
+              </span>
+            ) : (
+              <span className="tnum min-w-0 truncate">{demand.label}</span>
+            )
           ) : null}
-        </p>
+        </div>
       ) : null}
     </div>
   );

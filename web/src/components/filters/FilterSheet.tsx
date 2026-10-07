@@ -82,6 +82,8 @@ export function FilterSheet({
     conditionCounts,
     soldCount,
     saleCount,
+    offersCount,
+    freeDeliveryCount,
     toggleCondition,
   } = useFilterSheetWorkflow(listings, filters, onChange);
 
@@ -192,7 +194,14 @@ export function FilterSheet({
             </div>
           </section>
 
-          {soldCount > 0 || saleCount > 0 || filters.includeSold || filters.onSale ? (
+          {soldCount > 0 ||
+          saleCount > 0 ||
+          offersCount > 0 ||
+          freeDeliveryCount > 0 ||
+          filters.includeSold ||
+          filters.onSale ||
+          filters.openToOffers ||
+          filters.freeDelivery ? (
             <section>
               <SectionLabel>Show</SectionLabel>
               <div className="mt-1">
@@ -203,6 +212,32 @@ export function FilterSheet({
                     count={saleCount}
                     onToggle={() =>
                       onChange({ ...filters, onSale: !filters.onSale })
+                    }
+                  />
+                ) : null}
+                {offersCount > 0 || filters.openToOffers ? (
+                  <CheckRow
+                    label="Open to offers"
+                    checked={filters.openToOffers}
+                    count={offersCount}
+                    onToggle={() =>
+                      onChange({
+                        ...filters,
+                        openToOffers: !filters.openToOffers,
+                      })
+                    }
+                  />
+                ) : null}
+                {freeDeliveryCount > 0 || filters.freeDelivery ? (
+                  <CheckRow
+                    label="Free delivery"
+                    checked={filters.freeDelivery}
+                    count={freeDeliveryCount}
+                    onToggle={() =>
+                      onChange({
+                        ...filters,
+                        freeDelivery: !filters.freeDelivery,
+                      })
                     }
                   />
                 ) : null}

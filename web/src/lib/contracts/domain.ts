@@ -92,6 +92,18 @@ export interface Listing {
    *  concurrency token PATCH expects back as `expectedUpdatedAt`. */
   updatedAt?: string;
   auctionEndsAt?: string | null;
+  /** Live-auction market state the list wire may project onto the row
+   *  (the /auctions endpoints carry it; the /listings browse route emits
+   *  `auctionEndsAt` only — bid fields stay absent there and tiles render
+   *  nothing for them). Absent means "the wire didn't say", never 0. */
+  bidCount?: number | null;
+  currentBid?: number | null;
+  /** Wire-carried offerability when a payload declares it. ThryftVerse's
+   *  offer flow has no per-listing opt-out on the wire (no
+   *  accepts_offers column; the PDP renders "Make an offer" on every
+   *  buyable listing), so absence is the platform default — read through
+   *  `listingOpenToOffers`, never as a bare truthy check. */
+  openToOffers?: boolean | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
   /** Delivery charge in GBP when the buyer pays postage — the live
@@ -174,10 +186,54 @@ export interface DiscoveryListingSummary {
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
   shippingPayer?: string | null;
   shippingPrice?: number | null;
+  /** Live-auction market state (pass-through of Listing's wire fields) —
+   *  drives the tile's quiet `£X · N bids · Ends in h:mm` row. Any absent
+   *  leg simply doesn't render; nothing is back-filled. */
+  auctionEndsAt?: string | null;
+  bidCount?: number | null;
+  currentBid?: number | null;
+  /** Resolved offerability — see `listingOpenToOffers`. `null` only when
+   *  a row bypassed the mapper (hand-built summary literals); tiles gate
+   *  on `=== true` so an unresolved row makes no offer claim. */
+  openToOffers?: boolean | null;
+  /** Demand counters (detail-payload engagement rollup) — the tile's
+   *  demand row reads these before falling back to `likes`. Absent
+   *  means the wire didn't project them, never "zero demand". */
+  activeOfferCount?: number;
+  collectionSaveCount?: number;
   authenticity?: {
     status: 'not_offered' | 'eligible' | 'in_progress' | 'verified';
     label?: string;
   } | null;
+}
+
+/** Listing states where a buyer's offer could not execute — the PDP's
+ *  buyability gate minus seller-level states (holiday/blocked) discovery
+ *  can't see. */
+const NON_OFFERABLE_STATUSES = new Set<NonNullable<Listing['status']>>([
+  'sold',
+  'paused',
+  'reserved',
+  'deleted',
+  'removed',
+  'draft',
+]);
+
+/**
+ * Is this listing actually open to offers? The wire carries no per-listing
+ * accepts-offers flag — offers are a platform capability on every buyable
+ * listing (PdpActions renders "Make an offer" unconditionally for
+ * non-owner, non-sold, non-blocked views), so the honest answer derives
+ * from sale state. A wire-declared `openToOffers: false` wins over the
+ * default so a future opt-out lands without a contract change.
+ */
+export function listingOpenToOffers(
+  l: Pick<Listing, 'isSold' | 'status'> & { openToOffers?: boolean | null },
+): boolean {
+  if (l.isSold === true || (l.status != null && NON_OFFERABLE_STATUSES.has(l.status))) {
+    return false;
+  }
+  return l.openToOffers !== false;
 }
 
 export function mapListingToDiscoverySummary(source: Listing): DiscoveryListingSummary {
@@ -218,6 +274,12 @@ export function mapListingToDiscoverySummary(source: Listing): DiscoveryListingS
     sustainabilityGrade: source.sustainabilityGrade ?? null,
     shippingPayer: source.shippingPayer ?? null,
     shippingPrice: source.shippingPrice ?? null,
+    auctionEndsAt: source.auctionEndsAt ?? null,
+    bidCount: source.bidCount ?? null,
+    currentBid: source.currentBid ?? null,
+    openToOffers: listingOpenToOffers(source),
+    activeOfferCount: source.activeOfferCount,
+    collectionSaveCount: source.collectionSaveCount,
     authenticity: source.authenticity ?? null,
   };
 }
