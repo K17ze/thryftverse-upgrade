@@ -8,8 +8,11 @@
  */
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { StateGate } from '@/components/flagship/StateGate';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { useSession } from '@/lib/session/SessionProvider';
 import {
   useSellerOverview,
   useSellerListingPerformance,
@@ -27,6 +30,8 @@ import { SellerListingsPerformance } from '@/components/seller/hub/SellerListing
 import { SellerOpportunitiesRail } from '@/components/seller/hub/SellerOpportunitiesRail';
 
 export default function SellerHubPage() {
+  const router = useRouter();
+  const { user, isGuest, sessionLoading } = useSession();
   const [period, setPeriod] = useState<SellerPeriod>('30d');
 
   const overview = useSellerOverview(period);
@@ -47,8 +52,8 @@ export default function SellerHubPage() {
 
       <StateGate
         domain="sellerHub"
-        isLoading={isLoading}
-        isError={isError || !overview.data}
+        isLoading={sessionLoading || isLoading}
+        isError={!isGuest && (isError || !overview.data)}
         skeleton={<SellerHubSkeleton />}
         onRetry={() => {
           void overview.refetch();
@@ -59,7 +64,17 @@ export default function SellerHubPage() {
           errorRecovery: "We couldn't reach your seller data. Try again in a moment.",
         }}
       >
-        {overview.data ? (
+        {/* Auth wall — the hub is member-scoped; a guest used to hit a 401
+            that read as "couldn't reach your seller data". */}
+        {!user ? (
+          <EmptyState
+            icon="profile"
+            title="Sign in to open Seller Hub"
+            subtitle="Listings, orders and analytics are tied to your seller account."
+            actionLabel="Sign in"
+            onAction={() => router.push('/auth')}
+          />
+        ) : overview.data ? (
         <>
           {/* ── Earnings header — the number is the object ── */}
           <SellerEarningsHeader

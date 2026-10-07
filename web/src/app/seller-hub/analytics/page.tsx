@@ -10,10 +10,13 @@
  * rather than imply deeper history.
  */
 
+import { useRouter } from 'next/navigation';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Chip } from '@/components/ui/Chip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StateGate } from '@/components/flagship/StateGate';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { useSession } from '@/lib/session/SessionProvider';
 import {
   shortDate,
 } from '@/components/seller/analytics/SellerAnalyticsPrimitives';
@@ -25,6 +28,8 @@ import { SellerAnalyticsAttentionSection } from '@/components/seller/analytics/S
 import { SellerAnalyticsCustomRangeSheet } from '@/components/seller/analytics/SellerAnalyticsCustomRangeSheet';
 
 export default function SellerAnalyticsPage() {
+  const router = useRouter();
+  const { user, isGuest, sessionLoading } = useSession();
   const {
     counts,
     preset,
@@ -70,9 +75,9 @@ export default function SellerAnalyticsPage() {
 
       <StateGate
         domain="analytics"
-        isLoading={analytics.isLoading}
-        isError={analytics.isError}
-        isEmpty={!a}
+        isLoading={sessionLoading || analytics.isLoading}
+        isError={!isGuest && analytics.isError}
+        isEmpty={Boolean(user) && !a}
         skeleton={
           <div role="status" className="mt-8 space-y-8" aria-busy aria-label="Loading analytics">
             <Skeleton className="h-48 w-full rounded-md" />
@@ -86,7 +91,17 @@ export default function SellerAnalyticsPage() {
           errorRecovery: "The aggregates didn't come through — try again.",
         }}
       >
-        {a ? (
+        {/* Auth wall — the aggregates are member-scoped; a guest failure
+            used to read as a connection error. */}
+        {!user ? (
+          <EmptyState
+            icon="profile"
+            title="Sign in to see your analytics"
+            subtitle="Revenue, demand and listing performance live on your seller account."
+            actionLabel="Sign in"
+            onAction={() => router.push('/auth')}
+          />
+        ) : a ? (
         <>
           {/* Revenue + demand funnel — the two demand reads sit
               side-by-side at lg (chart dominant, funnel the ledger). */}

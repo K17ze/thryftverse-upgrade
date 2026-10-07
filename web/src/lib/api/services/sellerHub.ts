@@ -173,10 +173,14 @@ export interface SellerTopPerformerApi {
 
 export async function fetchSellerTopPerformers(
   sellerId: string,
+  /** The route requires a window — `period` or a startDate+endDate pair
+   *  (400 without one). Preset union matches the sibling analytics calls;
+   *  30d is the hub's default window. */
+  period: '7d' | '30d' | '90d' = '30d',
   signal?: AbortSignal,
 ): Promise<SellerTopPerformerApi[]> {
   const res = await fetchJson<{ ok: boolean; items: SellerTopPerformerApi[] }>(
-    `/sellers/${encodeURIComponent(sellerId)}/analytics/top-performers`,
+    `/sellers/${encodeURIComponent(sellerId)}/analytics/top-performers?period=${period}`,
     undefined,
     { signal },
   );

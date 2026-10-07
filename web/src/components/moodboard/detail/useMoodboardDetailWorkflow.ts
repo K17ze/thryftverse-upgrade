@@ -277,6 +277,7 @@ export function useMoodboardDetailWorkflow() {
   return {
     id,
     sessionLoading,
+    me,
     liveBoardQuery,
     invitePending,
     hydrated,

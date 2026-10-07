@@ -13,6 +13,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { data, DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
+import { useSessionIdentity } from '@/lib/session/SessionProvider';
 import { allCommerceOrders, orderEnrichmentFor } from '@/lib/data/fixtures-commerce';
 import type { CommerceOrder, OrderAuthentication, OrderSaleReceipt } from '@/lib/contracts/domain';
 import type { OrderVerificationRecord } from '@/lib/contracts/verification';
@@ -35,8 +36,12 @@ const TERMINAL_POLL_MS = 300_000;
  * on local writes (which invalidate explicitly), so they never poll.
  */
 export function useOrder(orderId: string) {
+  const { user } = useSessionIdentity();
   return useQuery<CommerceOrder | null>({
     queryKey: ['order', orderId],
+    // Member-scoped — the detail page renders its own sign-in wall for
+    // guests; an empty id is a not-yet-resolved route param.
+    enabled: Boolean(orderId) && (DATA_MODE !== 'live' || Boolean(user)),
     queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         return commerceService.fetchOrderById(orderId, signal);
@@ -68,8 +73,10 @@ export function useOrder(orderId: string) {
  * verification round-trips identically.
  */
 export function useOrderAuthentication(orderId: string) {
+  const { user } = useSessionIdentity();
   return useQuery<OrderAuthentication | null>({
     queryKey: ['order', orderId, 'authentication'],
+    enabled: Boolean(orderId) && (DATA_MODE !== 'live' || Boolean(user)),
     queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         return commerceService.fetchOrderAuthentication(orderId, signal);
@@ -119,10 +126,13 @@ export function useOrderVerification(
   orderId: string,
   options?: { expected?: boolean; pollWhileAbsent?: boolean },
 ) {
+  const { user } = useSessionIdentity();
   const expected = options?.expected === true;
   return useQuery<OrderVerificationRecord | null>({
     queryKey: ['order', orderId, 'verification'],
-    enabled: DATA_MODE !== 'live' || expected,
+    enabled:
+      Boolean(orderId) &&
+      (DATA_MODE !== 'live' || (expected && Boolean(user))),
     queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         return commerceService.fetchOrderVerification(orderId, signal);
@@ -156,8 +166,10 @@ export function useOrderVerification(
  * session, not the order.
  */
 export function useOrderSaleReceipt(orderId: string) {
+  const { user } = useSessionIdentity();
   return useQuery<OrderSaleReceipt | null>({
     queryKey: ['order', orderId, 'sale-receipt'],
+    enabled: Boolean(orderId) && (DATA_MODE !== 'live' || Boolean(user)),
     queryFn: async ({ signal }) => {
       if (DATA_MODE === 'live') {
         return commerceService.fetchOrderSaleReceipt(orderId, signal);

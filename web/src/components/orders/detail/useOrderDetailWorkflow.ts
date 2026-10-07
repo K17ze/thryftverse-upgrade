@@ -94,13 +94,13 @@ export function useOrderDetailWorkflow(orderId: string) {
   } = useQuery({
     queryKey: ['order', orderId, 'parcel-events'],
     queryFn: ({ signal }) => commerceService.fetchParcelEvents(orderId, signal),
-    enabled: DATA_MODE === 'live' && !!orderId,
+    enabled: DATA_MODE === 'live' && !!orderId && Boolean(user),
   });
 
   const { data: orderReview } = useQuery({
     queryKey: ['order', orderId, 'review'],
     queryFn: ({ signal }) => commerceService.fetchOrderReview(orderId, signal),
-    enabled: DATA_MODE === 'live' && !!orderId,
+    enabled: DATA_MODE === 'live' && !!orderId && Boolean(user),
     staleTime: 60_000,
   });
 

@@ -71,3 +71,25 @@ export function MoodboardPrivateWallState() {
     </div>
   );
 }
+
+/**
+ * Guest/401 wall — the wire read is member-scoped, so a guest deep link
+ * to a private board used to earn a 401 that read as "check your
+ * connection". The honest state asks for the session first; if the
+ * board stays walled after sign-in the private state takes over.
+ */
+export function MoodboardAuthWallState() {
+  const router = useRouter();
+  return (
+    <div className="mx-auto max-w-content">
+      <BackBar />
+      <EmptyState
+        icon="lock"
+        title="Sign in to see this board"
+        subtitle="Boards can be members-only — sign in and we'll check your access."
+        actionLabel="Sign in"
+        onAction={() => router.push('/auth')}
+      />
+    </div>
+  );
+}

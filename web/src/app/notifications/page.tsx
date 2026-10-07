@@ -16,9 +16,11 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationFeed } from '@/components/notifications/useNotificationFeed';
 import { DATA_MODE } from '@/lib/api/client';
+import { useSession } from '@/lib/session/SessionProvider';
 import { focusAdjacentGroupControl } from '@/lib/a11y/focus';
 import { useNotificationCursor } from '@/lib/store/notificationCursor';
 import { useHydrated } from '@/lib/store/useStore';
@@ -51,6 +53,8 @@ import type { NotificationEntry } from '@/lib/contracts/domain';
 
 export default function NotificationsPage() {
   const qc = useQueryClient();
+  const router = useRouter();
+  const { user, isGuest, sessionLoading } = useSession();
   const hydrated = useHydrated();
   // The active filter rides the feed query — server-side in live mode so
   // Load more paginates within the filter, client-side pass-through in
@@ -299,12 +303,23 @@ export default function NotificationsPage() {
       >
       <StateGate
         domain="notifications"
-        isLoading={isLoading}
-        isError={isError}
+        isLoading={sessionLoading || isLoading}
+        isError={!isGuest && isError}
         skeleton={<NotificationsSkeleton />}
         onRetry={() => void refetch()}
       >
-        {groups.length === 0 ? (
+        {/* Auth wall — the feed is member-scoped; a guest failure used to
+            read "check your connection" for what was really a 401. */}
+        {!user ? (
+          <EmptyState
+            icon="notifications"
+            title="Sign in to see your notifications"
+            subtitle="Offers, orders and activity on your items live on your account."
+            actionLabel="Sign in"
+            actionVariant="primary"
+            onAction={() => router.push('/auth')}
+          />
+        ) : groups.length === 0 ? (
         filter === 'all' ? (
           <EmptyState
             icon="notifications"

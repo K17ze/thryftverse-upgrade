@@ -12,12 +12,14 @@ import { BackBar } from '@/components/profile/BackBar';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { DATA_MODE } from '@/lib/api/client';
+import { parseApiError } from '@/lib/api/http';
 import { itemToLayer } from '@/lib/store/moodboards';
 import {
   MoodboardSkeleton,
   MoodboardErrorState,
   MoodboardNotFoundState,
   MoodboardPrivateWallState,
+  MoodboardAuthWallState,
 } from '@/components/moodboard/detail/MoodboardStatusStates';
 import { MoodboardCoverHeader } from '@/components/moodboard/detail/MoodboardCoverHeader';
 import { MoodboardOptionsSheet } from '@/components/moodboard/detail/MoodboardOptionsSheet';
@@ -31,6 +33,7 @@ const LIVE = DATA_MODE === 'live';
 export function MoodboardClient() {
   const {
     sessionLoading,
+    me,
     liveBoardQuery,
     invitePending,
     hydrated,
@@ -106,7 +109,23 @@ export function MoodboardClient() {
     return <MoodboardSkeleton />;
   }
 
+  // Auth branch — the read is member-scoped and gated on the session, so
+  // a guest deep link earns a sign-in wall here, not a 401 the surface
+  // would misdescribe as a connection failure.
+  if (DATA_MODE === 'live' && !sessionLoading && !me) {
+    return <MoodboardAuthWallState />;
+  }
+
   if (DATA_MODE === 'live' && liveBoardQuery.isError && !board) {
+    const status = parseApiError(liveBoardQuery.error).status;
+    // 401 with a session is an expired/invalid token — ask for sign-in
+    // again. 403 is the real private wall: signed in, no access.
+    if (status === 401) {
+      return <MoodboardAuthWallState />;
+    }
+    if (status === 403) {
+      return <MoodboardPrivateWallState />;
+    }
     return <MoodboardErrorState onRetry={() => void liveBoardQuery.refetch()} />;
   }
 

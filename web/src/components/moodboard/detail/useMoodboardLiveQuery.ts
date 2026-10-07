@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
 import * as listingsService from '@/lib/api/services/listings';
+import { useSessionIdentity } from '@/lib/session/SessionProvider';
 import type { Listing } from '@/lib/contracts/domain';
 import type { MoodboardItemPosition } from '@/lib/data/fixtures-content';
 
@@ -23,6 +24,7 @@ export interface LiveMoodboardData {
 }
 
 export function useMoodboardLiveQuery(id: string) {
+  const { user } = useSessionIdentity();
   return useQuery<LiveMoodboardData | null>({
     queryKey: ['moodboard', id, 'live'],
     queryFn: async (): Promise<LiveMoodboardData | null> => {
@@ -61,6 +63,9 @@ export function useMoodboardLiveQuery(id: string) {
         positions,
       };
     },
-    enabled: DATA_MODE === 'live' && !!id,
+    // Member-scoped read — a guest fetch of a private board is a
+    // guaranteed 401 the surface would misdescribe as a connection
+    // failure, so the client renders the sign-in wall itself.
+    enabled: DATA_MODE === 'live' && !!id && Boolean(user),
   });
 }

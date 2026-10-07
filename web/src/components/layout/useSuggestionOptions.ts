@@ -8,6 +8,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { searchListings } from '@/lib/api/services/listings';
 import { searchUsers } from '@/lib/api/services/users';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
+import { useSessionIdentity } from '@/lib/session/SessionProvider';
 import {
   autocompleteQueryOptions,
   rankBrands,
@@ -138,6 +139,7 @@ export function useSuggestionOptions(
   const deferredQ = useDeferredValue(query.trim());
   const debouncedQ = useDebouncedValue(deferredQ, 220);
   const usable = enabled && debouncedQ.length >= 2;
+  const { user } = useSessionIdentity();
   // Shared normalized key + 60s window — a prefix already fetched by the
   // /search field (or vice versa) resolves here from cache, and same-key
   // in-flight calls dedupe into one wire request.
@@ -154,7 +156,9 @@ export function useSuggestionOptions(
   const membersQuery = useQuery({
     queryKey: ['search-suggest', 'members', debouncedQ],
     queryFn: ({ signal }) => searchUsers(debouncedQ, signal),
-    enabled: LIVE && usable,
+    // /users/search is auth-only server-side — a guest keystroke can only
+    // 401, so member rows wait for a session rather than earning noise.
+    enabled: LIVE && usable && Boolean(user),
     staleTime: 30_000,
   });
   const trending = useTrendingListings(24);

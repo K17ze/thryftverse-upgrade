@@ -343,7 +343,7 @@ export function useSellerListingPerformance(period: SellerPeriod) {
     queryKey: ['seller', 'performance', period, DATA_MODE, user?.id],
     queryFn: async (): Promise<ListingPerformanceRow[]> => {
       if (DATA_MODE === 'live' && user?.id) {
-        const rows = await sellerHubService.fetchSellerTopPerformers(user.id);
+        const rows = await sellerHubService.fetchSellerTopPerformers(user.id, period);
         return rows.map((r) => ({
           listing: {
             id: r.id,

@@ -16,6 +16,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import * as notificationsService from '@/lib/api/services/notifications';
 import { NOTIFICATION_FEED } from '@/lib/data/fixtures';
+import { useSessionIdentity } from '@/lib/session/SessionProvider';
 import type { NotificationEntry } from '@/lib/contracts/domain';
 import {
   NOTIFICATION_FILTER_EVENT_TYPES,
@@ -37,6 +38,7 @@ export interface NotificationFeedPage {
 }
 
 export function useNotificationFeed(filter: NotificationFilter = 'all') {
+  const { user } = useSessionIdentity();
   return useInfiniteQuery({
     // The filter joins the key: switching tabs fetches a fresh filtered
     // first page rather than re-filtering the merged 'all' window.
@@ -64,5 +66,9 @@ export function useNotificationFeed(filter: NotificationFilter = 'all') {
       return { entries: NOTIFICATION_FEED, nextCursor: null };
     },
     getNextPageParam: (last) => last.nextCursor,
+    // /notifications/events is member-scoped — the page renders a sign-in
+    // wall for guests, so the feed stays parked rather than earning a
+    // 401 that the surface then has to misdescribe.
+    enabled: DATA_MODE !== 'live' || Boolean(user),
   });
 }

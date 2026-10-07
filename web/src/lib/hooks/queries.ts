@@ -181,6 +181,10 @@ export function useUser(id: string) {
   return useQuery({
     queryKey: ['user', id],
     queryFn: ({ signal }) => data.user(id, signal),
+    // An empty id is a not-yet-resolved caller (board owner, chat
+    // participant, closet id on a non-closet collection) — never fire a
+    // doomed /users//profile for it.
+    enabled: Boolean(id),
   });
 }
 
@@ -188,6 +192,7 @@ export function useUserByUsername(username: string) {
   return useQuery({
     queryKey: ['user-by-username', username],
     queryFn: ({ signal }) => data.userByUsername(username, signal),
+    enabled: Boolean(username),
   });
 }
 
@@ -195,6 +200,9 @@ export function useReviews(userId: string) {
   return useQuery({
     queryKey: ['reviews', userId],
     queryFn: ({ signal }) => data.reviews(userId, signal),
+    // Same not-yet-resolved guard — '' used to reach the wire as the
+    // literal path segment in /sellers//reviews.
+    enabled: Boolean(userId),
     select: (d) => d.reviews,
   });
 }
@@ -209,6 +217,7 @@ export function useReviewSummary(userId: string) {
   return useQuery({
     queryKey: ['reviews', userId],
     queryFn: ({ signal }) => data.reviews(userId, signal),
+    enabled: Boolean(userId),
     select: (d) => d.summary,
   });
 }
@@ -224,9 +233,13 @@ function conversationsQueryOptions(userId: string | undefined) {
   return {
     queryKey: ['conversations', userId ?? 'guest'] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) => data.conversations(userId, signal),
+    // /chat/conversations is member-scoped — a guest read can only 401.
+    // The shared query stays parked until a session exists (every
+    // consumer walls guests anyway); fixture mode is unaffected.
+    enabled: DATA_MODE !== 'live' || Boolean(userId),
     // Realtime (chat.user + per-conversation topics in useInboxRealtime)
-    // is the live path; this poll stays the baseline for guests, a dead
-    // stream, and anything the event merges don't cover. The `as` narrows
+    // is the live path; this poll stays the baseline for a dead stream
+    // and anything the event merges don't cover. The `as` narrows
     // `false` away from boolean so the option type stays honest.
     refetchInterval: (DATA_MODE === 'live' ? 45_000 : false) as number | false,
   };
@@ -277,6 +290,9 @@ export function useConversation(id: string) {
   return useQuery({
     queryKey: ['conversation', id, user?.id ?? 'guest'],
     queryFn: ({ signal }) => data.conversation(id, user?.id, signal),
+    // Member-scoped in live mode — a guest deep link gets the panel's
+    // sign-in barrier, not a 401 thread fetch.
+    enabled: Boolean(id) && (DATA_MODE !== 'live' || Boolean(user)),
     refetchInterval: 15_000,
   });
 }
@@ -391,12 +407,17 @@ export function useMarkConversationRead() {
  * an optimistic clear drops the badge before the next count fetch.
  */
 export function useUnreadNotificationCount() {
+  const { user } = useSessionIdentity();
   const hydrated = useHydrated();
   const clearedIds = useNotificationCursor((s) => s.clearedIds);
   const sourceUnreadIds = useNotificationCursor((s) => s.sourceUnreadIds);
   const query = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: ({ signal }) => data.unreadNotificationCount(signal),
+    // Member-scoped endpoint — the header mounts this on every route, so
+    // an ungated read was a guaranteed 401 for guests. Guests read a
+    // silent 0 badge instead.
+    enabled: DATA_MODE !== 'live' || Boolean(user),
     // Native re-polls the badge every ~30s on app resume; without an
     // interval the web badge only moves on remount/staleTime, so a
     // mark-read elsewhere or a new push goes invisible.
@@ -447,17 +468,24 @@ export function useUnreadConversationCount() {
 }
 
 export function useOrders() {
+  const { user } = useSessionIdentity();
   return useQuery({
     queryKey: ['orders'],
     queryFn: ({ signal }) => data.orders(signal),
+    // /orders is member-scoped — the order surfaces wall guests, so the
+    // read itself stays parked until a session exists.
+    enabled: DATA_MODE !== 'live' || Boolean(user),
   });
 }
 
 export function useMyListings(opts?: { enabled?: boolean }) {
+  const { user } = useSessionIdentity();
   return useQuery({
     queryKey: ['my-listings'],
     queryFn: ({ signal }) => data.myListings(signal),
-    enabled: opts?.enabled,
+    // Owner inventory is member-scoped in live mode — the caller's
+    // enabled opt-in stacks on the session gate.
+    enabled: (opts?.enabled ?? true) && (DATA_MODE !== 'live' || Boolean(user)),
   });
 }
 
@@ -517,11 +545,15 @@ async function fetchCommerceOrderPage(
  * useSellerListingsPaged / useExploreFeed).
  */
 function useCommerceOrdersPage<T>(select: (pages: commerceService.OrderPage[]) => T) {
+  const { user } = useSessionIdentity();
   return useInfiniteQuery({
     queryKey: ['orders', 'commerce'],
     queryFn: ({ pageParam, signal }) => fetchCommerceOrderPage(pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // Member-scoped — the orders surfaces render the sign-in wall for
+    // guests, so the read stays parked rather than earning a 401.
+    enabled: DATA_MODE !== 'live' || Boolean(user),
     select: (d) => select(d.pages),
   });
 }
@@ -543,6 +575,7 @@ export function useCommerceOrderRows() {
  * field orderEnrichmentFor exposes inline.
  */
 export function useOrderReturnCase(orderId: string) {
+  const { user } = useSessionIdentity();
   return useQuery<ReturnCase | null>({
     queryKey: ['order', orderId, 'return-case'],
     queryFn: ({ signal }) =>
@@ -551,6 +584,7 @@ export function useOrderReturnCase(orderId: string) {
         : Promise.resolve(
             orderEnrichmentReturnCase(orderId),
           ),
+    enabled: Boolean(orderId) && (DATA_MODE !== 'live' || Boolean(user)),
   });
 }
 
