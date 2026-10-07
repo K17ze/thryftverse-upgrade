@@ -11,8 +11,8 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { ProductTile } from '@/components/cards/ProductTile';
 import { AppImage } from '@/components/ui/AppImage';
-import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import { OutlineChip } from './OutlineChip';
 import { Rail } from '@/components/ui/Rail';
 import {
   mapListingToDiscoverySummary,
@@ -254,9 +254,11 @@ export function SearchLanding({
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {recent.map((term) => (
                   <span key={term} className="group relative inline-flex">
-                    <Chip icon="clock" onClick={() => onSelect(term)}>
+                    {/* Clock glyph carries meaning — the row is history,
+                        not suggestions; chips otherwise stay icon-free. */}
+                    <OutlineChip icon="clock" onClick={() => onSelect(term)}>
                       {term}
-                    </Chip>
+                    </OutlineChip>
                     {/* 44px target, small glyph — reveals on hover AND on
                         focus/focus-within so keyboard users can reach it. */}
                     <button

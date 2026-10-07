@@ -149,10 +149,11 @@ export function RelatedMoodboards({
         </div>
         <div className="flex gap-3 overflow-hidden px-4 sm:px-6">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton
-              key={i}
-              className="aspect-square w-40 shrink-0 rounded-xl sm:w-44 lg:w-48"
-            />
+            <div key={i} className="w-40 shrink-0 sm:w-44 lg:w-48">
+              <Skeleton className="aspect-square w-full rounded-xl" />
+              <Skeleton className="mt-2 h-4 w-3/5" />
+              <Skeleton className="mt-1.5 h-3 w-2/5" />
+            </div>
           ))}
         </div>
       </section>

@@ -16,7 +16,7 @@ import { useMemo, useState } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { Button } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
+import { OutlineChip } from '@/components/search/OutlineChip';
 import { Icon } from '@/components/ui/Icon';
 import { ClosetBrandRail } from './ClosetBrandRail';
 import { ClosetFilterSheet } from './ClosetFilterSheet';
@@ -52,8 +52,9 @@ interface ClosetFilterControlsProps {
   sticky?: 'tabs' | 'header';
 }
 
-/** Applied-filter pill — the shared Chip's removable-token mode; the ×
- *  affordance is the named action, the label is inert text. */
+/** Applied-filter token — the thin-outline chip grammar (Vinted parity:
+ *  hairline border, no fill); the × affordance is the named action, the
+ *  label is inert text. */
 function RemovableChip({
   label,
   removeLabel,
@@ -64,9 +65,9 @@ function RemovableChip({
   onRemove: () => void;
 }) {
   return (
-    <Chip onRemove={onRemove} removeLabel={removeLabel ?? `Remove ${label} filter`}>
+    <OutlineChip onRemove={onRemove} removeLabel={removeLabel ?? `Remove ${label} filter`}>
       {label}
-    </Chip>
+    </OutlineChip>
   );
 }
 
@@ -154,7 +155,7 @@ export function ClosetFilterControls({
         <ClosetSortControl value={sort} onChange={onSortChange} />
         {showFiltersButton ? (
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             icon="filter"
             onClick={() => setSheetOpen(true)}

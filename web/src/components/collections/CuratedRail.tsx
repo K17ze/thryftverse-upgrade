@@ -3,9 +3,10 @@
 /**
  * CuratedRail — the "Curated" section of the collections hub. Editorial
  * collections authored by members, rendered as large cover cards on a
- * snap rail (mobile DiscoveryCollectionRailCard grammar: scrim, theme
- * kicker, title, curator identity). Opening a card shows the edit in a
- * sheet — the same interaction the Galleria established on web.
+ * snap rail (bare media with title + curator meta below — the same
+ * label-below grammar as the product tile grid). Opening a card shows
+ * the edit in a sheet — the same interaction the Galleria established
+ * on web.
  */
 
 import { useState } from 'react';
@@ -15,6 +16,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Rail } from '@/components/ui/Rail';
 import { Sheet } from '@/components/ui/Sheet';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { ProductTile } from '@/components/cards/ProductTile';
 import {
   CURATED_COLLECTIONS,
@@ -70,13 +72,17 @@ function CuratedCard({
   collection: CuratedCardData;
   onOpen: (c: CuratedCardData) => void;
 }) {
+  // Accessible name comes from the visible content (title + meta) — an
+  // aria-label that also named the curator would fail WCAG 2.4.4 for
+  // the ThryftVerse-authored edits that show no curator row.
   return (
     <button
       type="button"
       onClick={() => onOpen(collection)}
       className="pressable group block w-55 shrink-0 snap-start text-left sm:w-65 lg:w-75"
-      aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${collection.curatorName ?? 'ThryftVerse'}`}
     >
+      {/* Bare media — the card's text lives below the frame like every
+          other collection/tile surface, not on a scrim. */}
       <div className="relative aspect-portrait w-full overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={collection.coverUri}
@@ -86,25 +92,29 @@ function CuratedCard({
           className="h-full w-full media-zoom"
           fallbackIcon="layers"
         />
-        {/* Media scrim — legibility only */}
-        <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-3">
-          <p className="text-label text-scrim-text-secondary">
-            {collection.theme}
-          </p>
-          <h3 className="clamp-1 mt-1 text-item-title font-semibold text-scrim-text-primary">
-            {collection.title}
-          </h3>
+      </div>
+      <div className="px-0.5 pt-2">
+        <h3 className="clamp-1 text-item-title font-semibold text-text-primary">
+          {collection.title}
+        </h3>
+        <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
           {collection.curatorName ? (
-            <div className="mt-1.5 flex items-center gap-1.5 text-meta text-scrim-text-secondary">
-              <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={18} />
-              <span className="clamp-1 font-medium">{collection.curatorName}</span>
+            <>
+              <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={16} />
+              <span className="clamp-1 font-medium text-text-secondary">{collection.curatorName}</span>
               {collection.curatorVerified ? (
-                <Icon name="verified" filled size={12} className="text-scrim-text-primary" />
+                <Icon name="verified" filled size={12} className="text-text-secondary" />
               ) : null}
-            </div>
-          ) : null}
-        </div>
+            </>
+          ) : (
+            <span className="clamp-1">{collection.theme}</span>
+          )}
+          <span aria-hidden>·</span>
+          <span className="tnum shrink-0">
+            {collection.pieceCount}{' '}
+            {collection.pieceCount === 1 ? 'piece' : 'pieces'}
+          </span>
+        </p>
       </div>
     </button>
   );
@@ -246,8 +256,12 @@ export function CuratedRail() {
                 key={i}
                 role="listitem"
                 aria-roledescription="slide"
-                className="skeleton aspect-portrait w-55 shrink-0 rounded-xl sm:w-65 lg:w-75"
-              />
+                className="w-55 shrink-0 sm:w-65 lg:w-75"
+              >
+                <div className="skeleton aspect-portrait w-full rounded-xl" />
+                <div className="skeleton mt-2 h-4 w-3/5 rounded-md" />
+                <div className="skeleton mt-1.5 h-3 w-2/5 rounded-md" />
+              </div>
             ))
           : cards.map((c) => (
               /* display:contents keeps the card's own snap/width classes as
@@ -287,8 +301,12 @@ export function CuratedRailSkeleton() {
             key={i}
             role="listitem"
             aria-roledescription="slide"
-            className="skeleton aspect-portrait w-55 shrink-0 rounded-xl sm:w-65 lg:w-75"
-          />
+            className="w-55 shrink-0 sm:w-65 lg:w-75"
+          >
+            <Skeleton className="aspect-portrait w-full rounded-xl" />
+            <Skeleton className="mt-2 h-4 w-3/5" />
+            <Skeleton className="mt-1.5 h-3 w-2/5" />
+          </div>
         ))}
       </div>
     </section>

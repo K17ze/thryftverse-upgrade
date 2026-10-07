@@ -9,8 +9,8 @@
 
 import { useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { OutlineChip } from './OutlineChip';
 import { BrandFacetChips } from './BrandFacetChips';
 import { BrowseCategoryRail } from './BrowseCategoryRail';
 import { RefinedResults } from './RefinedResults';
@@ -178,17 +178,17 @@ export function BrowseClient() {
         className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-3 sm:px-6 lg:hidden"
         aria-label="Categories"
       >
-        <Chip selected={category === null} onClick={() => selectCategory(null)}>
+        <OutlineChip selected={category === null} onClick={() => selectCategory(null)}>
           All
-        </Chip>
+        </OutlineChip>
         {categories.map((cat) => (
-          <Chip
+          <OutlineChip
             key={cat.slug}
             selected={category === cat.slug}
             onClick={() => selectCategory(cat.slug)}
           >
             {cat.name}
-          </Chip>
+          </OutlineChip>
         ))}
       </nav>
 

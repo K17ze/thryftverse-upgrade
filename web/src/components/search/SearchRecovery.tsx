@@ -9,8 +9,8 @@
  */
 
 import Link from 'next/link';
-import { Chip } from '@/components/ui/Chip';
 import { CategoryTile } from './CategoryTile';
+import { OutlineChip } from './OutlineChip';
 import { POPULAR_SEARCHES } from './taxonomy';
 import { useCategoryDirectory } from './useCategoryDirectory';
 import { useTrendingSearches } from '@/lib/hooks/search-queries';
@@ -80,9 +80,9 @@ export function SearchRecovery({
       {popular.length > 0 ? (
         <div className="mt-4 flex flex-wrap gap-1.5">
           {popular.map((term) => (
-            <Chip key={term} onClick={() => onSelect(term)}>
+            <OutlineChip key={term} onClick={() => onSelect(term)}>
               {term}
-            </Chip>
+            </OutlineChip>
           ))}
         </div>
       ) : null}

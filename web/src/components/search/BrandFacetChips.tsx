@@ -17,7 +17,7 @@
 
 import { useMemo } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Chip } from '@/components/ui/Chip';
+import { OutlineChip } from './OutlineChip';
 import type { Listing } from '@/lib/contracts/domain';
 import {
   writeFilterParams,
@@ -85,7 +85,7 @@ export function BrandFacetChips({
         {options.map((o) => {
           const selected = isSelected(o.value);
           return (
-            <Chip
+            <OutlineChip
               key={o.value}
               href={hrefFor(o.label)}
               selected={selected}
@@ -97,7 +97,7 @@ export function BrandFacetChips({
               className="whitespace-nowrap"
             >
               {o.label}
-            </Chip>
+            </OutlineChip>
           );
         })}
       </nav>

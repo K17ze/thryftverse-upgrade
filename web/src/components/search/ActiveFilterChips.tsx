@@ -22,7 +22,7 @@
  */
 
 import { useLayoutEffect, useRef } from 'react';
-import { Chip } from '@/components/ui/Chip';
+import { OutlineChip } from './OutlineChip';
 
 export interface ResultsChip {
   key: string;
@@ -87,7 +87,7 @@ export function ActiveFilterChips({
             >
               {chips.map((chip, i) => (
                 <div key={chip.key} role="listitem" className="shrink-0">
-                  {/* Shared Chip removable-token mode: its label node is
+                  {/* OutlineChip removable-token mode: its label node is
                       what the remove button's aria-describedby reads, so
                       the swatch stays aria-hidden and the facet context
                       rides inside the same described node as sr-only —
@@ -95,7 +95,7 @@ export function ActiveFilterChips({
                       "Good" belongs to. The index records which control
                       asked for removal so the layout effect hands focus
                       to whatever slid into that slot. */}
-                  <Chip
+                  <OutlineChip
                     onRemove={() => {
                       pendingFocus.current = i;
                       chip.onRemove();
@@ -112,7 +112,7 @@ export function ActiveFilterChips({
                     {chip.context ? (
                       <span className="sr-only"> — {chip.context}</span>
                     ) : null}
-                  </Chip>
+                  </OutlineChip>
                 </div>
               ))}
             </div>

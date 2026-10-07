@@ -20,8 +20,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StateGate } from '@/components/flagship/StateGate';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
-import { Button } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { categoryLabel } from '@/components/search/categoryDirectoryStore';
@@ -46,6 +44,7 @@ import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { relatedSearches } from './searchMatch';
 import { ResultsPagination } from './ResultsPagination';
 import { RefinementRail, type RailNavigation } from './RefinementRail';
+import { OutlineChip } from './OutlineChip';
 import { SortDropdown } from './SortDropdown';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { useResultsChips } from './useResultsChips';
@@ -321,24 +320,23 @@ export function RefinedResults({
                 </button>
               ) : null}
               <SortDropdown value={sort} onChange={onSortChange} />
-              <button
-                type="button"
-                aria-pressed={dense}
-                onClick={() => setDense((d) => !d)}
-                // Same ruling as the save-search button beside it: the visible
-                // mode name is the accessible name, aria-pressed is the state.
-                className={`pressable hidden h-8 items-center gap-1.5 rounded-md border px-2.5 text-caption font-semibold transition-colors sm:inline-flex ${
-                  dense
-                    ? 'border-border bg-surface-alt text-text-primary'
-                    : 'border-border-subtle bg-surface text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                <Icon name="dashboard" size={14} />
-                <span>{dense ? 'Compact' : 'Standard'}</span>
-              </button>
-              <Button
-                variant="secondary"
-                size="sm"
+              {/* Density + sheet triggers wear the same thin-outline chip
+                  grammar as the sort control (Vinted filter-row parity) —
+                  the toolbar reads as one stroke weight, one radius. The
+                  density toggle's `hidden` gates on a wrapper: inside the
+                  chip, the base `inline-flex` would outrank it. */}
+              <div className="hidden shrink-0 sm:block">
+                <OutlineChip
+                  selected={dense}
+                  icon="dashboard"
+                  onClick={() => setDense((d) => !d)}
+                  // Same ruling as the save-search button beside it: the visible
+                  // mode name is the accessible name, aria-pressed is the state.
+                >
+                  <span>{dense ? 'Compact' : 'Standard'}</span>
+                </OutlineChip>
+              </div>
+              <OutlineChip
                 icon="filter"
                 aria-haspopup="dialog"
                 aria-expanded={sheetOpen}
@@ -346,7 +344,7 @@ export function RefinedResults({
                 className="lg:hidden"
               >
                 Filters{activeCount > 0 ? ` · ${activeCount}` : ''}
-              </Button>
+              </OutlineChip>
             </div>
           </div>
 
@@ -459,12 +457,12 @@ export function RefinedResults({
               </h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {related.map((term) => (
-                  <Chip
+                  <OutlineChip
                     key={term.toLowerCase()}
                     href={`/search?q=${encodeURIComponent(term)}`}
                   >
                     {term}
-                  </Chip>
+                  </OutlineChip>
                 ))}
               </div>
             </nav>

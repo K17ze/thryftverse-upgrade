@@ -28,7 +28,7 @@
  */
 
 import { useMemo } from 'react';
-import { Chip } from '@/components/ui/Chip';
+import { OutlineChip } from './OutlineChip';
 import type { Listing } from '@/lib/contracts/domain';
 import { categoryLabel } from './categoryDirectoryStore';
 import { normalizeTerm } from './searchMatch';
@@ -97,13 +97,13 @@ export function SearchGuides({ query, listings, onSelect }: SearchGuidesProps) {
       className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-1 pt-3 sm:px-6"
     >
       {guides.map((term) => (
-        <Chip
+        <OutlineChip
           key={term.toLowerCase()}
           onClick={() => onSelect(term)}
           className="whitespace-nowrap"
         >
           {term}
-        </Chip>
+        </OutlineChip>
       ))}
     </nav>
   );

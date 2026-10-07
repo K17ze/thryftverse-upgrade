@@ -5,7 +5,8 @@
  * MoodboardHomeScreen card grammar:
  *  - OwnedBoardCard — fixed-width rail card, adaptive collage of the
  *    board's first items (derived cover, no fabricated art) with the
- *    title + item count + relative update overlaid on a scrim.
+ *    title + item count + relative update as text below the media —
+ *    the UserCollectionCard grammar, never a scrim overlay.
  *  - PublicBoardCard — discovery masonry card, editorial cover with a
  *    curator row (avatar + handle + item count).
  */
@@ -15,7 +16,6 @@ import { AppImage } from '@/components/ui/AppImage';
 import { PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { MediaBadge } from '@/components/ui/MediaBadge';
 import { timeAgo } from '@/lib/utils/format';
 
 /** Resolved board view-model — the caller maps fixture boards and live
@@ -98,6 +98,9 @@ function CollageCells({ images }: { images: string[] }) {
 }
 
 export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
+  // Label-below grammar, same as UserCollectionCard: bare collage media,
+  // title + meta underneath; privacy is a lock glyph leading the meta
+  // line, never a badge on the media.
   return (
     <Link
       href={`/moodboard/${board.id}`}
@@ -106,28 +109,19 @@ export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-alt">
         <CollageCells images={board.images} />
-        {/* Media scrim — legibility only, same token grammar as CuratedRail */}
-        <div
-          className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent"
-          aria-hidden
-        />
-        {board.isPrivate ? (
-          <MediaBadge icon="lock" className="absolute left-2 top-2">
-            Private
-          </MediaBadge>
-        ) : null}
-        <div className="absolute inset-x-0 bottom-0 p-3">
-          <h3 className="clamp-1 text-body font-semibold text-scrim-text-primary">
-            {board.title}
-          </h3>
-          <p className="mt-0.5 text-meta text-scrim-text-secondary">
-            <span className="tnum">
-              {board.itemCount} {board.itemCount === 1 ? 'item' : 'items'}
-            </span>
-            {board.createdAt ? ` · ${timeAgo(board.createdAt)}` : ''}
-          </p>
-        </div>
       </div>
+      <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">
+        {board.title}
+      </h3>
+      <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
+        {board.isPrivate ? (
+          <Icon name="lock" filled size={12} aria-label="Private" />
+        ) : null}
+        <span className="tnum">
+          {board.itemCount} {board.itemCount === 1 ? 'item' : 'items'}
+        </span>
+        {board.createdAt ? ` · ${timeAgo(board.createdAt)}` : ''}
+      </p>
     </Link>
   );
 }
