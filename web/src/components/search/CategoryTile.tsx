@@ -37,7 +37,7 @@ export function CategoryTile({
     <div role="listitem" className={className}>
     <Link
       href={`/category/${slug}`}
-      className="group relative block h-full w-full overflow-hidden rounded-lg pressable"
+      className="group relative block h-full w-full overflow-hidden rounded-xl pressable"
       aria-label={
         count
           ? `${name} — ${count} item${count === 1 ? '' : 's'}`

@@ -104,7 +104,7 @@ export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
       className="pressable group block w-40 shrink-0 self-start sm:w-44 lg:w-48"
       aria-label={`Open moodboard ${board.title}`}
     >
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-alt">
         <CollageCells images={board.images} />
         {/* Media scrim — legibility only, same token grammar as CuratedRail */}
         <div
@@ -139,7 +139,7 @@ export function PublicBoardCard({ board }: { board: PublicBoardCardData }) {
       className="pressable group block"
       aria-label={`Open moodboard ${board.title} by @${board.curator ?? 'member'}`}
     >
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={board.coverUri}
           alt={board.title}

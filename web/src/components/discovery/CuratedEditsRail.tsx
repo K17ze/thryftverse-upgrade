@@ -69,7 +69,7 @@ export function CuratedEditCard({ collection }: { collection: CuratedEditCardDat
       aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${
         collection.curatorName ?? 'ThryftVerse'
       }`}
-      className="pressable group relative block aspect-portrait w-50 shrink-0 snap-start overflow-hidden rounded-lg bg-surface-alt sm:w-57.5"
+      className="pressable group relative block aspect-portrait w-50 shrink-0 snap-start overflow-hidden rounded-xl bg-surface-alt sm:w-57.5"
     >
       <AppImage
         src={collection.coverUri}
@@ -151,7 +151,7 @@ export function CuratedEditsRail() {
           ? [0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="skeleton aspect-portrait w-50 shrink-0 rounded-lg sm:w-57.5"
+                className="skeleton aspect-portrait w-50 shrink-0 rounded-xl sm:w-57.5"
                 aria-hidden
               />
             ))

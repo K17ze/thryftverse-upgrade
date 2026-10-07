@@ -104,7 +104,7 @@ function ClipArea({ receipt }: { receipt: OrderSaleReceipt }) {
           preload="metadata"
           playsInline
           src={clip.url}
-          className="aspect-video w-full rounded-lg bg-black"
+          className="aspect-video w-full rounded-xl bg-black"
           onLoadedMetadata={() => {
             // Seek into the sale segment — the URL is the whole-show
             // recording; startSeconds marks where this lot opened.
@@ -127,7 +127,7 @@ function ClipArea({ receipt }: { receipt: OrderSaleReceipt }) {
   }
 
   return (
-    <div className="mt-3 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface-alt">
+    <div className="mt-3 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface-alt">
       <Icon name="videocam" size={24} className="text-text-muted" />
       <p className="px-6 text-center text-caption text-text-muted">
         {CLIP_STATE_COPY[
@@ -151,7 +151,7 @@ export function OrderSaleReceiptSection({ orderId }: { orderId: string }) {
         className="border-b border-border-subtle py-4"
       >
         <Skeleton className="h-5 w-32" />
-        <Skeleton className="mt-3 aspect-video w-full rounded-lg" />
+        <Skeleton className="mt-3 aspect-video w-full rounded-xl" />
       </section>
     );
   }

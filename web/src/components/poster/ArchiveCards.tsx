@@ -91,7 +91,7 @@ export function ArchiveStoryCard({
           story.viewCount > 0 ? `, ${story.viewCount} views` : ''
         }`}
       >
-        <div className="relative aspect-story overflow-hidden rounded-lg bg-surface-alt">
+        <div className="relative aspect-story overflow-hidden rounded-xl bg-surface-alt">
           <AppImage
             src={cover}
             alt={story.frames[0]?.caption ?? 'Poster story'}
@@ -154,7 +154,7 @@ export function ArchiveHighlightCard({
         highlight.frames.length === 1 ? 'frame' : 'frames'
       }`}
     >
-      <div className="relative aspect-story overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative aspect-story overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={highlight.coverUri}
           alt={highlight.title}

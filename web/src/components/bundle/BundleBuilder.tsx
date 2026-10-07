@@ -81,7 +81,7 @@ export function BundleBuilderSkeleton() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i}>
-              <Skeleton className="aspect-product w-full rounded-lg" />
+              <Skeleton className="aspect-product w-full rounded-xl" />
               <Skeleton className="mt-2 h-3.5 w-3/4" />
               <Skeleton className="mt-1 h-3 w-1/2" />
             </div>
@@ -378,7 +378,7 @@ export function BundleBuilder({ username }: { username: string }) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i}>
-                <Skeleton className="aspect-product w-full rounded-lg" />
+                <Skeleton className="aspect-product w-full rounded-xl" />
                 <Skeleton className="mt-2 h-3.5 w-3/4" />
               </div>
             ))}

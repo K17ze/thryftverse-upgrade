@@ -3,7 +3,7 @@
 /**
  * BrowseCategoryRail — the department worlds rail leading /browse, in
  * the auctions-hub Categories tile grammar (h-24 w-40 / sm:h-28 sm:w-48
- * media tile, rounded-lg, bottom scrim carrying the department name and
+ * media tile, rounded-xl, bottom scrim carrying the department name and
  * its live count; an honest flat text tile when the directory has no
  * cover). Covers and counts come from the shared category directory —
  * the same vocabulary the scope chips, rail tree and category index
@@ -52,7 +52,7 @@ export function BrowseCategoryRail({
             <Link
               href={hrefForScope(active ? null : cat.slug)}
               aria-current={active ? 'page' : undefined}
-              className={`pressable group relative block h-24 w-40 overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-48 ${
+              className={`pressable group relative block h-24 w-40 overflow-hidden rounded-xl bg-surface-alt sm:h-28 sm:w-48 ${
                 active ? 'ring-2 ring-brand' : ''
               }`}
             >

@@ -76,7 +76,7 @@ function EndingSoonCard({ auction }: { auction: AuctionViewModel }) {
   const bids = `${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`;
   return (
     <article className="group relative pressable">
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={auction.image}
           alt={auction.title}
@@ -118,7 +118,7 @@ function EndingSoonCard({ auction }: { auction: AuctionViewModel }) {
 
       <Link
         href={`/auctions/${auction.id}`}
-        className="absolute inset-0 z-[1] rounded-lg"
+        className="absolute inset-0 z-[1] rounded-xl"
         aria-label={`${auction.title}, current bid ${formatPrice(auction.currentBid)}, ${bids}, ${countdown}`}
       />
     </article>

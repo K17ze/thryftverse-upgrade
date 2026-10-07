@@ -81,7 +81,7 @@ export function HeaderUtilities({
       />
       <Button
         variant="primary"
-        size="md"
+        size="sm"
         icon="plus"
         className="ml-2 max-md:hidden"
         onClick={() => {

@@ -170,7 +170,7 @@ export function RelatedCollections({
           {[0, 1, 2, 3].map((i) => (
             <Skeleton
               key={i}
-              className="aspect-portrait w-50 shrink-0 rounded-lg sm:w-57.5"
+              className="aspect-portrait w-50 shrink-0 rounded-xl sm:w-57.5"
             />
           ))}
         </div>

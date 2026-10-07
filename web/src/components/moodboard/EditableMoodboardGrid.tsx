@@ -98,7 +98,7 @@ function EditableTile({
     >
       <div
         className={[
-          'relative overflow-hidden rounded-lg bg-surface-alt transition-shadow',
+          'relative overflow-hidden rounded-xl bg-surface-alt transition-shadow',
           selected || dropTarget ? 'ring-2 ring-brand' : '',
         ].join(' ')}
       >
@@ -120,7 +120,7 @@ function EditableTile({
               onClick={onToggleSelect}
               aria-pressed={selected}
               aria-label={`${selected ? 'Deselect' : 'Select'} ${item.title}`}
-              className="absolute inset-0 z-elevated rounded-lg"
+              className="absolute inset-0 z-elevated rounded-xl"
             />
             <span
               aria-hidden

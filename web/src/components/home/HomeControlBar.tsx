@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
 import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
-import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import {
   onRovingKeyDown,
@@ -25,14 +24,15 @@ const MODE_TABS: { key: FeedMode; label: string }[] = [
  * tab↔tabpanel pairing, roving tabindex and automatic-activation keymap
  * stay single-sourced (mirrors ui/Tabs semantics exactly).
  *
- * Trailing run at lg+: hairline tick, the signal-chip scroller, the
- * docked "N new drops" affordance (the floating NewDropsPill carries it
- * below lg), then refresh. One row, one hairline — no third rail.
+ * Trailing run at lg+: hairline tick, the signal text-rail scroller,
+ * the docked "N new drops" affordance (the floating NewDropsPill
+ * carries it below lg), then refresh. One row, one hairline — no
+ * third rail.
  *
  * Density: below lg the bar keeps its roomier app-shell rhythm; at lg+
  * it compresses to a 44px toolbar — segmented mode tabs drop to h-8
- * and the controls that can afford it carry the Chip hit-bleed
- * (::after, -inset-y-1) so press areas stay ≥40px, while the 44px
+ * and the controls that can afford it carry the ::after hit-bleed
+ * (-inset-y-1) so press areas stay ≥40px, while the 44px
  * refresh target negative-margins into the bar's own padding instead
  * of driving its height.
  */
@@ -64,8 +64,8 @@ export function HomeControlBar({
   /** Tab↔tabpanel pairing base — the caller's useId() (see ui/Tabs). */
   idBase?: string;
 }) {
-  // Roving group: the single tab stop is the active signal's chip, or
-  // the first chip when no signal matches.
+  // Roving group: the single tab stop is the active signal's item, or
+  // the first item when no signal matches.
   const chipFocusIndex = Math.max(
     signalChips.findIndex((c) => c.key === activeSignal.key),
     0,
@@ -165,32 +165,33 @@ export function HomeControlBar({
         className="hidden h-5 w-px shrink-0 bg-border-subtle lg:block"
       />
 
-      {/* Signal chips — one tab stop (the active signal, or the first
-          chip); arrows/Home/End walk the row, Enter/Space selects. */}
+      {/* Signal rail — flat text scroller (eBay/Depop grammar): quiet
+          secondary labels, the active signal shifts to primary +
+          semibold. One tab stop (the active signal, or the first
+          item); arrows/Home/End walk the row, Enter/Space selects.
+          The ::after bleed keeps ≥40px press height with no chrome. */}
       <div
         role="group"
         aria-label="Filter your feed"
         onKeyDown={onRovingKeyDown}
-        className="no-scrollbar -mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1"
+        className="no-scrollbar -mx-1 flex min-w-0 flex-1 gap-4 overflow-x-auto px-1"
       >
         {signalChips.map((s, i) => (
-          <Chip
+          <button
             key={s.key}
-            selected={activeSignal.key === s.key}
+            type="button"
             data-roving-item
             tabIndex={rovingTabIndex(i, chipFocusIndex)}
+            aria-pressed={activeSignal.key === s.key}
             onClick={() => onSelectSignal(s)}
+            className={`pressable relative shrink-0 whitespace-nowrap py-2.5 text-body font-medium after:absolute after:-inset-y-1 after:content-[""] lg:py-1.5 ${
+              activeSignal.key === s.key
+                ? 'font-semibold text-text-primary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
           >
-            {s.personalized ? (
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  activeSignal.key === s.key ? 'bg-text-inverse' : 'bg-brand'
-                }`}
-                aria-hidden
-              />
-            ) : null}
             {s.label}
-          </Chip>
+          </button>
         ))}
       </div>
 

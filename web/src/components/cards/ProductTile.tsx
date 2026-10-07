@@ -130,7 +130,7 @@ function ProductTileImpl({
     <article
       className={`group relative pressable ${item.isSold ? 'opacity-70' : ''}`}
     >
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         {coverIsVideo ? (
           <TileVideo src={cover} label={tileLabel} aspectRatio={ratio} />
         ) : (
@@ -218,7 +218,7 @@ function ProductTileImpl({
       <Link
         href={`/item/${item.id}`}
         onClick={(e) => transitionLink(e, `/item/${item.id}`)}
-        className="absolute inset-0 z-[1] rounded-lg"
+        className="absolute inset-0 z-[1] rounded-xl"
         aria-label={tileLabel}
         {...(moduleOrigin ? { 'data-module-origin': moduleOrigin } : null)}
       />

@@ -41,7 +41,7 @@ export function UserCollectionCard({
       href={href}
       className="group block"
     >
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-alt">
         {/* Adaptive collage — ≥4 tiles a 2×2, 3 gives the lead item the
             left column, 2 splits the cover. A short board never leaves a
             bare dark quadrant on the media surface. */}

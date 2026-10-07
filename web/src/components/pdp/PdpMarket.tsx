@@ -367,7 +367,7 @@ export function PdpMarket({ listing }: PdpMarketProps) {
                       src={comp.image}
                       alt={comp.title}
                       sizes="150px"
-                      className="aspect-product w-full rounded-lg"
+                      className="aspect-product w-full rounded-xl"
                     />
                     <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-wide">
                       Sold

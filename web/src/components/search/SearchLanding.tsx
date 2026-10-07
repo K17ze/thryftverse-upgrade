@@ -141,7 +141,7 @@ function CategoryCard({
     >
       {image ? (
         <>
-          <div className="relative aspect-landscape overflow-hidden rounded-lg bg-surface-alt">
+          <div className="relative aspect-landscape overflow-hidden rounded-xl bg-surface-alt">
             <AppImage
               src={image}
               alt={name}
@@ -163,7 +163,7 @@ function CategoryCard({
           </div>
         </>
       ) : (
-        <div className="flex aspect-landscape flex-col items-center justify-center rounded-lg bg-surface-alt px-3 text-center">
+        <div className="flex aspect-landscape flex-col items-center justify-center rounded-xl bg-surface-alt px-3 text-center">
           <h3 className="text-body-emphasis font-medium text-text-primary">
             {name}
           </h3>

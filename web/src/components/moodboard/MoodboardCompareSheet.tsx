@@ -56,7 +56,7 @@ function MiniCanvas({
         {label}
       </figcaption>
       <div
-        className="relative aspect-landscape w-full overflow-hidden rounded-lg"
+        className="relative aspect-landscape w-full overflow-hidden rounded-xl"
         style={{ backgroundColor: theme.backgroundColor }}
       >
         {snapshot.itemIds.map((id, i) => {

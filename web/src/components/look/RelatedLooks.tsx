@@ -158,7 +158,7 @@ export function RelatedLooks({ look }: { look: Look }) {
       {isLoading ? (
         <div role="status" aria-label="Loading related looks" className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-busy>
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="aspect-portrait rounded-lg" />
+            <Skeleton key={i} className="aspect-portrait rounded-xl" />
           ))}
         </div>
       ) : (

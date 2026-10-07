@@ -83,7 +83,7 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
     // only in-flow node, so the tile height stays pure aspect math and
     // the masonry distributor needs no observer for this unit.
     <div className="group relative pressable">
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={unit.coverImageUri}
           alt="Look"
@@ -135,7 +135,7 @@ export function LookTile({ unit, priority }: { unit: LookFeedUnit; priority?: bo
       </div>
       <Link
         href={`/look/${unit.lookId}`}
-        className="absolute inset-0 z-[1] rounded-lg"
+        className="absolute inset-0 z-[1] rounded-xl"
         aria-label={`Open look${unit.creatorUsername ? ` by @${unit.creatorUsername}` : ''}`}
       />
     </div>
@@ -149,7 +149,7 @@ export function PosterTile({ unit, priority }: { unit: PosterFeedUnit; priority?
       className="pressable group block"
       aria-label={`Open poster story${unit.authorUsername ? ` by @${unit.authorUsername}` : ''}`}
     >
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={unit.coverUri}
           alt="Poster"
@@ -177,7 +177,7 @@ export function PosterTile({ unit, priority }: { unit: PosterFeedUnit; priority?
 export function MoodboardTile({ unit, priority }: { unit: MoodboardFeedUnit; priority?: boolean }) {
   return (
     <Link href={`/moodboard/${unit.moodboardId}`} className="pressable group block" aria-label={`Open moodboard ${unit.title ?? ''}`}>
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={unit.coverUri}
           alt={unit.title ?? 'Moodboard'}

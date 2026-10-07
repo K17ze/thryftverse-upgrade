@@ -333,3 +333,27 @@ Reports: `.flagship/upx-2026-10/upx{1..6}-*.md`
   fingerprint not adopted app-wide)
 - Header 64px desktop (benchmark band 71-98px — descriptive, wave-8 header kept)
 - Home editorial `data-module-origin` stamps: home/ not in UPX scope — follow-up
+
+## Wave 32-33 — chrome de-pill + shape grammar (2026-10-07)
+
+Competitor benchmark: Depop flat text rails, eBay text sort, Vinted compact CTA,
+Pinterest DESIGN.md discipline (16px media, flat surfaces, 8px gutters, pill search).
+
+### Wave 32 — control grammar
+- HomeControlBar feed signals: pill+dot chips → flat text rail (semibold active)
+- Auction sort (BoardToolbar + FilterSortBar): icon chips → `Sort: A | B` text toggle
+- EducationBand: numbered SaaS cards → editorial left/right + hairline rows
+- Header: Sell now h-11→sm; DepartmentNav flyout shadow-floating→subtle, border-subtle
+- LoginView: dev sign-in footnote (`marie@seed.test`), gate `NODE_ENV=dev || NEXT_PUBLIC_DEV_LOGIN=1`
+
+### Wave 33 — shape grammar + social texture
+- Search fields → rounded-full (HeaderSearchForm, SearchField, AuctionsBoardToolbar, ClosetFilterControls)
+- Media radius grammar: discovery/product media `rounded-lg`→`rounded-xl` across ~45 files
+  (ProductTile, FeedUnits, all home rails, browse/search/category tiles, AuctionCard, PDP lightbox/rails,
+  receipts media, sell-form preview, all skeletons for parity; menus/sheets/row-thumbs keep smaller radii)
+- TileMetadata: quiet `♥ N` meta row gated on `likes != null && likes > 0` (live-safe)
+- REVERTED: hover translate-y lift — `hover-lift-scale-glow` is an enforced detector; media-zoom remains the hover language
+
+### Gates
+tsc 0 · eslint clean · anti-patterns 13/13 (0 violations) · build 118 routes ·
+visual-capture verified on live :3021 (home/browse/auctions/search; item-1440 404 = fixture id, honest)

@@ -39,7 +39,7 @@ export function SearchAuctionRail({ query }: { query: string }) {
         <div role="list" className="mt-3 flex gap-3 overflow-hidden">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} role="listitem" aria-roledescription="slide" className="flex w-36 shrink-0 flex-col gap-2 sm:w-44">
-              <Skeleton className="aspect-product w-full rounded-lg" />
+              <Skeleton className="aspect-product w-full rounded-xl" />
               <Skeleton className="h-4 w-4/5" />
               <Skeleton className="h-4 w-20" />
             </div>

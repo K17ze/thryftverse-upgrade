@@ -204,7 +204,7 @@ export function HeaderSearchForm() {
                 : undefined
             }
             autoComplete="off"
-            className="h-11 w-full rounded-md border border-transparent bg-surface-alt pl-4 pr-12 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised"
+            className="h-11 w-full rounded-full border border-transparent bg-surface-alt pl-4 pr-12 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised"
           />
         </label>
         <IconButton

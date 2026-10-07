@@ -151,7 +151,7 @@ export function RelatedMoodboards({
           {[0, 1, 2, 3].map((i) => (
             <Skeleton
               key={i}
-              className="aspect-square w-40 shrink-0 rounded-lg sm:w-44 lg:w-48"
+              className="aspect-square w-40 shrink-0 rounded-xl sm:w-44 lg:w-48"
             />
           ))}
         </div>

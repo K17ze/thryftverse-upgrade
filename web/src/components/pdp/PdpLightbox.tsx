@@ -153,7 +153,7 @@ export function PdpLightbox({
               loop
               playsInline
               aria-label={`${title} — video ${current + 1} of ${count}`}
-              className="h-full w-full rounded-lg lg:bg-scrim-ink"
+              className="h-full w-full rounded-xl lg:bg-scrim-ink"
               style={{ aspectRatio: String(aspectRatio) }}
             />
           ) : (
@@ -178,7 +178,7 @@ export function PdpLightbox({
                 focalPoint={activeMedia?.focalPoint ?? focalPoint}
                 sizes="92vw"
                 quality={90}
-                className="w-full rounded-lg lg:bg-scrim-ink"
+                className="w-full rounded-xl lg:bg-scrim-ink"
               />
             </div>
           )}

@@ -36,7 +36,7 @@ function BoardSkeleton({ count = 8 }: { count?: number }) {
     <div role="status" className={BOARD_GRID} aria-busy aria-label="Loading auctions">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex flex-col">
-          <Skeleton className="aspect-portrait w-full rounded-lg" />
+          <Skeleton className="aspect-portrait w-full rounded-xl" />
           <Skeleton className="mt-2 h-3 w-16" />
           <Skeleton className="mt-1.5 h-4 w-4/5" />
           <Skeleton className="mt-1.5 h-4 w-24" />

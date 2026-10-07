@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * SearchField — the canonical search input: rounded-xl field on surface,
+ * SearchField — the canonical search input: pill field on surface,
  * leading search glyph, clear affordance, brand submit arrow.
  * One grammar everywhere search appears.
  */
@@ -100,7 +100,7 @@ export function SearchField({
           autoComplete="off"
           autoFocus={autoFocus}
           enterKeyHint="search"
-          className="h-12 w-full rounded-xl border border-border bg-surface pl-12 pr-22 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 w-full rounded-full border border-border bg-surface pl-12 pr-22 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted [&::-webkit-search-cancel-button]:hidden"
         />
         {/* Rotating idle hint — aligned to the input's text start (pl-12),
             clipped before the clear/submit affordances (pr-22). */}
@@ -115,7 +115,7 @@ export function SearchField({
             type="button"
             aria-label="Clear search"
             onClick={() => onChange('')}
-            className="pressable absolute right-12 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-text-muted hover:text-text-primary"
+            className="pressable absolute right-12 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
           >
             <Icon name="close" size={18} />
           </button>
@@ -123,7 +123,7 @@ export function SearchField({
         <button
           type="submit"
           aria-label="Search"
-          className="pressable absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-brand text-text-inverse"
+          className="pressable absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-text-inverse"
         >
           <Icon name="forward" size={18} />
         </button>

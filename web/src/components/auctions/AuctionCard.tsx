@@ -174,7 +174,7 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
 
   return (
     <article className="group relative pressable">
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         {/* Consistent 3:4 frame — the grid's rhythm comes from uniform
             media, not per-listing ratios. Quiet 3% zoom on hover, the
             same media grammar as the discovery tile. */}
@@ -279,7 +279,7 @@ export function AuctionCard({ auction, priority, viewerStatus }: AuctionCardProp
 
       <Link
         href={`/auctions/${auction.id}`}
-        className="absolute inset-0 z-[1] rounded-lg"
+        className="absolute inset-0 z-[1] rounded-xl"
         aria-label={`${auction.title}, ${
           auction.lifecycle === 'upcoming'
             ? `opening bid ${formatPrice(auction.startingBid)}`

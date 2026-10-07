@@ -93,7 +93,7 @@ export function PdpRails({
         <Skeleton className="mb-4 h-5 w-48" />
         <div className="flex gap-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="aspect-product w-40 shrink-0 rounded-lg" />
+            <Skeleton key={i} className="aspect-product w-40 shrink-0 rounded-xl" />
           ))}
         </div>
       </div>
@@ -216,7 +216,7 @@ export function PdpRails({
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton
                 key={i}
-                className="aspect-product w-37.5 shrink-0 rounded-lg sm:w-45"
+                className="aspect-product w-37.5 shrink-0 rounded-xl sm:w-45"
               />
             ))}
           </div>

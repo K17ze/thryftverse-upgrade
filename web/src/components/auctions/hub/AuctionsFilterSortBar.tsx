@@ -140,20 +140,30 @@ export function AuctionsFilterSortBar({
               role="group"
               aria-label="Sort live auctions"
             >
+              <span className="text-meta text-text-muted">Sort</span>
               {(
                 [
-                  { key: 'ending' as const, label: 'Ending soon', icon: 'clock' as const },
-                  { key: 'bids' as const, label: 'Most bids', icon: 'fire' as const },
+                  { key: 'ending' as const, label: 'Ending soon' },
+                  { key: 'bids' as const, label: 'Most bids' },
                 ]
-              ).map((option) => (
-                <Chip
-                  key={option.key}
-                  selected={liveSort === option.key}
-                  icon={option.icon}
-                  onClick={() => onSelectLiveSort(option.key)}
-                >
-                  {option.label}
-                </Chip>
+              ).map((option, index) => (
+                <React.Fragment key={option.key}>
+                  {index > 0 ? (
+                    <span aria-hidden className="h-3.5 w-px bg-border-subtle" />
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-pressed={liveSort === option.key}
+                    onClick={() => onSelectLiveSort(option.key)}
+                    className={`pressable relative text-body font-medium after:absolute after:-inset-y-1 after:content-[""] ${
+                      liveSort === option.key
+                        ? 'font-semibold text-text-primary'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                </React.Fragment>
               ))}
             </div>
           ) : null}

@@ -51,6 +51,7 @@ function LoginViewInner() {
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [devBusy, setDevBusy] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,6 +113,19 @@ function LoginViewInner() {
         // on this step and show the server's reason verbatim.
         setFormError(err instanceof Error ? err.message : 'Verification failed. Try again.');
         setSubmitting(false);
+      });
+  };
+
+  const devSignIn = () => {
+    setDevBusy(true);
+    setFormError(null);
+    void login('marie@seed.test', 'seed12345')
+      .then(() => router.push(returnTo ?? '/'))
+      .catch(() => {
+        setFormError(
+          'Dev login failed — is the backend running and seeded? (marie@seed.test / seed12345)',
+        );
+        setDevBusy(false);
       });
   };
 
@@ -282,6 +296,23 @@ function LoginViewInner() {
               Continue as guest
             </Link>
           </p>
+
+          {/* Web counterpart of the mobile dev bypass — marie@seed.test.
+              Rendered under `next dev` or an explicit NEXT_PUBLIC_DEV_LOGIN=1
+              opt-in (local live-mode prod bundles); never in real prod. */}
+          {process.env.NODE_ENV === 'development' ||
+          process.env.NEXT_PUBLIC_DEV_LOGIN === '1' ? (
+            <div className="mt-6 border-t border-border-subtle pt-3">
+              <button
+                type="button"
+                onClick={devSignIn}
+                disabled={devBusy}
+                className="pressable text-caption text-text-muted transition-colors hover:text-text-primary"
+              >
+                Dev sign-in · marie@seed.test
+              </button>
+            </div>
+          ) : null}
         </>
       )}
     </AuthShell>

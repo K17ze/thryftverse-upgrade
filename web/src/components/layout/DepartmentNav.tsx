@@ -166,7 +166,7 @@ function FlyoutPanel({
         open ? 'visible opacity-100' : 'invisible opacity-0'
       }`}
     >
-      <div className="flex max-h-[70vh] gap-9 overflow-y-auto rounded-lg border border-border bg-surface-elevated p-5 shadow-floating">
+      <div className="flex max-h-[70vh] gap-9 overflow-y-auto rounded-md border border-border-subtle bg-surface-elevated p-5 shadow-subtle">
         {sections.map((section) => (
           <div key={section.labelKey} className="min-w-37">
             <p className="px-2 text-label text-text-muted">

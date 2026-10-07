@@ -35,7 +35,7 @@ const EditableMoodboardGrid = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="skeleton h-64 w-full rounded-lg" aria-hidden />
+      <div className="skeleton h-64 w-full rounded-xl" aria-hidden />
     ),
   },
 );

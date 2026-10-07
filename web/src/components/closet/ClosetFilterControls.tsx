@@ -138,14 +138,14 @@ export function ClosetFilterControls({
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             autoComplete="off"
-            className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border"
+            className="h-9 w-full rounded-full border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border"
           />
           {filters.query.length > 0 ? (
             <button
               type="button"
               onClick={() => set({ query: '' })}
               aria-label="Clear search"
-              className="pressable absolute right-1 top-1/2 flex h-11 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
+              className="pressable absolute right-1 top-1/2 flex h-11 w-9 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
             >
               <Icon name="close" size={14} />
             </button>

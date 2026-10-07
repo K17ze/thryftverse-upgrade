@@ -77,7 +77,7 @@ function CuratedCard({
       className="pressable group block w-55 shrink-0 snap-start text-left sm:w-65 lg:w-75"
       aria-label={`${collection.title} — ${collection.pieceCount} pieces, curated by ${collection.curatorName ?? 'ThryftVerse'}`}
     >
-      <div className="relative aspect-portrait w-full overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative aspect-portrait w-full overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={collection.coverUri}
           alt={collection.title}
@@ -246,7 +246,7 @@ export function CuratedRail() {
                 key={i}
                 role="listitem"
                 aria-roledescription="slide"
-                className="skeleton aspect-portrait w-55 shrink-0 rounded-lg sm:w-65 lg:w-75"
+                className="skeleton aspect-portrait w-55 shrink-0 rounded-xl sm:w-65 lg:w-75"
               />
             ))
           : cards.map((c) => (
@@ -287,7 +287,7 @@ export function CuratedRailSkeleton() {
             key={i}
             role="listitem"
             aria-roledescription="slide"
-            className="skeleton aspect-portrait w-55 shrink-0 rounded-lg sm:w-65 lg:w-75"
+            className="skeleton aspect-portrait w-55 shrink-0 rounded-xl sm:w-65 lg:w-75"
           />
         ))}
       </div>

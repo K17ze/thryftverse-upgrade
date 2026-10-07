@@ -136,7 +136,7 @@ function HomeFeedSkeleton({ hasLead }: { hasLead: boolean }) {
               {Array.from({ length: 8 }, (_, i) => (
                 <Skeleton
                   key={i}
-                  className="h-24 w-40 shrink-0 rounded-lg sm:h-28 sm:w-48"
+                  className="h-24 w-40 shrink-0 rounded-xl sm:h-28 sm:w-48"
                 />
               ))}
             </div>

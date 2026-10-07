@@ -99,7 +99,7 @@ export function MasonrySkeleton() {
           {lane.map((i) => (
             <div key={i}>
               <Skeleton
-                className="w-full rounded-lg"
+                className="w-full rounded-xl"
                 style={{ aspectRatio: String(skeletonTileRatio(i)) }}
               />
               {/* Metadata — the exact TileMetadata reservation (fixed

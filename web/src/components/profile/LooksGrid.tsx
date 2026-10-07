@@ -17,7 +17,7 @@ import { resolveCoverAspectRatio } from '@/lib/utils/media';
 export function LookTile({ look, priority }: { look: Look; priority?: boolean }) {
   return (
     <Link href={`/look/${look.id}`} className="group block pressable" aria-label={look.title ?? 'Look'}>
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={look.coverImageUri}
           alt={look.title ?? 'Look'}
@@ -61,7 +61,7 @@ export function LooksGridSkeleton({ count = 6 }: { count?: number }) {
     >
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <Skeleton className="aspect-product w-full rounded-lg" />
+          <Skeleton className="aspect-product w-full rounded-xl" />
           <Skeleton className="mx-0.5 mt-1.5 h-3 w-2/3" />
         </div>
       ))}

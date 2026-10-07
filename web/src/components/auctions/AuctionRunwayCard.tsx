@@ -145,7 +145,7 @@ export function AuctionSupportingTile({
 
   return (
     <article className="group relative flex items-center gap-3">
-      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-28">
+      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-surface-alt sm:h-28 sm:w-28">
         <AppImage
           src={auction.image}
           alt={auction.title}

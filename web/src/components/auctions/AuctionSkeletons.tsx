@@ -10,7 +10,7 @@ export function AuctionBoardSkeleton({ count = 8 }: { count?: number }) {
     >
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex flex-col gap-2">
-          <Skeleton className="aspect-product w-full rounded-lg" />
+          <Skeleton className="aspect-product w-full rounded-xl" />
           <Skeleton className="h-4 w-4/5" />
           <Skeleton className="h-5 w-24" />
           <Skeleton className="h-3 w-1/2" />

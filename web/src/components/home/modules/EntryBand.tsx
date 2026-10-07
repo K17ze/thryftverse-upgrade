@@ -134,10 +134,9 @@ export function EntryBand() {
   // recency + engagement window can be honestly empty on a fresh or
   // quiet catalogue (which would hide the band entirely).
   const live = useListings(undefined, undefined, { limit: 60, sort: 'newest', enabled: LIVE });
-  const liveItems = live.data?.items ?? [];
   const entries = useMemo(
-    () => (LIVE ? resolveEntries(liveItems) : FIXTURE_ENTRIES),
-    [liveItems],
+    () => (LIVE ? resolveEntries(live.data?.items ?? []) : FIXTURE_ENTRIES),
+    [live.data],
   );
   if (entries.length === 0) return null;
   return (
@@ -158,7 +157,7 @@ export function EntryBand() {
               label, so repeating it as alt is noise, not information. */}
           <Link
             href={entry.href}
-            className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg sm:h-28 sm:w-48"
+            className="pressable group relative block h-24 w-40 overflow-hidden rounded-xl sm:h-28 sm:w-48"
           >
             <AppImage
               src={entry.imageUri}

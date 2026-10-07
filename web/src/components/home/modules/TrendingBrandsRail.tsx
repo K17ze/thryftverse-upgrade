@@ -100,7 +100,7 @@ export function TrendingBrandsRail({ units }: { units: DiscoveryFeedUnit[] }) {
               reason. */}
           <Link
             href={`/browse?${new URLSearchParams({ brand: brand.name }).toString()}`}
-            className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg sm:h-28 sm:w-48"
+            className="pressable group relative block h-24 w-40 overflow-hidden rounded-xl sm:h-28 sm:w-48"
           >
             <AppImage
               src={brand.coverUri}

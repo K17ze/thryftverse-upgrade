@@ -198,7 +198,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
           media.map((m) => (
             <span
               key={m.id}
-              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-surface-alt"
+              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-surface-alt"
             >
               <AppImage src={m.previewUrl as string} alt="" fill sizes="96px" />
             </span>
@@ -206,7 +206,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
         ) : (
           <span
             aria-hidden
-            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg bg-surface-alt text-text-muted"
+            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-surface-alt text-text-muted"
           >
             <Icon name="image" size={22} />
           </span>

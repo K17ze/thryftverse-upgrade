@@ -43,7 +43,7 @@ function PickerTile({
       className="pressable group relative text-left"
     >
       <div
-        className={`relative overflow-hidden rounded-lg bg-surface-alt ${
+        className={`relative overflow-hidden rounded-xl bg-surface-alt ${
           picked ? 'ring-2 ring-brand' : ''
         }`}
       >

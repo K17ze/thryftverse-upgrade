@@ -69,7 +69,7 @@ export function LooksRail() {
               aria-label={`Open look${look.title ? ` ${look.title}` : ''} by @${username ?? 'member'}, ${taggedCount} tagged items`}
               className="pressable group block"
             >
-              <div className="relative aspect-portrait overflow-hidden rounded-lg bg-surface-alt">
+              <div className="relative aspect-portrait overflow-hidden rounded-xl bg-surface-alt">
                 <AppImage
                   src={look.coverImageUri}
                   alt={look.title ?? 'Look'}

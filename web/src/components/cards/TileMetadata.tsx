@@ -105,6 +105,16 @@ export function TileMetadata({ item }: TileMetadataProps) {
           ) : null}
         </p>
       ) : null}
+      {/* Quiet engagement line (Depop's heart-count texture) — honest
+          gating: live rows may carry no count, so only a real positive
+          number renders. The glyph is the label; decorative like the
+          facts row, the tile's aria-label already covers the tile. */}
+      {item.likes != null && item.likes > 0 ? (
+        <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
+          <Icon name="heart" size={12} className="shrink-0" />
+          <span className="tnum">{item.likes}</span>
+        </p>
+      ) : null}
     </div>
   );
 }
