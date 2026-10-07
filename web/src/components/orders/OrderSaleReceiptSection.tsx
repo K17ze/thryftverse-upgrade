@@ -126,15 +126,15 @@ function ClipArea({ receipt }: { receipt: OrderSaleReceipt }) {
     );
   }
 
+  // No clip → a flat status line, not a fake media frame — an empty
+  // aspect-video box reads as a missing asset rather than a verdict.
   return (
-    <div className="mt-3 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface-alt">
-      <Icon name="videocam" size={24} className="text-text-muted" />
-      <p className="px-6 text-center text-caption text-text-muted">
-        {CLIP_STATE_COPY[
-          clip.status === 'available' ? 'no_recording' : clip.status
-        ]}
-      </p>
-    </div>
+    <p className="mt-3 flex items-center gap-1.5 text-caption text-text-muted">
+      <Icon name="videocam" size={15} className="shrink-0" />
+      {CLIP_STATE_COPY[
+        clip.status === 'available' ? 'no_recording' : clip.status
+      ]}
+    </p>
   );
 }
 

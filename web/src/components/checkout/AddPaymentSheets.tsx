@@ -305,7 +305,7 @@ export function AddCardSheet({
               </p>
             </div>
           </div>
-          <Button variant="secondary" size="lg" fullWidth onClick={onClose}>
+          <Button variant="outline" size="lg" fullWidth onClick={onClose}>
             Got it
           </Button>
         </div>

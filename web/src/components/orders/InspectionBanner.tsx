@@ -39,7 +39,7 @@ export function InspectionBanner({ inspectionDeadlineAt, onConfirmReceipt, onRep
           : `${daysLeft} days left to confirm everything is OK.`;
 
   return (
-    <div className="rounded-lg border border-brand-border bg-brand-subtle p-4">
+    <div className="rounded-md border border-brand-border bg-brand-subtle p-4">
       <div className="flex items-start gap-3">
         <Icon name="check" size={18} className="mt-0.5 shrink-0 text-text-primary" />
         <div className="min-w-0 flex-1">

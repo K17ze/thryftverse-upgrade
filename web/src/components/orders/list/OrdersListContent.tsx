@@ -78,6 +78,7 @@ export function OrdersListContent({
           title="Sign in to view your orders"
           subtitle="Purchases and sales are tied to your account."
           actionLabel="Sign in"
+          actionVariant="primary"
           onAction={() => router.push('/auth')}
         />
       ) : visible.length === 0 && (tab !== 'all' || attentionItems.length === 0) ? (
@@ -100,6 +101,7 @@ export function OrdersListContent({
                 ? 'Start shopping'
                 : undefined
           }
+          actionVariant="primary"
           onAction={
             query
               ? onClearQuery

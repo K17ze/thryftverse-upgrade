@@ -78,7 +78,7 @@ function SelectableRow({
         disabled
           ? 'cursor-not-allowed opacity-50'
           : selected
-            ? 'bg-surface-alt/70 ring-1 ring-border-subtle'
+            ? 'ring-1 ring-text-primary'
             : 'pressable hover:bg-row'
       }`}
     >
@@ -88,12 +88,13 @@ function SelectableRow({
   );
 }
 
-/** The 40px option-glyph chip shared by selection rows and their
- *  collapsed summaries. */
+/** The option glyph shared by selection rows and their collapsed
+ *  summaries — a bare glyph in a sized slot, not a filled chip. The
+ *  40px slot only preserves the column geometry the filled chip set. */
 function OptionChip({ icon }: { icon: AppIconName }) {
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
-      <Icon name={icon} size={18} />
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center text-text-secondary">
+      <Icon name={icon} size={20} />
     </span>
   );
 }

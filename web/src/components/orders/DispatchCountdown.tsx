@@ -58,7 +58,7 @@ export function DispatchCountdown({
 
   if (!Number.isFinite(deadlineMs)) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-4 py-2.5">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-surface-alt px-4 py-2.5">
         <Icon name="clock" size={14} className="text-text-muted" />
         <p className="text-caption text-text-muted">Dispatch deadline unavailable</p>
       </div>
@@ -70,7 +70,7 @@ export function DispatchCountdown({
   const tone = TONE[urgency];
 
   return (
-    <div className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 ${tone.box}`}>
+    <div className={`flex items-center gap-2 rounded-md border px-4 py-2.5 ${tone.box}`}>
       <Icon
         name={urgency === 'overdue' ? 'alert' : 'clock'}
         size={14}

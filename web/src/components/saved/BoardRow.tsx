@@ -33,7 +33,7 @@ export function BoardRow({
         type="button"
         onClick={onToggle}
         aria-pressed={onBoard}
-        className="pressable flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-alt"
+        className="pressable flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-row"
       >
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
           <AppImage

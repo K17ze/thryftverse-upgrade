@@ -29,7 +29,7 @@ export function CarrierFailureBanner({ status, isBuyer }: Props) {
         : 'The carrier reported a failed delivery. The tracking trail below is the evidence the dispute needs.';
 
   return (
-    <div className="flex items-start gap-2.5 rounded-lg border border-danger-border bg-danger-subtle px-4 py-3">
+    <div className="flex items-start gap-2.5 rounded-md border border-danger-border bg-danger-subtle px-4 py-3">
       <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-danger-text" />
       <div className="min-w-0 flex-1">
         <p className="text-body font-medium text-text-primary">{title}</p>

@@ -32,8 +32,10 @@ export function DispatchExtensionBanner({
   const proposedLabel = formatDate(extension.proposedShipBy);
 
   if (isBuyer && canRespondExtension) {
+    // Actionable decision prompt — the border groups text + buttons; flat
+    // on canvas (no fill), matching the Notice family's radius.
     return (
-      <div className="rounded-lg border border-border bg-surface-alt p-4">
+      <div className="rounded-md border border-border p-4">
         <div className="flex items-start gap-2.5">
           <Icon name="clock" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
           <div className="min-w-0 flex-1">

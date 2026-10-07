@@ -73,13 +73,15 @@ export function VerificationSection({
         </div>
       </div>
 
+      {/* The switch already says on — the confirmation rides as a quiet
+          success line, not a tinted strip. */}
       {preVerified ? (
-        <p className="flex items-center gap-1.5 rounded-md bg-success-subtle px-2.5 py-1.5 text-meta text-success-text">
+        <p className="flex items-center gap-1.5 pt-1 text-meta text-success-text">
           <Icon name="shieldCheck" size={14} className="shrink-0" />
           Already verified — this item carries a check result that stays on the order
         </p>
       ) : on && !autoIncluded ? (
-        <p className="flex items-center gap-1.5 rounded-md bg-success-subtle px-2.5 py-1.5 text-meta text-success-text">
+        <p className="flex items-center gap-1.5 pt-1 text-meta text-success-text">
           <Icon name="shieldCheck" size={14} className="shrink-0" />
           Verification requested — checked against the listing before the seller can send it
         </p>

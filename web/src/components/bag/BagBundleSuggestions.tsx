@@ -90,7 +90,7 @@ export function BagBundleSuggestions({
               >
                 <Link
                   href={`/item/${s.id}`}
-                  className="block overflow-hidden rounded-lg"
+                  className="block overflow-hidden rounded-xl"
                 >
                   <AppImage
                     src={getListingCoverUri(s.images)}
@@ -114,10 +114,13 @@ export function BagBundleSuggestions({
                       </span>
                     ) : null}
                   </div>
+                  {/* Quick-add is a merchandising secondary — the page's
+                      primary stays Checkout, so the rail takes outline
+                      grammar rather than a column of filled buttons. */}
                   <button
                     type="button"
                     onClick={() => onAddToBag(s.id)}
-                    className="pressable mt-2 flex w-full items-center justify-center gap-1 rounded-md bg-brand py-1.5 text-meta font-semibold text-text-inverse hover:bg-brand-pressed"
+                    className="pressable mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-border py-1.5 text-meta font-semibold text-text-primary hover:border-text-muted"
                   >
                     <Icon name="plus" size={14} />
                     Add to bag

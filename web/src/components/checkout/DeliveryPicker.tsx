@@ -147,8 +147,10 @@ export function DeliveryPicker({
                   : `${parcelName}: no delivery option`;
           const row = (
             <>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-secondary">
-                <Icon name="box" size={18} />
+              {/* Bare glyph in a sized slot — the filled chip was
+                  decorative chrome; the icon itself is the marker. */}
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center text-text-secondary">
+                <Icon name="box" size={20} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="clamp-1 text-body font-medium text-text-primary">
@@ -244,9 +246,7 @@ export function DeliveryPicker({
                       onSelect(active.sellerId, quote);
                       setOpenFor(null);
                     }}
-                    className={`pressable flex w-full items-center gap-3 py-3 text-left ${
-                      selected ? 'bg-brand-subtle' : ''
-                    }`}
+                    className="pressable flex w-full items-center gap-3 py-3 text-left"
                   >
                     <RadioMark checked={selected} />
                     <span className="min-w-0 flex-1">

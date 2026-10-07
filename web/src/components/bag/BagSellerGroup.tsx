@@ -146,20 +146,29 @@ function BagLineItem({
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          {listing.likes && listing.likes > 15 ? (
-            <span className="inline-flex items-center gap-1 rounded-sm bg-brand-subtle px-1.5 py-0.5 text-meta text-brand">
-              <Icon name="heart" size={12} />
-              {listing.likes} saves
-            </span>
-          ) : null}
-          {listing.price >= 150 ? (
-            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-alt px-1.5 py-0.5 text-meta text-text-muted">
-              <Icon name="verified" size={12} className="text-commerce-trust" />
-              Auth included
-            </span>
-          ) : null}
-        </div>
+        {/* Secondary facts ride as quiet text — the filled tags were
+            decorative chrome, and "Auth included" inferred a promise from
+            price alone. The verified mark now repeats the contract's real
+            authenticity.status, the same source the PDP reads. */}
+        {(listing.likes ?? 0) > 15 ||
+        listing.authenticity?.status === 'verified' ? (
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-meta text-text-muted">
+            {/* Purchase-intent social proof — only once the figure is
+                plural and non-trivial; a lone save reads as noise. */}
+            {(listing.likes ?? 0) > 15 ? (
+              <span className="inline-flex items-center gap-1">
+                <Icon name="heart" size={11} aria-hidden />
+                {listing.likes} saves
+              </span>
+            ) : null}
+            {listing.authenticity?.status === 'verified' ? (
+              <span className="inline-flex items-center gap-1 text-commerce-trust">
+                <Icon name="verified" size={11} aria-hidden />
+                Verified authentic
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <div className="mt-2.5 flex min-h-7 items-center gap-4">
           {confirming === null ? (
             <>
@@ -287,7 +296,7 @@ export function BagSellerGroup({
         ) : !isLive && hasMoreStock ? (
           <Link
             href={hintHref}
-            className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+            className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-4 text-body font-medium text-text-primary hover:border-text-muted"
           >
             Add {missing} more for {pctLabel} off
             <Icon name="forward" size={12} />
@@ -300,7 +309,7 @@ export function BagSellerGroup({
         ) : isLive && livePct > 0 && liveMissing > 0 && liveHasMoreStock ? (
           <Link
             href={hintHref}
-            className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+            className="pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-4 text-body font-medium text-text-primary hover:border-text-muted"
           >
             Add {liveMissing} more for {livePctLabel} off
             <Icon name="forward" size={12} />

@@ -133,7 +133,7 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
         <Button variant="primary" size="lg" fullWidth onClick={() => router.push(`/orders/${orderId}`)}>
           View order
         </Button>
-        <Button variant="secondary" size="md" fullWidth onClick={() => router.push('/explore')}>
+        <Button variant="outline" size="md" fullWidth onClick={() => router.push('/explore')}>
           Continue shopping
         </Button>
       </div>
@@ -169,6 +169,7 @@ export function CheckoutEmptyGate({
         title="Couldn't load this order"
         subtitle="Check your connection and try again — the order is safe."
         actionLabel="Try again"
+        actionVariant="primary"
         onAction={onRetryOrder}
       />
     );
@@ -181,6 +182,7 @@ export function CheckoutEmptyGate({
         title="This order is no longer awaiting payment"
         subtitle="It may already be paid, cancelled, or have a payment in progress."
         actionLabel="View order"
+        actionVariant="primary"
         onAction={onViewOrder}
       />
     );
@@ -205,6 +207,7 @@ export function CheckoutEmptyGate({
               : 'Add items to your bag first.'
         }
         actionLabel={resumeOrderId ? 'Back to order' : 'Browse items'}
+        actionVariant="primary"
         onAction={resumeOrderId ? onViewOrder : onBrowseItems}
       />
     );

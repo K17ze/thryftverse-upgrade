@@ -21,7 +21,7 @@ export function EtaBanner({ etaWindow, estimatedDeliveryLabel, serviceName }: Pr
   if (!value) return null;
 
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-commerce-trust-border bg-commerce-trust-subtle px-4 py-3">
+    <div className="flex items-start gap-3 rounded-md border border-commerce-trust-border bg-commerce-trust-subtle px-4 py-3">
       <Icon name="box" size={16} className="mt-0.5 shrink-0 text-commerce-trust" />
       <div className="min-w-0 flex-1">
         <p className="text-label text-text-muted">

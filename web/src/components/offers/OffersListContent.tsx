@@ -51,6 +51,7 @@ export function OffersListContent({
         title="Sign in to view your offers"
         subtitle="Offers you send and receive are tied to your account."
         actionLabel="Sign in"
+        actionVariant="primary"
         onAction={onNavigateAuth}
       />
     );
@@ -64,6 +65,7 @@ export function OffersListContent({
           title="Couldn't load offers"
           subtitle="Check your connection and try again — your offers are safe."
           actionLabel="Try again"
+          actionVariant="primary"
           onAction={retryLoad}
         />
       );
@@ -84,6 +86,7 @@ export function OffersListContent({
               : 'Offers you make on listings show up here so you can track the response.'
         }
         actionLabel="Browse items"
+        actionVariant="primary"
         onAction={onNavigateExplore}
       />
     );

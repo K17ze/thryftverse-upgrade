@@ -78,7 +78,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
   return (
     <Sheet open={open} onClose={close} title="Save to board" maxWidth={400}>
       <div className="px-4 pb-2 pt-1">
-        <label className="flex h-10 items-center gap-2 rounded-lg bg-surface-alt px-3">
+        <label className="flex h-10 items-center gap-2 rounded-lg border border-border bg-input px-3 focus-within:border-text-muted">
           <Icon name="search" size={16} className="shrink-0 text-text-muted" />
           <input
             value={query}
@@ -132,13 +132,13 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
                 placeholder="Board name"
                 aria-label="New board name"
                 maxLength={60}
-                className="h-10 min-w-0 flex-1 rounded-lg bg-surface-alt px-3 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
+                className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-input px-3 text-body text-text-primary outline-none placeholder:text-text-muted focus:border-text-muted focus-visible:ring-2 focus-visible:ring-brand"
               />
               <button
                 type="button"
                 onClick={() => void createBoard()}
                 disabled={!newTitle.trim() || creatingBusy}
-                className="pressable h-10 shrink-0 rounded-lg bg-brand px-4 text-body font-semibold text-text-inverse disabled:opacity-50"
+                className="pressable h-10 shrink-0 rounded-md bg-brand px-4 text-body font-semibold text-text-inverse disabled:opacity-50"
               >
                 Create
               </button>
@@ -147,7 +147,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="pressable flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-alt"
+              className="pressable flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-row"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-md border border-dashed border-border text-text-muted">
                 <Icon name="plus" size={20} />

@@ -45,7 +45,7 @@ export function OrderBannersRail({
       ) : null}
 
       {!isBuyer && order.slaBreach ? (
-        <p className="mt-4 flex items-center gap-1.5 rounded-lg border border-danger-border bg-danger-subtle px-4 py-2.5 text-caption font-medium text-danger-text">
+        <p className="mt-4 flex items-center gap-1.5 rounded-md border border-danger-border bg-danger-subtle px-4 py-2.5 text-caption font-medium text-danger-text">
           <Icon name="alert" size={14} />
           Dispatch deadline missed — recorded on this order.
         </p>

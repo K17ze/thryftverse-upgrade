@@ -235,7 +235,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
           </Button>
         ) : null}
         {actions.includes('counter') ? (
-          <Button variant="secondary" size="sm" onClick={() => onAction(offer, 'counter')}>
+          <Button variant="outline" size="sm" onClick={() => onAction(offer, 'counter')}>
             Counter
           </Button>
         ) : null}

@@ -352,7 +352,7 @@ export function OrderVerificationReport({
           {isBuyer ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button
-                variant="secondary"
+                variant="primary"
                 size="sm"
                 disabled={busy}
                 onClick={onAccept}

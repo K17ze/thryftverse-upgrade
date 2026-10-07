@@ -30,7 +30,7 @@ export function EscrowBanner({ status, estimatedReleaseAt }: Props) {
   }, [estimatedReleaseAt]);
 
   return (
-    <div className="flex items-start gap-2.5 rounded-lg border border-success-border bg-success-subtle px-4 py-3">
+    <div className="flex items-start gap-2.5 rounded-md border border-success-border bg-success-subtle px-4 py-3">
       <Icon name="lock" size={16} className="mt-0.5 shrink-0 text-success-text" />
       <div className="min-w-0 flex-1">
         <p className="text-body font-medium text-text-primary">Money held safely</p>

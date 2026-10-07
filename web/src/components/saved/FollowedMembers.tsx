@@ -135,6 +135,7 @@ export function FollowedMembers() {
         title="Sign in to see members you follow"
         subtitle="Followed sellers and curators are tied to your account."
         actionLabel="Sign in"
+        actionVariant="primary"
         onAction={() => router.push('/auth')}
       />
     );
@@ -151,6 +152,7 @@ export function FollowedMembers() {
         title="Couldn't load followed members"
         subtitle="Check your connection and try again."
         actionLabel="Try again"
+        actionVariant="primary"
         onAction={() => void liveQuery.refetch()}
       />
     );
@@ -164,6 +166,7 @@ export function FollowedMembers() {
         title="No followed members yet"
         subtitle="Follow sellers and curators — they'll wait here and their new items surface in your feed."
         actionLabel="Explore"
+        actionVariant="primary"
         onAction={() => router.push('/explore')}
       />
     );

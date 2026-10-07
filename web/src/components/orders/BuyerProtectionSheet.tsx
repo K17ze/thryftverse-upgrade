@@ -217,7 +217,7 @@ export function BuyerProtectionSheet({
                 </div>
               ) : (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="md"
                   fullWidth
                   icon="shield"

@@ -66,9 +66,9 @@ export function ReviewPromptSheet({
           </p>
         ) : null}
 
-        {/* Item context */}
+        {/* Item context — a flat row, not a tinted card inside the sheet */}
         {itemTitle || itemImage ? (
-          <div className="mb-4 flex items-center gap-3 rounded-lg bg-surface-alt p-3">
+          <div className="mb-4 flex items-center gap-3">
             <span className="w-12 shrink-0 overflow-hidden rounded-md">
               <AppImage src={itemImage} alt={itemTitle ?? 'Order item'} className="aspect-square" sizes="48px" />
             </span>
@@ -104,7 +104,8 @@ export function ReviewPromptSheet({
         ) : null}
 
         {readOnly ? (
-          <p className="mt-4 rounded-lg bg-surface-alt p-3 text-body text-text-secondary">
+          // A submitted review reads as a quote — left hairline, no fill.
+          <p className="mt-4 border-l border-border pl-3 text-body text-text-secondary">
             {existing.text}
           </p>
         ) : (

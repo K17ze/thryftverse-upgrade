@@ -28,32 +28,19 @@ export function BagTrustBadges() {
         title="Buyer Protection"
         maxWidth={480}
       >
-        <div className="space-y-3.5 px-5 py-4 text-caption leading-relaxed text-text-secondary">
-          <div className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle tnum text-meta font-semibold text-brand">
-              1
-            </span>
-            <div>
-              <strong className="text-text-primary">Escrow Settlement:</strong> Sellers do not receive payment until {BUYER_PROTECTION_HOLD_LABEL} after delivery tracking confirms package arrival.
-            </div>
-          </div>
-          <div className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle tnum text-meta font-semibold text-brand">
-              2
-            </span>
-            <div>
-              <strong className="text-text-primary">Significant Misdescription:</strong> If condition, measurements or authenticity differ significantly from listing photographs, you are entitled to a full return.
-            </div>
-          </div>
-          <div className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle tnum text-meta font-semibold text-brand">
-              3
-            </span>
-            <div>
-              <strong className="text-text-primary">Physical Authentication:</strong> Luxury items over £150 undergo mandatory multi-point physical verification before dispatch to you.
-            </div>
-          </div>
-        </div>
+        {/* Plain ordered list — the filled roundels were decorative
+            chrome; the numerals themselves carry the sequence. */}
+        <ol className="list-decimal space-y-3.5 px-5 py-4 pl-9 text-caption leading-relaxed text-text-secondary marker:tnum marker:font-semibold marker:text-text-muted">
+          <li>
+            <strong className="text-text-primary">Escrow Settlement:</strong> Sellers do not receive payment until {BUYER_PROTECTION_HOLD_LABEL} after delivery tracking confirms package arrival.
+          </li>
+          <li>
+            <strong className="text-text-primary">Significant Misdescription:</strong> If condition, measurements or authenticity differ significantly from listing photographs, you are entitled to a full return.
+          </li>
+          <li>
+            <strong className="text-text-primary">Physical Authentication:</strong> Luxury items over £150 undergo mandatory multi-point physical verification before dispatch to you.
+          </li>
+        </ol>
       </Sheet>
     </div>
   );
