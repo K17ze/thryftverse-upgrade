@@ -2,10 +2,12 @@
 
 /**
  * Archive cards — the media-first tiles of the poster archive. Port of the
- * mobile PosterArchiveScreen card grammar: 9:16 frame cover, status pill
- * top-left ("Xh left" while live, "Archived" once expired), view + frame
- * count pills top-right, and a quiet relative-date footer with a delete
- * affordance on stories. Highlight cards carry a bookmark pill and title.
+ * mobile PosterArchiveScreen card grammar: 9:16 frame cover, a status
+ * badge top-left ("Xh left" while live, "Archived" once expired) — the
+ * only on-media mark, since status earns containment — and a quiet
+ * meta footer carrying the relative date plus the real frame/view
+ * counts, with a delete affordance on stories. Highlight cards carry a
+ * bookmark badge and title.
  */
 
 import Link from 'next/link';
@@ -41,28 +43,13 @@ function StatusPill({ children }: { children: React.ReactNode }) {
   return <MediaBadge>{children}</MediaBadge>;
 }
 
-function CountPills({
-  views,
-  frames,
-}: {
-  views?: number;
-  frames: number;
-}) {
-  if (!views && frames <= 1) return null;
-  return (
-    <span className="flex flex-col items-end gap-1">
-      {views ? (
-        <MediaBadge icon="eye" className="tnum">
-          {formatCount(views)}
-        </MediaBadge>
-      ) : null}
-      {frames > 1 ? (
-        <MediaBadge icon="layers" className="tnum">
-          {frames}
-        </MediaBadge>
-      ) : null}
-    </span>
-  );
+/** Frame/view counts as inline meta — "4 frames · 1.2k views". Renders
+ *  nothing when the run has one frame and no views. */
+function countsLabel(views: number | undefined, frames: number): string {
+  const parts: string[] = [];
+  if (frames > 1) parts.push(`${frames} frames`);
+  if (views) parts.push(`${formatCount(views)} views`);
+  return parts.join(' · ');
 }
 
 export function ArchiveStoryCard({
@@ -100,7 +87,7 @@ export function ArchiveStoryCard({
             className="h-full w-full media-zoom"
             fallbackIcon="image"
           />
-          <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2">
+          <div className="absolute inset-x-0 top-0 p-2">
             {isActive ? (
               <StatusPill>
                 <span suppressHydrationWarning className="tnum">
@@ -110,13 +97,17 @@ export function ArchiveStoryCard({
             ) : (
               <StatusPill>Archived</StatusPill>
             )}
-            <CountPills views={story.viewCount} frames={story.frames.length} />
           </div>
         </div>
       </Link>
       <div className="flex items-center justify-between pt-1.5">
-        <span suppressHydrationWarning className="text-meta text-text-muted">
+        {/* Date plus the real counts — the figures used to ride the
+            media as overlay chips duplicating this line. */}
+        <span suppressHydrationWarning className="clamp-1 text-meta text-text-muted">
           {relativeDate(story.createdAt)}
+          {countsLabel(story.viewCount, story.frames.length)
+            ? ` · ${countsLabel(story.viewCount, story.frames.length)}`
+            : ''}
         </span>
         <span className="-mr-2 -mt-1 flex items-center">
           <Link
@@ -163,17 +154,21 @@ export function ArchiveHighlightCard({
           className="h-full w-full media-zoom"
           fallbackIcon="bookmark"
         />
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2">
+        <div className="absolute inset-x-0 top-0 p-2">
           <StatusPill>
             <Icon name="bookmark" size={12} />
             Highlight
           </StatusPill>
-          <CountPills frames={highlight.frames.length} />
         </div>
       </div>
       <h3 className="clamp-1 pt-1.5 text-body font-medium text-text-primary">
         {highlight.title}
       </h3>
+      {highlight.frames.length > 1 ? (
+        <p className="tnum text-meta text-text-muted">
+          {highlight.frames.length} frames
+        </p>
+      ) : null}
     </Link>
   );
 }

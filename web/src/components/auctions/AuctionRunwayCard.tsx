@@ -3,10 +3,11 @@
 /**
  * AuctionRunwayCard — the live scope's dominant object, and its smaller
  * companions. Mirrors mobile's LiveComposition: the ending-soonest
- * auction takes the runway (large media, live pulse, urgency countdown
- * chip, price lockup and seller below on the canvas); the next two live
- * auctions stack beside it as supporting tiles. One stretched link per
- * surface — the whole card is the bid path.
+ * auction takes the runway (bare large media with the live pulse, then
+ * the tile's own meta grammar on canvas — urgency status line, title,
+ * seller, price lockup); the next two live auctions stack beside it as
+ * supporting tiles. One stretched link per surface — the whole card is
+ * the bid path.
  */
 
 import Link from 'next/link';
@@ -14,13 +15,12 @@ import type { AuctionViewModel, MyBidStatus } from '@/lib/contracts/auction';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { AuctionCountdownChip } from '@/components/auctions/AuctionCountdown';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import {
   auctionChipLabel,
   auctionChipUrgency,
-  ViewerBidChip,
+  auctionStatusTone,
   viewerStatusLabel,
   viewerStatusTone,
 } from '@/components/auctions/AuctionCard';
@@ -46,10 +46,12 @@ export function AuctionRunwayCard({
   const seller =
     auction.seller ?? (DATA_MODE === 'live' ? null : userById(auction.sellerId));
   const label = auctionChipLabel(auction);
-  const urgency = auctionChipUrgency(auction);
 
   return (
     <article className="group relative flex h-full flex-col">
+      {/* Bare media — live pulse + watch are the only overlays; the
+          countdown reads on the canvas with the rest of the lot's meta
+          (the tile grammar — nothing floats that the stack can't carry). */}
       <div className="relative aspect-landscape w-full overflow-hidden rounded-xl bg-surface-alt sm:aspect-hero lg:aspect-auto lg:min-h-80 lg:flex-1">
         <AppImage
           src={auction.image}
@@ -67,18 +69,14 @@ export function AuctionRunwayCard({
           variant="media"
           className="absolute right-1 top-1 z-[2]"
         />
-        <div className="absolute bottom-3 left-3">
-          <AuctionCountdownChip label={label} urgency={urgency} />
-        </div>
-        {/* Viewer position — the board's own status, opposite corner */}
-        {viewerStatus ? (
-          <div className="absolute bottom-3 right-3">
-            <ViewerBidChip status={viewerStatus} />
-          </div>
-        ) : null}
       </div>
 
-      <div className="flex items-end justify-between gap-4 px-1 pt-3">
+      {/* Status first — the same countdown line every board tile leads
+          its meta with; the board's shared now-clock ticks it. */}
+      <p className={`tnum px-1 pt-3 text-caption font-medium ${auctionStatusTone(auction)}`}>
+        {label}
+      </p>
+      <div className="flex items-end justify-between gap-4 px-1 pt-1">
         <div className="min-w-0">
           <p className="clamp-1 text-item-title font-semibold text-text-primary">
             {auction.title}
@@ -111,6 +109,13 @@ export function AuctionRunwayCard({
           </p>
           <p className="tnum text-meta text-text-muted">
             {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
+            {/* Viewer position — the board's own status rides the bid
+                line, same as the compact tile and the supporting tile. */}
+            {viewerStatus ? (
+              <span className={`font-semibold ${viewerStatusTone(viewerStatus)}`}>
+                {' '}· {viewerStatusLabel(viewerStatus)}
+              </span>
+            ) : null}
           </p>
         </div>
       </div>

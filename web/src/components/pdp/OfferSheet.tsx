@@ -8,12 +8,11 @@
  * Offers surface and the chat thread for counter-offers.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { AppImage } from '@/components/ui/AppImage';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { Button } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import type { Listing } from '@/lib/contracts/domain';
 import { MAX_OFFER_DISCOUNT_PCT, minOfferAmount } from '@/lib/commerce/offerRules';
@@ -297,11 +296,18 @@ export function OfferSheet({
                 Offers can be up to {MAX_OFFER_DISCOUNT_PCT}% below asking.
               </p>
             ) : null}
+            {/* Quick-set amounts commit a value, not a selection —
+                thin-outline buttons at field stroke rather than chips. */}
             <div className="mt-2.5 flex gap-1.5">
               {suggestions.map((s) => (
-                <Chip key={s.label} onClick={() => { setValue(String(s.amount)); setError(''); }}>
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={() => { setValue(String(s.amount)); setError(''); }}
+                  className="pressable rounded-md border border-border px-2.5 py-1 text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary"
+                >
                   {s.label} · <span className="tnum">{formatPrice(s.amount)}</span>
-                </Chip>
+                </button>
               ))}
             </div>
           </div>
@@ -312,17 +318,36 @@ export function OfferSheet({
             <p className="text-label text-text-secondary">
               Valid for
             </p>
-            <div className="mt-2 flex gap-1.5" role="group" aria-label="Offer expiry">
-              {EXPIRY_OPTIONS.map((hours) => (
-                <Chip
-                  key={hours}
-                  selected={expiryHours === hours}
-                  onClick={() => setExpiryHours(hours)}
-                  aria-label={`Offer valid for ${hours} hours`}
-                >
-                  {hours}h
-                </Chip>
-              ))}
+            {/* Expiry is single-select — text-toggle grammar with
+                hairline separators; the active option carries weight. */}
+            <div
+              className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1"
+              role="group"
+              aria-label="Offer expiry"
+            >
+              {EXPIRY_OPTIONS.map((hours, index) => {
+                const active = expiryHours === hours;
+                return (
+                  <Fragment key={hours}>
+                    {index > 0 ? (
+                      <span aria-hidden className="h-3.5 w-px bg-border-subtle" />
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setExpiryHours(hours)}
+                      aria-label={`Offer valid for ${hours} hours`}
+                      className={`pressable relative text-body after:absolute after:-inset-y-1 after:content-[""] ${
+                        active
+                          ? 'font-semibold text-text-primary'
+                          : 'font-medium text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {hours}h
+                    </button>
+                  </Fragment>
+                );
+              })}
             </div>
             <p className="mt-1.5 text-meta text-text-muted">
               The seller has {expiryHours} hours to respond.

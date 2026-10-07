@@ -462,12 +462,23 @@ function AuctionDeadlineChip({ listing }: { listing: Listing }) {
         href={`/auctions/${vm.id}`}
         suppressHydrationWarning
         aria-label={`${vm.lifecycle === 'live' ? 'Live auction' : 'Auction'} — ${label}`}
-        className={`pressable absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-caption font-semibold text-scrim-text-primary after:absolute after:-inset-2 after:content-[''] ${
-          urgency === 'soon' || urgency === 'final' ? 'bg-danger' : 'bg-overlay'
-        }`}
+        className="pressable absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-overlay px-2.5 py-1.5 text-caption font-semibold text-scrim-text-primary after:absolute after:-inset-2 after:content-['']"
       >
         <Icon name="auction" size={14} />
-        <span className="tnum">{label}</span>
+        {/* Urgency rides the text tone, not a louder fill — the same
+            quiet scrim grammar as AuctionCountdownChip. */}
+        <span
+          suppressHydrationWarning
+          className={`tnum ${
+            urgency === 'final'
+              ? 'text-scrim-danger'
+              : urgency === 'soon'
+                ? 'text-scrim-warning'
+                : ''
+          }`}
+        >
+          {label}
+        </span>
       </Link>
     );
   }

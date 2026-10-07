@@ -18,7 +18,6 @@ import type {
 } from '@/lib/contracts/auction';
 import { AppImage } from '@/components/ui/AppImage';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO } from '@/lib/utils/media';
-import { MediaBadge } from '@/components/ui/MediaBadge';
 import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
 import { LiveBadge } from '@/components/live/LiveBadge';
@@ -87,7 +86,7 @@ export function auctionChipUrgency(auction: AuctionViewModel): CountdownUrgency 
  * ledger's outcome tones: a settled run reads secondary, a reserve miss
  * or expired payment reads amber, a cancelled or dead run reads muted.
  */
-function auctionStatusTone(auction: AuctionViewModel): string {
+export function auctionStatusTone(auction: AuctionViewModel): string {
   const urgency = auctionChipUrgency(auction);
   if (urgency === 'ended') {
     const outcome = auctionOutcome(auction);
@@ -116,14 +115,6 @@ const VIEWER_STATUS_LABEL: Record<MyBidStatus, string> = {
   lost: 'Lost',
 };
 
-const VIEWER_CHIP_TONE: Record<MyBidStatus, string> = {
-  winning: 'text-success-text',
-  active: 'text-scrim-text-primary',
-  outbid: 'text-danger-text',
-  won: 'text-success-text',
-  lost: 'text-danger-text',
-};
-
 export function viewerStatusLabel(status: MyBidStatus): string {
   return VIEWER_STATUS_LABEL[status];
 }
@@ -135,19 +126,6 @@ export function viewerStatusTone(status: MyBidStatus): string {
     : status === 'active'
       ? 'text-text-secondary'
       : 'text-success-text';
-}
-
-/** Scrim chip on media — the countdown chip's grammar, minus the clock.
- *  Used by the runway card where the media edge has room for it; compact
- *  tiles carry the same status inline on the bid line. */
-export function ViewerBidChip({ status }: { status: MyBidStatus }) {
-  return (
-    <MediaBadge>
-      <span className={`drop-scrim ${VIEWER_CHIP_TONE[status]}`}>
-        {VIEWER_STATUS_LABEL[status]}
-      </span>
-    </MediaBadge>
-  );
 }
 
 interface AuctionCardProps {

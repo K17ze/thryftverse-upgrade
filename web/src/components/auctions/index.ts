@@ -2,7 +2,7 @@ export {
   AuctionCard,
   auctionChipLabel,
   auctionChipUrgency,
-  ViewerBidChip,
+  auctionStatusTone,
   viewerStatusLabel,
   viewerStatusTone,
 } from './AuctionCard';

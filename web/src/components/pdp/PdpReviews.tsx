@@ -16,14 +16,13 @@
  * star levels buyer reviews actually hit.
  */
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Listing, Review } from '@/lib/contracts/domain';
 import { useReviews, useReviewSummary } from '@/lib/hooks/queries';
 import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { Avatar } from '@/components/ui/Avatar';
-import { Chip } from '@/components/ui/Chip';
 import { PdpSectionTitle } from './PdpSectionTitle';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -348,31 +347,60 @@ export function PdpReviews({ listing }: PdpReviewsProps) {
       ) : null}
 
       {filterable ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <Chip
-            selected={ratingFilter == null}
+        /* Rating filter — the auctions text-toggle grammar: a quiet
+           group label, then options separated by hairlines with the
+           active one carrying weight, not a filled chip. */
+        <div
+          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1"
+          role="group"
+          aria-label="Filter by rating"
+        >
+          <span className="text-meta text-text-muted">Rating</span>
+          <button
+            type="button"
+            aria-pressed={ratingFilter == null}
             onClick={() => setRatingFilter(null)}
+            className={`pressable relative text-body after:absolute after:-inset-y-1 after:content-[""] ${
+              ratingFilter == null
+                ? 'font-semibold text-text-primary'
+                : 'font-medium text-text-secondary hover:text-text-primary'
+            }`}
           >
             All
-          </Chip>
-          {starLevels.map(({ star, count: levelCount }) => (
-            <Chip
-              key={star}
-              selected={ratingFilter === star}
-              aria-label={`${star} star reviews, ${levelCount} reviews`}
-              onClick={() =>
-                setRatingFilter((v) => (v === star ? null : star))
-              }
-            >
-              <Icon name="star" filled size={12} className="text-rating-star" />
-              {star}
-              {/* The histogram already carries the counts — duplicating
-                  them on the chip is label-everything chrome. */}
-              {!distribution ? (
-                <span className="tnum opacity-60">{levelCount}</span>
-              ) : null}
-            </Chip>
-          ))}
+          </button>
+          {starLevels.map(({ star, count: levelCount }) => {
+            const active = ratingFilter === star;
+            return (
+              <Fragment key={star}>
+                <span aria-hidden className="h-3.5 w-px bg-border-subtle" />
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`${star} star reviews, ${levelCount} reviews`}
+                  onClick={() =>
+                    setRatingFilter((v) => (v === star ? null : star))
+                  }
+                  className={`pressable relative inline-flex items-center gap-1 text-body after:absolute after:-inset-y-1 after:content-[""] ${
+                    active
+                      ? 'font-semibold text-text-primary'
+                      : 'font-medium text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <Icon name="star" filled size={12} className="text-rating-star" />
+                  {star}
+                  {/* The histogram already carries the counts —
+                      duplicating them here is label-everything
+                      chrome; the row fallback shows them only when
+                      the histogram itself can't. */}
+                  {!distribution ? (
+                    <span className="tnum font-normal text-text-muted">
+                      {levelCount}
+                    </span>
+                  ) : null}
+                </button>
+              </Fragment>
+            );
+          })}
         </div>
       ) : null}
 

@@ -42,7 +42,7 @@ export function AuctionsDiscoveryTail({
             {worlds.map((world) => (
               /* listitem wraps the button — the role on the control
                  itself would strip its implicit role (see EntryBand). */
-              <div key={world.categoryKey} role="listitem" className="shrink-0 snap-start">
+              <div key={world.categoryKey} role="listitem" className="w-40 shrink-0 snap-start sm:w-48">
                 <button
                   type="button"
                   onClick={() => onSelectCategory(world.categoryKey)}
@@ -50,24 +50,27 @@ export function AuctionsDiscoveryTail({
                   // text is the button's name. The composed
                   // "{name} — {n} auctions" label said the same thing in a
                   // different order, which axe reads as a WCAG 2.4.4 mismatch.
-                  className="pressable group relative block h-24 w-40 overflow-hidden rounded-lg bg-surface-alt sm:h-28 sm:w-48"
+                  className="pressable group block w-full"
                 >
-                  {world.representativeImageUrl ? (
-                    <AppImage
-                      src={world.representativeImageUrl}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 160px, 192px"
-                      className="h-full w-full media-zoom"
-                    />
-                  ) : null}
-                  <div className="absolute inset-0 bg-gradient-to-t from-media-overlay-scrim via-transparent to-transparent" />
-                  <span className="absolute bottom-2 left-2.5 right-2.5">
-                    <span className="block text-body-emphasis font-semibold text-scrim-text-primary">
+                  {/* Bare media + canvas meta — the board's own tile
+                      grammar; no scrim label over the cover. */}
+                  <span className="relative block h-24 w-full overflow-hidden rounded-lg bg-surface-alt sm:h-28">
+                    {world.representativeImageUrl ? (
+                      <AppImage
+                        src={world.representativeImageUrl}
+                        alt=""
+                        fill
+                        sizes="(max-width: 640px) 160px, 192px"
+                        className="h-full w-full media-zoom"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="mt-1.5 block px-0.5">
+                    <span className="clamp-1 block text-caption font-semibold text-text-primary">
                       {world.displayName}
                     </span>
                     {world.availableCount ? (
-                      <span className="tnum mt-0.5 block text-caption font-medium text-scrim-text-secondary">
+                      <span className="tnum mt-0.5 block text-meta text-text-muted">
                         {world.availableCount} auction{world.availableCount === 1 ? '' : 's'}
                       </span>
                     ) : null}

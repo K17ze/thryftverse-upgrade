@@ -33,6 +33,8 @@ export function FeaturedLotSkeleton() {
       className="mt-4 lg:mt-0"
     >
       <Skeleton className="h-40 rounded-xl sm:h-56 lg:h-64" />
+      <Skeleton className="mt-3 h-4 w-40" />
+      <Skeleton className="mt-1.5 h-6 w-2/3" />
     </div>
   );
 }

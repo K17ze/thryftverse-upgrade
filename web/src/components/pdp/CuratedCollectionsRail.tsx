@@ -18,8 +18,6 @@ import { fetchGalleriaCollection, fetchGalleriaCollections } from '@/lib/api/ser
 import { useSession } from '@/lib/session/SessionProvider';
 import { PdpSectionTitle } from './PdpSectionTitle';
 import { AppImage } from '@/components/ui/AppImage';
-import { Icon } from '@/components/ui/Icon';
-import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
@@ -82,14 +80,9 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
       className="border-t border-border-subtle py-6"
       aria-labelledby="pdp-collections"
     >
-      <div className="px-4 sm:px-6">
-        <p className="text-label text-text-muted">
-          Curated by ThryftVerse
-        </p>
-        <PdpSectionTitle id="pdp-collections" className="mt-1">
-          Featured in collections
-        </PdpSectionTitle>
-      </div>
+      <PdpSectionTitle id="pdp-collections" className="px-4 sm:px-6">
+        Featured in collections
+      </PdpSectionTitle>
       <Rail
         label="Collections featuring this item"
         count={featured.length}
@@ -98,47 +91,36 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
         {featured.map((c) => (
           /* listitem wraps the link — the role on the anchor itself
              would strip its implicit link role (see EntryBand). */
-          <div key={c.id} role="listitem" className="w-75 shrink-0 snap-start sm:w-80">
+          <div key={c.id} role="listitem" className="w-64 shrink-0 snap-start sm:w-72">
           <Link
             href={LIVE ? `/galleria/collection/${c.id}` : `/collection/${c.id}`}
             aria-label={`${c.title}. ${c.itemCount} pieces`}
-            className="pressable group flex min-h-29.5 w-full overflow-hidden rounded-lg border border-border bg-surface-alt"
+            className="pressable group block w-full"
             {...{ 'data-module-origin': 'pdp-collections' }}
           >
-            {/* Media — cover with a quiet pieces-count badge; the frame
-                clips the media-zoom edge so it never bleeds over copy. */}
-            <div className="relative w-26 shrink-0 overflow-hidden">
+            {/* Bare cover + canvas meta — the rail's tile grammar; no
+                framed card, no badge over the cover. */}
+            <div className="relative aspect-landscape w-full overflow-hidden rounded-lg bg-surface-alt">
               <AppImage
                 src={c.coverImageUri}
                 alt={c.title}
                 fill
                 className="h-full w-full media-zoom"
-                sizes="104px"
+                sizes="(max-width: 640px) 256px, 288px"
                 fallbackIcon="layers"
               />
-              <MediaBadge className="tnum absolute bottom-2 left-2">
+            </div>
+            <p className="clamp-1 mt-2 flex items-baseline justify-between gap-3 px-0.5 text-body-emphasis font-semibold text-text-primary">
+              <span className="clamp-1 min-w-0">{c.title}</span>
+              <span className="tnum shrink-0 text-meta font-normal text-text-muted">
                 {c.itemCount} {c.itemCount === 1 ? 'piece' : 'pieces'}
-              </MediaBadge>
-            </div>
-            {/* Copy — kicker, title, subtitle, open affordance */}
-            <div className="flex min-w-0 flex-1 items-center gap-3 p-3.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-label text-text-muted">
-                  Collection
-                </p>
-                <p className="clamp-1 mt-0.5 text-body-emphasis font-semibold text-text-primary">
-                  {c.title}
-                </p>
-                {c.subtitle ? (
-                  <p className="clamp-2 mt-0.5 text-meta text-text-muted">
-                    {c.subtitle}
-                  </p>
-                ) : null}
-              </div>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-text-primary">
-                <Icon name="forward" size={16} />
               </span>
-            </div>
+            </p>
+            {c.subtitle ? (
+              <p className="clamp-1 mt-0.5 px-0.5 text-meta text-text-muted">
+                {c.subtitle}
+              </p>
+            ) : null}
           </Link>
           </div>
         ))}

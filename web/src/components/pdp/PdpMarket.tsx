@@ -30,7 +30,6 @@ import {
 import { formatDuration } from '@/lib/data/fixtures-auctions';
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
-import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
@@ -362,17 +361,15 @@ export function PdpMarket({ listing }: PdpMarketProps) {
               const date = soldDate(comp.soldAt);
               return (
                 <div key={comp.id} role="listitem" className="w-32.5 shrink-0 sm:w-37.5">
-                  <div className="relative">
-                    <AppImage
-                      src={comp.image}
-                      alt={comp.title}
-                      sizes="150px"
-                      className="aspect-product w-full rounded-xl"
-                    />
-                    <MediaBadge className="absolute left-1.5 top-1.5 uppercase tracking-wide">
-                      Sold
-                    </MediaBadge>
-                  </div>
+                  {/* No "Sold" stamp on the media — the strip's own
+                      heading already states it; the badge restated the
+                      same fact on every card. */}
+                  <AppImage
+                    src={comp.image}
+                    alt={comp.title}
+                    sizes="150px"
+                    className="aspect-product w-full rounded-xl"
+                  />
                   <p className="clamp-1 mt-1.5 text-caption text-text-secondary">
                     {comp.brand ? `${comp.brand} — ` : ''}
                     {comp.title}

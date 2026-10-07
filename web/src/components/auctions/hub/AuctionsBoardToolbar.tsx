@@ -54,7 +54,7 @@ export function AuctionsBoardToolbar({
           placeholder="Search auctions"
           aria-label="Search auctions"
           enterKeyHint="search"
-          className="h-9 w-full rounded-full border border-border bg-input pl-9 pr-8 text-body text-input-text placeholder:text-text-muted focus:border-text-muted [&::-webkit-search-cancel-button]:hidden"
+          className="h-9 w-full rounded-md border border-border bg-input pl-9 pr-8 text-body text-input-text placeholder:text-text-muted focus:border-text-muted [&::-webkit-search-cancel-button]:hidden"
         />
         {queryInput ? (
           <button

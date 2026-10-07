@@ -168,8 +168,10 @@ export function ListingQA({ listing, isSellerBlocked = false }: ListingQAProps) 
         <PdpSectionTitle id="pdp-questions" className="flex-1">
           Questions &amp; answers
         </PdpSectionTitle>
+        {/* Count is plain meta text beside the title — a tinted pill
+            around a single digit is containment without meaning. */}
         {questionTotal > 0 ? (
-          <span className="tnum rounded-full bg-surface-alt px-2 py-0.5 text-meta text-text-muted">
+          <span className="tnum text-meta text-text-muted">
             {questionTotal}
           </span>
         ) : null}

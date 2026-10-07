@@ -14,7 +14,6 @@ import { LOOKS, userById } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
 import { fetchLooks, type LookWithCounts } from '@/lib/api/services/social';
 import { AppImage } from '@/components/ui/AppImage';
-import { Icon } from '@/components/ui/Icon';
 import { Rail } from '@/components/ui/Rail';
 import { PdpSectionTitle } from './PdpSectionTitle';
 
@@ -85,13 +84,9 @@ export function SeenInLooksRail({ listing }: SeenInLooksRailProps) {
 
   return (
     <section className="border-t border-border-subtle py-6" aria-labelledby="pdp-seen-in-looks">
-      <div className="flex items-center gap-1.5 px-4 sm:px-6">
-        <Icon name="eye" size={16} className="text-text-muted" />
-        <PdpSectionTitle id="pdp-seen-in-looks">Seen in Looks</PdpSectionTitle>
-      </div>
-      <p className="mb-3 mt-0.5 px-4 text-meta text-text-muted sm:px-6">
-        Styled by the community
-      </p>
+      <PdpSectionTitle id="pdp-seen-in-looks" className="mb-4 px-4 sm:px-6">
+        Seen in Looks
+      </PdpSectionTitle>
       <Rail label="Looks featuring this item" count={looks.length}>
         {looks.map((look) => (
           <LookCard key={look.id} look={look} />

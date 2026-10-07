@@ -1,5 +1,4 @@
 import React from 'react';
-import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import {
   type AuctionPriceBand,
@@ -89,21 +88,40 @@ export function AuctionsFilterSortBar({
               </button>
             ) : null}
           </label>
-          {(facets?.categories.length ?? 0) > 1
-            ? facets!.categories.map((category) => {
+          {(facets?.categories.length ?? 0) > 1 ? (
+            <div
+              className="flex flex-wrap items-center gap-x-2 gap-y-1"
+              role="group"
+              aria-label="Filter by category"
+            >
+              <span className="text-meta text-text-muted">Category</span>
+              {facets!.categories.map((category, index) => {
                 const active = selectedCategories.has(category.id);
                 return (
-                  <Chip
-                    key={category.id}
-                    selected={active}
-                    onClick={() => onToggleCategory(category.id)}
-                  >
-                    {category.label.charAt(0).toUpperCase() + category.label.slice(1)}
-                    <span className="tnum font-normal opacity-70">{category.count}</span>
-                  </Chip>
+                  <React.Fragment key={category.id}>
+                    {index > 0 ? (
+                      <span aria-hidden className="h-3.5 w-px bg-border-subtle" />
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onToggleCategory(category.id)}
+                      className={`pressable relative text-body after:absolute after:-inset-y-1 after:content-[""] ${
+                        active
+                          ? 'font-semibold text-text-primary'
+                          : 'font-medium text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {category.label.charAt(0).toUpperCase() + category.label.slice(1)}
+                      <span className="tnum font-normal text-text-muted">
+                        {' '}{category.count}
+                      </span>
+                    </button>
+                  </React.Fragment>
                 );
-              })
-            : null}
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -116,20 +134,31 @@ export function AuctionsFilterSortBar({
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
           {priceBands.length > 0 ? (
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1"
               role="group"
               aria-label="Filter by price"
             >
-              {priceBands.map((band) => {
+              <span className="text-meta text-text-muted">Price</span>
+              {priceBands.map((band, index) => {
                 const active = priceBand?.key === band.key;
                 return (
-                  <Chip
-                    key={band.key}
-                    selected={active}
-                    onClick={() => onSelectPrice(active ? null : band)}
-                  >
-                    {band.label}
-                  </Chip>
+                  <React.Fragment key={band.key}>
+                    {index > 0 ? (
+                      <span aria-hidden className="h-3.5 w-px bg-border-subtle" />
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onSelectPrice(active ? null : band)}
+                      className={`pressable relative text-body after:absolute after:-inset-y-1 after:content-[""] ${
+                        active
+                          ? 'font-semibold text-text-primary'
+                          : 'font-medium text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {band.label}
+                    </button>
+                  </React.Fragment>
                 );
               })}
             </div>
