@@ -26,7 +26,7 @@ export function HostGate() {
         <Button variant="primary" size="lg" fullWidth onClick={() => router.push('/auth/signup')}>
           Create account
         </Button>
-        <Button variant="secondary" size="md" fullWidth onClick={() => router.push('/auth/login')}>
+        <Button variant="outline" size="md" fullWidth onClick={() => router.push('/auth/login')}>
           Log in
         </Button>
         <Link

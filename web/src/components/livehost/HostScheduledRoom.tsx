@@ -39,7 +39,8 @@ export function HostScheduledRoom({ stream, onGoLive, goingLive }: HostScheduled
         <h1 className="clamp-1 min-w-0 flex-1 text-section-title font-semibold text-text-primary">
           {stream.session.title}
         </h1>
-        <span className="shrink-0 rounded-md bg-surface-alt px-2 py-1 text-label text-text-secondary">
+        {/* Quiet status word — only LIVE earns the badge. */}
+        <span className="shrink-0 text-label text-text-muted">
           Scheduled
         </span>
       </div>

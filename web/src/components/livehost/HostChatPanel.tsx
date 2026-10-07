@@ -104,7 +104,7 @@ export function HostChatPanel({ sessionId, active }: HostChatPanelProps) {
       </div>
 
       {pinned ? (
-        <div className="mb-2 flex items-start gap-2 rounded-md border border-border bg-surface-alt px-3 py-2">
+        <div className="mb-2 flex items-start gap-2 rounded-md border border-border px-3 py-2">
           <Icon name="pin" filled size={14} className="mt-0.5 shrink-0 text-text-secondary" />
           <p className="min-w-0 flex-1 text-caption text-text-primary">
             <span className="font-semibold">{pinned.user}</span> {pinned.text}

@@ -12,7 +12,6 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { formatCount, formatPrice, timeAgo } from '@/lib/utils/format';
@@ -223,21 +222,23 @@ export function ListingActionsCell({
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
       {row.status === 'active' && onBump ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="trending"
+        // Same quiet text-button grammar as the sibling row actions —
+        // the cooldown label itself says why it's disabled (aria-label
+        // carries the detail; no native title tooltip).
+        <button
+          type="button"
           onClick={() => onBump(row)}
           disabled={cooldown > 0}
-          title={cooldown > 0 ? 'One bump per item every 24 hours' : 'Resurface this listing in feeds'}
           aria-label={
             cooldown > 0
-              ? `${bumpCooldownLabel(cooldown)} for ${listing.title}`
-              : `Bump ${listing.title}`
+              ? `${bumpCooldownLabel(cooldown)} — one bump per item every 24 hours — for ${listing.title}`
+              : `Bump ${listing.title} — resurface it in feeds`
           }
+          className="pressable inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt disabled:opacity-50"
         >
+          <Icon name="trending" size={16} className="text-text-muted" />
           {cooldown > 0 ? bumpCooldownLabel(cooldown) : 'Bump'}
-        </Button>
+        </button>
       ) : null}
 
       {row.status === 'active' || row.status === 'paused' ? (

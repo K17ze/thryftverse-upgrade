@@ -44,7 +44,9 @@ export function YourShowRow({ session }: { session: LiveSession }) {
         {session.status === 'live' ? (
           <LiveBadge className="shrink-0" />
         ) : (
-          <span className="shrink-0 rounded-md bg-surface-alt px-2 py-1 text-label text-text-secondary">
+          // A word is enough — the row already reads as its own object;
+          // only LIVE earns the badge.
+          <span className="shrink-0 text-label text-text-muted">
             {session.status === 'upcoming' ? 'Scheduled' : 'Replay'}
           </span>
         )}

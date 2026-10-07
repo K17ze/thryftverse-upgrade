@@ -35,7 +35,7 @@ export function SellFeedPreviewAside({
         Updates as you edit — this is the tile buyers see in discovery.
       </p>
       <Button
-        variant="secondary"
+        variant="outline"
         size="md"
         className="mt-4 w-full max-w-75"
         onClick={onPreview}

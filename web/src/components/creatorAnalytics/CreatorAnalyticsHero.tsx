@@ -43,41 +43,28 @@ export function CreatorAnalyticsHero({
         </span>
       </div>
 
-      {/* Period switch in flight */}
+      {/* Period switch in flight — a quiet line, not a banner box */}
       {stalePeriod ? (
-        <div className="mt-4 rounded-lg bg-surface-alt px-3 py-2">
-          <p className="text-meta text-text-muted">
-            Showing previous period · updating…
-          </p>
-        </div>
+        <p className="mt-4 text-meta text-text-muted">
+          Showing previous period · updating…
+        </p>
       ) : null}
 
-      {/* 2. Views hero — media-anchored when top content carries a real thumbnail, flat otherwise */}
-      {heroThumbnail ? (
-        <section className="relative mt-5 overflow-hidden rounded-xl">
-          <AppImage
-            src={heroThumbnail}
-            alt="Top content this period"
-            className="aspect-video"
-            sizes="(max-width: 768px) 100vw, 768px"
-            fallbackIcon="image"
-          />
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-gradient-to-b from-scrim-ink/15 via-scrim-ink/25 to-scrim-ink/60"
-          />
-          <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-            <p className="text-meta text-scrim-text-secondary">Views</p>
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="tnum text-screen-title font-bold text-scrim-text-primary">
-                {formatCount(summary.summary.views.value)}
-              </span>
-              <HeroDelta changeRatio={summary.summary.views.changeRatio} onMedia />
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="mt-5">
+      {/* 2. Views hero — the stat is typography; a top-content thumb
+          rides beside it as bare media, never a scrim behind the number. */}
+      <section className="mt-5 flex items-center gap-4 sm:gap-5" aria-label="Views this period">
+        {heroThumbnail ? (
+          <span className="relative h-20 w-15 shrink-0 overflow-hidden rounded-md bg-surface-alt sm:h-24 sm:w-18">
+            <AppImage
+              src={heroThumbnail}
+              alt="Top content this period"
+              fill
+              sizes="96px"
+              fallbackIcon="image"
+            />
+          </span>
+        ) : null}
+        <div>
           <p className="text-meta text-text-secondary">Views</p>
           <div className="mt-1 flex items-baseline gap-2.5">
             <span className="tnum text-screen-title font-bold text-text-primary">
@@ -85,8 +72,8 @@ export function CreatorAnalyticsHero({
             </span>
             <HeroDelta changeRatio={summary.summary.views.changeRatio} />
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* 3. Comparison context — one line, not per-metric badges */}
       <p className="mt-2 text-meta text-text-muted">

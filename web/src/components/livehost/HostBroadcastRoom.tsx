@@ -239,7 +239,7 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
                         'No video is being broadcast — the show is still live for chat and bids.'}
                     </p>
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
                       onClick={retryMedia}
                     >

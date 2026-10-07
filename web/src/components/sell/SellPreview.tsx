@@ -321,7 +321,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
       {/* Commit row — the mobile preview footer's job: back to the editor,
           or publish. */}
       <div className="mt-10 flex flex-col-reverse gap-3 border-t border-border-subtle pt-6 sm:flex-row sm:justify-end">
-        <Button variant="secondary" size="lg" icon="back" onClick={onBack}>
+        <Button variant="outline" size="lg" icon="back" onClick={onBack}>
           Keep editing
         </Button>
         <Button variant="primary" size="lg" onClick={onPublish} disabled={publishing}>

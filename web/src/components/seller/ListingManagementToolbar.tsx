@@ -7,6 +7,7 @@
  * truthful count of what's in view.
  */
 
+import React from 'react';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type {
   ListingSortKey,
@@ -53,25 +54,29 @@ export function ListingManagementToolbar({
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
       <SegmentedControl options={options} value={filter} onChange={onFilter} />
-      <div className="flex items-center gap-1" role="group" aria-label="Sort listings">
+      <div className="flex items-center gap-x-2" role="group" aria-label="Sort listings">
         <span className="mr-1 text-meta text-text-muted">
           {visibleCount} of {totalCount}
         </span>
         <span className="text-meta text-text-muted">Sort</span>
-        {SORTS.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            onClick={() => onSort(s.key)}
-            aria-pressed={sort === s.key}
-            className={`pressable rounded-sm px-2 py-1 text-meta font-semibold ${
-              sort === s.key
-                ? 'bg-surface-alt text-text-primary'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
-          >
-            {s.label}
-          </button>
+        {SORTS.map((s, index) => (
+          <React.Fragment key={s.key}>
+            {index > 0 ? (
+              <span aria-hidden className="h-3 w-px bg-border-subtle" />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onSort(s.key)}
+              aria-pressed={sort === s.key}
+              className={`pressable relative text-meta after:absolute after:-inset-y-1 after:content-[""] ${
+                sort === s.key
+                  ? 'font-semibold text-text-primary'
+                  : 'font-medium text-text-muted hover:text-text-primary'
+              }`}
+            >
+              {s.label}
+            </button>
+          </React.Fragment>
         ))}
       </div>
     </div>

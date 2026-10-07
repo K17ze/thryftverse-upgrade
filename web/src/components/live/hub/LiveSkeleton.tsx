@@ -17,7 +17,13 @@ export function LiveSkeleton() {
       <div>
         <Skeleton className="mb-3 h-6 w-28" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,8fr)_minmax(0,5fr)] lg:gap-8">
-          <Skeleton className="aspect-landscape w-full rounded-xl sm:aspect-video lg:max-h-140" />
+          <div>
+            <Skeleton className="aspect-landscape w-full rounded-xl sm:aspect-video lg:max-h-140" />
+            {/* The lockup under the media — floats onto it from sm, so
+                the stub only shows below the breakpoint. */}
+            <Skeleton className="mt-3 h-4 w-40 sm:hidden" />
+            <Skeleton className="mt-2 h-6 w-2/3 sm:hidden" />
+          </div>
           <div className="hidden lg:block">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3 py-2.5">

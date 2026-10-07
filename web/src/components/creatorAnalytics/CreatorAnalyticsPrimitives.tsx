@@ -114,24 +114,16 @@ export function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function HeroDelta({
-  changeRatio,
-  onMedia,
-}: {
-  changeRatio: number | null;
-  onMedia?: boolean;
-}) {
+/** Delta as quiet toned text — the MetricDelta grammar: caret + %, the
+ *  tone carries direction. No tinted chip; a number isn't a status. */
+export function HeroDelta({ changeRatio }: { changeRatio: number | null }) {
   const label = formatDelta(changeRatio);
   if (!label) return null;
   const up = changeRatio !== null && changeRatio > 0;
   return (
     <span
-      className={`tnum inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-meta font-semibold ${
-        onMedia
-          ? 'bg-scrim-ink/35 text-scrim-text-primary'
-          : up
-            ? 'bg-brand-subtle text-success-text'
-            : 'bg-brand-subtle text-danger-text'
+      className={`tnum inline-flex items-center gap-1 text-meta font-semibold ${
+        up ? 'text-success-text' : 'text-danger-text'
       }`}
     >
       <Icon name={up ? 'arrowUp' : 'chevronDown'} size={12} />

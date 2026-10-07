@@ -64,7 +64,7 @@ export function ProgressStep({ source, onDone, live }: ProgressStepProps) {
               {live.error}
             </p>
             <div className="mt-6 flex gap-3">
-              <Button variant="secondary" onClick={live.onCancel}>
+              <Button variant="outline" onClick={live.onCancel}>
                 Cancel import
               </Button>
               <Button onClick={live.onRetry}>Try again</Button>

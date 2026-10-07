@@ -198,7 +198,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
           media.map((m) => (
             <span
               key={m.id}
-              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-surface-alt"
+              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-surface-alt"
             >
               <AppImage src={m.previewUrl as string} alt="" fill sizes="96px" />
             </span>
@@ -206,7 +206,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
         ) : (
           <span
             aria-hidden
-            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-surface-alt text-text-muted"
+            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-muted"
           >
             <Icon name="image" size={22} />
           </span>
@@ -216,7 +216,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
       {/* ── Seller decision — two-state, no chrome ── */}
       <div className="mt-5 flex gap-2">
         <Button
-          variant={decision === 'selected' ? 'primary' : 'secondary'}
+          variant={decision === 'selected' ? 'primary' : 'outline'}
           size="sm"
           disabled={saving}
           onClick={() => void applyPatch({ fields: {}, sellerDecision: 'selected' })}
@@ -224,7 +224,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
           Include
         </Button>
         <Button
-          variant={decision === 'excluded' ? 'primary' : 'secondary'}
+          variant={decision === 'excluded' ? 'primary' : 'outline'}
           size="sm"
           disabled={saving}
           onClick={() => void applyPatch({ fields: {}, sellerDecision: 'excluded' })}
@@ -428,7 +428,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
             className="mt-2 w-full rounded-md border border-border-subtle bg-transparent px-3 py-2 text-body text-text-primary outline-none focus:border-text-primary"
           />
           <div className="mt-3 flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setEditing(null)}>
+            <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
               Cancel
             </Button>
             <Button size="sm" disabled={saving} onClick={saveEdit}>
@@ -439,7 +439,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
       ) : null}
 
       <div className="mt-8 border-t border-border-subtle pt-5">
-        <Button variant="secondary" fullWidth onClick={() => onDone(dirty)}>
+        <Button variant="outline" fullWidth onClick={() => onDone(dirty)}>
           Back to review
         </Button>
       </div>

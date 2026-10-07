@@ -25,9 +25,11 @@ export function DraftResumeBanner({ record, onResume, onDiscard }: DraftResumeBa
   const photoCaveat = record.photos.some((u) => u.startsWith('blob:'));
 
   return (
+    // Hairline band, not a banner card — the same notice grammar as the
+    // rest of the utility surfaces.
     <div
       role="status"
-      className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-alt px-4 py-3"
+      className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-border-subtle py-3"
     >
       <Icon name="clock" size={16} className="shrink-0 text-text-muted" />
       <p className="min-w-0 flex-1 text-caption text-text-secondary">
@@ -38,7 +40,7 @@ export function DraftResumeBanner({ record, onResume, onDiscard }: DraftResumeBa
         ) : null}
       </p>
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={onResume}>
+        <Button variant="outline" size="sm" onClick={onResume}>
           Resume draft
         </Button>
         <button

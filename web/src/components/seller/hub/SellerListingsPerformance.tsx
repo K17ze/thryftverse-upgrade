@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppImage } from '@/components/ui/AppImage';
@@ -174,20 +174,26 @@ export function SellerListingsPerformance({ performance, currency, isLoading = f
         <h2 className="text-section-title font-semibold text-text-primary">Your listings</h2>
         {/* Compact sort — the chip group stands in for the folded
             sortable headers below sm; the headers take over from sm. */}
-        <div className="flex items-center gap-1 sm:hidden" role="group" aria-label="Sort listings">
+        <div className="flex items-center gap-x-2 sm:hidden" role="group" aria-label="Sort listings">
           <span className="text-meta text-text-muted">Sort</span>
-          {(['views', 'price', 'age'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => cycleSort(k)}
-              aria-pressed={sort?.key === k}
-              className={`pressable rounded-sm px-2 py-1 text-meta font-semibold capitalize ${
-                sort?.key === k ? 'bg-surface-alt text-text-primary' : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              {k}
-            </button>
+          {(['views', 'price', 'age'] as const).map((k, index) => (
+            <React.Fragment key={k}>
+              {index > 0 ? (
+                <span aria-hidden className="h-3 w-px bg-border-subtle" />
+              ) : null}
+              <button
+                type="button"
+                onClick={() => cycleSort(k)}
+                aria-pressed={sort?.key === k}
+                className={`pressable relative text-meta capitalize after:absolute after:-inset-y-1 after:content-[""] ${
+                  sort?.key === k
+                    ? 'font-semibold text-text-primary'
+                    : 'font-medium text-text-muted hover:text-text-primary'
+                }`}
+              >
+                {k}
+              </button>
+            </React.Fragment>
           ))}
         </div>
       </div>

@@ -78,7 +78,7 @@ export function ItemStep({
       <div>
         <h1 className="text-screen-title text-text-primary">Item not found</h1>
         <p className="mt-2 text-body text-text-secondary">This row is no longer in the import.</p>
-        <Button variant="secondary" size="md" className="mt-5" onClick={onBack}>
+        <Button variant="outline" size="md" className="mt-5" onClick={onBack}>
           Back to review
         </Button>
       </div>
@@ -323,7 +323,7 @@ export function ItemStep({
       {/* Issue navigator — pins at the foot when anything needs the
           seller; jumps land on the field, highlighted. */}
       {issues.length ? (
-        <div className="sticky bottom-4 mt-6 rounded-md border border-border bg-surface-elevated px-4 py-3 shadow-subtle">
+        <div className="sticky bottom-4 mt-6 rounded-md border border-border bg-surface-elevated px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <p className="tnum text-caption font-medium text-text-primary">
               {issues.length} issue{issues.length === 1 ? '' : 's'} on this item
@@ -350,7 +350,7 @@ export function ItemStep({
       ) : null}
 
       <div className="mt-6 flex justify-end gap-2">
-        <Button variant="secondary" size="md" onClick={onBack}>
+        <Button variant="outline" size="md" onClick={onBack}>
           Back to review
         </Button>
         <Button

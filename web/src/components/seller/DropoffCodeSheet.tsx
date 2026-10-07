@@ -105,7 +105,7 @@ export function DropoffCodeSheet({
               : 'Couldn’t load the drop-off code.'}
           </p>
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             className="mt-3"
             onClick={() => void liveCode.refetch()}

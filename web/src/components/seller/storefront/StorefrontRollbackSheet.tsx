@@ -35,7 +35,7 @@ export function StorefrontRollbackSheet({
           >
             Revert to draft
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Keep live
           </Button>
         </div>

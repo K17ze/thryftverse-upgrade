@@ -67,13 +67,16 @@ export function SellProgress({ steps }: SellProgressProps) {
                 aria-current={isCurrent ? 'step' : undefined}
                 className="pressable flex min-w-0 items-center gap-2"
               >
+                {/* State is what earns the mark — done gets the success
+                    tint, current gets the fill; pending steps are plain
+                    numerals, not circled chrome. */}
                 <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center text-micro font-semibold ${
                     step.done
-                      ? 'bg-success-subtle text-success-text'
+                      ? 'rounded-full bg-success-subtle text-success-text'
                       : isCurrent
-                        ? 'bg-brand text-text-inverse'
-                        : 'border border-border text-text-muted'
+                        ? 'rounded-full bg-brand text-text-inverse'
+                        : 'text-text-muted'
                   }`}
                 >
                   {step.done ? <Icon name="check" size={12} /> : i + 1}

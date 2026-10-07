@@ -43,7 +43,7 @@ export function ListingManageActionMenu({
     <div>
       {/* Primary cluster — share / preview / edit as quiet icon row. */}
       <div className="mt-4 flex items-center gap-1 lg:mt-0 lg:border-b lg:border-border-subtle lg:pb-4">
-        <Button variant="secondary" size="sm" icon="share" onClick={onShare}>
+        <Button variant="outline" size="sm" icon="share" onClick={onShare}>
           Share
         </Button>
         <Link

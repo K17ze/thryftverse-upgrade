@@ -119,10 +119,10 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
         >
           View listing
         </Button>
-        <Button variant="secondary" size="lg" icon="share" onClick={share}>
+        <Button variant="outline" size="lg" icon="share" onClick={share}>
           Share listing
         </Button>
-        <Button variant="secondary" size="lg" onClick={onListAnother}>
+        <Button variant="outline" size="lg" onClick={onListAnother}>
           Sell another
         </Button>
       </div>

@@ -132,7 +132,7 @@ export function FulfilmentRow({
                 Print label
               </Button>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 onClick={() => onMarkPosted(job)}
                 disabled={isMarking}

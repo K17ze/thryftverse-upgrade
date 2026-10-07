@@ -43,14 +43,12 @@ export function CreatorAnalyticsMetrics({
         />
       </section>
 
-      {/* Partial failure notice */}
+      {/* Partial failure notice — a quiet line, not a banner box */}
       {partialError ? (
-        <div className="mt-5 flex items-center gap-2 rounded-lg bg-surface-alt px-3 py-2">
+        <p className="mt-5 flex items-center gap-2 text-meta text-text-secondary">
           <Icon name="alert" size={14} className="shrink-0 text-warning-text" />
-          <p className="text-meta text-text-secondary">
-            Some details could not be loaded.
-          </p>
-        </div>
+          Some details could not be loaded.
+        </p>
       ) : null}
     </>
   );

@@ -94,7 +94,7 @@ export function HostLotBoard({ sessionId, live }: HostLotBoardProps) {
       />
 
       <Button
-        variant="secondary"
+        variant="outline"
         size="sm"
         icon="plus"
         onClick={() => setPickerOpen(true)}

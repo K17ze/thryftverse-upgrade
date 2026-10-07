@@ -104,7 +104,7 @@ export function RevenueChart({
       </svg>
       {active ? (
         <div
-          className="pointer-events-none absolute top-0 z-elevated -translate-x-1/2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 shadow-subtle"
+          className="pointer-events-none absolute top-0 z-elevated -translate-x-1/2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5"
           style={{ left: `${Math.min(85, Math.max(15, ((active.x + active.w / 2) / W) * 100))}%` }}
         >
           <p className="text-numeric-meta text-text-primary">

@@ -3,7 +3,8 @@
 /**
  * ReminderToggle — the persisted "Remind me" control behind the schedule
  * and the Coming up rail. One grammar for both placements: set state reads
- * as set (brand-subtle fill + check), not set is a quiet surface chip. The
+ * as set (brand-subtle fill + check), not set is a thin outline — fill is
+ * reserved for the applied token. The
  * flag persists through the liveReminders store; live mode also patches
  * the session cache. Toast copy lives here so every placement agrees.
  */
@@ -52,7 +53,7 @@ export function ReminderToggle({ session, className = '' }: ReminderToggleProps)
       className={`pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-caption font-semibold ${
         isReminded
           ? 'bg-brand-subtle text-text-primary'
-          : 'bg-surface-alt text-text-primary hover:bg-surface-raised'
+          : 'border border-border bg-transparent text-text-primary hover:border-text-muted'
       } ${className ?? ''}`}
     >
       <Icon name={isReminded ? 'check' : 'notifications'} size={14} filled={isReminded} />

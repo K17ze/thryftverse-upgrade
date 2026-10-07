@@ -202,7 +202,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
               >
                 Delete
               </Button>
-              <Button variant="secondary" onClick={() => setConfirmDelete(null)}>
+              <Button variant="outline" onClick={() => setConfirmDelete(null)}>
                 Keep
               </Button>
             </div>

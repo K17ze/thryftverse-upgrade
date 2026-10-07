@@ -232,7 +232,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={disabled}
-            className="pressable flex aspect-product w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface-alt/60 text-text-secondary transition-colors hover:border-text-muted hover:text-text-primary"
+            className="pressable flex aspect-product w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border text-text-secondary transition-colors hover:border-text-muted hover:text-text-primary"
           >
             <Icon name="camera" size={32} />
             <span className="text-body-emphasis font-medium">Add photo or video</span>

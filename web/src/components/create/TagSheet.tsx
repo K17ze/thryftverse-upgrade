@@ -48,7 +48,7 @@ export function TagSheet({ open, onClose, selectedIds, onToggle }: TagSheetProps
           <div className="flex flex-col items-center py-10 text-center">
             <Icon name="warning" size={22} className="text-text-muted" />
             <p className="mt-3 text-body text-text-secondary">Your listings couldn’t be loaded.</p>
-            <Button variant="secondary" size="sm" className="mt-4" onClick={() => void refetch()}>
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>
               Retry
             </Button>
           </div>

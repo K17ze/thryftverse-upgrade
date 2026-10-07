@@ -76,13 +76,15 @@ function ReplayCard({
         </div>
       </Link>
       {onPlay ? (
+        // Bare glyph + scrim drop — the TileQuickActions grammar; no
+        // chrome circle on media.
         <button
           type="button"
           onClick={() => onPlay(s)}
           aria-label={`Quick view — ${s.title}`}
-          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-overlay text-scrim-text-primary opacity-0 transition-opacity duration-150 hover:bg-scrim-text-primary/10 focus-visible:opacity-100 group-hover:opacity-100"
+          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center text-scrim-text-primary opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-hover:opacity-100"
         >
-          <Icon name="eye" size={18} />
+          <Icon name="eye" size={18} className="drop-scrim" />
         </button>
       ) : null}
     </article>

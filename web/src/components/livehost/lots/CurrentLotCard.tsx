@@ -61,7 +61,7 @@ export function CurrentLotCard({
               : `Starts at ${formatPrice(onTable.startPrice)}`}
           </p>
         </div>
-        <span className="shrink-0 rounded-md bg-surface-alt px-1.5 py-0.5 text-label text-text-muted">
+        <span className="shrink-0 text-label text-text-muted">
           {STATUS_LABEL[tableStatus ?? 'scheduled']}
         </span>
       </div>
@@ -85,7 +85,7 @@ export function CurrentLotCard({
         {tableStatus === 'open' || tableStatus === 'closing' ? (
           <>
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={() => closeLot(onTable)}
               disabled={tableBusy}

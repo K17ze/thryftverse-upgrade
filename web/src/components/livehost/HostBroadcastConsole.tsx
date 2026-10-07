@@ -185,7 +185,7 @@ export function HostBroadcastConsole({ streamId }: { streamId: string }) {
         body="The session lookup failed — check your connection and try again."
       >
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           onClick={() => {
             setAccess('loading');

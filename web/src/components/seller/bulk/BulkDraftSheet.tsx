@@ -117,7 +117,7 @@ export function BulkDraftSheet({ open, draft, onSave, onClose }: BulkDraftSheetP
                   )
                 }
                 aria-label={`Remove photo ${i + 1}`}
-                className="pressable absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-surface-elevated text-text-primary shadow-subtle"
+                className="pressable absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-elevated text-text-primary"
               >
                 <Icon name="close" size={12} />
               </button>
