@@ -19,7 +19,15 @@
  * stacked as shelves ahead of it.
  */
 
-import { Fragment, Suspense, useCallback, useMemo, useState } from 'react';
+import {
+  Fragment,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Loading from './loading';
@@ -41,7 +49,7 @@ import { FeedControlsProvider } from '@/components/feed/FeedControls';
 import { rankFeedUnits } from '@/components/home/rankFeed';
 import { useExploreFeed } from '@/lib/hooks/feed-queries';
 import { useLoadMoreSentinel } from '@/lib/hooks/useLoadMoreSentinel';
-import { useFeedPrefs } from '@/lib/feedPrefs';
+import { moduleSuppressed, useFeedPrefs } from '@/lib/feedPrefs';
 import { useHydrated } from '@/lib/store/useStore';
 import { DATA_MODE } from '@/lib/api/client';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
@@ -51,16 +59,123 @@ export default function ExplorePage() {
 }
 
 /** Merchandising breaks inside the compact feed — keyed by the unit
- *  count they follow (the same rule ExploreFeedCanvas uses at lg+). */
-const MOBILE_BANDS: { after: number; Module: React.ComponentType }[] = [
-  { after: 8, Module: CategoryShelf },
-  { after: 20, Module: ThemeRows },
+ *  count they follow (the same rule ExploreFeedCanvas uses at lg+).
+ *  Each carries a stable module id for the shared fatigue channel
+ *  (lib/feedPrefs) — the same bookkeeping the home modules run through
+ *  ModuleSection. */
+const MOBILE_BANDS: {
+  after: number;
+  moduleId: string;
+  Module: React.ComponentType;
+}[] = [
+  { after: 8, moduleId: 'explore.department-shelf', Module: CategoryShelf },
+  { after: 20, moduleId: 'explore.theme-rows', Module: ThemeRows },
 ];
+
+/**
+ * ExploreBand — a merchandising band wrapped in the module-fatigue
+ * channel (Pinterest's module-relevance grammar, shared with home):
+ * each time the band actually scrolls into view counts one impression;
+ * after MODULE_FATIGUE_IMPRESSIONS ignored views it suppresses for the
+ * 48h decay window; any real engagement (a link/button activation
+ * inside the band) resets the streak. Suppression is hydration-gated so
+ * SSR always renders the band and only a hydrated client can drop it —
+ * the fatigued state is the member's own history, never a layout given.
+ */
+function ExploreBand({
+  moduleId,
+  children,
+}: {
+  moduleId: string;
+  children: React.ReactNode;
+}) {
+  const hydrated = useHydrated();
+  const dismissedModuleIds = useFeedPrefs((s) => s.dismissedModuleIds);
+  const moduleImpressions = useFeedPrefs((s) => s.moduleImpressions);
+  const moduleEngagements = useFeedPrefs((s) => s.moduleEngagements);
+  const moduleFatigueStamps = useFeedPrefs((s) => s.moduleFatigueStamps);
+  const noteModuleImpression = useFeedPrefs((s) => s.noteModuleImpression);
+  const noteModuleEngagement = useFeedPrefs((s) => s.noteModuleEngagement);
+
+  const suppressed =
+    hydrated &&
+    moduleSuppressed(
+      {
+        dismissedModuleIds,
+        moduleImpressions,
+        moduleEngagements,
+        moduleFatigueStamps,
+      },
+      moduleId,
+    );
+
+  // One impression per mount, and only once the band actually intersects
+  // the viewport — a module the member never scrolled to is not a view.
+  const counted = useRef(false);
+  const observer = useRef<IntersectionObserver | null>(null);
+  useEffect(
+    () => () => {
+      observer.current?.disconnect();
+      observer.current = null;
+    },
+    [],
+  );
+  const bandRef = useCallback(
+    (el: HTMLElement | null) => {
+      observer.current?.disconnect();
+      observer.current = null;
+      if (!el || counted.current) return;
+      if (typeof IntersectionObserver === 'undefined') {
+        counted.current = true;
+        noteModuleImpression(moduleId);
+        return;
+      }
+      observer.current = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting) && !counted.current) {
+          counted.current = true;
+          noteModuleImpression(moduleId);
+          observer.current?.disconnect();
+          observer.current = null;
+        }
+      });
+      observer.current.observe(el);
+    },
+    [moduleId, noteModuleImpression],
+  );
+
+  if (suppressed) return null;
+
+  return (
+    // Offscreen bands skip layout/paint; `auto` swaps the estimate for
+    // the real height after first render.
+    <div
+      ref={bandRef}
+      style={{
+        contentVisibility: 'auto',
+        containIntrinsicSize: 'auto 360px',
+      }}
+      onClickCapture={(e) => {
+        // A real activation inside the band (a department link, a theme
+        // row) is engagement — it resets the fatigue streak.
+        const target = e.target as HTMLElement;
+        if (target.closest('a[href],button')) noteModuleEngagement(moduleId);
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 function ExploreContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const columns = useMasonryColumns();
+  // One composition per viewport — the lg split-pane and the compact
+  // stacked feed never coexist (same rule as search's rail/sheet split).
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  // The lg+ canvas sits beside the discovery rail (236–248px + gap) —
+  // reserve it so the width-anchored column count resolves against the
+  // feed column's real width, not the window's.
+  const columns = useMasonryColumns(isDesktop ? 280 : 0);
   const {
     data,
     isLoading,
@@ -81,9 +196,6 @@ function ExploreContent() {
     const query = params.toString();
     router.push(query ? `/explore?${query}` : '/explore', { scroll: false });
   }, [router, searchParams]);
-  // One composition per viewport — the lg split-pane and the compact
-  // stacked feed never coexist (same rule as search's rail/sheet split).
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const hydrated = useHydrated();
   const hiddenIds = useFeedPrefs((s) => s.hiddenListingIds);
   const downweightedKeys = useFeedPrefs((s) => s.downweightedKeys);
@@ -353,17 +465,9 @@ function ExploreContent() {
                         />
                       ) : null}
                       {showBand ? (
-                        // Offscreen bands skip layout/paint; `auto`
-                        // swaps the estimate for the real height after
-                        // first render.
-                        <div
-                          style={{
-                            contentVisibility: 'auto',
-                            containIntrinsicSize: 'auto 360px',
-                          }}
-                        >
+                        <ExploreBand moduleId={band.moduleId}>
                           <band.Module />
-                        </div>
+                        </ExploreBand>
                       ) : null}
                     </Fragment>
                   );

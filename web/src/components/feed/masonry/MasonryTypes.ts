@@ -2,6 +2,7 @@ import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import {
   resolveCoverAspectRatio,
   resolveListingMediaAspectRatio,
+  clampFeedMediaAspectRatio,
   DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
 } from '@/lib/utils/media';
 import { DEFAULT_EDITORIAL_ASPECT_RATIO } from '../FeedUnits';
@@ -33,7 +34,13 @@ export interface MasonryGridProps {
 export function unitRatio(unit: DiscoveryFeedUnit): number {
   switch (unit.type) {
     case 'listing':
-      return resolveListingMediaAspectRatio(unit.listing) ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
+      // Feed clamp — the tile renders the same clamped ratio
+      // (ProductTile), so the span estimate must use it too or the
+      // column heights lie. Authored units keep their declared crops.
+      return clampFeedMediaAspectRatio(
+        resolveListingMediaAspectRatio(unit.listing) ??
+          DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
+      );
     case 'look':
       return resolveCoverAspectRatio(unit.coverAspectRatio, unit.coverWidth, unit.coverHeight) ?? 0.75;
     case 'poster':

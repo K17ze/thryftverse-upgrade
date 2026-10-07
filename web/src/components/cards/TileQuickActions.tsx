@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
 import { FeedItemMenu } from '@/components/feed/FeedItemMenu';
 import { useStore, useHydrated } from '@/lib/store/useStore';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
+import { getListingCoverUri } from '@/lib/utils/media';
 
 interface TileQuickActionsProps {
   item: DiscoveryListingSummary;
@@ -24,6 +26,10 @@ interface TileQuickActionsProps {
  */
 export function TileQuickActions({ item }: TileQuickActionsProps) {
   const { show } = useToast();
+  /** Cover image for the visual-search route — the same URL grammar
+   *  FeedItemMenu's "Find visually similar" uses. No image → no
+   *  affordance (there is nothing to query). */
+  const cover = getListingCoverUri(item.images);
   const { requireAuth } = useSignupWall();
   const hydrated = useHydrated();
   const wishlisted = useStore((s) => s.wishlist.includes(item.id));
@@ -113,6 +119,30 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
           />
         </button>
       )}
+      {/* Visual search — eBay's "shop visually similar" grammar: a bare
+          magnifier bottom-left on the media routing to /search/visual
+          with this tile's cover. Same reveal channel as the right
+          cluster (hover/focus-within on fine pointers, always on touch).
+          Kept on sold tiles deliberately — visual search IS the dead-end
+          recovery for a 1-of-1 item that's gone — and rendered on every
+          surface including /browse, where the feed-controls menu doesn't
+          exist. */}
+      {cover ? (
+        <div className="quick-actions absolute bottom-0 left-0 z-elevated flex items-center transition-opacity">
+          <Link
+            href={`/search/visual?image=${encodeURIComponent(cover)}`}
+            aria-label={`Find items visually similar to ${item.title}`}
+            onClick={(e) => e.stopPropagation()}
+            className="pressable flex h-11 w-11 items-center justify-center"
+          >
+            <Icon
+              name="search"
+              size={20}
+              className="text-scrim-text-primary drop-scrim"
+            />
+          </Link>
+        </div>
+      ) : null}
       <div className="quick-actions absolute bottom-0 right-0 z-elevated flex items-center transition-opacity">
         {/* Feed controls — renders only inside a feed surface (FeedControlsProvider); null everywhere else. */}
         <FeedItemMenu item={item} />

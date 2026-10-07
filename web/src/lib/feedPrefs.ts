@@ -62,22 +62,44 @@ export interface PriceCeiling {
 //    viewport — a module below the fold the user never reached is not a
 //    view.
 export const MODULE_FATIGUE_IMPRESSIONS = 8;
+/** Pinterest's fatigue window: after the threshold of ignored
+ *  impressions the module is hidden for this long, then becomes
+ *  eligible again. The window re-arms at the *latest* qualifying
+ *  impression — a re-served module that gets ignored once drops back
+ *  into suppression; one real engagement resets the whole streak. */
+export const MODULE_FATIGUE_DECAY_MS = 48 * 60 * 60 * 1000;
 
 /** Suppression check for one module id — explicit dismiss wins, then the
- *  never-engaged fatigue threshold. */
+ *  ignored-impressions fatigue channel inside its decay window.
+ *  `moduleFatigueStamps` is optional so legacy callers (home's
+ *  ModuleSection passes only the three count maps) keep the pre-decay
+ *  semantics: over-threshold with no stamp resolves by the old rule —
+ *  suppressed only if never engaged — because an absent timestamp can't
+ *  claim a window. Callers that pass stamps get the decay window: a
+ *  fatigued module re-serves once the window lapses and re-suppresses at
+ *  the next ignored impression (the stamp re-arms on every qualifying
+ *  impression). Engagement resets the streak by zeroing the impression
+ *  count — see noteModuleEngagement — so a stamped caller can re-fatigue
+ *  a module the member engaged with then went back to ignoring. */
 export function moduleSuppressed(
   state: {
     dismissedModuleIds: readonly string[];
     moduleImpressions: Record<string, number>;
     moduleEngagements: Record<string, number>;
+    moduleFatigueStamps?: Record<string, number>;
   },
   id: string,
+  now = Date.now(),
 ): boolean {
   if (state.dismissedModuleIds.includes(id)) return true;
-  return (
-    (state.moduleImpressions[id] ?? 0) >= MODULE_FATIGUE_IMPRESSIONS &&
-    (state.moduleEngagements[id] ?? 0) === 0
-  );
+  if ((state.moduleImpressions[id] ?? 0) < MODULE_FATIGUE_IMPRESSIONS) {
+    return false;
+  }
+  const stamp = state.moduleFatigueStamps?.[id];
+  if (stamp == null || stamp <= 0) {
+    return (state.moduleEngagements[id] ?? 0) === 0;
+  }
+  return now - stamp < MODULE_FATIGUE_DECAY_MS;
 }
 
 interface FeedPrefsState {
@@ -94,10 +116,15 @@ interface FeedPrefsState {
   priceCeilings: PriceCeiling[];
   /** Home module bands the user dismissed — the module never re-appears. */
   dismissedModuleIds: string[];
-  /** In-viewport impressions per module id — feeds the fatigue check. */
+  /** In-viewport impressions per module id — feeds the fatigue check.
+   *  Zeroed by engagement (it counts the *ignored streak*). */
   moduleImpressions: Record<string, number>;
-  /** Real content engagements per module id — one resets fatigue. */
+  /** Real content engagements per module id — lifetime count; the reset
+   *  lives on moduleImpressions. */
   moduleEngagements: Record<string, number>;
+  /** Epoch-ms of the latest impression that arrived at/over the fatigue
+   *  threshold — the decay window's anchor per module id. */
+  moduleFatigueStamps: Record<string, number>;
   hideListing: (id: string) => void;
   unhideListing: (id: string) => void;
   downweightKey: (key: string) => void;
@@ -176,6 +203,7 @@ export const useFeedPrefs = create<FeedPrefsState>()(
       dismissedModuleIds: [],
       moduleImpressions: {},
       moduleEngagements: {},
+      moduleFatigueStamps: {},
       hideListing: (id) =>
         set((s) =>
           s.hiddenListingIds.includes(id)
@@ -265,16 +293,28 @@ export const useFeedPrefs = create<FeedPrefsState>()(
           // Undo also re-arms the fatigue channel — a restored module
           // that immediately re-fatigued would make Undo feel broken.
           moduleImpressions: { ...s.moduleImpressions, [id]: 0 },
+          moduleFatigueStamps: { ...s.moduleFatigueStamps, [id]: 0 },
         })),
       noteModuleImpression: (id) => {
         const normalized = id.trim();
         if (!normalized) return;
-        set((s) => ({
-          moduleImpressions: {
-            ...s.moduleImpressions,
-            [normalized]: (s.moduleImpressions[normalized] ?? 0) + 1,
-          },
-        }));
+        set((s) => {
+          const count = (s.moduleImpressions[normalized] ?? 0) + 1;
+          return {
+            moduleImpressions: {
+              ...s.moduleImpressions,
+              [normalized]: count,
+            },
+            // The decay window re-arms at the latest qualifying
+            // impression — a module re-served after its window that is
+            // ignored again suppresses from *that* visit, not from the
+            // original crossing.
+            moduleFatigueStamps:
+              count >= MODULE_FATIGUE_IMPRESSIONS
+                ? { ...s.moduleFatigueStamps, [normalized]: Date.now() }
+                : s.moduleFatigueStamps,
+          };
+        });
       },
       noteModuleEngagement: (id) => {
         const normalized = id.trim();
@@ -284,6 +324,11 @@ export const useFeedPrefs = create<FeedPrefsState>()(
             ...s.moduleEngagements,
             [normalized]: (s.moduleEngagements[normalized] ?? 0) + 1,
           },
+          // Engagement resets the fatigue streak — the ignored count and
+          // its decay anchor start over; fatigue can re-accumulate only
+          // on a fresh run of ignored impressions.
+          moduleImpressions: { ...s.moduleImpressions, [normalized]: 0 },
+          moduleFatigueStamps: { ...s.moduleFatigueStamps, [normalized]: 0 },
         }));
       },
     }),
@@ -299,13 +344,15 @@ export const useFeedPrefs = create<FeedPrefsState>()(
         dismissedModuleIds: s.dismissedModuleIds,
         moduleImpressions: s.moduleImpressions,
         moduleEngagements: s.moduleEngagements,
+        moduleFatigueStamps: s.moduleFatigueStamps,
       }),
       // v2 added the reason record + derived facet dampens; v3 adds module
-      // dismissal/fatigue. The migrate is defensive: each field passes
-      // through only when its shape is provably right, so a corrupted or
-      // older payload can never wedge the store — they simply yield empty
-      // module/fatigue state.
-      version: 3,
+      // dismissal/fatigue; v4 adds the fatigue decay-window stamps. The
+      // migrate is defensive: each field passes through only when its
+      // shape is provably right, so a corrupted or older payload can
+      // never wedge the store — they simply yield empty module/fatigue
+      // state.
+      version: 4,
       migrate: (persisted): FeedPrefsState => {
         const old = persisted as Partial<FeedPrefsState> | undefined;
         const base = old && typeof old === 'object' ? old : {};
@@ -322,6 +369,7 @@ export const useFeedPrefs = create<FeedPrefsState>()(
           dismissedModuleIds: cleanStringArray(base.dismissedModuleIds),
           moduleImpressions: cleanCountMap(base.moduleImpressions),
           moduleEngagements: cleanCountMap(base.moduleEngagements),
+          moduleFatigueStamps: cleanCountMap(base.moduleFatigueStamps),
         } as FeedPrefsState;
       },
     },

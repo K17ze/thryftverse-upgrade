@@ -1,11 +1,13 @@
 'use client';
 
 /**
- * ProductTile — media-first tile: reserved aspect ratio, sold scrim,
- * on-media status via MediaBadge (Paused / video), Vinted-grammar heart
- * top-right (hover/focus-within reveal, permanent when wishlisted,
- * always visible on touch), hover crossfade to the second usable image
- * on desktop (single-image tiles keep the 3% media-zoom). Metadata budget:
+ * ProductTile — media-first tile: reserved aspect ratio (feed-clamped to
+ * the [0.75, 2.1] display band), sold scrim, on-media status via
+ * MediaBadge (Paused / video), Vinted-grammar heart top-right
+ * (hover/focus-within reveal, permanent when wishlisted, always visible
+ * on touch), and a ≤4-frame photo pager on hover-capable pointers
+ * (dots + edge chevrons + swipe — TilePhotoPager). Single-image tiles
+ * keep the 3% media-zoom; touch keeps the single-image tile. Metadata budget:
  * disclosure → brand → title → size·condition → price + was/free
  * delivery. Media stays bare (Vinted/Grailed grammar) — seller lives on
  * the PDP by default; discovery walls opt into seller presence via
@@ -20,7 +22,7 @@
  */
 
 import Link from 'next/link';
-import { memo } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import type { DiscoveryListingSummary } from '@/lib/contracts/domain';
 import { useTransitionLink } from '@/lib/transitions';
 import { AppImage } from '@/components/ui/AppImage';
@@ -28,9 +30,9 @@ import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SoldOverlay } from '@/components/ui/SoldOverlay';
 import {
   getListingCoverUri,
-  getMediaRecordForUri,
   getPrimaryMedia,
   resolveListingMediaAspectRatio,
+  clampFeedMediaAspectRatio,
   DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
   isVideoUri,
   isUsableUri,
@@ -40,13 +42,13 @@ import { listingTileAlt } from '@/lib/utils/listingAlt';
 import { TileVideo } from './TileVideo';
 import { TileQuickActions } from './TileQuickActions';
 import { TileMetadata } from './TileMetadata';
+import { TilePhotoPager, TILE_PAGER_MAX_FRAMES } from './TilePhotoPager';
 
 /** Media `sizes` for a tile inside the shared masonry/result grids —
- *  one rung per useMasonryColumns breakpoint (2 → 3 → 4 → 5 → 6 cols) so
- *  the browser fetches the rendition that matches the real rendered
- *  width. Fixed-width rails override with their own slot size. */
-export const PRODUCT_TILE_SIZES =
-  '(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 16vw';
+ *  the column model is width-anchored (~250px target, useMasonryColumns),
+ *  so past the 2-up floor the slot is a fixed ~250px at every viewport.
+ *  Fixed-width rails override with their own slot size. */
+export const PRODUCT_TILE_SIZES = '(max-width: 624px) 50vw, 250px';
 
 export interface ProductTileProps {
   item: DiscoveryListingSummary;
@@ -95,20 +97,80 @@ function ProductTileImpl({
    *  TileVideo; a non-cover video just earns the play badge. */
   const coverIsVideo = isVideoUri(cover);
   const hasVideo = usableImages.some(isVideoUri);
+  // Feed display clamp (Pinterest F3): a caller-declared slot wins
+  // (authored crop), otherwise the file's own ratio is clamped into the
+  // feed band so an extreme frame can't own a column. The PDP gallery
+  // resolves the unclamped ratio — the display clamp never rewrites the
+  // data.
   const ratio =
     aspectRatio ??
-    resolveListingMediaAspectRatio(item) ??
-    DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
+    clampFeedMediaAspectRatio(
+      resolveListingMediaAspectRatio(item) ??
+        DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
+    );
 
   const isPaused = item.status === 'paused';
-  /** Desktop hover crossfade: a second still image swaps in; video
-   *  covers and single-image tiles keep the plain zoom instead. */
-  const altImage = coverIsVideo
-    ? undefined
-    : usableImages.find((u) => u !== cover && !isVideoUri(u));
-  /** Per-image record for the hover frame — its own dims, not the
-   *  cover's. */
-  const altMedia = altImage ? getMediaRecordForUri(item.media, altImage) : null;
+
+  /**
+   * Multi-photo pager (eBay F1): tiles with ≥2 still frames get an
+   * in-place carousel — ≤4-dot row + edge chevrons on hover/focus,
+   * horizontal swipe on the stretched-link surface, arrow keys inside
+   * the carousel. Video covers own the tile instead (a video frame is
+   * the browse experience, and its pause control keeps the top-left
+   * corner), so the pager only ever serves still frames. Single-image
+   * tiles keep the 3% hover zoom.
+   */
+  const stillFrames = coverIsVideo
+    ? []
+    : usableImages.filter((u) => !isVideoUri(u));
+  const pagerFrames =
+    stillFrames.length > 1 ? stillFrames.slice(0, TILE_PAGER_MAX_FRAMES) : null;
+
+  // The tile owns the pager index so the chevrons/dots, the swipe
+  // surface and the keyboard path all drive one frame. `seen` bounds
+  // lazy overlay mounts to frames actually paged to.
+  const [photo, setPhoto] = useState(0);
+  const [seen, setSeen] = useState<readonly number[]>([0]);
+  const frameCount = pagerFrames?.length ?? 0;
+  const selectPhoto = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(frameCount - 1, next));
+      setPhoto(clamped);
+      setSeen((s) => (s.includes(clamped) ? s : [...s, clamped]));
+    },
+    [frameCount],
+  );
+
+  /** Horizontal swipe on the stretched link — hover-capable pointers
+   *  only (touch keeps the single-image tile; a coarse horizontal pan
+   *  belongs to scroll). One page per gesture past the ~48px
+   *  mostly-horizontal threshold; the trailing click that a drag leaves
+   *  behind is swallowed so a swipe never navigates. */
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeFired = useRef(false);
+  const swiped = useRef(false);
+  const onSwipeDown = (e: React.PointerEvent) => {
+    if (pagerFrames == null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    swipeStart.current = { x: e.clientX, y: e.clientY };
+    swipeFired.current = false;
+    swiped.current = false;
+  };
+  const onSwipeMove = (e: React.PointerEvent) => {
+    const s = swipeStart.current;
+    if (!s || swipeFired.current) return;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      swipeFired.current = true;
+      swiped.current = true;
+      selectPhoto(photo + (dx < 0 ? 1 : -1));
+    }
+  };
+  const onSwipeEnd = () => {
+    swipeStart.current = null;
+  };
 
   /** Seller meta line — opt-in, rendered under the media by TileMetadata.
    *  Gated on a real handle so the wall never fabricates identity: a null
@@ -147,21 +209,23 @@ function ProductTileImpl({
             blurDataURL={primaryMedia?.lqip ?? null}
             priority={priority}
             sizes={sizes}
-            className={altImage ? '' : 'media-zoom'}
+            className={pagerFrames ? '' : 'media-zoom'}
           />
         )}
-        {altImage ? (
-          <div aria-hidden className="tile-alt pointer-events-none absolute inset-0">
-            <AppImage
-              src={altImage}
-              alt=""
-              fill
-              naturalWidth={altMedia?.width}
-              naturalHeight={altMedia?.height}
-              focalPoint={altMedia?.focalPoint ?? primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
-              sizes={sizes}
-            />
-          </div>
+        {pagerFrames ? (
+          <TilePhotoPager
+            frames={pagerFrames}
+            media={item.media}
+            aspectRatio={ratio}
+            fallbackFocal={
+              primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)
+            }
+            sizes={sizes}
+            label={item.title}
+            index={photo}
+            seen={seen}
+            onSelect={selectPhoto}
+          />
         ) : null}
 
         {/* Sold — scrim + centered label. Paused — the same status
@@ -196,7 +260,21 @@ function ProductTileImpl({
           component aren't in Link's typed surface. */}
       <Link
         href={`/item/${item.id}`}
-        onClick={(e) => transitionLink(e, `/item/${item.id}`)}
+        onPointerDown={onSwipeDown}
+        onPointerMove={onSwipeMove}
+        onPointerUp={onSwipeEnd}
+        onPointerCancel={onSwipeEnd}
+        onPointerLeave={onSwipeEnd}
+        onClick={(e) => {
+          // A swipe ends in a click event on this link — swallow it so
+          // paging a photo never navigates to the PDP.
+          if (swiped.current) {
+            swiped.current = false;
+            e.preventDefault();
+            return;
+          }
+          transitionLink(e, `/item/${item.id}`);
+        }}
         className="absolute inset-0 z-[1] rounded-xl"
         aria-label={tileLabel}
         {...(moduleOrigin ? { 'data-module-origin': moduleOrigin } : null)}

@@ -124,6 +124,25 @@ export function resolveListingMediaAspectRatio(
   return null;
 }
 
+/**
+ * Feed display clamp (Pinterest's truncation rule — feeds bound the media
+ * box so one extreme file can't own a column): w/h ∈ [0.75, 2.1], the
+ * 3:4 portrait floor the catalogue already defaults to through a ~21:10
+ * landscape ceiling. Display-only — the stored ratio is untouched and
+ * the PDP gallery keeps the full frame; feed callers (ProductTile, the
+ * masonry span estimate) route the resolved ratio through this so the
+ * render and the estimate never disagree.
+ */
+export const FEED_MEDIA_RATIO_MIN = 0.75;
+export const FEED_MEDIA_RATIO_MAX = 2.1;
+
+export function clampFeedMediaAspectRatio(ratio: number): number {
+  if (!Number.isFinite(ratio) || ratio <= 0) {
+    return DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
+  }
+  return Math.min(FEED_MEDIA_RATIO_MAX, Math.max(FEED_MEDIA_RATIO_MIN, ratio));
+}
+
 /** CSS object-position from a focal point {x, y} in 0..1 space. */
 export function focalPointToObjectPosition(
   focal: { x: number; y: number } | null | undefined,

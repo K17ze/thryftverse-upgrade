@@ -47,15 +47,16 @@ function ratioSample(seed: number): number {
   return (a >>> 0) / 4294967296;
 }
 
-/** Feed listing media carries server-truth ratios in a portrait band
- *  (≈0.7–1.0, median ~0.8 — the same band `unitRatio` reads from listing
- *  metadata, whose fallback is the 3:4 editorial default). The skeleton
- *  draws from that band — the average of two uniform samples biases
- *  toward the median, matching the feed's real ratio spread. */
+/** Feed listing media displays inside the clamped band
+ *  (clampFeedMediaAspectRatio — 0.75 portrait floor; real serve ratios
+ *  cluster ≈0.75–1.0, median ~0.8 — the same band `unitRatio` resolves,
+ *  whose fallback is the 3:4 editorial default). The skeleton draws from
+ *  that band — the average of two uniform samples biases toward the
+ *  median, matching the feed's real ratio spread. */
 function skeletonTileRatio(index: number): number {
   const a = ratioSample(index * 2 + 11);
   const b = ratioSample(index * 2 + 97);
-  return 0.68 + ((a + b) / 2) * 0.32;
+  return 0.75 + ((a + b) / 2) * 0.3;
 }
 
 export function MasonrySkeleton() {
