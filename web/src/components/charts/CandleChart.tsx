@@ -9,7 +9,14 @@ export function CandleChart({ data, ariaLabel }: { data: CandlePoint[]; ariaLabe
   const H = 260;
   const PAD_R = 56;
   if (data.length < 2) {
-    return <div className="rounded-lg bg-surface-alt" style={{ height: H }} aria-hidden="true" />;
+    return (
+      <div
+        className="flex items-center justify-center rounded-md border border-dashed border-border"
+        style={{ height: H }}
+      >
+        <p className="text-meta text-text-muted">No price history</p>
+      </div>
+    );
   }
   const min = Math.min(...data.map((d) => d.l));
   const max = Math.max(...data.map((d) => d.h));

@@ -156,14 +156,17 @@ export function Rail({
             side === 'left' ? 'left-2' : 'right-2'
           }`}
         >
+          {/* Quiet edge control — a bare chevron at the rail's edge, not
+              a floating circled button. The mask fade already clears the
+              clipped media under it; hover/disabled/disclosure state all
+              live on the wrapper + IconButton's own grammar. */}
           <IconButton
-            contained
+            quiet
             name={side === 'left' ? 'back' : 'forward'}
             aria-label={side === 'left' ? `Scroll ${label} back` : `Scroll ${label} forward`}
             aria-controls={listId}
             disabled={side === 'left' ? !edges.left : !edges.right}
             onClick={() => page(side === 'left' ? -1 : 1)}
-            className="border border-border-subtle shadow-subtle"
           />
         </div>
       ))}

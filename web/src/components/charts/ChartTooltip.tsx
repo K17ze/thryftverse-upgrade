@@ -17,7 +17,7 @@ interface ChartTooltipProps {
 export function ChartTooltip({ leftPct, children }: ChartTooltipProps) {
   return (
     <div
-      className="pointer-events-none absolute top-0 z-elevated -translate-x-1/2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 shadow-subtle"
+      className="pointer-events-none absolute top-0 z-elevated -translate-x-1/2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5"
       style={{ left: `${Math.min(86, Math.max(14, leftPct))}%` }}
     >
       {children}

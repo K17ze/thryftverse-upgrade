@@ -29,6 +29,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useOnlineStatus } from '@/lib/offline';
 import {
@@ -227,25 +228,27 @@ export function StateGate({
   return (
     <div className={className}>
       {(stale || isOffline) && (copy.stale || copy.offline) ? (
-        <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-3 py-2">
-          <Icon
-            name={isOffline ? 'warning' : 'refresh'}
-            size={14}
-            className={isOffline ? 'text-warning-text' : 'text-text-muted'}
-          />
-          <p className="flex-1 text-meta text-text-secondary">
-            {isOffline ? `${t('common.states.youAreOffline')} — ${copy.offline}` : copy.stale}
-          </p>
-          {onRetry ? (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="pressable text-meta font-semibold text-text-primary"
-            >
-              {actions.refresh}
-            </button>
-          ) : null}
-        </div>
+        // The shared inline-status grammar — one Notice, not a bespoke
+        // rounded box. Offline is the warning tone (honest severity);
+        // a merely-stale read stays neutral.
+        <Notice
+          tone={isOffline ? 'warning' : 'neutral'}
+          icon={isOffline ? 'warning' : 'refresh'}
+          className="mb-3"
+          action={
+            onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="pressable text-meta font-semibold text-text-primary"
+              >
+                {actions.refresh}
+              </button>
+            ) : undefined
+          }
+        >
+          {isOffline ? `${t('common.states.youAreOffline')} — ${copy.offline}` : copy.stale}
+        </Notice>
       ) : null}
       {children}
     </div>

@@ -160,7 +160,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             onMouseLeave={() => resumeAutoDismiss(t.id, 'hover')}
             onFocus={() => pauseAutoDismiss(t.id, 'focus')}
             onBlur={() => resumeAutoDismiss(t.id, 'focus')}
-            className={`${t.exiting ? 'toast-exit' : 'toast-enter'} pointer-events-auto flex items-center gap-2 rounded-md bg-surface-elevated px-4 py-2.5 text-body font-medium text-text-primary shadow-modal border border-border`}
+            className={`${t.exiting ? 'toast-exit' : 'toast-enter'} pointer-events-auto flex items-center gap-2 rounded-md border border-border bg-surface-elevated px-4 py-2.5 text-body font-medium text-text-primary`}
           >
             {t.kind === 'success' ? (
               <Icon name="check" filled size={16} className="text-success-text" />

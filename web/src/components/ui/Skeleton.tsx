@@ -69,8 +69,11 @@ export function MasonrySkeleton({ columns = 4 }: { columns?: number }) {
         >
           {lane.map((i) => (
             <div key={i}>
+              {/* rounded-xl — the media-radius rung, matching the real
+                  tile frame (ProductTile) so the skeleton doesn't
+                  re-shape when media lands. */}
               <Skeleton
-                className="w-full rounded-lg"
+                className="w-full rounded-xl"
                 style={{ aspectRatio: String(skeletonTileRatio(i)) }}
               />
               {/* Info block — mirrors TileMetadata's geometry

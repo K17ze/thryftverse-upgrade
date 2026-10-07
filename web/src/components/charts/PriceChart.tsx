@@ -34,7 +34,13 @@ export function PriceChart({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (data.length < 2) {
-    return <div className="h-65 rounded-lg bg-surface-alt" aria-hidden="true" />;
+    // Same empty grammar as LineChart/BarChart — a hairline dashed frame
+    // with a quiet label, never a grey slab.
+    return (
+      <div className="flex h-65 items-center justify-center rounded-md border border-dashed border-border">
+        <p className="text-meta text-text-muted">No price history</p>
+      </div>
+    );
   }
 
   const min = Math.min(...data.map((d) => d.l));
@@ -152,7 +158,7 @@ export function PriceChart({
       </svg>
       {active ? (
         <div
-          className="pointer-events-none absolute top-2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 text-meta text-text-primary shadow-floating"
+          className="pointer-events-none absolute top-2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 text-meta text-text-primary"
           style={{ left: `min(calc(100% - 170px), ${(x(hoverIdx!) / W) * 100}%)` }}
         >
           <span className="tnum font-semibold">£{active.c.toFixed(2)}</span>

@@ -8,10 +8,11 @@ interface SegmentedControlProps<T extends string> {
 }
 
 /**
- * Segmented control — For You / Following. One quiet pill group; the
- * selected thumb uses the same fill grammar as a selected Chip
- * (bg-brand, inverse text, flat — no shadow). Optional count sits as
- * quiet tabular meta inside the label, mirroring the mobile tab badge.
+ * Segmented control — For You / Following. One hairline-outlined capsule
+ * (the border carries the grouping, not a grey track fill); the selected
+ * thumb is a flat brand-ink fill — containment for meaning: selection.
+ * Optional count sits as quiet tabular meta inside the label, mirroring
+ * the mobile tab badge.
  *
  * Semantics: this is a segmented option switch, not a tablist — options
  * are toggle buttons with aria-pressed (tablist/tab semantics would
@@ -25,7 +26,7 @@ export function SegmentedControl<T extends string>({
   className = '',
 }: SegmentedControlProps<T>) {
   return (
-    <div className={`inline-flex rounded-full bg-surface-alt p-1 ${className}`}>
+    <div className={`inline-flex rounded-full border border-border p-1 ${className}`}>
       {options.map((opt) => {
         const active = opt.value === value;
         return (

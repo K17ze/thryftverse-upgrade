@@ -22,14 +22,20 @@ const SIZES: Record<Size, string> = {
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-brand text-text-inverse hover:bg-brand-pressed font-semibold',
-  secondary: 'bg-surface-alt text-text-primary hover:bg-surface-raised font-semibold',
+  // Secondary is the stroke grammar, not a grey fill — the same 1px
+  // hairline the Chip wears, so a secondary action reads as "button at
+  // lower emphasis" rather than a filled slab beside the primary CTA.
+  // `outline` is kept as a call-site alias of the identical grammar.
+  secondary:
+    'bg-transparent text-text-primary border border-border hover:border-text-muted font-semibold',
   quiet: 'bg-transparent text-text-primary hover:bg-brand-subtle font-medium',
   outline:
     'bg-transparent text-text-primary border border-border hover:border-text-muted font-semibold',
   danger: 'bg-danger text-scrim-text-primary hover:opacity-90 font-semibold',
 };
 
-/** One button grammar — primary CTA uses brand ink, everything else recedes. */
+/** One button grammar — primary CTA uses brand ink, everything else recedes
+ *  to a hairline stroke or bare text. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = 'primary', size = 'md', icon, iconFilled, fullWidth, className = '', children, ...rest },
   ref,

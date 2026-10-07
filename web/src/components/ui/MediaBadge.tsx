@@ -13,7 +13,7 @@ interface MediaBadgeProps extends HTMLAttributes<HTMLSpanElement> {
 export function MediaBadge({ children, icon, tone = 'neutral', className = '', ...rest }: MediaBadgeProps) {
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-meta font-semibold text-scrim-text-primary ${
+      className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-meta font-medium text-scrim-text-primary ${
         tone === 'live' ? 'bg-danger' : 'bg-overlay'
       } ${className}`}
       {...rest}

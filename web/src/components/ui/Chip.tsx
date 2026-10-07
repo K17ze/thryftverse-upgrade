@@ -21,17 +21,31 @@ interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   href?: string;
 }
 
+/** Shared chip styling — exported for neighbouring controls that must
+ *  match the chip grammar exactly (the sort-dropdown triggers in
+ *  profile/BoardSortControl and closet/ClosetSortControl). This is the
+ *  single source: `search/OutlineChip` re-exports it as the deprecated
+ *  `outlineChipClass` alias. */
+export const chipClass = (selected: boolean | undefined, className = '') =>
+  [
+    'pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""]',
+    'disabled:opacity-40 disabled:pointer-events-none',
+    selected
+      ? 'border-text-primary text-text-primary'
+      : 'border-border text-text-primary hover:border-text-muted',
+    className,
+  ].join(' ');
+
 /** Category/filter pill — one chip grammar across the app: the thin-stroke
  *  outline grammar (Vinted/Depop parity — a 1px hairline border on the
  *  canvas, no fill). Selection is a stronger stroke, never a fill — the
  *  chip keeps its silhouette so an applied scope reads as the same control
  *  at higher emphasis, not a different object.
  *
- *  The class string below is identical to `outlineChipClass` in
- *  components/search/OutlineChip.tsx — the two chips are the same grammar
- *  and must stay in sync (OutlineChip predates this restyle; this
- *  primitive is the root so every legacy consumer inherits the grammar
- *  without a call-site migration).
+ *  This is THE chip primitive — `components/search/OutlineChip.tsx` is a
+ *  one-line deprecated re-export of this file's exports (`Chip` +
+ *  `chipClass`), kept only so legacy import paths stay valid. New code
+ *  imports from here.
  *
  *  The visible pill stays compact (h-9); the ::after pad-out stretches the
  *  hit area to 44px tall so taps land on the control, not the gap beside
@@ -56,14 +70,7 @@ export const Chip = forwardRef<
   ref,
 ) {
   const labelId = useId();
-  const chipClass = [
-    'pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""]',
-    'disabled:opacity-40 disabled:pointer-events-none',
-    selected
-      ? 'border-text-primary text-text-primary'
-      : 'border-border text-text-primary hover:border-text-muted',
-    className,
-  ].join(' ');
+  const resolvedClass = chipClass(selected, className);
   const iconNode = icon ? <Icon name={icon} size={16} /> : null;
 
   if (href) {
@@ -77,7 +84,7 @@ export const Chip = forwardRef<
       <Link
         href={href}
         ref={ref as Ref<HTMLAnchorElement>}
-        className={chipClass}
+        className={resolvedClass}
         {...anchorRest}
       >
         {iconNode}
@@ -90,7 +97,7 @@ export const Chip = forwardRef<
     return (
       <span
         ref={ref as Ref<HTMLSpanElement>}
-        className={chipClass}
+        className={resolvedClass}
         {...rest}
       >
         {iconNode}
@@ -123,7 +130,7 @@ export const Chip = forwardRef<
       type="button"
       disabled={disabled}
       aria-pressed={selected}
-      className={chipClass}
+      className={resolvedClass}
       {...rest}
     >
       {iconNode}

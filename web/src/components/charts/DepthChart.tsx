@@ -25,7 +25,14 @@ export function DepthChart({
   const PAD_R = 56;
 
   if (bids.length === 0 && asks.length === 0) {
-    return <div className="rounded-lg bg-surface-alt" style={{ height }} aria-hidden="true" />;
+    return (
+      <div
+        className="flex items-center justify-center rounded-md border border-dashed border-border"
+        style={{ height }}
+      >
+        <p className="text-meta text-text-muted">No market depth</p>
+      </div>
+    );
   }
 
   const prices = [
