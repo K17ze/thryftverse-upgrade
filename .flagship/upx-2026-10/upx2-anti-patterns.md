@@ -1,6 +1,6 @@
 # UPX-2 — Anti-pattern register run (2026-10-07)
 
-Scope: `web/src/**/*.{ts,tsx}` (1609 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
+Scope: `web/src/**/*.{ts,tsx}` (1611 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
 Register authority: DESIGN-SYSTEM.md §"Anti-pattern register". Violations are reported here; fixing them belongs to the owning agents of `web/src/**`.
 
 ## radius-off-vocabulary — 0 violations · PASS
@@ -84,7 +84,7 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 | 13 | `web/src/components/live/LiveReactions.tsx:101` | `live-heart-float absolute bottom-1 -translate-x-1/2 text-danger-text` — verify this colour never renders over media |
 | 14 | `web/src/components/orders/EvidencePhotoField.tsx:121` | `pressable absolute -right-1.5 -top-1.5 text-danger-text` — verify this colour never renders over media |
 | 15 | `web/src/components/orders/OrderTimeline.tsx:122` | `bg-success-subtle text-success-text` — verify this colour never renders over media |
-| 16 | `web/src/components/outfits/OutfitCanvas.tsx:140` | `text-brand` — verify this colour never renders over media |
+| 16 | `web/src/components/outfits/OutfitCanvas.tsx:147` | `text-brand` — verify this colour never renders over media |
 | 17 | `web/src/components/profile/edit/MediaSection.tsx:79` | `text-caption text-danger-text` — verify this colour never renders over media |
 | 18 | `web/src/components/profile/edit/MediaSection.tsx:86` | `pressable -mx-1 inline-flex min-h-11 items-center rounded-sm px-1 text-body font` — verify this colour never renders over media |
 | 19 | `web/src/components/profile/edit/MediaSection.tsx:186` | `pressable -mx-1 -my-2 inline-flex min-h-11 items-center rounded-sm px-1 text-bod` — verify this colour never renders over media |
