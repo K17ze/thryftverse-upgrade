@@ -196,18 +196,22 @@ export function RefinedResults({
     // order the loaded subset and fight pagination. Exception: discount
     // has no backend sort enum, so it is a client-only ordering (same
     // contract as the colour facet below).
-    return serverOrdered && sort !== 'discount-desc'
+    return serverOrdered && sort !== 'discount-desc' && sort !== 'delivered-asc'
       ? narrowed
       : sortListings(narrowed, sort, relevanceScores);
   }, [listings, filters, sort, relevanceScores, serverOrdered]);
   const activeCount = countActiveFilters(filters);
   // The toolbar count — the backend's catalogue total when it reports
-  // one, otherwise the loaded set's length. Exception: colour and on-sale
-  // are client-only facets (no backend params exist), so over a
-  // server-ordered set the honest count is the filtered subset the grid
-  // actually shows, not the catalogue total.
+  // one, otherwise the loaded set's length. Exception: colour, on-sale,
+  // open-to-offers and free-delivery are client-only facets (no backend
+  // params exist), so over a server-ordered set the honest count is the
+  // filtered subset the grid actually shows, not the catalogue total.
   const displayCount =
-    serverOrdered && (filters.colours.length > 0 || filters.onSale)
+    serverOrdered &&
+    (filters.colours.length > 0 ||
+      filters.onSale ||
+      filters.openToOffers ||
+      filters.freeDelivery)
       ? filtered.length
       : (totalCount ?? filtered.length);
 

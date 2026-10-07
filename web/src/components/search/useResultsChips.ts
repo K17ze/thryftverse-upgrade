@@ -117,6 +117,24 @@ export function useResultsChips({
       });
     }
 
+    if (filters.openToOffers) {
+      out.push({
+        key: 'offers',
+        label: 'Open to offers',
+        context: 'offers filter',
+        onRemove: () => set({ openToOffers: false }),
+      });
+    }
+
+    if (filters.freeDelivery) {
+      out.push({
+        key: 'freeship',
+        label: 'Free delivery',
+        context: 'delivery filter',
+        onRemove: () => set({ freeDelivery: false }),
+      });
+    }
+
     return out;
   }, [filters, onFiltersChange, categoryName]);
 }
