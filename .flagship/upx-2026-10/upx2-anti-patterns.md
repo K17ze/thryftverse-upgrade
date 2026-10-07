@@ -63,7 +63,7 @@ _aria-label shares no significant token with its visible inner text_
 
 _theme-scoped status colour sharing a class segment with an on-media marker — use text-scrim-*_
 
-## on-media-status-token-advisory — 43 violations · WARN (report-only)
+## on-media-status-token-advisory — 38 violations · WARN (report-only)
 
 _canvas status token in a file that renders scrim chrome — verify it never lands on media_
 
@@ -75,22 +75,22 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 | 4 | `web/src/components/bundle/BundleUpsellRow.tsx:483` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
 | 5 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:214` | `pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-danger-t` — verify this colour never renders over media |
 | 6 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:244` | `ml-auto text-brand` — verify this colour never renders over media |
-| 7 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:45` | `text-success-text` — verify this colour never renders over media |
-| 8 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:46` | `text-warning-text` — verify this colour never renders over media |
-| 9 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:47` | `text-warning-text` — verify this colour never renders over media |
-| 10 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:133` | `bg-brand-subtle text-success-text` — verify this colour never renders over media |
-| 11 | `web/src/components/creatorAnalytics/CreatorAnalyticsPrimitives.tsx:134` | `bg-brand-subtle text-danger-text` — verify this colour never renders over media |
-| 12 | `web/src/components/inbox/EditGroupSheet.tsx:146` | `pressable mt-1.5 text-meta font-semibold text-danger-text` — verify this colour never renders over media |
-| 13 | `web/src/components/inbox/EditGroupSheet.tsx:192` | `pressable mt-1.5 text-meta font-semibold text-danger-text` — verify this colour never renders over media |
-| 14 | `web/src/components/inbox/GroupInfoHero.tsx:133` | `pressable mt-1.5 inline-flex items-center gap-1 rounded-md bg-brand-subtle px-2.` — verify this colour never renders over media |
-| 15 | `web/src/components/inbox/SharedMediaGrid.tsx:100` | `pressable min-h-11 px-2 text-meta font-semibold text-brand` — verify this colour never renders over media |
-| 16 | `web/src/components/live/LiveLotDock.tsx:169` | `text-danger-text` — verify this colour never renders over media |
-| 17 | `web/src/components/live/LiveLotDock.tsx:208` | `text-meta font-semibold text-warning-text` — verify this colour never renders over media |
-| 18 | `web/src/components/live/LiveReactions.tsx:101` | `live-heart-float absolute bottom-1 -translate-x-1/2 text-danger-text` — verify this colour never renders over media |
-| 19 | `web/src/components/orders/EvidencePhotoField.tsx:121` | `pressable absolute -right-1.5 -top-1.5 text-danger-text` — verify this colour never renders over media |
-| 20 | `web/src/components/orders/OrderTimeline.tsx:122` | `bg-success-subtle text-success-text` — verify this colour never renders over media |
+| 7 | `web/src/components/inbox/EditGroupSheet.tsx:146` | `pressable mt-1.5 text-meta font-semibold text-danger-text` — verify this colour never renders over media |
+| 8 | `web/src/components/inbox/EditGroupSheet.tsx:192` | `pressable mt-1.5 text-meta font-semibold text-danger-text` — verify this colour never renders over media |
+| 9 | `web/src/components/inbox/GroupInfoHero.tsx:133` | `pressable mt-1.5 inline-flex items-center gap-1 px-2 py-1 text-meta font-semibol` — verify this colour never renders over media |
+| 10 | `web/src/components/inbox/SharedMediaGrid.tsx:100` | `pressable min-h-11 px-2 text-meta font-semibold text-brand` — verify this colour never renders over media |
+| 11 | `web/src/components/live/LiveLotDock.tsx:169` | `text-danger-text` — verify this colour never renders over media |
+| 12 | `web/src/components/live/LiveLotDock.tsx:208` | `text-meta font-semibold text-warning-text` — verify this colour never renders over media |
+| 13 | `web/src/components/live/LiveReactions.tsx:101` | `live-heart-float absolute bottom-1 -translate-x-1/2 text-danger-text` — verify this colour never renders over media |
+| 14 | `web/src/components/orders/EvidencePhotoField.tsx:121` | `pressable absolute -right-1.5 -top-1.5 text-danger-text` — verify this colour never renders over media |
+| 15 | `web/src/components/orders/OrderTimeline.tsx:122` | `bg-success-subtle text-success-text` — verify this colour never renders over media |
+| 16 | `web/src/components/outfits/OutfitCanvas.tsx:140` | `text-brand` — verify this colour never renders over media |
+| 17 | `web/src/components/profile/edit/MediaSection.tsx:79` | `text-caption text-danger-text` — verify this colour never renders over media |
+| 18 | `web/src/components/profile/edit/MediaSection.tsx:86` | `pressable -mx-1 inline-flex min-h-11 items-center rounded-sm px-1 text-body font` — verify this colour never renders over media |
+| 19 | `web/src/components/profile/edit/MediaSection.tsx:186` | `pressable -mx-1 -my-2 inline-flex min-h-11 items-center rounded-sm px-1 text-bod` — verify this colour never renders over media |
+| 20 | `web/src/components/profile/edit/MediaSection.tsx:242` | `pressable -mx-1 mt-1 inline-flex min-h-11 items-center rounded-sm px-1 text-body` — verify this colour never renders over media |
 
-_…23 further hits omitted — the count in the heading is the complete total._
+_…18 further hits omitted — the count in the heading is the complete total._
 
 ## media-intrinsic-dims-ignored — 0 violations · WARN (report-only)
 
