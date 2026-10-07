@@ -246,7 +246,10 @@ async function decorateFeedIdentity(
     username: string | null;
     avatar_url: string | null;
   }>(
-    `SELECT id, username, avatar_url FROM users WHERE id = ANY($1)`,
+    // Column is `avatar` (migration 033), not avatar_url — alias keeps the
+    // response-shape name. The old column name 42703'd and the fail-open
+    // caller hid it, so live feeds silently shipped seller-less tiles.
+    `SELECT id, username, avatar AS avatar_url FROM users WHERE id = ANY($1)`,
     [Array.from(identityIds)]
   );
   const byId = new Map(usersResult.rows.map((u) => [u.id, u]));
