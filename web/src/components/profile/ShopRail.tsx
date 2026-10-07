@@ -142,7 +142,7 @@ export function ShopRail({ ownerId, isOwner = false, listings = [] }: ShopRailPr
         </div>
         <div className="mt-4 flex gap-2 px-4 pb-5">
           <Button
-            variant="secondary"
+            variant="outline"
             className="flex-1"
             onClick={() => setPinOpen(false)}
           >
@@ -175,7 +175,7 @@ function ShopRailCard({ item }: { item: ShopRailItem }) {
       href={`/item/${item.id}`}
       className="pressable group block w-33 shrink-0 lg:w-42"
     >
-      <div className="relative block aspect-portrait overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative block aspect-portrait overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={item.imageUri}
           alt=""

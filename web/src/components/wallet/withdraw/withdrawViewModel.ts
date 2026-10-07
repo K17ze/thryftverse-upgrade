@@ -92,6 +92,19 @@ export function resolvePayoutStatusConfig(status: PayoutStatus): PayoutStatusCon
   return PAYOUT_STATUS_CONFIG[status] ?? PAYOUT_STATUS_CONFIG.requested;
 }
 
+/** Quiet-text status tone — mirrors the semantic intent of each badge
+ *  variant so statuses render as coloured text, not pills (Wave 36
+ *  grammar: statuses are words, not chips). */
+export const STATUS_TEXT_CLASS: Record<
+  'neutral' | 'warning' | 'success' | 'danger',
+  string
+> = {
+  neutral: 'text-text-muted',
+  warning: 'text-warning-text',
+  success: 'text-success-text',
+  danger: 'text-danger-text',
+};
+
 // ── Amount composer ───────────────────────────────────────────────────
 
 export type WithdrawAmountError = 'below_min' | 'over_balance' | 'no_method';

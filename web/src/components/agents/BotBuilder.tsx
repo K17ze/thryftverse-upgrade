@@ -174,7 +174,7 @@ export function BotBuilder() {
             maxLength={40}
             aria-label="Agent name"
             aria-invalid={!!nameError}
-            className="h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
+            className="h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
           {nameError ? (
             <p className="mt-1.5 text-caption text-danger-text">{nameError}</p>

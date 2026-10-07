@@ -17,7 +17,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Sheet } from '@/components/ui/Sheet';
 import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
@@ -176,10 +175,10 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
                     key={p}
                     type="button"
                     onClick={() => setAmountStr(String(p))}
-                    className={`pressable tnum h-10 rounded-md text-caption font-semibold transition-colors ${
+                    className={`pressable tnum h-10 rounded-md border text-caption font-semibold transition-colors ${
                       numericAmount === p
-                        ? 'bg-brand text-text-inverse'
-                        : 'border border-border bg-surface-alt text-text-secondary hover:text-text-primary'
+                        ? 'border-text-primary text-text-primary'
+                        : 'border-border text-text-secondary hover:text-text-primary'
                     }`}
                   >
                     +{formatPrice(p, currency)}
@@ -213,9 +212,9 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
                               {m.name}
                             </span>
                             {m.recommended ? (
-                              <Badge variant="neutral" className="py-0 text-micro">
-                                Instant &amp; Free
-                              </Badge>
+                              <span className="text-meta text-text-muted">
+                                Instant &amp; free
+                              </span>
                             ) : null}
                           </div>
                           <p className="text-meta text-text-muted">{m.subtitle}</p>

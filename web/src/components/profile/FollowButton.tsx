@@ -21,7 +21,7 @@ export function FollowButton({
   userId: string;
   size?: 'sm' | 'md';
   /** Emphasis while not following — the profile hero recedes Follow to
-   *  secondary so Message carries the conversion weight (mobile grammar);
+   *  outline so Message carries the conversion weight (mobile grammar);
    *  list rows keep the primary fill. */
   idleVariant?: 'primary' | 'secondary' | 'outline';
   className?: string;
@@ -39,7 +39,9 @@ export function FollowButton({
   return (
     <>
       <Button
-        variant={effective ? 'secondary' : idleVariant}
+        // Following is the applied toggle state — a stroke (not a fill)
+        // marks it, the same grammar the outline chips use for selection.
+        variant={effective ? 'outline' : idleVariant}
         size={size}
         icon={effective ? 'check' : 'follow'}
         className={className}

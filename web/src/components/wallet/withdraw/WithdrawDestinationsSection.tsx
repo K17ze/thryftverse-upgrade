@@ -6,12 +6,12 @@
  * status badges, and setup/add actions.
  */
 
-import { Badge } from '@/components/ui/Badge';
 import { RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import {
   DESTINATION_STATUS_CONFIG,
   PAYOUT_GATE_COPY,
+  STATUS_TEXT_CLASS,
   type PayoutDestination,
 } from './withdrawViewModel';
 
@@ -50,7 +50,7 @@ export function WithdrawDestinationsSection({
       ) : null}
 
       {payoutsError ? (
-        <div className="mt-3 rounded-lg border border-border px-4 py-4">
+        <div className="mt-3 border-y border-border-subtle py-4">
           <p className="text-body text-text-secondary">
             Your payout methods couldn&rsquo;t be loaded.
           </p>
@@ -64,7 +64,7 @@ export function WithdrawDestinationsSection({
         </div>
       ) : destinations.length === 0 ? (
         isLive && payoutAvailability === 'country_unsupported' ? (
-          <div className="mt-3 rounded-lg border border-border px-4 py-4">
+          <div className="mt-3 border-y border-border-subtle py-4">
             <p className="text-body-emphasis font-medium text-text-primary">
               {PAYOUT_GATE_COPY.countryUnsupportedTitle}
             </p>
@@ -76,7 +76,7 @@ export function WithdrawDestinationsSection({
           <button
             type="button"
             onClick={onOpenAddFlow}
-            className="pressable mt-3 flex w-full items-center gap-3 rounded-lg border border-dashed border-border px-4 py-4 text-left hover:border-brand"
+            className="pressable mt-3 flex w-full items-center gap-3 border-y border-border-subtle py-4 text-left"
           >
             <Icon name="plus" size={20} className="text-brand" />
             <span className="flex-1">
@@ -132,9 +132,13 @@ export function WithdrawDestinationsSection({
                   {selectable ? (
                     <RadioMark checked={checked} />
                   ) : (
-                    <Badge variant={DESTINATION_STATUS_CONFIG[d.status].badge}>
+                    <span
+                      className={`shrink-0 text-caption font-medium ${
+                        STATUS_TEXT_CLASS[DESTINATION_STATUS_CONFIG[d.status].badge]
+                      }`}
+                    >
                       {DESTINATION_STATUS_CONFIG[d.status].label}
-                    </Badge>
+                    </span>
                   )}
                 </button>
               </li>

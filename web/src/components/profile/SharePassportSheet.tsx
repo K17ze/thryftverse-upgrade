@@ -197,7 +197,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
 
         <div className="mt-4 flex gap-2.5">
           <Button
-            variant="secondary"
+            variant="outline"
             icon={copied ? 'check' : 'link'}
             className="flex-1"
             onClick={() => void copyLink()}

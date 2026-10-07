@@ -90,7 +90,7 @@ export function RecommendationsView() {
           in every build and some features are still in preview, so it is
           not a demo-only indicator. */}
       <div className="px-4 sm:px-5">
-        <div className="flex items-center gap-2.5 rounded-lg bg-surface-alt px-4 py-3">
+        <div className="flex items-center gap-2.5 border-y border-border-subtle py-3">
           <Icon name="info" size={16} className="shrink-0 text-text-secondary" />
           <p className="text-meta text-text-secondary">
             Preferences are saved on this device. Some features are in

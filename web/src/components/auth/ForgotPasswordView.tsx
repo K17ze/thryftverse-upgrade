@@ -103,7 +103,7 @@ export function ForgotPasswordView() {
           )}
 
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             fullWidth
             className="mt-6"

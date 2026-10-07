@@ -94,7 +94,7 @@ export function DataExportSection() {
       </ul>
       <div className="px-4 py-4 sm:px-5">
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           icon="download"
           fullWidth

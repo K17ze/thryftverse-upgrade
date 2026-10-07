@@ -3,13 +3,12 @@
 /**
  * LedgerList — flat transaction ledger grouped by calendar month with
  * sticky month rails, hairline separators. Signed tabular amounts with
- * the running balance beneath; pending rows show a quiet badge and an
- * em-dash balance until they settle.
+ * the running balance beneath; pending rows show a quiet text status and
+ * an em-dash balance until they settle.
  * Clicking any row triggers onSelect to inspect the full Polymarket/eBay-standard
  * TransactionDetailDrawer.
  */
 
-import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import {
@@ -135,9 +134,7 @@ export function LedgerRow({
           // In table rows the pending badge files under Status at lg.
           <div className={`mt-1 flex items-center gap-1.5 ${table ? 'lg:hidden' : ''}`}>
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning" />
-            <Badge variant="warning" className="py-0 text-micro">
-              Pending clearance
-            </Badge>
+            <span className="text-meta text-warning-text">Pending clearance</span>
           </div>
         ) : null}
       </div>
@@ -158,9 +155,7 @@ export function LedgerRow({
       {table ? (
         <span className="hidden min-w-0 lg:block">
           {entry.status === 'pending' ? (
-            <Badge variant="warning" className="py-0 text-micro">
-              Pending
-            </Badge>
+            <span className="text-meta text-warning-text">Pending</span>
           ) : (
             <span className="text-meta text-text-muted">—</span>
           )}

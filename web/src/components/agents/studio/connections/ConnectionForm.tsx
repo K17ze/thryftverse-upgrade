@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 
 const INPUT_CLS =
-  'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text ' +
+  'h-11 w-full rounded-md border border-border bg-input px-3.5 text-body text-input-text ' +
   'placeholder:text-text-muted focus:border-text-muted';
 
 interface ConnectionFormProps {

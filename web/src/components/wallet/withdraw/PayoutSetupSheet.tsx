@@ -92,7 +92,7 @@ export function PayoutSetupSheet({ open, onClose, onReady }: PayoutSetupSheetPro
               Open Stripe onboarding
             </a>
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               fullWidth
               className="mt-2"

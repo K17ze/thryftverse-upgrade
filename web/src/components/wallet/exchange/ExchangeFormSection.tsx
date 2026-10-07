@@ -6,6 +6,7 @@
  */
 
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
@@ -38,25 +39,17 @@ function CurrencyChipRow({
 }) {
   return (
     <div role="group" aria-label={ariaLabel} className="mt-2 flex flex-wrap gap-2">
-      {codes.map((code) => {
-        const isSelected = code === selected;
-        return (
-          <button
-            key={code}
-            type="button"
-            onClick={() => onSelect(code)}
-            aria-pressed={isSelected}
-            aria-label={`Select ${code}`}
-            className={`pressable h-9 min-w-13 rounded-md border px-3 text-caption font-semibold tracking-wide transition-colors ${
-              isSelected
-                ? 'border-text-primary bg-text-primary text-surface'
-                : 'border-border bg-transparent text-text-primary hover:border-text-muted'
-            }`}
-          >
-            {code}
-          </button>
-        );
-      })}
+      {codes.map((code) => (
+        <Chip
+          key={code}
+          selected={code === selected}
+          onClick={() => onSelect(code)}
+          aria-label={`Select ${code}`}
+          className="min-w-13 justify-center tracking-wide"
+        >
+          {code}
+        </Chip>
+      ))}
     </div>
   );
 }
@@ -161,7 +154,7 @@ export function ExchangeFormSection({
                 type="button"
                 onClick={() => handleQuickPercent(frac)}
                 disabled={sourceBalanceMinor <= 0}
-                className="pressable rounded border border-border px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:border-text-muted hover:text-text-primary disabled:opacity-40"
+                className="pressable rounded-md border border-border px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:border-text-muted hover:text-text-primary disabled:opacity-40"
               >
                 {frac === 1 ? 'Max' : `${frac * 100}%`}
               </button>
@@ -215,7 +208,7 @@ export function ExchangeFormSection({
       {/* Live preview — debounced backend quote, full disclosure */}
       {amountMajor > 0 && !exceedsBalance && sourceCurrency !== targetCurrency ? (
         <div className="mt-5">
-          <div className="rounded-lg border border-border bg-surface-alt p-4">
+          <div className="border-y border-border-subtle py-3">
             {isFetchingQuote ? (
               <div className="flex items-center gap-2 py-1.5">
                 <Spinner size={16} tone="neutral" />
@@ -285,10 +278,10 @@ export function ExchangeFormSection({
         <Notice tone="danger" role="alert" className="mt-4">
           <p>{errorMessage}</p>
           <div className="mt-3 flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => onSetStep('review')}>
+            <Button variant="outline" size="sm" onClick={() => onSetStep('review')}>
               Try again
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => onSetStep('compose')}>
+            <Button variant="outline" size="sm" onClick={() => onSetStep('compose')}>
               Edit amount
             </Button>
           </div>

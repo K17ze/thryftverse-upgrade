@@ -82,10 +82,10 @@ export function TopUpSheet({ open, onClose, currency }: TopUpSheetProps) {
               role="radio"
               aria-checked={amount === a}
               onClick={() => setAmount(a)}
-              className={`pressable tnum h-12 rounded-md text-body-emphasis font-semibold ${
+              className={`pressable tnum h-12 rounded-md border text-body-emphasis font-semibold ${
                 amount === a
-                  ? 'bg-brand text-text-inverse'
-                  : 'bg-surface-alt text-text-primary hover:bg-surface-raised'
+                  ? 'border-text-primary text-text-primary'
+                  : 'border-border text-text-primary hover:border-text-muted'
               }`}
             >
               {formatPrice(a, currency)}

@@ -11,7 +11,6 @@
  */
 
 import Link from 'next/link';
-import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import { DATA_MODE } from '@/lib/api/client';
@@ -100,9 +99,9 @@ function LivePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
           <h2 className="text-section-title font-semibold text-text-primary">
             Co-Own fractional equity
           </h2>
-          <Badge variant="neutral" className="py-0 text-micro">
+          <span className="text-meta text-text-muted">
             {positions.length} {positions.length === 1 ? 'holding' : 'holdings'}
-          </Badge>
+          </span>
         </div>
       }
       trailing={
@@ -143,9 +142,7 @@ function FixturePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
           <h2 className="text-section-title font-semibold text-text-primary">
             Co-Own fractional equity
           </h2>
-          <Badge variant="neutral" className="py-0 text-micro">
-            2 syndicates
-          </Badge>
+          <span className="text-meta text-text-muted">2 syndicates</span>
         </div>
       }
       trailing={

@@ -16,7 +16,7 @@ import { useMemo, useState } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { Button } from '@/components/ui/Button';
-import { OutlineChip } from '@/components/search/OutlineChip';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { ClosetBrandRail } from './ClosetBrandRail';
 import { ClosetFilterSheet } from './ClosetFilterSheet';
@@ -65,9 +65,9 @@ function RemovableChip({
   onRemove: () => void;
 }) {
   return (
-    <OutlineChip onRemove={onRemove} removeLabel={removeLabel ?? `Remove ${label} filter`}>
+    <Chip onRemove={onRemove} removeLabel={removeLabel ?? `Remove ${label} filter`}>
       {label}
-    </OutlineChip>
+    </Chip>
   );
 }
 
@@ -139,7 +139,7 @@ export function ClosetFilterControls({
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             autoComplete="off"
-            className="h-9 w-full rounded-full border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border"
+            className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border"
           />
           {filters.query.length > 0 ? (
             <button

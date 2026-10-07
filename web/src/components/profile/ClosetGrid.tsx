@@ -37,7 +37,7 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
        sighted person only gets on hover, so they stay as a screen-reader
        suffix after the visible text instead of a replacement for it. */
     <Link href={`/item/${item.id}`} className="group block">
-      <div className="relative overflow-hidden rounded-lg bg-surface-alt">
+      <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={cover}
           alt={item.title}
@@ -181,7 +181,7 @@ export function ClosetGridSkeleton({ count = 10 }: { count?: number }) {
     >
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <Skeleton className="aspect-portrait w-full rounded-lg" />
+          <Skeleton className="aspect-portrait w-full rounded-xl" />
           <Skeleton className="mx-0.5 mt-1.5 h-3 w-2/3" />
         </div>
       ))}

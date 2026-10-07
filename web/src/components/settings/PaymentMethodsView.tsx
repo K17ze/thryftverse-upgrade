@@ -212,7 +212,7 @@ export function PaymentMethodsView() {
             ))}
           </SettingsSection>
           <div className="px-4 pt-4 sm:px-5">
-            <Button variant="secondary" size="md" icon="plus" onClick={() => setAddOpen(true)}>
+            <Button variant="outline" size="md" icon="plus" onClick={() => setAddOpen(true)}>
               Add card
             </Button>
           </div>

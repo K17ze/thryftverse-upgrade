@@ -272,7 +272,7 @@ function HubHeader({ onCreate }: { onCreate: () => void }) {
     <div className="flex items-center gap-1 px-2 pt-1 sm:px-4">
       <IconButton name="back" aria-label="Back" onClick={() => router.back()} />
       <h1 className="flex-1 text-screen-title text-text-primary">Agents</h1>
-      <Button variant="secondary" size="sm" icon="plus" onClick={onCreate}>
+      <Button variant="outline" size="sm" icon="plus" onClick={onCreate}>
         New agent
       </Button>
     </div>

@@ -359,7 +359,7 @@ export function HistoryView() {
           {showLoadMore ? (
             <div className="mt-6 flex justify-center px-4 sm:px-6">
               <Button
-                variant="secondary"
+                variant="outline"
                 size="md"
                 onClick={handleLoadMore}
                 disabled={txQuery.isFetchingMore}

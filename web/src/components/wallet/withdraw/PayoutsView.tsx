@@ -17,7 +17,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -32,6 +31,7 @@ import {
   DESTINATION_STATUS_CONFIG,
   formatRequestDate,
   resolvePayoutStatusConfig,
+  STATUS_TEXT_CLASS,
 } from './withdrawViewModel';
 
 function PayoutsSkeleton() {
@@ -139,7 +139,7 @@ export function PayoutsView() {
         </h2>
 
         {isError ? (
-          <div className="mt-3 rounded-lg border border-border px-4 py-4">
+          <div className="mt-3 border-y border-border-subtle py-4">
             <p className="text-body text-text-secondary">
               Your payout methods couldn&rsquo;t be loaded.
             </p>
@@ -155,7 +155,7 @@ export function PayoutsView() {
           <button
             type="button"
             onClick={openAddFlow}
-            className="pressable mt-3 flex w-full items-center gap-3 rounded-lg border border-dashed border-border px-4 py-4 text-left"
+            className="pressable mt-3 flex w-full items-center gap-3 border-y border-border-subtle py-4 text-left"
           >
             <Icon name="plus" size={20} className="text-brand" />
             <span className="flex-1">
@@ -185,11 +185,17 @@ export function PayoutsView() {
                       <p className="clamp-1 text-caption text-text-muted">{d.subtitle}</p>
                     </div>
                     {d.status !== 'active' ? (
-                      <Badge variant={DESTINATION_STATUS_CONFIG[d.status].badge}>
+                      <span
+                        className={`shrink-0 text-caption font-medium ${
+                          STATUS_TEXT_CLASS[DESTINATION_STATUS_CONFIG[d.status].badge]
+                        }`}
+                      >
                         {DESTINATION_STATUS_CONFIG[d.status].label}
-                      </Badge>
+                      </span>
                     ) : d.isDefault ? (
-                      <Badge variant="neutral">Default</Badge>
+                      <span className="shrink-0 text-caption font-medium text-text-muted">
+                        Default
+                      </span>
                     ) : isLive ? null : (
                       <button
                         type="button"
@@ -276,9 +282,16 @@ export function PayoutsView() {
                     <p className="text-caption text-text-muted">{formatRequestDate(r.createdAt)}</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <Badge variant={cfg.badge} icon={cfg.pending ? 'clock' : undefined}>
+                    <p
+                      className={`flex items-center justify-end gap-1 text-caption font-medium ${
+                        STATUS_TEXT_CLASS[cfg.badge]
+                      }`}
+                    >
+                      {cfg.pending ? (
+                        <Icon name="clock" size={12} className="shrink-0" />
+                      ) : null}
                       {cfg.label}
-                    </Badge>
+                    </p>
                     {cfg.subtitle ? (
                       <p className="mt-1 max-w-40 text-caption text-text-muted">{cfg.subtitle}</p>
                     ) : null}

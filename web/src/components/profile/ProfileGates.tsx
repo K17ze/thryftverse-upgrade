@@ -89,7 +89,7 @@ export function ProfileGates({
             won&apos;t see their items.
           </p>
           <Button
-            variant="secondary"
+            variant="outline"
             className="mt-5"
             disabled={unblockPending}
             onClick={onUnblock}

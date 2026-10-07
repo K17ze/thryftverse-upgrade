@@ -75,7 +75,7 @@ function FailedRow({
 }) {
   if (slot.status !== 'failed') return null;
   return (
-    <div className="mt-2 rounded-md bg-surface-alt px-3.5 py-3">
+    <div className="mt-2 border-y border-border-subtle py-3">
       <p role="alert" className="text-caption text-danger-text">
         {slot.error ?? `Your ${label} could not be saved.`}
       </p>

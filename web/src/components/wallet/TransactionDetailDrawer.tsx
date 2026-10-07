@@ -16,7 +16,6 @@
 
 import Link from 'next/link';
 import { Sheet } from '@/components/ui/Sheet';
-import { Badge } from '@/components/ui/Badge';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import {
   formatLedgerMoney,
@@ -108,9 +107,14 @@ export function TransactionDetailDrawer({
             {signedLedgerMoney(entry.amount, entry.currency, entry.asset)}
           </p>
           <div className="mt-2 flex items-center justify-center gap-2">
-            <Badge variant={isPending ? 'warning' : 'neutral'} icon={isPending ? 'clock' : 'check'}>
+            <span
+              className={`flex items-center gap-1 text-caption font-medium ${
+                isPending ? 'text-warning-text' : 'text-text-secondary'
+              }`}
+            >
+              <Icon name={isPending ? 'clock' : 'check'} size={12} className="shrink-0" />
               {isPending ? 'Pending' : 'Posted'}
-            </Badge>
+            </span>
             <span className="text-caption text-text-muted">·</span>
             <span className="text-caption text-text-muted">{meta.label}</span>
           </div>

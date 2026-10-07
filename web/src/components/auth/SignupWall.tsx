@@ -144,7 +144,7 @@ export function SignupWall({ action, onClose }: SignupWallProps) {
               Create account
             </Button>
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               fullWidth
               onClick={() => go('/auth/login')}

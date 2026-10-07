@@ -4,10 +4,14 @@
  * WithdrawRecentRequests — display recent payout requests and status badges.
  */
 
-import { Badge } from '@/components/ui/Badge';
+import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import type { PayoutRequest } from '@/lib/data/fixtures';
-import { formatRequestDate, resolvePayoutStatusConfig } from './withdrawViewModel';
+import {
+  formatRequestDate,
+  resolvePayoutStatusConfig,
+  STATUS_TEXT_CLASS,
+} from './withdrawViewModel';
 
 interface WithdrawRecentRequestsProps {
   recentRequests: PayoutRequest[];
@@ -60,9 +64,16 @@ export function WithdrawRecentRequests({
                   {r.destinationLabel} · {formatRequestDate(r.createdAt)}
                 </p>
               </div>
-              <Badge variant={cfg.badge} icon={cfg.pending ? 'clock' : undefined}>
+              <p
+                className={`flex shrink-0 items-center gap-1 text-caption font-medium ${
+                  STATUS_TEXT_CLASS[cfg.badge]
+                }`}
+              >
+                {cfg.pending ? (
+                  <Icon name="clock" size={12} className="shrink-0" />
+                ) : null}
                 {cfg.label}
-              </Badge>
+              </p>
             </li>
           );
         })}

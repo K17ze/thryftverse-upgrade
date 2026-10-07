@@ -206,7 +206,7 @@ export function SustainabilityView() {
           guests keep the orders-derived count with an honest disclaimer. */}
       <div className="px-4 pb-4 pt-1 sm:px-5">
         <h2 className="text-body-emphasis font-semibold text-text-primary">Your impact</h2>
-        <div className="mt-2.5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-4 py-4">
+        <div className="mt-2.5 flex items-start gap-2.5 border-y border-border-subtle py-4">
           <Icon name="leaf" size={20} className="mt-0.5 shrink-0 text-success-text" />
           <div className="min-w-0 flex-1">
             {syncs && impactLedger.isLoading ? (

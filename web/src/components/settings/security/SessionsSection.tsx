@@ -45,9 +45,7 @@ function SessionRow({
         </p>
       </div>
       {session.isCurrent ? (
-        <span className="rounded-md bg-success-subtle px-2 py-0.5 text-meta font-semibold text-success-text">
-          Current
-        </span>
+        <span className="text-meta font-semibold text-success-text">Current</span>
       ) : (
         <button
           type="button"

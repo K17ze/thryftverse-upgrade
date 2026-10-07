@@ -12,6 +12,7 @@
  */
 
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
@@ -146,25 +147,17 @@ export function SendComposer(props: SendComposerProps) {
         <p className="text-body-emphasis font-semibold text-text-primary">You send</p>
         {fundedCodes.length > 0 ? (
           <div role="group" aria-label="Source pocket" className="mt-2 flex flex-wrap gap-2">
-            {fundedCodes.map((code) => {
-              const isSelected = code === sourceCurrency;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => onSelectSource(code)}
-                  aria-pressed={isSelected}
-                  aria-label={`Send from ${code} pocket`}
-                  className={`pressable h-9 min-w-13 rounded-md border px-3 text-caption font-semibold tracking-wide transition-colors ${
-                    isSelected
-                      ? 'border-text-primary bg-text-primary text-surface'
-                      : 'border-border bg-transparent text-text-primary hover:border-text-muted'
-                  }`}
-                >
-                  {code}
-                </button>
-              );
-            })}
+            {fundedCodes.map((code) => (
+              <Chip
+                key={code}
+                selected={code === sourceCurrency}
+                onClick={() => onSelectSource(code)}
+                aria-label={`Send from ${code} pocket`}
+                className="min-w-13 justify-center tracking-wide"
+              >
+                {code}
+              </Chip>
+            ))}
           </div>
         ) : (
           <p className="mt-2 text-body text-text-muted">
@@ -207,7 +200,7 @@ export function SendComposer(props: SendComposerProps) {
         {/* Conversion preview — cross-currency only, straight off the wire */}
         {needsQuote && amountMajor > 0 && !exceedsBalance ? (
           <div className="mt-5">
-            <div className="rounded-lg border border-border bg-surface-alt p-4">
+            <div className="border-y border-border-subtle py-3">
               {isFetchingQuote ? (
                 <div className="flex items-center gap-2 py-1.5">
                   <Spinner size={16} tone="neutral" />
@@ -282,10 +275,10 @@ export function SendComposer(props: SendComposerProps) {
           <Notice tone="danger" role="alert" className="mt-4">
             <p>{errorMessage}</p>
             <div className="mt-3 flex gap-2">
-              <Button variant="secondary" size="sm" onClick={onRetrySend}>
+              <Button variant="outline" size="sm" onClick={onRetrySend}>
                 Try again
               </Button>
-              <Button variant="secondary" size="sm" onClick={onEditTransfer}>
+              <Button variant="outline" size="sm" onClick={onEditTransfer}>
                 Edit transfer
               </Button>
             </div>

@@ -7,7 +7,6 @@
  */
 
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import {
@@ -111,7 +110,7 @@ export function ConvertFormSection({
               type="button"
               onClick={() => onSetPercentage(pct)}
               disabled={maxAmount <= 0}
-              className="pressable h-8 flex-1 rounded border border-border text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
+              className="pressable h-8 flex-1 rounded-md border border-border text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
             >
               {pct === 1.0 ? 'Max' : `${pct * 100}%`}
             </button>
@@ -138,7 +137,7 @@ export function ConvertFormSection({
       </div>
 
       {isLive && !directionSupported ? (
-        <div className="rounded-lg border border-border bg-surface-alt p-4">
+        <div className="border-y border-border-subtle py-4">
           <div className="flex items-start gap-2.5">
             <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-muted" />
             <div>
@@ -175,9 +174,9 @@ export function ConvertFormSection({
                 <span className="text-meta text-text-muted">Fetching quote…</span>
               ) : null
             ) : (
-              <Badge variant="neutral" className="tnum">
+              <span className="tnum text-meta font-medium text-text-secondary">
                 {secondsRemaining}s
-              </Badge>
+              </span>
             )}
           </div>
           <div className="mt-2 flex items-center justify-between gap-3">
@@ -204,7 +203,7 @@ export function ConvertFormSection({
       )}
 
       {isLive && quoteError ? (
-        <div className="mt-3 flex items-center justify-between rounded-md bg-danger-subtle px-3 py-2 text-caption text-danger-text">
+        <div className="mt-3 flex items-center justify-between py-1 text-caption text-danger-text">
           <span>Couldn’t fetch a quote from the server.</span>
           <button
             type="button"
@@ -217,7 +216,7 @@ export function ConvertFormSection({
       ) : null}
 
       {step === 'error' && errorMessage ? (
-        <div className="mt-4 flex items-start gap-2.5 rounded-lg bg-danger-subtle p-3.5 text-danger-text">
+        <div className="mt-4 flex items-start gap-2.5 text-danger-text">
           <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-body font-medium">Conversion failed</p>

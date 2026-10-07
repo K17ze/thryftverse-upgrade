@@ -39,7 +39,7 @@ interface FieldErrors {
 }
 
 const inputClass =
-  'tnum h-12 w-full rounded-lg border border-border bg-input px-4 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
+  'tnum h-12 w-full rounded-md border border-border bg-input px-4 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
 
 const labelClass = 'text-label text-text-muted';
 

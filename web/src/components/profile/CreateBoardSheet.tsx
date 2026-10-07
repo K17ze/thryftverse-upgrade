@@ -125,7 +125,7 @@ export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
           aria-label="Board name"
           maxLength={60}
           autoFocus
-          className="mt-4 h-11 w-full rounded-lg bg-surface-alt px-3.5 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
+          className="mt-4 h-11 w-full rounded-md bg-surface-alt px-3.5 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
         />
 
         <div className="mt-3 flex items-center justify-between py-1">
@@ -146,7 +146,7 @@ export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
         ) : null}
 
         <div className="mt-5 flex gap-2">
-          <Button variant="secondary" className="flex-1" onClick={onClose}>
+          <Button variant="outline" className="flex-1" onClick={onClose}>
             Cancel
           </Button>
           <Button

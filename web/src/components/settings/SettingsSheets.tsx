@@ -205,7 +205,7 @@ export function ReportSheet({ open, onClose }: SheetProps) {
           onChange={(e) => setText(e.target.value)}
           rows={5}
           placeholder="Describe the problem…"
-          className="mt-3 w-full resize-none rounded-lg border border-border bg-input p-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
+          className="mt-3 w-full resize-none rounded-md border border-border bg-input p-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
         />
         <Button
           variant="primary"

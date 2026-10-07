@@ -3,13 +3,12 @@
 /**
  * Transactions — flat list grouped by date, hairline separators.
  * One icon per type (sale accent in coown-up), signed tabular amounts,
- * pending as a quiet chip. No cards. Header carries the "View all"
+ * pending as quiet coloured text. No cards. Header carries the "View all"
  * affordance into /wallet/history.
  */
 
 import Link from 'next/link';
 import type { Transaction } from '@/lib/contracts/domain';
-import { Badge } from '@/components/ui/Badge';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { formatPrice, formatDate } from '@/lib/utils/format';
 
@@ -75,9 +74,10 @@ export function TransactionList({ transactions, currency }: TransactionListProps
                     <div className="min-w-0 flex-1">
                       <p className="clamp-1 text-body text-text-primary">{t.description}</p>
                       {t.status === 'pending' ? (
-                        <Badge variant="warning" icon="clock" className="mt-1.5">
+                        <p className="mt-0.5 flex items-center gap-1 text-caption text-warning-text">
+                          <Icon name="clock" size={12} className="shrink-0" />
                           Pending
-                        </Badge>
+                        </p>
                       ) : null}
                     </div>
                     <span

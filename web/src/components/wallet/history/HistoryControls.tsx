@@ -83,7 +83,7 @@ export function HistoryControls({
             ))}
           </select>
 
-          <Button variant="secondary" size="md" icon="download" onClick={onExportCsv}>
+          <Button variant="outline" size="md" icon="download" onClick={onExportCsv}>
             Export CSV
           </Button>
         </div>

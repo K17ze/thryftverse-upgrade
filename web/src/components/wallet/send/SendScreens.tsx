@@ -116,7 +116,7 @@ export function SendReceipt({
         <Button variant="primary" size="lg" fullWidth onClick={onDone}>
           Done
         </Button>
-        <Button variant="secondary" size="md" fullWidth onClick={onSendAgain}>
+        <Button variant="outline" size="md" fullWidth onClick={onSendAgain}>
           Send another
         </Button>
       </div>

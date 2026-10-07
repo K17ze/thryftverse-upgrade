@@ -115,14 +115,14 @@ function LocalTopicSection({
             placeholder={addPlaceholder}
             maxLength={40}
             aria-label={addPlaceholder}
-            className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
+            className="h-11 min-w-0 flex-1 rounded-md border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
           <button
             type="button"
             onClick={submit}
             disabled={!query.trim() || existing.has(query.trim().toLowerCase())}
             aria-label="Add"
-            className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border text-text-primary disabled:opacity-40"
+            className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border text-text-primary disabled:opacity-40"
           >
             <Icon name="plus" size={18} />
           </button>
@@ -214,7 +214,7 @@ export function FixtureAlgorithmView() {
       />
 
       {/* Honesty note — device-local in fixture mode, always shown */}
-      <div className="mx-4 mt-5 flex items-start gap-2.5 rounded-lg bg-surface-alt px-3.5 py-3 sm:mx-6 lg:max-w-narrow">
+      <div className="mx-4 mt-5 flex items-start gap-2.5 border-y border-border-subtle py-3 sm:mx-6 lg:max-w-narrow">
         <Icon name="info" size={16} className="mt-0.5 shrink-0 text-text-secondary" />
         <p className="text-meta leading-relaxed text-text-secondary">
           Saved on this device. These affect your home feed ranking — they

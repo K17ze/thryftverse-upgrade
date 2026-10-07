@@ -110,7 +110,7 @@ export function ConvertReceipt({
           Done
         </Button>
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           fullWidth
           onClick={onConvertAgain}

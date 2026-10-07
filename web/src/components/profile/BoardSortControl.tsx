@@ -8,8 +8,8 @@
 
 import { useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
-import { outlineChipClass } from '@/components/search/OutlineChip';
 import { BOARD_SORT_OPTIONS, useBoardPrefs } from './boardPrefs';
 
 export function BoardSortControl() {
@@ -21,20 +21,18 @@ export function BoardSortControl() {
 
   return (
     <>
-      <button
-        type="button"
+      {/* Same thin-outline chip grammar as the rail it sits beside
+          (Vinted "Sort by ⌄" parity — the chevron carries the dropdown
+          meaning). */}
+      <Chip
+        icon="sort"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Sort boards, currently ${current.label}`}
-        // Same thin-outline chip grammar as the rail it sits beside
-        // (Vinted "Sort by ⌄" parity — the chevron carries the dropdown
-        // meaning).
-        className={outlineChipClass(false)}
       >
-        <Icon name="sort" size={16} />
         {current.label}
         <Icon name="chevronDown" size={14} className="text-text-muted" />
-      </button>
+      </Chip>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Sort boards" maxWidth={400}>
         <ul className="py-2">

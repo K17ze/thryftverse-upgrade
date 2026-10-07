@@ -381,7 +381,7 @@ export function SendMoneyView() {
       </div>
 
       {isOffline ? (
-        <p className="mx-4 mt-4 flex items-center gap-2 border-b border-border-subtle bg-danger-subtle px-4 py-3 text-caption text-text-primary sm:mx-6">
+        <p className="mx-4 mt-4 flex items-center gap-2 border-b border-border-subtle py-3 text-caption text-danger-text sm:mx-6">
           <Icon name="warning" size={16} className="shrink-0 text-danger-text" />
           You&apos;re offline — sending is unavailable until you reconnect.
         </p>

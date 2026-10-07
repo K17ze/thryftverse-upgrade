@@ -182,7 +182,7 @@ export function AddressesView() {
             ))}
           </SettingsSection>
           <div className="px-4 pt-4 sm:px-5">
-            <Button variant="secondary" size="md" icon="plus" onClick={() => setSheet('add')}>
+            <Button variant="outline" size="md" icon="plus" onClick={() => setSheet('add')}>
               Add address
             </Button>
           </div>

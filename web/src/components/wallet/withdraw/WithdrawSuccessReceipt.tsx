@@ -63,7 +63,7 @@ export function WithdrawSuccessReceipt({ result, isLive }: WithdrawSuccessReceip
           Done
         </Button>
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           fullWidth
           onClick={() => router.push('/wallet/payouts')}

@@ -57,7 +57,7 @@ export function WithdrawConfirmCard({
         <Button variant="primary" size="lg" fullWidth onClick={onExecute}>
           Confirm withdrawal
         </Button>
-        <Button variant="secondary" size="md" fullWidth onClick={onBack}>
+        <Button variant="outline" size="md" fullWidth onClick={onBack}>
           Back to edit
         </Button>
       </div>

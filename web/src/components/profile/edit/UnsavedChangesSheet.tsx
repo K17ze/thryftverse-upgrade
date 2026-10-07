@@ -24,7 +24,7 @@ export function UnsavedChangesSheet({ open, onStay, onDiscard }: UnsavedChangesS
           <Button variant="danger" className="flex-1 sm:flex-none" onClick={onDiscard}>
             Discard
           </Button>
-          <Button variant="secondary" className="flex-1 sm:flex-none" onClick={onStay}>
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={onStay}>
             Keep editing
           </Button>
         </div>

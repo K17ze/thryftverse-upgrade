@@ -81,7 +81,7 @@ export function ExchangeReceipt({ result, isLive, onExchangeAgain }: ExchangeRec
           Done
         </Button>
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           fullWidth
           onClick={onExchangeAgain}

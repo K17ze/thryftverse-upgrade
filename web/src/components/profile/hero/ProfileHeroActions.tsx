@@ -50,7 +50,7 @@ export function ProfileHeroActions({
           >
             Edit
           </Button>
-          <Button variant="secondary" size="sm" icon="share" onClick={onShareProfile}>
+          <Button variant="outline" size="sm" icon="share" onClick={onShareProfile}>
             Share shop
           </Button>
           <IconButton
@@ -91,7 +91,7 @@ export function ProfileHeroActions({
           <FollowButton
             userId={user.id}
             size="sm"
-            idleVariant="secondary"
+            idleVariant="outline"
             className="mr-1 min-w-26"
           />
           <IconButton name="share" aria-label="Share profile" onClick={onShareProfile} />

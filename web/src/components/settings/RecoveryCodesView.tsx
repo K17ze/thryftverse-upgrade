@@ -116,7 +116,7 @@ export function RecoveryCodesView() {
           authenticator key).
         </p>
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           className="mt-5"
           onClick={() => router.push('/settings/security')}
@@ -204,7 +204,7 @@ export function RecoveryCodesView() {
                 · each code is single-use in a production build.
               </p>
               <div className="mt-4 flex gap-3">
-                <Button variant="secondary" size="md" fullWidth onClick={() => void copyAll()}>
+                <Button variant="outline" size="md" fullWidth onClick={() => void copyAll()}>
                   {copied ? 'Copied' : 'Copy all'}
                 </Button>
                 <Button variant="outline" size="md" fullWidth onClick={requestRegenerate}>
