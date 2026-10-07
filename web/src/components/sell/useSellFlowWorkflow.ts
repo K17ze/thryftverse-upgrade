@@ -18,6 +18,7 @@ import {
 import { useImportDraftActions } from '@/components/catalogimport/useImportDrafts';
 import {
   draftFromListing,
+  draftFromSimilarListing,
   EMPTY_DRAFT,
   type SellDraft,
   type SellErrors,
@@ -36,6 +37,7 @@ export function useSellFlowWorkflow() {
   const searchParams = useSearchParams();
   const editId = searchParams.get('edit');
   const draftParam = searchParams.get('draft');
+  const fromId = searchParams.get('from');
   const { user, sessionLoading } = useSession();
   const seller = user ?? CURRENT_USER;
   const { requireAuth, wall } = useSignupWall();
@@ -52,9 +54,11 @@ export function useSellFlowWorkflow() {
     draftNotFound,
     ownListings,
     importDrafts,
+    fromListing,
   } = useSellHydration({
     editId,
     draftParam,
+    fromId,
     user,
     sessionLoading,
   });
@@ -205,6 +209,17 @@ export function useSellFlowWorkflow() {
   useEffect(() => {
     if (draftSavedVisible) setDraftSavedAt(new Date());
   }, [draftSavedVisible]);
+
+  // ?from=<id> — the sell-similar seed. Resolves async in live mode, so
+  // the draft seeds when the reference arrives — but ONLY while the
+  // draft is still pristine (a seller's typed fields are never
+  // overwritten by a late-resolving reference, the same consent rule the
+  // AI autofill runs). setDraft directly so seeding isn't itself "dirty".
+  useEffect(() => {
+    if (editing || draftParam || !fromListing || dirty) return;
+    setDraft(draftFromSimilarListing(fromListing));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromListing, editing, draftParam]);
 
   const saveAndExit = () => {
     flushDraft();

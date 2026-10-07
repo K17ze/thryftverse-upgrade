@@ -54,6 +54,28 @@ export function draftFromListing(listing: Listing): SellDraft {
 }
 
 /**
+ * Prefill a NEW draft "like this" listing — the ?from=<id> path (eBay's
+ * sell-similar grammar). Unlike `draftFromListing` this never produces a
+ * publish-over target, and it withholds what is the source's rather than
+ * the seller's: no photos (a photo of someone else's item isn't yours to
+ * sell from), no price (a market decision, not a copy), no title (the
+ * seller's words). What carries is the honest taxonomy and logistics:
+ * brand, category, subcategory, condition, size, description as a
+ * starting point, tags, and the shipping setup — the same fields eBay
+ * copies forward on "Sell one like this".
+ */
+export function draftFromSimilarListing(listing: Listing): SellDraft {
+  const seeded = draftFromListing(listing);
+  return {
+    ...seeded,
+    photos: [],
+    title: '',
+    price: '',
+    originalPrice: '',
+  };
+}
+
+/**
  * The draft projected as a Listing — feeds the real PDP gallery on the
  * preview surface so sellers see the same media treatment buyers get.
  * Never published; the preview id never resolves outside this screen.

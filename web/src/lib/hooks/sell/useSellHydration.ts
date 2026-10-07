@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { User } from '@/lib/contracts/domain';
 import { DATA_MODE } from '@/lib/api/client';
 import * as listingsService from '@/lib/api/services/listings';
-import { MY_LISTINGS } from '@/lib/data/fixtures';
+import { MY_LISTINGS, listingById } from '@/lib/data/fixtures';
 import { sellerDraftById } from '@/lib/data/fixtures-seller';
 import { useMyListings } from '@/lib/hooks/queries';
 import { useImportDrafts } from '@/components/catalogimport/useImportDrafts';
@@ -18,6 +18,10 @@ import { useImportDrafts } from '@/components/catalogimport/useImportDrafts';
 interface UseSellHydrationOptions {
   editId: string | null;
   draftParam: string | null;
+  /** ?from=<id> — "sell one like this" (eBay grammar): prefill taxonomy
+   *  fields from ANY listing (not ownership-gated — the source is a
+   *  reference, not a record being republished). */
+  fromId: string | null;
   user: User | null;
   sessionLoading: boolean;
 }
@@ -25,6 +29,7 @@ interface UseSellHydrationOptions {
 export function useSellHydration({
   editId,
   draftParam,
+  fromId,
   user,
   sessionLoading,
 }: UseSellHydrationOptions) {
@@ -74,6 +79,25 @@ export function useSellHydration({
   const draftLoading = Boolean(draftParam && !draftListing && importDrafts.isLoading);
   const draftNotFound = Boolean(draftParam && !draftListing && !importDrafts.isLoading);
 
+  // ?from=<id> — the reference listing for a sell-similar draft. Unlike
+  // ?edit it is NOT ownership-gated (any listing can seed a new draft)
+  // and it never produces a publish-over target. Sold sources are fine —
+  // they're the main use ("my piece sold, I have another like it").
+  const fromQuery = useQuery({
+    queryKey: ['sell-from-listing', fromId],
+    queryFn: ({ signal }) => listingsService.fetchListingById(fromId ?? '', signal),
+    enabled: DATA_MODE === 'live' && Boolean(fromId) && !editId,
+  });
+  const fromListing = useMemo(() => {
+    if (!fromId || editId) return null;
+    if (DATA_MODE === 'live') return fromQuery.data ?? null;
+    return listingById(fromId) ?? null;
+  }, [fromId, editId, fromQuery.data]);
+  const fromLoading = Boolean(
+    fromId && !editId && DATA_MODE === 'live' && (fromQuery.isLoading || sessionLoading),
+  );
+  const fromNotFound = Boolean(fromId && !editId && !fromListing && !fromLoading);
+
   const ownListings = useMemo(
     () =>
       (DATA_MODE === 'live' ? (myListings.data ?? []) : (myListings.data ?? MY_LISTINGS)).filter(
@@ -89,6 +113,9 @@ export function useSellHydration({
     draftListing,
     draftLoading,
     draftNotFound,
+    fromListing,
+    fromLoading,
+    fromNotFound,
     ownListings,
     importDrafts,
   };

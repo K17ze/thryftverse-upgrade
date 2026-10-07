@@ -200,14 +200,13 @@ export function BuyPanel({ listing }: BuyPanelProps) {
       {/* Sell-side exit (eBay VI "Have one to sell?") — a quiet
           text-level link under the action row, never competing with the
           purchase CTAs. Owner view keeps its manage affordance instead.
-          NOTE: the sell flow has no ?from=<id> prefill contract today
-          (it reads ?edit and ?draft only), so this routes to /sell —
-          wire the param when the composer accepts seed values. */}
+          ?from=<id> seeds the draft's taxonomy and shipping from this
+          listing — photos and price stay the seller's own call. */}
       {!isOwner ? (
         <p className="mt-3 text-caption text-text-muted">
           Selling one like this?{' '}
           <Link
-            href="/sell"
+            href={`/sell?from=${listing.id}`}
             className="pressable font-semibold text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
             {...{ 'data-module-origin': 'pdp-sell-similar' }}
           >
