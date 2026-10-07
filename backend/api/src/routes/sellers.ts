@@ -822,7 +822,12 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
           WITH date_range AS (
             SELECT generate_series(
               $2::date,
-              ($3 - '1 second'::interval)::date,
+              -- NOTE: $3 must be cast to date BEFORE subtracting. An untyped
+              -- parameter in (param - interval) resolves to interval - interval
+              -- (Postgres prefers the known operand's type), and interval::date
+              -- does not exist → error 42846. $3 is the exclusive end bound,
+              -- so $3::date - 1 day is the last included calendar day.
+              ($3::date - '1 day'::interval)::date,
               '1 day'::interval
             )::date AS d
           )
@@ -1217,7 +1222,12 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         WITH date_range AS (
           SELECT generate_series(
             $2::date,
-            ($3 - '1 second'::interval)::date,
+            -- NOTE: $3 must be cast to date BEFORE subtracting. An untyped
+            -- parameter in (param - interval) resolves to interval - interval
+            -- (Postgres prefers the known operand's type), and interval::date
+            -- does not exist → error 42846. $3 is the exclusive end bound,
+            -- so $3::date - 1 day is the last included calendar day.
+            ($3::date - '1 day'::interval)::date,
             '1 day'::interval
           )::date AS d
         ),

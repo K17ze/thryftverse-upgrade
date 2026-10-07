@@ -193,6 +193,57 @@ async function trackConnectionPresence(input: {
   }
 }
 
+// ── SSE CORS ─────────────────────────────────────────────────────────
+// registerSseClient calls reply.hijack(), which bypasses Fastify's onSend
+// lifecycle — the hook @fastify/cors uses to stamp CORS headers. The
+// hijacked stream must therefore carry the same headers itself. This
+// mirrors the plugin registration in src/index.ts exactly:
+//   origin:      CORS_ALLOWED_ORIGINS allowlist ('*' collapses to the
+//                literal), else reflect any origin in development, else
+//                disabled — matching plugin semantics where a disabled
+//                origin option emits no CORS headers at all.
+//   credentials: always 'true' when the origin option is enabled.
+//   exposedHeaders: 'X-Request-Id'.
+//   Vary: Origin for every non-static origin option (array or reflect).
+// Preflight (OPTIONS) is answered by the plugin's own wildcard route and
+// is never hijacked, so only the actual GET needs this treatment.
+function sseCorsHeaders(requestOrigin: string | string[] | undefined): Record<string, string> {
+  const configured = config.corsAllowedOrigins;
+  const originOption: string | string[] | boolean =
+    configured.length > 0
+      ? (configured.includes('*') ? '*' : configured)
+      : config.nodeEnv === 'development'
+        ? true
+        : false;
+
+  // Disabled CORS emits nothing — same early return as the plugin.
+  if (originOption === false) {
+    return {};
+  }
+
+  const headers: Record<string, string> = {};
+  if (typeof originOption !== 'string') {
+    // Non-static origin (allowlist array or reflect-any) requires
+    // Vary: Origin so caches key the ACAO decision per origin.
+    headers['Vary'] = 'Origin';
+  }
+
+  const origin = Array.isArray(requestOrigin) ? requestOrigin[0] : requestOrigin;
+  const allowOrigin =
+    typeof originOption === 'string'
+      ? originOption
+      : originOption === true || (origin != null && originOption.includes(origin))
+        ? origin
+        : undefined;
+  if (allowOrigin) {
+    headers['Access-Control-Allow-Origin'] = allowOrigin;
+  }
+
+  headers['Access-Control-Allow-Credentials'] = 'true';
+  headers['Access-Control-Expose-Headers'] = 'X-Request-Id';
+  return headers;
+}
+
 export const registerRealtimeRoutes = ({ app, db }: RealtimeRouteDependencies) => {
   app.get('/realtime/ws', { websocket: true }, async (connection, request) => {
     const parsed = realtimeQuerySchema.safeParse(request.query ?? {});
@@ -244,6 +295,12 @@ export const registerRealtimeRoutes = ({ app, db }: RealtimeRouteDependencies) =
       `notifications.user:${authUserId}`,
       ...authorizedTopics,
     ]);
+
+    // reply.hijack() inside registerSseClient bypasses @fastify/cors —
+    // stamp the mirrored headers on the raw socket response first.
+    for (const [name, value] of Object.entries(sseCorsHeaders(request.headers.origin))) {
+      reply.raw.setHeader(name, value);
+    }
 
     const clientId = await registerSseClient({
       reply,

@@ -1594,6 +1594,15 @@ function isPublicRoute(method: string, path: string) {
     return true;
   }
 
+  // Username → id resolution is the read front-door for /u/<username>
+  // pages — same public posture as GET /users/:id/profile, which applies
+  // the privacy/block predicates after the id resolves. This entry must
+  // stay a literal-prefix match so the segment 'by-username' is never
+  // mistaken for a :userId further down the pipeline.
+  if (method === 'GET' && /^\/users\/by-username\/[^/]+$/.test(path)) {
+    return true;
+  }
+
   if (method === 'GET' && /^\/sellers\/[^/]+$/.test(path)) {
     return true;
   }
