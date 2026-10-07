@@ -105,6 +105,12 @@ type LiveShoppingCurrentLotRow = {
    *  (TEXT since migration 360 — the original UUID column could never hold
    *  a users.id and every bid's projection UPDATE failed 22P02). */
   high_bidder_id?: string | null;
+  /** Projection-row lifecycle fields — cleared on a cross-lot re-pin so a
+   *  new lot never inherits the previous lot's leader/winner/countdown. */
+  status?: string;
+  opens_at?: string | null;
+  closes_at?: string | null;
+  winner_id?: string | null;
   /** Joined from users for the current high bidder only (1 row) — the raw
    *  material for the eBay-grammar `bidderHandleMasked` projection. Never
    *  emitted itself. */
@@ -2092,22 +2098,43 @@ export const registerStreamingRoutes = ({
     }
 
     const existing = await fetchCurrentLotRow(db, sessionId);
+    // A re-pin of the SAME lot preserves its bidding state (host re-asserts
+    // the pointer); a pin to a DIFFERENT lot fully resets — a new lot must
+    // never inherit the previous lot's leader, winner, status or countdown
+    // (re-pin residue: high_bidder_id survived while current_price zeroed,
+    // leaving a ghost "high bidder at £0.00" on the wire).
+    const sameLot =
+      existing !== null &&
+      existing.listing_id === listingId &&
+      existing.lot_number === lotNumber;
     const result = await db.query<LiveShoppingCurrentLotRow>(
       `INSERT INTO live_shopping_current_lots
-         (session_id, listing_id, lot_number, current_price, bid_count, updated_at)
-       VALUES ($1, $2, $3, $4, 0, NOW())
+         (session_id, listing_id, lot_number, current_price, bid_count,
+          status, opens_at, closes_at, high_bidder_id, winner_id, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
        ON CONFLICT (session_id) DO UPDATE SET
          listing_id = EXCLUDED.listing_id,
          lot_number = EXCLUDED.lot_number,
          current_price = EXCLUDED.current_price,
          bid_count = EXCLUDED.bid_count,
+         status = EXCLUDED.status,
+         opens_at = EXCLUDED.opens_at,
+         closes_at = EXCLUDED.closes_at,
+         high_bidder_id = EXCLUDED.high_bidder_id,
+         winner_id = EXCLUDED.winner_id,
          updated_at = NOW()
        RETURNING *`,
       [
         sessionId,
         listingId,
         lotNumber,
-        existing && existing.listing_id === listingId ? existing.current_price : "0",
+        sameLot ? existing!.current_price : "0",
+        sameLot ? existing!.bid_count : 0,
+        sameLot ? existing!.status : "open",
+        sameLot ? existing!.opens_at : null,
+        sameLot ? existing!.closes_at : null,
+        sameLot ? existing!.high_bidder_id : null,
+        sameLot ? existing!.winner_id : null,
       ],
     );
 
