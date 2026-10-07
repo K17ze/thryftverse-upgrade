@@ -21,6 +21,7 @@ import { recordConsumerReport } from "../lib/safetyCaseService.js";
 import { writeAuditEvent } from "../lib/immutableAudit.js";
 import { createRuntimeId, roundTo } from "../lib/workerHelpers.js";
 import { resolveProxyBidPlan } from "../lib/auctionProxyBidding.js";
+import { maskBidderHandle } from "../lib/bidderHandle.js";
 
 /**
  * Signature of the notification queueing seam — mirrors `queueUserNotification`
@@ -100,8 +101,14 @@ type LiveShoppingCurrentLotRow = {
   current_price: string;
   bid_count: number;
   updated_at: string;
-  /** From migration 186 — the current high bidder on the projection row. */
+  /** From migration 186 — the current high bidder on the projection row
+   *  (TEXT since migration 360 — the original UUID column could never hold
+   *  a users.id and every bid's projection UPDATE failed 22P02). */
   high_bidder_id?: string | null;
+  /** Joined from users for the current high bidder only (1 row) — the raw
+   *  material for the eBay-grammar `bidderHandleMasked` projection. Never
+   *  emitted itself. */
+  high_bidder_username?: string | null;
   /** Joined from the authoritative live_lots row (NULL when no lot row is
    *  linked). Preferred order: open/closing, then the most recently
    *  updated terminal lot so a winner can still settle after reload. */
@@ -152,6 +159,8 @@ type LiveLotRow = {
   seller_id?: string | null;
   /** Joined from listings — the live status re-checked before a bid lands. */
   listing_status?: string | null;
+  /** Snapshot-first title for the lot — notification/outbid copy context. */
+  lot_title?: string | null;
 };
 
 /** Row shape returned by the clientBidId replay lookup. */
@@ -508,13 +517,15 @@ const fetchCurrentLotRow = async (
             snap.shipping_method AS lot_shipping_method,
             snap.postage_free_shipping AS lot_postage_free_shipping,
             COALESCE(snap.title, li.title) AS lot_title,
-            COALESCE(snap.image_url, li.image_url) AS lot_image_url
+            COALESCE(snap.image_url, li.image_url) AS lot_image_url,
+            hb.username AS high_bidder_username
        FROM live_shopping_current_lots c
        LEFT JOIN live_lots l
          ON l.session_id = c.session_id
         AND l.listing_id = c.listing_id
        LEFT JOIN live_lot_snapshots snap ON snap.lot_id = l.id
        LEFT JOIN listings li ON li.id = c.listing_id
+       LEFT JOIN users hb ON hb.id = c.high_bidder_id
       WHERE c.session_id = $1
       ORDER BY CASE WHEN l.status IN ('open', 'closing') THEN 0
                     WHEN l.status = 'sold' THEN 1 ELSE 2 END,
@@ -551,6 +562,13 @@ const mapCurrentLotRow = (row: LiveShoppingCurrentLotRow) => ({
   winnerId: row.lot_winner_id ?? null,
   orderId: row.lot_order_id ?? null,
   highBidderId: row.high_bidder_id ?? null,
+  // eBay-grammar masked handle for the CURRENT high bidder — the dock's
+  // "· bidder m***e" line. NULL until a bid lands; 'u***' when the bidder
+  // has no username row (never the raw user id).
+  bidderHandleMasked:
+    row.high_bidder_id == null
+      ? null
+      : maskBidderHandle(row.high_bidder_username),
   title: row.lot_title ?? null,
   imageUrl: row.lot_image_url ?? null,
   closesAt: row.lot_closes_at ?? null,
@@ -2157,6 +2175,12 @@ export const registerStreamingRoutes = ({
     const replayResponse = async (priorBid: LiveShoppingBidReplayRow) => {
       const lotRow = await fetchCurrentLotRow(db, sessionId);
       const lotState = lotRow ? mapCurrentLotRow(lotRow) : null;
+      // The replayed bid echoes the same masked-handle contract the live
+      // path emits — a retried bid must not read back as a raw user id.
+      const handleRow = await db.query<{ username: string | null }>(
+        `SELECT username FROM users WHERE id = $1 LIMIT 1`,
+        [priorBid.bidder_id],
+      );
       return {
         ok: true,
         success: true,
@@ -2167,6 +2191,7 @@ export const registerStreamingRoutes = ({
           listingId: priorBid.listing_id,
           lotNumber: priorBid.lot_number,
           bidderId: priorBid.bidder_id,
+          bidderHandleMasked: maskBidderHandle(handleRow.rows[0]?.username),
           amount: Number(priorBid.amount),
           // Echo the armed ceiling the durable row actually carries — a
           // retried ceiling bid replays the same contract it committed.
@@ -2226,7 +2251,8 @@ export const registerStreamingRoutes = ({
       // land on a lot that isn't on screen.
       const lotResult = await client.query<LiveLotRow>(
         `SELECT l.*, COALESCE(s.seller_id, li.seller_id) AS seller_id,
-                li.status AS listing_status
+                li.status AS listing_status,
+                COALESCE(s.title, li.title) AS lot_title
            FROM live_lots l
            JOIN live_shopping_current_lots c
              ON c.session_id = l.session_id
@@ -2501,6 +2527,7 @@ export const registerStreamingRoutes = ({
         updatedAt: new Date().toISOString(),
         closesAt: null as string | null,
         extensionCount: 0,
+        bidderHandleMasked: null as string | null,
       };
       // Surface the authoritative deadline — the projection row itself does
       // not carry closes_at, so stamp the live_lots value (post-extension
@@ -2509,6 +2536,22 @@ export const registerStreamingRoutes = ({
       lotState.extensionCount =
         extension?.extension_count ?? lockedLot.extension_count ?? 0;
       const createdAt = new Date().toISOString();
+
+      // Masked handles — one bounded users read covering the placer and
+      // the resolved leader (the same row when the bid takes the lead, a
+      // second id when the incumbent's armed ceiling defended). The dock
+      // renders eBay-grammar masks ("m***e"), never a raw user id.
+      const handleRows = await db.query<{ id: string; username: string | null }>(
+        `SELECT id, username FROM users WHERE id = ANY($1::text[])`,
+        [[...new Set([userId, proxyPlan.leadingBidderId])]],
+      );
+      const usernameById = new Map(
+        handleRows.rows.map((row) => [row.id, row.username]),
+      );
+      const bidderHandleMasked = maskBidderHandle(usernameById.get(userId));
+      lotState.bidderHandleMasked = maskBidderHandle(
+        usernameById.get(proxyPlan.leadingBidderId),
+      );
 
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
@@ -2522,6 +2565,7 @@ export const registerStreamingRoutes = ({
             lotNumber,
             bidderId: userId,
             bidderName,
+            bidderHandleMasked,
             amount,
             maxBid: proxyPlan.rows[0].maxBidGbp,
             isProxy: proxyPlan.rows[0].isProxy,
@@ -2533,12 +2577,62 @@ export const registerStreamingRoutes = ({
           // Post-resolution leadership — proxy defence/advance can move the
           // lead beyond the submitted amount or straight past the bidder.
           leadingBidderId: proxyPlan.leadingBidderId,
+          leadingBidderHandleMasked: lotState.bidderHandleMasked,
           defenceFired: proxyPlan.defenceFired,
           outbidUserId: proxyPlan.outbidUserId,
         },
         seq: true,
         version: 1,
       });
+
+      // live_outbid — the displaced party gets the auctions engine's
+      // "you've been outbid" beat: the previous leader on a takeover, or
+      // the incoming bidder when the incumbent's armed ceiling instantly
+      // outbid them (outbidUserId carries both). Failure is logged, never
+      // propagated — a notification must not fail a committed bid.
+      if (proxyPlan.outbidUserId) {
+        try {
+          const notify = await resolveNotify(queueUserNotification);
+          if (notify) {
+            const lotTitle = lockedLot.lot_title?.trim() || "a live lot";
+            await notify({
+              userId: proxyPlan.outbidUserId,
+              title: "You've been outbid",
+              body: `Someone outbid you with ${proxyPlan.currentBidGbp.toFixed(2)} GBP on ${lotTitle}. Place a new bid to reclaim the top spot.`,
+              eventType: "live_outbid",
+              actorUserId: proxyPlan.leadingBidderId,
+              payload: {
+                event: "live_outbid",
+                sessionId,
+                lotId: lockedLot.id,
+                listingId: lockedLot.listing_id,
+                lotNumber,
+                lotTitle: lockedLot.lot_title ?? null,
+                sessionTitle: sessionRow.title,
+                newBidAmountGbp: proxyPlan.currentBidGbp,
+                // The next bid must beat the resolved top price — mirrors
+                // the auctions payload the bid sheet prefills from.
+                minimumNextBidGbp: roundTo(
+                  proxyPlan.currentBidGbp + minIncrement / 100,
+                  2,
+                ),
+                openBidSheet: true,
+              },
+              route: {
+                screen: "LiveStreamViewer",
+                params: { sessionId, lotId: lockedLot.id },
+              },
+              metadata: { source: "live_outbid_route" },
+              idempotencyKey: `live_outbid:${bidId}:${proxyPlan.outbidUserId}`,
+            });
+          }
+        } catch (error) {
+          logger.warn(
+            { err: error, sessionId, lotId: lockedLot.id },
+            "[streaming] live_outbid notification failed",
+          );
+        }
+      }
 
       // Anti-snipe extension — separate event so viewers' countdowns re-sync
       // even if they missed which bid triggered it.
@@ -2568,6 +2662,7 @@ export const registerStreamingRoutes = ({
           lotNumber,
           bidderId: userId,
           bidderName,
+          bidderHandleMasked,
           amount,
           // The stored row's ceiling — a leader's plain re-bid can still be
           // proxy-armed via ceiling carry-over (resolveProxyBidPlan

@@ -300,6 +300,9 @@ function createEngineDb(client: PoolClient, opts: {
   /** Rows served to the GET /lots list + single-lot reads. */
   lotRows?: Record<string, unknown>[];
   snapshotRows?: Record<string, unknown>[];
+  /** Joined ledger rows served to the bid-history / highBid reads (the
+   *  test supplies the users-joined username column directly). */
+  bidRows?: Record<string, unknown>[];
 } = {}) {
   const queries: QueryCall[] = [];
   const db = {
@@ -313,6 +316,9 @@ function createEngineDb(client: PoolClient, opts: {
       }
       if (sql.includes('live_lot_snapshots')) {
         return { rows: opts.snapshotRows ?? [] };
+      }
+      if (sql.includes('FROM live_shopping_bids')) {
+        return { rows: opts.bidRows ?? [] };
       }
       if (sql.includes('FROM live_lots')) {
         return { rows: opts.lotRows ?? [] };
@@ -376,15 +382,29 @@ function createBidClient(opts: {
 function setupBidRoute(client: PoolClient, opts: {
   /** Durable row the clientBidId replay lookup returns. */
   priorBidRow?: Record<string, unknown>;
+  /** Joined users rows for the masked-handle lookups — keyed by id. */
+  userRows?: { id: string; username: string | null }[];
+  /** Captures queueUserNotification calls (live_outbid fan-out). */
+  notifications?: Record<string, unknown>[];
 } = {}) {
   const { app, handlers } = createMockApp();
   const db = {
-    query: async (sql: string) => {
+    query: async (sql: string, args: unknown[] = []) => {
       if (sql.includes('live_shopping_sessions')) return { rows: [SESSION_ROW()] };
       if (sql.includes('FROM live_shopping_bids')) {
         return { rows: opts.priorBidRow ? [opts.priorBidRow] : [] };
       }
       if (sql.includes('live_shopping_current_lots')) return { rows: [CURRENT_LOT_ROW()] };
+      // Masked-handle reads: ANY($1) covers the post-commit placer+leader
+      // lookup; `WHERE id = $1` is the clientBidId replay lookup.
+      if (sql.includes('FROM users')) {
+        const all = opts.userRows ?? [];
+        if (sql.includes('ANY($1')) {
+          const ids = (args[0] as string[]) ?? [];
+          return { rows: all.filter((u) => ids.includes(u.id)) };
+        }
+        return { rows: all.filter((u) => u.id === args[0]) };
+      }
       return { rows: [] };
     },
     connect: async () => client,
@@ -394,6 +414,10 @@ function setupBidRoute(client: PoolClient, opts: {
     db: db as never,
     createApiError: createApiError as never,
     resolveAuthenticatedUserId: resolveUser as never,
+    queueUserNotification: (async (input: Record<string, unknown>) => {
+      opts.notifications?.push(input);
+      return `evt_${opts.notifications?.length ?? 0}`;
+    }) as never,
   });
   return { handlers };
 }
@@ -1519,5 +1543,318 @@ describe('lot postage estimate', () => {
     assert.equal(snapshotInsert!.args[12], 'seller');
     assert.equal(snapshotInsert!.args[13], 'tracked');
     assert.equal(snapshotInsert!.args[14], false);
+  });
+});
+
+// ── 10. Masked bidder handle (wave-38 residual) ─────────────────────────
+//
+// Live bid surfaces rendered "· bidder a3f2…" because the wire carried the
+// raw user id. The wire now carries an eBay-grammar masked handle derived
+// server-side from users.username: first letter + *** + last letter, or
+// 'u***' when the bidder has no username row.
+
+describe('masked bidder handle', () => {
+  const bidPath = '/streaming/sessions/:sessionId/bids';
+  const bidParams = { sessionId: 'sess-1' };
+
+  it('emits bidderHandleMasked on the bid response and the lot aggregate', async () => {
+    // Challenger 'user-1' (username 'thryftuser') outbids incumbent
+    // 'bidder-1' (username 'collector_sam') — the response masks the placer,
+    // the lot aggregate masks the resolved leader.
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'bidder-1', amount: '50.00', max_bid_gbp: null },
+    });
+    const { handlers } = setupBidRoute(bidClient.client, {
+      userRows: [
+        { id: 'user-1', username: 'thryftuser' },
+        { id: 'bidder-1', username: 'collector_sam' },
+      ],
+    });
+
+    const { result, reply } = await invoke(handlers, bidPath, bidParams, { amount: 60 });
+    assert.equal(reply._sentCode, 201);
+    const body = result as {
+      bid: { bidderId: string; bidderHandleMasked: string };
+      lot: { highBidderId: string | null; bidderHandleMasked: string | null };
+    };
+    assert.equal(body.bid.bidderId, 'user-1', 'bidderId stays for isHighBidder checks');
+    assert.equal(body.bid.bidderHandleMasked, 't***r', 'placer handle is masked eBay-style');
+    assert.equal(body.lot.bidderHandleMasked, 't***r', 'leader mask rides the lot aggregate');
+    assert.notEqual(
+      JSON.stringify(body.bid.bidderHandleMasked),
+      JSON.stringify('user-1'),
+      'the mask must never pass the raw id through',
+    );
+  });
+
+  it('masks the incumbent leader — not the placer — when a defence holds', async () => {
+    // The incumbent's £80 ceiling instantly outbids the challenger's £60:
+    // the aggregate's masked handle is the *leader's*, whose bid the dock
+    // actually renders.
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'bidder-1', amount: '50.00', max_bid_gbp: '80.00' },
+    });
+    const { handlers } = setupBidRoute(bidClient.client, {
+      userRows: [
+        { id: 'user-1', username: 'thryftuser' },
+        { id: 'bidder-1', username: 'collector_sam' },
+      ],
+    });
+
+    const { result, reply } = await invoke(handlers, bidPath, bidParams, { amount: 55, ceiling: 60 });
+    assert.equal(reply._sentCode, 201);
+    const body = result as {
+      bid: { bidderHandleMasked: string };
+      lot: { highBidderId: string | null; bidderHandleMasked: string | null };
+    };
+    assert.equal(body.bid.bidderHandleMasked, 't***r', 'the placed bid masks the placer');
+    assert.equal(body.lot.bidderHandleMasked, 'c***m', 'the lot mask follows the resolved leader');
+  });
+
+  it('degrades to u*** when the bidder has no username row', async () => {
+    const bidClient = createBidClient({ lot: LIVE_LOT_ROW() });
+    const { handlers } = setupBidRoute(bidClient.client, { userRows: [] });
+
+    const { result, reply } = await invoke(handlers, bidPath, bidParams, { amount: 60 });
+    assert.equal(reply._sentCode, 201);
+    const body = result as { bid: { bidderHandleMasked: string } };
+    assert.equal(body.bid.bidderHandleMasked, 'u***', 'missing username masks as u*** — never the raw id');
+  });
+
+  it('projects bidderHandleMasked on GET /current-lot via the users join', async () => {
+    // fetchCurrentLotRow joins users on the projection's high_bidder_id —
+    // the joined username masks the running leader for every reader.
+    const { app, handlers } = createMockApp();
+    const db = {
+      query: async (sql: string, args: unknown[] = []) => {
+        if (sql.includes('live_shopping_current_lots')) {
+          assert.ok(
+            sql.includes('JOIN users'),
+            'the current-lot read must join users for the high bidder',
+          );
+          return {
+            rows: [CURRENT_LOT_ROW({
+              high_bidder_id: 'bidder-1',
+              high_bidder_username: 'collector_sam',
+            })],
+          };
+        }
+        void args;
+        return { rows: [] };
+      },
+      connect: async () => { throw new Error('not needed'); },
+    };
+    registerStreamingRoutes({
+      app: app as never,
+      db: db as never,
+      createApiError: createApiError as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+    });
+
+    const { result } = await invoke(
+      handlers,
+      '/streaming/sessions/:sessionId/current-lot',
+      { sessionId: 'sess-1' },
+      undefined,
+    );
+    const lot = (result as { lot: { bidderHandleMasked: string | null; highBidderId: string | null } }).lot;
+    assert.equal(lot.highBidderId, 'bidder-1');
+    assert.equal(lot.bidderHandleMasked, 'c***m');
+  });
+});
+
+// ── 11. live_outbid notification (wave-38 residual) ──────────────────────
+//
+// live.bid.placed already carried outbidUserId; the wire-up queues the
+// auctions-grammar "you've been outbid" notification — the previous leader
+// on a takeover, the incoming bidder on an instant outbid — with a deep
+// link back to the live room.
+
+describe('live_outbid notification', () => {
+  const bidPath = '/streaming/sessions/:sessionId/bids';
+  const bidParams = { sessionId: 'sess-1' };
+
+  it('notifies the displaced leader on a takeover', async () => {
+    const notifications: Record<string, unknown>[] = [];
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      min_increment_minor: '100',
+      lot_title: 'Y2K shoulder bag',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'bidder-1', amount: '50.00', max_bid_gbp: null },
+    });
+    const { handlers } = setupBidRoute(bidClient.client, { notifications });
+
+    const { reply } = await invoke(handlers, bidPath, bidParams, { amount: 60 });
+    assert.equal(reply._sentCode, 201);
+
+    assert.equal(notifications.length, 1, 'the displaced leader gets exactly one push');
+    const note = notifications[0];
+    assert.equal(note.userId, 'bidder-1');
+    assert.equal(note.eventType, 'live_outbid');
+    assert.equal(note.title, "You've been outbid");
+    assert.match(String(note.body), /60\.00 GBP/);
+    assert.match(String(note.body), /Y2K shoulder bag/, 'item context rides the body');
+    const payload = note.payload as Record<string, unknown>;
+    assert.equal(payload.event, 'live_outbid');
+    assert.equal(payload.sessionId, 'sess-1');
+    assert.equal(payload.lotId, 'lot-1');
+    assert.equal(payload.newBidAmountGbp, 60);
+    assert.equal(payload.minimumNextBidGbp, 61, 'next bid prefills resolved price + increment');
+    const route = note.route as { screen: string; params: Record<string, unknown> };
+    assert.equal(route.screen, 'LiveStreamViewer', 'deep link returns to the live room');
+    assert.equal(route.params.sessionId, 'sess-1');
+    assert.match(String(note.idempotencyKey), /^live_outbid:/);
+  });
+
+  it('notifies the incoming bidder when the armed ceiling instantly outbids them', async () => {
+    // Same beat as the auctions engine: outbidUserId IS the caller here —
+    // eBay's instant "you were outbid" applies to them too.
+    const notifications: Record<string, unknown>[] = [];
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      min_increment_minor: '100',
+    });
+    const bidClient = createBidClient({
+      lot,
+      topBidRow: { bidder_id: 'bidder-1', amount: '50.00', max_bid_gbp: '80.00' },
+    });
+    const { handlers } = setupBidRoute(bidClient.client, { notifications });
+
+    const { reply } = await invoke(handlers, bidPath, bidParams, { amount: 55, ceiling: 60 });
+    assert.equal(reply._sentCode, 201);
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].userId, 'user-1', 'the instantly-outbid caller is told');
+    assert.equal(notifications[0].eventType, 'live_outbid');
+  });
+
+  it('sends nothing when nobody was displaced', async () => {
+    const notifications: Record<string, unknown>[] = [];
+    const lot = LIVE_LOT_ROW({
+      high_bid_minor: '0',
+      high_bidder_id: null,
+      high_bid_id: null,
+    });
+    const bidClient = createBidClient({ lot, topBidRow: null });
+    const { handlers } = setupBidRoute(bidClient.client, { notifications });
+
+    const { reply } = await invoke(handlers, bidPath, bidParams, { amount: 60 });
+    assert.equal(reply._sentCode, 201);
+    assert.equal(notifications.length, 0, 'a first bid displaces nobody');
+  });
+});
+
+// ── 12. Per-lot bid history (wave-38 residual) ───────────────────────────
+//
+// GET /streaming/sessions/:sessionId/lots/:lotId/bids — the masked public
+// ledger: amount, masked handle, createdAt, isAuto/isProxy. Armed ceilings
+// (max_bid_gbp) never surface — they are the bidder's private commitment.
+
+describe('lot bid history', () => {
+  const historyPath = '/streaming/sessions/:sessionId/lots/:lotId/bids';
+  const historyParams = { sessionId: 'sess-1', lotId: 'lot-1' };
+
+  function setupHistory(opts: {
+    lotRows?: Record<string, unknown>[];
+    bidRows?: Record<string, unknown>[];
+    sessionRow?: Record<string, unknown> | null;
+  }) {
+    const engine = createEngineClient([]);
+    const { db } = createEngineDb(engine.client, opts);
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+    return handlers;
+  }
+
+  it('returns masked history — handles, isAuto labels, no ceilings or raw ids', async () => {
+    const handlers = setupHistory({
+      lotRows: [{ id: 'lot-1' }],
+      bidRows: [
+        // Newest first — the route ORDER BYs created_at DESC; the mock
+        // returns the already-joined username column.
+        { id: 'bid-3', amount: '61.00', is_auto: true, is_proxy: true, created_at: '2026-10-08T12:00:02Z', username: 'thryftuser' },
+        { id: 'bid-2', amount: '56.00', is_auto: true, is_proxy: true, created_at: '2026-10-08T12:00:01Z', username: 'collector_sam' },
+        { id: 'bid-1', amount: '55.00', is_auto: false, is_proxy: true, created_at: '2026-10-08T12:00:00Z', username: 'thryftuser' },
+      ],
+    });
+
+    const { result, reply } = await invoke(handlers, historyPath, historyParams, undefined);
+    assert.equal(reply._sentCode, 200);
+    const bids = (result as {
+      bids: {
+        id: string; amount: number; bidderHandleMasked: string;
+        isAuto: boolean; isProxy: boolean; createdAt: string;
+      }[];
+    }).bids;
+    assert.equal(bids.length, 3);
+    assert.equal(bids[0].amount, 61);
+    assert.equal(bids[0].isAuto, true, 'proxy advance is honestly labelled auto');
+    assert.equal(bids[1].bidderHandleMasked, 'c***m');
+    assert.equal(bids[2].bidderHandleMasked, 't***r');
+    assert.equal(bids[2].isAuto, false, 'the human bid is not labelled auto');
+    for (const bid of bids) {
+      const raw = JSON.stringify(bid);
+      assert.ok(!raw.includes('bidder-1') && !raw.includes('user-1'),
+        'no raw user id on the wire');
+      assert.ok(!('maxBid' in bid) && !('max_bid_gbp' in bid),
+        'armed ceilings never surface in public history');
+    }
+  });
+
+  it('scopes the read to the session — a foreign lot is NOT_FOUND', async () => {
+    const handlers = setupHistory({
+      lotRows: [], // lot-1 belongs to another session — the scoped SELECT misses
+      bidRows: [{ id: 'bid-1', amount: '55.00', is_auto: false, is_proxy: false, created_at: 'x', username: 'a' }],
+    });
+    await assert.rejects(
+      invoke(handlers, historyPath, historyParams, undefined),
+      (err: unknown) => (err as { code?: string }).code === 'LOT_NOT_FOUND',
+    );
+  });
+
+  it('projects bidderHandleMasked on the single-lot highBid read', async () => {
+    const handlers = setupHistory({
+      lotRows: [LIVE_LOT_ROW({ status: 'open' })],
+      bidRows: [{
+        id: 'bid-9', bidder_id: 'bidder-1', amount: '72.00',
+        max_bid_gbp: '90.00', is_proxy: true, is_auto: false,
+        created_at: '2026-10-08T12:00:00Z', username: 'collector_sam',
+      }],
+    });
+
+    const { result } = await invoke(
+      handlers,
+      '/streaming/sessions/:sessionId/lots/:lotId',
+      historyParams,
+      undefined,
+    );
+    const highBid = (result as {
+      highBid: { bidderId: string; bidderHandleMasked: string; maxBid: number | null };
+    }).highBid;
+    assert.equal(highBid.bidderId, 'bidder-1');
+    assert.equal(highBid.bidderHandleMasked, 'c***m');
+    assert.equal(highBid.maxBid, 90, 'the owner-facing ceiling projection is unchanged');
   });
 });

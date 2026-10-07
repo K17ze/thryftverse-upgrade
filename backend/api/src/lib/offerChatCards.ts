@@ -160,15 +160,18 @@ async function resolveOfferConversationId(
      WHERE c.type = 'dm'
        AND EXISTS (
          SELECT 1 FROM chat_members m
-         WHERE m.conversation_id = c.id AND m.user_id = $2
+         WHERE m.conversation_id = c.id AND m.user_id = $1
        )
        AND EXISTS (
          SELECT 1 FROM chat_members m
-         WHERE m.conversation_id = c.id AND m.user_id = $3
+         WHERE m.conversation_id = c.id AND m.user_id = $2
        )
-     ORDER BY (c.item_id = $4) DESC, c.updated_at DESC
+     ORDER BY (c.item_id = $3) DESC, c.updated_at DESC
      LIMIT 1`,
-    [offer.id, offer.buyer_id, offer.seller_id, offer.listing_id],
+    // Three bound params for three placeholders — an earlier revision led
+    // the array with offer.id that no $n referenced, and Postgres 42P18'd
+    // on the unused $1 (surfaced via the domain-outbox offer-card drain).
+    [offer.buyer_id, offer.seller_id, offer.listing_id],
   );
   return dmResult.rows[0]?.id ?? null;
 }

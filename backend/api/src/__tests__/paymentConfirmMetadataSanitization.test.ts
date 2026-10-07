@@ -193,7 +193,21 @@ function createOutboxPool(rows: OutboxRow[]) {
       sql.includes("WHERE status = 'processing'") &&
       sql.includes('locked_at')
     ) {
-      const leaseMs = Number(values![1]);
+      // 42P18 regression pin: the statement must bind exactly the params it
+      // references. The old query bound [limit, leaseMs] but only ever
+      // referenced $2 — Postgres type-infers every bound parameter and
+      // raises "could not determine data type of parameter $1" on an
+      // unreferenced one, which failed every domain_outbox_drain tick.
+      assert.equal(
+        values!.length,
+        1,
+        'reaper must bind exactly one param (the lease) — an unreferenced $1 is a live 42P18',
+      );
+      assert.ok(
+        sql.includes('$1::double precision'),
+        'the lease operand must carry an explicit ::double precision cast',
+      );
+      const leaseMs = Number(values![0]);
       const now = Date.now();
       let reaped = 0;
       for (const row of state.rows) {

@@ -142,6 +142,10 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
   // silently fail closed into in-app-only delivery.
   if (eventType.startsWith('auction_')) return 'auctionAlerts';
 
+  // A live-lot outbid is an auction alert — same opt-in category, channel
+  // and urgency grammar as auction_outbid, on the live surface.
+  if (eventType === 'live_outbid') return 'auctionAlerts';
+
   // Social — followers, new listings from followed sellers, go-live alerts
   if (eventType === 'new_follower') return 'followers';
   if (eventType === 'new_listing_from_followed_seller') return 'followers';
@@ -276,7 +280,7 @@ export function quietWindowDecision(
 export function mapEventTypeToChannelId(eventType: string): string {
   if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 'orders';
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orders';
-  if (eventType.startsWith('auction_')) return 'auctions';
+  if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
   if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_')) return 'news';
@@ -305,8 +309,9 @@ export function mapEventTypeToIosCategory(eventType: string): string | null {
   if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'order';
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_')) return 'order';
 
-  // Auction category: View bid + Dismiss
-  if (eventType.startsWith('auction_')) return 'auction';
+  // Auction category: View bid + Dismiss. live_outbid rides the same
+  // category — the "View bid" action deep-links into the live room.
+  if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auction';
 
   // Social category: View + Mark as read
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
@@ -326,6 +331,9 @@ export function mapEventTypeToIosCategory(eventType: string): string | null {
 export function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 'active' | 'timeSensitive' {
   // Time-sensitive: events where the user needs to act soon
   if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid') return 'timeSensitive';
+  // A live-lot outbid decays in seconds — the lot closes while a passive
+  // push still sits in the tray.
+  if (eventType === 'live_outbid') return 'timeSensitive';
   if (eventType === 'auction_won') return 'timeSensitive';
   if (eventType === 'order_dispatched' || eventType === 'order_out_for_delivery') return 'timeSensitive';
   if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 'timeSensitive';
@@ -353,7 +361,7 @@ export function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 
  */
 export function mapEventTypeToRelevanceScore(eventType: string): number {
   if (eventType === 'auction_won') return 1.0;
-  if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid') return 0.9;
+  if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid' || eventType === 'live_outbid') return 0.9;
   if (eventType === 'ops_alert') return 0.9;
   if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 0.8;
   if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 0.8;
@@ -381,6 +389,10 @@ const CRITICAL_EVENT_TYPES = new Set([
   'auction_won',
   'auction_ending_soon',
   'auction_outbid',
+  // A live-lot outbid is the most perishable event in the system — the
+  // bidding window is seconds, so quiet-hours deferral would make the
+  // push arrive after the hammer falls.
+  'live_outbid',
   'order_cancelled',
   'resolution_opened',
   'safety_outcome',

@@ -547,17 +547,18 @@ export const registerCreatorDocumentRoutes = ({
         }
         const updated = await client.query<{ lock_version: number; head_revision: number }>(
           `UPDATE creator_documents
-           SET type = $3,
-               version = $4,
-               document_json = $5,
-               document_hash = $7,
+           SET type = $2,
+               version = $3,
+               document_json = $4,
+               document_hash = $6,
                lock_version = lock_version + 1,
                updated_at = NOW()
-           WHERE id = $1 AND status = 'draft' AND lock_version = $6
+           WHERE id = $1 AND status = 'draft' AND lock_version = $5
            RETURNING lock_version, head_revision`,
+          // actorUserId used to sit at $2 unreferenced — Postgres 42P18'd
+          // every draft save. Params now map 1:1 with the placeholders.
           [
             payload.id,
-            actorUserId,
             payload.type,
             payload.version,
             documentJson,

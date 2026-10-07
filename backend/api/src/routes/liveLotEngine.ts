@@ -8,6 +8,7 @@ import { startLotClipEgress, stopLotClipEgress } from '../lib/streaming/lotEgres
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
+import { maskBidderHandle } from '../lib/bidderHandle.js';
 
 // ── Local helpers (mirrored from routes/orders.ts) ───────────────────────────
 
@@ -1392,7 +1393,9 @@ export const registerLiveLotEngineRoutes = ({
 
     // Current high bid info from the bid ledger — including the armed
     // ceiling fields (migration 358) so a proxy-armed leader reads back
-    // the same contract the bid response committed.
+    // the same contract the bid response committed. The users join feeds
+    // the eBay-grammar masked handle — the leader's raw id already rides
+    // bidderId for isHighBidder checks, but the render handle is masked.
     const highBidResult = await db.query<{
       id: string;
       bidder_id: string;
@@ -1401,11 +1404,14 @@ export const registerLiveLotEngineRoutes = ({
       is_proxy: boolean;
       is_auto: boolean;
       created_at: string;
+      username: string | null;
     }>(
-      `SELECT id, bidder_id, amount, max_bid_gbp, is_proxy, is_auto, created_at
-         FROM live_shopping_bids
-        WHERE lot_id = $1
-        ORDER BY amount DESC, created_at ASC
+      `SELECT b.id, b.bidder_id, b.amount, b.max_bid_gbp, b.is_proxy, b.is_auto,
+              b.created_at, u.username
+         FROM live_shopping_bids b
+         LEFT JOIN users u ON u.id = b.bidder_id
+        WHERE b.lot_id = $1
+        ORDER BY b.amount DESC, b.created_at ASC
         LIMIT 1`,
       [lotId],
     );
@@ -1419,6 +1425,7 @@ export const registerLiveLotEngineRoutes = ({
         ? {
             id: highBid.id,
             bidderId: highBid.bidder_id,
+            bidderHandleMasked: maskBidderHandle(highBid.username),
             amount: Number(highBid.amount),
             maxBid: highBid.max_bid_gbp === null ? null : Number(highBid.max_bid_gbp),
             isProxy: highBid.is_proxy === true,
@@ -1426,6 +1433,71 @@ export const registerLiveLotEngineRoutes = ({
             createdAt: highBid.created_at,
           }
         : null,
+    };
+  });
+
+  // ── 6b. GET /streaming/sessions/:sessionId/lots/:lotId/bids — bid history ──
+  //
+  // The masked public ledger for one lot — what the "N bids" line in the
+  // live dock expands into. Viewer-readable: lots are public show content,
+  // and the only identity on the wire is the eBay-grammar masked handle
+  // (first letter + *** + last, 'u***' with no username) — never a raw
+  // bidder_id and never the armed ceiling (max_bid_gbp is the bidder's
+  // private commitment; exposing it would leak the number to beat).
+  //
+  // is_auto rows (migration 358 server-generated proxy defence/advance
+  // steps) are honest ledger rows and are labelled `isAuto` — not hidden:
+  // the visible price already moved through them, so concealing them
+  // would make the history contradict the standing price.
+  app.get('/streaming/sessions/:sessionId/lots/:lotId/bids', async (request) => {
+    resolveAuthenticatedUserId(request);
+    const { sessionId, lotId } = lotParamsSchema.parse(request.params);
+    const { limit } = z
+      .object({
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+      })
+      .parse(request.query ?? {});
+
+    const session = await fetchSessionRow(db, sessionId);
+    if (!session) {
+      throw createApiError('STREAM_NOT_FOUND', `Stream session ${sessionId} not found`);
+    }
+
+    const lotResult = await db.query<{ id: string }>(
+      `SELECT id FROM live_lots WHERE id = $1 AND session_id = $2 LIMIT 1`,
+      [lotId, sessionId],
+    );
+    if (!lotResult.rows[0]) {
+      throw createApiError('LOT_NOT_FOUND', `Lot ${lotId} not found in session ${sessionId}`);
+    }
+
+    const bidResult = await db.query<{
+      id: string;
+      amount: string;
+      is_auto: boolean;
+      is_proxy: boolean;
+      created_at: string;
+      username: string | null;
+    }>(
+      `SELECT b.id, b.amount, b.is_auto, b.is_proxy, b.created_at, u.username
+         FROM live_shopping_bids b
+         LEFT JOIN users u ON u.id = b.bidder_id
+        WHERE b.lot_id = $1 AND b.session_id = $2 AND b.status = 'accepted'
+        ORDER BY b.created_at DESC, b.id DESC
+        LIMIT $3`,
+      [lotId, sessionId, limit],
+    );
+
+    return {
+      ok: true,
+      bids: bidResult.rows.map((row) => ({
+        id: row.id,
+        amount: Number(row.amount),
+        bidderHandleMasked: maskBidderHandle(row.username),
+        isAuto: row.is_auto === true,
+        isProxy: row.is_proxy === true,
+        createdAt: row.created_at,
+      })),
     };
   });
 

@@ -10294,7 +10294,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'auction_sold_awaiting_payment', 'auction_payment_expired', 'auction_sold',
   'auction_bid_retracted',
   'new_follower', 'new_listing_from_followed_seller',
-  'live_started',
+  'live_started', 'live_outbid',
   'payment_failed', 'dispatch_extension_proposed', 'dispatch_extension_responded',
   'review_response_received', 'review_moderated',
   'scheduled_publication_success', 'scheduled_publication_blocked', 'scheduled_publication_failed',
@@ -10332,6 +10332,9 @@ function mapEventToPushCategory(eventType: string): NotificationPushCategory | n
   // Prefix match covers the whole auction_* family (outbid, won, ending
   // soon, bid received, cancelled, reserve not met, sold, payment expired).
   if (eventType.startsWith('auction_')) return 'auctionAlerts';
+  // A live-lot outbid is an auction alert — same opt-in category, channel
+  // and urgency grammar as auction_outbid, on the live surface.
+  if (eventType === 'live_outbid') return 'auctionAlerts';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller') return 'followers';
   // Go-live alerts ride the followers preference — same opt-in audience as
   // new_listing_from_followed_seller.
@@ -10350,7 +10353,7 @@ function mapEventToPushCategory(eventType: string): NotificationPushCategory | n
 function mapEventTypeToChannelId(eventType: string): string {
   if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 'orders';
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orders';
-  if (eventType.startsWith('auction_')) return 'auctions';
+  if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
   if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_')) return 'news';
@@ -10361,6 +10364,9 @@ function mapEventTypeToChannelId(eventType: string): string {
 
 function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 'active' | 'timeSensitive' {
   if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid' || eventType === 'auction_won') return 'timeSensitive';
+  // A live-lot outbid decays in seconds — the lot closes while a passive
+  // push still sits in the tray.
+  if (eventType === 'live_outbid') return 'timeSensitive';
   if (eventType === 'order_dispatched' || eventType === 'order_out_for_delivery') return 'timeSensitive';
   if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 'timeSensitive';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType === 'price_drop' || eventType === 'generic' || eventType.startsWith('review_')) return 'passive';
@@ -10372,7 +10378,7 @@ function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 'active
 
 function mapEventTypeToRelevanceScore(eventType: string): number {
   if (eventType === 'auction_won') return 1.0;
-  if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid') return 0.9;
+  if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid' || eventType === 'live_outbid') return 0.9;
   if (eventType === 'ops_alert') return 0.9;
   if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 0.8;
   if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 0.8;
@@ -40778,10 +40784,13 @@ app.post('/auctions/:auctionId/prebids', {
     if (existing.rows[0]) {
       const upd = await client.query<{ id: number; created_at: string }>(
         `UPDATE auction_prebids
-            SET amount_gbp = $3, max_bid_gbp = $4, updated_at = NOW()
-          WHERE id = $2
+            SET amount_gbp = $2, max_bid_gbp = $3, updated_at = NOW()
+          WHERE id = $1
           RETURNING id, created_at`,
-        [auctionId, existing.rows[0].id, amountGbp, maxBidGbp],
+        // `existing` was already fetched scoped by (auction_id, bidder_id)
+        // — rebinding auctionId here left $1 unreferenced and 42P18'd the
+        // prebid-raise path (same class as the outbox reaper defect).
+        [existing.rows[0].id, amountGbp, maxBidGbp],
       );
       preBidId = upd.rows[0].id;
       preBidCreatedAt = upd.rows[0].created_at;

@@ -714,6 +714,20 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     objectExtractor: getLiveSessionObject,
   },
 
+  // A live-lot bid displaced the recipient — the previous leader on a
+  // takeover, or the incoming bidder on an instant outbid. Auction-role
+  // like auction_outbid with the same "act now" attention: the re-bid
+  // window is the live lot's countdown, so requiresAction stays true.
+  // Aggregates on the session (a busy show outbids fast — one row per
+  // room, not one per bid).
+  live_outbid: {
+    semanticRole: "auction",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: liveSessionAggregation,
+    objectExtractor: getLiveSessionObject,
+  },
+
   // Dormant social events — declared in the index.ts event-type list and the
   // push-category mappers, but previously unregistered here (they fell back
   // to generic). Registered now so the V2 semantic contract matches the push
@@ -816,6 +830,7 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "auction_sold_awaiting_payment",
     "auction_payment_expired",
     "auction_sold",
+    "live_outbid",
   ],
 };
 

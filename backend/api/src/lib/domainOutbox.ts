@@ -122,8 +122,14 @@ export async function claimDomainOutboxBatch(
            updated_at = NOW()
        WHERE status = 'processing'
          AND locked_at IS NOT NULL
-         AND locked_at < NOW() - ($2 * INTERVAL '1 millisecond')`,
-      [Math.max(1, Math.min(200, limit)), Math.max(1_000, staleProcessingLeaseMs)],
+         AND locked_at < NOW() - ($1::double precision * INTERVAL '1 millisecond')`,
+      // One bound param — the lease window. An earlier revision bound the
+      // batch limit here too, but nothing referenced $1: Postgres infers
+      // types per bound parameter and 42P18s on a param the statement
+      // never uses ("could not determine data type of parameter $1"),
+      // which failed every drain tick. The ::double precision cast pins
+      // the interval-multiplier operand explicitly.
+      [Math.max(1_000, staleProcessingLeaseMs)],
     );
     const result = await client.query<DomainOutboxRow>(
       `WITH claimable AS (

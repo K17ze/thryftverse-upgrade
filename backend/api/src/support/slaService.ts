@@ -532,7 +532,7 @@ export async function checkAllSlaBreaches(
       WHERE sr.paused_at IS NULL
         AND sr.breached_at IS NULL
         AND sc.operational_state NOT IN ('resolved', 'closed')
-        ${team ? 'AND sc.assigned_team = $2' : ''}
+        ${team ? 'AND sc.assigned_team = $1' : ''}
     `,
     team ? [team] : [],
   );
