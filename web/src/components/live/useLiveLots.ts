@@ -8,6 +8,10 @@
  * event merge doesn't cover. Fixture/demo sessions have no lot engine
  * behind them; the dock renders nothing there rather than mock a queue
  * (the honest-absence rule).
+ *
+ * mode 'ended' serves the replay: the settled queue is fetched once —
+ * an ended show's lots don't move, so nothing polls — and the rail can
+ * keep unsold items shoppable with sold states intact.
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -24,25 +28,28 @@ export interface LiveLotBoard {
   isLoading: boolean;
 }
 
-export function useLiveLots(sessionId: string | null, sessionIsLive: boolean): LiveLotBoard {
-  const enabled = DATA_MODE === 'live' && sessionIsLive && sessionId != null;
+export type LiveLotsMode = 'live' | 'ended' | false;
+
+export function useLiveLots(sessionId: string | null, mode: LiveLotsMode): LiveLotBoard {
+  const enabled = DATA_MODE === 'live' && mode !== false && sessionId != null;
+  const live = mode === 'live';
 
   const lotsQuery = useQuery({
     queryKey: ['live-lots', sessionId],
     enabled,
-    refetchInterval: 5000,
+    refetchInterval: live ? 5000 : false,
     queryFn: ({ signal }) => liveService.fetchSessionLots(sessionId as string, signal),
   });
   const currentQuery = useQuery({
     queryKey: ['live-current-lot', sessionId],
-    enabled,
+    enabled: enabled && live,
     refetchInterval: 2500,
     queryFn: ({ signal }) => liveService.fetchCurrentLot(sessionId as string, signal),
   });
 
   const lots = lotsQuery.data ?? [];
   return {
-    currentLot: currentQuery.data ?? null,
+    currentLot: live ? currentQuery.data ?? null : null,
     queue: lots.filter((lot) => lot.status === 'scheduled'),
     settled: lots.filter(
       (lot) => lot.status === 'sold' || lot.status === 'passed' || lot.status === 'cancelled',

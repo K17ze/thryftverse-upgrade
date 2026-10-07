@@ -48,18 +48,34 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
 
   // Live: the lot engine is the pinned-product source — the lot on the
   // table first (pin mark), then the run-of-show queue, then sold lots
-  // keeping their "Sold" state. Fixture: the shared pins store, whose
-  // ids resolve against the bundled catalogue.
-  const lots = useLiveLots(session.id, session.status === 'live');
+  // keeping their "Sold" state. Replays stay shoppable: the settled
+  // queue loads once (unsold first, sold last) so an item that never
+  // hammered still carries its bag action into the replay.
+  // Fixture: the shared pins store, whose ids resolve against the
+  // bundled catalogue.
+  const lots = useLiveLots(
+    session.id,
+    session.status === 'live' ? 'live' : session.status === 'ended' ? 'ended' : false,
+  );
   const pinIds = useSessionPins(session.id);
 
   const items: RailItem[] = useMemo(() => {
     if (DATA_MODE === 'live') {
-      const ordered = [
-        ...(lots.currentLot ? [lots.currentLot] : []),
-        ...lots.queue,
-        ...lots.settled.filter((lot) => lot.status === 'sold'),
-      ];
+      const ordered =
+        session.status === 'ended'
+          ? [
+              // Replay order: still-purchasable lots first, the hammered
+              // ones trailing with their Sold state.
+              ...[...lots.queue, ...lots.settled].filter(
+                (lot) => lot.status !== 'sold',
+              ),
+              ...lots.settled.filter((lot) => lot.status === 'sold'),
+            ]
+          : [
+              ...(lots.currentLot ? [lots.currentLot] : []),
+              ...lots.queue,
+              ...lots.settled.filter((lot) => lot.status === 'sold'),
+            ];
       return ordered.map((lot) => ({
         id: lot.listingId,
         title: lot.title,
@@ -78,7 +94,7 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
         image: getListingCoverUri(l.images),
         sold: l.isSold === true || l.status === 'sold',
       }));
-  }, [lots.currentLot, lots.queue, lots.settled, pinIds]);
+  }, [lots.currentLot, lots.queue, lots.settled, pinIds, session.status]);
 
   if (items.length === 0) return null;
 
@@ -120,7 +136,7 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
                   sizes="48px"
                   className="h-full w-full"
                 />
-                {i === 0 ? (
+                {i === 0 && session.status === 'live' ? (
                   <span
                     className="absolute left-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm bg-overlay text-scrim-text-primary"
                     title="Pinned now"

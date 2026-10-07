@@ -22,6 +22,9 @@ interface LivePlayerProps {
   attachVideo: (el: HTMLVideoElement | null) => void;
   attachAudio: (el: HTMLAudioElement | null) => void;
   onRetry: () => void;
+  /** Recovery actions on the no-recording ended state — the overlay owns
+   *  follow/next-show wiring; the player only places the row. */
+  endedFooter?: React.ReactNode;
 }
 
 function StageNote({
@@ -54,6 +57,7 @@ export function LivePlayer({
   attachVideo,
   attachAudio,
   onRetry,
+  endedFooter,
 }: LivePlayerProps) {
   // Replay — ended show with a persisted recording gets a plain video
   // element; without one the ended state is honest, not a frozen cover.
@@ -98,6 +102,7 @@ export function LivePlayer({
             The replay will appear here once it&apos;s ready.
           </p>
         ) : null}
+        {endedFooter}
       </StageNote>
     );
   }

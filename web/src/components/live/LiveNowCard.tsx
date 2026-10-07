@@ -58,6 +58,15 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
         {seller?.isVerified ? (
           <Icon name="verified" size={14} className="text-text-primary" filled />
         ) : null}
+        {/* Seller trust — the rating the fixture user carries; live-mode
+            rooms project no rating/tier, so nothing renders there. */}
+        {seller?.rating != null ? (
+          <span className="tnum flex shrink-0 items-center gap-0.5 text-meta text-text-muted">
+            <Icon name="star" size={12} className="text-rating-star" filled />
+            {seller.rating.toFixed(1)}
+            {seller.reviewCount != null ? ` (${formatCount(seller.reviewCount)})` : ''}
+          </span>
+        ) : null}
         {/* Category context — real session field; live-mode rooms
             carry none, so it simply doesn't render there. */}
         {session.category ? (

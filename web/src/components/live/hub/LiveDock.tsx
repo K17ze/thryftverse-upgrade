@@ -45,6 +45,13 @@ function LiveDockRow({
                 {session.viewers != null ? `${formatCount(session.viewers)} watching` : 'Live'}
               </span>
               {seller?.username ? ` · @${seller.username}` : ''}
+              {seller?.rating != null ? (
+                <>
+                  {' · '}
+                  <Icon name="star" size={11} className="inline-block text-rating-star" filled aria-hidden />
+                  <span className="tnum">{seller.rating.toFixed(1)}</span>
+                </>
+              ) : null}
             </span>
           </span>
         </span>

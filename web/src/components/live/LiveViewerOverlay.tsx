@@ -30,7 +30,8 @@ import { LiveReactions } from './LiveReactions';
 import { useLiveChat } from './useLiveChat';
 import { useLivePresence } from './useLivePresence';
 import { useLiveRoom } from './useLiveRoom';
-import { liveSellerOf } from './useLiveSessions';
+import { liveSellerOf, useLiveSessions } from './useLiveSessions';
+import { formatScheduled } from './UpcomingRail';
 import { usePinnedChatNote } from './livePins';
 import { lockBodyScroll } from '@/lib/a11y/scrollLock';
 import { restoreFocus } from '@/lib/a11y/focus';
@@ -62,6 +63,10 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
   const toggleFollow = useFollows((s) => s.toggleFollow);
   const [chatOpen, setChatOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  // The hub's session list is already in the shared query cache — the
+  // ended screen reads it for the seller's next scheduled show without a
+  // second fetch.
+  const { data: schedule } = useLiveSessions();
 
   // Per-session chrome resets when a different show opens.
   useEffect(() => {
@@ -107,6 +112,52 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
   const seller = liveSellerOf(session);
   const following = hydrated && session.sellerId !== '' && followingIds.includes(session.sellerId);
   const live = session.status === 'live';
+
+  // Missed-show recovery — the seller's next scheduled show from the
+  // same hub cache, earliest first; absent stays absent.
+  const nextShow =
+    session.status === 'ended' && session.sellerId !== ''
+      ? (schedule ?? [])
+          .filter(
+            (s) =>
+              s.status === 'upcoming' &&
+              s.sellerId === session.sellerId &&
+              s.id !== session.id,
+          )
+          .sort((a, b) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''))[0] ??
+        null
+      : null;
+
+  const endedFooter = (
+    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+      {session.sellerId !== '' ? (
+        <button
+          type="button"
+          aria-pressed={following}
+          onClick={() => {
+            if (!requireAuth('follow_seller')) return;
+            void toggleFollow(session.sellerId).then((ok) => {
+              if (!ok) show("Couldn't update follow — try again", 'error');
+            });
+          }}
+          className="pressable inline-flex h-9 items-center rounded-md bg-scrim-text-primary px-4 text-caption font-semibold text-scrim-ink"
+        >
+          {following
+            ? `Following @${seller?.username ?? 'seller'}`
+            : `Follow @${seller?.username ?? 'seller'}`}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        onClick={onClose}
+        className="pressable inline-flex h-9 items-center rounded-md border border-scrim-text-primary/25 px-4 text-caption font-semibold text-scrim-text-primary"
+      >
+        {nextShow?.scheduledAt
+          ? `Next show ${formatScheduled(nextShow.scheduledAt)}`
+          : 'More on the live hub'}
+      </button>
+    </div>
+  );
 
   // Chat is an account-bound write — guests hit the wall on send, same
   // gate the follow and bag actions use. Replays pass send=null anyway.
@@ -155,6 +206,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
           attachVideo={room.attachVideo}
           attachAudio={room.attachAudio}
           onRetry={room.retry}
+          endedFooter={endedFooter}
         />
       ) : (
         <AppImage

@@ -18,15 +18,16 @@
  */
 
 import dynamic from 'next/dynamic';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { Spinner } from '@/components/ui/Spinner';
 import { LiveBadge } from '@/components/live/LiveBadge';
-import { formatCount } from '@/lib/utils/format';
+import { formatCount, formatPrice } from '@/lib/utils/format';
 import type { LiveSession } from '@/lib/data/fixtures-media';
-import type * as liveService from '@/lib/api/services/live';
+import * as liveService from '@/lib/api/services/live';
 import { useHostBroadcast } from './useHostBroadcast';
 import { ElapsedClock } from './room/ElapsedClock';
 
@@ -123,6 +124,30 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
 
   const mutedIds = new Set(mutedViewers.map((v) => v.userId));
 
+  // Show-metrics strip — the live board's own contract: the SSE viewer
+  // count plus the shared lot queue (same ['live-lots'] cache the lot
+  // board polls and bid events invalidate). Lots-sold and running sales
+  // reuse the server's own end-summary formula (Σ high_bid over sold
+  // lots), so the live strip and the ended totals agree by construction.
+  const { data: showLots } = useQuery({
+    queryKey: ['live-lots', session.id],
+    enabled: phase === 'live',
+    queryFn: ({ signal }) => liveService.fetchSessionLots(session.id, signal),
+  });
+  const lotsSold = (showLots ?? []).filter((lot) => lot.status === 'sold');
+  const salesTotal = lotsSold.reduce((sum, lot) => sum + lot.highBid, 0);
+  const metricLine = [
+    viewerCount != null
+      ? `${formatCount(viewerCount)} ${viewerCount === 1 ? 'viewer' : 'viewers'}`
+      : null,
+    showLots != null
+      ? `${lotsSold.length} ${lotsSold.length === 1 ? 'lot' : 'lots'} sold`
+      : null,
+    salesTotal > 0 ? formatPrice(salesTotal) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   // ── Ended ────────────────────────────────────────────────────────
   if (phase === 'ended') {
     return (
@@ -172,6 +197,11 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
           {ending ? 'Ending…' : 'End stream'}
         </Button>
       </div>
+      {/* Metrics strip — quiet counter row, not a panel; every figure is
+          the wire's own (SSE presence + the lot queue the board polls). */}
+      {metricLine ? (
+        <p className="tnum mt-1 text-meta text-text-muted">{metricLine}</p>
+      ) : null}
       {endError ? (
         <p role="alert" className="mt-2 text-caption text-danger-text">
           {endError}

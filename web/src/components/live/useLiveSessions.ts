@@ -42,6 +42,10 @@ export function liveSellerOf(session: LiveSession) {
       avatar: session.sellerAvatar ?? null,
       isVerified: session.sellerVerified === true,
       followers: null as number | null,
+      // The stream-room contract carries no seller rating or tier — the
+      // only trust signal live mode projects is hostVerified.
+      rating: null as number | null,
+      reviewCount: null as number | null,
     };
   }
   if (DATA_MODE === 'live') return null;
@@ -52,6 +56,8 @@ export function liveSellerOf(session: LiveSession) {
         avatar: u.avatar,
         isVerified: u.isVerified,
         followers: u.followers,
+        rating: u.rating ?? null,
+        reviewCount: u.reviewCount ?? null,
       }
     : null;
 }

@@ -10,7 +10,8 @@
  * nothing for them rather than simulating one.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import { AppImage } from '@/components/ui/AppImage';
@@ -32,6 +33,37 @@ import { formatPrice } from '@/lib/utils/format';
 function nextBid(lot: liveService.LiveLot): number {
   if (lot.highBid > 0) return lot.highBid + lot.minIncrement;
   return Math.max(lot.startPrice, lot.minIncrement);
+}
+
+/** The bid route validates clientBidId as a strict UUID
+ *  (placeBidSchema — backend streaming.ts:207–210), so each attempt mints
+ *  a fresh v4 rather than a prefixed slug. A new id per click is correct
+ *  idempotency grammar: every tap is a distinct bid intent. */
+function newClientBidId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+/** The wire carries bidder ids only (mapCurrentLotRow — no display name
+ *  on the current-lot projection), so the leader shows as the same
+ *  masked-id grammar the host moderation panel uses for unresolvable
+ *  viewers — a real identity segment, never an invented handle. */
+function maskedBidder(userId: string): string {
+  return `bidder ${userId.slice(0, 4)}…`;
+}
+
+/** A typed custom bid — the contract's own validation floor is "≥ next
+ *  increment" (streaming.ts BID_TOO_LOW), so anything at or above the
+ *  computed next bid is a legal explicit amount. Returns null when the
+ *  input isn't a usable number. */
+function parseCustomBid(raw: string): number | null {
+  const n = Number(raw.replace(/[£,\s]/g, ''));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
 /** The lot engine's fixed anti-snipe policy
@@ -101,28 +133,40 @@ function LotCountdown({
 export function LiveLotDock({ session }: { session: LiveSession }) {
   const realShow =
     DATA_MODE === 'live' && session.status === 'live' && session.isDemo !== true;
-  const { currentLot, queue } = useLiveLots(realShow ? session.id : null, realShow);
+  const { currentLot, queue } = useLiveLots(realShow ? session.id : null, realShow ? 'live' : false);
   const qc = useQueryClient();
   const { show } = useToast();
   const { user } = useSession();
   const { requireAuth, wall } = useSignupWall();
   const [bidding, setBidding] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customDraft, setCustomDraft] = useState('');
+
+  // A typed amount belongs to the lot it was opened against — when the
+  // table rotates, the entry collapses rather than bidding a stale
+  // number on the next lot.
+  useEffect(() => {
+    setCustomOpen(false);
+    setCustomDraft('');
+  }, [currentLot?.id]);
 
   if (!realShow) return null;
   if (currentLot == null && queue.length === 0) return null;
 
   const upNext = queue[0] ?? null;
+  const lotLive =
+    currentLot != null &&
+    (currentLot.status === 'open' || currentLot.status === 'closing');
 
-  const bid = async (lot: liveService.LiveLot) => {
+  const bid = async (lot: liveService.LiveLot, amount: number) => {
     if (bidding || !requireAuth('place_bid')) return;
-    const amount = nextBid(lot);
     setBidding(true);
     try {
       const result = await liveService.placeStreamBid(
         session.id,
         amount,
-        `web-${session.id}-${Date.now().toString(36)}`,
+        newClientBidId(),
       );
       if (!result.success) {
         // The server's reason lands verbatim — "below increment",
@@ -131,6 +175,8 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
         return;
       }
       show(`Bid placed — ${formatPrice(amount)}`, 'success');
+      setCustomOpen(false);
+      setCustomDraft('');
       // The response lot carries the post-resolution state — including
       // the closesAt a snipe bid just pushed out — so the countdown
       // re-syncs this frame instead of waiting on the 2.5s poll.
@@ -144,80 +190,161 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
     }
   };
 
+  /** The custom-amount commit — an explicit bid, not a proxy ceiling.
+   *  The bid route has no max-bid field; typed amounts ride the same
+   *  POST the increment button uses and clear the same server floor. */
+  const submitCustom = (e: FormEvent) => {
+    e.preventDefault();
+    if (!currentLot || bidding) return;
+    const amount = parseCustomBid(customDraft);
+    const floor = nextBid(currentLot);
+    if (amount == null || amount < floor) {
+      show(`Enter at least ${formatPrice(floor)}`, 'error');
+      return;
+    }
+    void bid(currentLot, amount);
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         {/* Flat grammar — solid scrim backing + hairline, no blur chrome. */}
         {currentLot != null ? (
-          <div className="flex w-full items-center gap-3 rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim p-2.5 sm:max-w-90">
-            {currentLot.imageUrl ? (
-              <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
-                <AppImage
-                  src={currentLot.imageUrl}
-                  alt={currentLot.title || `Lot ${currentLot.lotNumber}`}
-                  fill
-                  sizes="56px"
-                  className="h-full w-full"
-                />
-              </span>
-            ) : null}
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-label text-scrim-text-secondary">
-                Lot {currentLot.lotNumber}
-                {currentLot.status === 'open' || currentLot.status === 'closing' ? (
-                  <>
-                    <span className="text-danger-text">
-                      {currentLot.status === 'closing' ? 'Closing' : 'On the table'}
-                    </span>
-                    {currentLot.closesAt != null ? (
-                      <LotCountdown
-                        closesAt={currentLot.closesAt}
-                        extensionCount={currentLot.extensionCount}
-                      />
-                    ) : null}
-                  </>
+          <div className="w-full rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim sm:max-w-90">
+            <div className="flex items-center gap-3 p-2.5">
+              {currentLot.imageUrl ? (
+                <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
+                  <AppImage
+                    src={currentLot.imageUrl}
+                    alt={currentLot.title || `Lot ${currentLot.lotNumber}`}
+                    fill
+                    sizes="56px"
+                    className="h-full w-full"
+                  />
+                </span>
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-label text-scrim-text-secondary">
+                  Lot {currentLot.lotNumber}
+                  {currentLot.status === 'open' || currentLot.status === 'closing' ? (
+                    <>
+                      <span className="text-danger-text">
+                        {currentLot.status === 'closing' ? 'Closing' : 'On the table'}
+                      </span>
+                      {currentLot.closesAt != null ? (
+                        <LotCountdown
+                          closesAt={currentLot.closesAt}
+                          extensionCount={currentLot.extensionCount}
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
+                </p>
+                <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
+                  {currentLot.title || `Lot ${currentLot.lotNumber}`}
+                </p>
+                {/* Pre-first-bid postage honesty — the lot wire carries no
+                    shipping figure (the settle path writes postage at
+                    checkout), so the line states where it lands rather
+                    than estimating one. */}
+                {lotLive && currentLot.highBid <= 0 && (currentLot.bidCount ?? 0) === 0 ? (
+                  <p className="mt-0.5 text-meta text-scrim-text-secondary">
+                    Postage is confirmed at checkout
+                  </p>
                 ) : null}
-              </p>
-              <p className="clamp-1 mt-0.5 text-caption font-medium text-scrim-text-primary">
-                {currentLot.title || `Lot ${currentLot.lotNumber}`}
-              </p>
-              <p className="tnum mt-0.5 text-caption font-semibold text-scrim-text-primary">
-                {currentLot.status === 'sold'
-                  ? `Sold · ${formatPrice(currentLot.highBid)}`
-                  : currentLot.status === 'passed' || currentLot.status === 'cancelled'
-                    ? 'Passed'
-                    : currentLot.highBid > 0
-                      ? `${formatPrice(currentLot.highBid)}${
-                          currentLot.bidCount != null
-                            ? ` · ${currentLot.bidCount} ${
-                                currentLot.bidCount === 1 ? 'bid' : 'bids'
-                              }`
+                <p className="tnum mt-0.5 text-caption font-semibold text-scrim-text-primary">
+                  {currentLot.status === 'sold'
+                    ? user != null && currentLot.winnerId === user.id
+                      ? `You won · ${formatPrice(currentLot.highBid)}`
+                      : `Sold · ${formatPrice(currentLot.highBid)}${
+                          currentLot.winnerId != null
+                            ? ` · ${maskedBidder(currentLot.winnerId)}`
                             : ''
                         }`
-                      : `Opens at ${formatPrice(currentLot.startPrice)}`}
-                {user != null &&
-                currentLot.highBidderId === user.id &&
-                (currentLot.status === 'open' || currentLot.status === 'closing')
-                  ? ' · You’re winning'
-                  : ''}
-              </p>
-              {currentLot.reservePrice != null &&
-              currentLot.highBid > 0 &&
-              currentLot.highBid < currentLot.reservePrice &&
-              (currentLot.status === 'open' || currentLot.status === 'closing') ? (
-                <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
+                    : currentLot.status === 'passed' || currentLot.status === 'cancelled'
+                      ? 'Passed'
+                      : currentLot.highBid > 0
+                        ? `${formatPrice(currentLot.highBid)}${
+                            currentLot.bidCount != null
+                              ? ` · ${currentLot.bidCount} ${
+                                  currentLot.bidCount === 1 ? 'bid' : 'bids'
+                                }`
+                              : ''
+                          }`
+                        : `Opens at ${formatPrice(currentLot.startPrice)}`}
+                  {lotLive && currentLot.highBidderId != null
+                    ? user != null && currentLot.highBidderId === user.id
+                      ? ' · You’re winning'
+                      : ` · ${maskedBidder(currentLot.highBidderId)}`
+                    : ''}
+                </p>
+                {currentLot.reservePrice != null &&
+                currentLot.highBid > 0 &&
+                currentLot.highBid < currentLot.reservePrice &&
+                (currentLot.status === 'open' || currentLot.status === 'closing') ? (
+                  <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
+                ) : null}
+              </div>
+              {lotLive ? (
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  <button
+                    type="button"
+                    disabled={bidding}
+                    onClick={() => void bid(currentLot, nextBid(currentLot))}
+                    aria-label={`Bid ${formatPrice(nextBid(currentLot))} on lot ${currentLot.lotNumber}`}
+                    className="pressable tnum h-11 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-scrim-ink disabled:opacity-50"
+                  >
+                    {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
+                  </button>
+                  <button
+                    type="button"
+                    aria-expanded={customOpen}
+                    onClick={() => setCustomOpen((open) => !open)}
+                    className="pressable min-h-6 px-1 text-meta font-medium text-scrim-text-secondary"
+                  >
+                    Custom
+                  </button>
+                </div>
               ) : null}
             </div>
-            {currentLot.status === 'open' || currentLot.status === 'closing' ? (
-              <button
-                type="button"
-                disabled={bidding}
-                onClick={() => void bid(currentLot)}
-                aria-label={`Bid ${formatPrice(nextBid(currentLot))} on lot ${currentLot.lotNumber}`}
-                className="pressable tnum h-11 shrink-0 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-scrim-ink disabled:opacity-50"
+
+            {/* Custom amount — an explicit bid through the same contract
+                (no proxy ceiling exists on the wire), disclosed floor. */}
+            {lotLive && customOpen ? (
+              <form
+                onSubmit={submitCustom}
+                className="flex items-center gap-2 border-t border-scrim-text-primary/10 px-2.5 py-2"
               >
-                {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
-              </button>
+                <label
+                  htmlFor={`custom-bid-${currentLot.id}`}
+                  className="shrink-0 text-meta text-scrim-text-secondary"
+                >
+                  Your bid
+                </label>
+                <input
+                  id={`custom-bid-${currentLot.id}`}
+                  value={customDraft}
+                  onChange={(e) => setCustomDraft(e.target.value)}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder={formatPrice(nextBid(currentLot))}
+                  aria-describedby={`custom-bid-min-${currentLot.id}`}
+                  className="tnum h-9 min-w-0 flex-1 rounded-md border border-scrim-text-primary/15 bg-transparent px-2.5 text-caption text-scrim-text-primary placeholder:text-scrim-text-tertiary focus:border-scrim-text-secondary focus:outline-none"
+                />
+                <span
+                  id={`custom-bid-min-${currentLot.id}`}
+                  className="tnum shrink-0 text-meta text-scrim-text-secondary"
+                >
+                  Min {formatPrice(nextBid(currentLot))}
+                </span>
+                <button
+                  type="submit"
+                  disabled={bidding}
+                  className="pressable h-9 shrink-0 rounded-md border border-scrim-text-primary/25 px-3 text-caption font-semibold text-scrim-text-primary disabled:opacity-50"
+                >
+                  Place bid
+                </button>
+              </form>
             ) : null}
           </div>
         ) : null}
@@ -253,8 +380,7 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
       {/* The published lot contract — collapsed behind a quiet text row
           so the dock stays one tap deep; every figure is the engine's
           own (30s window / +30s step / 5-extension cap). */}
-      {currentLot != null &&
-      (currentLot.status === 'open' || currentLot.status === 'closing') ? (
+      {lotLive ? (
         <div className="sm:max-w-90">
           <button
             type="button"
@@ -273,6 +399,24 @@ export function LiveLotDock({ session }: { session: LiveSession }) {
             />
           ) : null}
         </div>
+      ) : null}
+
+      {/* Dock-foot trust line — bids have no retract route (finality is
+          the engine's contract) and Buyer Protection is a real policy
+          page; the same quiet mark the auctions BidPanel carries. */}
+      {currentLot != null ? (
+        <p className="flex items-center gap-1.5 text-meta text-scrim-text-secondary sm:max-w-90">
+          <Icon name="shieldCheck" size={12} className="shrink-0" aria-hidden />
+          <span>
+            Bids are final ·{' '}
+            <Link
+              href="/buyer-protection"
+              className="pressable underline-offset-2 hover:underline"
+            >
+              Buyer Protection
+            </Link>
+          </span>
+        </p>
       ) : null}
 
       {wall}
