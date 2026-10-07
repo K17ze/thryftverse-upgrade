@@ -689,7 +689,11 @@ void app.register(cors, {
     'X-Decision-Service-Token',
     'Stripe-Signature',
   ],
-  credentials: false,
+  // sendBeacon (web vitals) runs with credentials mode 'include' — the
+  // preflight then requires Allow-Credentials: true or the beacon is
+  // dropped before it is sent. Origin is still the allowlist/reflected
+  // origin, never '*', so enabling credentials leaks nothing extra.
+  credentials: true,
   strictPreflight: false,
   // Expose the correlation-id response header so browser clients can read it
   // for log correlation / support. Set on every response via onRequest + onSend.
@@ -1644,6 +1648,25 @@ function isPublicRoute(method: string, path: string) {
   // The route handler calls optionalAuthenticate and gates non-public
   // statuses (draft/paused/deleted) to the seller only.
   if (method === 'GET' && /^\/listings\/[^/]+$/.test(path)) {
+    return true;
+  }
+
+  // PDP read surface is public — the same posture as the listing itself:
+  // price history, sold comparables, Q&A, related items are what make an
+  // anonymous product page complete (eBay/Grailed convention). Handlers
+  // still apply their own visibility predicates (quarantined questions
+  // are author-only, drafts never leak). POST /view self-authenticates
+  // via optionalAuthenticate and simply skips attribution for guests.
+  if (method === 'GET' && /^\/listings\/[^/]+\/(price-history|sold-comparables|qa-summary|questions|related)$/.test(path)) {
+    return true;
+  }
+  if (method === 'POST' && /^\/listings\/[^/]+\/view$/.test(path)) {
+    return true;
+  }
+
+  // Facet infrastructure — the price histogram is catalogue metadata,
+  // not user data; browse/search degrade without it for guests.
+  if (method === 'GET' && path === '/search/price-histogram') {
     return true;
   }
 

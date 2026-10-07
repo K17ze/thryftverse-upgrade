@@ -20,7 +20,7 @@ import { useMemo } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { DATA_MODE } from '@/lib/api/client';
 import { LISTINGS } from '@/lib/data/fixtures';
-import { useTrendingListings } from '@/lib/hooks/search-queries';
+import { useListings } from '@/lib/hooks/queries';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { AppImage } from '@/components/ui/AppImage';
 import { ModuleSection } from './ModuleSection';
@@ -129,10 +129,15 @@ function resolveEntries(listings: Listing[]) {
 const FIXTURE_ENTRIES = resolveEntries(LISTINGS);
 
 export function EntryBand() {
-  const live = useTrendingListings(60);
+  // Catalogue read, not the trending feed — entry covers must come from
+  // every listing the facet can resolve to, and /feed/trending's 30-day
+  // recency + engagement window can be honestly empty on a fresh or
+  // quiet catalogue (which would hide the band entirely).
+  const live = useListings(undefined, undefined, { limit: 60, sort: 'newest', enabled: LIVE });
+  const liveItems = live.data?.items ?? [];
   const entries = useMemo(
-    () => (LIVE ? resolveEntries(live.listings) : FIXTURE_ENTRIES),
-    [live.listings],
+    () => (LIVE ? resolveEntries(liveItems) : FIXTURE_ENTRIES),
+    [liveItems],
   );
   if (entries.length === 0) return null;
   return (
