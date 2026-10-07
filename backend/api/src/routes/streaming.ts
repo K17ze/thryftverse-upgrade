@@ -65,6 +65,9 @@ type LiveShoppingSessionRow = {
   ended_at: string | null;
   /** Migration 297 — host-declared go-live time for scheduled shows. */
   scheduled_start_at?: string | null;
+  /** Migration 357 — aggregate like (heart) counter. Optional so a
+   *  pre-357 schema simply maps 0. */
+  like_count?: string | null;
 };
 
 type LiveShoppingChatMessageRow = {
@@ -112,6 +115,9 @@ type LiveShoppingCurrentLotRow = {
   /** Listing identity for the pinned-product surface (title/image). */
   lot_title?: string | null;
   lot_image_url?: string | null;
+  /** Migration 357 — host-declared fixed buy-now price (minor units);
+   *  NULL means the lot is auction-only. */
+  lot_buy_now_price_minor?: string | null;
 };
 
 type LiveLotRow = {
@@ -208,7 +214,9 @@ const unauthorized = (reply: FastifyReply) => {
   return { ok: false, error: "Unauthorized", code: "UNAUTHORIZED" };
 };
 
-const mapRowToStreamRoom = (row: LiveShoppingSessionRow): StreamRoom => ({
+const mapRowToStreamRoom = (
+  row: LiveShoppingSessionRow,
+): StreamRoom & { likeCount: number } => ({
   roomId: row.id,
   title: row.title,
   hostUserId: row.host_user_id,
@@ -221,6 +229,9 @@ const mapRowToStreamRoom = (row: LiveShoppingSessionRow): StreamRoom => ({
   startedAt: row.started_at ?? undefined,
   endedAt: row.ended_at ?? undefined,
   scheduledStartAt: row.scheduled_start_at ?? undefined,
+  // Migration 357 — aggregate like counter. Absent on unmigrated schemas
+  // (SELECT * never returns the column) so it maps to an honest 0.
+  likeCount: Number(row.like_count ?? 0),
 });
 
 const persistSession = async (
@@ -362,6 +373,99 @@ const auditViewerModeration = (
   });
 };
 
+// ── Stream likes (hearts) ─────────────────────────────────────────────
+//
+// The like aggregate lives on live_shopping_sessions.like_count
+// (migration 357) and is incremented atomically per POST. Hearts are a
+// high-frequency engagement signal — a viewer may tap several times a
+// second in bursts — so the write is guarded by a per-viewer token
+// bucket rather than a global route limit. Mirrors the in-memory bucket
+// convention from routes/creatorAnalytics.ts (single-instance correct;
+// per-key, so one abusive viewer cannot starve the room).
+//
+// Capacity 15 absorbs a genuine tap burst; the 4/sec refill caps the
+// sustained per-viewer write rate well below chat's 30/min.
+
+interface LiveLikeTokenBucket {
+  tokens: number;
+  lastRefill: number;
+}
+
+const LIVE_LIKE_BUCKET_CAPACITY = 15;
+const LIVE_LIKE_BUCKET_REFILL_PER_SEC = 4;
+const LIVE_LIKE_BUCKET_MAX_KEYS = 50_000;
+const liveLikeBuckets = new Map<string, LiveLikeTokenBucket>();
+
+const checkLiveLikeRateLimit = (key: string): boolean => {
+  const now = Date.now();
+  if (liveLikeBuckets.size >= LIVE_LIKE_BUCKET_MAX_KEYS) {
+    // Bound the map: drop every entry idle for over an hour — those
+    // viewers' streams have almost certainly ended.
+    for (const [bucketKey, bucket] of liveLikeBuckets) {
+      if (now - bucket.lastRefill > 60 * 60_000) liveLikeBuckets.delete(bucketKey);
+    }
+  }
+  const bucket = liveLikeBuckets.get(key);
+  if (!bucket) {
+    liveLikeBuckets.set(key, {
+      tokens: LIVE_LIKE_BUCKET_CAPACITY - 1,
+      lastRefill: now,
+    });
+    return true;
+  }
+  const elapsedSec = (now - bucket.lastRefill) / 1000;
+  bucket.tokens = Math.min(
+    LIVE_LIKE_BUCKET_CAPACITY,
+    bucket.tokens + elapsedSec * LIVE_LIKE_BUCKET_REFILL_PER_SEC,
+  );
+  bucket.lastRefill = now;
+  if (bucket.tokens < 1) {
+    return false;
+  }
+  bucket.tokens -= 1;
+  return true;
+};
+
+// ── Pinned chat message ────────────────────────────────────────────────
+//
+// The pinned message lives on live_shopping_sessions.metadata
+// (JSONB, migration 113) under `pinnedMessage` — the same
+// session-scoped metadata convention as viewerModeration above. The
+// pinned row is a *reference* to a live_shopping_chat_messages row, not
+// a copy, so pin/unpin writes stay O(1) and the resolved message always
+// reflects its current moderation_state when read back.
+//
+// Semantics:
+//   pin   — host/admin only; the target must be a visible chat message
+//           in this session. Emits live.chat.pinned with the resolved
+//           message so every connected viewer renders the pin.
+//   unpin — host/admin only; clears the reference and emits
+//           live.chat.unpinned. Idempotent — unpinning nothing is a
+//           no-op that still emits (clients converge on "no pin").
+
+type LivePinnedMessageRef = {
+  messageId: string;
+  pinnedAt: string;
+  pinnedBy: string;
+};
+
+const readPinnedMessage = (
+  row: LiveShoppingSessionRow,
+): LivePinnedMessageRef | null => {
+  const metadata = row.metadata;
+  if (!metadata || typeof metadata !== "object") return null;
+  const pinned = (metadata as Record<string, unknown>).pinnedMessage;
+  if (!pinned || typeof pinned !== "object") return null;
+  const ref = pinned as Record<string, unknown>;
+  return typeof ref.messageId === "string"
+    ? (ref as unknown as LivePinnedMessageRef)
+    : null;
+};
+
+const pinChatSchema = z.object({
+  messageId: z.string().min(2).max(200),
+});
+
 const fetchCurrentLotRow = async (
   db: Pool,
   sessionId: string,
@@ -376,6 +480,7 @@ const fetchCurrentLotRow = async (
             l.extension_count AS lot_extension_count,
             l.min_increment_minor AS lot_min_increment_minor,
             l.start_price_minor AS lot_start_price_minor,
+            l.buy_now_price_minor AS lot_buy_now_price_minor,
             COALESCE(snap.title, li.title) AS lot_title,
             COALESCE(snap.image_url, li.image_url) AS lot_image_url
        FROM live_shopping_current_lots c
@@ -426,6 +531,9 @@ const mapCurrentLotRow = (row: LiveShoppingCurrentLotRow) => ({
   extensionCount: row.lot_extension_count ?? 0,
   minIncrementMinor: row.lot_min_increment_minor == null ? null : Number(row.lot_min_increment_minor),
   startPriceMinor: row.lot_start_price_minor == null ? null : Number(row.lot_start_price_minor),
+  // Migration 357 — fixed buy-now price in minor units; null when the lot
+  // is auction-only. Mobile maps this onto LiveLot.buyNowPrice.
+  buyNowPriceMinor: row.lot_buy_now_price_minor == null ? null : Number(row.lot_buy_now_price_minor),
 });
 
 // ── Discovery enrichment ─────────────────────────────────────────────
@@ -1197,6 +1305,64 @@ export const registerStreamingRoutes = ({
     return { ok: true, viewerCount: viewers.size };
   });
 
+  // ── Stream likes (hearts): tap a like on a live session ──
+  // The aggregate lives on live_shopping_sessions.like_count (migration
+  // 357). Each accepted POST increments it atomically, returns the new
+  // total, and fans `live.like` out on the session topic — the same
+  // broadcast mechanism bids/chat use — so every subscriber's counter
+  // tracks the server total. Hearts are engagement telemetry, not a
+  // per-user ledger, so no dedupe: repeated taps all count, bounded by
+  // the per-viewer token bucket above (429 past the sustained rate).
+  app.post("/streaming/sessions/:sessionId/like", async (request, reply) => {
+    const userId = resolveAuthenticatedUserId(request);
+    const { sessionId } = sessionIdParamsSchema.parse(request.params);
+
+    const row = await fetchSessionRow(db, sessionId);
+    if (!row) {
+      throw createApiError("STREAM_NOT_FOUND", `Stream session ${sessionId} not found`);
+    }
+
+    // Likes only exist while the stream is on air — the same gate chat
+    // enforces, so an ended or not-yet-live room cannot silently
+    // accumulate engagement nobody sees.
+    if (row.status !== "live" && row.status !== "ending") {
+      reply.code(409);
+      return {
+        ok: false,
+        error: "Session is not live",
+        code: "STREAM_NOT_LIVE",
+      };
+    }
+
+    if (!checkLiveLikeRateLimit(`${sessionId}:${userId}`)) {
+      reply.code(429);
+      return {
+        ok: false,
+        error: "Like rate limit exceeded. Please retry shortly.",
+        code: "LIVE_LIKE_RATE_LIMITED",
+      };
+    }
+
+    const updated = await db.query<{ like_count: string }>(
+      `UPDATE live_shopping_sessions
+         SET like_count = like_count + 1
+       WHERE id = $1
+       RETURNING like_count`,
+      [sessionId],
+    );
+    const totalLikes = Number(updated.rows[0]?.like_count ?? 0);
+
+    void publishRealtimeEvent({
+      topic: liveSessionTopic(sessionId),
+      type: "live.like",
+      payload: { sessionId, totalLikes },
+      seq: true,
+      version: 1,
+    });
+
+    return { ok: true, totalLikes };
+  });
+
   // ── Live chat: send a message ──
   app.post(
     "/streaming/sessions/:sessionId/chat",
@@ -1361,7 +1527,28 @@ export const registerStreamingRoutes = ({
     );
 
     const messages = result.rows.map(mapChatRow).reverse();
-    return { ok: true, messages };
+
+    // Pinned message (host-set, session metadata) — resolve the
+    // referenced row so clients receive the same mapped shape the
+    // live.chat.pinned event carries. A message quarantined after being
+    // pinned no longer resolves: the reference stays stored but reads
+    // back null rather than surfacing unreviewed content.
+    const sessionRow = await fetchSessionRow(db, sessionId);
+    const pinnedRef = sessionRow ? readPinnedMessage(sessionRow) : null;
+    let pinnedMessage: ReturnType<typeof mapChatRow> | null = null;
+    if (pinnedRef) {
+      const pinnedResult = await db.query<LiveShoppingChatMessageRow>(
+        `SELECT * FROM live_shopping_chat_messages
+         WHERE id = $1 AND session_id = $2 AND moderation_state = 'visible'
+         LIMIT 1`,
+        [pinnedRef.messageId, sessionId],
+      );
+      pinnedMessage = pinnedResult.rows[0]
+        ? mapChatRow(pinnedResult.rows[0])
+        : null;
+    }
+
+    return { ok: true, messages, pinnedMessage };
   });
 
   // ── Live chat: report a message ──
@@ -1422,6 +1609,136 @@ export const registerStreamingRoutes = ({
 
       reply.code(duplicated ? 200 : 201);
       return { ok: true, reportId: effectiveReportId, duplicated };
+    },
+  );
+
+  // ── Host chat pinning: pin a message for every viewer ──
+  // Host/admin only. The pin is a session-metadata reference
+  // (metadata.pinnedMessage) resolved through the same visible-message
+  // predicate as the chat feed — a quarantined or cross-session message
+  // can never be pinned, and a message quarantined *after* pinning stops
+  // resolving. Emits live.chat.pinned with the resolved message so all
+  // connected viewers converge without a refetch.
+  app.put(
+    "/streaming/sessions/:sessionId/chat/pinned",
+    async (request, reply) => {
+      const userId = resolveAuthenticatedUserId(request);
+      const { sessionId } = sessionIdParamsSchema.parse(request.params);
+      const { messageId } = pinChatSchema.parse(request.body ?? {});
+
+      const row = await fetchSessionRow(db, sessionId);
+      if (!row) {
+        throw createApiError("STREAM_NOT_FOUND", `Stream session ${sessionId} not found`);
+      }
+      if (!isSessionHostOrAdmin(row, userId, request)) {
+        reply.code(403);
+        return {
+          ok: false,
+          error: "Forbidden: only the host can pin chat messages",
+          code: "FORBIDDEN",
+        };
+      }
+
+      const messageResult = await db.query<LiveShoppingChatMessageRow>(
+        `SELECT * FROM live_shopping_chat_messages
+         WHERE id = $1 AND session_id = $2
+         LIMIT 1`,
+        [messageId, sessionId],
+      );
+      const target = messageResult.rows[0];
+      if (!target) {
+        reply.code(404);
+        return {
+          ok: false,
+          error: "Chat message not found in this session",
+          code: "STREAM_CHAT_MESSAGE_NOT_FOUND",
+        };
+      }
+      if (target.moderation_state !== "visible") {
+        reply.code(409);
+        return {
+          ok: false,
+          error: "Only visible chat messages can be pinned",
+          code: "STREAM_CHAT_MESSAGE_NOT_PINNABLE",
+        };
+      }
+
+      await db.query(
+        `UPDATE live_shopping_sessions
+           SET metadata = jsonb_set(
+                 COALESCE(metadata, '{}'::jsonb),
+                 ARRAY['pinnedMessage'],
+                 $2::jsonb,
+                 true)
+         WHERE id = $1`,
+        [
+          sessionId,
+          JSON.stringify({
+            messageId,
+            pinnedAt: new Date().toISOString(),
+            pinnedBy: userId,
+          } satisfies LivePinnedMessageRef),
+        ],
+      );
+
+      const pinnedMessage = mapChatRow(target);
+
+      void publishRealtimeEvent({
+        topic: liveSessionTopic(sessionId),
+        type: "live.chat.pinned",
+        payload: { sessionId, message: pinnedMessage },
+        seq: true,
+        version: 1,
+      });
+
+      return { ok: true, pinnedMessage };
+    },
+  );
+
+  // ── Host chat pinning: clear the pinned message ──
+  // Idempotent — clearing when nothing is pinned still emits
+  // live.chat.unpinned so any divergent client converges on "no pin".
+  app.delete(
+    "/streaming/sessions/:sessionId/chat/pinned",
+    async (request, reply) => {
+      const userId = resolveAuthenticatedUserId(request);
+      const { sessionId } = sessionIdParamsSchema.parse(request.params);
+
+      const row = await fetchSessionRow(db, sessionId);
+      if (!row) {
+        throw createApiError("STREAM_NOT_FOUND", `Stream session ${sessionId} not found`);
+      }
+      if (!isSessionHostOrAdmin(row, userId, request)) {
+        reply.code(403);
+        return {
+          ok: false,
+          error: "Forbidden: only the host can unpin chat messages",
+          code: "FORBIDDEN",
+        };
+      }
+
+      const previous = readPinnedMessage(row);
+
+      await db.query(
+        `UPDATE live_shopping_sessions
+           SET metadata = COALESCE(metadata, '{}'::jsonb)
+                 #- ARRAY['pinnedMessage']
+         WHERE id = $1`,
+        [sessionId],
+      );
+
+      void publishRealtimeEvent({
+        topic: liveSessionTopic(sessionId),
+        type: "live.chat.unpinned",
+        payload: {
+          sessionId,
+          messageId: previous?.messageId ?? null,
+        },
+        seq: true,
+        version: 1,
+      });
+
+      return { ok: true, pinnedMessage: null };
     },
   );
 

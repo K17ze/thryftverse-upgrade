@@ -36,6 +36,9 @@ type LiveLotRow = {
   currency: string;
   start_price_minor: string;
   reserve_price_minor: string | null;
+  /** Migration 357 — host-declared fixed buy-now price (minor units);
+   *  NULL means the lot is auction-only. */
+  buy_now_price_minor?: string | null;
   min_increment_minor: string;
   high_bid_id: string | null;
   high_bid_minor: string;
@@ -105,6 +108,9 @@ const scheduleLotSchema = z.object({
   position: z.number().int().min(0).optional().default(0),
   startPriceMinor: z.number().int().min(0).optional().default(0),
   reservePriceMinor: z.number().int().min(0).optional(),
+  /** Migration 357 — optional fixed buy-now price in minor units. When
+   *  set, viewers can purchase the open lot outright at this price. */
+  buyNowPriceMinor: z.number().int().min(1).optional(),
   minIncrementMinor: z.number().int().min(0).optional().default(100),
   currency: z.string().length(3).optional().default('GBP'),
 });
@@ -138,6 +144,10 @@ const mapLotRow = (row: LiveLotRow) => ({
   currency: row.currency,
   startPriceMinor: Number(row.start_price_minor),
   reservePriceMinor: row.reserve_price_minor === null ? null : Number(row.reserve_price_minor),
+  buyNowPriceMinor:
+    row.buy_now_price_minor === null || row.buy_now_price_minor === undefined
+      ? null
+      : Number(row.buy_now_price_minor),
   minIncrementMinor: Number(row.min_increment_minor),
   highBidId: row.high_bid_id,
   highBidMinor: Number(row.high_bid_minor),
@@ -217,6 +227,366 @@ async function appendLotEvent(
     ],
   );
 }
+
+// ── Shared sold-lot order creation ───────────────────────────────────────────
+
+type LiveLotOrderRow = {
+  id: string;
+  buyer_id: string;
+  seller_id: string;
+  listing_id: string;
+  subtotal_gbp: number | string;
+  buyer_protection_fee_gbp: number | string;
+  postage_fee_gbp: number | string;
+  total_gbp: number | string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LiveLotCheckoutResult =
+  | {
+      ok: true;
+      orderId: string;
+      reservationId: string;
+      checkoutExpiresAt: string;
+      quoteVersion: string;
+      quoteHash: string;
+      orderRow: LiveLotOrderRow;
+      /** The lot row after the order_id link + version bump. */
+      lot: LiveLotRow;
+      /** Order id of a stale reservation this checkout reconciled away —
+       *  callers emit its order_cancelled commerce card post-commit. */
+      expiredReservationOrderId: string | null;
+    }
+  | {
+      ok: false;
+      httpStatus: 404 | 409;
+      code:
+        | 'LISTING_NOT_FOUND'
+        | 'LISTING_NOT_SETTLABLE'
+        | 'SELLER_RESTRICTED'
+        | 'LISTING_CHECKOUT_RESERVED';
+      error: string;
+    };
+
+/**
+ * The single order-creation path for a sold live lot — the lot-settle
+ * route and the buy-now route both funnel through it so order shape,
+ * reservation semantics and pause provenance can never diverge.
+ *
+ * Runs inside the caller's transaction (the caller holds the lot lock):
+ * locks the listing, reconciles an expired checkout reservation,
+ * re-verifies listing settlability and seller reach under the lock,
+ * rejects a conflicting active reservation, then inserts the 'created'
+ * order + listing_checkout_reservations row, pauses the listing
+ * (checkout_reservation provenance), links the order onto the lot, and
+ * appends the lot.settlement_started / lot.order_created events.
+ *
+ * `priceMinor` is the committed charge in integer minor units — the
+ * frozen winning bid for settlements, the fixed buy-now price for
+ * buy-now purchases. Post-commit fan-out (realtime emits, order
+ * commerce card) stays with the caller.
+ */
+async function createLiveLotCheckoutOrder(
+  client: PoolClient,
+  input: {
+    lotId: string;
+    sessionId: string;
+    listingId: string;
+    buyerId: string;
+    priceMinor: number;
+    actorId: string;
+    /** Provenance tag in the order request hash + quote snapshot. */
+    source: 'live_lot_settlement' | 'live_lot_buy_now';
+    calculatePlatformChargeGbp: (subtotalGbp: number) => number;
+  },
+): Promise<LiveLotCheckoutResult> {
+  const { lotId, sessionId } = input;
+
+  // Lock the listing.
+  const listingResult = await client.query<{
+    id: string;
+    seller_id: string;
+    price_gbp: number | string;
+    status: string;
+  }>(
+    `SELECT id, seller_id, price_gbp, status
+     FROM listings
+     WHERE id = $1
+     LIMIT 1
+     FOR UPDATE`,
+    [input.listingId],
+  );
+  const listing = listingResult.rows[0];
+  if (!listing) {
+    return {
+      ok: false,
+      httpStatus: 404,
+      code: 'LISTING_NOT_FOUND',
+      error: `Listing ${input.listingId} not found`,
+    };
+  }
+
+  // Reconcile any expired reservation while holding the listing lock.
+  let expiredReservationOrderId: string | null = null;
+  const expiredReservation = await client.query<{ order_id: string }>(
+    `SELECT order_id
+       FROM listing_checkout_reservations
+      WHERE listing_id = $1
+        AND status = 'active'
+        AND expires_at <= NOW()
+      LIMIT 1
+      FOR UPDATE`,
+    [input.listingId],
+  );
+  if (expiredReservation.rowCount) {
+    const staleOrderId = expiredReservation.rows[0].order_id;
+    const cancelOutcome = await cancelOrderOnReservationExpiry(client, staleOrderId);
+    if (cancelOutcome === 'blocked_in_flight') {
+      // A payment attempt is still in flight for this listing —
+      // cancelling the order would orphan a late provider capture.
+      return {
+        ok: false,
+        httpStatus: 409,
+        code: 'LISTING_CHECKOUT_RESERVED',
+        error: 'This listing is reserved — a payment is already in progress',
+      };
+    }
+    if (cancelOutcome === 'already_terminal') {
+      // Drifted reservation bound to a terminal/missing order: cancel
+      // it directly — the order-status trigger can no longer reach it.
+      await client.query(
+        `UPDATE listing_checkout_reservations
+           SET status = 'cancelled',
+               cancelled_at = NOW(),
+               failure_reason = COALESCE(failure_reason, 'reservation_expired'),
+               updated_at = NOW()
+         WHERE order_id = $1 AND status = 'active'`,
+        [staleOrderId],
+      );
+    }
+    expiredReservationOrderId = staleOrderId;
+    // Re-read the listing: the checkout trigger restores 'paused' →
+    // 'active' only when the pause is reservation-owned
+    // (pause_source='checkout_reservation'). A seller pause survives
+    // expiry — 'paused' is still settlable for this lot below.
+    const refreshedListing = await client.query<{ status: string }>(
+      `SELECT status FROM listings WHERE id = $1 LIMIT 1`,
+      [input.listingId],
+    );
+    listing.status = refreshedListing.rows[0]?.status ?? listing.status;
+  }
+
+  // The listing must be active or already paused/reserved for this lot.
+  if (listing.status !== 'active' && listing.status !== 'paused') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'LISTING_NOT_SETTLABLE',
+      error: `Listing cannot be settled from status '${listing.status}'`,
+    };
+  }
+
+  // Seller reach: a suspended seller's lot must not settle into a
+  // payable order — the winner would be asked to pay into a checkout
+  // that /payments/intents rejects with SELLER_RESTRICTED anyway.
+  // 'limited' only demotes discovery and does NOT block settlement.
+  const sellerReach = await getSellerReach(client, listing.seller_id);
+  if (sellerReach?.state === 'suspended') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'SELLER_RESTRICTED',
+      error: 'This seller is currently restricted — their listings are not available for purchase',
+    };
+  }
+
+  // Reject a conflicting active reservation from a different checkout.
+  const conflictingReservation = await client.query<{ id: string }>(
+    `SELECT id
+       FROM listing_checkout_reservations
+      WHERE listing_id = $1
+        AND status = 'active'
+        AND expires_at > NOW()
+      LIMIT 1`,
+    [input.listingId],
+  );
+  if (conflictingReservation.rowCount) {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'LISTING_CHECKOUT_RESERVED',
+      error: 'This listing is currently reserved for another checkout',
+    };
+  }
+
+  // Build the order. The buyer completes shipping/payment checkout
+  // separately, so no shipping quote is required here — postage is 0
+  // and the order is left in 'created' for the buyer to finalise.
+  //
+  // The charge is the committed price, never the listing's list price:
+  // for settlements that's `high_bid_minor` frozen on the lot row at
+  // close (the amount the winner actually committed to); for buy-now
+  // it's the host-declared fixed price. The platform charge must
+  // therefore be computed on the committed-price subtotal.
+  const subtotalGbp = roundTo(input.priceMinor / 100, 2);
+  const platformChargeGbp = input.calculatePlatformChargeGbp(subtotalGbp);
+  const postageFeeGbp = 0;
+  const totalGbp = roundTo(subtotalGbp + platformChargeGbp + postageFeeGbp, 2);
+  const orderId = createRuntimeId('ord');
+  const reservationId = createRuntimeId('lres');
+  const checkoutExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
+  const quoteVersion = 'commerce-gbp-2026-07-28.1';
+  const idempotencyKey = `lot-settle:${lotId}`;
+  const requestHash = crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        lotId,
+        listingId: listing.id,
+        winnerId: input.buyerId,
+        source: input.source,
+      }),
+    )
+    .digest('hex');
+  const quoteSnapshot = {
+    source: input.source,
+    listingId: listing.id,
+    lotId,
+    committedPriceMinor: input.priceMinor,
+    subtotalGbp,
+    platformChargeGbp,
+    postageFeeGbp,
+    totalGbp,
+    currency: 'GBP',
+    expiresAt: checkoutExpiresAt,
+    policyVersion: quoteVersion,
+  };
+  const quoteHash = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(quoteSnapshot))
+    .digest('hex');
+
+  const insertResult = await client.query<LiveLotOrderRow>(
+    `INSERT INTO orders (
+       id, buyer_id, seller_id, listing_id,
+       subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
+       status, address_id, payment_method_id, shipping_carrier_id,
+       idempotency_key, request_hash, checkout_expires_at,
+       quote_version, quote_hash, quote_snapshot, shipping_quote_id
+     )
+     VALUES (
+       $1, $2, $3, $4, $5, $6, $7, $8,
+       'created', NULL, NULL, NULL, $9, $10, $11, $12, $13, $14::jsonb, NULL
+     )
+     RETURNING
+       id, buyer_id, seller_id, listing_id,
+       subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
+       status, created_at::text, updated_at::text`,
+    [
+      orderId,
+      input.buyerId,
+      listing.seller_id,
+      listing.id,
+      subtotalGbp,
+      platformChargeGbp,
+      postageFeeGbp,
+      totalGbp,
+      idempotencyKey,
+      requestHash,
+      checkoutExpiresAt,
+      quoteVersion,
+      quoteHash,
+      toJsonString(quoteSnapshot),
+    ],
+  );
+  const orderRow = insertResult.rows[0];
+
+  // Reserve the listing for this checkout.
+  await client.query(
+    `INSERT INTO listing_checkout_reservations (
+       id, offer_id, listing_id, buyer_id, seller_id,
+       order_id, source, status, expires_at
+     )
+     VALUES ($1, NULL, $2, $3, $4, $5, 'live_lot', 'active', $6)`,
+    [
+      reservationId,
+      listing.id,
+      input.buyerId,
+      listing.seller_id,
+      orderId,
+      checkoutExpiresAt,
+    ],
+  );
+
+  // Pause the listing so it cannot be purchased elsewhere. Pause
+  // provenance (migration 305) marks this as reservation-owned so
+  // expiry restores can safely reactivate it — a seller pause
+  // ('seller') is never touched by those paths.
+  await client.query(
+    `UPDATE listings SET status = 'paused', pause_source = 'checkout_reservation', updated_at = NOW() WHERE id = $1`,
+    [listing.id],
+  );
+
+  // Link the lot to the order and bump its version.
+  const lotUpdate = await client.query<LiveLotRow>(
+    `UPDATE live_lots
+       SET order_id = $2,
+           version = version + 1,
+           updated_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [lotId, orderId],
+  );
+  const settledLot = lotUpdate.rows[0];
+
+  await appendLotEvent(client, {
+    lotId,
+    sessionId,
+    eventType: 'lot.settlement_started',
+    eventVersion: settledLot.version,
+    actorId: input.actorId,
+    payload: { lotId, orderId, winnerId: input.buyerId },
+  });
+  await appendLotEvent(client, {
+    lotId,
+    sessionId,
+    eventType: 'lot.order_created',
+    eventVersion: settledLot.version,
+    actorId: input.actorId,
+    payload: { lotId, orderId, reservationId, expiresAt: checkoutExpiresAt },
+  });
+
+  return {
+    ok: true,
+    orderId,
+    reservationId,
+    checkoutExpiresAt,
+    quoteVersion,
+    quoteHash,
+    orderRow,
+    lot: settledLot,
+    expiredReservationOrderId,
+  };
+}
+
+/** Map a persisted order row onto the DTO the settle/buy-now responses
+ *  share — identical field names so either checkout path reads the same
+ *  on the client. */
+const mapLotOrderRow = (row: LiveLotOrderRow) => ({
+  id: row.id,
+  buyerId: row.buyer_id,
+  sellerId: row.seller_id,
+  listingId: row.listing_id,
+  subtotalGbp: Number(row.subtotal_gbp),
+  buyerProtectionFeeGbp: Number(row.buyer_protection_fee_gbp),
+  postageFeeGbp: Number(row.postage_fee_gbp),
+  totalGbp: Number(row.total_gbp),
+  status: row.status,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
 
 // ── Shared close path ────────────────────────────────────────────────────────
 
@@ -588,9 +958,9 @@ export const registerLiveLotEngineRoutes = ({
       const lotInsert = await client.query<LiveLotRow>(
         `INSERT INTO live_lots
            (id, session_id, listing_id, lot_number, position, status,
-            currency, start_price_minor, reserve_price_minor, min_increment_minor,
-            version)
-         VALUES ($1, $2, $3, $4, $5, 'scheduled', $6, $7, $8, $9, 1)
+            currency, start_price_minor, reserve_price_minor, buy_now_price_minor,
+            min_increment_minor, version)
+         VALUES ($1, $2, $3, $4, $5, 'scheduled', $6, $7, $8, $9, $10, 1)
          RETURNING *`,
         [
           lotId,
@@ -601,6 +971,7 @@ export const registerLiveLotEngineRoutes = ({
           payload.currency,
           payload.startPriceMinor,
           payload.reservePriceMinor ?? null,
+          payload.buyNowPriceMinor ?? null,
           payload.minIncrementMinor,
         ],
       );
@@ -640,6 +1011,7 @@ export const registerLiveLotEngineRoutes = ({
           lotNumber: payload.lotNumber,
           startPriceMinor: payload.startPriceMinor,
           reservePriceMinor: payload.reservePriceMinor ?? null,
+          buyNowPriceMinor: payload.buyNowPriceMinor ?? null,
         },
       });
 
@@ -1047,19 +1419,7 @@ export const registerLiveLotEngineRoutes = ({
 
       // Idempotent: if an order already exists for this lot, return it.
       if (lot.order_id) {
-        const existingOrder = await client.query<{
-          id: string;
-          buyer_id: string;
-          seller_id: string;
-          listing_id: string;
-          subtotal_gbp: number | string;
-          buyer_protection_fee_gbp: number | string;
-          postage_fee_gbp: number | string;
-          total_gbp: number | string;
-          status: string;
-          created_at: string;
-          updated_at: string;
-        }>(
+        const existingOrder = await client.query<LiveLotOrderRow>(
           `SELECT id, buyer_id, seller_id, listing_id,
                   subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
                   status, created_at::text, updated_at::text
@@ -1075,19 +1435,7 @@ export const registerLiveLotEngineRoutes = ({
             ok: true,
             idempotent: true,
             lot: mapLotRow(lot),
-            order: {
-              id: existing.id,
-              buyerId: existing.buyer_id,
-              sellerId: existing.seller_id,
-              listingId: existing.listing_id,
-              subtotalGbp: Number(existing.subtotal_gbp),
-              buyerProtectionFeeGbp: Number(existing.buyer_protection_fee_gbp),
-              postageFeeGbp: Number(existing.postage_fee_gbp),
-              totalGbp: Number(existing.total_gbp),
-              status: existing.status,
-              createdAt: existing.created_at,
-              updatedAt: existing.updated_at,
-            },
+            order: mapLotOrderRow(existing),
           };
         }
       }
@@ -1125,133 +1473,9 @@ export const registerLiveLotEngineRoutes = ({
         };
       }
 
-      // Lock the listing.
-      const listingResult = await client.query<{
-        id: string;
-        seller_id: string;
-        price_gbp: number | string;
-        status: string;
-      }>(
-        `SELECT id, seller_id, price_gbp, status
-         FROM listings
-         WHERE id = $1
-         LIMIT 1
-         FOR UPDATE`,
-        [lot.listing_id],
-      );
-      const listing = listingResult.rows[0];
-      if (!listing) {
-        await client.query('ROLLBACK');
-        throw createApiError('LISTING_NOT_FOUND', `Listing ${lot.listing_id} not found`);
-      }
-
-      // Reconcile any expired reservation while holding the listing lock.
-      let expiredReservationOrderId: string | null = null;
-      const expiredReservation = await client.query<{ order_id: string }>(
-        `SELECT order_id
-           FROM listing_checkout_reservations
-          WHERE listing_id = $1
-            AND status = 'active'
-            AND expires_at <= NOW()
-          LIMIT 1
-          FOR UPDATE`,
-        [lot.listing_id],
-      );
-      if (expiredReservation.rowCount) {
-        const staleOrderId = expiredReservation.rows[0].order_id;
-        const cancelOutcome = await cancelOrderOnReservationExpiry(client, staleOrderId);
-        if (cancelOutcome === 'blocked_in_flight') {
-          // A payment attempt is still in flight for this listing —
-          // cancelling the order would orphan a late provider capture.
-          // The lot cannot settle against a listing whose checkout is
-          // already being paid.
-          await client.query('ROLLBACK');
-          reply.code(409);
-          return {
-            ok: false,
-            error: 'This listing is reserved — a payment is already in progress',
-            code: 'LISTING_CHECKOUT_RESERVED',
-          };
-        }
-        if (cancelOutcome === 'already_terminal') {
-          // Drifted reservation bound to a terminal/missing order: cancel
-          // it directly — the order-status trigger can no longer reach it.
-          await client.query(
-            `UPDATE listing_checkout_reservations
-               SET status = 'cancelled',
-                   cancelled_at = NOW(),
-                   failure_reason = COALESCE(failure_reason, 'reservation_expired'),
-                   updated_at = NOW()
-             WHERE order_id = $1 AND status = 'active'`,
-            [staleOrderId],
-          );
-        }
-        expiredReservationOrderId = staleOrderId;
-        // Re-read the listing: the checkout trigger restores 'paused' →
-        // 'active' only when the pause is reservation-owned
-        // (pause_source='checkout_reservation'). A seller pause survives
-        // expiry — 'paused' is still settlable for this lot below.
-        const refreshedListing = await client.query<{ status: string }>(
-          `SELECT status FROM listings WHERE id = $1 LIMIT 1`,
-          [lot.listing_id],
-        );
-        listing.status = refreshedListing.rows[0]?.status ?? listing.status;
-      }
-
-      // The listing must be active or already paused/reserved for this lot.
-      if (listing.status !== 'active' && listing.status !== 'paused') {
-        await client.query('ROLLBACK');
-        reply.code(409);
-        return {
-          ok: false,
-          error: `Listing cannot be settled from status '${listing.status}'`,
-          code: 'LISTING_NOT_SETTLABLE',
-        };
-      }
-
-      // Seller reach: a suspended seller's lot must not settle into a
-      // payable order — the winner would be asked to pay into a checkout
-      // that /payments/intents rejects with SELLER_RESTRICTED anyway.
-      // 'limited' only demotes discovery and does NOT block settlement.
-      const sellerReach = await getSellerReach(client, listing.seller_id);
-      if (sellerReach?.state === 'suspended') {
-        await client.query('ROLLBACK');
-        reply.code(409);
-        return {
-          ok: false,
-          error: 'This seller is currently restricted — their listings are not available for purchase',
-          code: 'SELLER_RESTRICTED',
-        };
-      }
-
-      // Reject a conflicting active reservation from a different checkout.
-      const conflictingReservation = await client.query<{ id: string }>(
-        `SELECT id
-           FROM listing_checkout_reservations
-          WHERE listing_id = $1
-            AND status = 'active'
-            AND expires_at > NOW()
-          LIMIT 1`,
-        [lot.listing_id],
-      );
-      if (conflictingReservation.rowCount) {
-        await client.query('ROLLBACK');
-        reply.code(409);
-        return {
-          ok: false,
-          error: 'This listing is currently reserved for another checkout',
-          code: 'LISTING_CHECKOUT_RESERVED',
-        };
-      }
-
-      // Build the order. The winner completes shipping/payment checkout
-      // separately, so no shipping quote is required here — postage is 0
-      // and the order is left in 'created' for the winner to finalise.
-      //
       // The charge is the winning bid, never the listing's list price:
       // `high_bid_minor` was frozen on the lot row at close and is the
-      // amount the winner actually committed to. The platform charge must
-      // therefore be computed on the bid-derived subtotal.
+      // amount the winner actually committed to.
       const winningBidMinor = Number(lot.high_bid_minor);
       if (!Number.isFinite(winningBidMinor) || winningBidMinor <= 0) {
         await client.query('ROLLBACK');
@@ -1262,162 +1486,44 @@ export const registerLiveLotEngineRoutes = ({
           code: 'LOT_NO_WINNING_BID',
         };
       }
-      const subtotalGbp = roundTo(winningBidMinor / 100, 2);
-      const platformChargeGbp = calculateCommercePlatformChargeGbp(subtotalGbp);
-      const postageFeeGbp = 0;
-      const totalGbp = roundTo(subtotalGbp + platformChargeGbp + postageFeeGbp, 2);
-      const orderId = createRuntimeId('ord');
-      const reservationId = createRuntimeId('lres');
-      const checkoutExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
-      const quoteVersion = 'commerce-gbp-2026-07-28.1';
-      const idempotencyKey = `lot-settle:${lotId}`;
-      const requestHash = crypto
-        .createHash('sha256')
-        .update(
-          JSON.stringify({
-            lotId,
-            listingId: listing.id,
-            winnerId: lot.winner_id,
-            source: 'live_lot_settlement',
-          }),
-        )
-        .digest('hex');
-      const quoteSnapshot = {
+
+      // Shared sold-lot order creation — the buy-now route runs the same
+      // path so order shape, reservation semantics and pause provenance
+      // can never diverge between the two checkout entries.
+      const checkout = await createLiveLotCheckoutOrder(client, {
+        lotId,
+        sessionId,
+        listingId: lot.listing_id,
+        buyerId: lot.winner_id,
+        priceMinor: winningBidMinor,
+        actorId: userId,
         source: 'live_lot_settlement',
-        listingId: listing.id,
-        lotId,
-        winningBidMinor,
-        subtotalGbp,
-        platformChargeGbp,
-        postageFeeGbp,
-        totalGbp,
-        currency: 'GBP',
-        expiresAt: checkoutExpiresAt,
-        policyVersion: quoteVersion,
-      };
-      const quoteHash = crypto
-        .createHash('sha256')
-        .update(JSON.stringify(quoteSnapshot))
-        .digest('hex');
-
-      const insertResult = await client.query<{
-        id: string;
-        buyer_id: string;
-        seller_id: string;
-        listing_id: string;
-        subtotal_gbp: number | string;
-        buyer_protection_fee_gbp: number | string;
-        postage_fee_gbp: number | string;
-        total_gbp: number | string;
-        status: string;
-        created_at: string;
-        updated_at: string;
-      }>(
-        `INSERT INTO orders (
-           id, buyer_id, seller_id, listing_id,
-           subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
-           status, address_id, payment_method_id, shipping_carrier_id,
-           idempotency_key, request_hash, checkout_expires_at,
-           quote_version, quote_hash, quote_snapshot, shipping_quote_id
-         )
-         VALUES (
-           $1, $2, $3, $4, $5, $6, $7, $8,
-           'created', NULL, NULL, NULL, $9, $10, $11, $12, $13, $14::jsonb, NULL
-         )
-         RETURNING
-           id, buyer_id, seller_id, listing_id,
-           subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
-           status, created_at::text, updated_at::text`,
-        [
-          orderId,
-          lot.winner_id,
-          listing.seller_id,
-          listing.id,
-          subtotalGbp,
-          platformChargeGbp,
-          postageFeeGbp,
-          totalGbp,
-          idempotencyKey,
-          requestHash,
-          checkoutExpiresAt,
-          quoteVersion,
-          quoteHash,
-          toJsonString(quoteSnapshot),
-        ],
-      );
-      const orderRow = insertResult.rows[0];
-
-      // Reserve the listing for this checkout.
-      await client.query(
-        `INSERT INTO listing_checkout_reservations (
-           id, offer_id, listing_id, buyer_id, seller_id,
-           order_id, source, status, expires_at
-         )
-         VALUES ($1, NULL, $2, $3, $4, $5, 'live_lot', 'active', $6)`,
-        [
-          reservationId,
-          listing.id,
-          lot.winner_id,
-          listing.seller_id,
-          orderId,
-          checkoutExpiresAt,
-        ],
-      );
-
-      // Pause the listing so it cannot be purchased elsewhere. Pause
-      // provenance (migration 305) marks this as reservation-owned so
-      // expiry restores can safely reactivate it — a seller pause
-      // ('seller') is never touched by those paths.
-      await client.query(
-        `UPDATE listings SET status = 'paused', pause_source = 'checkout_reservation', updated_at = NOW() WHERE id = $1`,
-        [listing.id],
-      );
-
-      // Link the lot to the order and bump its version.
-      const lotUpdate = await client.query<LiveLotRow>(
-        `UPDATE live_lots
-           SET order_id = $2,
-               version = version + 1,
-               updated_at = NOW()
-         WHERE id = $1
-         RETURNING *`,
-        [lotId, orderId],
-      );
-      const settledLot = lotUpdate.rows[0];
-
-      await appendLotEvent(client, {
-        lotId,
-        sessionId,
-        eventType: 'lot.settlement_started',
-        eventVersion: settledLot.version,
-        actorId: userId,
-        payload: { lotId, orderId, winnerId: lot.winner_id },
+        calculatePlatformChargeGbp: calculateCommercePlatformChargeGbp,
       });
-      await appendLotEvent(client, {
-        lotId,
-        sessionId,
-        eventType: 'lot.order_created',
-        eventVersion: settledLot.version,
-        actorId: userId,
-        payload: { lotId, orderId, reservationId, expiresAt: checkoutExpiresAt },
-      });
+      if (!checkout.ok) {
+        await client.query('ROLLBACK');
+        if (checkout.code === 'LISTING_NOT_FOUND') {
+          throw createApiError('LISTING_NOT_FOUND', checkout.error);
+        }
+        reply.code(checkout.httpStatus);
+        return { ok: false, error: checkout.error, code: checkout.code };
+      }
 
       await client.query('COMMIT');
 
+      const {
+        orderId,
+        reservationId,
+        checkoutExpiresAt,
+        quoteVersion,
+        quoteHash,
+        orderRow,
+        lot: settledLot,
+        expiredReservationOrderId,
+      } = checkout;
+
       const lotDto = mapLotRow(settledLot);
-      const orderDto = {
-        id: orderRow.id,
-        buyerId: orderRow.buyer_id,
-        sellerId: orderRow.seller_id,
-        listingId: orderRow.listing_id,
-        subtotalGbp: Number(orderRow.subtotal_gbp),
-        buyerProtectionFeeGbp: Number(orderRow.buyer_protection_fee_gbp),
-        postageFeeGbp: Number(orderRow.postage_fee_gbp),
-        totalGbp: Number(orderRow.total_gbp),
-        status: orderRow.status,
-        createdAt: orderRow.created_at,
-        updatedAt: orderRow.updated_at,
-      };
+      const orderDto = mapLotOrderRow(orderRow);
 
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
@@ -1442,6 +1548,362 @@ export const registerLiveLotEngineRoutes = ({
       // In-thread commerce card: the won live lot placed an order. If this
       // settlement reconciled a stale reservation, its order was cancelled
       // too — emit that card as well.
+      await emitOrderCommerceCard({
+        orderId,
+        stateType: 'order_placed',
+        log: request.log,
+      });
+      if (expiredReservationOrderId) {
+        await emitOrderCommerceCard({
+          orderId: expiredReservationOrderId,
+          stateType: 'order_cancelled',
+          log: request.log,
+        });
+      }
+
+      reply.code(201);
+      return {
+        ok: true,
+        idempotent: false,
+        lot: lotDto,
+        order: orderDto,
+        checkout: {
+          reservationId,
+          expiresAt: checkoutExpiresAt,
+          quoteVersion,
+          quoteHash,
+        },
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  });
+
+  // ── 8. POST /streaming/sessions/:sessionId/lots/:lotId/buy-now ──────────
+  //
+  // Fixed-price purchase of an open lot (migration 357,
+  // live_lots.buy_now_price_minor). The buyer pays the host-declared
+  // buy-now price outright: the lot transitions straight to 'sold' with
+  // the buyer as winner and the order is created through the shared
+  // sold-lot checkout path — same 'created' order + listing reservation
+  // + checkout_reservation pause + lot.settlement_started/lot.order_created
+  // events the winner-settle route produces.
+  //
+  // Gates (all under the lot FOR UPDATE lock, one transaction — a failed
+  // checkout rolls the sold transition back):
+  //   - session must be live (same gate as in-stream bids)
+  //   - lot must be 'open'/'closing' with buy_now_price_minor set —
+  //     an auction-only lot (NULL) 409s BUY_NOW_NOT_AVAILABLE
+  //   - the bidding deadline is authoritative: closes_at elapsed →
+  //     LOT_PURCHASE_WINDOW_CLOSED even if the sweep has not run yet
+  //   - high_bid already at/above the buy-now price → the auction has
+  //     outrun the fixed price; let it close normally
+  //   - the lot's seller can never buy their own lot (SELLER_RESTRICTED)
+  //   - listing must still be purchasable ('active'|'paused')
+  //
+  // Idempotent replay: a retried purchase whose commit already landed
+  // resolves the existing order (winner + order_id anchored on the lot)
+  // instead of failing as LOT_SOLD — mirrors the clientBidId replay
+  // semantics on the bid route.
+  app.post('/streaming/sessions/:sessionId/lots/:lotId/buy-now', async (request, reply) => {
+    const userId = resolveAuthenticatedUserId(request);
+    const { sessionId, lotId } = lotParamsSchema.parse(request.params);
+
+    const session = await fetchSessionRow(db, sessionId);
+    if (!session) {
+      throw createApiError('STREAM_NOT_FOUND', `Stream session ${sessionId} not found`);
+    }
+    if (session.status !== 'live') {
+      reply.code(409);
+      return { ok: false, error: 'Stream is not live', code: 'STREAM_NOT_LIVE' };
+    }
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+
+      // Lock the lot row; join the snapshot/listing seller + the live
+      // listing status — the same eligibility shape the bid path locks.
+      const lotResult = await client.query<
+        LiveLotRow & { seller_id: string | null; listing_status: string | null }
+      >(
+        `SELECT l.*, COALESCE(s.seller_id, li.seller_id) AS seller_id,
+                li.status AS listing_status
+           FROM live_lots l
+           LEFT JOIN live_lot_snapshots s ON s.lot_id = l.id
+           LEFT JOIN listings li ON li.id = l.listing_id
+          WHERE l.id = $1 AND l.session_id = $2
+          FOR UPDATE OF l`,
+        [lotId, sessionId],
+      );
+      const lot = lotResult.rows[0];
+      if (!lot) {
+        await client.query('ROLLBACK');
+        throw createApiError('LOT_NOT_FOUND', `Lot ${lotId} not found in session ${sessionId}`);
+      }
+
+      // Idempotent replay: this buyer already bought this lot and the
+      // order link committed — resolve it rather than reporting LOT_SOLD.
+      if (lot.status === 'sold' && lot.winner_id === userId && lot.order_id) {
+        const existingOrder = await client.query<LiveLotOrderRow>(
+          `SELECT id, buyer_id, seller_id, listing_id,
+                  subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
+                  status, created_at::text, updated_at::text
+             FROM orders
+            WHERE id = $1
+            LIMIT 1`,
+          [lot.order_id],
+        );
+        const existing = existingOrder.rows[0];
+        if (existing) {
+          await client.query('COMMIT');
+          return {
+            ok: true,
+            idempotent: true,
+            lot: mapLotRow(lot),
+            order: mapLotOrderRow(existing),
+          };
+        }
+      }
+
+      if (lot.status === 'sold') {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'This lot has already been sold',
+          code: 'LOT_SOLD',
+        };
+      }
+      if (lot.status !== 'open' && lot.status !== 'closing') {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: `Lot cannot be purchased from status '${lot.status}'`,
+          code: 'LOT_NOT_PURCHASABLE',
+        };
+      }
+      const buyNowPriceMinor =
+        lot.buy_now_price_minor === null || lot.buy_now_price_minor === undefined
+          ? null
+          : Number(lot.buy_now_price_minor);
+      if (buyNowPriceMinor === null || buyNowPriceMinor <= 0) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Buy now is not available for this lot',
+          code: 'BUY_NOW_NOT_AVAILABLE',
+        };
+      }
+
+      // The server deadline is authoritative: a purchase landing at/after
+      // closes_at is rejected even though the sweep has not flipped the
+      // lot yet — same rule the bid path enforces.
+      if (lot.closes_at && Date.parse(lot.closes_at) <= Date.now()) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Purchase window for this lot has closed',
+          code: 'LOT_PURCHASE_WINDOW_CLOSED',
+        };
+      }
+
+      // The auction has already outrun the fixed price — the high bidder
+      // committed more than buy-now, so selling at buy-now would undercut
+      // them. Let the lot close through the normal path.
+      if (Number(lot.high_bid_minor ?? 0) >= buyNowPriceMinor) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Buy now is no longer available — the current bid already exceeds the buy-now price',
+          code: 'BUY_NOW_NOT_AVAILABLE',
+        };
+      }
+
+      // The lot's seller (immutable snapshot captured at schedule time)
+      // can never buy their own lot — same SELLER_RESTRICTED rule the
+      // bid path enforces.
+      if (lot.seller_id === userId) {
+        await client.query('ROLLBACK');
+        reply.code(403);
+        return {
+          ok: false,
+          error: 'Seller cannot buy their own lot',
+          code: 'SELLER_RESTRICTED',
+        };
+      }
+
+      // The lot's listing must still be purchasable — the same
+      // eligibility set bids enforce ('active' | 'paused').
+      if (lot.listing_status !== 'active' && lot.listing_status !== 'paused') {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: "This lot's listing is no longer available for purchase",
+          code: 'LISTING_NOT_BIDDABLE',
+        };
+      }
+
+      // Hammer at the fixed price: mark the lot sold to this buyer. The
+      // running high-bid fields reflect the committed price so the
+      // session-end sales tally (SUM(high_bid_minor)) stays truthful;
+      // high_bid_id stays NULL — there is no bid row behind this sale.
+      const soldUpdate = await client.query<LiveLotRow>(
+        `UPDATE live_lots
+           SET status = 'sold',
+               winner_id = $2,
+               high_bid_minor = $3,
+               high_bidder_id = $2,
+               high_bid_id = NULL,
+               closed_at = NOW(),
+               version = version + 1,
+               updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [lotId, userId, buyNowPriceMinor],
+      );
+      const soldLot = soldUpdate.rows[0];
+
+      await appendLotEvent(client, {
+        lotId,
+        sessionId,
+        eventType: 'lot.closed',
+        eventVersion: soldLot.version,
+        actorId: userId,
+        payload: {
+          lotId,
+          status: 'sold',
+          highBidMinor: buyNowPriceMinor,
+          winnerId: userId,
+          closeReason: 'buy_now',
+        },
+      });
+      await appendLotEvent(client, {
+        lotId,
+        sessionId,
+        eventType: 'lot.sold',
+        eventVersion: soldLot.version,
+        actorId: userId,
+        payload: {
+          lotId,
+          winnerId: userId,
+          highBidMinor: buyNowPriceMinor,
+          trigger: 'buy_now',
+        },
+      });
+
+      // Shared sold-lot order creation — identical order shape,
+      // reservation semantics and pause provenance as the settle path.
+      const checkout = await createLiveLotCheckoutOrder(client, {
+        lotId,
+        sessionId,
+        listingId: lot.listing_id,
+        buyerId: userId,
+        priceMinor: buyNowPriceMinor,
+        actorId: userId,
+        source: 'live_lot_buy_now',
+        calculatePlatformChargeGbp: calculateCommercePlatformChargeGbp,
+      });
+      if (!checkout.ok) {
+        await client.query('ROLLBACK');
+        if (checkout.code === 'LISTING_NOT_FOUND') {
+          throw createApiError('LISTING_NOT_FOUND', checkout.error);
+        }
+        reply.code(checkout.httpStatus);
+        return { ok: false, error: checkout.error, code: checkout.code };
+      }
+
+      // Keep the pinned-lot projection honest while this lot is still on
+      // screen: the price viewers see is the committed buy-now price and
+      // the buyer is the high bidder. Harmless no-op when the pin has
+      // already moved on (listing_id predicate).
+      await client.query(
+        `UPDATE live_shopping_current_lots
+           SET current_price = GREATEST(current_price, $2),
+               high_bidder_id = $3,
+               updated_at = NOW()
+         WHERE session_id = $1 AND listing_id = $4`,
+        [sessionId, buyNowPriceMinor / 100, userId, lot.listing_id],
+      );
+
+      await client.query('COMMIT');
+
+      // The hammer is the clip boundary — same best-effort stop the
+      // close path runs.
+      await stopLotClipEgress(db, { lotId });
+
+      const {
+        orderId,
+        reservationId,
+        checkoutExpiresAt,
+        quoteVersion,
+        quoteHash,
+        orderRow,
+        lot: settledLot,
+        expiredReservationOrderId,
+      } = checkout;
+      const lotDto = mapLotRow(settledLot);
+      const orderDto = mapLotOrderRow(orderRow);
+
+      // Same fan-out vocabulary as the close + settle paths so viewers'
+      // lot state, countdown and checkout surface converge on the
+      // purchase without a new event type.
+      void publishRealtimeEvent({
+        topic: liveSessionTopic(sessionId),
+        type: 'lot.closed',
+        payload: {
+          lot: lotDto,
+          outcome: 'sold',
+          winnerId: userId,
+          highBidMinor: buyNowPriceMinor,
+          reason: 'buy_now',
+        },
+        seq: true,
+        version: 1,
+      });
+      void publishRealtimeEvent({
+        topic: liveSessionTopic(sessionId),
+        type: 'lot.sold',
+        payload: {
+          lot: lotDto,
+          winnerId: userId,
+          highBidMinor: buyNowPriceMinor,
+          trigger: 'buy_now',
+        },
+        seq: true,
+        version: 1,
+      });
+      void publishRealtimeEvent({
+        topic: liveSessionTopic(sessionId),
+        type: 'lot.settlement_started',
+        payload: { lot: lotDto, orderId, winnerId: userId },
+        seq: true,
+        version: 1,
+      });
+      void publishRealtimeEvent({
+        topic: liveSessionTopic(sessionId),
+        type: 'lot.order_created',
+        payload: {
+          lot: lotDto,
+          order: orderDto,
+          reservationId,
+          expiresAt: checkoutExpiresAt,
+        },
+        seq: true,
+        version: 1,
+      });
+
+      // In-thread commerce card: the buy-now purchase placed an order —
+      // plus the cancellation card for a stale reservation this checkout
+      // reconciled away.
       await emitOrderCommerceCard({
         orderId,
         stateType: 'order_placed',
