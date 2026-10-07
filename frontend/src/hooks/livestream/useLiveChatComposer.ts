@@ -30,7 +30,12 @@ export function useLiveChatComposer(sessionId: string) {
     setChatInput('');
     haptic.light();
     try {
-      await sendStreamChatMessage(sessionId, text);
+      const result = await sendStreamChatMessage(sessionId, text);
+      // The backend wrapper resolves { success: false } on rejection
+      // instead of throwing — a failed send must surface, not vanish.
+      if (!result.success) {
+        show(t('toast.couldNotSend'), 'error');
+      }
     } catch {
       show(t('toast.couldNotSend'), 'error');
     }

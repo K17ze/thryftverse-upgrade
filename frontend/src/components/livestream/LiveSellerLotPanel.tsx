@@ -29,7 +29,9 @@ interface LiveSellerLotPanelProps {
   onCancelLot: () => void;
   onNextLot: () => void;
   onSettleLot: () => void;
-  onEndStream: () => void;
+  /** Opens the end-stream confirmation — the screen owns the sheet; this
+   *  never ends the stream directly. */
+  onRequestEnd: () => void;
 }
 
 export function LiveSellerLotPanel({
@@ -47,7 +49,7 @@ export function LiveSellerLotPanel({
   onCancelLot,
   onNextLot,
   onSettleLot,
-  onEndStream }: LiveSellerLotPanelProps) {
+  onRequestEnd }: LiveSellerLotPanelProps) {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const styles = useSellerStyles();
@@ -214,7 +216,7 @@ export function LiveSellerLotPanel({
         )}
         {allDone && (
           <AnimatedPressable
-            onPress={onEndStream}
+            onPress={onRequestEnd}
             disabled={endingStream}
             style={[styles.lotActionBtn, { backgroundColor: colors.danger }]}
             hapticFeedback="medium"

@@ -396,7 +396,7 @@ function renderPanel(lot: LiveLotAggregate) {
         onCancelLot={() => {}}
         onNextLot={() => {}}
         onSettleLot={() => {}}
-        onEndStream={() => {}}
+        onRequestEnd={() => {}}
       />,
     );
   });

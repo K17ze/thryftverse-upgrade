@@ -2000,6 +2000,17 @@ export const EN_TRANSLATIONS = {
   'liveModeration.failedToast': "Couldn't update the viewer — try again",
   'liveModeration.a11yHint': 'Long-press for viewer moderation actions',
 
+  // ── Live stream: end-stream confirmation + host composer (H-2) ──
+  // The confirm copy mirrors the real /end contract: the backend notifies
+  // subscribers via live.session.ended and takes no action on lots — an
+  // unsold lot can never sell after the stream ends (bids 409).
+  'liveEnd.confirmTitle': 'End stream?',
+  'liveEnd.confirmBody':
+    "Viewers will be told the stream has ended. Lots that haven't sold stay unsold — no more bids can be placed.",
+  'liveEnd.confirmAction': 'End stream',
+  'liveEnd.cancelAction': 'Keep streaming',
+  'liveChat.hostPlaceholder': 'Message your viewers',
+
   // ── Model Registry (operator surface, migration 144) ──────────────────────
   'modelRegistry.title': 'Model registry',
   'modelRegistry.loading': 'Loading…',

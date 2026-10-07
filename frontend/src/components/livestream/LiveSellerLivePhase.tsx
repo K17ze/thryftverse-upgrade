@@ -1,9 +1,10 @@
 /**
  * LiveSellerLivePhase — the on-air surface for the seller: header with
- * end-stream control, the camera stage (published feed once LiveKit
- * publishing is live, honest captions otherwise), the lot command slot,
- * and the viewer chat with long-press host moderation (mute/unmute/kick —
- * enforced server-side per stream).
+ * end-stream control (gated by a confirm sheet — ending kills a
+ * revenue-bearing broadcast), the camera stage (published feed once
+ * LiveKit publishing is live, honest captions otherwise), the lot command
+ * slot, the host chat composer, and the viewer chat with long-press host
+ * moderation (mute/unmute/kick — enforced server-side per stream).
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ import { LiveBadge } from '../live/LiveBadge';
 import type { BroadcastSession } from '../live/liveBroadcastApi';
 import type { LiveKitConnectionState, LiveKitVideoTrack } from '../../platform/streaming/useLiveKitRoom';
 import type { BroadcastPublishState } from '../../hooks/livestream/useSellerBroadcast';
+import { useLiveChatComposer } from '../../hooks/livestream';
 import {
   fetchLiveStreamMutedViewers,
   moderateLiveStreamViewer,
@@ -34,12 +36,17 @@ import { useStore } from '../../store/useStore';
 import { t } from '../../i18n';
 import { formatClock } from './liveSellerUtils';
 import { useSellerStyles } from './liveSellerStyles';
+import { LiveChatComposer } from './LiveChatComposer';
 
 interface LiveSellerLivePhaseProps {
   session: BroadcastSession | null;
   endingStream: boolean;
   endError: string | null;
-  onEndStream: () => void;
+  /** Opens the end-stream confirmation — the screen owns the sheet and
+   *  only calls handleEndStream from its confirm action. Every end
+   *  affordance (header "End", the lot panel's all-done button) routes
+   *  through this single request. */
+  onRequestEndStream: () => void;
   liveKitState: LiveKitConnectionState;
   /** Camera/mic publish lifecycle — drives the honest stage caption. */
   publishState: BroadcastPublishState;
@@ -58,7 +65,7 @@ export function LiveSellerLivePhase({
   session,
   endingStream,
   endError,
-  onEndStream,
+  onRequestEndStream,
   liveKitState,
   publishState,
   publishError,
@@ -81,6 +88,13 @@ export function LiveSellerLivePhase({
   // action regardless of what this surface shows.
   const sessionId = session?.roomId ?? null;
   const [mutedViewerIds, setMutedViewerIds] = useState<ReadonlySet<string>>(new Set());
+
+  // ── Host chat composer — the same hook + endpoint the viewer uses. The
+  // backend marks host messages isSeller, so viewers see the seller mark.
+  const { chatInput, setChatInput, handleSendChat } = useLiveChatComposer(sessionId ?? '');
+  const handleHostSend = useCallback(() => {
+    if (sessionId) void handleSendChat();
+  }, [sessionId, handleSendChat]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -203,7 +217,7 @@ export function LiveSellerLivePhase({
           subtitle={session?.status === 'live' ? undefined : 'Starting…'}
           rightAction={
             <AnimatedPressable
-              onPress={onEndStream}
+              onPress={onRequestEndStream}
               disabled={endingStream}
               style={styles.endHit}
               hapticFeedback="medium"
@@ -221,6 +235,7 @@ export function LiveSellerLivePhase({
         />
       }
       scrollEnabled={false}
+      keyboardAvoiding
       contentStyle={styles.flushContent}
     >
       <View style={styles.liveWrap}>
@@ -291,6 +306,19 @@ export function LiveSellerLivePhase({
             </Text>
           }
         />
+
+        {/* Host composer — same component + send path as the viewer, on
+            the canvas surface (not the dark stage overlay). Sent messages
+            land in the list through the chat subscription. */}
+        {sessionId ? (
+          <LiveChatComposer
+            value={chatInput}
+            onChangeText={setChatInput}
+            onSend={handleHostSend}
+            surface="canvas"
+            placeholder={t('liveChat.hostPlaceholder')}
+          />
+        ) : null}
       </View>
     </FlagshipScreen>
   );

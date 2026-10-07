@@ -1372,7 +1372,9 @@
       "demo": "DEMO"
     },
     "header": {
-      "title": "Live"
+      "title": "Live",
+      "goLive": "Go live",
+      "goLiveA11y": "Go live — start a live shopping stream"
     },
     "sections": {
       "liveNow": "Live now",

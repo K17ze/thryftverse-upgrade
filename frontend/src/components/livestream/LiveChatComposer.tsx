@@ -1,6 +1,8 @@
 /**
  * LiveChatComposer — the chat input row pinned at the bottom of the live
- * stage: hairline-underlined field + send hit area.
+ * surface: hairline-underlined field + send hit area. Two colour surfaces:
+ * the viewer's dark stage overlay ('scrim', default) and the host console's
+ * standard screen canvas ('canvas').
  */
 
 import React, { useMemo } from 'react';
@@ -21,20 +23,42 @@ interface LiveChatComposerProps {
   /** Host muted this viewer (live.viewer.muted) — the server rejects their
    *  sends, so the composer disables honestly instead of failing on send. */
   muted?: boolean;
+  /**
+   * Colour surface the composer sits on. 'scrim' (default) is the dark
+   * video overlay of the viewer stage; 'canvas' is the standard screen
+   * canvas — the host console uses it so the field and send glyph read on
+   * the light surface instead of borrowing the scrim palette.
+   */
+  surface?: 'scrim' | 'canvas';
+  /** Placeholder override — defaults to the viewer chat placeholder. */
+  placeholder?: string;
 }
 
-export function LiveChatComposer({ value, onChangeText, onSend, muted = false }: LiveChatComposerProps) {
+export function LiveChatComposer({
+  value,
+  onChangeText,
+  onSend,
+  muted = false,
+  surface = 'scrim',
+  placeholder }: LiveChatComposerProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('liveStreamViewer');
+  const onCanvas = surface === 'canvas';
 
   return (
     <View style={[styles.composerRow, { paddingBottom: insets.bottom || Space.sm }]}>
       <TextInput
-        style={[styles.composerInput, { color: colors.scrimTextPrimary, borderColor: colors.scrimTextTertiary }, muted && { opacity: 0.5 }]}
-        placeholder={muted ? t('chat.mutedPlaceholder') : t('chat.placeholder')}
-        placeholderTextColor={colors.scrimTextSecondary}
+        style={[
+          styles.composerInput,
+          {
+            color: onCanvas ? colors.textPrimary : colors.scrimTextPrimary,
+            borderColor: onCanvas ? colors.border : colors.scrimTextTertiary },
+          muted && { opacity: 0.5 },
+        ]}
+        placeholder={muted ? t('chat.mutedPlaceholder') : (placeholder ?? t('chat.placeholder'))}
+        placeholderTextColor={onCanvas ? colors.textMuted : colors.scrimTextSecondary}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSend}
@@ -52,7 +76,12 @@ export function LiveChatComposer({ value, onChangeText, onSend, muted = false }:
         accessibilityLabel="Send message"
         accessibilityState={{ disabled: muted }}
       >
-        <AppIcon name="send" size={IconSize.md} color="scrimTextPrimary" accessible={false} />
+        <AppIcon
+          name="send"
+          size={IconSize.md}
+          color={onCanvas ? 'textPrimary' : 'scrimTextPrimary'}
+          accessible={false}
+        />
       </AnimatedPressable>
     </View>
   );

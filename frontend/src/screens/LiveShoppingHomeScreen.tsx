@@ -21,9 +21,10 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
+import { useStore } from '../store/useStore';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { HorizontalRail } from '../components/HorizontalRail';
 import { OfflineBanner } from '../components/OfflineBanner';
@@ -182,6 +183,14 @@ export default function LiveShoppingHomeScreen() {
   const { formatFromFiat } = useFormattedPrice();
   const { t } = useAppTranslation('liveShopping');
 
+  // "Go live" affordance — session creation requires the seller role
+  // (POST /streaming/sessions 403s otherwise), so the header action renders
+  // only when the signed-in user can actually start a broadcast. Sellers
+  // with no active listings still enter — the setup phase owns the
+  // empty-listings state.
+  const userRole = useStore((s) => s.currentUser?.role);
+  const canGoLive = userRole === 'seller' || userRole === 'admin';
+
   const [summary, setSummary] = useState<LiveSessionSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -305,6 +314,11 @@ export default function LiveShoppingHomeScreen() {
     [navigation],
   );
 
+  // Seller entry — the host console's setup phase; role-gated above.
+  const handleGoLive = useCallback(() => {
+    navigation.navigate('LiveStreamSeller', { sessionId: undefined });
+  }, [navigation]);
+
   const handleRetry = useCallback(() => {
     void load();
   }, [load]);
@@ -376,6 +390,21 @@ export default function LiveShoppingHomeScreen() {
         <FlagshipHeader
           title={t('header.title')}
           onBack={() => navigation.goBack()}
+          rightAction={
+            canGoLive ? (
+              <AnimatedPressable
+                onPress={handleGoLive}
+                style={styles.goLiveHit}
+                hapticFeedback="light"
+                accessibilityRole="button"
+                accessibilityLabel={t('header.goLiveA11y')}
+              >
+                <Text style={[styles.goLiveText, { color: colors.brand }]}>
+                  {t('header.goLive')}
+                </Text>
+              </AnimatedPressable>
+            ) : undefined
+          }
         />
       }
       scrollEnabled={false}
@@ -569,6 +598,16 @@ function useStyles() {
           gap: Space.xs },
         refreshNotice: {
           paddingHorizontal: Space.md },
+        // ── "Go live" header action — transparent 44pt hit area, text only
+        //    (same grammar as the host phase's "End" header action) ──
+        goLiveHit: {
+          minWidth: Control.hit,
+          minHeight: Control.hit,
+          alignItems: 'center',
+          justifyContent: 'center' },
+        goLiveText: {
+          fontSize: TypographyV2.bodyStrong.size,
+          fontFamily: TypographyV2.bodyStrong.fontFamily },
         sectionsWrap: {
           gap: Space.lg,
           paddingTop: Space.md },

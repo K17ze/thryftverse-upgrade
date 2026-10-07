@@ -22,6 +22,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -30,6 +31,8 @@ import {
   useSellerListings,
   useSellerBroadcast,
   useSellerLotControls } from '../hooks/livestream';
+import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { t } from '../i18n';
 import { LiveSellerSetupPhase } from '../components/livestream/LiveSellerSetupPhase';
 import { LiveSellerLivePhase } from '../components/livestream/LiveSellerLivePhase';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
@@ -71,6 +74,19 @@ export function LiveStreamSellerScreen() {
   const handleBack = useCallback(() => navigation.goBack(), [navigation]);
   const handleCreateListing = useCallback(() => navigation.navigate('Sell'), [navigation]);
 
+  // ── End-stream confirmation (H-2) ──
+  // Every end affordance — the header "End" and the lot panel's all-done
+  // "End stream" — opens this one sheet; the destructive call fires only
+  // from the confirm action. Ending kills a revenue-bearing broadcast, so
+  // it is never one tap.
+  const [endConfirmVisible, setEndConfirmVisible] = useState(false);
+  const requestEndStream = useCallback(() => setEndConfirmVisible(true), []);
+  const dismissEndConfirm = useCallback(() => setEndConfirmVisible(false), []);
+  const confirmEndStream = useCallback(() => {
+    setEndConfirmVisible(false);
+    broadcast.handleEndStream();
+  }, [broadcast.handleEndStream]);
+
   // ── Setup phase ──
   if (broadcast.phase === 'setup') {
     return (
@@ -109,39 +125,56 @@ export function LiveStreamSellerScreen() {
 
   // ── Live phase ──
   return (
-    <LiveSellerLivePhase
-      session={broadcast.session}
-      endingStream={broadcast.endingStream}
-      endError={broadcast.endError}
-      onEndStream={broadcast.handleEndStream}
-      liveKitState={broadcast.liveKit.state}
-      publishState={broadcast.publishState}
-      publishError={broadcast.publishError}
-      liveVideoTrack={broadcast.liveKit.localVideoTrack}
-      viewerCount={broadcast.viewerCount}
-      liveSeconds={broadcast.liveSeconds}
-      messages={broadcast.messages}
-      lotPanel={
-        lotControls.currentLot ? (
-          <LiveSellerLotPanel
-            currentLot={lotControls.currentLot}
-            nextLot={lotControls.nextLot}
-            currentLotIndex={broadcast.currentLotIndex}
-            lotsCount={broadcast.lots.length}
-            remainingLots={lotControls.remainingLots}
-            settlementStatus={broadcast.settlementStatus}
-            lotActionPending={lotControls.lotActionPending}
-            settlePending={lotControls.settlePending}
-            endingStream={broadcast.endingStream}
-            onOpenLot={lotControls.handleOpenLot}
-            onCloseLot={lotControls.handleCloseLot}
-            onCancelLot={lotControls.handleCancelLot}
-            onNextLot={lotControls.handleNextLot}
-            onSettleLot={lotControls.handleSettleLot}
-            onEndStream={broadcast.handleEndStream}
-          />
-        ) : null
-      }
-    />
+    <View style={{ flex: 1 }}>
+      <LiveSellerLivePhase
+        session={broadcast.session}
+        endingStream={broadcast.endingStream}
+        endError={broadcast.endError}
+        onRequestEndStream={requestEndStream}
+        liveKitState={broadcast.liveKit.state}
+        publishState={broadcast.publishState}
+        publishError={broadcast.publishError}
+        liveVideoTrack={broadcast.liveKit.localVideoTrack}
+        viewerCount={broadcast.viewerCount}
+        liveSeconds={broadcast.liveSeconds}
+        messages={broadcast.messages}
+        lotPanel={
+          lotControls.currentLot ? (
+            <LiveSellerLotPanel
+              currentLot={lotControls.currentLot}
+              nextLot={lotControls.nextLot}
+              currentLotIndex={broadcast.currentLotIndex}
+              lotsCount={broadcast.lots.length}
+              remainingLots={lotControls.remainingLots}
+              settlementStatus={broadcast.settlementStatus}
+              lotActionPending={lotControls.lotActionPending}
+              settlePending={lotControls.settlePending}
+              endingStream={broadcast.endingStream}
+              onOpenLot={lotControls.handleOpenLot}
+              onCloseLot={lotControls.handleCloseLot}
+              onCancelLot={lotControls.handleCancelLot}
+              onNextLot={lotControls.handleNextLot}
+              onSettleLot={lotControls.handleSettleLot}
+              onRequestEnd={requestEndStream}
+            />
+          ) : null
+        }
+      />
+
+      {/* End-stream confirm — full-screen sheet owned by the orchestrator.
+          On confirm it closes and the in-flight state returns to the live
+          phase (header spinner + honest endError on failure). */}
+      <ConfirmationSheet
+        visible={endConfirmVisible}
+        onDismiss={dismissEndConfirm}
+        title={t('liveEnd.confirmTitle')}
+        message={t('liveEnd.confirmBody')}
+        confirmLabel={t('liveEnd.confirmAction')}
+        cancelLabel={t('liveEnd.cancelAction')}
+        variant="danger"
+        busy={broadcast.endingStream}
+        onConfirm={confirmEndStream}
+      />
+    </View>
   );
 }
