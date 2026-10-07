@@ -1,12 +1,20 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { MoodboardEditToolbar } from '@/components/moodboard/detail/MoodboardEditToolbar';
+import { MoodboardFindMore } from '@/components/moodboard/detail/MoodboardFindMore';
+import { PostSaveBoardBridge } from '@/components/saved/PostSaveBoardBridge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MasonrySkeleton } from '@/components/ui/Skeleton';
 import { useMasonryColumns } from '@/components/feed/masonry/useMasonryColumns';
 import { DATA_MODE } from '@/lib/api/client';
-import { itemMovedBefore, movedItem } from '@/lib/store/moodboards';
+import { useBoardPrefs, type MoodboardDensity } from '@/components/profile/boardPrefs';
+import {
+  itemMovedBefore,
+  movedItem,
+  useMoodboardEdits,
+} from '@/lib/store/moodboards';
 import type { DiscoveryFeedUnit, DiscoveryListingSummary, Listing } from '@/lib/contracts/domain';
 import type { MoodboardItemPosition } from '@/lib/data/fixtures-content';
 
@@ -111,11 +119,25 @@ export function MoodboardViewArea({
   columns: number;
   setBoardItems: (boardId: string, itemIds: string[]) => void;
 }) {
+  const router = useRouter();
+  const density = useBoardPrefs((s) => s.moodboardDensity);
+  const setDensity = useBoardPrefs((s) => s.setMoodboardDensity);
+  // Compact packs one extra masonry column (Pinterest's compact board
+  // toggle); the canvas view is an authored layout — density does not
+  // apply there and the toggle hides rather than pretending.
+  const itemColumns =
+    view === 'items' && density === 'compact' ? Math.min(columns + 1, 8) : columns;
+
   return (
     <>
+      {/* Like→board bridge — a heart on any tile in the items grid offers
+          the one-extra-action path to file it. Renders nothing itself. */}
+      <PostSaveBoardBridge />
+
       {/* View switch — the canvas is the authored collage; items is the
-          shoppable list view. Same items, two reads. */}
-      <div className="mt-4 px-4 sm:px-6">
+          shoppable list view. Same items, two reads. Owner tools and the
+          density toggle trail the switch on the right. */}
+      <div className="mt-4 flex items-center justify-between gap-4 px-4 sm:px-6">
         <SegmentedControl
           options={[
             { value: 'canvas', label: 'Canvas' },
@@ -127,6 +149,56 @@ export function MoodboardViewArea({
             onSelectCanvasItem(null);
           }}
         />
+        <div className="flex items-center gap-4">
+          {/* Board→outfit entry — Depop's compose-a-fit affordance, owned
+              by the board surface (the builder has no board picker). Two+
+              pieces make an outfit; under that the seed can't fill the
+              minimum. */}
+          {isOwner && items.length >= 2 ? (
+            <button
+              type="button"
+              aria-label="Start a new outfit from this board's items"
+              onClick={() => {
+                useMoodboardEdits.getState().queueOutfitSeed(itemIds);
+                router.push('/outfits/builder');
+              }}
+              className="pressable text-body font-medium text-text-secondary hover:text-text-primary"
+            >
+              New outfit
+            </button>
+          ) : null}
+          {/* Items density — comfortable/compact, persisted per member.
+              Hidden in canvas view where it has no effect. */}
+          {view === 'items' ? (
+            <div
+              className="flex items-center gap-2.5"
+              role="group"
+              aria-label="Items density"
+            >
+              {(['comfortable', 'compact'] as MoodboardDensity[]).map(
+                (d, index) => (
+                  <React.Fragment key={d}>
+                    {index > 0 ? (
+                      <span aria-hidden className="h-3.5 w-px bg-border-subtle" />
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-pressed={density === d}
+                      onClick={() => setDensity(d)}
+                      className={`pressable relative text-meta after:absolute after:-inset-y-1 after:content-[""] ${
+                        density === d
+                          ? 'font-semibold text-text-primary'
+                          : 'font-medium text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {d === 'comfortable' ? 'Comfortable' : 'Compact'}
+                    </button>
+                  </React.Fragment>
+                ),
+              )}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <MoodboardEditToolbar
@@ -183,7 +255,7 @@ export function MoodboardViewArea({
           ) : (
             <EditableMoodboardGrid
               items={summaries}
-              columns={columns}
+              columns={itemColumns}
               selectMode={selectMode}
               selectedIds={selectedIds}
               onToggleSelect={onToggleSelect}
@@ -204,12 +276,25 @@ export function MoodboardViewArea({
         ) : (
           <MasonryGrid
             units={units}
-            columns={columns}
+            columns={itemColumns}
             emptyTitle="This board is empty"
             emptySubtitle="Save items to this board and they'll appear here."
           />
         )}
       </div>
+
+      {/* Recirculation — the member's own saved/favourited pieces ranked
+          against this board's contents. Hidden in edit mode: the toolbar
+          is the workbench; the strip is a reading surface. Self-omits
+          when there's nothing left to suggest. */}
+      {!isEditing ? (
+        <MoodboardFindMore
+          boardId={boardId}
+          boardItems={items}
+          itemIds={itemIds}
+          isOwner={isOwner}
+        />
+      ) : null}
     </>
   );
 }

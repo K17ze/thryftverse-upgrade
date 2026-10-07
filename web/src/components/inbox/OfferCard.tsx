@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/Button';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
+import { useNowTick } from '@/lib/hooks/auction-queries';
+import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { MessageActions, ReadReceipt, formatMessageTime, Highlight } from './MessageBubble';
 
 /** Status → quiet ink — the mobile MarketplaceChatCard tint grammar restated
@@ -91,8 +93,6 @@ export function OfferCard({
   tight,
   onAction,
 }: OfferCardProps) {
-  const tone = STATUS_TONE[status] ?? 'text-text-muted';
-  const label = OFFER_STATUS_LABEL[status] ?? OFFER_STATUS_LABEL.pending;
   const itemImage = m.itemImage ?? m.listing?.image ?? m.listing?.images?.[0];
   const itemTitle = m.listing?.title;
   const itemHref = m.listing?.id ? `/item/${m.listing.id}` : null;
@@ -100,7 +100,18 @@ export function OfferCard({
   // card shows what's actually on the table, not the stale first bid.
   const amount = offer?.amount ?? m.offerPrice;
   const originalPrice = offer?.originalPrice ?? m.originalPrice;
-  const live = status === 'pending' || status === 'countered';
+  // Expiry honesty between polls: the thread refetches every ~15s, but the
+  // shared tick flips the card the moment the server deadline passes —
+  // actions hide and the status reads Expired rather than leaving an
+  // answerable button on a dead offer.
+  const now = useNowTick(30_000);
+  const statusWasLive = status === 'pending' || status === 'countered';
+  const expiredNow =
+    statusWasLive && offer?.expiresAt != null && Date.parse(offer.expiresAt) <= now;
+  const displayStatus = expiredNow ? 'expired' : status;
+  const tone = STATUS_TONE[displayStatus] ?? 'text-text-muted';
+  const label = OFFER_STATUS_LABEL[displayStatus] ?? OFFER_STATUS_LABEL.pending;
+  const live = displayStatus === 'pending' || displayStatus === 'countered';
   const exit = actions.find((a) => a === 'decline' || a === 'cancel');
   const canRespond = actions.includes('accept') || actions.includes('counter');
 
@@ -171,6 +182,15 @@ export function OfferCard({
               <p className="mt-1 text-body text-text-secondary">
                 <Highlight text={m.text} query={highlight ?? ''} />
               </p>
+            ) : null}
+
+            {/* Negotiation window — the server deadline, ticking. The
+                countdown carries a polite live region (minute granularity)
+                so assistive tech hears the window without per-tick spam. */}
+            {statusWasLive && offer?.expiresAt ? (
+              <div className="mt-1.5">
+                <OfferExpiryText expiresAt={offer.expiresAt} nowMs={now} />
+              </div>
             ) : null}
 
             {/* Incoming standing offer — the full response grammar the

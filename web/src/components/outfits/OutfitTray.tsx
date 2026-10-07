@@ -13,6 +13,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { MediaBadge } from '@/components/ui/MediaBadge';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { formatPrice } from '@/lib/utils/format';
 import { OUTFIT_SLOTS, type OutfitSlot } from '@/lib/store/outfits';
@@ -99,7 +100,7 @@ export function OutfitTray({
                     type="button"
                     onClick={() => onToggleItem(listing)}
                     aria-pressed={selected}
-                    aria-label={`${listing.title} — ${selected ? 'remove from' : 'add to'} ${SLOT_PLURAL[slot].toLowerCase()}`}
+                    aria-label={`${listing.title}${listing.isSold ? ' — sold' : ''} — ${selected ? 'remove from' : 'add to'} ${SLOT_PLURAL[slot].toLowerCase()}`}
                     className="group min-w-0 text-left"
                   >
                     <div
@@ -117,6 +118,12 @@ export function OutfitTray({
                         <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand text-text-inverse">
                           <Icon name="check" size={14} />
                         </span>
+                      ) : null}
+                      {/* Sold pieces stay pickable — a saved item that sold
+                          still earns a place in a collage — but the flag
+                          keeps the composition honest about availability. */}
+                      {listing.isSold ? (
+                        <MediaBadge className="absolute left-1.5 top-1.5">Sold</MediaBadge>
                       ) : null}
                     </div>
                     <span className="clamp-1 mt-1.5 block text-caption font-medium text-text-primary">

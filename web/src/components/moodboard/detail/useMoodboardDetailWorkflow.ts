@@ -26,6 +26,7 @@ import {
 import { DATA_MODE } from '@/lib/api/client';
 import * as socialService from '@/lib/api/services/social';
 import { useUser } from '@/lib/hooks/queries';
+import { useListingIds } from '@/lib/hooks/listing-resolution';
 import { useSession } from '@/lib/session/SessionProvider';
 import {
   useMoodboardEdits,
@@ -161,11 +162,19 @@ export function useMoodboardDetailWorkflow() {
 
   const wishlist = useStore((s) => s.wishlist);
   const saved = useStore((s) => s.saved);
-  const candidates = useMemo<DiscoveryListingSummary[]>(() => {
+  const candidateIds = useMemo(() => {
     const onBoard = new Set(itemIds);
-    const pool = [...new Set([...saved, ...wishlist])].filter((x) => !onBoard.has(x));
-    return listingsForIds(pool).map(mapListingToDiscoverySummary);
+    return [...new Set([...saved, ...wishlist])].filter((x) => !onBoard.has(x));
   }, [saved, wishlist, itemIds]);
+  // Resolve through the shared id-resolution hook — fixture ids map
+  // against the catalogue, live ids fetch per-id. `listingsForIds` here
+  // would silently empty the pool in live mode (it only knows fixture
+  // listings), which used to make the import sheet look empty.
+  const { items: candidateListings } = useListingIds(candidateIds);
+  const candidates = useMemo<DiscoveryListingSummary[]>(
+    () => candidateListings.map(mapListingToDiscoverySummary),
+    [candidateListings],
+  );
 
   useEffect(() => {
     if (!editing || !focusTitle) return;

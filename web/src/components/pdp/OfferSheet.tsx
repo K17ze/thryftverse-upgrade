@@ -14,6 +14,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { DATA_MODE } from '@/lib/api/client';
 import type { Listing } from '@/lib/contracts/domain';
 import { MAX_OFFER_DISCOUNT_PCT, minOfferAmount } from '@/lib/commerce/offerRules';
 import { protectionFeeFor } from '@/lib/data/fixtures-commerce';
@@ -195,11 +196,18 @@ export function OfferSheet({
             </div>
           </dl>
 
-          {/* Commitment disclosure — sending an offer is non-binding; a
-              payment method is only charged if the seller accepts. */}
+          {/* Commitment disclosure — the escalation grammar in one line:
+              offer window → short payment hold → done. Live acceptance
+              creates the order plus a 30-minute checkout reservation
+              (OFFER_CHECKOUT_RESERVATION_MINUTES, backend/lib/
+              offerAcceptance.ts) — nothing is charged at accept, the buyer
+              pays inside the hold. Fixture acceptance captures immediately,
+              so the copy stays mode-honest rather than claiming binding
+              pay-on-accept semantics the contract doesn't carry yet. */}
           <p className="text-caption text-text-muted">
-            Sending an offer takes no payment. If accepted, you&apos;ll be asked to complete
-            checkout — your payment method is only charged then.
+            {DATA_MODE === 'live'
+              ? `Sending an offer takes no payment. If accepted, the order is created and the item is held for 30 minutes while you complete checkout — that’s when you pay.`
+              : `Sending an offer takes no payment. If accepted, the order is created and payment completes — the item is yours.`}
           </p>
 
           {outcome === 'unknown' ? (
@@ -372,9 +380,13 @@ export function OfferSheet({
             </dl>
           ) : null}
 
+          {/* Quiet negotiation-window grammar at the commit point — the
+              respond window they chose, then what acceptance actually
+              does (see the review-step disclosure for the live contract). */}
           <p className="text-caption text-text-muted">
-            The seller has {expiryHours} hours to respond. Your payment method is only charged
-            if they accept.
+            {DATA_MODE === 'live'
+              ? `The seller has ${expiryHours} hours to respond. If they accept, the item is held for 30 minutes while you pay.`
+              : `The seller has ${expiryHours} hours to respond. No payment is taken until they accept.`}
           </p>
 
           <Button variant="primary" size="lg" fullWidth disabled={!valid} onClick={toReview}>

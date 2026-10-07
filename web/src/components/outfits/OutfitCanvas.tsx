@@ -81,6 +81,13 @@ export function OutfitCanvas({
                 sizes="(max-width: 640px) 50vw, 320px"
                 className="h-full w-full"
               />
+              {/* Sold marker — Depop's substitution honesty: a piece that
+                  left the market stays in the composition but is flagged,
+                  and in link mode the cell still routes to the PDP where
+                  similar items carry the swap path. */}
+              {item.isSold ? (
+                <MediaBadge className="absolute left-1.5 top-1.5">Sold</MediaBadge>
+              ) : null}
               {/* The slot name badge is builder chrome — it only earns a
                   place on media while the cell is a selectable slot. In
                   view mode the link's aria-label already names it. */}
@@ -97,7 +104,7 @@ export function OutfitCanvas({
               {linkToItems ? (
                 <Link
                   href={`/item/${item.id}`}
-                  aria-label={`${SLOT_LABEL[slot]}: ${item.title}`}
+                  aria-label={`${SLOT_LABEL[slot]}: ${item.title}${item.isSold ? ' — sold, opens listing for similar items' : ''}`}
                   className="group block h-full w-full"
                 >
                   {media}

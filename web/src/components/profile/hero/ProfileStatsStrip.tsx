@@ -119,6 +119,18 @@ export function ProfileStatsStrip({
           ratingStat
         )
       ) : null}
+      {/* Sold record sits beside the rating at lead-stat weight — Depop's
+          trust pairing: reputation (★) next to throughput (N sold).
+          "0 sold" stays hidden — noise, not reputation. */}
+      {typeof soldCount === 'number' && soldCount > 0 ? (
+        onStatPress ? (
+          <StatPress onPress={() => onStatPress('sold')} hint="open the sold items section">
+            <Stat value={soldCount} label="sold" />
+          </StatPress>
+        ) : (
+          <Stat value={soldCount} label="sold" />
+        )
+      ) : null}
       <span className="flex items-baseline gap-1.5 text-body text-text-muted">
         {onStatPress ? (
           <StatPress onPress={() => onStatPress('items')} hint="open the listings section">
@@ -127,20 +139,6 @@ export function ProfileStatsStrip({
         ) : (
           <span className="tnum">{itemsText}</span>
         )}
-        {/* "0 sold" is noise, not reputation — the segment only earns a
-            seam once something has actually sold. */}
-        {typeof soldCount === 'number' && soldCount > 0 ? (
-          <>
-            <span aria-hidden>·</span>
-            {onStatPress ? (
-              <StatPress onPress={() => onStatPress('sold')} hint="open the sold items section">
-                <span className="tnum">{`${formatCount(soldCount)} sold`}</span>
-              </StatPress>
-            ) : (
-              <span className="tnum">{`${formatCount(soldCount)} sold`}</span>
-            )}
-          </>
-        ) : null}
       </span>
     </div>
   );

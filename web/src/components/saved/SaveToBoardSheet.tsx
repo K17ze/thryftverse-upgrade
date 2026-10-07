@@ -9,10 +9,12 @@
  * and stays open so one piece can land on several boards.
  */
 
+import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import type { OwnerBoard } from '@/components/profile/useOwnerBoards';
 import { DATA_MODE } from '@/lib/api/client';
+import { useMoodboardEdits } from '@/lib/store/moodboards';
 import { BoardRow } from './BoardRow';
 import { useSaveToBoardWorkflow } from './useSaveToBoardWorkflow';
 
@@ -28,6 +30,7 @@ interface SaveToBoardSheetProps {
 }
 
 export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoardSheetProps) {
+  const router = useRouter();
   const {
     user,
     isGuest,
@@ -159,6 +162,30 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
           )}
         </li>
       </ul>
+
+      {/* Item→outfit entry — the owned-scope analogue of Depop's scissors
+          affordance: filing is also where pieces get organised, so the
+          outfit seed path sits beside the board list rather than on a PDP
+          action rail this surface doesn't own. Queues the one-shot seed
+          and hands off to the builder. */}
+      {itemId ? (
+        <div className="border-t border-border-subtle px-2 py-1">
+          <button
+            type="button"
+            onClick={() => {
+              useMoodboardEdits.getState().queueOutfitSeed([itemId]);
+              close();
+              router.push('/outfits/builder');
+            }}
+            className="pressable flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-row"
+          >
+            <Icon name="layers" size={18} className="text-text-muted" />
+            <span className="flex-1 text-body font-medium text-text-primary">
+              Start an outfit with this
+            </span>
+          </button>
+        </div>
+      ) : null}
     </Sheet>
   );
 }

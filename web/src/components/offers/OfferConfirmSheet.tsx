@@ -19,8 +19,10 @@
 
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
+import { DATA_MODE } from '@/lib/api/client';
 import type { CommerceOffer } from '@/lib/data/fixtures-commerce';
 import type { OfferRowAction } from '@/components/orders/OfferRow';
+import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { formatPrice } from '@/lib/utils/format';
 
 /** Counter opens its own composer — the sheet covers the three writes
@@ -56,10 +58,20 @@ function copyFor(
     return {
       title: `Accept ${amount}?`,
       // The accept POST creates the order server-side — first accept wins
-      // and sibling pending offers on the listing are declined.
-      body: isSeller
-        ? 'The buyer is charged and the order is created — the listing is marked sold and other pending offers on it are declined.'
-        : 'Your payment method is charged and the order is created — the item is yours once payment settles.',
+      // and sibling pending offers on the listing are declined. Live mode
+      // puts the order in 'created' with a 30-minute payment hold
+      // (OFFER_CHECKOUT_RESERVATION_MINUTES, backend/lib/offerAcceptance.ts)
+      // — nothing is charged at accept. Fixture captures on accept, so the
+      // consequence copy stays honest to each mode rather than promising a
+      // binding pay-on-accept contract that doesn't exist yet.
+      body:
+        DATA_MODE === 'live'
+          ? isSeller
+            ? 'The order is created and the item is held — the buyer has 30 minutes to complete payment. Other pending offers on the listing are declined.'
+            : 'The order is created and the item is held for you — complete payment within 30 minutes to make it yours.'
+          : isSeller
+            ? 'The buyer is charged and the order is created — the listing is marked sold and other pending offers on it are declined.'
+            : 'Your payment method is charged and the order is created — the item is yours once payment settles.',
       action: 'Accept offer',
     };
   }
@@ -112,6 +124,14 @@ export function OfferConfirmSheet({
             <p className="clamp-2 text-body font-medium text-text-primary">
               {listingTitle ?? 'This item'}
             </p>
+            {/* The deadline that applies to this move — same countdown
+                grammar as the row the action came from. */}
+            {confirm.offer.expiresAt &&
+            (confirm.offer.status === 'pending' || confirm.offer.status === 'countered') ? (
+              <div className="mt-1.5">
+                <OfferExpiryText expiresAt={confirm.offer.expiresAt} />
+              </div>
+            ) : null}
             <p className="mt-2 text-body text-text-secondary">{copy.body}</p>
             {/* Busy state is a state change a non-sighted reader needs —
                 the sheet also refuses to close while the write flies. */}

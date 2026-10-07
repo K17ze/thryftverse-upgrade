@@ -26,6 +26,14 @@ export interface BoardPref {
 
 export type BoardSortKey = 'custom' | 'newest' | 'alpha';
 
+/** Moodboard items-view density — Pinterest's compact/comfortable board
+ *  toggle, persisted per member (not per board: the research target is a
+ *  reading preference, not board metadata). Kept separate from the
+ *  global compact/regular/editorial density store — that system is a
+ *  platform preference with its own cascade; mixing a board-local
+ *  presentation toggle into it would entangle two scopes. */
+export type MoodboardDensity = 'comfortable' | 'compact';
+
 export const BOARD_SORT_OPTIONS: { value: BoardSortKey; label: string }[] = [
   { value: 'custom', label: 'Custom' },
   { value: 'newest', label: 'Newest' },
@@ -64,11 +72,14 @@ interface BoardPrefsState {
    *  live write; this list keeps them resolvable on every board surface
    *  (moodboard detail + boards grids) for the demo session and beyond. */
   createdMoodboards: ProfileBoard[];
+  /** Items-view packing on moodboard detail — see MoodboardDensity. */
+  moodboardDensity: MoodboardDensity;
   setCover: (boardId: string, itemId: string | null) => void;
   setArchived: (boardId: string, archived: boolean) => void;
   setPrivate: (boardId: string, isPrivate: boolean) => void;
   markRecent: (boardId: string) => void;
   setSort: (sort: BoardSortKey) => void;
+  setMoodboardDensity: (density: MoodboardDensity) => void;
   addMoodboard: (board: ProfileBoard) => void;
 }
 
@@ -79,6 +90,7 @@ export const useBoardPrefs = create<BoardPrefsState>()(
       recents: [],
       sort: 'custom',
       createdMoodboards: [],
+      moodboardDensity: 'comfortable',
       setCover: (boardId, itemId) =>
         set((s) => ({
           boards: {
@@ -108,6 +120,7 @@ export const useBoardPrefs = create<BoardPrefsState>()(
           ),
         })),
       setSort: (sort) => set({ sort }),
+      setMoodboardDensity: (moodboardDensity) => set({ moodboardDensity }),
       addMoodboard: (board) =>
         set((s) =>
           s.createdMoodboards.some((b) => b.id === board.id)
@@ -123,6 +136,7 @@ export const useBoardPrefs = create<BoardPrefsState>()(
         recents: s.recents,
         sort: s.sort,
         createdMoodboards: s.createdMoodboards,
+        moodboardDensity: s.moodboardDensity,
       }),
     },
   ),

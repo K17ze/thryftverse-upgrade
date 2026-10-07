@@ -11,7 +11,7 @@
  * wipe of a composed outfit).
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Listing } from '@/lib/contracts/domain';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +23,7 @@ import { useSignupWall } from '@/components/auth/SignupWall';
 import { BackBar } from '@/components/profile/BackBar';
 import { DATA_MODE } from '@/lib/api/client';
 import { useListingIds } from '@/lib/hooks/listing-resolution';
+import { useMoodboardEdits } from '@/lib/store/moodboards';
 import { useStore, useHydrated } from '@/lib/store/useStore';
 import {
   OUTFIT_SLOTS,
@@ -50,13 +51,25 @@ export function OutfitBuilder() {
   const saved = useStore((s) => s.saved);
   const saveOutfit = useOutfits((s) => s.saveOutfit);
 
-  /** Tray source — favourites ∪ saved, resolved through the shared
+  /** Board→outfit seed — "New outfit" on a moodboard queues the board's
+   *  listing ids in the moodboards store; the builder drains the one-shot
+   *  handoff once the persisted stores have hydrated. Seeded ids join the
+   *  resolution pool below so board items don't need to be wishlisted
+   *  first — the seed is the entry, not a filter. */
+  const [seedIds, setSeedIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    const seed = useMoodboardEdits.getState().takeOutfitSeed();
+    if (seed?.length) setSeedIds(seed);
+  }, [hydrated]);
+
+  /** Tray source — favourites ∪ saved ∪ seed, resolved through the shared
    *  id-listing hook (live: real /listings/:id reads; fixture: catalogue). */
   const sourceIds = useMemo(
-    () => [...new Set([...wishlist, ...saved])],
-    [wishlist, saved],
+    () => [...new Set([...wishlist, ...saved, ...(seedIds ?? [])])],
+    [wishlist, saved, seedIds],
   );
-  const { items: sourceItems } = useListingIds(sourceIds);
+  const { items: sourceItems, isLoading: sourcesLoading } = useListingIds(sourceIds);
 
   const [name, setName] = useState('');
   const [items, setItems] = useState<OutfitCanvasItems>({});
@@ -102,6 +115,34 @@ export function OutfitBuilder() {
       ),
     [items],
   );
+
+  /** Seed placement — resolved seed ids land first-come-first-slotted,
+   *  one piece per garment slot (a board may carry two tops; the second
+   *  simply waits in the tray like any saved duplicate). Placement skips
+   *  the undo trail — it's the outfit's starting state, not an edit the
+   *  member made on this screen. */
+  const seedApplied = useRef(false);
+  useEffect(() => {
+    if (!seedIds || seedApplied.current || sourcesLoading) return;
+    const resolved = seedIds
+      .map((id) => sourceItems.find((l) => l.id === id))
+      .filter((l): l is Listing => Boolean(l));
+    seedApplied.current = true;
+    if (resolved.length === 0) {
+      show("Couldn't load the board's items", 'error');
+      return;
+    }
+    const next: OutfitCanvasItems = {};
+    for (const l of resolved) {
+      const slot = inferListingSlot(l);
+      if (!next[slot]) next[slot] = l;
+    }
+    setItems(next);
+    show(
+      `Started from your board — ${resolved.length} ${resolved.length === 1 ? 'piece' : 'pieces'} placed`,
+      'info',
+    );
+  }, [seedIds, sourceItems, sourcesLoading, show]);
 
   const toggleItem = (listing: Listing) => {
     const slot = inferListingSlot(listing);
@@ -223,6 +264,16 @@ export function OutfitBuilder() {
               onSlotPress={(slot) => setTrayFilter(slot)}
               onRemoveItem={removeFromSlot}
             />
+
+            {/* Sold-placed substitution — Depop's swap grammar: the piece
+                stays in the composition (a sold item still reads in a
+                collage) but the builder names the swap path once, quietly. */}
+            {Object.values(items).some((l) => l?.isSold) ? (
+              <p className="mt-3 text-meta text-text-muted">
+                A placed piece has sold — it stays in the layout; swap it
+                from your saved items below.
+              </p>
+            ) : null}
 
             {/* Complete the look — shown only while a suggestion exists
                 (empty slots remain and a candidate scores). */}

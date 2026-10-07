@@ -20,11 +20,20 @@ import { getListingCoverUri } from '@/lib/utils/media';
 
 const DISCOUNT_PRESETS = [10, 15, 20, 25];
 const EXPIRY_OPTIONS = [24, 48, 72];
+/** Marketplace floor for a liker blast — under 10% the "private discount"
+ *  reads as noise and the blast burns the one-live-offer-per-listing slot
+ *  for a rounding error. This is a UI floor: the POST /listings/:id/
+ *  offers-to-likers schema accepts discountPercent 1–95 and treats
+ *  offerPriceGbp as canonical, so the server will not reject a thinner
+ *  custom discount — don't present the floor as a platform rule. */
+const MIN_LIKER_DISCOUNT_PCT = 10;
 
 export interface OfferToLikersSendParams {
   listingId: string;
   /** Whole-percent discount off the asking price — derived when a custom
-   *  price was authored (can be ≤ 0; offerPrice is canonical). */
+   *  price was authored. The sheet keeps it at ≥ MIN_LIKER_DISCOUNT_PCT
+   *  as a UI floor; offerPrice is canonical on the wire (the endpoint
+   *  accepts thinner discounts — the floor is not a server rule). */
   discountPercent: number;
   offerPrice: number;
   includeFreeShipping: boolean;
@@ -79,7 +88,13 @@ export function OfferToLikersSheet({
   }, [useCustomPrice, customPrice, askingPrice, selectedDiscount]);
 
   const savings = askingPrice - offerPrice;
-  const valid = offerPrice > 0 && likerCount > 0;
+  /** UI floor on the custom path — presets already start at
+   *  MIN_LIKER_DISCOUNT_PCT, so a hand-typed price is the only way to
+   *  undercut it. Half-penny epsilon keeps a typed £27.00 valid against a
+   *  £30.001 float ceiling. */
+  const minDiscountPrice = askingPrice * (1 - MIN_LIKER_DISCOUNT_PCT / 100);
+  const belowFloor = useCustomPrice && offerPrice > minDiscountPrice + 0.005;
+  const valid = offerPrice > 0 && likerCount > 0 && !belowFloor;
 
   const handleCustomPriceFocus = () => {
     setUseCustomPrice(true);
@@ -183,6 +198,7 @@ export function OfferToLikersSheet({
                 }
                 placeholder="0.00"
                 aria-label="Custom offer price"
+                aria-invalid={belowFloor}
                 className="tnum w-20 bg-transparent text-body font-semibold text-input-text placeholder:text-text-muted"
               />
             </span>
@@ -199,6 +215,14 @@ export function OfferToLikersSheet({
             </span>
           </button>
         )}
+
+        {/* Live floor feedback — same quiet stated-once grammar as the
+            offer sheet's lowest-offer hint. */}
+        {belowFloor ? (
+          <p className="tnum -mt-3 text-caption text-text-secondary" role="alert">
+            Liker offers are at least {MIN_LIKER_DISCOUNT_PCT}% off — {formatPrice(minDiscountPrice)} or less.
+          </p>
+        ) : null}
 
         {/* Free shipping toggle */}
         <div className="flex min-h-12 items-center justify-between rounded-md bg-surface-alt px-3.5 py-2.5">

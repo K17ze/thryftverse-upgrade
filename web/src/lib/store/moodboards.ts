@@ -31,6 +31,14 @@ export interface MoodboardOverlay {
 
 interface MoodboardsState {
   boards: Record<string, MoodboardOverlay>;
+  /** One-shot navigation handoff — a board's listing ids queued for the
+   *  outfit builder when the owner takes "New outfit" from a board. The
+   *  builder drains it on mount (`takeOutfitSeed`). Runtime only, never
+   *  persisted: a stale seed across reloads would replay an old board
+   *  into a fresh outfit. */
+  outfitSeed: string[] | null;
+  queueOutfitSeed: (ids: string[]) => void;
+  takeOutfitSeed: () => string[] | null;
   /** Live-write failure channel — boardId → the write kind that failed
    *  after rollback ('rename' | 'items' | 'position' | 'theme'). Runtime
    *  only, never persisted; surfaces read it to disclose a failed sync
@@ -58,9 +66,16 @@ interface MoodboardsState {
 
 export const useMoodboardEdits = create<MoodboardsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       boards: {},
       syncIssues: {},
+      outfitSeed: null,
+      queueOutfitSeed: (ids) => set({ outfitSeed: ids }),
+      takeOutfitSeed: () => {
+        const seed = get().outfitSeed;
+        if (seed) set({ outfitSeed: null });
+        return seed;
+      },
       setSyncIssue: (boardId, kind) =>
         set((s) => {
           const syncIssues = { ...s.syncIssues };
