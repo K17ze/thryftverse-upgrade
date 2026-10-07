@@ -10293,6 +10293,8 @@ const NOTIFICATION_EVENT_TYPES = [
   'auction_bid', 'auction_prebid', 'auction_cancelled', 'auction_reserve_not_met',
   'auction_sold_awaiting_payment', 'auction_payment_expired', 'auction_sold',
   'auction_bid_retracted',
+  'order_verification_verdict', 'order_verification_decision_required',
+  'order_verification_sla_breached', 'order_verification_refund_initiated',
   'new_follower', 'new_listing_from_followed_seller',
   'live_started', 'live_outbid',
   'payment_failed', 'dispatch_extension_proposed', 'dispatch_extension_responded',

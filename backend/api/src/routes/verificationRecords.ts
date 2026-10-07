@@ -261,7 +261,12 @@ async function notifyVerificationParties(
     recordId: string;
     buyerId?: string | null;
     sellerId?: string | null;
-    eventType: string;
+    // Notification-contract grammar: emit sites carry an event literal so
+    // the registry/push-category scan can audit every emitter.
+    eventType:
+      | 'order_verification_verdict'
+      | 'order_verification_decision_required'
+      | 'order_verification_refund_initiated';
     title: string;
     body: string;
     log?: RouteLog;
@@ -272,18 +277,30 @@ async function notifyVerificationParties(
   );
   for (const userId of recipients) {
     try {
-      await notify({
+      const shared = {
         userId,
         title: input.title,
         body: input.body,
-        eventType: input.eventType,
         payload: {
           orderId: input.orderId,
           verificationRecordId: input.recordId,
         },
         route: { name: 'order_detail', orderId: input.orderId },
         idempotencyKey: `${input.eventType}:${input.recordId}:${userId}`,
-      });
+      };
+      if (input.eventType === 'order_verification_verdict') {
+        await notify({ ...shared, eventType: 'order_verification_verdict' });
+      } else if (input.eventType === 'order_verification_decision_required') {
+        await notify({
+          ...shared,
+          eventType: 'order_verification_decision_required',
+        });
+      } else {
+        await notify({
+          ...shared,
+          eventType: 'order_verification_refund_initiated',
+        });
+      }
     } catch (error) {
       input.log?.warn(
         { err: error, userId, eventType: input.eventType, recordId: input.recordId },
@@ -1201,21 +1218,30 @@ export async function runVerificationSweepOp(
   const notify = notifyFn(ctx);
   for (const n of result.notifications) {
     try {
-      await notify({
+      // Literal eventType at the emit site — the notification-contract
+      // test source-scans for a declared literal, so the kind branch is
+      // written as two emits rather than a runtime field passthrough.
+      const shared = {
         userId: n.userId,
-        title:
-          n.kind === 'sla_breached'
-            ? 'Verification is taking longer than promised'
-            : 'Verification refund initiated',
-        body:
-          n.kind === 'sla_breached'
-            ? "The item check has passed its promised deadline — we're on it."
-            : 'The buyer decision window closed without a response — a full refund has been initiated.',
-        eventType: n.eventType,
         payload: { orderId: n.orderId, verificationRecordId: n.recordId },
         idempotencyKey: `${n.eventType}:${n.recordId}:${n.userId}`,
         route: { name: 'order_detail', orderId: n.orderId },
-      });
+      };
+      if (n.kind === 'sla_breached') {
+        await notify({
+          ...shared,
+          title: 'Verification is taking longer than promised',
+          body: "The item check has passed its promised deadline — we're on it.",
+          eventType: 'order_verification_sla_breached',
+        });
+      } else {
+        await notify({
+          ...shared,
+          title: 'Verification refund initiated',
+          body: 'The buyer decision window closed without a response — a full refund has been initiated.',
+          eventType: 'order_verification_refund_initiated',
+        });
+      }
     } catch (error) {
       ctx.log?.warn(
         { err: error, recordId: n.recordId, userId: n.userId },
@@ -1261,7 +1287,10 @@ async function applyBuyerDecision(
   let refundInitiation: { refundExecutionId: string; supportTicketId: string } | null =
     null;
   let cardState: 'order_verified' | 'order_verification_failed' | null = null;
-  let notifyEventType: string | null = null;
+  let notifyEventType:
+    | 'order_verification_verdict'
+    | 'order_verification_refund_initiated'
+    | null = null;
   let notifyTitle = '';
   let notifyBody = '';
   try {

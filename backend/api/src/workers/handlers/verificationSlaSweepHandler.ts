@@ -60,21 +60,29 @@ export async function processVerificationSlaSweep(
   // Post-commit party notifications — deduped per (event, record, user).
   for (const n of result.notifications) {
     try {
-      await queueNotification({
+      // Literal eventType at the emit site (notification-contract
+      // grammar — the registry audit scans for declared literals).
+      const shared = {
         userId: n.userId,
-        title:
-          n.kind === 'sla_breached'
-            ? 'Verification is taking longer than promised'
-            : 'Verification refund initiated',
-        body:
-          n.kind === 'sla_breached'
-            ? "The item check has passed its promised deadline — we're on it."
-            : 'The buyer decision window closed without a response — a full refund has been initiated.',
-        eventType: n.eventType,
         payload: { orderId: n.orderId, verificationRecordId: n.recordId },
         idempotencyKey: `${n.eventType}:${n.recordId}:${n.userId}`,
         route: { name: 'order_detail', orderId: n.orderId },
-      });
+      };
+      if (n.kind === 'sla_breached') {
+        await queueNotification({
+          ...shared,
+          title: 'Verification is taking longer than promised',
+          body: "The item check has passed its promised deadline — we're on it.",
+          eventType: 'order_verification_sla_breached',
+        });
+      } else {
+        await queueNotification({
+          ...shared,
+          title: 'Verification refund initiated',
+          body: 'The buyer decision window closed without a response — a full refund has been initiated.',
+          eventType: 'order_verification_refund_initiated',
+        });
+      }
     } catch (error) {
       logger.warn(
         { err: error, recordId: n.recordId, userId: n.userId },
