@@ -12,7 +12,6 @@ import Link from 'next/link';
 import type { Message } from '@/lib/contracts/domain';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
-import { Badge } from '@/components/ui/Badge';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
@@ -84,7 +83,9 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
           <span className="tnum text-body-emphasis font-semibold text-text-primary">
             {formatPrice(listing?.price)}
           </span>
-          {listing?.isSold ? <Badge variant="neutral">Sold</Badge> : null}
+          {listing?.isSold ? (
+            <span className="text-caption font-semibold text-text-muted">Sold</span>
+          ) : null}
         </p>
       </div>
       <Icon name="forward" size={16} className="shrink-0 text-text-muted" aria-hidden />
@@ -103,7 +104,7 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
             {senderLabel}
           </p>
         ) : null}
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface-elevated">
           {href ? (
             <Link
               href={href}

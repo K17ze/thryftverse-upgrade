@@ -227,7 +227,7 @@ export function EditGroupSheet({
             placeholder="Group name"
             aria-label="Group name"
             maxLength={MAX_NAME}
-            className="h-11 w-full rounded-lg border border-border bg-surface-alt px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
+            className="h-11 w-full rounded-lg border border-border bg-input px-3 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
         </label>
 
@@ -242,7 +242,7 @@ export function EditGroupSheet({
             aria-label="Group description"
             maxLength={MAX_DESCRIPTION}
             rows={2}
-            className="w-full resize-none rounded-lg border border-border bg-surface-alt px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
+            className="w-full resize-none rounded-lg border border-border bg-input px-3 py-2.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
           <span className="mt-1 block text-right text-meta text-text-muted">
             {description.length}/{MAX_DESCRIPTION}

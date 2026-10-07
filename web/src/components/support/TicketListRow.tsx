@@ -2,15 +2,24 @@
 
 /**
  * TicketListRow — one resolution-centre row: status icon, topic, case ref
- * and updated stamp, quiet status badge on the right. Hairline rhythm, no
+ * and updated stamp, quiet status text on the right. Hairline rhythm, no
  * cards. Mirrors the mobile ResolutionCentreScreen row grammar.
  */
 
 import Link from 'next/link';
 import type { SupportTicket } from '@/lib/contracts/support';
 import { caseRefLabel, statusMeta } from '@/lib/contracts/support';
-import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
+
+/** statusMeta.badge → quiet ink. The row's status icon already marks the
+ *  state; a filled badge would box the same signal a second time. */
+const STATUS_INK: Record<string, string> = {
+  brand: 'text-brand',
+  trust: 'text-commerce-trust',
+  success: 'text-success-text',
+  warning: 'text-warning-text',
+  neutral: 'text-text-muted',
+};
 
 function shortDate(iso: string): string {
   const d = new Date(iso);
@@ -55,7 +64,9 @@ export function TicketListRow({ ticket }: { ticket: SupportTicket }) {
           Updated {shortDate(ticket.updatedAt)}
         </span>
       </span>
-      <Badge variant={meta.badge}>{meta.label}</Badge>
+      <span className={`shrink-0 text-caption font-semibold ${STATUS_INK[meta.badge] ?? 'text-text-muted'}`}>
+        {meta.label}
+      </span>
     </Link>
   );
 }

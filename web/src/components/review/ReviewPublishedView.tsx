@@ -56,17 +56,12 @@ export function ReviewPublishedView({
           {text}
         </p>
       ) : null}
+      {/* Tags are read-only record, not controls — a quiet meta line,
+          not a row of filled chips performing chip-ness. */}
       {tags && tags.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {tags.map((key) => (
-            <span
-              key={key}
-              className="inline-flex h-8 items-center rounded-md bg-surface-alt px-3.5 text-caption font-medium text-text-primary"
-            >
-              {tagLabelFor(key)}
-            </span>
-          ))}
-        </div>
+        <p className="text-caption text-text-muted">
+          {tags.map(tagLabelFor).join(' · ')}
+        </p>
       ) : null}
       {photoUrls && photoUrls.length > 0 ? (
         <ReviewPhotoStrip

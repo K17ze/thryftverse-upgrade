@@ -97,9 +97,6 @@ export function SupportHub() {
         <IconButton name="back" aria-label="Back" onClick={() => router.back()} />
         <h1 className="text-screen-title text-text-primary">Support</h1>
       </div>
-      <p className="mt-1 px-4 text-caption text-text-secondary sm:px-6">
-        Cases, answers and ways to reach us.
-      </p>
 
       {/* Desktop split — the resolution centre is the primary column;
           articles + contact ride a sticky right rail so the case list
@@ -216,7 +213,7 @@ export function SupportHub() {
                 </p>
               </div>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="md"
                 icon="chat"
                 onClick={() => {

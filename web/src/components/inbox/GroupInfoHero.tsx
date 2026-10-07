@@ -130,7 +130,7 @@ export function GroupInfoHero({
             type="button"
             onClick={onEditDescription}
             aria-label="Add group description"
-            className="pressable mt-1.5 inline-flex items-center gap-1 rounded-md bg-brand-subtle px-2.5 py-1 text-meta text-brand"
+            className="pressable mt-1.5 inline-flex items-center gap-1 px-2 py-1 text-meta font-semibold text-brand"
           >
             <Icon name="plus" size={12} />
             Add group description

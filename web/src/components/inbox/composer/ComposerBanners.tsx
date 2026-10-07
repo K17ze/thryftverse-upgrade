@@ -43,7 +43,7 @@ export function ComposerBanners({
           preview grammar as the reply bar, Escape or × cancels. */}
       {activeEdit ? (
         <div className="flex items-stretch gap-2 px-3 pt-2.5 md:px-4">
-          <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border bg-surface">
+          <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border bg-surface-elevated">
             <span className="w-0.75 self-stretch rounded-sm bg-brand" aria-hidden />
             <span className="min-w-0 flex-1 px-2.5 py-2">
               <span className="block text-meta font-semibold text-brand">
@@ -69,7 +69,7 @@ export function ComposerBanners({
           the input). */}
       {!activeEdit && replyTo ? (
         <div className="flex items-stretch gap-2 px-3 pt-2.5 md:px-4">
-          <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border bg-surface">
+          <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border bg-surface-elevated">
             <span className="w-0.75 self-stretch rounded-sm bg-brand" aria-hidden />
             <span className="min-w-0 flex-1 px-2.5 py-2">
               <span className="block text-meta font-semibold text-brand">

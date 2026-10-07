@@ -234,10 +234,13 @@ function AssistantTurn({
             ))}
           </div>
 
+          {/* Hand-off to the full results surface — a quiet semibold
+              link, not a filled button; the forward glyph + verb are
+              the affordance (the ::after keeps a 44px hit area). */}
           {intent ? (
             <Link
               href={searchHref(intent, results, turn.rawQuery ?? '')}
-              className="pressable relative mt-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface-alt px-4 text-body font-medium text-text-primary hover:bg-surface-raised"
+              className="pressable relative mt-2 inline-flex shrink-0 items-center gap-1.5 py-1 text-body font-semibold text-brand underline-offset-4 after:absolute after:-inset-2 after:content-[''] hover:underline"
             >
               Open these results
               <Icon name="forward" size={16} />

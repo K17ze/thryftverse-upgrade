@@ -96,17 +96,9 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
             {n.actionLabel}
           </span>
         ) : null}
-        {/* Aggregated group badge — the native "+N" meta pill under the
-            body (NotificationRowBase aggregatedBadge); the leading
-            visual stays the primary member's avatar/thumb. */}
-        {n.aggregatedCount != null && n.aggregatedCount > 1 ? (
-          <span
-            className="tnum mt-1 flex h-4 w-fit min-w-4 items-center justify-center rounded-full bg-brand px-1 text-micro font-bold leading-none text-text-inverse"
-            aria-label={`${n.aggregatedCount} similar notifications`}
-          >
-            +{n.aggregatedCount - 1}
-          </span>
-        ) : null}
+        {/* Aggregated rows need no "+N" pill — the composed sentence
+            already says "X and N others …"; a second count container is a
+            badge restating the copy. */}
       </div>
 
       {/* Entity thumb — the lg column's own cell; below lg it lives in

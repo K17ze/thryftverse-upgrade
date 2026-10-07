@@ -9,13 +9,22 @@
  * - TicketThreadMessagePane: message rows, resolution block, feedback, and reply composer
  */
 
-import { Badge } from '@/components/ui/Badge';
+import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { formatDate } from '@/lib/utils/format';
 import { useTicketThreadWorkflow } from './useTicketThreadWorkflow';
 import { TicketThreadGates } from './TicketThreadGates';
 import { TicketThreadSidebar } from './TicketThreadSidebar';
 import { TicketThreadMessagePane } from './TicketThreadMessagePane';
+
+/** statusMeta.badge → quiet ink (same mapping as TicketListRow). */
+const STATUS_INK: Record<string, string> = {
+  brand: 'text-brand',
+  trust: 'text-commerce-trust',
+  success: 'text-success-text',
+  warning: 'text-warning-text',
+  neutral: 'text-text-muted',
+};
 
 export function TicketThread({ ticketId }: { ticketId: string }) {
   const workflow = useTicketThreadWorkflow(ticketId);
@@ -40,10 +49,14 @@ export function TicketThread({ ticketId }: { ticketId: string }) {
           Case <span className="tnum font-semibold text-text-secondary">{caseRef}</span>
         </p>
         {meta ? (
-          <span className="ml-auto">
-            <Badge variant={meta.badge} icon={meta.icon}>
-              {stateLabel}
-            </Badge>
+          // Quiet status text — the case-ref line + lifecycle sidebar
+          // already bracket the state; a filled badge was a second
+          // container repeating the same signal.
+          <span
+            className={`ml-auto flex items-center gap-1.5 text-caption font-semibold ${STATUS_INK[meta.badge] ?? 'text-text-muted'}`}
+          >
+            <Icon name={meta.icon} size={14} aria-hidden />
+            {stateLabel}
           </span>
         ) : null}
       </div>

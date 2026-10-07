@@ -53,10 +53,13 @@ export function AITrustSignal({
     .join('. ');
 
   return (
+    // Flat disclosure group inside the assistant turn — a hairline
+    // separates it from the answer, not a box (a bordered card inside a
+    // bubble was a container around text that spacing already groups).
     <div
       role="group"
       aria-label={a11y}
-      className="rounded-md border border-border px-3 py-2.5"
+      className="border-t border-border-subtle pt-2.5"
     >
       <div className="flex min-h-6 items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -68,7 +71,7 @@ export function AITrustSignal({
             {CONFIDENCE_LABEL[confidence]}
           </span>
           {isDemo ? (
-            <span className="ml-1 shrink-0 rounded-md border border-border bg-surface-alt px-1.5 py-px text-label tracking-label text-text-muted">
+            <span className="ml-1 shrink-0 text-label tracking-label text-text-muted">
               Demo
             </span>
           ) : null}

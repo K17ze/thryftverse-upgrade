@@ -225,13 +225,16 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
             </span>
           )}
           {/* Deal context — the commerce badge slot (mobile parity):
-              a quiet title · state chip so a marketplace thread reads as
-              a deal-in-progress, not chatter. A commerce badge can exist
-              without a listing (an offer negotiated in a generic DM), so
-              the chip renders on either signal; a sold listing's price is
-              stale, so the state replaces it. */}
+              a quiet title · state tail so a marketplace thread reads as
+              a deal-in-progress, not chatter. Text, not a chip — the
+              mobile reference draws this as a tinted box, but on the web
+              row the preview + state already form one meta line and a
+              filled lozenge is a second container doing the label's job.
+              A commerce badge can exist without a listing (an offer
+              negotiated in a generic DM), so it renders on either signal;
+              a sold listing's price is stale, so the state replaces it. */}
           {c.listing || commerceBadge ? (
-            <span className="flex h-4.5 max-w-32 shrink-0 items-center gap-1 rounded-md bg-surface-alt px-1.5 text-meta font-semibold text-text-secondary">
+            <span className="flex max-w-32 shrink-0 items-center gap-1 text-meta font-semibold text-text-muted">
               {c.listing ? <span className="clamp-1">{c.listing.title}</span> : null}
               <span
                 className={`tnum shrink-0 ${

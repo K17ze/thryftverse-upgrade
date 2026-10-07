@@ -89,7 +89,8 @@ export function sameRun(a: Message, b: Message): boolean {
 }
 
 /**
- * "New messages" divider — brand hairlines flanking a quiet pill.
+ * "New messages" divider — brand hairlines flanking quiet text. The label
+ * sits between two rules; a filled lozenge around it was chrome on chrome.
  */
 export function NewMessagesDivider() {
   return (
@@ -99,7 +100,7 @@ export function NewMessagesDivider() {
       aria-label="New messages"
     >
       <span className="h-px flex-1 bg-brand" aria-hidden />
-      <span className="rounded-md bg-brand-subtle px-2.5 py-1 text-meta font-semibold text-brand">
+      <span className="px-1 text-meta font-semibold text-brand">
         New messages
       </span>
       <span className="h-px flex-1 bg-brand" aria-hidden />

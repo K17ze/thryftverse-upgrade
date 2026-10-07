@@ -13,6 +13,7 @@ import { useMemberDirectory } from '@/lib/hooks/queries';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { CheckMark } from '@/components/ui/CheckMark';
+import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
@@ -90,22 +91,19 @@ export function AddMembersSheet({
           </label>
         </div>
 
+        {/* Selected token rail — the shared removable-token Chip grammar
+            (same as the new-message members stage). */}
         {selected.length > 0 ? (
           <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-4 pb-2">
             {selected.map((u) => (
-              <button
+              <Chip
                 key={u.id}
-                type="button"
-                onClick={() => toggle(u)}
-                aria-label={`Remove ${u.username} from selection`}
-                className="pressable flex shrink-0 items-center gap-1.5 rounded-md bg-surface-alt py-1 pl-1 pr-2.5"
+                selected
+                onRemove={() => toggle(u)}
+                removeLabel={`Remove ${u.username} from selection`}
               >
-                <Avatar src={u.avatar} name={u.username} size={22} />
-                <span className="max-w-24 truncate text-meta text-text-primary">
-                  {u.username}
-                </span>
-                <Icon name="close" size={12} className="text-text-muted" />
-              </button>
+                {u.username}
+              </Chip>
             ))}
           </div>
         ) : null}

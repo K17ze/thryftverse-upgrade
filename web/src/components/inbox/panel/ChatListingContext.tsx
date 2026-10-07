@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * ChatListingContext — header card displaying the item under discussion
- * in marketplace conversations, with thumbnail, price, sold state, and PDP link.
+ * ChatListingContext — flat header strip for the item under discussion in
+ * marketplace conversations: thumbnail, price, sold state, PDP link. Canvas
+ * + hairline, not a card — it is a context line, not an object in the stream.
  */
 
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
-import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -27,7 +27,7 @@ export function ChatListingContext({ listing }: ChatListingContextProps) {
   if (!listing) return null;
 
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle px-3 py-2.5 md:px-4 bg-surface">
+    <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle px-3 py-2.5 md:px-4">
       {listing.image ? (
         <AppImage
           src={listing.image}
@@ -43,7 +43,9 @@ export function ChatListingContext({ listing }: ChatListingContextProps) {
         </p>
         <p className="mt-0.5 flex items-center gap-2 text-body font-semibold text-text-primary">
           <span className="tnum">{formatPrice(listing.price)}</span>
-          {listing.isSold ? <Badge variant="neutral">Sold</Badge> : null}
+          {listing.isSold ? (
+            <span className="text-caption font-semibold text-text-muted">Sold</span>
+          ) : null}
         </p>
       </div>
       <Link

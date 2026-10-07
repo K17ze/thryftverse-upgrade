@@ -18,23 +18,22 @@ import type { OfferWithOrder } from '@/lib/commerce/offerAcceptance';
 import { OFFER_STATUS_LABEL } from '@/lib/commerce/offerLabels';
 import type { OfferRowAction } from '@/components/orders/OfferRow';
 import { AppImage } from '@/components/ui/AppImage';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import { MessageActions, ReadReceipt, formatMessageTime, Highlight } from './MessageBubble';
 
-const STATUS_VARIANT: Record<
-  OfferStatus,
-  'warning' | 'success' | 'danger' | 'neutral' | 'brand'
-> = {
-  pending: 'warning',
-  accepted: 'success',
-  declined: 'danger',
-  countered: 'brand',
-  expired: 'neutral',
-  cancelled: 'neutral',
+/** Status → quiet ink — the mobile MarketplaceChatCard tint grammar restated
+ *  as text. The card is already the containment; a filled chip around
+ *  "Countered" was a second box doing the label's job. */
+const STATUS_TONE: Record<OfferStatus, string> = {
+  pending: 'text-warning-text',
+  accepted: 'text-success-text',
+  declined: 'text-danger-text',
+  countered: 'text-brand',
+  expired: 'text-text-muted',
+  cancelled: 'text-text-muted',
 };
 
 /** The single exit verb per role — decline for sellers, cancel for buyers;
@@ -92,7 +91,7 @@ export function OfferCard({
   tight,
   onAction,
 }: OfferCardProps) {
-  const variant = STATUS_VARIANT[status] ?? STATUS_VARIANT.pending;
+  const tone = STATUS_TONE[status] ?? 'text-text-muted';
   const label = OFFER_STATUS_LABEL[status] ?? OFFER_STATUS_LABEL.pending;
   const itemImage = m.itemImage ?? m.listing?.image ?? m.listing?.images?.[0];
   const itemTitle = m.listing?.title;
@@ -112,7 +111,7 @@ export function OfferCard({
       }`}
     >
       <div className="relative w-full max-w-75">
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface-elevated">
           {itemImage || itemTitle ? (
             <div className="flex items-center gap-2.5 border-b border-border-subtle p-3">
               {itemImage ? (
@@ -153,9 +152,9 @@ export function OfferCard({
                   </>
                 ) : null}
               </p>
-              <Badge variant={variant} className="shrink-0">
+              <span className={`shrink-0 text-meta font-semibold ${tone}`}>
                 {label}
-              </Badge>
+              </span>
             </div>
 
             {/* Standing-offer provenance — the message predates offerId
@@ -184,7 +183,7 @@ export function OfferCard({
                   </Button>
                 ) : null}
                 {actions.includes('counter') ? (
-                  <Button variant="secondary" size="sm" fullWidth onClick={() => onAction('counter')}>
+                  <Button variant="outline" size="sm" fullWidth onClick={() => onAction('counter')}>
                     Counter
                   </Button>
                 ) : null}
