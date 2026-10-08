@@ -144,3 +144,8 @@ research/audit-views/*
 # SDD/agent scratch workspace
 .superpowers/
 .shots-*/
+
+# Wave capture/probe scripts — throwaway Playwright drivers written per wave
+# (web/_w<N>*-*.mjs). The screenshots they produce land in the ignored
+# research/audit-views/ tree; the scripts themselves are not product code.
+web/_w*.mjs
