@@ -1,4 +1,4 @@
-# UPX-2 — Anti-pattern register run (2026-10-07)
+# UPX-2 — Anti-pattern register run (2026-10-08)
 
 Scope: `web/src/**/*.{ts,tsx}` (1611 files) · detector: `web/scripts/anti-patterns.mjs` · run: `npm run anti-patterns` in `web/`
 Register authority: DESIGN-SYSTEM.md §"Anti-pattern register". Violations are reported here; fixing them belongs to the owning agents of `web/src/**`.
@@ -70,7 +70,7 @@ _canvas status token in a file that renders scrim chrome — verify it never lan
 | # | Location | Match |
 |---|---|---|
 | 1 | `web/src/components/auctions/AuctionCountdown.tsx:119` | `tnum text-price-list font-bold text-danger-text` — verify this colour never renders over media |
-| 2 | `web/src/components/auctions/AuctionCountdown.tsx:121` | `tnum text-body-emphasis font-semibold text-warning-text` — verify this colour never renders over media |
+| 2 | `web/src/components/auctions/AuctionCountdown.tsx:121` | `tnum text-body font-semibold text-warning-text` — verify this colour never renders over media |
 | 3 | `web/src/components/bundle/BundleUpsellRow.tsx:472` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
 | 4 | `web/src/components/bundle/BundleUpsellRow.tsx:483` | `tnum font-semibold text-success-text` — verify this colour never renders over media |
 | 5 | `web/src/components/collections/detail/CollectionSheetsGroup.tsx:214` | `pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-danger-t` — verify this colour never renders over media |
@@ -141,6 +141,18 @@ _…48 further hits omitted — the count in the heading is the complete total._
 
 _transition/animation duration ≥600ms outside the hero/onboarding whitelist_
 
+## type-role-orphan — 0 violations · PASS
+
+_text-* size token outside the declared scale (role, arbitrary, or wiped default)_
+
+## type-role-signature — 0 violations · PASS
+
+_two sans roles sharing an identical signature (size + weight + tracking + case)_
+
+## type-role-cluster — 0 violations · PASS
+
+_>3 sans roles in one 4px size window without a weight/case spread — the flat middle_
+
 ## Refinement notes
 
 - `font-below-11px` is tile-scoped (UPX-7): the 11px floor is enforced only inside the tile family (`components/cards/**`) — the benchmark reads "nothing on a tile below 11px", while eBay itself ships 10px signal type outside tiles. `text-micro` (token resolves 10px, globals.css) is exempt outside tiles as the canonical microtype; on a tile it still flags.
@@ -149,3 +161,4 @@ _transition/animation duration ≥600ms outside the hero/onboarding whitelist_
 - No false positives observed for `title-tooltip` (component `title` props such as Sheet/EmptyState are out of scope by construction).
 - `aria-label-text-mismatch` is a heuristic advisory (wave29 Track-I residual): it compares static string-literal `aria-label`s against rendered inner text (raw JSX text + `{'literal'}` containers, accumulated through nested elements) on interactive elements only — `aria-label` on a landmark/structure region is the region's name, which correctly differs from its content. Dynamic labels, icon-only controls (no visible inner text), `aria-hidden` subtrees, and long inner text (>8 significant tokens / >100 chars — region content, not a label) are skipped; the row count under-reports by design rather than guessing.
 - `media-intrinsic-dims-ignored` is a burn-in heuristic (wave32 O4): it gates on natural-dims fields being in scope (`naturalWidth`/`naturalHeight`/`mediaWidth`/`mediaHeight`/`coverWidth`/`coverHeight`/the `resolve*` helpers) then flags `<img>`/`<Image>`/`<AppImage>` elements with zero geometry mechanism (`aspectRatio`, `aspect-*`, `width`/`height`, `naturalWidth`/`naturalHeight`, `fill`). `sizes` is deliberately not a reservation — an AppImage with only `sizes` renders fill inside a height-less wrapper and collapses. The file-level gate can over-flag when dims exist for a sibling element, so it stays report-only until the hit pattern proves out.
+- `type-role-orphan`/-`signature`/-`cluster` (wave-40) enforce the collapsed 7-rung scale: the role set, signatures, case and the serif-register exemption all parse from globals.css — `--text-<role>` declarations inside `@theme`, `.text-*` rules for `font-family` (register) and `text-transform` (case). Colour utilities are not hand-listed: `text-<name>` is a colour when `--color-<name>` exists. Arbitrary `text-[…]` size values fail unless the file carries a `wave40-arb` justification comment; `web/scripts/typography-census.mjs` is the measured sibling (usage census, per-component size spread).
