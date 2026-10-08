@@ -188,7 +188,7 @@ export function CameraSheet({ open, onClose, onCapture, remainingSlots }: Camera
               ) : phase === 'denied' ? (
                 <>
                   <Icon name="camera" size={32} className="text-text-muted" />
-                  <p className="text-body-emphasis font-medium text-text-primary">
+                  <p className="text-body font-medium text-text-primary">
                     Camera access is off
                   </p>
                   <p className="max-w-bubble text-caption text-text-secondary">
@@ -199,7 +199,7 @@ export function CameraSheet({ open, onClose, onCapture, remainingSlots }: Camera
               ) : (
                 <>
                   <Icon name="warning" size={32} className="text-text-muted" />
-                  <p className="text-body-emphasis font-medium text-text-primary">
+                  <p className="text-body font-medium text-text-primary">
                     No camera available
                   </p>
                   <p className="max-w-bubble text-caption text-text-secondary">

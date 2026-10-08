@@ -40,7 +40,7 @@ export function PosterOptionsSheet({
               onClose();
               onCopyLink();
             }}
-            className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body-emphasis text-text-primary"
+            className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body text-text-primary"
           >
             <Icon name="link" size={20} />
             Copy link
@@ -51,7 +51,7 @@ export function PosterOptionsSheet({
               onClose();
               router.push(`/poster/${id}/activity`);
             }}
-            className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body-emphasis text-text-primary"
+            className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body text-text-primary"
           >
             <Icon name="analytics" size={20} />
             View activity
@@ -60,7 +60,7 @@ export function PosterOptionsSheet({
             <button
               type="button"
               onClick={onArchive}
-              className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body-emphasis text-text-primary"
+              className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body text-text-primary"
             >
               <Icon name="inventory" size={20} />
               Archive story
@@ -72,7 +72,7 @@ export function PosterOptionsSheet({
               onClose();
               onDeleteRequest();
             }}
-            className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body-emphasis text-danger-text"
+            className="pressable flex w-full items-center gap-3 rounded-md py-3 text-left text-body text-danger-text"
           >
             <Icon name="trash" size={20} />
             Delete story

@@ -26,7 +26,7 @@ function PocketRow({
       <span
         className={`tnum ${
           emphasize
-            ? 'text-body-emphasis font-semibold text-text-primary'
+            ? 'text-body font-semibold text-text-primary'
             : 'text-body text-text-secondary'
         }`}
       >

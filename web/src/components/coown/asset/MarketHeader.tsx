@@ -133,7 +133,7 @@ export function MarketHeader({
           {/* Shared tag — the dot carries the halted/exiting tone. */}
           <LifecycleTag asset={asset} />
           <span
-            className="rounded border border-border px-1.5 py-0.5 text-micro font-semibold tracking-label text-text-muted tnum"
+            className="rounded border border-border px-1.5 py-0.5 text-meta font-semibold tracking-label text-text-muted tnum"
             title="Single-price settlement"
           >
             1ZE

@@ -112,7 +112,7 @@ export function VisualSearchDropzone({
         }`}
       >
         <Icon name="camera" size={32} className="text-text-primary" />
-        <span className="mt-3.5 text-body-emphasis font-semibold text-text-primary">
+        <span className="mt-3.5 text-body font-semibold text-text-primary">
           {dragging ? 'Drop to search' : 'Drop, paste or browse a photo'}
         </span>
         <span className="mt-1 text-caption text-text-muted">

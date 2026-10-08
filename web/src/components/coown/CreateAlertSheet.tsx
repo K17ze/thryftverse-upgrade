@@ -108,7 +108,7 @@ export function CreateAlertSheet({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setDirection(d)}
-                className={`pressable inline-flex h-10 items-center justify-center gap-1.5 rounded-sm text-body-emphasis font-semibold ${
+                className={`pressable inline-flex h-10 items-center justify-center gap-1.5 rounded-sm text-body font-semibold ${
                   selected
                     ? up
                       ? 'bg-coown-up-subtle text-coown-up'
@@ -140,7 +140,7 @@ export function CreateAlertSheet({
           value={targetText}
           onChange={(e) => setTargetText(e.target.value)}
           placeholder="e.g. 145.00"
-          className="mt-2 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text tnum outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+          className="mt-2 h-11 w-full rounded-lg bg-input px-3 text-body text-input-text tnum outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
         />
         {inTheMoney ? (
           <p className="mt-2 text-meta text-text-muted" role="status">

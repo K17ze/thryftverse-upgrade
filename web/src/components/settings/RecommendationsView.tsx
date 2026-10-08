@@ -104,7 +104,7 @@ export function RecommendationsView() {
       <div className="px-4 py-5 sm:px-5">
         {hydrated ? (
           <>
-            <p className="text-body-emphasis font-semibold text-text-primary">
+            <p className="text-body font-semibold text-text-primary">
               {prefs.masterEnabled
                 ? `${activeCount} of ${total} features on`
                 : 'All features off'}
@@ -207,7 +207,7 @@ export function RecommendationsView() {
       <div className="px-4 py-6 sm:px-5">
         <div className="flex items-center gap-2">
           <Icon name="chip" size={18} className="shrink-0 text-text-secondary" />
-          <h2 className="text-body-emphasis font-semibold text-text-primary">Data usage</h2>
+          <h2 className="text-body font-semibold text-text-primary">Data usage</h2>
         </div>
         <p className="mt-1.5 text-meta leading-relaxed text-text-muted">
           Assisted features can use your listing content, search queries and chat

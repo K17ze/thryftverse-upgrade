@@ -60,7 +60,7 @@ export function PasswordStrength({ password }: { password: string }) {
             />
           ))}
         </div>
-        <span className="w-12 text-right text-micro font-semibold text-text-muted">
+        <span className="w-12 text-right text-meta font-semibold text-text-muted">
           {STRENGTH_LABEL[strength]}
         </span>
       </div>

@@ -44,7 +44,7 @@ export function VerificationProgress({ current, onSelect }: VerificationProgress
                 className={`flex min-w-0 items-center gap-2 ${reachable ? 'pressable' : 'cursor-default'}`}
               >
                 <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-meta font-semibold ${
                     done
                       ? 'bg-success-subtle text-success-text'
                       : isCurrent

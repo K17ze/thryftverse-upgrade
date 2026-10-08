@@ -290,7 +290,7 @@ export function OrderVerificationReport({
 
   return (
     <div>
-      <h2 className="text-body-emphasis font-semibold text-text-primary">
+      <h2 className="text-body font-semibold text-text-primary">
         Verification
       </h2>
 
@@ -302,7 +302,7 @@ export function OrderVerificationReport({
           className={`mt-0.5 shrink-0 ${TONE_TEXT[headline.tone]}`}
         />
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis font-medium text-text-primary">
+          <p className="text-body font-medium text-text-primary">
             {headline.label}
           </p>
           {headline.detail ? (

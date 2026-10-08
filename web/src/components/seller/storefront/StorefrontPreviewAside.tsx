@@ -58,7 +58,7 @@ export function StorefrontPreviewAside({
             className="h-7 w-7 shrink-0 rounded-full"
             fallbackIcon="profile"
           />
-          <p className="clamp-1 min-w-0 flex-1 text-body-emphasis font-semibold text-text-primary">
+          <p className="clamp-1 min-w-0 flex-1 text-body font-semibold text-text-primary">
             {username ? `@${username}` : 'Your shop'}
           </p>
           <Badge variant={statusCopy.variant}>{statusCopy.label}</Badge>

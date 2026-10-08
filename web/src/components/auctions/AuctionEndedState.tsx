@@ -240,7 +240,7 @@ export function AuctionEndedState({
 
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-alt p-4">
-      <p className="text-body-emphasis font-semibold text-text-primary">
+      <p className="text-body font-semibold text-text-primary">
         {outcome === 'cancelled'
           ? isSeller
             ? 'You cancelled this auction'

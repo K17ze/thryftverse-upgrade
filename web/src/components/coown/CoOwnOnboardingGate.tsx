@@ -167,7 +167,7 @@ export function CoOwnOnboardingGate() {
 
         {index === 0 ? (
           <ul className="mt-7 w-full max-w-copy space-y-2.5 border-y border-border-subtle py-4">
-            <li className="text-body-emphasis font-semibold text-text-primary">
+            <li className="text-body font-semibold text-text-primary">
               What you&apos;ll learn
             </li>
             {CHECKLIST.map((item) => (

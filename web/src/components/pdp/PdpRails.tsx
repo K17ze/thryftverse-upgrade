@@ -100,7 +100,7 @@ export function PdpRails({
             <div className="mb-4 flex items-center gap-3 px-4 sm:px-6">
               <Avatar src={seller?.avatar} name={sellerUsername} size={36} />
               <h2 id="pdp-seller-rail" className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-body-emphasis font-semibold text-text-primary">
+                <span className="flex items-center gap-1 text-body font-semibold text-text-primary">
                   <span className="clamp-1">@{sellerUsername}</span>
                   {seller?.verified ? (
                     <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />

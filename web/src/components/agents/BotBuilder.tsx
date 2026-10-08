@@ -203,7 +203,7 @@ export function BotBuilder() {
                   <AgentIcon category={p.category} name={p.label} size={22} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-body-emphasis font-medium text-text-primary">
+                  <span className="block text-body font-medium text-text-primary">
                     {p.label}
                   </span>
                   <span className="clamp-2 mt-0.5 block text-caption text-text-secondary">
@@ -302,7 +302,7 @@ export function BotBuilder() {
       <section aria-label="Finish" className="mt-8">
         <div className="flex items-center gap-3 border-y border-border-subtle px-4 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">
+            <p className="text-body text-text-primary">
               {isLive ? 'Enabled' : 'Start running'}
             </p>
             <p className="mt-0.5 text-caption text-text-muted">

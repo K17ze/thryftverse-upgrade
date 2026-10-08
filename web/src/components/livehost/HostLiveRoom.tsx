@@ -136,7 +136,7 @@ export function HostLiveRoom({ stream, candidates, onPinsChange, onEnd }: HostLi
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim-ink/75 to-transparent px-4 pb-3 pt-14">
-              <p className="clamp-1 text-body-emphasis font-semibold text-scrim-text-primary">
+              <p className="clamp-1 text-body font-semibold text-scrim-text-primary">
                 {stream.session.title}
               </p>
             </div>

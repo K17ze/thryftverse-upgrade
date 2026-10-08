@@ -195,12 +195,12 @@ export function OrderReceipt({
             aria-label={`Copy order number ${order.id}`}
             className="pressable -my-1 flex items-center gap-1.5 py-1 text-left print:hidden"
           >
-            <span className="tnum text-body-emphasis font-semibold text-text-primary">
+            <span className="tnum text-body font-semibold text-text-primary">
               {order.id}
             </span>
             <Icon name="document" size={14} className="text-text-muted" />
           </button>
-          <span className="tnum hidden text-body-emphasis font-semibold text-text-primary print:inline">
+          <span className="tnum hidden text-body font-semibold text-text-primary print:inline">
             {order.id}
           </span>
           <OrderStatusBadge status={order.status} />
@@ -305,7 +305,7 @@ export function OrderReceipt({
             }
           />
           <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-border-subtle pt-3">
-            <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
+            <dt className="text-body font-semibold text-text-primary">Total</dt>
             <dd className="tnum text-price-list font-bold text-text-primary">
               {formatPrice(order.totalPrice)}
             </dd>
@@ -358,7 +358,7 @@ export function OrderReceipt({
       <div className="mt-6 flex flex-col items-center gap-1 lg:mt-0 lg:items-stretch lg:gap-0 lg:divide-y lg:divide-border-subtle lg:border-y lg:border-border-subtle">
         <Link
           href={`/orders/${order.id}`}
-          className="pressable flex min-h-11 items-center gap-1 text-body-emphasis font-semibold text-text-primary lg:justify-between"
+          className="pressable flex min-h-11 items-center gap-1 text-body font-semibold text-text-primary lg:justify-between"
         >
           View order details
           <Icon name="forward" size={16} />

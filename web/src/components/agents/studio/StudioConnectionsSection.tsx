@@ -55,7 +55,7 @@ export function StudioConnectionsSection({
             <Icon name="desktop" size={18} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-body-emphasis text-text-primary">
+            <span className="block text-body text-text-primary">
               Connect server-side
             </span>
             <span className="clamp-1 block text-caption text-text-secondary">

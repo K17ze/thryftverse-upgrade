@@ -62,7 +62,7 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
         )}
         <MediaBadge className="tnum absolute right-2 top-2">{count}</MediaBadge>
       </div>
-      <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">{title}</h3>
+      <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">{title}</h3>
       {isPrivate ? (
         <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
           <Icon name="lock" size={12} />

@@ -30,7 +30,7 @@ export function StepRail({ step }: { step: CreatePoolStep }) {
                 <Icon name="check" size={14} className="text-coown-up" />
               ) : (
                 <span
-                  className={`tnum text-micro font-semibold ${
+                  className={`tnum text-meta font-semibold ${
                     active ? 'text-brand' : 'text-text-muted'
                   }`}
                 >

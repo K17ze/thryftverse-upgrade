@@ -19,7 +19,7 @@ interface IntroStepProps {
 export function IntroStep({ onStart, onDismiss }: IntroStepProps) {
   return (
     <div>
-      <p className="max-w-dialog text-body-large text-text-secondary">
+      <p className="max-w-dialog text-body text-text-secondary">
         Confirm who you are to build trust with buyers and unlock selling
         features across ThryftVerse.
       </p>
@@ -29,7 +29,7 @@ export function IntroStep({ onStart, onDismiss }: IntroStepProps) {
           <li key={u.title} className="flex items-center gap-4 border-b border-border-subtle py-4 last:border-b-0">
             <Icon name={u.icon} size={18} className="shrink-0 text-text-secondary" />
             <span className="min-w-0">
-              <span className="block text-body-emphasis font-medium text-text-primary">{u.title}</span>
+              <span className="block text-body font-medium text-text-primary">{u.title}</span>
               <span className="block text-caption text-text-muted">{u.detail}</span>
             </span>
           </li>

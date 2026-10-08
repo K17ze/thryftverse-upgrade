@@ -45,8 +45,8 @@ export default function FeesHelpPage() {
 
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-display font-bold tracking-tight text-text-primary">Fees</h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <h1 className="text-screen-title font-bold tracking-tight text-text-primary">Fees</h1>
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Selling is free — no commission comes out of your price. Buyers fund
         protection at checkout. That’s the whole model.
       </p>
@@ -72,18 +72,18 @@ export default function FeesHelpPage() {
         <dl className="divide-y divide-border-subtle border-y border-border-subtle">
           <div className="flex items-baseline justify-between gap-4 py-3.5">
             <dt className="text-body text-text-secondary">Item price</dt>
-            <dd className="tnum text-body-emphasis font-medium text-text-primary">
+            <dd className="tnum text-body font-medium text-text-primary">
               £{EXAMPLE_ITEM.toFixed(2)}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-4 py-3.5">
             <dt className="text-body text-text-secondary">Buyer Protection fee</dt>
-            <dd className="tnum text-body-emphasis font-medium text-text-primary">
+            <dd className="tnum text-body font-medium text-text-primary">
               £{exampleFee.toFixed(2)}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-4 py-3.5">
-            <dt className="text-body-emphasis font-medium text-text-primary">You pay</dt>
+            <dt className="text-body font-medium text-text-primary">You pay</dt>
             <dd className="tnum text-item-title font-bold text-text-primary">
               £{exampleTotal.toFixed(2)}
             </dd>
@@ -134,7 +134,7 @@ export default function FeesHelpPage() {
               href={l.href}
               className="pressable flex min-h-11 items-center justify-between gap-4 py-2.5"
             >
-              <span className="text-body-emphasis font-medium text-text-primary">{l.label}</span>
+              <span className="text-body font-medium text-text-primary">{l.label}</span>
               <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
             </Link>
           ))}

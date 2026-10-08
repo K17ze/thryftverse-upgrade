@@ -92,10 +92,10 @@ export default function AccessibilityPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
       <p className="text-label text-text-muted">Accessibility</p>
-      <h1 className="mt-3 text-display font-bold tracking-tight text-text-primary">
+      <h1 className="mt-3 text-screen-title font-bold tracking-tight text-text-primary">
         Accessibility is a gate, not a promise.
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         We want ThryftVerse to work for everyone who shops second-hand — with a
         keyboard, with a screen reader, with zoomed text, with no animation, at
         any pointer accuracy. That is a claim we can only make if something
@@ -135,7 +135,7 @@ export default function AccessibilityPage() {
         <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
           {PREFERENCES.map((p) => (
             <div key={p.title} className="py-4">
-              <h3 className="text-body-emphasis font-semibold text-text-primary">{p.title}</h3>
+              <h3 className="text-body font-semibold text-text-primary">{p.title}</h3>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{p.body}</p>
             </div>
           ))}
@@ -150,7 +150,7 @@ export default function AccessibilityPage() {
         <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
           {MEASURES.map((m) => (
             <div key={m.title} className="py-4">
-              <h3 className="text-body-emphasis font-semibold text-text-primary">{m.title}</h3>
+              <h3 className="text-body font-semibold text-text-primary">{m.title}</h3>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{m.body}</p>
             </div>
           ))}
@@ -170,7 +170,7 @@ export default function AccessibilityPage() {
         <div className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
           {LIMITS.map((l) => (
             <div key={l.title} className="py-4">
-              <h3 className="text-body-emphasis font-semibold text-text-primary">{l.title}</h3>
+              <h3 className="text-body font-semibold text-text-primary">{l.title}</h3>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{l.body}</p>
             </div>
           ))}

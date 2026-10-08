@@ -145,7 +145,7 @@ export function PoolDetailView({ id }: { id: string }) {
             >
               <AssetThumb src={asset.imageUrl} alt={asset.title} className="w-20 sm:w-24" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-body-emphasis font-semibold text-text-primary">{asset.title}</p>
+                <p className="truncate text-body font-semibold text-text-primary">{asset.title}</p>
                 {asset.subtitle ? (
                   <p className="mt-0.5 truncate text-meta text-text-secondary">{asset.subtitle}</p>
                 ) : null}

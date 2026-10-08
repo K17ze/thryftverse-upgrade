@@ -59,13 +59,13 @@ function AuthLandingInner() {
       <nav aria-label="Account" className="flex gap-8 border-b border-border-subtle">
         <span
           aria-current="page"
-          className="-mb-px border-b-2 border-text-primary pb-3 text-body-emphasis font-semibold text-text-primary"
+          className="-mb-px border-b-2 border-text-primary pb-3 text-body font-semibold text-text-primary"
         >
           Sign up
         </span>
         <Link
           href={withReturnTo('/auth/login', next)}
-          className="pressable -mb-px border-b-2 border-transparent pb-3 text-body-emphasis text-text-secondary transition-colors hover:text-text-primary"
+          className="pressable -mb-px border-b-2 border-transparent pb-3 text-body text-text-secondary transition-colors hover:text-text-primary"
         >
           Log in
         </Link>

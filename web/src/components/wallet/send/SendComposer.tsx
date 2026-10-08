@@ -144,7 +144,7 @@ export function SendComposer(props: SendComposerProps) {
   return (
     <>
       <section aria-label="Amount" className="mt-8 px-4 sm:px-6">
-        <p className="text-body-emphasis font-semibold text-text-primary">You send</p>
+        <p className="text-body font-semibold text-text-primary">You send</p>
         {fundedCodes.length > 0 ? (
           <div role="group" aria-label="Source pocket" className="mt-2 flex flex-wrap gap-2">
             {fundedCodes.map((code) => (
@@ -186,7 +186,7 @@ export function SendComposer(props: SendComposerProps) {
               aria-label={`Amount in ${sourceCurrency ?? 'source currency'}`}
               className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted"
             />
-            <span className="shrink-0 text-body-emphasis font-bold text-text-primary">
+            <span className="shrink-0 text-body font-bold text-text-primary">
               {sourceCurrency ?? ''}
             </span>
           </div>

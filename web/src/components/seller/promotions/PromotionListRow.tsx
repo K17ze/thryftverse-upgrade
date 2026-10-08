@@ -65,7 +65,7 @@ export function PromotionListRow({
         <div className="flex items-center gap-2">
           <Link
             href={`/item/${row.promotion.listingId}`}
-            className="pressable clamp-1 text-body-emphasis font-medium text-text-primary"
+            className="pressable clamp-1 text-body font-medium text-text-primary"
           >
             {title}
           </Link>

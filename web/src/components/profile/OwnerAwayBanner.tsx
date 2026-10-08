@@ -29,7 +29,7 @@ export function OwnerAwayBanner() {
     >
       <Icon name="pause" size={18} className="shrink-0 text-text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block text-body-emphasis font-semibold text-text-primary">
+        <span className="block text-body font-semibold text-text-primary">
           Holiday mode is on
         </span>
         <span className="mt-0.5 block text-meta text-text-muted">

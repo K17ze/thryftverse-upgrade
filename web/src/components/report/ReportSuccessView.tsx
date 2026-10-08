@@ -40,7 +40,7 @@ export function ReportSuccessView({
         {isDsa ? 'Notice received' : 'Report received'}
       </h3>
       {reportId ? (
-        <p className="tnum mt-1.5 text-body-emphasis font-bold text-brand">
+        <p className="tnum mt-1.5 text-body font-bold text-brand">
           {isDsa ? 'Notice' : 'Report'} #{reportId}
         </p>
       ) : null}

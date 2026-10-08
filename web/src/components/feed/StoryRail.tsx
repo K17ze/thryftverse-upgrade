@@ -117,7 +117,7 @@ export function StoryRail() {
                   className="h-full w-full media-zoom"
                 />
                 {showBadge ? (
-                  <span className="absolute right-1 top-1 rounded-md bg-brand px-1.5 py-0.5 text-micro font-semibold text-text-inverse">
+                  <span className="absolute right-1 top-1 rounded-md bg-brand px-1.5 py-0.5 text-meta font-semibold text-text-inverse">
                     {unwatched} new
                   </span>
                 ) : null}

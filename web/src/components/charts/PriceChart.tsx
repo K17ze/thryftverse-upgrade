@@ -167,7 +167,7 @@ export function PriceChart({
           </span>
         </div>
       ) : null}
-      {windowLabel ? <span className="absolute right-14 top-1 text-micro text-text-muted">{windowLabel}</span> : null}
+      {windowLabel ? <span className="absolute right-14 top-1 text-meta text-text-muted">{windowLabel}</span> : null}
       {/* Screen-reader twin of the floating tooltip — announces the same
           point a sighted pointer user would see. */}
       <span role="status" aria-live="polite" className="sr-only">

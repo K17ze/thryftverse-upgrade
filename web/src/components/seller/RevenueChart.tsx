@@ -110,7 +110,7 @@ export function RevenueChart({
           <p className="text-numeric-meta text-text-primary">
             {money(active.point.revenue)}
           </p>
-          <p className="text-micro text-text-muted">{shortDate(active.point.date)}</p>
+          <p className="text-meta text-text-muted">{shortDate(active.point.date)}</p>
         </div>
       ) : null}
       <div className="mt-1.5 flex justify-between text-meta text-text-muted">

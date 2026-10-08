@@ -24,7 +24,7 @@ export function SellerAuctionSummary({ stats }: { stats: SellerAuctionStats }) {
       <div className="flex items-center gap-5">
         <div>
           <p
-            className={`tnum text-display font-bold tracking-tight ${
+            className={`tnum text-screen-title font-bold tracking-tight ${
               active > 0 ? 'text-danger-text' : 'text-text-primary'
             }`}
           >

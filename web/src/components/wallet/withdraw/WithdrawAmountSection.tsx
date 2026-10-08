@@ -29,7 +29,7 @@ export function WithdrawAmountSection({
     <section aria-label="Amount" className="px-4 pt-6 sm:px-6">
       <div className="flex items-baseline justify-between">
         <p className="text-label text-text-muted">Available to withdraw</p>
-        <p className="tnum text-body-emphasis font-semibold text-text-primary">
+        <p className="tnum text-body font-semibold text-text-primary">
           {formatPrice(available, currency)}
         </p>
       </div>

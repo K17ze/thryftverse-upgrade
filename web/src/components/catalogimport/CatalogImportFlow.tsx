@@ -276,7 +276,7 @@ export function CatalogImportFlow() {
                     className="flex items-center gap-3 border-b border-border-subtle py-3 last:border-b-0"
                   >
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-micro font-semibold ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-meta font-semibold ${
                         done
                           ? 'border-text-primary text-text-primary'
                           : current

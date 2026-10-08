@@ -183,7 +183,7 @@ export function ConnectedAccountsView() {
                     <Icon name={meta.icon} size={18} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="clamp-1 text-body-emphasis text-text-primary">{meta.label}</p>
+                    <p className="clamp-1 text-body text-text-primary">{meta.label}</p>
                     <p className="clamp-1 mt-0.5 text-caption text-text-muted">
                       {account.providerEmail ?? `Linked ${formatLinkedAt(account.linkedAt)}`}
                     </p>

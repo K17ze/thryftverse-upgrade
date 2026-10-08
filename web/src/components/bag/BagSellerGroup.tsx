@@ -137,7 +137,7 @@ function BagLineItem({
           <Link href={`/item/${listing.id}`} className="clamp-2 text-body font-medium text-text-primary hover:underline">
             {listing.title}
           </Link>
-          <span className="tnum shrink-0 pt-0.5 text-body-emphasis font-bold text-text-primary">
+          <span className="tnum shrink-0 pt-0.5 text-body font-bold text-text-primary">
             {formatPrice(listing.price)}
           </span>
         </div>
@@ -269,7 +269,7 @@ export function BagSellerGroup({
             </Link>
           ) : null}
           <div>
-            <h2 className="text-body-emphasis font-bold text-text-primary">
+            <h2 className="text-body font-bold text-text-primary">
               {username ? `@${username}` : 'Seller'}{' '}
               <span className="tnum text-caption font-normal text-text-muted">
                 · {group.items.length} {group.items.length === 1 ? 'item' : 'items'}

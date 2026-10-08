@@ -45,7 +45,7 @@ export function CreateStreamCoverPicker({
           aria-label="Upload a cover photo"
         >
           <Icon name="camera" size={20} />
-          <span className="text-micro">Upload</span>
+          <span className="text-meta">Upload</span>
         </button>
         <input
           ref={fileRef}

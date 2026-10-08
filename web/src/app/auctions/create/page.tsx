@@ -180,7 +180,7 @@ function CreateAuctionPageInner() {
                 )}
               </div>
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="clamp-1 text-body-emphasis font-medium text-text-primary">
+                <span className="clamp-1 text-body font-medium text-text-primary">
                   {relist.title}
                 </span>
                 <span className="text-meta text-text-muted">

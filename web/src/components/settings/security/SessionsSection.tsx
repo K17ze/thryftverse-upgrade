@@ -36,7 +36,7 @@ function SessionRow({
     <li className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
       <Icon name={sessionIcon(session.platform)} size={20} className="shrink-0 text-text-secondary" />
       <div className="min-w-0 flex-1">
-        <p className="clamp-1 text-body-emphasis font-medium text-text-primary">
+        <p className="clamp-1 text-body font-medium text-text-primary">
           {session.deviceName}
         </p>
         <p className="clamp-1 text-caption text-text-muted">
@@ -166,7 +166,7 @@ export function SessionsSection() {
   if (isLive && liveSessions.isError) {
     return (
       <div className="px-4 py-4 sm:px-5">
-        <p className="text-body-emphasis text-text-primary">Sessions unavailable</p>
+        <p className="text-body text-text-primary">Sessions unavailable</p>
         <p className="mt-0.5 text-caption text-text-muted">
           {parseApiError(liveSessions.error).message ||
             'The session list could not be loaded.'}

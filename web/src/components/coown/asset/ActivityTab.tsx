@@ -117,7 +117,7 @@ export function ActivityTab({
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-body-emphasis font-semibold text-text-primary tnum">
+                    <p className="text-body font-semibold text-text-primary tnum">
                       {gbp(a.totalDistributedGbp)}
                     </p>
                     {a.latestPerUnitGbp != null ? (
@@ -140,7 +140,7 @@ export function ActivityTab({
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-body-emphasis font-semibold text-text-primary tnum">
+                    <p className="text-body font-semibold text-text-primary tnum">
                       {gbp(d.amountPerUnitGbp)}
                       <span className="ml-1 text-meta font-normal text-text-secondary">/unit</span>
                     </p>
@@ -236,7 +236,7 @@ function CorporateActionRow({ action }: { action: CorporateAction }) {
         className="block py-3.5 transition-colors hover:bg-row"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="clamp-1 flex-1 text-body-emphasis font-semibold text-text-primary">
+          <p className="clamp-1 flex-1 text-body font-semibold text-text-primary">
             {action.title}
           </p>
           <Badge variant={status.variant}>{status.label}</Badge>

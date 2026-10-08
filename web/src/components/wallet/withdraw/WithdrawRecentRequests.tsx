@@ -57,7 +57,7 @@ export function WithdrawRecentRequests({
           return (
             <li key={r.id} className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">
-                <p className="tnum text-body-emphasis font-medium text-text-primary">
+                <p className="tnum text-body font-medium text-text-primary">
                   {formatPrice(r.amountGbp, r.currency)}
                 </p>
                 <p className="clamp-1 text-caption text-text-muted">

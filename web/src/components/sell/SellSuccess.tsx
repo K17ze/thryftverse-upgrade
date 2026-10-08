@@ -97,7 +97,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
           <span className="text-label text-text-muted">
             {edited ? 'Updated listing' : 'Published listing'}
           </span>
-          <p className="clamp-2 mt-0.5 text-body-emphasis font-semibold text-text-primary">
+          <p className="clamp-2 mt-0.5 text-body font-semibold text-text-primary">
             {listing.title}
           </p>
           <p className="mt-0.5 text-caption text-text-secondary">
@@ -148,7 +148,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
       {/* Sell-faster tips — the mobile tips block, flat list. */}
       {!edited ? (
         <div className="mt-12 w-full max-w-105 border-t border-border-subtle pt-6 text-left">
-          <h2 className="text-body-emphasis font-semibold text-text-primary">
+          <h2 className="text-body font-semibold text-text-primary">
             Tips for a faster sale
           </h2>
           <ul className="mt-3 flex flex-col gap-2.5">

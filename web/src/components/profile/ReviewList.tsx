@@ -67,7 +67,7 @@ export function ReviewSummary({
   return (
     <div className="flex items-center gap-6 border-b border-border-subtle pb-5 sm:gap-10">
       <div className="shrink-0">
-        <p className="tnum text-display leading-none text-text-primary">
+        <p className="tnum text-screen-title leading-none text-text-primary">
           {avg.toFixed(1)}
         </p>
         <RatingStars rating={avg} size={14} className="mt-2" />
@@ -104,7 +104,7 @@ function ReviewRow({
   onRespond?: () => void;
 }) {
   const href = reviewerHref(review);
-  const nameClass = 'clamp-1 text-body-emphasis font-semibold text-text-primary';
+  const nameClass = 'clamp-1 text-body font-semibold text-text-primary';
 
   return (
     <article className="flex gap-3 border-b border-border-subtle py-4 last:border-0">

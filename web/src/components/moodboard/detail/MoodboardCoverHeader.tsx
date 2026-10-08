@@ -83,11 +83,11 @@ export const MoodboardCoverHeader = forwardRef<
             }}
             aria-label="Board title"
             maxLength={60}
-            className="w-full border-b border-transparent bg-transparent text-screen-title text-text-primary transition-colors focus:border-text-primary sm:text-display"
+            className="w-full border-b border-transparent bg-transparent text-screen-title text-text-primary transition-colors focus:border-text-primary sm:text-screen-title"
           />
         ) : (
           <div className="flex items-center gap-2">
-            <h1 className="clamp-1 text-screen-title text-text-primary sm:text-display">
+            <h1 className="clamp-1 text-screen-title text-text-primary sm:text-screen-title">
               {title}
             </h1>
             {isPrivate ? (

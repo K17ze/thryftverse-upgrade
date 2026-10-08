@@ -54,7 +54,7 @@ export function PdpSellerCard({
         />
       </Link>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1 text-body-emphasis text-text-primary">
+        <p className="flex items-center gap-1 text-body text-text-primary">
           <Link
             href={`/u/${sellerUsername}`}
             className="clamp-1 hover:text-text-primary"

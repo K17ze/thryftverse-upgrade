@@ -94,10 +94,10 @@ export function AuctionLeadHero({
   // the final five.
   const tone =
     urgency === 'final'
-      ? 'tnum text-body-emphasis font-semibold text-danger-text'
+      ? 'tnum text-body font-semibold text-danger-text'
       : urgency === 'soon'
-        ? 'tnum text-body-emphasis font-semibold text-warning-text'
-        : 'tnum text-body-emphasis font-semibold text-text-primary';
+        ? 'tnum text-body font-semibold text-warning-text'
+        : 'tnum text-body font-semibold text-text-primary';
   const countdown = auctionEndsIn(auction.msToEnd);
   const minutes = Math.max(1, Math.ceil(auction.msToEnd / 60_000));
   const bid = auctionBidLine(auction);
@@ -132,7 +132,7 @@ export function AuctionLeadHero({
         <div
           className={`${rung.copyPad} mt-3 sm:absolute sm:top-1/2 sm:mx-0 sm:mt-0 sm:w-80 sm:max-w-[calc(100%-3rem)] sm:-translate-y-1/2 sm:rounded-lg sm:border sm:border-border-subtle sm:bg-surface-elevated sm:p-5 ${rung.panelLeft}`}
         >
-          <p className="clamp-2 text-item-title text-text-primary sm:text-display-small">
+          <p className="clamp-2 text-item-title text-text-primary sm:text-screen-title">
             {auction.title}
           </p>
           <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
@@ -154,7 +154,7 @@ export function AuctionLeadHero({
             </span>
             <span className="tnum text-meta text-text-muted">{bid}</span>
           </p>
-          <span className="mt-3 flex h-11 items-center justify-center rounded-md bg-brand px-5 text-body-emphasis font-semibold text-text-inverse group-hover:bg-brand-pressed sm:mt-4 sm:inline-flex">
+          <span className="mt-3 flex h-11 items-center justify-center rounded-md bg-brand px-5 text-body font-semibold text-text-inverse group-hover:bg-brand-pressed sm:mt-4 sm:inline-flex">
             Place a bid
           </span>
         </div>

@@ -22,7 +22,7 @@ export function SustainabilityField({
         <legend className="text-caption font-medium text-text-secondary">
           Sustainability
         </legend>
-        <span className="text-micro text-text-muted">Optional</span>
+        <span className="text-meta text-text-muted">Optional</span>
       </div>
       <div
         className="flex flex-wrap gap-1.5"

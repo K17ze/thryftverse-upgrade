@@ -224,7 +224,7 @@ export function PdpAbout({ listing }: PdpAboutProps) {
           means. The photos jump stays generic (no photo is tagged as
           condition evidence) and lands back on the media stage. */}
       <div className="mt-4">
-        <p className="flex items-center gap-2 text-body-emphasis font-semibold text-text-primary">
+        <p className="flex items-center gap-2 text-body font-semibold text-text-primary">
           <span
             aria-hidden
             className={`h-2.5 w-2.5 shrink-0 rounded-full bg-current ${conditionMeta?.dot ?? 'text-text-muted'}`}

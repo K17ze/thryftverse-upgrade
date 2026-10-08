@@ -207,7 +207,7 @@ export function MessagingSettingsView() {
                   <RadioMark checked={checked} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="clamp-1 block text-body-emphasis text-text-primary">
+                  <span className="clamp-1 block text-body text-text-primary">
                     {scope.label}
                   </span>
                   <span className="clamp-1 mt-0.5 block text-caption text-text-muted">

@@ -47,7 +47,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function Sheet({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex w-full flex-col gap-6 px-8 py-8">
-      <h1 className="text-body-emphasis font-semibold text-text-primary">{title}</h1>
+      <h1 className="text-body font-semibold text-text-primary">{title}</h1>
       {children}
     </div>
   );

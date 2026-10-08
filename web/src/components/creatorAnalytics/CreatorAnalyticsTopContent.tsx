@@ -46,7 +46,7 @@ export function CreatorAnalyticsTopContent({ ranking }: CreatorAnalyticsTopConte
                 />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="clamp-1 block text-body-emphasis font-medium text-text-primary">
+                <span className="clamp-1 block text-body font-medium text-text-primary">
                   {item.title}
                 </span>
                 <span className="tnum mt-0.5 block text-meta text-text-muted">

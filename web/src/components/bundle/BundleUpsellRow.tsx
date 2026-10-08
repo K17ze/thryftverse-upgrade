@@ -253,7 +253,7 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
     >
       <div className="flex items-center gap-2">
         <Icon name="layers" size={16} className="shrink-0 text-text-secondary" />
-        <h2 id="bundle-upsell-title" className="text-body-emphasis font-semibold text-text-primary">
+        <h2 id="bundle-upsell-title" className="text-body font-semibold text-text-primary">
           {LIVE && livePct <= 0 ? 'Bundle together' : 'Bundle and save'}
         </h2>
         {/* The tier chip only exists where the discount is real — fixture

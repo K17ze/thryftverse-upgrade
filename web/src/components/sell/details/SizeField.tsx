@@ -44,10 +44,10 @@ export function SizeField({
           draft.size ? (
             <Icon name="check" size={14} className="text-success-text" />
           ) : (
-            <span className="text-micro text-text-muted">Required</span>
+            <span className="text-meta text-text-muted">Required</span>
           )
         ) : (
-          <span className="text-micro text-text-muted">Recommended</span>
+          <span className="text-meta text-text-muted">Recommended</span>
         )}
       </div>
       <div

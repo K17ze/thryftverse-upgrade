@@ -146,7 +146,7 @@ export function PayoutsView() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="pressable mt-2 text-body-emphasis font-medium text-brand"
+              className="pressable mt-2 text-body font-medium text-brand"
             >
               Try again
             </button>
@@ -159,7 +159,7 @@ export function PayoutsView() {
           >
             <Icon name="plus" size={20} className="text-brand" />
             <span className="flex-1">
-              <span className="block text-body-emphasis font-medium text-text-primary">
+              <span className="block text-body font-medium text-text-primary">
                 {isLive ? 'Set up payouts' : 'Add a bank account'}
               </span>
               <span className="block text-caption text-text-muted">
@@ -181,7 +181,7 @@ export function PayoutsView() {
                       <Icon name="store" size={18} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="clamp-1 text-body-emphasis text-text-primary">{d.title}</p>
+                      <p className="clamp-1 text-body text-text-primary">{d.title}</p>
                       <p className="clamp-1 text-caption text-text-muted">{d.subtitle}</p>
                     </div>
                     {d.status !== 'active' ? (
@@ -238,7 +238,7 @@ export function PayoutsView() {
                 <span className="flex h-11 w-9 shrink-0 items-center text-brand">
                   <Icon name="plus" size={18} />
                 </span>
-                <span className="flex-1 text-body-emphasis text-brand">
+                <span className="flex-1 text-body text-brand">
                   {isLive ? 'Set up another payout method' : 'Add bank account'}
                 </span>
               </button>
@@ -273,7 +273,7 @@ export function PayoutsView() {
               return (
                 <li key={r.id} className="flex items-start justify-between gap-4 py-3.5">
                   <div className="min-w-0">
-                    <p className="tnum text-body-emphasis font-medium text-text-primary">
+                    <p className="tnum text-body font-medium text-text-primary">
                       {formatPrice(r.amountGbp, r.currency)}
                     </p>
                     <p className="clamp-1 text-caption text-text-muted">

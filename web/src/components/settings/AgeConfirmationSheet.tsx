@@ -64,7 +64,7 @@ export function AgeConfirmationSheet({ open, onClose }: AgeConfirmationSheetProp
           <div className="flex items-start gap-3">
             <Icon name="verified" size={22} className="mt-0.5 shrink-0 text-success-text" filled />
             <div>
-              <p className="text-body-emphasis font-medium text-text-primary">
+              <p className="text-body font-medium text-text-primary">
                 Confirmed 18 or older
               </p>
               <p className="mt-0.5 text-caption text-text-muted">

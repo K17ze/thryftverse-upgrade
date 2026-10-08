@@ -349,7 +349,7 @@ export function OrderSummary({
           </div>
         ) : null}
         <div className="mt-1 flex justify-between border-t border-border-subtle pt-3">
-          <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
+          <dt className="text-body font-semibold text-text-primary">Total</dt>
           <dd className="tnum text-price-list font-bold text-text-primary">
             {postagePending ? '—' : formatPrice(payableTotal)}
           </dd>

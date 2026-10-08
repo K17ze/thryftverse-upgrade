@@ -326,7 +326,7 @@ export function BundleBuilder({ username }: { username: string }) {
         >
           <Avatar src={user.avatar} name={user.username} size={40} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-body-emphasis text-text-primary">
+            <span className="flex items-center gap-1 text-body text-text-primary">
               <span className="clamp-1">@{user.username}</span>
               {user.isVerified ? (
                 <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />

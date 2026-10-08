@@ -64,8 +64,8 @@ export function TradeQuoteCard({ quote }: { quote: QuoteDisplay }) {
         <dd className="text-text-primary tnum">{gbp(quote.feeGbp)}</dd>
       </div>
       <div className="flex items-baseline justify-between border-t border-border-subtle pt-2.5">
-        <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
-        <dd className="text-body-emphasis font-semibold text-text-primary tnum" aria-live="polite">
+        <dt className="text-body font-semibold text-text-primary">Total</dt>
+        <dd className="text-body font-semibold text-text-primary tnum" aria-live="polite">
           {gbp(quote.totalGbp)}
         </dd>
       </div>

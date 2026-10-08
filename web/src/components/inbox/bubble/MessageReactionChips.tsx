@@ -40,7 +40,7 @@ export function MessageReactionChips({
               {r.emoji}
             </span>
             {count > 1 ? (
-              <span className="tnum text-micro font-semibold text-text-secondary">
+              <span className="tnum text-meta font-semibold text-text-secondary">
                 {count}
               </span>
             ) : null}

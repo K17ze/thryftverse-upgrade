@@ -92,7 +92,7 @@ export function ReviewPhotoStrip({
               {isLastWindowed ? (
                 <span
                   aria-hidden
-                  className="absolute inset-0 flex items-center justify-center bg-overlay text-body-emphasis font-semibold text-scrim-text-primary"
+                  className="absolute inset-0 flex items-center justify-center bg-overlay text-body font-semibold text-scrim-text-primary"
                 >
                   +{behindLast}
                 </span>

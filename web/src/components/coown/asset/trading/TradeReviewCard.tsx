@@ -95,7 +95,7 @@ function HoldToConfirmButton({
       onClick={(e) => {
         if (e.detail === 0) onSubmit();
       }}
-      className="pressable relative h-13 w-full overflow-hidden rounded-md bg-brand text-body-emphasis font-semibold text-text-inverse disabled:opacity-40"
+      className="pressable relative h-13 w-full overflow-hidden rounded-md bg-brand text-body font-semibold text-text-inverse disabled:opacity-40"
     >
       <span
         aria-hidden="true"
@@ -189,7 +189,7 @@ export function TradeReviewCard({
 
   return (
     <div className="mt-4">
-      <h3 className="text-body-emphasis font-semibold text-text-primary">
+      <h3 className="text-body font-semibold text-text-primary">
         Review order
       </h3>
       <dl className="mt-3 space-y-2 text-body">
@@ -262,9 +262,9 @@ export function TradeReviewCard({
             <dd className="text-text-primary tnum">{gbp(prepared.preview.fee)}</dd>
           </div>
           <div className="flex items-baseline justify-between border-t border-border-subtle pt-2.5">
-            <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
+            <dt className="text-body font-semibold text-text-primary">Total</dt>
             <dd
-              className="text-body-emphasis font-semibold text-text-primary tnum"
+              className="text-body font-semibold text-text-primary tnum"
               aria-live="polite"
             >
               {gbp(prepared.preview.total)}

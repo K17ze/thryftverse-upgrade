@@ -60,7 +60,7 @@ export function SellerAnalyticsAttentionSection({
                 />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="clamp-1 block text-body-emphasis font-medium text-text-primary">
+                <span className="clamp-1 block text-body font-medium text-text-primary">
                   {row.title}
                 </span>
                 <span

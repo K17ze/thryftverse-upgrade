@@ -135,7 +135,7 @@ export function OfferSheet({
       </div>
       <div className="min-w-0 flex-1">
         <p className="clamp-2 text-body text-text-primary">{listing.title}</p>
-        <p className="mt-0.5 tnum text-body-emphasis text-text-primary">
+        <p className="mt-0.5 tnum text-body text-text-primary">
           {formatPrice(listing.price)}
         </p>
       </div>
@@ -190,7 +190,7 @@ export function OfferSheet({
               <dt>Buyer Protection</dt>
               <dd className="tnum">{formatPrice(offerFee)}</dd>
             </div>
-            <div className="flex justify-between text-body-emphasis text-text-primary">
+            <div className="flex justify-between text-body text-text-primary">
               <dt>Total</dt>
               <dd className="tnum font-bold">{formatPrice(total)}</dd>
             </div>
@@ -262,7 +262,7 @@ export function OfferSheet({
               Your offer
             </label>
             <div className="mt-2 flex h-12 items-center rounded-lg border border-border bg-input px-4 focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand">
-              <span className="tnum text-body-large font-semibold text-text-secondary">£</span>
+              <span className="tnum text-body font-semibold text-text-secondary">£</span>
               <input
                 id="offer-amount"
                 type="text"
@@ -281,7 +281,7 @@ export function OfferSheet({
                 }}
                 placeholder="0.00"
                 aria-invalid={!!error}
-                className="tnum ml-1.5 w-full bg-transparent text-body-large font-semibold text-input-text placeholder:text-text-muted focus:outline-none"
+                className="tnum ml-1.5 w-full bg-transparent text-body font-semibold text-input-text placeholder:text-text-muted focus:outline-none"
               />
               {valid && discountPct > 0 ? (
                 <span className="tnum shrink-0 text-caption font-medium text-success-text">
@@ -373,7 +373,7 @@ export function OfferSheet({
                 <dt>Buyer Protection</dt>
                 <dd className="tnum">{formatPrice(offerFee)}</dd>
               </div>
-              <div className="flex justify-between text-body-emphasis text-text-primary">
+              <div className="flex justify-between text-body text-text-primary">
                 <dt>You pay if accepted</dt>
                 <dd className="tnum font-bold">{formatPrice(total)}</dd>
               </div>

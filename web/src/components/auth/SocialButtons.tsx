@@ -14,7 +14,7 @@ interface SocialButtonsProps {
 }
 
 const BTN =
-  'pressable inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-md border border-border px-5 text-body-emphasis font-semibold text-text-primary transition-colors hover:border-text-muted disabled:pointer-events-none disabled:opacity-50';
+  'pressable inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-md border border-border px-5 text-body font-semibold text-text-primary transition-colors hover:border-text-muted disabled:pointer-events-none disabled:opacity-50';
 
 export function SocialButtons({ loading, onGoogle, onApple }: SocialButtonsProps) {
   return (

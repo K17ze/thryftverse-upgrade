@@ -165,7 +165,7 @@ function SliderRow({
   return (
     <div className="px-4 py-4 sm:px-6">
       <div className="flex items-baseline justify-between">
-        <p className="text-body-emphasis text-text-primary">{label}</p>
+        <p className="text-body text-text-primary">{label}</p>
         <p className="tnum text-caption font-medium text-text-secondary">{valueLabel}</p>
       </div>
       <input

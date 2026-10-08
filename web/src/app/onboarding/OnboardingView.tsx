@@ -153,7 +153,7 @@ export function OnboardingView() {
           wordmark top, welcome block bottom-anchored, exactly the mobile
           composition. At lg it becomes a centered first-run card. */}
       <div className="flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-dialog lg:flex-none lg:rounded-xl lg:border lg:border-border-subtle lg:bg-surface-alt lg:px-10 lg:py-9">
-        <p className="text-body-emphasis font-bold tracking-tight text-text-primary">ThryftVerse</p>
+        <p className="text-body font-bold tracking-tight text-text-primary">ThryftVerse</p>
 
         <div className="mt-auto max-w-copy lg:mt-10 lg:max-w-none">
         {!hydrated || !ageConfirmedAt ? (
@@ -164,7 +164,7 @@ export function OnboardingView() {
             /* Denied — statement only, a quiet way back to re-answer,
                no forward path (mobile's "close app" honesty). */
             <>
-              <h1 className="text-display font-bold tracking-tight text-text-primary">
+              <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
                 ThryftVerse is 18+
               </h1>
               <p className="mt-3 max-w-bubble text-body text-text-secondary">
@@ -180,7 +180,7 @@ export function OnboardingView() {
             </>
           ) : (
             <>
-              <h1 className="text-display font-bold tracking-tight text-text-primary">
+              <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
                 You must be 18 or older to use ThryftVerse.
               </h1>
               <p className="mt-3 max-w-bubble text-caption leading-relaxed text-text-muted">
@@ -199,7 +199,7 @@ export function OnboardingView() {
           )
         ) : denial === 'blocked' ? (
           <>
-            <h1 className="text-display font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
               Notifications are blocked
             </h1>
             <p className="mt-3 text-body text-text-secondary">
@@ -219,7 +219,7 @@ export function OnboardingView() {
           </>
         ) : denial === 'dismissed' ? (
           <>
-            <h1 className="text-display font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
               Notifications off
             </h1>
             <p className="mt-3 text-body text-text-secondary">
@@ -241,7 +241,7 @@ export function OnboardingView() {
           </>
         ) : step === 'notify' ? (
           <>
-            <h1 className="text-display font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
               Stay in the loop
             </h1>
             <p className="mt-3 text-body text-text-secondary">
@@ -267,7 +267,7 @@ export function OnboardingView() {
           </>
         ) : (
           <>
-            <h1 className="text-display font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
               Find pieces no one else has.
             </h1>
             <p className="mt-3 text-body text-text-secondary">

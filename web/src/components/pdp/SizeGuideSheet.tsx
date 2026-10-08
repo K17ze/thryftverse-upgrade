@@ -165,7 +165,7 @@ export function SizeGuideSheet({ open, onClose, guide, currentSize }: SizeGuideS
         ) : (
           <div className="flex flex-col items-center px-2 py-8 text-center">
             <Icon name="scan" size={32} className="mb-3 text-text-muted" />
-            <p className="text-body-emphasis font-semibold text-text-primary">
+            <p className="text-body font-semibold text-text-primary">
               No size guide available
             </p>
             <p className="mt-1 max-w-bubble text-meta leading-relaxed text-text-muted">

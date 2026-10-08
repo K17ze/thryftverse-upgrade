@@ -55,7 +55,7 @@ export function AuctionWatchButton({
         type="button"
         aria-pressed={isWatched}
         onClick={onPress}
-        className={`pressable flex h-11 items-center justify-center gap-2 rounded-md border text-body-emphasis font-semibold ${
+        className={`pressable flex h-11 items-center justify-center gap-2 rounded-md border text-body font-semibold ${
           isWatched
             ? 'border-border bg-brand-subtle text-text-primary'
             : 'border-border text-text-primary hover:border-text-muted'

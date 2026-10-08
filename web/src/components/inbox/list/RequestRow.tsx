@@ -52,7 +52,7 @@ function RequestRowImpl({
         <Avatar src={c.participantAvatar} name={c.participantName} size={40} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+            <span className="clamp-1 text-body font-semibold text-text-primary">
               {conversationTitle(c)}
             </span>
             <span className="tnum shrink-0 text-meta text-text-muted">

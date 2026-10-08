@@ -128,7 +128,7 @@ export function MarketRow({
         <div className="flex items-start gap-3">
           <AssetThumb src={asset.imageUrl} alt="" className="h-14 w-14 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">{asset.title}</p>
+            <p className="clamp-1 text-body font-semibold text-text-primary">{asset.title}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-secondary">
               <span className="truncate">@{asset.issuer.username}</span>
               {tier ? (
@@ -146,7 +146,7 @@ export function MarketRow({
         </div>
         <div className="mt-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-body-emphasis text-text-primary tnum">{gbp(coOwnMarkGbp(asset))}</p>
+            <p className="text-body text-text-primary tnum">{gbp(coOwnMarkGbp(asset))}</p>
             <MovePill pct={asset.marketMovePct24h} className="mt-1" />
           </div>
           <MarketSparkline candles={candles} title={asset.title} width={96} height={28} />
@@ -164,7 +164,7 @@ export function MarketRow({
         <div className="flex min-w-0 items-center gap-3">
           <AssetThumb src={asset.imageUrl} alt="" className="h-12 w-12 shrink-0" />
           <div className="min-w-0">
-            <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">{asset.title}</p>
+            <p className="clamp-1 text-body font-semibold text-text-primary">{asset.title}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-secondary">
               <span className="truncate">@{asset.issuer.username}</span>
               {tier ? (
@@ -177,7 +177,7 @@ export function MarketRow({
           </div>
         </div>
         <div className="text-right">
-          <p className="text-body-emphasis text-text-primary tnum">{gbp(coOwnMarkGbp(asset))}</p>
+          <p className="text-body text-text-primary tnum">{gbp(coOwnMarkGbp(asset))}</p>
           <MovePill pct={asset.marketMovePct24h} className="mt-1" />
         </div>
         <MarketSparkline candles={candles} title={asset.title} width={76} height={26} />

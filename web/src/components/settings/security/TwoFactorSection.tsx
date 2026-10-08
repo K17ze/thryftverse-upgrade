@@ -129,7 +129,7 @@ export function TwoFactorSection() {
           className={enabled ? 'shrink-0 text-success-text' : 'shrink-0 text-text-secondary'}
         />
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis text-text-primary">Two-factor authentication</p>
+          <p className="text-body text-text-primary">Two-factor authentication</p>
           <p className="text-caption text-text-muted">
             {enabled ? 'On — authenticator code required at sign-in' : 'Add a code step to sign-in'}
           </p>
@@ -187,7 +187,7 @@ export function TwoFactorSection() {
               ) : secret ? (
                 <div className="mt-4 rounded-lg border border-border px-3 py-2.5">
                   <p className="text-label text-text-muted">Manual key</p>
-                  <p className="mt-1 select-all break-all font-mono text-body-emphasis text-text-primary">
+                  <p className="mt-1 select-all break-all font-mono text-body text-text-primary">
                     {secret}
                   </p>
                   {otpauthUrl ? (

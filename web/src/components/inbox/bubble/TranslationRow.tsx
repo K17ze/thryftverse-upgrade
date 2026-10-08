@@ -62,7 +62,7 @@ export function TranslationRow({ message }: TranslationRowProps) {
           <p className="whitespace-pre-wrap break-words text-body text-text-secondary">
             {result.translatedText}
           </p>
-          <p className="mt-0.5 text-micro text-text-muted">
+          <p className="mt-0.5 text-meta text-text-muted">
             Translated from {languageDisplayName(result.sourceLanguage, locale)}
             {' · '}
             <button

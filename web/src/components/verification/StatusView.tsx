@@ -66,7 +66,7 @@ function Timeline({ rows }: { rows: TimelineRow[] }) {
           ) : (
             <span className="h-4 w-4 shrink-0 animate-pulse rounded-full bg-warning" aria-hidden />
           )}
-          <span className="flex-1 text-body-emphasis text-text-primary">{row.label}</span>
+          <span className="flex-1 text-body text-text-primary">{row.label}</span>
           <span
             className={`text-caption ${row.state === 'active' ? 'text-warning-text' : 'text-text-muted'}`}
           >
@@ -92,7 +92,7 @@ function UnlockList() {
           >
             <Icon name={u.icon} size={18} className="shrink-0 text-text-secondary" />
             <span className="min-w-0 flex-1">
-              <span className="block text-body-emphasis font-medium text-text-primary">{u.title}</span>
+              <span className="block text-body font-medium text-text-primary">{u.title}</span>
               <span className="block text-caption text-text-muted">{u.detail}</span>
             </span>
             <Icon name="check" size={16} className="shrink-0 text-success-text" />
@@ -101,7 +101,7 @@ function UnlockList() {
         <li className="flex items-center gap-4 py-3.5">
           <Icon name="store" size={18} className="shrink-0 text-text-muted" />
           <span className="min-w-0 flex-1">
-            <span className="block text-body-emphasis font-medium text-text-secondary">
+            <span className="block text-body font-medium text-text-secondary">
               Trusted Seller
             </span>
             <span className="block text-caption text-text-muted">

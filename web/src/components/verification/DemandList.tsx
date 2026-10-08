@@ -54,7 +54,7 @@ function DemandRow({ demand, isLast }: { demand: SellerVerificationDemand; isLas
             fallbackIcon="image"
           />
           <div className="min-w-0 flex-1">
-            <p className="clamp-1 text-body-emphasis font-medium text-text-primary">
+            <p className="clamp-1 text-body font-medium text-text-primary">
               {demand.assetTitle}
             </p>
             <p className="mt-0.5 text-meta text-text-secondary">
@@ -270,7 +270,7 @@ export function DemandsEntryRow() {
       >
         <Icon name="document" size={20} className="shrink-0 text-text-secondary" />
         <span className="min-w-0 flex-1">
-          <span className="block text-body-emphasis font-medium text-text-primary">
+          <span className="block text-body font-medium text-text-primary">
             Verification requests
           </span>
           <span className="block text-caption text-text-muted">

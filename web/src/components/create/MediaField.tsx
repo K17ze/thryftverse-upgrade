@@ -235,7 +235,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
             className="pressable flex aspect-product w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border text-text-secondary transition-colors hover:border-text-muted hover:text-text-primary"
           >
             <Icon name="camera" size={32} />
-            <span className="text-body-emphasis font-medium">Add photo or video</span>
+            <span className="text-body font-medium">Add photo or video</span>
             <span className="text-caption text-text-muted">Uploaded securely before publishing</span>
           </button>
           {/* Camera capture — the mobile camera-first entry's web

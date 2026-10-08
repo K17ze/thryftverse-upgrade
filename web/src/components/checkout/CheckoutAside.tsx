@@ -250,7 +250,7 @@ export function CheckoutAside({
         <div className="mx-auto flex max-w-board items-center gap-3">
           <p className="shrink-0">
             <span className="block text-meta text-text-muted">Total</span>
-            <span className="tnum block text-body-emphasis font-semibold text-text-primary">
+            <span className="tnum block text-body font-semibold text-text-primary">
               {postagePending
                 ? '—'
                 : useOneze

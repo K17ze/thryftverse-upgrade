@@ -451,7 +451,7 @@ export function BidPanel({
         <span className="text-label text-text-muted">
           {heroEyebrow}
         </span>
-        <span className="tnum text-display font-bold text-text-primary">
+        <span className="tnum text-screen-title font-bold text-text-primary">
           {formatPrice(ended && auction.bidCount === 0 ? auction.startingBid : auction.currentBid)}
         </span>
         <p className="tnum text-meta text-text-secondary">

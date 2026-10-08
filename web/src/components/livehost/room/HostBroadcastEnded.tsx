@@ -34,19 +34,19 @@ export function HostBroadcastEnded({ session, endSummary, startedAtMs }: HostBro
           <>
             <div className="flex items-baseline justify-between border-b border-border-subtle py-3">
               <span className="text-body text-text-secondary">Viewers at close</span>
-              <span className="tnum text-body-emphasis font-semibold text-text-primary">
+              <span className="tnum text-body font-semibold text-text-primary">
                 {formatCount(endSummary.totalViewers)}
               </span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border-subtle py-3">
               <span className="text-body text-text-secondary">Lots sold</span>
-              <span className="tnum text-body-emphasis font-semibold text-text-primary">
+              <span className="tnum text-body font-semibold text-text-primary">
                 {endSummary.lotsSold}
               </span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border-subtle py-3">
               <span className="text-body text-text-secondary">Total sales</span>
-              <span className="tnum text-body-emphasis font-semibold text-text-primary">
+              <span className="tnum text-body font-semibold text-text-primary">
                 {formatPrice(endSummary.totalSales)}
               </span>
             </div>
@@ -54,7 +54,7 @@ export function HostBroadcastEnded({ session, endSummary, startedAtMs }: HostBro
         ) : null}
         <div className="flex items-baseline justify-between py-3">
           <span className="text-body text-text-secondary">Duration</span>
-          <span className="tnum text-body-emphasis font-semibold text-text-primary">
+          <span className="tnum text-body font-semibold text-text-primary">
             {seconds != null ? formatClock(seconds) : '—'}
           </span>
         </div>

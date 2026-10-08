@@ -56,7 +56,7 @@ export function TransactionList({ transactions, currency }: TransactionListProps
       <div className="mt-2">
         {groups.map(([day, items]) => (
           <div key={day}>
-            <h3 className="px-4 pb-1 pt-5 text-body-emphasis font-semibold text-text-primary sm:px-6">
+            <h3 className="px-4 pb-1 pt-5 text-body font-semibold text-text-primary sm:px-6">
               {formatDate(day)}
             </h3>
             <ul className="divide-y divide-border-subtle">
@@ -81,7 +81,7 @@ export function TransactionList({ transactions, currency }: TransactionListProps
                       ) : null}
                     </div>
                     <span
-                      className={`tnum shrink-0 text-body-emphasis font-semibold ${
+                      className={`tnum shrink-0 text-body font-semibold ${
                         positive ? 'text-coown-up' : 'text-text-primary'
                       }`}
                     >

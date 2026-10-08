@@ -58,7 +58,7 @@ export function OrderActionsSheet({ open, orderStatus, role, orderId, actions, o
                 }`}
               >
                 <Icon name={action.icon} size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">{action.label}</span>
+                <span className="flex-1 text-body font-medium">{action.label}</span>
                 <Icon name="forward" size={16} className="text-text-muted" />
               </button>
             </li>

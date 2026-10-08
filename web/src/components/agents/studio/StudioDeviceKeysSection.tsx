@@ -80,7 +80,7 @@ export function StudioDeviceKeysSection() {
                   <Icon name="key" size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-body-emphasis text-text-primary">{config.name}</p>
+                  <p className="text-body text-text-primary">{config.name}</p>
                   <p className="mt-0.5 text-caption text-text-secondary">
                     {config.description}
                   </p>

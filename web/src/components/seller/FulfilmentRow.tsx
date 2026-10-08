@@ -78,7 +78,7 @@ export function FulfilmentRow({
       </Link>
 
       <div className="min-w-0 flex-1">
-        <p className="clamp-1 text-body-emphasis font-medium text-text-primary">{job.title}</p>
+        <p className="clamp-1 text-body font-medium text-text-primary">{job.title}</p>
         <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-text-muted">
           <span className="truncate">{job.buyer.name}</span>
           <span aria-hidden="true">·</span>

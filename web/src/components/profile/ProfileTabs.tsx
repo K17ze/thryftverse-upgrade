@@ -78,7 +78,7 @@ export function ProfileTabs<T extends string>({
               name={identity.user.displayName ?? identity.user.username}
               size={24}
             />
-            <span className="clamp-1 whitespace-nowrap text-body-emphasis text-text-primary">
+            <span className="clamp-1 whitespace-nowrap text-body text-text-primary">
               {identity.user.displayName?.trim() || `@${identity.user.username}`}
             </span>
             {identity.user.isVerified ? (

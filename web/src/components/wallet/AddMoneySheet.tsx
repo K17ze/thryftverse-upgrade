@@ -152,7 +152,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
                 Deposit amount
               </label>
               <div className="relative mt-2 flex items-center">
-                <span className="pointer-events-none absolute left-4 text-display-small font-semibold text-text-secondary">
+                <span className="pointer-events-none absolute left-4 text-screen-title font-semibold text-text-secondary">
                   £
                 </span>
                 <input
@@ -163,7 +163,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
                   step="any"
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
-                  className="tnum h-16 w-full rounded-md border border-border bg-input pl-10 pr-4 text-display-small font-bold text-text-primary focus:border-brand"
+                  className="tnum h-16 w-full rounded-md border border-border bg-input pl-10 pr-4 text-screen-title font-bold text-text-primary focus:border-brand"
                   placeholder="0.00"
                 />
               </div>
@@ -309,7 +309,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
             <h3 className="mt-4 text-section-title font-semibold text-text-primary">
               Demo deposit recorded
             </h3>
-            <p className="mt-2 text-display-small font-bold text-text-primary tnum">
+            <p className="mt-2 text-screen-title font-bold text-text-primary tnum">
               +{formatPrice(numericAmount, currency)}
             </p>
             <p className="mt-2 text-body text-text-secondary">

@@ -37,7 +37,7 @@ export function ConditionField({
         {draft.condition ? (
           <Icon name="check" size={14} className="text-success-text" />
         ) : (
-          <span className="text-micro text-text-muted">Required</span>
+          <span className="text-meta text-text-muted">Required</span>
         )}
       </div>
       <div

@@ -38,7 +38,7 @@ export function ChatComposer({ value, onChange, onSubmit, disabled }: ChatCompos
           enterKeyHint="send"
           autoComplete="off"
           disabled={disabled}
-          className="h-12 w-full rounded-xl border border-border bg-input px-4 text-body-emphasis text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-60"
+          className="h-12 w-full rounded-xl border border-border bg-input px-4 text-body text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-60"
         />
       </label>
       <button

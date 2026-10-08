@@ -77,7 +77,7 @@ export function TicketThreadMessagePane({
         <section aria-label="Resolution" className="mt-6 border-t border-border-subtle pt-5">
           <div className="flex items-center gap-2">
             <Icon name="shieldCheck" size={18} className="shrink-0 text-success-text" />
-            <h2 className="text-body-emphasis font-semibold text-text-primary">
+            <h2 className="text-body font-semibold text-text-primary">
               Resolution proposed
             </h2>
           </div>
@@ -150,7 +150,7 @@ export function TicketThreadMessagePane({
       {/* CSAT — after resolve; only where a conversation exists to take feedback */}
       {closed && csatAvailable ? (
         <section aria-label="Feedback" className="mt-6 border-t border-border-subtle pt-5">
-          <h2 className="text-body-emphasis font-semibold text-text-primary">
+          <h2 className="text-body font-semibold text-text-primary">
             {ticket.csat ? 'Your feedback' : 'How did we do?'}
           </h2>
           <div className="mt-3">

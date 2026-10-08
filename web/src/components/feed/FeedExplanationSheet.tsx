@@ -281,7 +281,7 @@ export function FeedExplanationSheet({
             <AppImage src={cover} alt="" className="aspect-square h-full w-full" sizes="64px" />
           </div>
           <div className="min-w-0">
-            <p className="clamp-2 text-body-emphasis font-semibold text-text-primary">
+            <p className="clamp-2 text-body font-semibold text-text-primary">
               {listing.title}
             </p>
             <p className="mt-0.5 text-meta text-text-muted">Appeared in your feed</p>
@@ -298,7 +298,7 @@ export function FeedExplanationSheet({
                 size={18}
                 className="text-text-primary"
               />
-              <span className="text-body-emphasis font-semibold text-text-primary">
+              <span className="text-body font-semibold text-text-primary">
                 {confidence ?? placementLabel}
               </span>
             </div>

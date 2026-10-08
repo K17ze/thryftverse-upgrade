@@ -113,7 +113,7 @@ export function Dac7Section() {
           />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className="text-body-emphasis font-medium text-text-primary">
+              <span className="text-body font-medium text-text-primary">
                 DAC7 tax details
               </span>
               {badge ? (

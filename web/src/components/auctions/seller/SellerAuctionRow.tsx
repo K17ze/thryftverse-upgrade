@@ -244,7 +244,7 @@ export function SellerAuctionRow({ auction }: { auction: AuctionViewModel }) {
             bottom (mobile only — at lg the block's facts are cells). */}
         <span className="flex min-h-24 min-w-0 flex-1 flex-col lg:min-h-0">
           <span className="flex items-start justify-between gap-3">
-            <span className="clamp-2 text-body-emphasis font-medium text-text-primary">
+            <span className="clamp-2 text-body font-medium text-text-primary">
               {auction.title}
             </span>
             <span className={`pt-0.5 text-label lg:hidden ${TONE_CLASS[presentation.stateTone]}`}>
@@ -297,7 +297,7 @@ export function SellerAuctionRow({ auction }: { auction: AuctionViewModel }) {
           ) : null}
         </span>
         <span className="hidden min-w-0 lg:block">
-          <span className="tnum block text-body-emphasis font-semibold text-text-primary">
+          <span className="tnum block text-body font-semibold text-text-primary">
             {price.prefix ? (
               <span className="text-meta text-text-secondary">{price.prefix}</span>
             ) : null}

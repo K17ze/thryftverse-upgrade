@@ -353,7 +353,7 @@ export default function NotificationsPage() {
                 </h2>
                 {g.unreadCount > 0 ? (
                   <span
-                    className={`tnum flex h-4 min-w-4 items-center justify-center rounded-full border px-1 text-micro font-bold leading-none ${
+                    className={`tnum flex h-4 min-w-4 items-center justify-center rounded-full border px-1 text-meta font-bold leading-none ${
                       g.attention
                         ? 'border-danger-text/40 text-danger-text'
                         : 'border-border text-text-muted'

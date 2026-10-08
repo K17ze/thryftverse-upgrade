@@ -82,7 +82,7 @@ export function ChatComposerSlot({
             <button
               type="button"
               onClick={() => participantId && onToggleBlocked(participantId)}
-              className="pressable shrink-0 text-body-emphasis font-semibold text-brand"
+              className="pressable shrink-0 text-body font-semibold text-brand"
             >
               Unblock
             </button>

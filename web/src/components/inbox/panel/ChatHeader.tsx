@@ -86,7 +86,7 @@ export function ChatHeader({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <h1 className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+            <h1 className="clamp-1 text-body font-semibold text-text-primary">
               {title}
             </h1>
             {!isGroup && conversation.participantVerified ? (

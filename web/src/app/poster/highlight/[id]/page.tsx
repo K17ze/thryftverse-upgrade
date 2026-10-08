@@ -275,7 +275,7 @@ export default function PosterHighlightPage({
               onMedia
               onClick={() => router.back()}
             />
-            <h1 className="clamp-1 flex-1 pr-11 text-center text-body-emphasis font-semibold text-scrim-text-primary">
+            <h1 className="clamp-1 flex-1 pr-11 text-center text-body font-semibold text-scrim-text-primary">
               {highlight.title}
             </h1>
           </div>
@@ -316,7 +316,7 @@ export default function PosterHighlightPage({
         {/* Caption + frame counter — bottom scrim */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent px-4 pb-5 pt-14">
           {active.caption ? (
-            <p className="clamp-2 text-body-large font-medium text-scrim-text-primary">
+            <p className="clamp-2 text-body font-medium text-scrim-text-primary">
               {active.caption}
             </p>
           ) : null}

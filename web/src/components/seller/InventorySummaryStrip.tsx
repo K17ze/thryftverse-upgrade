@@ -38,7 +38,7 @@ export function InventorySummaryStrip({ rows }: InventorySummaryStripProps) {
       {cells.map((c) => (
         <div key={c.label} className="px-3 py-2.5 first:pl-0">
           <dt className="text-meta text-text-muted">{c.label}</dt>
-          <dd className="tnum mt-0.5 text-body-emphasis font-semibold text-text-primary">
+          <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">
             {c.value}
           </dd>
         </div>

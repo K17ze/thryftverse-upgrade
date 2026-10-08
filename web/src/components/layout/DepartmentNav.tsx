@@ -295,7 +295,7 @@ export function DepartmentNav() {
                   });
                 }
               }}
-              className={`pressable relative flex h-full items-center px-3 text-body-emphasis font-medium transition-colors after:absolute after:-inset-y-1 after:content-[""] ${
+              className={`pressable relative flex h-full items-center px-3 text-body font-medium transition-colors after:absolute after:-inset-y-1 after:content-[""] ${
                 active
                   ? 'text-text-primary font-semibold'
                   : 'text-text-secondary hover:text-text-primary focus:text-text-primary'

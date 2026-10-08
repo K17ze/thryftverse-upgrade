@@ -46,7 +46,7 @@ export function MoodboardOptionsSheet({
               className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
             >
               <Icon name="edit" size={20} />
-              <span className="flex-1 text-body-emphasis font-medium">
+              <span className="flex-1 text-body font-medium">
                 Rename board
               </span>
               <Icon name="forward" size={16} className="text-text-muted" />
@@ -62,7 +62,7 @@ export function MoodboardOptionsSheet({
               className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
             >
               <Icon name="layers" size={20} />
-              <span className="flex-1 text-body-emphasis font-medium">
+              <span className="flex-1 text-body font-medium">
                 Manage items
               </span>
               <Icon name="forward" size={16} className="text-text-muted" />
@@ -75,7 +75,7 @@ export function MoodboardOptionsSheet({
               className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
             >
               <Icon name={isPrivate ? 'lockOpen' : 'lock'} size={20} />
-              <span className="flex-1 text-body-emphasis font-medium">
+              <span className="flex-1 text-body font-medium">
                 {isPrivate ? 'Make public' : 'Make private'}
               </span>
             </button>
@@ -91,7 +91,7 @@ export function MoodboardOptionsSheet({
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="share" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   Share board
                 </span>
                 <Icon name="forward" size={16} className="text-text-muted" />

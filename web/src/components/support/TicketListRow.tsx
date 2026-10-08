@@ -49,7 +49,7 @@ export function TicketListRow({ ticket }: { ticket: SupportTicket }) {
         />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="clamp-1 block text-body-emphasis font-medium text-text-primary">
+        <span className="clamp-1 block text-body font-medium text-text-primary">
           {ticket.topicLabel}
         </span>
         <span className="mt-0.5 block text-caption text-text-secondary">

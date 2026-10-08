@@ -116,7 +116,7 @@ export function Tabs<T extends string>({
     // px-3 + py-3 over a 21px line ≈ 45px hit height; the indicator
     // overlays the strip hairline (-bottom-px), inset from the padding
     // so adjacent labels never share a stroke.
-    const cls = `pressable relative flex items-baseline gap-1.5 whitespace-nowrap px-3 py-3 text-body-emphasis ${
+    const cls = `pressable relative flex items-baseline gap-1.5 whitespace-nowrap px-3 py-3 text-body ${
       isActive ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
     }`;
     const inner = (

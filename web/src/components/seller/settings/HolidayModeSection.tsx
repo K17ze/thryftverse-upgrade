@@ -110,7 +110,7 @@ export function HolidayModeSection() {
         <div className="flex items-center gap-3 py-3.5">
           <Icon name="bag" size={20} className="shrink-0 text-text-secondary" />
           <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis font-medium text-text-primary">Holiday mode</p>
+            <p className="text-body font-medium text-text-primary">Holiday mode</p>
             <p className="mt-0.5 text-meta text-text-muted">
               Pause your listings and hide your shop while you&apos;re away
             </p>
@@ -130,7 +130,7 @@ export function HolidayModeSection() {
               <div className="min-w-0 flex-1">
                 <label
                   htmlFor="away-return-date"
-                  className="block text-body-emphasis font-medium text-text-primary"
+                  className="block text-body font-medium text-text-primary"
                 >
                   Return date
                 </label>
@@ -156,7 +156,7 @@ export function HolidayModeSection() {
               <div className="min-w-0 flex-1">
                 <label
                   htmlFor="away-message"
-                  className="block text-body-emphasis font-medium text-text-primary"
+                  className="block text-body font-medium text-text-primary"
                 >
                   Away message
                 </label>

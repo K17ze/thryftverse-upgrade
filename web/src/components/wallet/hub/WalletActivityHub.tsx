@@ -119,7 +119,7 @@ export function WalletActivityHub({
       <div className="mt-6 border-t border-border-subtle px-4 pt-4 sm:px-6">
         <Link
           href="/wallet/history"
-          className="pressable inline-flex items-center gap-1.5 text-body-emphasis font-medium text-text-secondary hover:text-text-primary"
+          className="pressable inline-flex items-center gap-1.5 text-body font-medium text-text-secondary hover:text-text-primary"
         >
           <span>Download official CSV &amp; statements</span>
           <Icon name="forward" size={16} />

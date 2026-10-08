@@ -46,7 +46,7 @@ export function BoardRow({
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="clamp-1 flex items-center gap-1.5 text-body-emphasis font-semibold text-text-primary">
+          <span className="clamp-1 flex items-center gap-1.5 text-body font-semibold text-text-primary">
             {board.title}
             {board.isPrivate ? (
               <Icon name="lock" size={12} className="shrink-0 text-text-muted" />

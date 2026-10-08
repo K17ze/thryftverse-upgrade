@@ -89,7 +89,7 @@ export function ReturnCaseBuyerActions({
 
       {status === 'remedy_proposed' ? (
         <>
-          <p className="tnum text-body-emphasis font-medium text-text-primary">
+          <p className="tnum text-body font-medium text-text-primary">
             {remedyLabel(returnCase.proposedRemedy)}
             {returnCase.remedyAmountGbp != null ? ` · ${formatPrice(returnCase.remedyAmountGbp)}` : ''}
           </p>

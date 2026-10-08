@@ -43,7 +43,7 @@ export function InspectionBanner({ inspectionDeadlineAt, onConfirmReceipt, onRep
       <div className="flex items-start gap-3">
         <Icon name="check" size={18} className="mt-0.5 shrink-0 text-text-primary" />
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis font-semibold text-text-primary">Check your item</p>
+          <p className="text-body font-semibold text-text-primary">Check your item</p>
           <p className="mt-0.5 text-caption text-text-secondary">{sub}</p>
         </div>
       </div>

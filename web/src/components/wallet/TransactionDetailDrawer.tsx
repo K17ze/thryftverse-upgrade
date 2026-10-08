@@ -100,7 +100,7 @@ export function TransactionDetailDrawer({
             className={positive ? 'text-coown-up' : 'text-text-secondary'}
           />
           <p
-            className={`tnum mt-3 text-display-small font-bold tracking-tight ${
+            className={`tnum mt-3 text-screen-title font-bold tracking-tight ${
               positive ? 'text-coown-up' : 'text-text-primary'
             }`}
           >

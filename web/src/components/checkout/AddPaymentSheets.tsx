@@ -165,7 +165,7 @@ export function AddAddressSheet({
         {showDefaultToggle ? (
           <div className="flex min-h-11 items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-body-emphasis text-text-primary">Set as default</p>
+              <p className="text-body text-text-primary">Set as default</p>
               <p className="text-caption text-text-muted">Selected automatically at checkout</p>
             </div>
             <Switch
@@ -295,7 +295,7 @@ export function AddCardSheet({
           <div className="flex items-start gap-3">
             <Icon name="lock" size={18} className="mt-0.5 shrink-0 text-commerce-trust" />
             <div>
-              <p className="text-body-emphasis text-text-primary">
+              <p className="text-body text-text-primary">
                 Cards are added through secure tokenisation
               </p>
               <p className="mt-1 text-caption text-text-secondary">

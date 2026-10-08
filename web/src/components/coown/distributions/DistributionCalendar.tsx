@@ -76,7 +76,7 @@ export function DistributionCalendar({
       </h2>
       {upcoming.length > 0 ? (
         <>
-          <h3 className="mt-4 text-body-emphasis font-semibold text-text-primary">
+          <h3 className="mt-4 text-body font-semibold text-text-primary">
             Upcoming
           </h3>
           <ul className="mt-1 divide-y divide-border-subtle border-b border-border-subtle">
@@ -88,7 +88,7 @@ export function DistributionCalendar({
       ) : null}
       {past.length > 0 ? (
         <>
-          <h3 className="mt-4 text-body-emphasis font-semibold text-text-primary">
+          <h3 className="mt-4 text-body font-semibold text-text-primary">
             Past
           </h3>
           <ul className="mt-1 divide-y divide-border-subtle border-b border-border-subtle">

@@ -110,7 +110,7 @@ export function CuratedCollectionsRail({ listing }: CuratedCollectionsRailProps)
                 fallbackIcon="layers"
               />
             </div>
-            <p className="clamp-1 mt-2 flex items-baseline justify-between gap-3 px-0.5 text-body-emphasis font-semibold text-text-primary">
+            <p className="clamp-1 mt-2 flex items-baseline justify-between gap-3 px-0.5 text-body font-semibold text-text-primary">
               <span className="clamp-1 min-w-0">{c.title}</span>
               <span className="tnum shrink-0 text-meta font-normal text-text-muted">
                 {c.itemCount} {c.itemCount === 1 ? 'piece' : 'pieces'}

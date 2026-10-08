@@ -73,7 +73,7 @@ export function UserResultList({
           <Avatar src={u.avatar} name={u.username} size={40} />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1">
-              <span className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+              <span className="clamp-1 text-body font-semibold text-text-primary">
                 {u.username}
               </span>
               {u.isVerified ? (

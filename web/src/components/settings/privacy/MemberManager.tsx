@@ -109,7 +109,7 @@ export function MemberManager({ kind, ids, onAdd, onRemove, emptyText }: MemberM
           {matches.map((u) => (
             <li key={u.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
               <Avatar src={u.avatar} name={u.username} size={36} />
-              <span className="min-w-0 flex-1 clamp-1 text-body-emphasis text-text-primary">
+              <span className="min-w-0 flex-1 clamp-1 text-body text-text-primary">
                 @{u.username}
               </span>
               <button
@@ -134,7 +134,7 @@ export function MemberManager({ kind, ids, onAdd, onRemove, emptyText }: MemberM
             <li key={u.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
               <Avatar src={u.avatar} name={u.username} size={36} />
               <div className="min-w-0 flex-1">
-                <p className="clamp-1 text-body-emphasis text-text-primary">@{u.username}</p>
+                <p className="clamp-1 text-body text-text-primary">@{u.username}</p>
                 <p className="text-caption text-text-muted">{copy.rowSub}</p>
               </div>
               <button

@@ -116,7 +116,7 @@ export function AppealView() {
           <h2 className="mt-4 text-section-title font-semibold text-text-primary">
             Appeal submitted
           </h2>
-          <p className="tnum mt-1.5 text-body-emphasis font-semibold text-text-primary">
+          <p className="tnum mt-1.5 text-body font-semibold text-text-primary">
             Case {submitted.ref}
           </p>
           <p className="mt-1.5 max-w-bubble text-caption leading-relaxed text-text-muted">
@@ -173,7 +173,7 @@ export function AppealView() {
                         }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="text-body-emphasis text-text-primary">{d.label}</p>
+                          <p className="text-body text-text-primary">{d.label}</p>
                           <p className="clamp-1 text-caption text-text-muted">{d.sub}</p>
                         </div>
                         <RadioMark checked={selected} />

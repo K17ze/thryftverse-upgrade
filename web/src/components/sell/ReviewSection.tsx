@@ -111,7 +111,7 @@ export function ReviewSection({ draft, editing, onPreview }: ReviewSectionProps)
               Ready to list
             </p>
           )}
-          <p className="mt-2.5 text-micro text-text-muted">
+          <p className="mt-2.5 text-meta text-text-muted">
             Nothing goes live until you confirm on the preview.
           </p>
         </div>

@@ -272,7 +272,7 @@ export function OrderMiddleSections({
 
       {sellerReview ? (
         <section className="border-b border-border-subtle py-4">
-          <h2 className="mb-3 text-body-emphasis font-semibold text-text-primary">
+          <h2 className="mb-3 text-body font-semibold text-text-primary">
             Buyer review
           </h2>
           <OrderReviewCard

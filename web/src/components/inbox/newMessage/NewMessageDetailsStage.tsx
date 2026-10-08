@@ -97,7 +97,7 @@ export function NewMessageDetailsStage({
               <Avatar src={u.avatar} name={u.username} size={36} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1">
-                  <span className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+                  <span className="clamp-1 text-body font-semibold text-text-primary">
                     {u.username}
                   </span>
                   {u.isVerified ? (
@@ -117,7 +117,7 @@ export function NewMessageDetailsStage({
           ))}
           <div className="mt-1 flex items-center gap-3 py-2 text-body text-text-secondary">
             <Avatar src={user?.avatar} name="You" size={36} />
-            <span className="text-body-emphasis font-semibold text-text-primary">You</span>
+            <span className="text-body font-semibold text-text-primary">You</span>
             <span className="text-meta text-text-muted">owner</span>
           </div>
         </div>

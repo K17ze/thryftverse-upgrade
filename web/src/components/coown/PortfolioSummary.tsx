@@ -49,8 +49,8 @@ export function PortfolioSummary({
     <section aria-label="Portfolio summary" className="border-b border-border-subtle pb-8">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
         <h2 className="sr-only">Summary</h2>
-        <p className="text-display font-semibold text-text-primary tnum">{gbp(marketValue)}</p>
-        <p className={`text-body-emphasis tnum ${up ? 'text-coown-up' : 'text-coown-down'}`}>
+        <p className="text-screen-title font-semibold text-text-primary tnum">{gbp(marketValue)}</p>
+        <p className={`text-body tnum ${up ? 'text-coown-up' : 'text-coown-down'}`}>
           {signedGbp(returnGbp)}{' '}
           <span className="text-text-secondary">({signedPct(returnPct)})</span>
           <span className="ml-1.5 text-meta font-normal text-text-muted">all time</span>
@@ -60,11 +60,11 @@ export function PortfolioSummary({
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-border-subtle pt-5 sm:grid-cols-4">
         <div>
           <dt className="text-label tracking-label text-text-muted">Cost basis</dt>
-          <dd className="mt-1 text-body-emphasis text-text-primary tnum">{gbp(cost)}</dd>
+          <dd className="mt-1 text-body text-text-primary tnum">{gbp(cost)}</dd>
         </div>
         <div>
           <dt className="text-label tracking-label text-text-muted">24h move</dt>
-          <dd className={`mt-1 text-body-emphasis tnum ${todayUp ? 'text-coown-up' : 'text-coown-down'}`}>
+          <dd className={`mt-1 text-body tnum ${todayUp ? 'text-coown-up' : 'text-coown-down'}`}>
             {signedGbp(todayMove)}{' '}
             <span className="text-text-secondary">
               ({signedPct((todayMove / Math.max(marketValue - todayMove, 1)) * 100)})
@@ -73,7 +73,7 @@ export function PortfolioSummary({
         </div>
         <div>
           <dt className="text-label tracking-label text-text-muted">Realized profit</dt>
-          <dd className={`mt-1 text-body-emphasis tnum ${realized != null && realized > 0 ? 'text-coown-up' : 'text-text-primary'}`}>
+          <dd className={`mt-1 text-body tnum ${realized != null && realized > 0 ? 'text-coown-up' : 'text-text-primary'}`}>
             {realized == null ? '—' : signedGbp(realized)}
           </dd>
         </div>
@@ -81,7 +81,7 @@ export function PortfolioSummary({
           <dt className="text-label tracking-label text-text-muted">
             Income {incomeYear} YTD
           </dt>
-          <dd className="mt-1 text-body-emphasis text-text-primary tnum">{gbp(incomeYtd)}</dd>
+          <dd className="mt-1 text-body text-text-primary tnum">{gbp(incomeYtd)}</dd>
         </div>
       </dl>
 

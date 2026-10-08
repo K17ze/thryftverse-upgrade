@@ -57,7 +57,7 @@ export function WithdrawDestinationsSection({
           <button
             type="button"
             onClick={onRefetchPayouts}
-            className="pressable mt-2 text-body-emphasis font-medium text-brand"
+            className="pressable mt-2 text-body font-medium text-brand"
           >
             Try again
           </button>
@@ -65,7 +65,7 @@ export function WithdrawDestinationsSection({
       ) : destinations.length === 0 ? (
         isLive && payoutAvailability === 'country_unsupported' ? (
           <div className="mt-3 border-y border-border-subtle py-4">
-            <p className="text-body-emphasis font-medium text-text-primary">
+            <p className="text-body font-medium text-text-primary">
               {PAYOUT_GATE_COPY.countryUnsupportedTitle}
             </p>
             <p className="mt-1 text-caption text-text-muted">
@@ -80,7 +80,7 @@ export function WithdrawDestinationsSection({
           >
             <Icon name="plus" size={20} className="text-brand" />
             <span className="flex-1">
-              <span className="block text-body-emphasis font-medium text-text-primary">
+              <span className="block text-body font-medium text-text-primary">
                 {isLive
                   ? payoutAvailability === 'onboarding_required'
                     ? PAYOUT_GATE_COPY.finishSetupTitle
@@ -121,7 +121,7 @@ export function WithdrawDestinationsSection({
                     <Icon name="store" size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="clamp-1 block text-body-emphasis text-text-primary">
+                    <span className="clamp-1 block text-body text-text-primary">
                       {d.title}
                     </span>
                     <span className="clamp-1 block text-caption text-text-muted">
@@ -153,7 +153,7 @@ export function WithdrawDestinationsSection({
               <span className="flex h-11 w-9 shrink-0 items-center text-brand">
                 <Icon name="plus" size={18} />
               </span>
-              <span className="flex-1 text-body-emphasis text-brand">
+              <span className="flex-1 text-body text-brand">
                 {isLive ? 'Set up another payout method' : 'Add bank account'}
               </span>
             </button>

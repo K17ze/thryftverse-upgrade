@@ -203,7 +203,7 @@ export function CommandPalette() {
             aria-activedescendant={items[active] ? `${listId}-${items[active].id}` : undefined}
             className="min-w-0 flex-1 bg-transparent text-body text-text-primary placeholder:text-text-muted"
           />
-          <kbd className="hidden shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-micro text-text-muted sm:block">
+          <kbd className="hidden shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-meta text-text-muted sm:block">
             esc
           </kbd>
         </label>

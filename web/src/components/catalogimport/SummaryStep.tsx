@@ -36,23 +36,23 @@ export function SummaryStep({ outcome, onReviewDrafts, onRestart }: SummaryStepP
       {/* ── Receipt — flat canvas, hairline separators ── */}
       <ul className="mt-8 divide-y divide-border-subtle border-y border-border-subtle">
         <li className="flex items-center justify-between gap-4 py-3.5">
-          <span className="flex items-center gap-2.5 text-body-emphasis font-medium text-text-primary">
+          <span className="flex items-center gap-2.5 text-body font-medium text-text-primary">
             <span
               aria-hidden
               className={`h-2 w-2 rounded-full ${nothingImported ? 'bg-border' : 'bg-success'}`}
             />
             Drafts created
           </span>
-          <span className="tnum text-body-emphasis font-semibold text-text-primary">
+          <span className="tnum text-body font-semibold text-text-primary">
             {outcome.importedCount}
           </span>
         </li>
         <li className="flex items-center justify-between gap-4 py-3.5">
-          <span className="flex items-center gap-2.5 text-body-emphasis text-text-secondary">
+          <span className="flex items-center gap-2.5 text-body text-text-secondary">
             <span aria-hidden className="h-2 w-2 rounded-full bg-border" />
             Skipped
           </span>
-          <span className="tnum text-body-emphasis font-semibold text-text-primary">
+          <span className="tnum text-body font-semibold text-text-primary">
             {outcome.skipped.length}
           </span>
         </li>

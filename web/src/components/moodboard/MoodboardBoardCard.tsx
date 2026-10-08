@@ -68,7 +68,7 @@ function CollageCells({ images }: { images: string[] }) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-surface-alt text-text-muted">
         <Icon name="images" size={22} />
-        <span className="text-micro">Empty board</span>
+        <span className="text-meta">Empty board</span>
       </div>
     );
   }
@@ -110,7 +110,7 @@ export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
       <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-alt">
         <CollageCells images={board.images} />
       </div>
-      <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">
+      <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">
         {board.title}
       </h3>
       <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">

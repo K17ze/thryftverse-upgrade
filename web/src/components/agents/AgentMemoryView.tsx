@@ -80,7 +80,7 @@ function MemoryRow({
       aria-label={`Memory: ${memory.content}`}
       className="pressable flex min-h-13 w-full flex-col justify-center px-4 py-2.5 text-left sm:px-5"
     >
-      <span className="block text-body-emphasis text-text-primary">{memory.content}</span>
+      <span className="block text-body text-text-primary">{memory.content}</span>
       <span className="mt-0.5 block text-caption text-text-muted">
         {memorySubtitle(memory, botName)}
       </span>
@@ -229,7 +229,7 @@ export function AgentMemoryView() {
             >
               {memories.length === 0 ? (
                 <div className="px-4 py-6 sm:px-5">
-                  <p className="text-body-emphasis text-text-primary">Nothing remembered yet</p>
+                  <p className="text-body text-text-primary">Nothing remembered yet</p>
                   <p className="mt-1.5 text-caption text-text-secondary">
                     {settings.memoryEnabled
                       ? 'When an agent learns something durable about you — a size, a preference, a standing rule — it appears here for you to review or forget.'
@@ -251,7 +251,7 @@ export function AgentMemoryView() {
             {/* Danger zone — only when there is something to destroy. */}
             {memories.length > 0 ? (
               <div className="mt-10 border-t border-b border-border-subtle px-4 py-4 sm:px-6">
-                <p className="text-body-emphasis font-medium text-text-primary">
+                <p className="text-body font-medium text-text-primary">
                   Clear all memories
                 </p>
                 <p className="mt-1 text-caption text-text-secondary">
@@ -261,7 +261,7 @@ export function AgentMemoryView() {
                 <button
                   type="button"
                   onClick={requestClearAll}
-                  className="pressable mt-3 text-body-emphasis font-semibold text-danger-text"
+                  className="pressable mt-3 text-body font-semibold text-danger-text"
                 >
                   Clear all memories
                 </button>

@@ -49,7 +49,7 @@ export function NotificationFilterSheet({
                 }`}
               >
                 <span
-                  className={`text-body-emphasis ${
+                  className={`text-body ${
                     active ? 'font-semibold text-brand' : 'text-text-primary'
                   }`}
                 >

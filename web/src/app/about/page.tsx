@@ -9,7 +9,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section className="mt-10">
       <h2 className="text-section-title font-semibold text-text-primary">{title}</h2>
-      <div className="mt-3 space-y-4 text-body-large leading-relaxed text-text-secondary">
+      <div className="mt-3 space-y-4 text-body leading-relaxed text-text-secondary">
         {children}
       </div>
     </section>
@@ -22,10 +22,10 @@ export default function AboutPage() {
       <p className="text-label text-text-muted">
         About ThryftVerse
       </p>
-      <h1 className="mt-3 text-display font-bold tracking-tight text-text-primary">
+      <h1 className="mt-3 text-screen-title font-bold tracking-tight text-text-primary">
         Fashion deserves a second life.
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         ThryftVerse is the marketplace where pre-loved fashion finds its next
         owner — and where the people who loved it first get paid fairly for
         letting it go.

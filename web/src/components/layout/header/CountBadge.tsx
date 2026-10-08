@@ -31,7 +31,7 @@ export function CountBadge({
   }
   return (
     <span
-      className={`tnum pointer-events-none absolute right-0.5 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-header px-1 text-micro font-bold leading-none ${
+      className={`tnum pointer-events-none absolute right-0.5 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-header px-1 text-meta font-bold leading-none ${
         tone === 'alert'
           ? 'bg-danger text-scrim-text-primary'
           : 'bg-brand text-text-inverse'

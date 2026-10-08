@@ -143,7 +143,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
                   />
                 ) : null}
               </div>
-              <p className="mt-0.5 truncate text-caption-elevated text-text-secondary">
+              <p className="mt-0.5 truncate text-caption font-medium text-text-secondary">
                 @{user.username}
               </p>
               {tier ? (
@@ -162,7 +162,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
           {trustSegments.length > 0 || user.bio ? (
             <div className="mt-4 border-t border-border-subtle pt-3.5">
               {trustSegments.length > 0 ? (
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption-elevated text-text-secondary">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption font-medium text-text-secondary">
                   {trustSegments.map((s, i) => (
                     <span key={s.key} className="flex items-center gap-2">
                       {i > 0 ? (
@@ -176,7 +176,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
                 </p>
               ) : null}
               {user.bio ? (
-                <p className="clamp-2 mt-2 text-caption-elevated text-text-secondary">
+                <p className="clamp-2 mt-2 text-caption font-medium text-text-secondary">
                   {user.bio}
                 </p>
               ) : null}

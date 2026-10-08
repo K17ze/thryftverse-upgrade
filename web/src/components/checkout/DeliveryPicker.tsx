@@ -255,7 +255,7 @@ export function DeliveryPicker({
                       </span>
                       <span className="block text-meta text-text-secondary">{meta}</span>
                     </span>
-                    <span className="tnum shrink-0 text-body-emphasis font-semibold text-text-primary">
+                    <span className="tnum shrink-0 text-body font-semibold text-text-primary">
                       {optionCharge}
                     </span>
                   </button>

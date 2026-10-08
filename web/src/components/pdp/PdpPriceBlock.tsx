@@ -68,7 +68,7 @@ export function PdpPriceBlock({
         <span className="text-meta text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
       ) : null}
       {listing.brand ? (
-        <span className="text-body-emphasis font-semibold text-text-secondary">
+        <span className="text-body font-semibold text-text-secondary">
           {listing.brand}
         </span>
       ) : null}
@@ -82,7 +82,7 @@ export function PdpPriceBlock({
         </span>
         {hasPriceDrop ? (
           <>
-            <s className="tnum text-body-large text-text-muted line-through">
+            <s className="tnum text-body text-text-muted line-through">
               <span className="sr-only">Was </span>
               {formatPrice(listing.originalPrice)}
             </s>

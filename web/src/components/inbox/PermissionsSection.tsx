@@ -116,7 +116,7 @@ export function PermissionsSection({
                           } ${disabled ? 'opacity-55' : 'pressable'}`}
                         >
                           <span
-                            className={`text-body-emphasis font-semibold ${
+                            className={`text-body font-semibold ${
                               selected ? 'text-text-primary' : 'text-text-muted'
                             }`}
                           >

@@ -197,7 +197,7 @@ export function BidHistory({
                 ) : null}
               </td>
               <td
-                className={`tnum py-2.5 pr-3 text-right text-body-emphasis font-bold ${
+                className={`tnum py-2.5 pr-3 text-right text-body font-bold ${
                   retracted
                     ? 'text-text-muted line-through decoration-1'
                     : index === topIndex

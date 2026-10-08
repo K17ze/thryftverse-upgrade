@@ -37,10 +37,10 @@ const RELATED = [
 export default function RankingHelpPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-display font-bold tracking-tight text-text-primary">
+      <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
         How ranking works
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Your feed and search results are ordered by rules, not mystery. This is
         the rulebook — every number on it is one the backend actually enforces.
       </p>
@@ -72,7 +72,7 @@ export default function RankingHelpPage() {
             FRESHNESS_* floor — backend/api/src/routes/feed.ts:1239-1346. */}
         <ul className="divide-y divide-border-subtle border-y border-border-subtle">
           <li className="py-4">
-            <span className="text-body-emphasis font-medium text-text-primary">
+            <span className="text-body font-medium text-text-primary">
               No more than 3 of a kind in a row
             </span>
             <span className="mt-0.5 block text-body text-text-secondary">
@@ -81,7 +81,7 @@ export default function RankingHelpPage() {
             </span>
           </li>
           <li className="py-4">
-            <span className="text-body-emphasis font-medium text-text-primary">
+            <span className="text-body font-medium text-text-primary">
               A 30% ceiling per seller
             </span>
             <span className="mt-0.5 block text-body text-text-secondary">
@@ -89,7 +89,7 @@ export default function RankingHelpPage() {
             </span>
           </li>
           <li className="py-4">
-            <span className="text-body-emphasis font-medium text-text-primary">
+            <span className="text-body font-medium text-text-primary">
               A freshness floor
             </span>
             <span className="mt-0.5 block text-body text-text-secondary">
@@ -153,7 +153,7 @@ export default function RankingHelpPage() {
               href={l.href}
               className="pressable flex min-h-11 items-center justify-between gap-4 py-2.5"
             >
-              <span className="text-body-emphasis font-medium text-text-primary">{l.label}</span>
+              <span className="text-body font-medium text-text-primary">{l.label}</span>
               <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
             </Link>
           ))}

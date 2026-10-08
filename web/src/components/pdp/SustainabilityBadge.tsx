@@ -44,7 +44,7 @@ export function SustainabilityBadge({ grade }: SustainabilityBadgeProps) {
       </PdpSectionTitle>
       <div className="flex items-center gap-3">
         <span
-          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-body-emphasis font-bold ${meta.chipClass}`}
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-body font-bold ${meta.chipClass}`}
           aria-hidden
         >
           {grade}

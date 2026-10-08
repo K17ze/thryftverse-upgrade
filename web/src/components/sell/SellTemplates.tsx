@@ -177,7 +177,7 @@ export function SellTemplates({ draft, onApply }: SellTemplatesProps) {
               {templates.map((template) => (
                 <li key={template.id} className="flex items-center gap-3 py-3.5">
                   <div className="min-w-0 flex-1">
-                    <p className="clamp-1 text-body-emphasis text-text-primary">
+                    <p className="clamp-1 text-body text-text-primary">
                       {template.name}
                     </p>
                     <p className="clamp-1 mt-0.5 text-caption text-text-muted">

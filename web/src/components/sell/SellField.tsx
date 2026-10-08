@@ -33,9 +33,9 @@ export function SellField({ id, label, required, optional, done, error, hint, ch
         {required && done ? (
           <Icon name="check" size={14} className="text-success-text" />
         ) : required ? (
-          <span className="text-micro text-text-muted">Required</span>
+          <span className="text-meta text-text-muted">Required</span>
         ) : optional ? (
-          <span className="text-micro text-text-muted">Optional</span>
+          <span className="text-meta text-text-muted">Optional</span>
         ) : null}
       </div>
       {children}

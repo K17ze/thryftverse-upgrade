@@ -33,7 +33,7 @@ export function OrderAuthenticationSection({ authentication, verificationRequest
     <div className="flex items-center gap-3 py-1">
       <Icon name={presentation.icon} size={22} className={TONE_CLASS[presentation.tone]} />
       <div className="min-w-0 flex-1">
-        <p className="text-body-emphasis font-medium text-text-primary">{presentation.label}</p>
+        <p className="text-body font-medium text-text-primary">{presentation.label}</p>
         <p className="mt-0.5 text-caption text-text-muted">{presentation.detail}</p>
       </div>
     </div>

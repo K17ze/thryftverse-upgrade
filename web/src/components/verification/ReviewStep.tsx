@@ -42,7 +42,7 @@ function ReviewRow({
   return (
     <div className="flex items-start gap-4 border-b border-border-subtle py-3.5 last:border-b-0">
       <span className="w-28 shrink-0 pt-0.5 text-caption text-text-muted">{label}</span>
-      <span className="min-w-0 flex-1 text-body-emphasis text-text-primary">{value}</span>
+      <span className="min-w-0 flex-1 text-body text-text-primary">{value}</span>
       <button
         type="button"
         onClick={onEdit}

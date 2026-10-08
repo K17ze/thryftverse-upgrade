@@ -148,12 +148,12 @@ export function ModuleSection({
       }}
     >
       <header className="mb-3 flex items-baseline">
-        {/* Module headers sit in the display register (text-module-title) —
+        {/* Module headers sit in the display register (text-section-title, semibold) —
             the merchandising counterpart to SectionHeader's quiet
             section-title label used on utility screens. The "See all"
             affordance intentionally mirrors SectionHeader's chrome. */}
         <div className="flex min-w-0 flex-1 items-baseline justify-between gap-4 px-4 sm:px-6">
-          <h2 className="text-module-title font-semibold text-text-primary">
+          <h2 className="text-section-title font-semibold text-text-primary">
             {title}
           </h2>
           {href ? (

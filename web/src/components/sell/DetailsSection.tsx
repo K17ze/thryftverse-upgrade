@@ -156,7 +156,7 @@ export function DetailsSection({
                 errors.description ? 'border-danger-border' : 'border-border'
               }`}
             />
-            <span className="pointer-events-none absolute bottom-2.5 right-3 text-micro text-text-muted">
+            <span className="pointer-events-none absolute bottom-2.5 right-3 text-meta text-text-muted">
               {draft.description.length}/{DESCRIPTION_MAX}
             </span>
           </div>

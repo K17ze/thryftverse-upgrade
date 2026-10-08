@@ -210,7 +210,7 @@ export function CreateHighlightSheet({
                           className="h-full w-full"
                         />
                         {isCover ? (
-                          <span className="absolute inset-x-0 bottom-0 bg-overlay py-0.5 text-center text-micro font-semibold text-scrim-text-primary">
+                          <span className="absolute inset-x-0 bottom-0 bg-overlay py-0.5 text-center text-meta font-semibold text-scrim-text-primary">
                             Cover
                           </span>
                         ) : null}
@@ -257,7 +257,7 @@ export function CreateHighlightSheet({
                       className="h-full w-full"
                     />
                     {isCover ? (
-                      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-overlay py-1 text-micro font-semibold text-scrim-text-primary">
+                      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-overlay py-1 text-meta font-semibold text-scrim-text-primary">
                         <Icon name="image" size={12} />
                         Cover
                       </span>

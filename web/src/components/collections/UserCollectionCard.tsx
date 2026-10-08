@@ -82,11 +82,11 @@ export function UserCollectionCard({
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-text-muted">
             <Icon name="folder" size={32} />
-            <span className="text-micro">Empty collection</span>
+            <span className="text-meta">Empty collection</span>
           </div>
         )}
       </div>
-      <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">
+      <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">
         {name}
       </h3>
       <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">

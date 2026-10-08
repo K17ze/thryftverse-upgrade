@@ -105,7 +105,7 @@ export function EditCollectionSheet({
             className="mt-1.5 w-full resize-none rounded-lg bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted"
           />
           {/* Backend allows 500 — the field mirrors the schema cap. */}
-          <span className="tnum mt-0.5 block text-right text-micro text-text-muted">
+          <span className="tnum mt-0.5 block text-right text-meta text-text-muted">
             {description.length}/500
           </span>
         </label>
@@ -120,7 +120,7 @@ export function EditCollectionSheet({
         >
           <Icon name={isPrivate ? 'lock' : 'globe'} size={20} className="text-text-secondary" />
           <span className="flex-1">
-            <span className="block text-body-emphasis font-medium text-text-primary">
+            <span className="block text-body font-medium text-text-primary">
               {isPrivate ? 'Private' : 'Public'}
             </span>
             <span className="block text-meta text-text-muted">

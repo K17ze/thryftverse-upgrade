@@ -326,7 +326,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
                 >
                   <Avatar src={seller.avatar} name={seller.username} size={40} />
                   <span className="flex flex-col">
-                    <span className="flex items-center gap-1 text-body-emphasis font-semibold text-text-primary">
+                    <span className="flex items-center gap-1 text-body font-semibold text-text-primary">
                       <span className="clamp-1">@{seller.username}</span>
                       {seller.isVerified ? (
                         <Icon name="verified" size={14} className="text-commerce-trust" />

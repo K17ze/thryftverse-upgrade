@@ -242,7 +242,7 @@ export function CuratedCollectionClient() {
       {/* Editorial intro + provenance — the dek is the authored line;
           provenance stays factual: piece count and publish date. */}
       <div className="px-4 pb-2 pt-4 sm:px-6">
-        <p className="max-w-column text-body-large text-text-primary">{page.dek}</p>
+        <p className="max-w-column text-body text-text-primary">{page.dek}</p>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-meta text-text-muted">
           <span className="tnum">
             {page.units.length} {page.units.length === 1 ? 'piece' : 'pieces'}

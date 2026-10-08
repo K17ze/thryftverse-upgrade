@@ -78,7 +78,7 @@ export function RecoveryCodesView() {
     return (
       <div className="flex flex-col items-center border-y border-border-subtle px-5 py-10 text-center">
         <Icon name="lockOpen" size={24} className="text-text-muted" />
-        <p className="mt-3 text-body-emphasis font-medium text-text-primary">
+        <p className="mt-3 text-body font-medium text-text-primary">
           Recovery codes need two-factor authentication
         </p>
         <p className="mt-1 max-w-copy text-body text-text-secondary">
@@ -105,7 +105,7 @@ export function RecoveryCodesView() {
     return (
       <div className="flex flex-col items-center border-y border-border-subtle px-5 py-10 text-center">
         <Icon name="key" size={24} className="text-text-muted" />
-        <p className="mt-3 text-body-emphasis font-medium text-text-primary">
+        <p className="mt-3 text-body font-medium text-text-primary">
           Two-factor is on — codes can’t be shown again
         </p>
         <p className="mt-1 max-w-copy text-body text-text-secondary">
@@ -158,7 +158,7 @@ export function RecoveryCodesView() {
       {!backupCodes ? (
         <div className="flex flex-col items-center border-y border-border-subtle px-5 py-10 text-center">
           <Icon name="key" size={24} className="text-text-muted" />
-          <p className="mt-3 text-body-emphasis font-medium text-text-primary">
+          <p className="mt-3 text-body font-medium text-text-primary">
             No codes on this device
           </p>
           <p className="mt-1 max-w-copy text-body text-text-secondary">
@@ -185,7 +185,7 @@ export function RecoveryCodesView() {
                 {backupCodes.map((code, i) => (
                   <li
                     key={code}
-                    className="tnum flex items-baseline gap-2 font-mono text-body-emphasis text-text-primary"
+                    className="tnum flex items-baseline gap-2 font-mono text-body text-text-primary"
                   >
                     <span className="w-4 text-meta text-text-muted">{i + 1}.</span>
                     {code}

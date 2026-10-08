@@ -95,7 +95,7 @@ export function FilterSheet({
             <button
               type="button"
               onClick={onSaveSearch}
-              className="pressable -mx-2 flex h-11 w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 text-left text-body-emphasis font-medium text-text-primary hover:bg-surface-alt"
+              className="pressable -mx-2 flex h-11 w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 text-left text-body font-medium text-text-primary hover:bg-surface-alt"
             >
               <Icon name="bookmark" size={18} className="text-text-secondary" />
               Save search

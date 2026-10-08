@@ -130,7 +130,7 @@ export function ExchangeFormSection({
     <section aria-label="Exchange form" className="mt-6 px-4 sm:px-6">
       {/* You send — funded pockets first */}
       <div className="flex items-center justify-between">
-        <p className="text-body-emphasis font-semibold text-text-primary">You send</p>
+        <p className="text-body font-semibold text-text-primary">You send</p>
         <span className="tnum text-meta text-text-muted">
           Available: {formatMinorAmount(sourceBalanceMinor, sourceCurrency)}
         </span>
@@ -171,7 +171,7 @@ export function ExchangeFormSection({
             aria-label={`Amount in ${sourceCurrency}`}
             className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted"
           />
-          <span className="shrink-0 text-body-emphasis font-bold text-text-primary">
+          <span className="shrink-0 text-body font-bold text-text-primary">
             {sourceCurrency}
           </span>
         </div>
@@ -197,7 +197,7 @@ export function ExchangeFormSection({
       </div>
 
       {/* You receive — all supported codes */}
-      <p className="text-body-emphasis font-semibold text-text-primary">You receive</p>
+      <p className="text-body font-semibold text-text-primary">You receive</p>
       <CurrencyChipRow
         selected={targetCurrency}
         codes={SUPPORTED_CURRENCY_CODES}

@@ -131,7 +131,7 @@ export function MobileTabBar() {
               />
             ) : unread > 1 ? (
               <span
-                className="absolute -right-2 -top-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-surface bg-danger px-1 text-micro font-bold text-scrim-text-primary"
+                className="absolute -right-2 -top-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-surface bg-danger px-1 text-meta font-bold text-scrim-text-primary"
                 role="img"
                 aria-label={`${unread > 99 ? '99+' : unread} unread`}
               >

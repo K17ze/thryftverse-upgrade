@@ -70,7 +70,7 @@ export function AuctionConfirmSheet({
             />
           </span>
           <div className="min-w-0">
-            <p className="clamp-1 text-body-emphasis font-medium text-text-primary">
+            <p className="clamp-1 text-body font-medium text-text-primary">
               {auction.title}
             </p>
             <p className="tnum mt-0.5 text-caption text-text-secondary">

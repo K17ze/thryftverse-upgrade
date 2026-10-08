@@ -65,7 +65,7 @@ export function OutfitCard({ outfit, onDelete }: OutfitCardProps) {
           )}
           <MediaBadge className="tnum absolute right-2 top-2">{count}</MediaBadge>
         </div>
-        <h3 className="clamp-1 mt-2 text-body-emphasis font-semibold text-text-primary">
+        <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">
           {outfit.name}
         </h3>
         <p className="text-meta text-text-muted">

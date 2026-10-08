@@ -122,7 +122,7 @@ export function CollectionSheetsGroup({
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="edit" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   Edit details
                 </span>
                 <Icon name="forward" size={16} className="text-text-muted" />
@@ -138,7 +138,7 @@ export function CollectionSheetsGroup({
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="layers" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   Manage items
                 </span>
                 <Icon name="forward" size={16} className="text-text-muted" />
@@ -155,7 +155,7 @@ export function CollectionSheetsGroup({
                   className="pressable flex min-h-11 w-full items-center gap-3.5 py-3 text-left text-text-primary"
                 >
                   <Icon name="image" size={20} />
-                  <span className="flex-1 text-body-emphasis font-medium">
+                  <span className="flex-1 text-body font-medium">
                     Change cover
                   </span>
                   <Icon name="forward" size={16} className="text-text-muted" />
@@ -169,7 +169,7 @@ export function CollectionSheetsGroup({
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name={isPrivate ? 'lockOpen' : 'lock'} size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   {isPrivate ? 'Make public' : 'Make private'}
                 </span>
               </button>
@@ -181,7 +181,7 @@ export function CollectionSheetsGroup({
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="inventory" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   {archived ? 'Unarchive board' : 'Archive board'}
                 </span>
               </button>
@@ -197,7 +197,7 @@ export function CollectionSheetsGroup({
                   className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
                 >
                   <Icon name="share" size={20} />
-                  <span className="flex-1 text-body-emphasis font-medium">
+                  <span className="flex-1 text-body font-medium">
                     Share collection
                   </span>
                   <Icon name="forward" size={16} className="text-text-muted" />
@@ -214,7 +214,7 @@ export function CollectionSheetsGroup({
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-danger-text"
               >
                 <Icon name="trash" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   Delete collection
                 </span>
               </button>
@@ -236,7 +236,7 @@ export function CollectionSheetsGroup({
           <button
             type="button"
             onClick={() => onSelectCover(null)}
-            className="pressable flex min-h-11 w-full items-center gap-3 text-left text-body-emphasis font-medium text-text-primary"
+            className="pressable flex min-h-11 w-full items-center gap-3 text-left text-body font-medium text-text-primary"
           >
             <Icon name="refresh" size={18} className="text-text-muted" />
             Automatic collage

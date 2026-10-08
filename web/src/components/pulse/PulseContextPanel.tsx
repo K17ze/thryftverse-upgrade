@@ -235,11 +235,11 @@ export function PulseContextPanel({
                     className="h-10 w-10 shrink-0 rounded-md"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="clamp-1 text-caption-elevated text-text-primary">
+                    <span className="clamp-1 text-caption font-medium text-text-primary">
                       {item.title}
                     </span>
                   </span>
-                  <span className="tnum shrink-0 text-caption-elevated font-semibold text-text-primary">
+                  <span className="tnum shrink-0 text-caption font-semibold text-text-primary">
                     {formatPrice(item.price)}
                   </span>
                 </Link>
@@ -275,7 +275,7 @@ export function PulseContextPanel({
                     className="h-14 w-10 shrink-0 rounded-md"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="clamp-1 text-caption-elevated text-text-primary">
+                    <span className="clamp-1 text-caption font-medium text-text-primary">
                       {q.caption}
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">

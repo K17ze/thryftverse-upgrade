@@ -98,7 +98,7 @@ export function MetricLine({
       <span
         className={`tnum text-right ${
           emphasis
-            ? 'text-body-emphasis font-semibold text-text-primary'
+            ? 'text-body font-semibold text-text-primary'
             : 'text-body text-text-primary'
         }`}
       >

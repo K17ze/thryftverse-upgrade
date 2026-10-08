@@ -215,11 +215,11 @@ function MessageBubbleImpl({
               mediaOnly ? 'px-1.5 pb-0.5' : ''
             } ${metaTone}`}
           >
-            {m.isEdited ? <span className="text-micro">Edited</span> : null}
+            {m.isEdited ? <span className="text-meta">Edited</span> : null}
             <ClientTime
               iso={m.timestamp}
               format={formatMessageTime}
-              className="text-micro"
+              className="text-meta"
             />
             {mine && !failed ? <ReadReceipt status={m.readStatus} /> : null}
           </div>

@@ -55,7 +55,7 @@ export function PosterActivitySummary({
 
       {/* Peak activity — 24-hour histogram, peak bar accented */}
       <section aria-label="Peak activity times" className="mt-8 px-4 sm:px-6 lg:px-0">
-        <h2 className="text-body-emphasis font-semibold text-text-primary">
+        <h2 className="text-body font-semibold text-text-primary">
           Peak times
         </h2>
         <div
@@ -78,7 +78,7 @@ export function PosterActivitySummary({
             );
           })}
         </div>
-        <div className="mt-1 flex justify-between text-micro text-text-muted">
+        <div className="mt-1 flex justify-between text-meta text-text-muted">
           <span>12am</span>
           <span>6am</span>
           <span>12pm</span>

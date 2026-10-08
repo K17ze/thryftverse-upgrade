@@ -155,7 +155,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
               <span className="flex h-11 w-11 items-center justify-center rounded-md border border-dashed border-border text-text-muted">
                 <Icon name="plus" size={20} />
               </span>
-              <span className="flex-1 text-body-emphasis font-semibold text-text-primary">
+              <span className="flex-1 text-body font-semibold text-text-primary">
                 New board
               </span>
             </button>

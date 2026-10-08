@@ -223,7 +223,7 @@ export function VisualSearchRegionPicker({
             />
             <span
               aria-hidden
-              className="pointer-events-none absolute flex h-5 w-5 items-center justify-center rounded-full bg-overlay text-[11px] font-semibold text-scrim-text-primary"
+              className="pointer-events-none absolute flex h-5 w-5 items-center justify-center rounded-full bg-overlay text-meta font-semibold text-scrim-text-primary"
               style={{
                 left: pct(region.x),
                 top: pct(region.y),

@@ -48,7 +48,7 @@ export function PreflightStep({ query }: PreflightStepProps) {
       <GatePanel>
         <Icon name="warning" size={20} className="mt-0.5 shrink-0 text-text-muted" />
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis font-medium text-text-primary">
+          <p className="text-body font-medium text-text-primary">
             Verification status unavailable
           </p>
           <p className="mt-1 text-body text-text-secondary">
@@ -74,7 +74,7 @@ export function PreflightStep({ query }: PreflightStepProps) {
       <GatePanel>
         <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-text-muted" />
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis font-medium text-text-primary">
+          <p className="text-body font-medium text-text-primary">
             Identity verification required
           </p>
           <p className="mt-1 text-body text-text-secondary">
@@ -106,7 +106,7 @@ export function PreflightStep({ query }: PreflightStepProps) {
     <div className="flex items-center gap-3 border-b border-border-subtle pb-6">
       <Icon name="verified" size={20} filled className="shrink-0 text-success-text" />
       <div className="min-w-0 flex-1">
-        <p className="text-body-emphasis font-medium text-text-primary">
+        <p className="text-body font-medium text-text-primary">
           {verification?.tier === 'seller' ? 'Seller verified' : 'ID verified'}
         </p>
         <p className="mt-0.5 text-caption text-text-muted">

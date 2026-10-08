@@ -219,7 +219,7 @@ export function MessageActionsMenu({
       aria-checked={reactedByMe}
       aria-label={`React ${emoji}`}
       onClick={pick(() => onReact?.(emoji))}
-      className={`pressable flex h-9 w-9 items-center justify-center rounded-full text-body-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+      className={`pressable flex h-9 w-9 items-center justify-center rounded-full text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
         reactedByMe ? 'bg-brand-subtle' : 'hover:bg-surface-alt'
       }`}
     >
@@ -252,7 +252,7 @@ export function MessageActionsMenu({
               aria-expanded={moreOpen}
               aria-label={moreOpen ? 'Fewer reactions' : 'More reactions'}
               onClick={() => setMoreOpen((v) => !v)}
-              className={`pressable flex h-9 w-9 items-center justify-center rounded-full text-body-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+              className={`pressable flex h-9 w-9 items-center justify-center rounded-full text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 moreOpen
                   ? 'bg-brand-subtle text-brand'
                   : 'text-text-muted hover:bg-surface-alt'

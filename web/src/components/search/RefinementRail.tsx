@@ -329,7 +329,7 @@ export function RefinementRail({
               }
               className="pressable flex h-10 w-full items-center justify-between text-left"
             >
-              <span className="text-body-emphasis font-semibold text-text-primary">
+              <span className="text-body font-semibold text-text-primary">
                 {navigation.title}
               </span>
               <Icon
@@ -417,7 +417,7 @@ export function RefinementRail({
                 }
                 className="pressable flex h-10 w-full items-center justify-between text-left"
               >
-                <span className="text-body-emphasis font-semibold text-text-primary">
+                <span className="text-body font-semibold text-text-primary">
                   {group.title}
                 </span>
                 <Icon
@@ -465,7 +465,7 @@ export function RefinementRail({
       </ul>
 
       <div className="pt-3">
-        <h3 className="text-body-emphasis font-semibold text-text-primary">
+        <h3 className="text-body font-semibold text-text-primary">
           Price
         </h3>
         <PriceRangeField

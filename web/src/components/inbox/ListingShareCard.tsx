@@ -80,7 +80,7 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
           </p>
         ) : null}
         <p className="mt-0.5 flex items-center gap-2">
-          <span className="tnum text-body-emphasis font-semibold text-text-primary">
+          <span className="tnum text-body font-semibold text-text-primary">
             {formatPrice(listing?.price)}
           </span>
           {listing?.isSold ? (
@@ -161,7 +161,7 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
             <ClientTime
               iso={m.timestamp}
               format={formatMessageTime}
-              className="tnum text-micro"
+              className="tnum text-meta"
             />
             <ReadReceipt status={m.readStatus} readClassName="text-brand" />
           </div>

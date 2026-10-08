@@ -85,7 +85,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
       </div>
       <h3
         className={`clamp-2 mt-2 font-semibold text-text-primary ${
-          hero ? 'text-item-title sm:text-section-title' : 'text-body-emphasis'
+          hero ? 'text-item-title sm:text-section-title' : 'text-body'
         }`}
       >
         {session.title}
@@ -123,14 +123,14 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
           <span className="clamp-1 text-meta text-text-muted">
             {session.currentItemTitle ?? 'Current bid'}
           </span>
-          <span className="tnum shrink-0 text-body-emphasis font-semibold text-text-primary">
+          <span className="tnum shrink-0 text-body font-semibold text-text-primary">
             {formatPrice(session.currentBid)}
           </span>
         </span>
       ) : null}
       <span
         className={`pressable mt-3.5 inline-flex items-center gap-1.5 rounded-md bg-brand font-semibold text-text-inverse group-hover:bg-brand-pressed ${
-          hero ? 'h-11 px-6 text-body-emphasis sm:mt-4' : 'h-9 px-4 text-caption'
+          hero ? 'h-11 px-6 text-body sm:mt-4' : 'h-9 px-4 text-caption'
         }`}
       >
         <Icon name="play" filled size={hero ? 16 : 14} />

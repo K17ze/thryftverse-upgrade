@@ -167,7 +167,7 @@ export function BidComposer({
         className="flex flex-col gap-2.5"
       >
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-large text-text-muted">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
             £
           </span>
           <input
@@ -182,7 +182,7 @@ export function BidComposer({
                 : `Your bid in pounds — minimum ${formatPrice(minimum)}`
             }
             aria-invalid={invalid}
-            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
+            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
           />
         </div>
 
@@ -214,7 +214,7 @@ export function BidComposer({
         {maxBidOn ? (
           <>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-large text-text-muted">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
                 £
               </span>
               <input
@@ -225,7 +225,7 @@ export function BidComposer({
                 placeholder={amountPlaceholder(stepFrom(intent || minimum))}
                 aria-label="Maximum bid in pounds (optional)"
                 aria-invalid={maxInvalid}
-                className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
+                className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted disabled:opacity-50"
               />
             </div>
             {maxInvalid ? (

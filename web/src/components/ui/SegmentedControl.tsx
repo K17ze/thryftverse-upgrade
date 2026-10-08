@@ -35,7 +35,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`pressable relative flex items-center gap-1.5 rounded-full px-4 py-1.5 text-body-emphasis after:absolute after:-inset-y-1.5 after:content-[''] ${
+            className={`pressable relative flex items-center gap-1.5 rounded-full px-4 py-1.5 text-body after:absolute after:-inset-y-1.5 after:content-[''] ${
               active
                 ? 'bg-brand text-text-inverse'
                 : 'text-text-secondary hover:text-text-primary'

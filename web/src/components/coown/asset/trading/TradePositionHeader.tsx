@@ -20,10 +20,10 @@ export function TradePositionHeader({
   return (
     <div className="border-b border-border-subtle pb-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-body-emphasis font-semibold text-text-primary">
+        <h3 className="text-body font-semibold text-text-primary">
           Your position
         </h3>
-        <span className="tnum text-body-emphasis font-semibold text-text-primary">
+        <span className="tnum text-body font-semibold text-text-primary">
           {units} {units === 1 ? 'unit' : 'units'}
         </span>
       </div>

@@ -62,7 +62,7 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
             className="h-12 w-12 shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+            <p className="clamp-1 text-body font-semibold text-text-primary">
               {asset.title}
             </p>
             <p className="mt-0.5 text-meta text-text-secondary">
@@ -101,7 +101,7 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
               candles={candles}
               assetTitle={asset.title}
             />
-            <p className="mt-1 text-body-emphasis text-text-primary tnum">
+            <p className="mt-1 text-body text-text-primary tnum">
               {gbp(value)}
             </p>
             <p className={`mt-0.5 text-meta font-semibold tnum ${tone}`}>
@@ -121,7 +121,7 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
             className="h-10 w-10 shrink-0"
           />
           <div className="min-w-0">
-            <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+            <p className="clamp-1 text-body font-semibold text-text-primary">
               {asset.title}
             </p>
             <p className="clamp-1 flex items-center gap-1.5 text-meta text-text-secondary">
@@ -135,7 +135,7 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
                 <Badge
                   variant="warning"
                   icon="lock"
-                  className="px-2 py-0.5 text-micro"
+                  className="px-2 py-0.5 text-meta"
                 >
                   Until {formatDate(lockup)}
                 </Badge>
@@ -163,10 +163,10 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
             </span>
           ) : null}
         </p>
-        <p className="text-right text-body-emphasis text-text-primary tnum">
+        <p className="text-right text-body text-text-primary tnum">
           {gbp(value)}
         </p>
-        <p className={`text-right text-body-emphasis tnum ${tone}`}>
+        <p className={`text-right text-body tnum ${tone}`}>
           {signedGbp(plGbp)}
           <span className="ml-1.5 text-meta text-text-secondary">
             {signedPct(plPct)}

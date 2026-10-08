@@ -31,7 +31,7 @@ export function CategoryIndex() {
                 href={`/category/${cat.slug}`}
                 className="pressable flex h-14 items-center justify-between px-1 hover:bg-row active:bg-row-pressed"
               >
-                <span className="text-body-emphasis font-medium text-text-primary">
+                <span className="text-body font-medium text-text-primary">
                   {cat.name}
                 </span>
                 <span className="flex items-center gap-2 text-text-muted">
@@ -53,7 +53,7 @@ export function CategoryIndex() {
               onClick={() => setOpenSlug(open ? null : cat.slug)}
               className="pressable flex h-14 w-full items-center justify-between px-1 text-left hover:bg-row active:bg-row-pressed"
             >
-              <span className="text-body-emphasis font-medium text-text-primary">
+              <span className="text-body font-medium text-text-primary">
                 {cat.name}
               </span>
               <span className="flex items-center gap-2 text-text-muted">

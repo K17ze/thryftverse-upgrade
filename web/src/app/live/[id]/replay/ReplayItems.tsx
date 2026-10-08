@@ -114,7 +114,7 @@ export function ReplayItems({ session }: { session: LiveSession }) {
                   />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="clamp-1 block text-body-emphasis text-text-primary">
+                  <span className="clamp-1 block text-body text-text-primary">
                     {item.title}
                   </span>
                   <span className="tnum mt-0.5 block text-meta text-text-muted">

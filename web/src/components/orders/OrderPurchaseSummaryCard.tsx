@@ -38,7 +38,7 @@ export function OrderPurchaseSummaryCard({
 }: OrderPurchaseSummaryCardProps) {
   return (
     <section className="mt-6 border-y border-border-subtle py-4" id="payment">
-      <h2 className="mb-3 text-body-emphasis font-semibold text-text-primary">
+      <h2 className="mb-3 text-body font-semibold text-text-primary">
         {isBuyer ? 'Purchase summary' : 'Sale summary'}
       </h2>
       <Link href={`/item/${order.listingId}`} className="pressable flex items-center gap-3">
@@ -97,7 +97,7 @@ export function OrderPurchaseSummaryCard({
           <dd className="tnum text-text-primary">{formatPrice(detail.protectionFee)}</dd>
         </div>
         <div className="mt-1 flex justify-between border-t border-border-subtle pt-3">
-          <dt className="text-body-emphasis font-semibold text-text-primary">
+          <dt className="text-body font-semibold text-text-primary">
             {isBuyer ? 'Total paid' : 'You earned'}
           </dt>
           <dd className="tnum text-price-list font-bold text-text-primary">

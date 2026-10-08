@@ -44,10 +44,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function BuyerProtectionPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-display font-bold tracking-tight text-text-primary">
+      <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
         Buyer Protection
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Buying pre-loved should feel as safe as buying new. Every order paid
         through ThryftVerse is covered — automatically, on every item, at no
         extra step for you.
@@ -61,7 +61,7 @@ export default function BuyerProtectionPage() {
               {i + 1}
             </span>
             <div>
-              <p className="flex items-center gap-2 text-body-emphasis font-semibold text-text-primary">
+              <p className="flex items-center gap-2 text-body font-semibold text-text-primary">
                 <Icon name={s.icon} size={18} className="text-text-secondary" />
                 {s.title}
               </p>

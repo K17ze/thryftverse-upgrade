@@ -61,7 +61,7 @@ export function BotRow({ bot, variant, onToggle }: BotRowProps) {
           <AgentIcon category={bot.category} name={bot.name} size={22} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="clamp-1 block text-body-emphasis font-medium text-text-primary">
+          <span className="clamp-1 block text-body font-medium text-text-primary">
             {bot.name}
           </span>
           <span className="clamp-1 mt-0.5 block text-caption text-text-secondary">

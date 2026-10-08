@@ -152,7 +152,7 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
         <div className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1">
             <span
-              className={`clamp-1 text-body-emphasis text-text-primary ${
+              className={`clamp-1 text-body text-text-primary ${
                 // Mobile parity (InboxConversationRow nameUnread): read
                 // names sit at body weight, unread steps up to semibold —
                 // the weight delta IS the unread affordance alongside the
@@ -255,7 +255,7 @@ export function ConversationRow({ conversation: c, active, rawUnread, draft }: C
           {unread && !draft ? (
             unreadCount > 1 ? (
               <span
-                className={`flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1 text-micro font-semibold ${
+                className={`flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1 text-meta font-semibold ${
                   muted ? 'bg-surface-alt text-text-muted' : 'bg-brand text-text-inverse'
                 }`}
                 role="img"

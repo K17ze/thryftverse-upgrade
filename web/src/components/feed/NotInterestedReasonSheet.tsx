@@ -53,7 +53,7 @@ export function NotInterestedReasonSheet({
             <AppImage src={cover} alt="" className="aspect-square h-full w-full" sizes="56px" />
           </div>
           <div className="min-w-0">
-            <p className="clamp-2 text-body-emphasis font-semibold text-text-primary">
+            <p className="clamp-2 text-body font-semibold text-text-primary">
               {listing.title}
             </p>
             <p className="mt-0.5 text-meta text-text-muted">Won’t appear again</p>

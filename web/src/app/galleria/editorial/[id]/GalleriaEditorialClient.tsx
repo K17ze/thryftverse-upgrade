@@ -149,7 +149,7 @@ export function GalleriaEditorialClient({
         <h1 className="mt-3 max-w-column whitespace-pre-line text-editorial-display text-text-primary">
           {editorial.title}
         </h1>
-        <p className="mt-3 max-w-compact text-body-large leading-relaxed text-text-secondary">
+        <p className="mt-3 max-w-compact text-body leading-relaxed text-text-secondary">
           {editorial.dek}
         </p>
 
@@ -186,7 +186,7 @@ export function GalleriaEditorialClient({
         {/* Body copy */}
         <div className="mt-7 max-w-column space-y-5">
           {editorial.body.map((paragraph, i) => (
-            <p key={i} className="text-body-large leading-relaxed text-text-secondary">
+            <p key={i} className="text-body leading-relaxed text-text-secondary">
               {paragraph}
             </p>
           ))}

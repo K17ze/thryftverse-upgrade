@@ -117,7 +117,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="clamp-1 block text-body-emphasis font-medium text-text-primary">
+                  <span className="clamp-1 block text-body font-medium text-text-primary">
                     {draft.title}
                   </span>
                   <span className="mt-0.5 block truncate text-meta text-text-muted">
@@ -144,7 +144,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
                 onClick={() => setConfirmDelete(draft)}
                 className="shrink-0 text-text-muted hover:text-danger-text"
               />
-              <span className="tnum w-16 shrink-0 text-right text-body-emphasis font-semibold text-text-primary">
+              <span className="tnum w-16 shrink-0 text-right text-body font-semibold text-text-primary">
                 {formatPrice(draft.price)}
               </span>
             </li>
@@ -160,7 +160,7 @@ export function DraftsView({ onRestart }: DraftsViewProps) {
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Link
           href="/seller-hub/listings"
-          className="pressable inline-flex h-11 items-center rounded-md bg-brand px-5 text-body-emphasis font-semibold text-text-inverse hover:bg-brand-pressed"
+          className="pressable inline-flex h-11 items-center rounded-md bg-brand px-5 text-body font-semibold text-text-inverse hover:bg-brand-pressed"
         >
           Manage listings
         </Link>

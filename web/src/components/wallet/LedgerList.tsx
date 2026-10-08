@@ -140,7 +140,7 @@ export function LedgerRow({
       </div>
       <div className="shrink-0 text-right">
         <p
-          className={`tnum text-body-emphasis font-semibold ${
+          className={`tnum text-body font-semibold ${
             positive ? 'text-coown-up' : 'text-text-primary'
           }`}
         >

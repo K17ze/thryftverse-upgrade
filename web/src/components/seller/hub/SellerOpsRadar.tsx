@@ -40,7 +40,7 @@ export function SellerOpsRadar({ todos, className = '' }: SellerOpsRadarProps) {
               />
               <span className="min-w-0 flex-1">
                 <span
-                  className={`clamp-1 text-body-emphasis font-medium ${
+                  className={`clamp-1 text-body font-medium ${
                     t.tone === 'danger' ? 'text-danger-text' : 'text-text-primary'
                   }`}
                 >

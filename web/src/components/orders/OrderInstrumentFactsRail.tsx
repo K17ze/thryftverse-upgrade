@@ -31,7 +31,7 @@ export function OrderInstrumentFactsRail({
       aria-label="Delivery and payment"
       className="hidden lg:order-2 lg:mt-5 lg:block lg:border-y lg:border-border-subtle lg:py-4"
     >
-      <h2 className="mb-3 text-body-emphasis font-semibold text-text-primary">
+      <h2 className="mb-3 text-body font-semibold text-text-primary">
         Delivery &amp; payment
       </h2>
       <div className="flex items-center justify-between">

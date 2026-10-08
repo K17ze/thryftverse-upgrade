@@ -197,7 +197,7 @@ export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="clamp-1 text-body-emphasis text-text-primary">{auction.title}</p>
+          <p className="clamp-1 text-body text-text-primary">{auction.title}</p>
           {/* Status + bid stack under the title below lg; from lg up they
               lift into their own columns (the meta lines hide there). */}
           <p className={`mt-0.5 flex items-center gap-1 text-caption font-semibold lg:hidden ${info.tone}`}>

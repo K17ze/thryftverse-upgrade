@@ -60,7 +60,7 @@ export function EducationBand() {
         <ol>
           {steps.map((step) => (
             <li key={step.title} className="border-t border-border-subtle py-4">
-              <p className="text-body-emphasis font-semibold text-text-primary">{step.title}</p>
+              <p className="text-body font-semibold text-text-primary">{step.title}</p>
               <p className="mt-0.5 text-body text-text-secondary">{step.copy}</p>
             </li>
           ))}

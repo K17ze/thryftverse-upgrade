@@ -235,7 +235,7 @@ export function PostageView() {
     <>
       {/* Flat summary — the dominant object is the chosen carrier. */}
       <div className="px-4 pb-5 sm:px-5">
-        <p className="text-body-emphasis font-semibold text-text-primary">
+        <p className="text-body font-semibold text-text-primary">
           {selected ? selected.label : 'Choose a default carrier'}
         </p>
         <p className="mt-0.5 text-caption text-text-secondary">

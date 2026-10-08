@@ -134,7 +134,7 @@ export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, o
                   className="pressable flex min-h-11 w-full items-center gap-3 border-b border-border-subtle py-3 text-left"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-body-emphasis font-medium text-text-primary">
+                    <span className="block text-body font-medium text-text-primary">
                       {reason.label}
                     </span>
                     <span className="mt-0.5 block text-caption text-text-muted">

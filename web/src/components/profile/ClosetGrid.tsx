@@ -58,7 +58,7 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
           >
             <span className="flex items-center gap-1.5 text-scrim-text-primary">
               <Icon name="heart" filled size={16} />
-              <span className="tnum text-body-emphasis font-semibold">
+              <span className="tnum text-body font-semibold">
                 {formatCount(item.likes)}
               </span>
             </span>

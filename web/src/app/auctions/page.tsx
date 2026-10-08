@@ -99,13 +99,13 @@ export default function AuctionsPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/auctions/my-bids"
-            className="pressable inline-flex h-11 select-none items-center justify-center gap-2 rounded-md bg-transparent px-5 text-body-emphasis font-medium text-text-primary hover:bg-surface-alt"
+            className="pressable inline-flex h-11 select-none items-center justify-center gap-2 rounded-md bg-transparent px-5 text-body font-medium text-text-primary hover:bg-surface-alt"
           >
             My bids
           </Link>
           <Link
             href="/auctions/create"
-            className="pressable inline-flex h-11 select-none items-center justify-center gap-2 rounded-md bg-brand px-5 text-body-emphasis font-semibold text-text-inverse hover:bg-brand-pressed"
+            className="pressable inline-flex h-11 select-none items-center justify-center gap-2 rounded-md bg-brand px-5 text-body font-semibold text-text-inverse hover:bg-brand-pressed"
           >
             <Icon name="plus" size={18} />
             Create

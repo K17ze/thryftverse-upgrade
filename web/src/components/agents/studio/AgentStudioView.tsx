@@ -170,7 +170,7 @@ export function AgentStudioView() {
           <div className="mt-10 border-t border-border-subtle px-4 pt-5 sm:px-6">
             <div className="flex items-center gap-2">
               <Icon name="info" size={16} className="text-text-secondary" />
-              <p className="text-body-emphasis text-text-primary">
+              <p className="text-body text-text-primary">
                 What agents can and cannot do
               </p>
             </div>

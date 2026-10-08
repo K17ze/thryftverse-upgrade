@@ -50,7 +50,7 @@ export function WalletDisclosureSection({
           size={18}
           className={statusKnown && safeguarded ? 'text-coown-up' : 'text-text-muted'}
         />
-        <h3 className="text-body-emphasis font-semibold text-text-primary">{title}</h3>
+        <h3 className="text-body font-semibold text-text-primary">{title}</h3>
       </div>
 
       <p className="mt-2 text-caption text-text-muted leading-relaxed">

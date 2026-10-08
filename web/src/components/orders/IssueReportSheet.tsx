@@ -90,7 +90,7 @@ export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: 
       className="pressable flex min-h-11 w-full items-center gap-3 border-b border-border-subtle py-3 text-left"
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-body-emphasis font-medium text-text-primary">
+        <span className="block text-body font-medium text-text-primary">
           {category.label}
         </span>
         <span className="mt-0.5 block text-caption text-text-muted">{category.description}</span>
@@ -157,7 +157,7 @@ export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: 
           <button
             type="button"
             onClick={handleClose}
-            className="pressable flex-1 rounded-md border border-border py-3 text-body-emphasis font-medium text-text-secondary"
+            className="pressable flex-1 rounded-md border border-border py-3 text-body font-medium text-text-secondary"
           >
             Cancel
           </button>
@@ -174,7 +174,7 @@ export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: 
               onSelect(selected, note.trim(), uris);
               reset();
             }}
-            className="pressable flex-1 rounded-md bg-brand py-3 text-body-emphasis font-semibold text-text-inverse disabled:opacity-50"
+            className="pressable flex-1 rounded-md bg-brand py-3 text-body font-semibold text-text-inverse disabled:opacity-50"
           >
             {uploading ? 'Uploading…' : 'Continue'}
           </button>

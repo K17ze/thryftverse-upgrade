@@ -81,7 +81,7 @@ export function SmartSellCard({ listingId, listingPrice }: SmartSellCardProps) {
           className={policy?.enabled ? 'text-brand' : 'text-text-secondary'}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="text-body-strong text-text-primary">Smart Sell</h2>
+          <h2 className="text-body font-semibold text-text-primary">Smart Sell</h2>
           <p className="mt-0.5 truncate text-meta tnum text-text-muted">{summary}</p>
         </div>
         <Switch

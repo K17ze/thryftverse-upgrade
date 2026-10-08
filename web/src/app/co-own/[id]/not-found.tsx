@@ -13,7 +13,7 @@ export default function CoOwnAssetNotFound() {
       </p>
       <Link
         href="/co-own"
-        className="pressable mt-5 inline-flex h-11 items-center justify-center rounded-md border border-border px-5 text-body-emphasis font-semibold text-text-primary"
+        className="pressable mt-5 inline-flex h-11 items-center justify-center rounded-md border border-border px-5 text-body font-semibold text-text-primary"
       >
         Browse Co-Own
       </Link>

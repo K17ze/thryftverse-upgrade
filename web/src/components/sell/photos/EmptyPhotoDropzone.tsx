@@ -27,7 +27,7 @@ export function EmptyPhotoDropzone({
         }`}
       >
         <Icon name="camera" size={32} className="text-text-muted" />
-        <span className="text-body-emphasis font-medium text-text-primary">
+        <span className="text-body font-medium text-text-primary">
           Add photos
         </span>
         <span className="text-caption text-text-muted">

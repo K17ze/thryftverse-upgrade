@@ -20,7 +20,7 @@ function MetricCell({
       }`}
     >
       <dt className="text-meta text-text-muted">{label}</dt>
-      <dd className="tnum mt-0.5 text-body-emphasis font-semibold text-text-primary">{value}</dd>
+      <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">{value}</dd>
       {href ? (
         <Link
           href={href}

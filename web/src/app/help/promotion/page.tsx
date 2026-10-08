@@ -35,10 +35,10 @@ const RELATED = [
 export default function PromotionHelpPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-display font-bold tracking-tight text-text-primary">
+      <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
         Promoted listings
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         A flat daily fee puts your item into labelled Sponsored slots. That’s
         the entire model — no bidding, no per-click pricing, no cut of the sale.
       </p>
@@ -101,7 +101,7 @@ export default function PromotionHelpPage() {
               href={l.href}
               className="pressable flex min-h-11 items-center justify-between gap-4 py-2.5"
             >
-              <span className="text-body-emphasis font-medium text-text-primary">{l.label}</span>
+              <span className="text-body font-medium text-text-primary">{l.label}</span>
               <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
             </Link>
           ))}

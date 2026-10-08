@@ -91,7 +91,7 @@ export function PortfolioSettlementsSection({ assetTitle }: PortfolioSettlements
                     <div className="min-w-0">
                       <Link
                         href={`/co-own/${s.assetId}`}
-                        className="pressable clamp-1 block text-body-emphasis font-semibold text-text-primary"
+                        className="pressable clamp-1 block text-body font-semibold text-text-primary"
                       >
                         {assetTitle(s.assetId)}
                       </Link>
@@ -105,7 +105,7 @@ export function PortfolioSettlementsSection({ assetTitle }: PortfolioSettlements
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-body-emphasis text-text-primary tnum">{signedGbp(net)}</p>
+                      <p className="text-body text-text-primary tnum">{signedGbp(net)}</p>
                       <Badge variant={status.variant} className="mt-1">
                         {status.label}
                       </Badge>
@@ -116,7 +116,7 @@ export function PortfolioSettlementsSection({ assetTitle }: PortfolioSettlements
                     <div className="min-w-0">
                       <Link
                         href={`/co-own/${s.assetId}`}
-                        className="pressable clamp-1 block text-body-emphasis font-semibold text-text-primary"
+                        className="pressable clamp-1 block text-body font-semibold text-text-primary"
                       >
                         {assetTitle(s.assetId)}
                       </Link>
@@ -127,7 +127,7 @@ export function PortfolioSettlementsSection({ assetTitle }: PortfolioSettlements
                     </div>
                     <p className="text-right text-body text-text-secondary tnum">{gbp(s.notionalGbp)}</p>
                     <p className="text-right text-body text-text-secondary tnum">{gbp(s.feeGbp)}</p>
-                    <p className="text-right text-body-emphasis text-text-primary tnum">{signedGbp(net)}</p>
+                    <p className="text-right text-body text-text-primary tnum">{signedGbp(net)}</p>
                     <p>
                       <Badge variant={status.variant}>{status.label}</Badge>
                     </p>

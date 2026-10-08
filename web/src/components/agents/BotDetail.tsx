@@ -133,7 +133,7 @@ export function BotDetail({ botId }: { botId: string }) {
           <AgentIcon category={bot.category} name={bot.name} size={24} />
         </span>
         <div className="min-w-0">
-          <p className="text-body-emphasis font-medium text-text-primary">{bot.purpose}</p>
+          <p className="text-body font-medium text-text-primary">{bot.purpose}</p>
           <p className="mt-0.5 text-caption text-text-muted">{meta}</p>
         </div>
       </div>

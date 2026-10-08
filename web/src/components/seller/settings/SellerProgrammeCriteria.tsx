@@ -150,7 +150,7 @@ export function SellerProgrammeCriteria({ programme }: { programme: SellerProgra
             </span>
             <span className="shrink-0 text-right">
               <span
-                className={`tnum text-body-emphasis font-semibold ${
+                className={`tnum text-body font-semibold ${
                   r.met ? 'text-text-primary' : 'text-warning-text'
                 }`}
               >

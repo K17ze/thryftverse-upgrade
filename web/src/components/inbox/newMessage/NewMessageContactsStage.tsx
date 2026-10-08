@@ -71,7 +71,7 @@ export function NewMessageContactsStage({
           >
             <Icon name="people" size={20} className="shrink-0 text-text-secondary" />
             <span className="min-w-0 flex-1">
-              <span className="block text-body-emphasis font-semibold text-text-primary">
+              <span className="block text-body font-semibold text-text-primary">
                 Start group chat
               </span>
               <span className="block text-meta text-text-muted">
@@ -114,7 +114,7 @@ export function NewMessageContactsStage({
                   <Avatar src={c.avatar} name={c.name} size={40} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1">
-                      <span className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+                      <span className="clamp-1 text-body font-semibold text-text-primary">
                         {c.name}
                       </span>
                       {c.verified ? (

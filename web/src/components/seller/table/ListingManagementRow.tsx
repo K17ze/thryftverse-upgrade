@@ -86,13 +86,13 @@ export function ListingItemCell({ row }: RowCellProps) {
 
       <div className="min-w-0 flex-1">
         {draft ? (
-          <p className="clamp-1 text-body-emphasis font-medium text-text-primary">
+          <p className="clamp-1 text-body font-medium text-text-primary">
             {listing.title || 'Untitled draft'}
           </p>
         ) : (
           <Link
             href={`/seller-hub/listings/${listing.id}`}
-            className="pressable clamp-1 block text-body-emphasis font-medium text-text-primary"
+            className="pressable clamp-1 block text-body font-medium text-text-primary"
           >
             {listing.title}
           </Link>
@@ -185,7 +185,7 @@ export function ListingStatusCell({ row }: RowCellProps) {
 export function ListingPriceCell({ row }: RowCellProps) {
   const { listing } = row;
   return (
-    <span className="tnum text-body-emphasis font-semibold text-text-primary">
+    <span className="tnum text-body font-semibold text-text-primary">
       {listing.price > 0 ? formatPrice(listing.price) : '—'}
     </span>
   );

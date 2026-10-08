@@ -35,7 +35,7 @@ export function AuctionScheduleRow({ auction }: { auction: AuctionViewModel }) {
           <p className="tnum text-label text-text-secondary">
             {formatScheduled(auction.startsAt)}
           </p>
-          <p className="clamp-1 mt-0.5 text-body-emphasis text-text-primary">
+          <p className="clamp-1 mt-0.5 text-body text-text-primary">
             {auction.title}
           </p>
           <p className="tnum mt-0.5 text-meta text-text-muted">
@@ -124,7 +124,7 @@ export function AuctionResultRow({
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="clamp-1 text-body-emphasis text-text-primary">{auction.title}</p>
+          <p className="clamp-1 text-body text-text-primary">{auction.title}</p>
           <p className={`mt-0.5 text-caption font-semibold ${RESULT_TONE[outcome.key]}`}>
             {outcome.label}
             {auction.bidCount > 0

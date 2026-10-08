@@ -177,7 +177,7 @@ export function StudioApprovalsSection({
             return (
               <li key={approval.id} className="py-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="min-w-0 text-body-emphasis text-text-primary">
+                  <p className="min-w-0 text-body text-text-primary">
                     {name}
                   </p>
                   <span className="tnum shrink-0 text-caption text-text-muted">

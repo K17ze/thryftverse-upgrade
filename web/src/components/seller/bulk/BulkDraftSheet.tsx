@@ -132,7 +132,7 @@ export function BulkDraftSheet({ open, draft, onSave, onClose }: BulkDraftSheetP
                 className="pressable flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-text-muted hover:border-text-muted hover:text-text-primary"
               >
                 <Icon name="camera" size={18} />
-                <span className="text-micro">Add</span>
+                <span className="text-meta">Add</span>
               </button>
             </li>
           ) : null}

@@ -79,7 +79,7 @@ const ResultTile = memo(function ResultTile({
         <span
           aria-label={`Best match for framed object ${objectIndex + 1}`}
           title={`Best match for framed object ${objectIndex + 1}`}
-          className="tnum pointer-events-none absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-overlay text-[11px] font-semibold text-scrim-text-primary"
+          className="tnum pointer-events-none absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-overlay text-meta font-semibold text-scrim-text-primary"
         >
           {objectIndex + 1}
         </span>

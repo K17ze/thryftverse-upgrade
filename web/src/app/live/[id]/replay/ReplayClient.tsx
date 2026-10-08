@@ -154,7 +154,7 @@ export function ReplayClient({
         {seller?.username ? (
           <span className="inline-flex min-w-0 items-center gap-2">
             <Avatar src={seller.avatar} name={seller.username} size={24} />
-            <span className="clamp-1 text-body-emphasis text-text-primary">
+            <span className="clamp-1 text-body text-text-primary">
               @{seller.username}
             </span>
             {seller.isVerified ? (

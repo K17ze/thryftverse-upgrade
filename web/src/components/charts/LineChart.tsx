@@ -199,9 +199,9 @@ export function LineChart({
           <p className="tnum text-numeric-meta text-text-primary">
             {formatValue(current.point.value)}
           </p>
-          <p className="text-micro text-text-muted">{current.point.label}</p>
+          <p className="text-meta text-text-muted">{current.point.label}</p>
           {current.point.hint ? (
-            <p className="text-micro text-text-muted">{current.point.hint}</p>
+            <p className="text-meta text-text-muted">{current.point.hint}</p>
           ) : null}
         </ChartTooltip>
       ) : null}

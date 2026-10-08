@@ -97,7 +97,7 @@ export function ConvertFormSection({
             }
             className="tnum h-12 min-w-0 flex-1 bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted"
           />
-          <span className="shrink-0 text-body-emphasis font-bold text-text-primary">
+          <span className="shrink-0 text-body font-bold text-text-primary">
             {direction === 'ize_to_gbp' ? '1ZE' : pocketCurrency}
           </span>
         </div>
@@ -191,7 +191,7 @@ export function ConvertFormSection({
                   : `${formatIze(quote.net)} 1ZE`
                 : '0.00'}
             </span>
-            <span className="shrink-0 text-body-emphasis font-bold text-text-primary">
+            <span className="shrink-0 text-body font-bold text-text-primary">
               {direction === 'ize_to_gbp' ? pocketCurrency : '1ZE'}
             </span>
           </div>

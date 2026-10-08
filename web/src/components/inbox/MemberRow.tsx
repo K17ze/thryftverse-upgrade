@@ -52,7 +52,7 @@ export function MemberRow({
         <Avatar src={avatarUrl} name={name} size={40} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+            <span className="clamp-1 text-body font-semibold text-text-primary">
               {name}
             </span>
             {isYou ? <span className="text-meta text-text-muted">(You)</span> : null}

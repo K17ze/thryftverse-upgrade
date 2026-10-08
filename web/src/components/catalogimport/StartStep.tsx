@@ -114,7 +114,7 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
         }`}
       >
         <Icon name="download" size={22} className="text-text-muted" />
-        <span className="mt-3 text-body-emphasis font-medium text-text-primary">
+        <span className="mt-3 text-body font-medium text-text-primary">
           {reading ? 'Reading file…' : 'Drop a CSV file, or browse'}
         </span>
         <span className="mt-1.5 max-w-copy text-meta text-text-muted">{CSV_FORMAT_NOTE}</span>
@@ -183,7 +183,7 @@ export function StartStep({ draftsCount, onSourceReady, onViewDrafts }: StartSte
           className="pressable mt-8 flex w-full items-center gap-3 border-t border-border-subtle py-4 text-left"
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-body-emphasis font-medium text-text-primary">
+            <span className="block text-body font-medium text-text-primary">
               {draftsCount} imported draft{draftsCount === 1 ? '' : 's'}
             </span>
             <span className="mt-0.5 block text-meta text-text-muted">

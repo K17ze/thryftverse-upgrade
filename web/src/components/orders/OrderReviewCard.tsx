@@ -97,7 +97,7 @@ export function OrderReviewCard({ review, busy = false, onSubmit }: Props) {
               setComposing(true);
             }}
             disabled={busy}
-            className="pressable mt-1.5 flex min-h-11 items-center gap-2 py-1 text-body-emphasis font-medium text-commerce-trust disabled:opacity-50"
+            className="pressable mt-1.5 flex min-h-11 items-center gap-2 py-1 text-body font-medium text-commerce-trust disabled:opacity-50"
           >
             <Icon name="edit" size={16} />
             Edit response
@@ -110,7 +110,7 @@ export function OrderReviewCard({ review, busy = false, onSubmit }: Props) {
           type="button"
           onClick={() => setComposing(true)}
           disabled={busy}
-          className="pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body-emphasis font-medium text-commerce-trust disabled:opacity-50"
+          className="pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body font-medium text-commerce-trust disabled:opacity-50"
         >
           <Icon name="chat" size={18} />
           Respond to this review

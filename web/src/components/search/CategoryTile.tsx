@@ -67,7 +67,7 @@ export function CategoryTile({
             />
           </div>
           <span className="block px-0.5 pt-2">
-            <span className="block text-body-emphasis font-medium text-text-primary">
+            <span className="block text-body font-medium text-text-primary">
               {name}
             </span>
             {count ? (
@@ -81,7 +81,7 @@ export function CategoryTile({
         // No real cover — an honest flat text tile on the alt surface:
         // the department name and its live count carry the whole tile.
         <span className="flex h-full w-full flex-col items-center justify-center rounded-xl bg-surface-alt px-3 text-center">
-          <span className="text-body-emphasis font-medium text-text-primary">
+          <span className="text-body font-medium text-text-primary">
             {name}
           </span>
           {count ? (

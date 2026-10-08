@@ -71,7 +71,7 @@ export function HostPinnedRail({ pinIds, candidates, max, onChange }: HostPinned
                 className="h-full w-full"
               />
               <span
-                className={`absolute left-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm text-micro font-bold ${
+                className={`absolute left-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm text-meta font-bold ${
                   i === 0 ? 'bg-scrim-text-primary text-scrim-ink' : 'bg-media-overlay-scrim text-scrim-text-primary'
                 }`}
                 title={i === 0 ? 'On the table' : `Lot ${i + 1}`}

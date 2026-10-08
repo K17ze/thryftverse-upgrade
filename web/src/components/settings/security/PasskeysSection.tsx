@@ -132,7 +132,7 @@ export function PasskeysSection() {
   if (!webAuthnAvailable) {
     return (
       <div className="px-4 py-3.5 sm:px-5">
-        <p className="text-body-emphasis text-text-primary">Passkeys</p>
+        <p className="text-body text-text-primary">Passkeys</p>
         <p className="mt-0.5 text-caption text-text-muted">
           Not supported by this browser — passkeys need WebAuthn. Try a current
           version of Chrome, Edge or Safari.
@@ -163,7 +163,7 @@ export function PasskeysSection() {
         <div key={p.credentialId} className="flex items-center gap-3 px-4 py-3 sm:px-5">
           <Icon name="fingerprint" size={20} className="shrink-0 text-text-secondary" />
           <div className="min-w-0 flex-1">
-            <p className="clamp-1 text-body-emphasis text-text-primary">{p.name ?? 'Passkey'}</p>
+            <p className="clamp-1 text-body text-text-primary">{p.name ?? 'Passkey'}</p>
             <p className="text-caption text-text-muted">
               Added{' '}
               {new Date(p.createdAt).toLocaleDateString('en-GB', {

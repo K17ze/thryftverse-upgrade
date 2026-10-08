@@ -150,7 +150,7 @@ export function CreateCollectionSheet({
                     className={selected ? 'text-text-primary' : 'text-text-muted'}
                   />
                   <span className="min-w-0">
-                    <span className="block text-body-emphasis font-semibold text-text-primary">
+                    <span className="block text-body font-semibold text-text-primary">
                       {opt.title}
                     </span>
                     <span className="block text-meta text-text-muted">{opt.subtitle}</span>

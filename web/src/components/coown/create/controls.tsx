@@ -88,7 +88,7 @@ export function CheckRow({ checked, onChange, label, aside }: CheckRowProps) {
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
+      className="pressable flex h-11 items-center gap-2.5 self-start text-body font-medium text-text-primary"
     >
       <CheckMark checked={checked} />
       {label}

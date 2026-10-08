@@ -32,7 +32,7 @@ export function ReplayStage({
       {playbackFailed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
           <Icon name="warning" size={32} className="text-scrim-text-secondary" />
-          <p className="text-body-emphasis font-semibold text-scrim-text-primary">
+          <p className="text-body font-semibold text-scrim-text-primary">
             Couldn’t play this replay
           </p>
           <p className="max-w-bubble text-caption text-scrim-text-secondary">

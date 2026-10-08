@@ -37,7 +37,7 @@ export function PosterBottomScrim({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent px-4 pb-6 pt-14">
       {caption ? (
-        <p className="text-body-large font-medium text-scrim-text-primary">{caption}</p>
+        <p className="text-body font-medium text-scrim-text-primary">{caption}</p>
       ) : null}
       {story ? (
         <p className="mt-1.5 text-meta text-scrim-text-secondary">

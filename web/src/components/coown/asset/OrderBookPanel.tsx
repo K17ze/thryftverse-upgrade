@@ -140,7 +140,7 @@ export function OrderBookPanel({
             type="button"
             aria-pressed={view === v.value}
             onClick={() => setView(v.value)}
-            className={`pressable relative pb-2 text-body-emphasis ${
+            className={`pressable relative pb-2 text-body ${
               view === v.value
                 ? 'font-semibold text-text-primary'
                 : 'text-text-secondary hover:text-text-primary'

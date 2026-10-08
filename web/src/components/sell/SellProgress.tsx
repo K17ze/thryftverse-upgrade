@@ -71,7 +71,7 @@ export function SellProgress({ steps }: SellProgressProps) {
                     tint, current gets the fill; pending steps are plain
                     numerals, not circled chrome. */}
                 <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center text-micro font-semibold ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center text-meta font-semibold ${
                     step.done
                       ? 'rounded-full bg-success-subtle text-success-text'
                       : isCurrent

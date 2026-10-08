@@ -16,8 +16,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const SIZES: Record<Size, string> = {
   sm: 'h-9 px-3.5 text-caption gap-1.5',
-  md: 'h-11 px-5 text-body-emphasis gap-2',
-  lg: 'h-13 px-6 text-body-emphasis gap-2',
+  md: 'h-11 px-5 text-body gap-2',
+  lg: 'h-13 px-6 text-body gap-2',
 };
 
 const VARIANTS: Record<Variant, string> = {

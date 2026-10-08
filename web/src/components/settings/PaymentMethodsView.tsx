@@ -57,7 +57,7 @@ function MethodRow({
         className="shrink-0 text-text-secondary"
       />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-body-emphasis font-medium text-text-primary">
+        <p className="flex items-center gap-2 text-body font-medium text-text-primary">
           {methodLabel(method)}
           {method.isDefault ? (
             <span className="text-meta text-text-muted">Default</span>

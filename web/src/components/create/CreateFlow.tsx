@@ -197,7 +197,7 @@ export function CreateFlow() {
             >
               <Icon name={choice.icon} size={22} className="shrink-0 text-text-secondary" />
               <span className="min-w-0 flex-1">
-                <span className="block text-body-emphasis font-semibold text-text-primary">{choice.title}</span>
+                <span className="block text-body font-semibold text-text-primary">{choice.title}</span>
                 <span className="mt-0.5 block text-caption text-text-secondary">{choice.sub}</span>
               </span>
               <Icon name="forward" size={18} className="shrink-0 text-text-muted" />
@@ -226,7 +226,7 @@ export function CreateFlow() {
         >
           <Icon name="pricetag" size={22} className="shrink-0 text-text-secondary" />
           <span className="min-w-0 flex-1">
-            <span className="block text-body-emphasis font-semibold text-text-primary">Sell an item</span>
+            <span className="block text-body font-semibold text-text-primary">Sell an item</span>
             <span className="mt-0.5 block text-caption text-text-secondary">List something from your closet</span>
           </span>
           <Icon name="forward" size={18} className="shrink-0 text-text-muted" />
@@ -292,7 +292,7 @@ export function CreateFlow() {
                     />
                   )}
                   <span className="min-w-0">
-                    <span className="clamp-1 block text-body-emphasis font-medium text-text-primary">
+                    <span className="clamp-1 block text-body font-medium text-text-primary">
                       {draft.kind === 'look' ? draft.title || 'Untitled look' : draft.caption || 'Poster draft'}
                     </span>
                     <span className="mt-0.5 block text-caption text-text-muted">

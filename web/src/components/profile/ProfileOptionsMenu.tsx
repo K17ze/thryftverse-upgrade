@@ -223,7 +223,7 @@ export function ProfileOptionsMenu({ user, viewer, onShareProfile }: ProfileOpti
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="share" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">Share profile</span>
+                <span className="flex-1 text-body font-medium">Share profile</span>
               </button>
             </li>
             <li>
@@ -239,7 +239,7 @@ export function ProfileOptionsMenu({ user, viewer, onShareProfile }: ProfileOpti
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="link" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">Copy link</span>
+                <span className="flex-1 text-body font-medium">Copy link</span>
               </button>
             </li>
             <li aria-hidden className="my-1 border-b border-border-subtle" />
@@ -253,7 +253,7 @@ export function ProfileOptionsMenu({ user, viewer, onShareProfile }: ProfileOpti
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name={muted ? 'notifications' : 'notificationsOff'} size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   {muted ? `Unmute @${user.username}` : `Mute @${user.username}`}
                 </span>
               </button>
@@ -266,7 +266,7 @@ export function ProfileOptionsMenu({ user, viewer, onShareProfile }: ProfileOpti
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name={restricted ? 'eye' : 'eyeOff'} size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   {restricted ? `Unrestrict @${user.username}` : `Restrict @${user.username}`}
                 </span>
               </button>
@@ -279,7 +279,7 @@ export function ProfileOptionsMenu({ user, viewer, onShareProfile }: ProfileOpti
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name={blocked ? 'personAdd' : 'ban'} size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   {blocked ? `Unblock @${user.username}` : `Block @${user.username}`}
                 </span>
               </button>
@@ -294,7 +294,7 @@ export function ProfileOptionsMenu({ user, viewer, onShareProfile }: ProfileOpti
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="flag" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   Report @{user.username}
                 </span>
                 <Icon name="forward" size={16} className="text-text-muted" />

@@ -191,7 +191,7 @@ export function ProfileHeroIdentity({
           old row alignment padding. */}
       <div className="min-w-0 flex-1 lg:w-full">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <h1 className="text-item-title font-bold text-text-primary sm:text-screen-title lg:text-hero">
+          <h1 className="text-item-title font-bold text-text-primary sm:text-screen-title lg:text-screen-title">
             {displayName ?? user.username}
           </h1>
           {user.isVerified ? (

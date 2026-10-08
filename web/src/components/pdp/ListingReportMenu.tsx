@@ -146,7 +146,7 @@ export function ListingReportMenu({ listing, items, className }: ListingReportMe
                   className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
                 >
                   <Icon name={item.icon} size={20} />
-                  <span className="flex-1 text-body-emphasis font-medium">
+                  <span className="flex-1 text-body font-medium">
                     {item.label}
                   </span>
                 </button>
@@ -162,7 +162,7 @@ export function ListingReportMenu({ listing, items, className }: ListingReportMe
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="flag" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">
+                <span className="flex-1 text-body font-medium">
                   Report this item
                 </span>
                 <Icon name="forward" size={16} className="text-text-muted" />
@@ -195,7 +195,7 @@ export function ListingReportMenu({ listing, items, className }: ListingReportMe
                   className="pressable flex min-h-11 w-full items-center gap-3 py-2.5 text-left"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-body-emphasis font-medium text-text-primary">
+                    <span className="block text-body font-medium text-text-primary">
                       {r.label}
                     </span>
                     <span className="block text-caption text-text-muted">

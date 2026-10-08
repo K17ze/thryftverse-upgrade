@@ -30,7 +30,7 @@ export function AssetMobileTradeDock({
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-body-emphasis font-semibold text-text-primary tnum">
+          <p className="text-body font-semibold text-text-primary tnum">
             {gbp(coOwnMarkGbp(asset))}
           </p>
           <MovePill pct={asset.marketMovePct24h} className="mt-0.5" />

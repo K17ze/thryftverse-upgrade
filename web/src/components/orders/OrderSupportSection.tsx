@@ -45,7 +45,7 @@ function HelpRow({
     >
       <Icon name={icon} size={20} className="shrink-0 text-text-secondary" />
       <span className="min-w-0 flex-1">
-        <span className="block text-body-emphasis font-medium text-text-primary">{label}</span>
+        <span className="block text-body font-medium text-text-primary">{label}</span>
         {detail ? (
           <span className="mt-0.5 block text-caption text-text-muted">{detail}</span>
         ) : null}
@@ -64,7 +64,7 @@ export function OrderSupportSection({
 }: Props) {
   return (
     <div>
-      <h2 className="mb-1 text-body-emphasis font-semibold text-text-primary">Need help?</h2>
+      <h2 className="mb-1 text-body font-semibold text-text-primary">Need help?</h2>
       {openTicket ? (
         <HelpRow
           icon="help"

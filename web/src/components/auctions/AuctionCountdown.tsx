@@ -114,12 +114,12 @@ export function AuctionCountdownClock({
   const at = absoluteLabel(lifecycle === 'upcoming' ? startsAt : endsAt);
 
   const tone = ended
-    ? 'text-body-emphasis font-semibold text-text-muted'
+    ? 'text-body font-semibold text-text-muted'
     : final
       ? 'tnum text-price-list font-bold text-danger-text'
       : soon
-        ? 'tnum text-body-emphasis font-semibold text-warning-text'
-        : 'tnum text-body-emphasis font-semibold text-text-primary';
+        ? 'tnum text-body font-semibold text-warning-text'
+        : 'tnum text-body font-semibold text-text-primary';
 
   return (
     <div className="flex flex-col gap-0.5" role="timer">

@@ -111,7 +111,7 @@ export function ShopBoostSection({
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-body-emphasis font-medium text-text-primary">
+            <h2 className="text-body font-medium text-text-primary">
               Boost shop
             </h2>
             {isOn ? <Badge variant="success">On</Badge> : null}
@@ -152,7 +152,7 @@ export function ShopBoostSection({
                       aria-expanded={listingsOpen}
                       aria-controls="boost-enrolments"
                       onClick={() => setListingsOpen((v) => !v)}
-                      className="pressable -ml-1 inline-flex items-center gap-1.5 rounded px-1 py-1 text-body-emphasis font-medium text-text-primary"
+                      className="pressable -ml-1 inline-flex items-center gap-1.5 rounded px-1 py-1 text-body font-medium text-text-primary"
                     >
                       Listings
                       <span className="tnum text-meta font-normal text-text-muted">
@@ -189,7 +189,7 @@ export function ShopBoostSection({
                               <div className="min-w-0 flex-1">
                                 <Link
                                   href={`/item/${e.listingId}`}
-                                  className="pressable clamp-1 text-body-emphasis font-medium text-text-primary"
+                                  className="pressable clamp-1 text-body font-medium text-text-primary"
                                 >
                                   {title}
                                 </Link>

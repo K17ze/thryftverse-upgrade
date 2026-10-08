@@ -21,7 +21,7 @@ function MetricRow({ label, value, last }: { label: string; value: string; last?
   return (
     <div className={`flex items-baseline justify-between py-3 ${last ? '' : 'border-b border-border-subtle'}`}>
       <span className="text-body text-text-secondary">{label}</span>
-      <span className="tnum text-body-emphasis font-semibold text-text-primary">{value}</span>
+      <span className="tnum text-body font-semibold text-text-primary">{value}</span>
     </div>
   );
 }

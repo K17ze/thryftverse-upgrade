@@ -131,7 +131,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
         {/* Info column — BuyPanel's grammar minus the commerce actions. */}
         <div className="flex min-w-0 flex-col">
           {draft.brand.trim() ? (
-            <span className="text-body-emphasis font-semibold text-text-secondary">
+            <span className="text-body font-semibold text-text-secondary">
               {draft.brand.trim()}
             </span>
           ) : null}
@@ -197,7 +197,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
           <div className="flex items-center gap-3 border-b border-border-subtle py-4">
             <Avatar src={seller.avatar} name={seller.username} size={44} />
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 text-body-emphasis text-text-primary">
+              <p className="flex items-center gap-1 text-body text-text-primary">
                 <span className="clamp-1">@{seller.username}</span>
                 {seller.isVerified ? (
                   <Icon name="verified" size={14} className="shrink-0 text-commerce-trust" />
@@ -226,7 +226,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
           {/* Details ledger — same hairline rows as the PDP. */}
           {details.length ? (
             <section className="border-b border-border-subtle py-4" aria-label="Item details">
-              <h3 className="mb-1 text-body-emphasis font-semibold text-text-primary">
+              <h3 className="mb-1 text-body font-semibold text-text-primary">
                 Item details
               </h3>
               <dl>
@@ -249,7 +249,7 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
               labelled claim strip, never a verified badge. */}
           {sustainabilityLabels.length ? (
             <section className="border-b border-border-subtle py-4" aria-label="Sustainability">
-              <h3 className="mb-1 flex items-center gap-1.5 text-body-emphasis font-semibold text-text-primary">
+              <h3 className="mb-1 flex items-center gap-1.5 text-body font-semibold text-text-primary">
                 <Icon name="leaf" size={16} className="text-success-text" />
                 Sustainability
               </h3>

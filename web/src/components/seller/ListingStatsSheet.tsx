@@ -37,7 +37,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between py-3">
       <dt className="text-body text-text-secondary">{label}</dt>
-      <dd className="tnum text-body-emphasis font-semibold text-text-primary">{value}</dd>
+      <dd className="tnum text-body font-semibold text-text-primary">{value}</dd>
     </div>
   );
 }

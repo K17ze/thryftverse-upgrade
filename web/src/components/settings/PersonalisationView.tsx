@@ -170,7 +170,7 @@ export function PersonalisationView() {
                   >
                     <span className="flex items-center justify-between">
                       <span
-                        className={`text-body-emphasis ${
+                        className={`text-body ${
                           selected ? 'font-medium text-text-primary' : 'text-text-secondary'
                         }`}
                       >

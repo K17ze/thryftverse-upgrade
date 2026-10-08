@@ -72,7 +72,7 @@ export default function SellerAuctionsPage() {
         <h1 className="text-screen-title text-text-primary">Auctions</h1>
         <Link
           href="/auctions/create"
-          className="pressable inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-4 text-body-emphasis font-semibold text-text-inverse hover:bg-brand-pressed"
+          className="pressable inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-4 text-body font-semibold text-text-inverse hover:bg-brand-pressed"
         >
           <Icon name="plus" size={16} />
           Create

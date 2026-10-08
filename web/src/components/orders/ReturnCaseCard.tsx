@@ -62,7 +62,7 @@ export function ReturnCaseCard({
       <div className="flex items-center gap-3">
         <Icon name={statusIcon} size={20} className={statusColor} />
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis font-medium text-text-primary">
+          <p className="text-body font-medium text-text-primary">
             {getReturnCaseStatusLabel(returnCase)}
           </p>
           <p className="tnum text-caption text-text-muted">
@@ -99,7 +99,7 @@ export function ReturnCaseCard({
           type="button"
           onClick={onStepIn}
           disabled={isSubmitting}
-          className="pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body-emphasis font-medium text-commerce-trust disabled:opacity-50"
+          className="pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body font-medium text-commerce-trust disabled:opacity-50"
         >
           <Icon name="shield" size={18} />
           {isSubmitting ? 'Requesting…' : 'Ask Thryft to step in'}
@@ -117,7 +117,7 @@ export function ReturnCaseCard({
           href={returnCase.returnLabelUrl}
           target="_blank"
           rel="noreferrer"
-          className="pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body-emphasis font-medium text-commerce-trust"
+          className="pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body font-medium text-commerce-trust"
         >
           <Icon name="pricetag" size={16} />
           <span className="flex-1">Return shipping label</span>

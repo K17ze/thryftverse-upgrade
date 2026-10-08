@@ -87,7 +87,7 @@ export function UnknownOutcomeState({
       />
       <h2
         className={`${
-          compact ? 'text-body-emphasis' : 'text-section-title'
+          compact ? 'text-body' : 'text-section-title'
         } font-semibold text-text-primary`}
       >
         We&apos;re not sure that went through

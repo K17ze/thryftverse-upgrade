@@ -10,7 +10,7 @@ export type ProfileStatKey = 'items' | 'sold' | 'reviews';
 export function Stat({ value, label }: { value: number; label: string }) {
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className="tnum text-body-emphasis font-bold text-text-primary">
+      <span className="tnum text-body font-bold text-text-primary">
         {formatCount(value)}
       </span>
       <span className="text-body text-text-muted">{label}</span>

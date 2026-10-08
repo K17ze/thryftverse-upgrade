@@ -48,7 +48,7 @@ export function WireState({ bot }: { bot: AgentBot }) {
     <div className="border-y border-border-subtle px-4 py-4 sm:px-6">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-body-emphasis text-text-primary">
+          <p className="text-body text-text-primary">
             {statusLabel}
           </p>
           <p className="mt-0.5 text-caption text-text-muted">
@@ -109,7 +109,7 @@ export function FixtureInstallState({ bot }: { bot: AgentBot }) {
       {bot.installed ? (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">
+            <p className="text-body text-text-primary">
               {bot.enabled ? 'Running' : 'Paused'}
             </p>
             <p className="mt-0.5 text-caption text-text-muted">
@@ -132,7 +132,7 @@ export function FixtureInstallState({ bot }: { bot: AgentBot }) {
       ) : (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-body-emphasis text-text-primary">Not installed</p>
+            <p className="text-body text-text-primary">Not installed</p>
             <p className="mt-0.5 text-caption text-text-muted">
               Install it and it runs on the permissions below — nothing more.
             </p>

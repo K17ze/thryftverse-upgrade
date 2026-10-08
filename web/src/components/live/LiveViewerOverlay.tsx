@@ -226,7 +226,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar src={seller?.avatar} name={seller?.username} size={32} />
           <div className="min-w-0">
-            <p className="flex items-center gap-1 text-body-emphasis font-semibold text-scrim-text-primary">
+            <p className="flex items-center gap-1 text-body font-semibold text-scrim-text-primary">
               <span className="clamp-1">@{seller?.username ?? 'seller'}</span>
               {seller?.isVerified ? (
                 <Icon name="verified" size={14} className="shrink-0 text-scrim-text-primary" filled />
@@ -321,7 +321,7 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
             </div>
           </div>
 
-          <h2 className="clamp-1 mt-3 text-body-emphasis font-semibold text-scrim-text-primary sm:mt-4 sm:text-item-title">
+          <h2 className="clamp-1 mt-3 text-body font-semibold text-scrim-text-primary sm:mt-4 sm:text-item-title">
             {session.title}
           </h2>
           {/* In-show lot auction — live backend sessions only; the dock

@@ -45,7 +45,7 @@ export function SpreadBand({
           Bid
         </p>
         <p
-          className={`text-body-emphasis font-semibold tnum ${
+          className={`text-body font-semibold tnum ${
             bestBid != null ? 'text-coown-up' : 'text-text-muted'
           }`}
         >
@@ -90,7 +90,7 @@ export function SpreadBand({
           Ask
         </p>
         <p
-          className={`text-body-emphasis font-semibold tnum ${
+          className={`text-body font-semibold tnum ${
             bestAsk != null ? 'text-coown-down' : 'text-text-muted'
           }`}
         >

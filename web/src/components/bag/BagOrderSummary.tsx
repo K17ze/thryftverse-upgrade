@@ -54,7 +54,7 @@ export function BagOrderSummary({
 }: BagOrderSummaryProps) {
   return (
     <aside aria-label="Order summary" className="lg:sticky lg:top-20 lg:self-start">
-      <h2 className="text-body-emphasis font-bold text-text-primary">
+      <h2 className="text-body font-bold text-text-primary">
         Order summary
       </h2>
       <dl className="mt-4 flex flex-col gap-2.5 border-y border-border-subtle py-4">
@@ -102,7 +102,7 @@ export function BagOrderSummary({
             </dd>
           </div>
         ) : null}
-        <div className="mt-1 flex justify-between border-t border-border-subtle pt-3 text-body-emphasis text-text-primary">
+        <div className="mt-1 flex justify-between border-t border-border-subtle pt-3 text-body text-text-primary">
           <dt className="font-bold">Total</dt>
           <dd className="tnum text-price-list font-bold">
             {formatPrice(payableTotal)}

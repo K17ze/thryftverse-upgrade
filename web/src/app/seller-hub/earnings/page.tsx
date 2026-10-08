@@ -136,7 +136,7 @@ export default function EarningsPage() {
             </p>
             {data.schedule.nextAmount != null ? (
               <>
-                <p className="tnum mt-2 text-display font-bold tracking-tight text-text-primary">
+                <p className="tnum mt-2 text-screen-title font-bold tracking-tight text-text-primary">
                   {formatPrice(data.schedule.nextAmount)}
                 </p>
                 <p className="mt-2 text-body text-text-secondary">
@@ -182,13 +182,13 @@ export default function EarningsPage() {
             <dl className="divide-y divide-border-subtle border-y border-border-subtle">
               <div className="flex items-center justify-between py-3">
                 <dt className="text-body text-text-secondary">Available</dt>
-                <dd className="tnum text-body-emphasis font-semibold text-text-primary">
+                <dd className="tnum text-body font-semibold text-text-primary">
                   {formatPrice(data.schedule.available)}
                 </dd>
               </div>
               <div className="flex items-center justify-between py-3">
                 <dt className="text-body text-text-secondary">Pending clearance</dt>
-                <dd className="tnum text-body-emphasis font-semibold text-text-primary">
+                <dd className="tnum text-body font-semibold text-text-primary">
                   {formatPrice(data.schedule.pendingTotal)}
                 </dd>
               </div>
@@ -197,7 +197,7 @@ export default function EarningsPage() {
                   breakdown below still reconciles to Pending clearance. */}
               <div className="flex items-center justify-between py-3">
                 <dt className="text-body text-text-secondary">In reserve</dt>
-                <dd className="tnum text-body-emphasis font-semibold text-text-primary">
+                <dd className="tnum text-body font-semibold text-text-primary">
                   {data.heldInReserve != null ? formatPrice(data.heldInReserve) : '—'}
                 </dd>
               </div>
@@ -229,7 +229,7 @@ export default function EarningsPage() {
                   {data.entries.map((e) => (
                     <li key={e.id} className="flex items-center gap-3.5 py-3">
                       <div className="min-w-0 flex-1">
-                        <p className="clamp-1 text-body-emphasis font-medium text-text-primary">
+                        <p className="clamp-1 text-body font-medium text-text-primary">
                           {e.title}
                         </p>
                         <p className="tnum mt-0.5 text-meta text-text-muted">
@@ -241,7 +241,7 @@ export default function EarningsPage() {
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="tnum text-body-emphasis font-semibold text-text-primary">
+                        <p className="tnum text-body font-semibold text-text-primary">
                           {e.net != null ? formatPrice(e.net) : '—'}
                         </p>
                         <p className="tnum text-meta text-text-muted">
@@ -275,7 +275,7 @@ export default function EarningsPage() {
                   <span className="text-body text-text-secondary">{m.label}</span>
                   <span className="flex items-baseline gap-3">
                     <span className="tnum text-meta text-text-muted">{m.orders} sales</span>
-                    <span className="tnum text-body-emphasis font-semibold text-text-primary">
+                    <span className="tnum text-body font-semibold text-text-primary">
                       {formatPrice(m.revenue)}
                     </span>
                   </span>

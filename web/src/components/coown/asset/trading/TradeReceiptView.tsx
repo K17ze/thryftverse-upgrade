@@ -48,7 +48,7 @@ export function TradeReceiptView({ result, onDone }: TradeReceiptViewProps) {
           <Icon name={order.status === 'open' ? 'clock' : 'check'} filled size={20} />
         </span>
         <div>
-          <p className="text-body-emphasis font-semibold text-text-primary">{headline}</p>
+          <p className="text-body font-semibold text-text-primary">{headline}</p>
           <p className="text-meta text-text-secondary">{subline}</p>
         </div>
       </div>
@@ -89,8 +89,8 @@ export function TradeReceiptView({ result, onDone }: TradeReceiptViewProps) {
           <dd className="text-text-primary tnum">{gbp(order.feeGbp)}</dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-border-subtle pt-2.5">
-          <dt className="text-body-emphasis font-semibold text-text-primary">Total</dt>
-          <dd className="text-body-emphasis font-semibold text-text-primary tnum">
+          <dt className="text-body font-semibold text-text-primary">Total</dt>
+          <dd className="text-body font-semibold text-text-primary tnum">
             {gbp(order.totalGbp)}
           </dd>
         </div>

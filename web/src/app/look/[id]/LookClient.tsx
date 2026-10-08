@@ -180,7 +180,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
     <>
       <Avatar src={creatorAvatar} name={creatorName} size={42} />
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-body-emphasis font-semibold text-text-primary">
+        <span className="flex items-center gap-1.5 text-body font-semibold text-text-primary">
           <span className="clamp-1">@{creatorName ?? 'creator'}</span>
           {creatorVerified ? (
             <Icon name="verified" size={16} className="shrink-0 text-commerce-trust" filled />
@@ -282,7 +282,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
 
           {/* Caption */}
           {look.title ? (
-            <p className="mt-4 text-body-large text-text-primary">{look.title}</p>
+            <p className="mt-4 text-body text-text-primary">{look.title}</p>
           ) : null}
 
           {/* Engagement — like, save, share. 44px targets, no chrome. */}

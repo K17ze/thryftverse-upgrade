@@ -120,7 +120,7 @@ export const CHROME_BUDGET: {
       label: '/ — feed with the composed control bar',
       pieces: [
         {
-          // text-body-emphasis tab (21px + py-3×2) drives the row: 45 +
+          // text-body tab (21px + py-3×2) drives the row: 45 +
           // py-2×2 + hairline = 62; at lg the bar compresses — h-9 chips
           // (36) + py-1×2 + hairline = 45.
           id: 'feed-control-bar',

@@ -40,7 +40,7 @@ export function AuctionPricingFields({
           Starting bid
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-large text-text-muted">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
             £
           </span>
           <input
@@ -50,7 +50,7 @@ export function AuctionPricingFields({
             inputMode="decimal"
             placeholder="0"
             aria-invalid={!!errors.startingBid}
-            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
+            className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
           />
         </div>
         {errors.startingBid ? (
@@ -73,7 +73,7 @@ export function AuctionPricingFields({
           role="checkbox"
           aria-checked={buyNowOn}
           onClick={onToggleBuyNow}
-          className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
+          className="pressable flex h-11 items-center gap-2.5 self-start text-body font-medium text-text-primary"
         >
           <CheckMark checked={buyNowOn} />
           Buy now price
@@ -81,7 +81,7 @@ export function AuctionPricingFields({
         </button>
         {buyNowOn ? (
           <div className="relative">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-large text-text-muted">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
               £
             </span>
             <input
@@ -91,7 +91,7 @@ export function AuctionPricingFields({
               placeholder="0"
               aria-label="Buy now price in pounds"
               aria-invalid={!!errors.buyNow}
-              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
+              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
         ) : null}
@@ -112,7 +112,7 @@ export function AuctionPricingFields({
           role="checkbox"
           aria-checked={reserveOn}
           onClick={onToggleReserve}
-          className="pressable flex h-11 items-center gap-2.5 self-start text-body-emphasis font-medium text-text-primary"
+          className="pressable flex h-11 items-center gap-2.5 self-start text-body font-medium text-text-primary"
         >
           <CheckMark checked={reserveOn} />
           Reserve price
@@ -120,7 +120,7 @@ export function AuctionPricingFields({
         </button>
         {reserveOn ? (
           <div className="relative">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-large text-text-muted">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
               £
             </span>
             <input
@@ -130,7 +130,7 @@ export function AuctionPricingFields({
               placeholder="0"
               aria-label="Reserve price in pounds"
               aria-invalid={!!errors.reserve}
-              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body-large tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
+              className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
         ) : null}

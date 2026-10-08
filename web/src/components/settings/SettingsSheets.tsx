@@ -58,7 +58,7 @@ export function LanguageSheet({ open, onClose }: SheetProps) {
                 }}
                 className="pressable flex w-full items-center gap-3 border-b border-border-subtle px-5 py-3.5 text-left last:border-b-0"
               >
-                <span className={`flex-1 text-body-emphasis ${selected ? 'font-medium text-text-primary' : 'text-text-secondary'}`}>
+                <span className={`flex-1 text-body ${selected ? 'font-medium text-text-primary' : 'text-text-secondary'}`}>
                   {l.label}
                 </span>
                 {l.dir === 'rtl' ? (
@@ -91,7 +91,7 @@ export function VerificationSheet({ open, onClose }: SheetProps) {
       <Sheet open={open} onClose={onClose} title="Verification" maxWidth={480}>
         <div className="flex flex-col items-center px-5 py-8 text-center">
           <Icon name="shieldCheck" size={32} className="text-text-muted" />
-          <p className="mt-3 text-body-emphasis font-medium text-text-primary">
+          <p className="mt-3 text-body font-medium text-text-primary">
             Sign in to verify
           </p>
           <p className="mt-1 max-w-bubble text-body text-text-secondary">
@@ -155,7 +155,7 @@ export function VerificationSheet({ open, onClose }: SheetProps) {
           <li key={r.label} className="flex items-center gap-3 border-b border-border-subtle px-5 py-4 last:border-b-0">
             <Icon name={r.icon} size={20} className="text-text-secondary" />
             <div className="flex-1">
-              <p className="text-body-emphasis font-medium text-text-primary">{r.label}</p>
+              <p className="text-body font-medium text-text-primary">{r.label}</p>
               <p className={`text-caption ${r.tone}`}>{r.state}</p>
             </div>
             {r.done ? <Icon name="verified" size={18} className="text-success-text" filled /> : null}

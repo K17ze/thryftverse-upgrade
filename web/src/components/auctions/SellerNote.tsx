@@ -9,7 +9,7 @@ import Link from 'next/link';
 export function SellerNote() {
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-alt p-4">
-      <p className="text-body-emphasis font-semibold text-text-primary">Your auction</p>
+      <p className="text-body font-semibold text-text-primary">Your auction</p>
       <p className="text-caption text-text-secondary">
         You&apos;re the seller of record — you can&apos;t bid on your own lot. Track it from the seller board.
       </p>

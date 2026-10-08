@@ -107,7 +107,7 @@ export function ConversationInfoPanel({ conversationId }: { conversationId: stri
           aria-label="Back to conversation"
           onClick={() => w.router.push(`/inbox/${conversationId}`)}
         />
-        <p className="clamp-1 min-w-0 flex-1 text-body-emphasis font-semibold text-text-primary">
+        <p className="clamp-1 min-w-0 flex-1 text-body font-semibold text-text-primary">
           {w.isGroup ? 'Group details' : 'Chat details'}
         </p>
         {w.isGroup && w.capabilities?.canEditGroupInfo ? (

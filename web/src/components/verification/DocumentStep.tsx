@@ -94,7 +94,7 @@ export function DocumentStep({
                   className={selected ? 'text-text-primary' : 'text-text-secondary'}
                 />
                 <span
-                  className={`flex-1 text-body-emphasis ${
+                  className={`flex-1 text-body ${
                     selected ? 'font-medium text-text-primary' : 'text-text-secondary'
                   }`}
                 >
@@ -162,7 +162,7 @@ export function DocumentStep({
             }`}
           >
             <Icon name="document" size={32} className="text-text-muted" />
-            <span className="px-4 text-body-emphasis font-medium text-text-primary">
+            <span className="px-4 text-body font-medium text-text-primary">
               Add a photo of your {kycDocumentTypeNoun(documentType)}
             </span>
             <span className="px-4 text-caption text-text-muted">

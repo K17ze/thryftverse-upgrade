@@ -21,7 +21,7 @@ export function DemandContextCard({ demand }: { demand: SellerVerificationDemand
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-label text-text-muted">Verification request</p>
-            <p className="mt-0.5 text-body-emphasis font-semibold text-text-primary">
+            <p className="mt-0.5 text-body font-semibold text-text-primary">
               {demandTypeLabel(demand.demandType)}
             </p>
           </div>

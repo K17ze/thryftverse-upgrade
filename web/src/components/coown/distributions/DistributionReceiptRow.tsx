@@ -33,7 +33,7 @@ export function ReceiptRow({
         <div className="min-w-0">
           <Link
             href={`/co-own/${r.assetId}`}
-            className="pressable clamp-1 block text-body-emphasis font-semibold text-text-primary"
+            className="pressable clamp-1 block text-body font-semibold text-text-primary"
           >
             {title}
           </Link>
@@ -43,7 +43,7 @@ export function ReceiptRow({
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-body-emphasis font-semibold text-text-primary tnum">{gbp(r.totalGbp)}</p>
+          <p className="text-body font-semibold text-text-primary tnum">{gbp(r.totalGbp)}</p>
           <Badge variant={distributionStatusVariant(r.status)} className="mt-1">
             {r.status === 'settled' || r.status === 'paid'
               ? `Paid ${shortDate(r.paidAt)}`
@@ -57,7 +57,7 @@ export function ReceiptRow({
         <div className="min-w-0">
           <Link
             href={`/co-own/${r.assetId}`}
-            className="pressable clamp-1 block text-body-emphasis font-semibold text-text-primary"
+            className="pressable clamp-1 block text-body font-semibold text-text-primary"
           >
             {title}
           </Link>

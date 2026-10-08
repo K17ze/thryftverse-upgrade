@@ -70,7 +70,7 @@ export function ActionRow({
       type="button"
       onClick={onPress}
       disabled={disabled}
-      className={`pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body-emphasis font-medium ${
+      className={`pressable flex min-h-11 items-center gap-2.5 py-1.5 text-body font-medium ${
         danger ? 'text-danger-text' : 'text-commerce-trust'
       } disabled:opacity-50`}
     >

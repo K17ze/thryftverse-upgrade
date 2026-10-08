@@ -60,7 +60,7 @@ export function EnhanceControls({
 
       {aiPhase === 'unavailable' ? (
         <div>
-          <p className="text-body-emphasis font-medium text-text-primary">
+          <p className="text-body font-medium text-text-primary">
             Not yet available
           </p>
           <p className="mt-1 text-caption text-text-secondary">
@@ -82,7 +82,7 @@ export function EnhanceControls({
 
       {aiPhase === 'error' ? (
         <div>
-          <p className="text-body-emphasis font-medium text-danger-text">
+          <p className="text-body font-medium text-danger-text">
             Something went wrong
           </p>
           <p className="mt-1 text-caption text-text-secondary">{aiError}</p>

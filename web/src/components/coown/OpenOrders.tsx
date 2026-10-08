@@ -95,7 +95,7 @@ export function OpenOrders({
                   <div className="py-4 md:hidden">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+                        <p className="clamp-1 text-body font-semibold text-text-primary">
                           {assetTitle(order.assetId)}
                         </p>
                         <p className="mt-0.5 text-meta text-text-secondary tnum">
@@ -153,7 +153,7 @@ export function OpenOrders({
                     </div>
                   ) : (
                     <div className={`${GRID} hidden items-center gap-4 px-1 py-3.5 md:grid`}>
-                      <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+                      <p className="clamp-1 text-body font-semibold text-text-primary">
                         {assetTitle(order.assetId)}
                       </p>
                       <p className={`text-body font-semibold tnum ${SIDE_TONE[order.side]}`}>

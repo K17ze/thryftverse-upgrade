@@ -151,7 +151,7 @@ export function OfferCard({
 
           <div className="p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-body-emphasis font-semibold text-text-primary">
+              <p className="text-body font-semibold text-text-primary">
                 Offer <span className="tnum">{formatPrice(amount)}</span>
                 {originalPrice != null ? (
                   <>
@@ -244,7 +244,7 @@ export function OfferCard({
                 <ClientTime
                   iso={m.timestamp}
                   format={formatMessageTime}
-                  className="text-micro tnum"
+                  className="text-meta tnum"
                 />
                 <ReadReceipt status={m.readStatus} readClassName="text-brand" />
               </div>

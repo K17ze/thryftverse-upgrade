@@ -87,7 +87,7 @@ export function DataExportSection() {
       <ul className="divide-y divide-border-subtle">
         {EXPORT_CATEGORIES.map((c) => (
           <li key={c.label} className="px-4 py-3 sm:px-5">
-            <p className="text-body-emphasis text-text-primary">{c.label}</p>
+            <p className="text-body text-text-primary">{c.label}</p>
             <p className="text-caption text-text-muted">{c.sub}</p>
           </li>
         ))}

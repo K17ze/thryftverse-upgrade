@@ -51,7 +51,7 @@ export function SupportMessageRow({
               mine ? 'text-text-inverse/60' : 'text-text-muted'
             }`}
           >
-            {time ? <span className="text-micro">{time}</span> : null}
+            {time ? <span className="text-meta">{time}</span> : null}
             {mine && message.status === 'sending' ? (
               <Icon name="clock" size={12} aria-label="Sending" />
             ) : null}

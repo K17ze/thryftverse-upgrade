@@ -259,7 +259,7 @@ export function CorporateActionVoteView({
             <span className="text-body text-text-secondary">
               Your voting power
             </span>
-            <span className="tnum text-body-emphasis font-semibold text-text-primary">
+            <span className="tnum text-body font-semibold text-text-primary">
               {votingPower == null ? '—' : `${votingPower.toLocaleString()} ${votingPower === 1 ? 'unit' : 'units'}`}
             </span>
           </div>
@@ -291,7 +291,7 @@ export function CorporateActionVoteView({
                     >
                       <RadioMark checked={active} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-body-emphasis font-semibold text-text-primary">
+                        <span className="block text-body font-semibold text-text-primary">
                           {opt.label}
                         </span>
                         <span className="block text-meta text-text-secondary">{opt.hint}</span>

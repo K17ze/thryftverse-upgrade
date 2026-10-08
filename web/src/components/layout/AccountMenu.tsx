@@ -103,7 +103,7 @@ export function AccountMenu() {
           >
             <Avatar src={user?.avatar} name={user?.username} size={40} />
             <span className="min-w-0">
-              <span className="clamp-1 block text-body-emphasis font-semibold text-text-primary">
+              <span className="clamp-1 block text-body font-semibold text-text-primary">
                 {user?.username}
               </span>
               <span className="block text-meta text-text-secondary">

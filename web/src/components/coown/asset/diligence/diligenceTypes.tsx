@@ -92,7 +92,7 @@ export function RuleHead({
       onClick={onToggle}
       className="pressable flex min-h-13 w-full items-center gap-3 py-3 text-left"
     >
-      <span className="flex-1 text-body-emphasis font-semibold text-text-primary">{label}</span>
+      <span className="flex-1 text-body font-semibold text-text-primary">{label}</span>
       {meta ? <span className="truncate text-meta text-text-secondary">{meta}</span> : null}
       <Icon
         name="chevronDown"
@@ -104,6 +104,6 @@ export function RuleHead({
 }
 
 export const FIELD_CLASS =
-  'mt-1.5 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary';
+  'mt-1.5 h-11 w-full rounded-lg bg-input px-3 text-body text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary';
 export const LABEL_CLASS =
   'text-label text-text-muted';

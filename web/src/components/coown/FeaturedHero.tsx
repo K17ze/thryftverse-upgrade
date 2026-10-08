@@ -75,7 +75,7 @@ export function FeaturedHero({ asset }: { asset: CoOwnAsset }) {
                 height={44}
                 label={`${asset.title} 1-week trend`}
               />
-              <span className="text-micro text-text-muted">1W</span>
+              <span className="text-meta text-text-muted">1W</span>
             </>
           ) : null}
         </div>
@@ -84,7 +84,7 @@ export function FeaturedHero({ asset }: { asset: CoOwnAsset }) {
           {stats.map((s) => (
             <div key={s.label}>
               <dt className="text-label tracking-label text-text-muted">{s.label}</dt>
-              <dd className="mt-1 text-body-emphasis text-text-primary tnum">{s.value}</dd>
+              <dd className="mt-1 text-body text-text-primary tnum">{s.value}</dd>
             </div>
           ))}
         </dl>

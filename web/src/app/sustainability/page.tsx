@@ -46,10 +46,10 @@ export default function SustainabilityPage() {
       <p className="text-label text-text-muted">
         Sustainability
       </p>
-      <h1 className="mt-3 text-display font-bold tracking-tight text-text-primary">
+      <h1 className="mt-3 text-screen-title font-bold tracking-tight text-text-primary">
         The greenest garment already exists.
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Fashion is one of the most resource-hungry industries on earth. Every
         resale extends a garment’s life — and every extension avoids the
         water, energy and chemistry of making a new one.
@@ -79,7 +79,7 @@ export default function SustainabilityPage() {
         <div className="mt-5 divide-y divide-border-subtle border-y border-border-subtle">
           {GRADES.map((g) => (
             <div key={g.grade} className="flex items-start gap-4 py-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-subtle text-body-emphasis font-bold text-success-text">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-subtle text-body font-bold text-success-text">
                 {g.grade}
               </span>
               <p className="pt-1.5 text-body leading-relaxed text-text-secondary">{g.body}</p>

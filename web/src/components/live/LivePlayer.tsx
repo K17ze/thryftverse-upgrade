@@ -41,7 +41,7 @@ function StageNote({
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-scrim-ink px-6 text-center">
       <Icon name={icon} size={32} className="text-scrim-text-secondary" />
-      <p className="text-body-emphasis font-semibold text-scrim-text-primary">{title}</p>
+      <p className="text-body font-semibold text-scrim-text-primary">{title}</p>
       {body ? (
         <p className="max-w-bubble text-caption text-scrim-text-secondary">{body}</p>
       ) : null}

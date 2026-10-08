@@ -159,7 +159,7 @@ export function ConversationAgentsSection({
             <span className="clamp-2 mt-0.5 block text-meta text-text-muted">
               {bot.description}
             </span>
-            <span className="clamp-1 mt-0.5 block text-micro text-text-muted">
+            <span className="clamp-1 mt-0.5 block text-meta text-text-muted">
               {deployed
                 ? bot.commandHint
                 : bot.type === 'custom'
@@ -216,7 +216,7 @@ export function ConversationAgentsSection({
           <button
             type="button"
             onClick={() => void refetch()}
-            className="pressable shrink-0 text-body-emphasis font-semibold text-brand"
+            className="pressable shrink-0 text-body font-semibold text-brand"
           >
             Try again
           </button>

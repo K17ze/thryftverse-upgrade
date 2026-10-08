@@ -160,7 +160,7 @@ export function AuctionSupportingTile({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="clamp-2 text-body-emphasis font-medium text-text-primary">
+        <p className="clamp-2 text-body font-medium text-text-primary">
           {auction.title}
         </p>
         <p
@@ -174,7 +174,7 @@ export function AuctionSupportingTile({
         >
           {label}
         </p>
-        <p className="tnum mt-0.5 text-caption-elevated font-semibold text-text-primary">
+        <p className="tnum mt-0.5 text-caption font-semibold text-text-primary">
           {formatPrice(auction.currentBid)}
           <span className="ml-1.5 font-normal text-text-muted">
             · {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}

@@ -19,7 +19,7 @@ export function FirstTradeGate({ assetTitle, onComplete }: FirstTradeGateProps) 
       <div className="flex items-start gap-2.5">
         <Icon name="info" size={18} className="mt-0.5 shrink-0 text-text-secondary" />
         <div className="min-w-0">
-          <p className="text-body-emphasis font-semibold text-text-primary">
+          <p className="text-body font-semibold text-text-primary">
             Before your first Co-Own trade
           </p>
           <p className="mt-1.5 text-body text-text-secondary">
@@ -32,7 +32,7 @@ export function FirstTradeGate({ assetTitle, onComplete }: FirstTradeGateProps) 
       <div className="mt-4 flex flex-col gap-2">
         <Link
           href="/co-own/guide"
-          className="pressable flex h-11 items-center justify-center rounded-md bg-brand text-body-emphasis font-semibold text-text-inverse hover:bg-brand-pressed"
+          className="pressable flex h-11 items-center justify-center rounded-md bg-brand text-body font-semibold text-text-inverse hover:bg-brand-pressed"
         >
           Read the Co-Own guide
         </Link>

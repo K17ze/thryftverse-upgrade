@@ -166,7 +166,7 @@ export function GalleriaCollectionClient({
             <p className="text-label text-scrim-text-secondary">
               {collection.theme}
             </p>
-            <h1 className="mt-1 text-screen-title text-scrim-text-primary sm:text-display">
+            <h1 className="mt-1 text-screen-title text-scrim-text-primary sm:text-screen-title">
               {collection.title}
             </h1>
             <p className="mt-1.5 max-w-sheet text-body text-scrim-text-secondary">

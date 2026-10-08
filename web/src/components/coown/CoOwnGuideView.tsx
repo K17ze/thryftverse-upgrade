@@ -72,7 +72,7 @@ export function CoOwnGuideView() {
               ) : null}
             </div>
             <div className="pb-2 lg:pb-0">
-              <h2 className="text-body-emphasis font-semibold text-text-primary">{s.title}</h2>
+              <h2 className="text-body font-semibold text-text-primary">{s.title}</h2>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{s.body}</p>
             </div>
           </li>
@@ -88,7 +88,7 @@ export function CoOwnGuideView() {
           className="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-row lg:px-5 lg:py-6 lg:first:pl-0 lg:last:pr-0"
         >
           <span>
-            <span className="block text-body-emphasis font-semibold text-text-primary">Browse markets</span>
+            <span className="block text-body font-semibold text-text-primary">Browse markets</span>
             <span className="mt-0.5 block text-meta text-text-secondary">Every open offering and the secondary book</span>
           </span>
           <Icon name="forward" size={18} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />
@@ -98,7 +98,7 @@ export function CoOwnGuideView() {
           className="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-row lg:px-5 lg:py-6 lg:first:pl-0 lg:last:pr-0"
         >
           <span>
-            <span className="block text-body-emphasis font-semibold text-text-primary">Leaderboard</span>
+            <span className="block text-body font-semibold text-text-primary">Leaderboard</span>
             <span className="mt-0.5 block text-meta text-text-secondary">Markets ranked by volume, holders and move</span>
           </span>
           <Icon name="forward" size={18} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />
@@ -108,7 +108,7 @@ export function CoOwnGuideView() {
           className="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-row lg:px-5 lg:py-6 lg:first:pl-0 lg:last:pr-0"
         >
           <span>
-            <span className="block text-body-emphasis font-semibold text-text-primary">Market tape</span>
+            <span className="block text-body font-semibold text-text-primary">Market tape</span>
             <span className="mt-0.5 block text-meta text-text-secondary">Every execution across Co-Own, newest first</span>
           </span>
           <Icon name="forward" size={18} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />

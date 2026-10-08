@@ -47,7 +47,7 @@ export function SettingsIdentityRow({
       >
         <Avatar src={user.avatar} name={user.username} size={44} />
         <span className="min-w-0 flex-1">
-          <span className="clamp-1 block text-body-emphasis font-semibold text-text-primary">
+          <span className="clamp-1 block text-body font-semibold text-text-primary">
             {user.username}
           </span>
           <span className="clamp-1 mt-0.5 block text-caption text-text-muted">

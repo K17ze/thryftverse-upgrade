@@ -207,7 +207,7 @@ export function SupportHub() {
           <div>
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-body-emphasis font-medium text-text-primary">Still need help?</p>
+                <p className="text-body font-medium text-text-primary">Still need help?</p>
                 <p className="mt-0.5 text-body text-text-secondary">
                   Open a case — we reply within one working day.
                 </p>

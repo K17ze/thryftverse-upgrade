@@ -210,7 +210,7 @@ export function OwnershipTab({
             size={48}
           />
           <div className="min-w-0">
-            <p className="text-body-emphasis font-semibold text-text-primary">
+            <p className="text-body font-semibold text-text-primary">
               {asset.issuer.displayName ?? `@${asset.issuer.username}`}
             </p>
             <p className="mt-0.5 text-meta text-text-secondary">@{asset.issuer.username}</p>

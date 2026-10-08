@@ -100,7 +100,7 @@ export function TradeFormComposer({
                 aria-pressed={side === s}
                 disabled={!allowed}
                 onClick={() => setSide(s)}
-                className={`pressable flex h-10 items-center justify-center rounded-md text-body-emphasis font-semibold ${
+                className={`pressable flex h-10 items-center justify-center rounded-md text-body font-semibold ${
                   !allowed
                     ? 'cursor-not-allowed text-text-muted opacity-50'
                     : side === s
@@ -178,7 +178,7 @@ export function TradeFormComposer({
                 e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''),
               )
             }
-            className="tnum h-11 w-full rounded-lg bg-input px-3 text-center text-body-emphasis text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+            className="tnum h-11 w-full rounded-lg bg-input px-3 text-center text-body text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
           />
           <button
             type="button"
@@ -229,7 +229,7 @@ export function TradeFormComposer({
               setLimitText(e.target.value);
               setLimitTouched(true);
             }}
-            className="tnum mt-2 h-11 w-full rounded-lg bg-input px-3 text-body-emphasis text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+            className="tnum mt-2 h-11 w-full rounded-lg bg-input px-3 text-body text-input-text outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
             placeholder={side === 'buy' ? 'Best ask' : 'Best bid'}
           />
         </div>

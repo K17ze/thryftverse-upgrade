@@ -102,7 +102,7 @@ export function NotificationsFilterRail({
             aria-controls={isActive ? panelId : undefined}
             tabIndex={i === activeIndex ? 0 : -1}
             onClick={() => onSelect(f.key)}
-            className={`pressable relative flex w-full items-baseline gap-2 py-3 pl-4 pr-1 text-left text-body-emphasis ${
+            className={`pressable relative flex w-full items-baseline gap-2 py-3 pl-4 pr-1 text-left text-body ${
               isActive
                 ? 'text-text-primary'
                 : 'text-text-secondary hover:text-text-primary'

@@ -89,7 +89,7 @@ export function OrdersFilterSheet({
       className="pressable flex min-h-11 w-full items-center justify-between py-3 text-left"
     >
       <span
-        className={`text-body-emphasis ${
+        className={`text-body ${
           selected ? 'font-semibold text-text-primary' : 'text-text-secondary'
         }`}
       >

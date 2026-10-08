@@ -81,7 +81,7 @@ function MoveValue({ pct }: { pct: number | null }) {
   }
   return (
     <span
-      className={`text-body-emphasis font-semibold tnum ${
+      className={`text-body font-semibold tnum ${
         pct >= 0 ? 'text-coown-up' : 'text-coown-down'
       }`}
     >
@@ -294,7 +294,7 @@ export function LeaderboardView() {
                   <div className="flex min-w-0 items-center gap-3">
                     <AssetThumb src={asset.imageUrl} alt="" className="h-11 w-11 shrink-0" />
                     <div className="min-w-0">
-                      <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+                      <p className="clamp-1 text-body font-semibold text-text-primary">
                         {asset.title}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-secondary">
@@ -303,7 +303,7 @@ export function LeaderboardView() {
                       </p>
                     </div>
                   </div>
-                  <p className="text-right text-body-emphasis text-text-primary tnum">
+                  <p className="text-right text-body text-text-primary tnum">
                     {gbp(coOwnMarkGbp(asset))}
                   </p>
                   <div className="text-right">
@@ -349,7 +349,7 @@ export function LeaderboardView() {
                   </span>
                   <AssetThumb src={asset.imageUrl} alt="" className="h-12 w-12 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="clamp-1 text-body-emphasis font-semibold text-text-primary">
+                    <p className="clamp-1 text-body font-semibold text-text-primary">
                       {asset.title}
                     </p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-secondary">
@@ -358,7 +358,7 @@ export function LeaderboardView() {
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-body-emphasis text-text-primary tnum">
+                    <p className="text-body text-text-primary tnum">
                       {gbp(coOwnMarkGbp(asset))}
                     </p>
                     <p className="mt-1">

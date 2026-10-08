@@ -55,7 +55,7 @@ export function ConnectionRow({
           <Icon name="desktop" size={18} />
         </span>
         <div className="min-w-0">
-          <p className="text-body-emphasis text-text-primary">
+          <p className="text-body text-text-primary">
             {providerLabel(conn.provider)}
           </p>
           {conn.label ? (

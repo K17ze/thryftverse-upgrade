@@ -273,7 +273,7 @@ function LabelSheet() {
           <p className="text-label text-text-muted">
             Tracking number
           </p>
-          <p className="tnum mt-1.5 text-display font-bold tracking-wide text-text-primary">
+          <p className="tnum mt-1.5 text-screen-title font-bold tracking-wide text-text-primary">
             {label.trackingNumber}
           </p>
           <p suppressHydrationWarning className="tnum mt-1.5 text-caption text-text-secondary">

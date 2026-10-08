@@ -51,12 +51,12 @@ function AssetCard({ asset }: { asset: ResolvedGalleriaAsset }) {
             chrome over the media, which is the surface-budget rule the
             masonry feed applies at the same rung. Below 1536 the copy
             rests at body-large; eyebrow and note stay at micro/meta. */}
-        <h3 className="clamp-1 min-[1536px]:text-item-title text-body-large text-text-primary">
+        <h3 className="clamp-1 min-[1536px]:text-item-title text-body text-text-primary">
           {listing.brand ? `${listing.brand} — ` : ''}
           {listing.title}
         </h3>
         <p className="clamp-2 text-meta text-text-secondary">{asset.note}</p>
-        <p className="tnum mt-0.5 min-[1536px]:text-price-list text-body-large text-text-primary">
+        <p className="tnum mt-0.5 min-[1536px]:text-price-list text-body text-text-primary">
           {listing.isSold ? 'Sold' : formatPrice(listing.price)}
         </p>
       </div>

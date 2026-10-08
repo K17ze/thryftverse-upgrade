@@ -167,12 +167,12 @@ export function OrderSaleReceiptSection({ orderId }: { orderId: string }) {
   return (
     <section className="border-b border-border-subtle py-4" aria-label="Sale receipt">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-body-emphasis font-semibold text-text-primary">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-text-primary">
           <Icon name="videocam" size={18} className="text-text-secondary" />
           Won live
         </h2>
         {receipt.isPreview ? (
-          <span className="rounded-full border border-border px-2 py-0.5 text-micro text-text-muted">
+          <span className="rounded-full border border-border px-2 py-0.5 text-meta text-text-muted">
             Preview
           </span>
         ) : null}
@@ -215,7 +215,7 @@ export function OrderSaleReceiptSection({ orderId }: { orderId: string }) {
                 </span>
                 <time
                   dateTime={entry.at}
-                  className="shrink-0 text-micro tabular-nums text-text-muted"
+                  className="shrink-0 text-meta tabular-nums text-text-muted"
                 >
                   {clockTime(entry.at)}
                 </time>

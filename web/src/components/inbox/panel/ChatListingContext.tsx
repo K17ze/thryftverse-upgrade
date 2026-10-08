@@ -50,7 +50,7 @@ export function ChatListingContext({ listing }: ChatListingContextProps) {
       </div>
       <Link
         href={`/item/${listing.id}`}
-        className="pressable inline-flex shrink-0 items-center gap-1 text-body-emphasis font-semibold text-text-primary"
+        className="pressable inline-flex shrink-0 items-center gap-1 text-body font-semibold text-text-primary"
       >
         View
         <Icon name="forward" size={14} />

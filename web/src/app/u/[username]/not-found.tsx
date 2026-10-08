@@ -13,7 +13,7 @@ export default function MemberNotFound() {
       </p>
       <Link
         href="/explore"
-        className="pressable mt-5 inline-flex h-11 items-center justify-center rounded-md border border-border px-5 text-body-emphasis font-semibold text-text-primary"
+        className="pressable mt-5 inline-flex h-11 items-center justify-center rounded-md border border-border px-5 text-body font-semibold text-text-primary"
       >
         Explore
       </Link>

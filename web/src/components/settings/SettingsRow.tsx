@@ -43,7 +43,7 @@ export function SettingsRow({ icon, label, subtitle, value, href, onClick, dange
       ) : null}
       <span className={`min-w-0 flex-1 ${dim}`}>
         <span
-          className={`clamp-1 block text-body-emphasis ${
+          className={`clamp-1 block text-body ${
             danger ? 'font-medium text-danger-text' : 'text-text-primary'
           }`}
         >

@@ -112,7 +112,7 @@ export function BundleTray({
 
   return (
     <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Bundle summary">
-      <p className="text-body-emphasis text-text-primary" aria-live="polite">
+      <p className="text-body text-text-primary" aria-live="polite">
         {progress.count} selected
       </p>
 
@@ -179,7 +179,7 @@ export function BundleTray({
               </dd>
             </div>
           ) : null}
-          <div className="mt-1 flex justify-between border-t border-border-subtle pt-3 text-body-emphasis text-text-primary">
+          <div className="mt-1 flex justify-between border-t border-border-subtle pt-3 text-body text-text-primary">
             <dt className="font-semibold">Total</dt>
             <dd className="tnum text-price-list font-bold">{formatPrice(payable)}</dd>
           </div>

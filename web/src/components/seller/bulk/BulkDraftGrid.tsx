@@ -89,7 +89,7 @@ export function BulkDraftGrid({ items, publishing, onEdit, onRemove }: BulkDraft
                 type="button"
                 onClick={() => onEdit(item)}
                 disabled={locked}
-                className="pressable clamp-1 block text-left text-body-emphasis font-medium text-text-primary disabled:pointer-events-none"
+                className="pressable clamp-1 block text-left text-body font-medium text-text-primary disabled:pointer-events-none"
               >
                 {item.title.trim() || 'Untitled item'}
               </button>

@@ -113,7 +113,7 @@ export function AuthenticityStep({ draft, errors, onPatch, clearError }: Authent
       </SellField>
 
       <div className="flex flex-col gap-4 border-t border-border-subtle pt-5">
-        <p className="text-label text-text-secondary">Appraisal <span className="text-micro font-normal text-text-muted">optional</span></p>
+        <p className="text-label text-text-secondary">Appraisal <span className="text-meta font-normal text-text-muted">optional</span></p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SellField
             id="issue-appraisal-value"

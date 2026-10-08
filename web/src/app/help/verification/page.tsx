@@ -59,10 +59,10 @@ const RELATED = [
 export default function VerificationHelpPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-display font-bold tracking-tight text-text-primary">
+      <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
         Item verification
       </h1>
-      <p className="mt-4 text-body-large leading-relaxed text-text-secondary">
+      <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Authentication scales with what’s at stake. Here’s what each level
         involves — and what it doesn’t claim.
       </p>
@@ -73,10 +73,10 @@ export default function VerificationHelpPage() {
         {TIERS.map((tier) => (
           <div key={tier.range} className="flex gap-4 py-5">
             <div className="min-w-0 flex-1">
-              <p className="text-body-emphasis font-semibold text-text-primary">{tier.title}</p>
+              <p className="text-body font-semibold text-text-primary">{tier.title}</p>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{tier.body}</p>
             </div>
-            <p className="tnum shrink-0 text-caption-elevated font-medium text-text-muted">
+            <p className="tnum shrink-0 text-caption font-medium text-text-muted">
               {tier.range}
             </p>
           </div>
@@ -124,7 +124,7 @@ export default function VerificationHelpPage() {
               href={l.href}
               className="pressable flex min-h-11 items-center justify-between gap-4 py-2.5"
             >
-              <span className="text-body-emphasis font-medium text-text-primary">{l.label}</span>
+              <span className="text-body font-medium text-text-primary">{l.label}</span>
               <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
             </Link>
           ))}

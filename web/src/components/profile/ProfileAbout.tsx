@@ -130,7 +130,7 @@ export function ProfileAbout({ user, variant, policies }: ProfileAboutProps) {
       {variant === 'self' ? (
         <Link
           href="/profile/edit"
-          className="pressable mt-5 flex min-h-11 items-center justify-between text-body-emphasis font-semibold text-text-primary"
+          className="pressable mt-5 flex min-h-11 items-center justify-between text-body font-semibold text-text-primary"
         >
           Edit shop details
           <Icon name="forward" size={14} className="text-text-muted" />

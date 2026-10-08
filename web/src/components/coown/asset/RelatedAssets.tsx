@@ -42,7 +42,7 @@ export function RelatedAssets({ assets, currentId }: { assets: CoOwnAsset[]; cur
             >
               <AssetThumb src={a.imageUrl} alt="" className="h-12 w-12 shrink-0" />
               <span className="min-w-0 flex-1">
-                <span className="clamp-1 block text-body-emphasis font-semibold text-text-primary">
+                <span className="clamp-1 block text-body font-semibold text-text-primary">
                   {a.title}
                 </span>
                 <span className="mt-1 flex items-center gap-2">

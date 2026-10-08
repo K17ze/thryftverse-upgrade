@@ -91,7 +91,7 @@ export function ReviewStep({ draft, listing }: ReviewStepProps) {
           className="h-15 w-12 shrink-0 rounded-md"
         />
         <div className="min-w-0 flex-1">
-          <p className="clamp-1 text-body-emphasis font-medium text-text-primary">
+          <p className="clamp-1 text-body font-medium text-text-primary">
             {poolTitle}
           </p>
           <p className="mt-0.5 text-caption text-text-muted">Co-Own issuance</p>

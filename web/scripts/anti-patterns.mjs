@@ -784,6 +784,127 @@ check('motion-over-budget', 'transition/animation duration ≥600ms outside the 
   }
 }
 
+// ── wave-40 type-scale tables (detectors 22–24) ───────────────────────────
+// The collapsed scale lives in globals.css @theme: `--text-<role>: <size>`
+// plus the `--line-height`/`--letter-spacing`/`--font-weight` sub-keys.
+// Role set, signatures, case/register, and the colour namespace that shares
+// the text-* utility prefix all parse from the one file — the stylesheet is
+// the contract, this table is its reflection.
+const GLOBALS = join(SRC, 'app', 'globals.css');
+const globalsCss = readFileSync(GLOBALS, 'utf8');
+const typeRoles = new Map(); // role -> { size, lineHeight, letterSpacing, fontWeight }
+for (const block of globalsCss.matchAll(/@theme\b[^{]*\{([\s\S]*?)^\}/gm)) {
+  for (const m of block[1].matchAll(/--text-([a-z0-9*-]+)\s*:\s*([^;\n]+);/g)) {
+    if (m[1].includes('*')) continue; // `--text-*: initial` — the namespace wipe
+    const [role, sub] = m[1].split('--'); // `--` separates the sub-key, never the role
+    if (!typeRoles.has(role)) typeRoles.set(role, {});
+    const r = typeRoles.get(role);
+    const v = m[2].trim();
+    if (!sub) r.size = parseFloat(v);
+    else if (sub === 'line-height') r.lineHeight = parseFloat(v);
+    else if (sub === 'letter-spacing') r.letterSpacing = parseFloat(v);
+    else if (sub === 'font-weight') r.fontWeight = Number(v);
+  }
+}
+// A `.text-*` rule assigning font-family declares a separate register (the
+// Playfair editorial set — exempt from the sans signature/cluster rules);
+// one assigning text-transform declares the role's case.
+const SERIF_REGISTER = new Set();
+const UPPER_ROLES = new Set();
+for (const m of globalsCss.matchAll(/((?:\.text-[a-z0-9-]+\s*,?\s*)+)\{([^}]*)\}/g)) {
+  const sels = [...m[1].matchAll(/\.text-([a-z0-9-]+)/g)].map((x) => x[1]);
+  if (/\bfont-family\s*:/.test(m[2])) for (const r of sels) SERIF_REGISTER.add(r);
+  if (/text-transform\s*:\s*uppercase/.test(m[2])) for (const r of sels) UPPER_ROLES.add(r);
+}
+// text-<name> is a COLOUR utility when --color-<name> exists — the colour
+// token names come from globals.css, never a hand-maintained list.
+const COLOR_TOKENS = new Set(
+  [...globalsCss.matchAll(/--color-([a-z0-9-]+)\s*:/g)].map((m) => m[1]),
+);
+// Non-size, non-colour text-* vocabulary: alignment (incl. v4 logical
+// start/end), colour keywords needing no token, text-wrap and overflow
+// utilities, and the SVG text-anchor attribute spelling.
+const TEXT_NONSIZE = new Set([
+  'left', 'right', 'center', 'justify', 'start', 'end',
+  'inherit', 'current', 'transparent',
+  'wrap', 'nowrap', 'balance', 'pretty',
+  'ellipsis', 'clip', 'anchor',
+]);
+const TEXT_TOKEN = /(?<![\w-])text-([a-z0-9][a-z0-9-]*|\[[^\]]+\])/g;
+// Size-shaped arbitrary values — `text-[#hex]`/`text-[var(--color-*)]` are a
+// colour bypass, the raw-hex/colour detectors' job, not this one.
+const ARB_SIZE = /^-?[\d.]+(?:px|rem|em|%)$|^(?:length|size)\s*:|^var\(--text-|^(?:calc|clamp|min|max)\(/;
+
+// ── 22 · type-role-orphan ─────────────────────────────────────────────────
+// The `--text-*: initial` wipe killed the default size scale (text-xs…9xl
+// now emit nothing); the only size utilities that exist are the declared
+// roles. Any other text-* token is either a colour (allowed via the
+// --color-* namespace), a non-size keyword (allowlisted above), or an
+// orphan: a class that renders no size at all, or an arbitrary value that
+// bypasses the scale outright. Arbitrary sizes are permitted only where the
+// file carries a `wave40-arb` comment justifying the exception.
+check('type-role-orphan', 'text-* size token outside the declared scale (role, arbitrary, or wiped default)');
+for (const f of files) {
+  const raw = readFileSync(f, 'utf8');
+  const s = stripComments(raw);
+  const arbOk = /wave40-arb/.test(raw); // the marker is a comment — check the unstripped source
+  for (const m of s.matchAll(TEXT_TOKEN)) {
+    const tok = m[1];
+    if (tok.startsWith('[')) {
+      const inner = tok.slice(1, -1).trim();
+      if (ARB_SIZE.test(inner) && !arbOk)
+        hit('type-role-orphan', f, s, m.index, m[0],
+          'arbitrary size bypasses the 7-rung scale — use a --text-* role, or justify the exception with a `wave40-arb` comment');
+      continue;
+    }
+    if (typeRoles.has(tok) || COLOR_TOKENS.has(tok) || TEXT_NONSIZE.has(tok)) continue;
+    hit('type-role-orphan', f, s, m.index, m[0],
+      'not a declared --text-* role and not a colour/alignment utility — the wiped default scale (text-xs…9xl) emits no CSS here');
+  }
+}
+
+// ── 23 · type-role-signature ──────────────────────────────────────────────
+// Wave-40 rule 1: no two SANS roles may share a signature (size + weight +
+// letter-spacing + case) — identical signatures are a duplicate rung, the
+// staircase tell the collapse removed. The serif register is exempt: it is
+// a second voice with its own rules, not a rung of the sans scale.
+check('type-role-signature', 'two sans roles sharing an identical signature (size + weight + tracking + case)');
+{
+  const sigs = new Map(); // signature -> roles
+  for (const [role, r] of typeRoles) {
+    if (SERIF_REGISTER.has(role) || r.size == null) continue;
+    const sig = `${r.size}px w${r.fontWeight ?? '?'} ls${r.letterSpacing ?? '?'} ${UPPER_ROLES.has(role) ? 'upper' : 'lower'}`;
+    if (!sigs.has(sig)) sigs.set(sig, []);
+    sigs.get(sig).push(role);
+  }
+  for (const [sig, roles] of sigs) {
+    for (const dup of roles.slice(1))
+      hit('type-role-signature', GLOBALS, globalsCss, globalsCss.indexOf(`--text-${dup}:`), `--text-${dup}`,
+        `identical signature (${sig}) as \`${roles[0]}\` — differentiate on weight, tracking or case, never a duplicate rung`);
+  }
+}
+
+// ── 24 · type-role-cluster ────────────────────────────────────────────────
+// Wave-40 rule 2: within any 4px window over the sans roles, >3 roles must
+// not coexist unless they span ≥2 distinct font-weights or a case change —
+// a flat middle (4+ roles at one weight/case stepping 1–2px apart) is the
+// AI-staircase tell. Windows anchor at each declared size; the densest
+// cluster always has a role on its left edge, so anchored windows suffice.
+check('type-role-cluster', '>3 sans roles in one 4px size window without a weight/case spread — the flat middle');
+{
+  const sans = [...typeRoles.entries()]
+    .filter(([role, r]) => !SERIF_REGISTER.has(role) && r.size != null)
+    .map(([role, r]) => ({ role, size: r.size, w: r.fontWeight, upper: UPPER_ROLES.has(role) }))
+    .sort((a, b) => a.size - b.size);
+  for (const a of sans) {
+    const cluster = sans.filter((b) => b.size - a.size >= 0 && b.size - a.size <= 4);
+    if (cluster.length <= 3) continue;
+    if (new Set(cluster.map((c) => c.w)).size >= 2 || new Set(cluster.map((c) => c.upper)).size >= 2) continue;
+    hit('type-role-cluster', GLOBALS, globalsCss, globalsCss.indexOf(`--text-${a.role}:`), `--text-${a.role}`,
+      `${cluster.length} roles in the ${a.size}–${a.size + 4}px window at one weight/case (${cluster.map((c) => c.role).join(', ')}) — spread the cluster on weight or case, or cut a rung`);
+  }
+}
+
 // ── report ────────────────────────────────────────────────────────────────
 const stamp = new Date().toISOString().slice(0, 10);
 let failed = 0;
@@ -811,7 +932,8 @@ md.push('## Refinement notes', '',
   '- `radius-off-vocabulary` allow-list is derived from globals.css @theme tokens (adds `rail` 18px to the directive set); arbitrary `rounded-[var(--radius*)]` passes as token-mediated. UPX-7 adds `none` (radius 0 — eBay ships `none 0`) to the vocabulary; `none` is the canonical radius-0 spelling, so off-list spellings (`rounded-0`, `rounded-0.5`) stay flagged.',
   '- No false positives observed for `title-tooltip` (component `title` props such as Sheet/EmptyState are out of scope by construction).',
   '- `aria-label-text-mismatch` is a heuristic advisory (wave29 Track-I residual): it compares static string-literal `aria-label`s against rendered inner text (raw JSX text + `{\'literal\'}` containers, accumulated through nested elements) on interactive elements only — `aria-label` on a landmark/structure region is the region\'s name, which correctly differs from its content. Dynamic labels, icon-only controls (no visible inner text), `aria-hidden` subtrees, and long inner text (>8 significant tokens / >100 chars — region content, not a label) are skipped; the row count under-reports by design rather than guessing.',
-  '- `media-intrinsic-dims-ignored` is a burn-in heuristic (wave32 O4): it gates on natural-dims fields being in scope (`naturalWidth`/`naturalHeight`/`mediaWidth`/`mediaHeight`/`coverWidth`/`coverHeight`/the `resolve*` helpers) then flags `<img>`/`<Image>`/`<AppImage>` elements with zero geometry mechanism (`aspectRatio`, `aspect-*`, `width`/`height`, `naturalWidth`/`naturalHeight`, `fill`). `sizes` is deliberately not a reservation — an AppImage with only `sizes` renders fill inside a height-less wrapper and collapses. The file-level gate can over-flag when dims exist for a sibling element, so it stays report-only until the hit pattern proves out.', '');
+  '- `media-intrinsic-dims-ignored` is a burn-in heuristic (wave32 O4): it gates on natural-dims fields being in scope (`naturalWidth`/`naturalHeight`/`mediaWidth`/`mediaHeight`/`coverWidth`/`coverHeight`/the `resolve*` helpers) then flags `<img>`/`<Image>`/`<AppImage>` elements with zero geometry mechanism (`aspectRatio`, `aspect-*`, `width`/`height`, `naturalWidth`/`naturalHeight`, `fill`). `sizes` is deliberately not a reservation — an AppImage with only `sizes` renders fill inside a height-less wrapper and collapses. The file-level gate can over-flag when dims exist for a sibling element, so it stays report-only until the hit pattern proves out.',
+  '- `type-role-orphan`/-`signature`/-`cluster` (wave-40) enforce the collapsed 7-rung scale: the role set, signatures, case and the serif-register exemption all parse from globals.css — `--text-<role>` declarations inside `@theme`, `.text-*` rules for `font-family` (register) and `text-transform` (case). Colour utilities are not hand-listed: `text-<name>` is a colour when `--color-<name>` exists. Arbitrary `text-[…]` size values fail unless the file carries a `wave40-arb` justification comment; `web/scripts/typography-census.mjs` is the measured sibling (usage census, per-component size spread).', '');
 
 mkdirSync(dirname(REPORT), { recursive: true });
 writeFileSync(REPORT, md.join('\n'));

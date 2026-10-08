@@ -51,7 +51,7 @@ export function ReportLauncher({ target, menuTitle, menuLabel }: ReportLauncherP
                 className="pressable flex min-h-12 w-full items-center gap-3.5 py-3 text-left text-text-primary"
               >
                 <Icon name="flag" size={20} />
-                <span className="flex-1 text-body-emphasis font-medium">{menuLabel}</span>
+                <span className="flex-1 text-body font-medium">{menuLabel}</span>
                 <Icon name="forward" size={16} className="text-text-muted" />
               </button>
             </li>

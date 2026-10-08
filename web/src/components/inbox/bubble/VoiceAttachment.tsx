@@ -326,7 +326,7 @@ function VoiceTranscriptRow({
             {receipt?.text || '(empty transcript)'}
           </span>
           <span className="mt-1 flex items-center justify-between gap-3">
-            <span className={`text-micro ${tone}`}>
+            <span className={`text-meta ${tone}`}>
               Automatically transcribed
             </span>
             <span className="flex items-center gap-1">

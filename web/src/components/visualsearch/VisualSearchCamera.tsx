@@ -155,7 +155,7 @@ export function VisualSearchCamera({
           {status === 'denied' ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
               <Icon name="eyeOff" size={24} className="text-text-muted" />
-              <p className="text-body-emphasis font-semibold text-text-primary">
+              <p className="text-body font-semibold text-text-primary">
                 Camera access is off
               </p>
               <p className="text-caption text-text-secondary">
@@ -167,7 +167,7 @@ export function VisualSearchCamera({
           {status === 'unavailable' ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
               <Icon name="camera" size={24} className="text-text-muted" />
-              <p className="text-body-emphasis font-semibold text-text-primary">
+              <p className="text-body font-semibold text-text-primary">
                 No camera found
               </p>
               <p className="text-caption text-text-secondary">
@@ -179,7 +179,7 @@ export function VisualSearchCamera({
           {status === 'error' ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
               <Icon name="warning" size={24} className="text-text-muted" />
-              <p className="text-body-emphasis font-semibold text-text-primary">
+              <p className="text-body font-semibold text-text-primary">
                 Couldn&apos;t start the camera
               </p>
               <p className="text-caption text-text-secondary">

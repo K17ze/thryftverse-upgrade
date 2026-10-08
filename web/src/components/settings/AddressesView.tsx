@@ -43,7 +43,7 @@ function AddressRow({
   return (
     <div className="flex items-start gap-2 px-4 py-3.5 sm:px-5">
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-body-emphasis font-medium text-text-primary">
+        <p className="flex items-center gap-2 text-body font-medium text-text-primary">
           {address.name}
           {address.isDefault ? (
             <span className="text-meta text-text-muted">Default</span>

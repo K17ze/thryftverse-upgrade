@@ -152,7 +152,7 @@ function CategoryCard({
             />
           </div>
           <div className="px-0.5 pt-2">
-            <h3 className="text-body-emphasis font-medium text-text-primary">
+            <h3 className="text-body font-medium text-text-primary">
               {name}
             </h3>
             {count > 0 ? (
@@ -164,7 +164,7 @@ function CategoryCard({
         </>
       ) : (
         <div className="flex aspect-landscape flex-col items-center justify-center rounded-xl bg-surface-alt px-3 text-center">
-          <h3 className="text-body-emphasis font-medium text-text-primary">
+          <h3 className="text-body font-medium text-text-primary">
             {name}
           </h3>
           {count > 0 ? (
@@ -225,7 +225,7 @@ export function SearchLanding({
               className="shrink-0 text-text-primary"
             />
             <span className="min-w-0 flex-1">
-              <span className="block text-body-emphasis font-medium text-text-primary">
+              <span className="block text-body font-medium text-text-primary">
                 Search by photo
               </span>
               <span className="clamp-1 mt-0.5 block text-caption text-text-muted">

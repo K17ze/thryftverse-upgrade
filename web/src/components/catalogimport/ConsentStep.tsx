@@ -50,7 +50,7 @@ export function ConsentStep({ source, fileName, onContinue }: ConsentStepProps) 
 
       {/* ── What the import does — flat hairline list ── */}
       <section className="mt-8" aria-label="What the import does">
-        <h2 className="text-body-emphasis font-semibold text-text-primary">
+        <h2 className="text-body font-semibold text-text-primary">
           What the import does
         </h2>
         <ul className="mt-1 divide-y divide-border-subtle border-b border-border-subtle">
@@ -64,7 +64,7 @@ export function ConsentStep({ source, fileName, onContinue }: ConsentStepProps) 
 
       {/* ── What it never does ── */}
       <section className="mt-6" aria-label="What the import never does">
-        <h2 className="text-body-emphasis font-semibold text-text-primary">
+        <h2 className="text-body font-semibold text-text-primary">
           What it never does
         </h2>
         <ul className="mt-1 divide-y divide-border-subtle border-b border-border-subtle">

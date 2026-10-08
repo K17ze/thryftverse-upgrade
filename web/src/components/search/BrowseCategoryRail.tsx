@@ -74,7 +74,7 @@ export function BrowseCategoryRail({
                     />
                   </div>
                   <span className="block px-0.5 pt-2">
-                    <span className="block text-body-emphasis font-medium text-text-primary">
+                    <span className="block text-body font-medium text-text-primary">
                       {cat.name}
                     </span>
                     {cat.count ? (
@@ -93,7 +93,7 @@ export function BrowseCategoryRail({
                     active ? 'ring-2 ring-brand' : ''
                   }`}
                 >
-                  <span className="text-body-emphasis font-medium text-text-primary">
+                  <span className="text-body font-medium text-text-primary">
                     {cat.name}
                   </span>
                   {cat.count ? (

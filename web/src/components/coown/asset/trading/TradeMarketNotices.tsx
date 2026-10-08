@@ -20,7 +20,7 @@ export function PausedNotice({ exitUnderway }: { exitUnderway: boolean }) {
     >
       <div className="flex items-center gap-2">
         <Icon name="pause" size={18} className="text-warning-text" />
-        <p className="text-body-emphasis font-semibold text-warning-text">
+        <p className="text-body font-semibold text-warning-text">
           {exitUnderway ? 'Exit underway' : 'Trading paused'}
         </p>
       </div>
@@ -43,7 +43,7 @@ export function DelistedPanel() {
       role="status"
       className="rounded-lg border border-border p-4"
     >
-      <p className="text-body-emphasis font-semibold text-text-primary">
+      <p className="text-body font-semibold text-text-primary">
         Delisted
       </p>
       <p className="mt-2 text-body text-text-secondary">
@@ -77,7 +77,7 @@ export function PreviewPanel({
         role="status"
         className="rounded-lg border border-border p-4"
       >
-        <p className="text-body-emphasis font-semibold text-text-primary">
+        <p className="text-body font-semibold text-text-primary">
           Not live yet
         </p>
         <p className="mt-2 text-body text-text-secondary">
@@ -102,7 +102,7 @@ export function PreviewPanel({
 
   return (
     <div className="rounded-lg border border-border p-4">
-      <p className="text-body-emphasis font-semibold text-text-primary">
+      <p className="text-body font-semibold text-text-primary">
         Your market is unsigned
       </p>
       <p className="mt-2 text-body text-text-secondary">

@@ -98,7 +98,7 @@ function FaqRow({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: ()
         aria-expanded={open}
         className="pressable flex min-h-14 w-full items-center gap-3 py-3.5 text-left"
       >
-        <span className="flex-1 text-body-emphasis font-medium text-text-primary">{faq.q}</span>
+        <span className="flex-1 text-body font-medium text-text-primary">{faq.q}</span>
         <Icon
           name="chevronDown"
           size={18}
@@ -128,7 +128,7 @@ export default function HelpPage() {
   return (
     <div className="mx-auto w-full max-w-column px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
       <h1 className="text-screen-title text-text-primary">Help centre</h1>
-      <p className="mt-2 text-body-large text-text-secondary">
+      <p className="mt-2 text-body text-text-secondary">
         Answers to the things people ask most.
       </p>
 
@@ -188,7 +188,7 @@ export default function HelpPage() {
             >
               <Icon name={g.icon} size={20} className="shrink-0 text-text-secondary" />
               <span className="min-w-0 flex-1">
-                <span className="block text-body-emphasis font-medium text-text-primary">
+                <span className="block text-body font-medium text-text-primary">
                   {g.title}
                 </span>
                 <span className="block text-caption text-text-muted">{g.caption}</span>
@@ -213,7 +213,7 @@ export default function HelpPage() {
           >
             <Icon name="flag" size={20} className="shrink-0 text-text-secondary" />
             <span className="min-w-0 flex-1">
-              <span className="block text-body-emphasis font-medium text-text-primary">
+              <span className="block text-body font-medium text-text-primary">
                 Report illegal content
               </span>
               <span className="block text-caption text-text-muted">
@@ -228,14 +228,14 @@ export default function HelpPage() {
       {/* Contact */}
       <div className="mt-10 flex items-center justify-between gap-4 border-t border-border-subtle pt-6">
         <div>
-          <p className="text-body-emphasis font-medium text-text-primary">Still need help?</p>
+          <p className="text-body font-medium text-text-primary">Still need help?</p>
           <p className="mt-0.5 text-body text-text-secondary">
             Open a case — we answer within one working day.
           </p>
         </div>
         <Link
           href="/support"
-          className="pressable inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 rounded-md bg-surface-alt px-5 text-body-emphasis font-semibold text-text-primary hover:bg-surface-raised"
+          className="pressable inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 rounded-md bg-surface-alt px-5 text-body font-semibold text-text-primary hover:bg-surface-raised"
         >
           <Icon name="chat" size={18} />
           Contact support

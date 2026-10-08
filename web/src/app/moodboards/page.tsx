@@ -319,7 +319,7 @@ export default function MoodboardsPage() {
 
       {/* Discover — public boards, balanced masonry with curator rows */}
       <section aria-label="Discover moodboards" className="mt-8 px-4 sm:px-6">
-        <h2 className="text-body-emphasis font-semibold text-text-primary">
+        <h2 className="text-body font-semibold text-text-primary">
           Discover
         </h2>
         <StateGate

@@ -93,7 +93,7 @@ export function SellerListingsPerformance({ performance, currency, isLoading = f
             <span className="min-w-0">
               <Link
                 href={`/item/${listing.id}`}
-                className="pressable clamp-1 block text-body-emphasis font-medium text-text-primary"
+                className="pressable clamp-1 block text-body font-medium text-text-primary"
               >
                 {listing.title}
               </Link>
@@ -161,7 +161,7 @@ export function SellerListingsPerformance({ performance, currency, isLoading = f
       className: 'w-20 lg:w-24',
       skeleton: <Skeleton className="ml-auto h-4 w-14" />,
       cell: (row) => (
-        <span className="tnum text-body-emphasis font-semibold text-text-primary">
+        <span className="tnum text-body font-semibold text-text-primary">
           {formatPrice(row.listing.price, currency)}
         </span>
       ),

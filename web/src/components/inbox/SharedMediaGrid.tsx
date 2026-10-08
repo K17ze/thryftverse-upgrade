@@ -79,7 +79,7 @@ export function SharedMediaGrid({
                 onClick={exitSelection}
                 className="-ml-2"
               />
-              <span className="tnum text-body-emphasis font-semibold text-text-primary">
+              <span className="tnum text-body font-semibold text-text-primary">
                 {selectedIds.size} selected
               </span>
             </div>

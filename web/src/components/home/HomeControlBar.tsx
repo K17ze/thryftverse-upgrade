@@ -134,7 +134,7 @@ export function HomeControlBar({
               }
               tabIndex={i === modeFocusIndex ? 0 : -1}
               onClick={() => onSelectMode(t.key)}
-              className={`pressable relative flex items-baseline gap-1.5 whitespace-nowrap px-3 py-3 text-body-emphasis lg:h-8 lg:items-center lg:rounded-full lg:px-4 lg:py-0 lg:after:absolute lg:after:-inset-y-1 lg:after:content-[""] ${
+              className={`pressable relative flex items-baseline gap-1.5 whitespace-nowrap px-3 py-3 text-body lg:h-8 lg:items-center lg:rounded-full lg:px-4 lg:py-0 lg:after:absolute lg:after:-inset-y-1 lg:after:content-[""] ${
                 isActive
                   ? 'text-text-primary lg:bg-surface-elevated lg:shadow-subtle'
                   : 'text-text-secondary hover:text-text-primary'

@@ -35,7 +35,7 @@ function LiveDockRow({
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="clamp-1 block text-body-emphasis text-text-primary">
+          <span className="clamp-1 block text-body text-text-primary">
             {session.title}
           </span>
           <span className="mt-1 flex items-center gap-1.5 text-meta text-text-muted">
@@ -85,7 +85,7 @@ function UpNextDockRow({ session }: { session: LiveSession }) {
         />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="clamp-1 block text-body-emphasis text-text-primary">
+        <span className="clamp-1 block text-body text-text-primary">
           {session.title}
         </span>
         <span className="tnum mt-1 block text-meta text-text-muted">{meta}</span>

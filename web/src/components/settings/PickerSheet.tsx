@@ -64,7 +64,7 @@ export function PickerSheet({
                 ) : null}
                 <span className="min-w-0 flex-1">
                   <span
-                    className={`clamp-1 block text-body-emphasis ${
+                    className={`clamp-1 block text-body ${
                       selected ? 'font-medium text-text-primary' : 'text-text-secondary'
                     }`}
                   >

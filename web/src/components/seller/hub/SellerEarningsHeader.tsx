@@ -21,7 +21,7 @@ export function SellerEarningsHeader({
         <p className="text-label text-text-muted">
           Available to withdraw
         </p>
-        <p className="tnum mt-2 text-display font-bold tracking-tight text-text-primary">
+        <p className="tnum mt-2 text-screen-title font-bold tracking-tight text-text-primary">
           {formatPrice(overview.available, overview.currency)}
         </p>
         <p className="mt-2 text-body text-text-secondary">

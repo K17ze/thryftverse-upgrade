@@ -205,7 +205,7 @@ export function SustainabilityView() {
           verified ledger (real CO₂e, honest empty/error states); fixture and
           guests keep the orders-derived count with an honest disclaimer. */}
       <div className="px-4 pb-4 pt-1 sm:px-5">
-        <h2 className="text-body-emphasis font-semibold text-text-primary">Your impact</h2>
+        <h2 className="text-body font-semibold text-text-primary">Your impact</h2>
         <div className="mt-2.5 flex items-start gap-2.5 border-y border-border-subtle py-4">
           <Icon name="leaf" size={20} className="mt-0.5 shrink-0 text-success-text" />
           <div className="min-w-0 flex-1">
@@ -226,7 +226,7 @@ export function SustainabilityView() {
               </>
             ) : syncs && (impactLedger.data?.itemCount ?? 0) > 0 ? (
               <>
-                <p className="text-body-large font-semibold text-text-primary">
+                <p className="text-body font-semibold text-text-primary">
                   <span className="tnum">
                     {Number(impactLedger.data?.totalCo2eAvoidedKg ?? 0).toFixed(1)}
                   </span>{' '}
@@ -240,7 +240,7 @@ export function SustainabilityView() {
               </>
             ) : keptInCirculation > 0 ? (
               <>
-                <p className="text-body-large font-semibold text-text-primary">
+                <p className="text-body font-semibold text-text-primary">
                   <span className="tnum">{keptInCirculation}</span>{' '}
                   {keptInCirculation === 1 ? 'item' : 'items'} kept in circulation
                 </p>
@@ -273,7 +273,7 @@ export function SustainabilityView() {
         {ready ? (
           <>
             <div className="px-4 py-3.5 sm:px-5">
-              <p className="text-body-emphasis text-text-primary">Carbon saving target</p>
+              <p className="text-body text-text-primary">Carbon saving target</p>
               <p className="mt-0.5 text-caption text-text-muted">kg CO₂ per year</p>
               <GoalChips
                 options={CARBON_TARGETS}
@@ -284,7 +284,7 @@ export function SustainabilityView() {
               />
             </div>
             <div className="px-4 py-3.5 sm:px-5">
-              <p className="text-body-emphasis text-text-primary">Secondhand ratio goal</p>
+              <p className="text-body text-text-primary">Secondhand ratio goal</p>
               <p className="mt-0.5 text-caption text-text-muted">
                 Share of purchases that are secondhand
               </p>

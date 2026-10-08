@@ -90,7 +90,7 @@ export function AuthShell({
           <p className="text-wordmark-lg text-scrim-text-primary">
             ThryftVerse
           </p>
-          <p className="mt-2 max-w-copy text-body-large text-scrim-text-secondary">
+          <p className="mt-2 max-w-copy text-body text-scrim-text-secondary">
             The flagship marketplace for pre-loved fashion.
           </p>
           <ul className="mt-7 flex flex-col gap-2.5">

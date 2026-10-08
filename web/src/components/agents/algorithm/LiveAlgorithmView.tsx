@@ -196,7 +196,7 @@ export function LiveAlgorithmView() {
 
             {/* Reset — the real POST /reset wire, destructive and honest. */}
             <div className="mt-10 border-y border-border-subtle px-4 py-4 sm:px-6 lg:col-start-1 lg:row-start-2">
-              <p className="text-body-emphasis font-medium text-text-primary">
+              <p className="text-body font-medium text-text-primary">
                 Reset your signals
               </p>
               <p className="mt-1 text-caption text-text-secondary">
@@ -206,7 +206,7 @@ export function LiveAlgorithmView() {
                 type="button"
                 onClick={() => void w.onReset()}
                 disabled={w.resetting}
-                className="pressable mt-3 text-body-emphasis font-semibold text-danger-text disabled:opacity-50"
+                className="pressable mt-3 text-body font-semibold text-danger-text disabled:opacity-50"
               >
                 {w.resetting ? 'Resetting…' : 'Reset all signals'}
               </button>

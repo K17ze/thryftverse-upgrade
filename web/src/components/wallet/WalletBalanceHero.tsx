@@ -130,7 +130,7 @@ export function WalletBalanceHero({
             className="pressable flex h-11 items-center justify-center gap-2 rounded-md bg-brand font-semibold text-text-inverse transition-transform active:scale-[0.98]"
           >
             <Icon name="plus" size={20} />
-            <span className="text-body-emphasis font-medium">Add money</span>
+            <span className="text-body font-medium">Add money</span>
           </button>
         ) : null}
         <button
@@ -139,7 +139,7 @@ export function WalletBalanceHero({
           className="pressable flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
         >
           <Icon name="payout" size={20} />
-          <span className="text-body-emphasis font-medium">Withdraw</span>
+          <span className="text-body font-medium">Withdraw</span>
         </button>
         {onConvert ? (
           <button
@@ -148,7 +148,7 @@ export function WalletBalanceHero({
             className="pressable flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
           >
             <Icon name="sort" size={20} />
-            <span className="text-body-emphasis font-medium">Convert</span>
+            <span className="text-body font-medium">Convert</span>
           </button>
         ) : null}
       </div>
@@ -162,7 +162,7 @@ export function WalletBalanceHero({
           <span className="flex h-10 w-9 shrink-0 items-center text-text-secondary">
             <Icon name="store" size={18} />
           </span>
-          <span className="flex-1 text-body-emphasis text-text-primary">
+          <span className="flex-1 text-body text-text-primary">
             Payout destinations &amp; schedules
           </span>
           <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
@@ -174,7 +174,7 @@ export function WalletBalanceHero({
           <span className="flex h-10 w-9 shrink-0 items-center text-text-secondary">
             <Icon name="receipt" size={18} />
           </span>
-          <span className="flex-1 text-body-emphasis text-text-primary">
+          <span className="flex-1 text-body text-text-primary">
             Full ledger statements &amp; CSV export
           </span>
           <Icon name="forward" size={16} className="shrink-0 text-text-muted" />

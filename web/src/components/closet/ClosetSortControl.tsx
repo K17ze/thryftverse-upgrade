@@ -52,7 +52,7 @@ export function ClosetSortControl({ value, onChange }: ClosetSortControlProps) {
                   className="pressable flex h-12 w-full items-center justify-between px-5 text-left hover:bg-surface-alt"
                 >
                   <span
-                    className={`text-body-emphasis ${
+                    className={`text-body ${
                       active
                         ? 'font-semibold text-text-primary'
                         : 'text-text-secondary'
