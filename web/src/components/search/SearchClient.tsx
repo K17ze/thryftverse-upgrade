@@ -198,7 +198,10 @@ export function SearchClient() {
     syncLoadedPageCount(surfacedIsPlaceholder ? 0 : surfacedPageCount);
   }, [surfacedPageCount, surfacedIsPlaceholder, syncLoadedPageCount]);
 
-  const surfaceTotal = isRelaxed
+  const countPending = DATA_MODE === 'live' && (
+    surfacedIsPlaceholder || JSON.stringify(queryFilters) !== JSON.stringify(filters)
+  );
+  const surfaceTotal = countPending ? null : isRelaxed
     ? (correctedFetched?.total ?? null)
     : (fetched?.total ?? null);
   // Live: the backend's match total is the page count's truth. Fixture
@@ -460,17 +463,13 @@ export function SearchClient() {
           query={q}
           listings={surfaceListings}
           isLoading={surfaceLoading}
+          countPending={countPending}
           isError={surfaceError}
           filters={filters}
+          requestFilters={queryFilters}
           onFiltersChange={setFilters}
           relevanceScores={surfaceScores}
-          totalCount={
-            DATA_MODE === 'live'
-              ? isRelaxed
-                ? (correctedFetched?.total ?? null)
-                : (fetched?.total ?? null)
-              : null
-          }
+          totalCount={DATA_MODE === 'live' ? surfaceTotal : null}
           sort={sort}
           onSortChange={setSort}
           isRelaxed={isRelaxed}

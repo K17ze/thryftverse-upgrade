@@ -12,6 +12,10 @@ export { AuctionResultRow, AuctionScheduleRow } from './AuctionRows';
 export { AuctionRunwayCard, AuctionSupportingTile } from './AuctionRunwayCard';
 export { AuctionWatchButton } from './AuctionWatchButton';
 export { AuctionBidDock } from './AuctionBidDock';
+export { AuctionGallery } from './AuctionGallery';
+export { AuctionIdentity } from './AuctionIdentity';
+export { AuctionItemEvidence } from './AuctionItemEvidence';
+export { AuctionTransactionRail } from './AuctionTransactionRail';
 export { BidPanel } from './BidPanel';
 export {
   BidContractLegend,

@@ -15,7 +15,7 @@ export function SellerOpsRadar({ todos, className = '' }: SellerOpsRadarProps) {
   return (
     <nav aria-label="To do" className={`mt-8 ${className}`}>
       <div className="flex items-baseline justify-between pb-2">
-        <h2 className="text-label text-text-muted">To do</h2>
+        <h2 className="text-body font-semibold text-text-primary">To do</h2>
         <span className="tnum text-meta text-text-muted">
           {todos.length} {todos.length === 1 ? 'item' : 'items'}
         </span>

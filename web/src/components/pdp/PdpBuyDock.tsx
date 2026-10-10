@@ -11,7 +11,7 @@
  * OfferSheet the buy panel uses — one composer, one send grammar.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -42,9 +42,6 @@ const OfferSheet = dynamic(
 );
 
 export function PdpBuyDock({ listing }: { listing: Listing }) {
-  // 75px dock floats over the 68px tab bar at base — the 143px union
-  // would hide focused targets under the shared 68px scroll pad.
-  useDockScrollPad(75);
   const router = useRouter();
   const { show } = useToast();
   const { requireAuth, wall } = useSignupWall();
@@ -95,6 +92,59 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
   // taxonomy resolves it — a sold dock never dead-ends on /explore.
   const similarHref = useSimilarBrowseHref(listing);
 
+  // The dock yields while the buy panel's real primary is fully inside
+  // the header/tab-safe viewport — the same elementFromPoint contract
+  // as the auction dock: anything less than the whole button keeps the
+  // dock armed (threshold 1, intersection measured against the fixed
+  // chrome, not the raw window edge).
+  const [primaryVisible, setPrimaryVisible] = useState(false);
+  const [dockZone, setDockZone] = useState(false);
+  const livePrimary = !isOwner && !isSold && !sellerTrustPending && dockCopy === null;
+  useEffect(() => {
+    const target = document.getElementById('pdp-buy-now');
+    if (!target) {
+      setPrimaryVisible(false);
+      return;
+    }
+    let io: IntersectionObserver | null = null;
+    const arm = () => {
+      io?.disconnect();
+      const headerBottom =
+        document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      const tab = document.querySelector('nav.fixed.bottom-0')?.getBoundingClientRect();
+      const tabTop = tab && tab.height > 0 ? tab.top : window.innerHeight;
+      io = new IntersectionObserver(
+        ([entry]) =>
+          setPrimaryVisible(entry.isIntersecting && entry.intersectionRatio >= 1),
+        {
+          rootMargin: `-${Math.max(0, Math.ceil(headerBottom))}px 0px -${Math.max(0, Math.ceil(window.innerHeight - tabTop))}px 0px`,
+          threshold: 1,
+        },
+      );
+      io.observe(target);
+    };
+    arm();
+    window.addEventListener('resize', arm);
+    return () => {
+      io?.disconnect();
+      window.removeEventListener('resize', arm);
+    };
+  }, [listing.id, livePrimary]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023.5px)');
+    const onChange = () => setDockZone(media.matches);
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  const dockActive = !isOwner && !primaryVisible;
+  // 75px dock floats over the 68px tab bar at base — the 143px union
+  // would hide focused targets under the shared 68px scroll pad, so the
+  // pad only raises while the mobile dock itself is live.
+  useDockScrollPad(75, dockActive && dockZone);
+
   if (isOwner) return null;
 
   const handleSendOffer = (amount: number, expiryHours: number) => {
@@ -132,12 +182,14 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
   };
 
   return (
-    <div
-      className="fixed inset-x-0 bottom-17 z-sticky border-t border-border-subtle bg-background px-4 pb-3 pt-2.5 md:bottom-0 lg:hidden"
-      role="region"
-      aria-label="Purchase"
-    >
-      <div className="mx-auto flex max-w-narrow items-center gap-3">
+    <>
+      {dockActive ? (
+        <div
+          className="fixed inset-x-0 bottom-17 z-sticky border-t border-border-subtle bg-background px-4 pb-3 pt-2.5 md:bottom-0 lg:hidden"
+          role="region"
+          aria-label="Purchase"
+        >
+          <div className="mx-auto flex max-w-narrow items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-1.5">
             <p className="tnum text-price-list font-bold text-text-primary">
@@ -239,7 +291,9 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             </Button>
           </>
         )}
-      </div>
+          </div>
+        </div>
+      ) : null}
       {wall}
 
       {/* Gate on the open flag — an always-mounted dynamic sheet still
@@ -254,6 +308,6 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           onSend={handleSendOffer}
         />
       ) : null}
-    </div>
+    </>
   );
 }

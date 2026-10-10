@@ -11,7 +11,6 @@ import { Suspense, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Loading from './loading';
-import { useQuery } from '@tanstack/react-query';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -22,6 +21,7 @@ import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid'
 import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
 import { FollowedMembers } from '@/components/saved/FollowedMembers';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
+import { BoardResults } from '@/components/profile/BoardResults';
 import { boardHref } from '@/components/profile/profileViewModel';
 import { useOwnerBoards, type OwnerBoard } from '@/components/profile/useOwnerBoards';
 import { BoardSortControl } from '@/components/profile/BoardSortControl';
@@ -31,20 +31,10 @@ import { useListingIds } from '@/lib/hooks/listing-resolution';
 import { useStore, useHydrated } from '@/lib/store/useStore';
 import { useFollows } from '@/lib/store/follows';
 import { USERS } from '@/lib/data/fixtures';
-import {
-  useSavedSearches,
-  describeFilters,
-  searchHref,
-  type SavedSearch,
-} from '@/lib/store/savedSearches';
-import { Switch } from '@/components/settings/Switch';
+import { useSavedSearches } from '@/lib/store/savedSearches';
+import { SavedSearchesPanel } from '@/components/saved/SavedSearchesPanel';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
-import {
-  fetchNotificationEvents,
-  markNotificationRead,
-} from '@/lib/api/services/notifications';
-import { timeAgo } from '@/lib/utils/format';
 
 type Segment = 'favourites' | 'saved' | 'boards' | 'searches' | 'members';
 
@@ -72,7 +62,7 @@ function SavedBoardCard({ board }: { board: OwnerBoard }) {
       href={boardHref(board)}
       title={board.title}
       thumbs={thumbs}
-      count={board.itemCount ?? board.itemIds.length}
+      count={board.itemCount === null ? null : board.itemCount ?? board.itemIds.length}
       isPrivate={board.isPrivate}
     />
   );
@@ -109,51 +99,7 @@ function SavedContent() {
   const savedSyncError = useStore((s) => s.savedSyncError);
   const savedListsStale = useStore((s) => s.savedListsStale);
   const searches = useSavedSearches((s) => s.searches);
-  const searchesSyncError = useSavedSearches((s) => s.syncError);
-  const searchesStale = useSavedSearches((s) => s.stale);
-  const toggleAlert = useSavedSearches((s) => s.toggleAlert);
-  const removeSearch = useSavedSearches((s) => s.removeSearch);
-
-  // "N new" per saved search — the durable server signal. The backend
-  // matcher queues a saved_search_match notification per new listing and
-  // stamps `last_notified_at` on the row; counting UNREAD match events by
-  // their payload.savedSearchId gives a real per-search new count (native
-  // useSavedSearchAlerts parity — the client never invents a diff).
-  const liveSearches = DATA_MODE === 'live' && !isGuest;
-  const matchCountsQ = useQuery({
-    queryKey: ['saved-search-match-counts'],
-    enabled: liveSearches && seg === 'searches',
-    staleTime: 60_000,
-    queryFn: async () => {
-      const page = await fetchNotificationEvents({
-        eventTypes: ['saved_search_match'],
-        unread: true,
-        limit: 100,
-      });
-      const bySearch = new Map<string, string[]>();
-      for (const e of page.entries) {
-        if (!e.savedSearchId) continue;
-        const ids = bySearch.get(e.savedSearchId) ?? [];
-        ids.push(e.id);
-        bySearch.set(e.savedSearchId, ids);
-      }
-      return bySearch;
-    },
-  });
-
-  const runSearch = (s: SavedSearch) => {
-    // Running the search is seeing the matches — mark the unread match
-    // events read so the "N new" badge clears (fire-and-forget; a failed
-    // mark-read just leaves the badge until the notifications surface
-    // clears it).
-    const unreadIds = matchCountsQ.data?.get(s.id);
-    if (unreadIds?.length) {
-      void Promise.allSettled(
-        unreadIds.map((id) => markNotificationRead(id)),
-      ).then(() => matchCountsQ.refetch());
-    }
-    router.push(searchHref(s));
-  };
+  const searchesReadStatus = useSavedSearches((s) => s.readStatus);
 
   // Id lists resolve through the shared live/fixture hook — one batched
   // read for both lists (live: GET /listings/:id per id, misses dropped
@@ -173,7 +119,8 @@ function SavedContent() {
   // Same derivation as the profile Boards tab — one source of truth:
   // fixture boards plus persisted owner edits, private boards included.
   // Guests are never the fixture 'me' — no id, no boards.
-  const boardsRaw = useOwnerBoards(user?.id ?? '', true);
+  const boardsQuery = useOwnerBoards(user?.id ?? '', true);
+  const boardsRaw = boardsQuery.boards;
   const boardSort = useBoardPrefs((s) => s.sort);
   const boards = useMemo(() => sortBoards(boardsRaw, boardSort), [boardsRaw, boardSort]);
   const boardCount = boards.length;
@@ -193,8 +140,8 @@ function SavedContent() {
   const tabs: { key: Segment; label: string; count?: number }[] = [
     { key: 'favourites', label: 'Favourites', count: mounted ? wishlist.length : undefined },
     { key: 'saved', label: 'Saved items', count: mounted ? saved.length : undefined },
-    { key: 'boards', label: 'Boards', count: boardCount },
-    { key: 'searches', label: 'Searches', count: mounted ? searches.length : undefined },
+    { key: 'boards', label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boardCount },
+    { key: 'searches', label: 'Searches', count: mounted && (DATA_MODE !== 'live' || searchesReadStatus === 'ready') ? searches.length : undefined },
     { key: 'members', label: 'Members', count: memberCount },
   ];
 
@@ -276,100 +223,7 @@ function SavedContent() {
             </>
           </StateGate>
         ) : seg === 'searches' ? (
-          searches.length === 0 ? (
-            <EmptyState
-              icon="search"
-              title="No saved searches"
-              subtitle="Save a search from the results page and we'll alert you when new matches land."
-              actionLabel="Search"
-              onAction={() => router.push('/search')}
-              compact
-            />
-          ) : (
-            <>
-              {searchesSyncError || searchesStale ? (
-                <p className="px-4 pb-2 text-meta text-warning-text sm:px-6">
-                  {searchesSyncError
-                    ? "Some changes couldn't sync — check your connection and try again."
-                    : "Couldn't refresh your saved searches — this list may be outdated."}
-                </p>
-              ) : null}
-              <ul className="px-4 sm:px-6">
-                {searches.map((s) => {
-                const filterText = describeFilters(s.filters);
-                const isVisual = s.kind === 'visual';
-                const newMatches = s.alertsOn
-                  ? matchCountsQ.data?.get(s.id)?.length ?? 0
-                  : 0;
-                // Two clauses max — the filters it saved and when it last
-                // matched. The visual-search caveat lives on the alert
-                // switch's label; the save-time count was context, not
-                // state worth a third clause.
-                const meta = [
-                  filterText,
-                  s.lastNotifiedAt
-                    ? `Last match ${timeAgo(s.lastNotifiedAt)}`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <li key={s.id} className="border-b border-border-subtle last:border-0">
-                    <div className="flex items-center gap-3 py-[var(--density-row-py)]">
-                      <button
-                        type="button"
-                        onClick={() => runSearch(s)}
-                        className="pressable flex min-w-0 flex-1 items-center gap-3 text-left"
-                        aria-label={`Run search${s.query ? ` “${s.query}”` : ''}`}
-                      >
-                        <Icon
-                          name={isVisual ? 'camera' : 'search'}
-                          size={18}
-                          className="shrink-0 text-text-muted"
-                        />
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-2">
-                            <span className="clamp-1 text-body font-semibold text-text-primary">
-                              {s.query || 'All items'}
-                            </span>
-                            {newMatches > 0 ? (
-                              <span
-                                className="shrink-0 rounded-full bg-brand px-1.5 py-px text-meta font-semibold text-text-inverse"
-                                aria-label={`${newMatches} new match${newMatches === 1 ? '' : 'es'}`}
-                              >
-                                {newMatches} new
-                              </span>
-                            ) : null}
-                          </span>
-                          {meta ? (
-                            <span className="clamp-1 block text-meta text-text-muted">
-                              {meta}
-                            </span>
-                          ) : null}
-                        </span>
-                        <Icon name="forward" size={14} className="shrink-0 text-text-muted" />
-                      </button>
-                      <Switch
-                        checked={s.alertsOn}
-                        onChange={() => toggleAlert(s.id)}
-                        aria-label={`Alerts for${s.query ? ` “${s.query}”` : ' this search'}${isVisual ? ' — matches new listings against the detected details' : ''}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeSearch(s.id)}
-                        aria-label={`Delete saved search${s.query ? ` “${s.query}”` : ''}`}
-                        className="pressable -my-1 flex h-11 w-11 shrink-0 items-center justify-center text-text-muted transition-colors hover:text-danger-text"
-                      >
-                        <Icon name="trash" size={18} />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <ListEnd />
-            </>
-          )
+          <SavedSearchesPanel />
         ) : isGuest ? (
           <EmptyState
             icon="lock"
@@ -379,17 +233,17 @@ function SavedContent() {
             onAction={() => router.push('/auth')}
             compact
           />
-        ) : boardCount === 0 ? (
-          <EmptyState
-            icon="layers"
-            title="No boards yet"
-            subtitle="Save items into boards to plan outfits and capsules."
-            actionLabel="Explore"
-            onAction={() => router.push('/explore')}
-            compact
-          />
         ) : (
-          <>
+          <BoardResults
+            query={boardsQuery}
+            empty={
+              <EmptyState
+                icon="layers" title="No boards yet"
+                subtitle="Save items into boards to plan outfits and capsules."
+                actionLabel="Explore" onAction={() => router.push('/explore')} compact
+              />
+            }
+          >
             <div className="mb-3 flex items-center justify-between px-4 sm:px-6">
               <BoardSortControl />
               <Link
@@ -405,8 +259,7 @@ function SavedContent() {
                 <SavedBoardCard key={b.id} board={b} />
               ))}
             </BoardGrid>
-            <ListEnd />
-          </>
+          </BoardResults>
         )}
       </div>
 

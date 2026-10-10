@@ -163,8 +163,9 @@ export function AppImage({
         // grey box with text. Same role as mobile's ImageEmptyGraphic.
         <div
           className="flex h-full w-full items-center justify-center bg-surface-alt"
-          role="img"
-          aria-label={alt}
+          role={alt.trim() ? 'img' : undefined}
+          aria-label={alt.trim() || undefined}
+          aria-hidden={alt.trim() ? undefined : true}
         >
           <Icon name={fallbackIcon} size={24} className="text-text-muted" />
         </div>

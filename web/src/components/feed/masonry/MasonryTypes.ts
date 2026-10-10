@@ -66,8 +66,8 @@ export const RESIZE_DEBOUNCE_MS = 300;
  *  margin percentages resolve against the root (viewport) height. */
 export const VIRTUAL_BUFFER_ROOT_MARGIN = '70% 0% 70% 0%';
 /** Pre-measure metadata reservation for non-deterministic units. The real
- *  TileMetadata budget lands ≈88px (pt-2 + brand/title lines + facts +
- *  price); under-reserving deflates the row span, so the correction after
+ *  TileMetadata budget lands ≈88px (pt-2 + identity 2-line + price +
+ *  facts); under-reserving deflates the row span, so the correction after
  *  first measure pushes every cell below it down — visible reflow. */
 export const TILE_INFO_ESTIMATE_PX = 88;
 

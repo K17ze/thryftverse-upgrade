@@ -7,7 +7,7 @@ export default function Loading() {
     <div className="mx-auto max-w-shell">
       <div className="px-4 pb-4 pt-5 sm:px-6">
         <Skeleton className="h-8 w-36" />
-        <Skeleton className="mt-3 h-11 w-full max-w-column rounded-xl" />
+        <Skeleton className="mt-3 h-12 w-full max-w-column rounded-full" />
       </div>
       {/* MasonrySkeleton carries the band padding internally — top up
           to the same edge the page's feed wrapper lands on. */}

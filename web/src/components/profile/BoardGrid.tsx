@@ -2,24 +2,23 @@
 
 /**
  * BoardGrid — moodboard / saved-collection cards.
- * 2×2 media collage cover (item thumbs), quiet count chip on media,
- * title + item count below. Mirrors MoodboardHomeScreen's collage grammar.
+ * 2×2 media collage cover (item thumbs), with title and count below.
+ * Mirrors MoodboardHomeScreen's collage grammar.
  */
 
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
-import { MediaBadge } from '@/components/ui/MediaBadge';
 
 interface BoardCardProps {
   href: string;
   title: string;
   /** Item cover images; ≥2 renders a 2×2 collage, 1 renders full-bleed. */
   thumbs: string[];
-  count: number;
+  count: number | null;
   /** e.g. "@username" for boards not owned by the viewer. */
   ownerName?: string;
-  /** Private boards show a lock meta instead of the item count. */
+  /** Private boards show a lock beside any known item count. */
   isPrivate?: boolean;
 }
 
@@ -29,7 +28,7 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
     <Link
       href={href}
       className="group block pressable"
-      aria-label={`${title}, ${count} ${count === 1 ? 'item' : 'items'}`}
+      aria-label={`${title}${count !== null ? `, ${count} ${count === 1 ? 'item' : 'items'}` : ''}${isPrivate ? ', private board' : ''}`}
     >
       <div className="aspect-product relative overflow-hidden rounded-xl bg-surface-alt">
         {cells.length > 1 ? (
@@ -60,20 +59,13 @@ export function BoardCard({ href, title, thumbs, count, ownerName, isPrivate }: 
             fallbackIcon="layers"
           />
         )}
-        <MediaBadge className="tnum absolute right-2 top-2">{count}</MediaBadge>
       </div>
-      <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">{title}</h3>
-      {isPrivate ? (
-        <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
-          <Icon name="lock" size={12} />
-          Private
-        </p>
-      ) : (
-        <p className="text-meta text-text-muted">
-          {count} {count === 1 ? 'item' : 'items'}
-          {ownerName ? ` · ${ownerName}` : ''}
-        </p>
-      )}
+      <h3 className="clamp-2 mt-2 text-item-title text-text-primary">{title}</h3>
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-caption text-text-muted">
+        {isPrivate ? <><Icon name="lock" size={12} /><span>Private</span>{count !== null ? <span aria-hidden>·</span> : null}</> : null}
+        {count !== null ? <span><span className="tnum">{count}</span> {count === 1 ? 'item' : 'items'}</span> : null}
+        {ownerName ? <span>· {ownerName}</span> : null}
+      </p>
     </Link>
   );
 }

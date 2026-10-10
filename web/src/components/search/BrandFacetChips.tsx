@@ -25,8 +25,12 @@ import {
 } from '@/components/filters/filterTypes';
 import { toggleValue } from '@/components/filters/FilterPrimitives';
 import { brandFacets } from './facetCounts';
+import { useCatalogueFacets } from '@/lib/hooks/catalogue-facets';
+import { catalogueFacetOptions, toggleCatalogueValue } from './catalogueFacetOptions';
 
 interface BrandFacetChipsProps {
+  catalogueScope?: { query?: string; category?: string; subcategory?: string };
+  requestFilters?: ListingFilters;
   /** The surfaced result set — the only source the strip may offer from. */
   listings: Listing[];
   /** The page's facet state — the base counts relax from and the set
@@ -43,17 +47,20 @@ export function BrandFacetChips({
   filters,
   label,
   limit = 8,
+  catalogueScope,
+  requestFilters = filters,
 }: BrandFacetChipsProps) {
   const pathname = usePathname();
   const params = useSearchParams();
+  const catalogue = useCatalogueFacets(catalogueScope ?? {}, requestFilters, filters, !!catalogueScope);
   const options = useMemo(
-    () => brandFacets(listings, filters).slice(0, limit),
-    [listings, filters, limit],
+    () => (catalogueScope ? catalogueFacetOptions(catalogue.isError ? undefined : catalogue.data?.groups.brands, [], 'brand', !catalogue.pending).slice(0, limit) : brandFacets(listings, filters).slice(0, limit)),
+    [listings, filters, limit, catalogueScope, catalogue.data, catalogue.isError, catalogue.pending],
   );
   if (options.length === 0) return null;
 
   const isSelected = (value: string) =>
-    filters.brands.some((b) => b.trim().toLowerCase() === value);
+    filters.brands.some((b) => catalogueScope ? b === value : b.trim().toLowerCase() === value);
 
   // The same write useFacetParams performs — read the live URL (not the
   // last-rendered params) so in-flight navigations aren't dropped, the
@@ -66,7 +73,7 @@ export function BrandFacetChips({
     );
     writeFilterParams(sp, {
       ...filters,
-      brands: toggleValue(filters.brands, brand),
+      brands: catalogueScope ? toggleCatalogueValue(filters.brands, brand) : toggleValue(filters.brands, brand),
     });
     sp.delete('page');
     const qs = sp.toString();
@@ -87,7 +94,7 @@ export function BrandFacetChips({
           return (
             <OutlineChip
               key={o.value}
-              href={hrefFor(o.label)}
+              href={hrefFor(catalogueScope ? o.value : o.label)}
               selected={selected}
               // A selected chip navigates to the REMOVED set — the name
               // must still contain its visible text (WCAG 2.4.4).

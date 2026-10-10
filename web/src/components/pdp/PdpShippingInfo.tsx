@@ -90,8 +90,12 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
 
   return (
     <div className="py-4">
+      <h2 className="text-item-title font-semibold text-text-primary">
+        Delivery and returns
+      </h2>
+
       {/* Postage + location */}
-      <div className="flex items-start gap-3">
+      <div className="mt-4 flex items-start gap-3">
         <Icon name="box" size={20} className="mt-0.5 shrink-0 text-text-secondary" />
         <div className="min-w-0">
           <p className="text-body font-medium text-text-primary">
@@ -106,7 +110,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
       </div>
 
       {/* Dispatch SLA */}
-      <div className="mt-2.5 flex items-start gap-3">
+      <div className="mt-4 flex items-start gap-3">
         <Icon name="clock" size={20} className="mt-0.5 shrink-0 text-text-secondary" />
         <p className="text-body font-medium text-text-primary">
           {typeof listing.dispatchSlaDays === 'number' && listing.dispatchSlaDays > 0 ? (
@@ -125,7 +129,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
       </div>
 
       {/* Returns policy */}
-      <div className="mt-2.5 flex items-start gap-3">
+      <div className="mt-4 flex items-start gap-3">
         <Icon name="repeat" size={20} className="mt-0.5 shrink-0 text-text-secondary" />
         <div className="min-w-0">
           <p className="text-body font-medium text-text-primary">{returnsLine(listing)}</p>
@@ -139,7 +143,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
 
       {/* Physical authentication guarantees */}
       {listing.authenticity?.status === 'verified' ? (
-        <div className="mt-2.5 flex items-start gap-3">
+        <div className="mt-4 flex items-start gap-3">
           <Icon name="verified" size={20} className="mt-0.5 shrink-0 text-commerce-trust" />
           <div className="min-w-0">
             <p className="text-body font-medium text-text-primary">
@@ -151,7 +155,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
           </div>
         </div>
       ) : listing.authenticity?.status === 'in_progress' ? (
-        <div className="mt-2.5 flex items-start gap-3">
+        <div className="mt-4 flex items-start gap-3">
           <Icon name="clock" size={20} className="mt-0.5 shrink-0 text-text-secondary" />
           <div className="min-w-0">
             <p className="text-body font-medium text-text-primary">
@@ -163,7 +167,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
           </div>
         </div>
       ) : listing.price >= AUTHENTICATION_THRESHOLD_GBP ? (
-        <div className="mt-2.5 flex items-start gap-3">
+        <div className="mt-4 flex items-start gap-3">
           <Icon name="verified" size={20} className="mt-0.5 shrink-0 text-commerce-trust" />
           <div className="min-w-0">
             <p className="text-body font-medium text-text-primary">
@@ -188,7 +192,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
         type="button"
         aria-expanded={protectionOpen}
         onClick={() => setProtectionOpen((v) => !v)}
-        className="pressable mt-2 flex w-full items-start gap-3 rounded-md py-1.5 text-left"
+        className="pressable mt-2 flex min-h-11 w-full items-start gap-3 rounded-md py-1.5 text-left"
       >
         <Icon name="shieldCheck" size={20} className="mt-0.5 shrink-0 text-commerce-trust" />
         <span className="min-w-0 flex-1">

@@ -12,9 +12,10 @@ interface FacetOptionRowProps {
   option: FacetOption;
   selected: boolean;
   onToggle: () => void;
+  countsKnown?: boolean;
 }
 
-export function FacetOptionRow({ option, selected, onToggle }: FacetOptionRowProps) {
+export function FacetOptionRow({ option, selected, onToggle, countsKnown = true }: FacetOptionRowProps) {
   return (
     <li>
       <button
@@ -39,8 +40,8 @@ export function FacetOptionRow({ option, selected, onToggle }: FacetOptionRowPro
         >
           {option.label}
         </span>
-        <span className="tnum shrink-0 text-caption text-text-muted">
-          {option.count}
+        <span className="tnum shrink-0 text-caption text-text-muted" aria-label={countsKnown && option.count !== null ? undefined : 'Count unavailable'}>
+          {(countsKnown ? option.count : null) ?? '—'}
         </span>
       </button>
     </li>

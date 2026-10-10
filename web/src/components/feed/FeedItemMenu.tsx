@@ -35,7 +35,13 @@ interface MenuItem {
   onSelect: () => void;
 }
 
-export function FeedItemMenu({ item }: { item: DiscoveryListingSummary }) {
+export function FeedItemMenu({
+  item,
+  actions = [],
+}: {
+  item: DiscoveryListingSummary;
+  actions?: readonly { icon: AppIconName; label: string; onSelect: () => void }[];
+}) {
   const controls = useFeedControls();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -89,7 +95,7 @@ export function FeedItemMenu({ item }: { item: DiscoveryListingSummary }) {
     };
   }, [open]);
 
-  if (!controls) return null;
+  if (!controls && actions.length === 0) return null;
 
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -135,32 +141,37 @@ export function FeedItemMenu({ item }: { item: DiscoveryListingSummary }) {
 
   const cover = getListingCoverUri(item.images);
   const items: MenuItem[] = [
-    ...(cover
+    ...actions.map((a) => ({ icon: a.icon, label: a.label, onSelect: a.onSelect })),
+    ...(controls
       ? [
+          ...(cover
+            ? [
+                {
+                  icon: 'search' as AppIconName,
+                  label: 'Find visually similar',
+                  onSelect: () =>
+                    router.push(`/search/visual?image=${encodeURIComponent(cover)}`),
+                },
+              ]
+            : []),
           {
-            icon: 'search' as AppIconName,
-            label: 'Find visually similar',
-            onSelect: () =>
-              router.push(`/search/visual?image=${encodeURIComponent(cover)}`),
+            icon: 'info' as AppIconName,
+            label: 'Why am I seeing this?',
+            onSelect: () => controls.explain(item),
+          },
+          {
+            icon: 'remove' as AppIconName,
+            label: 'Show less like this',
+            onSelect: () => controls.showFewer(item),
+          },
+          {
+            icon: 'eyeOff' as AppIconName,
+            label: 'Not interested',
+            unmountsTile: true,
+            onSelect: () => controls.notInterested(item),
           },
         ]
       : []),
-    {
-      icon: 'info',
-      label: 'Why am I seeing this?',
-      onSelect: () => controls.explain(item),
-    },
-    {
-      icon: 'remove',
-      label: 'Show less like this',
-      onSelect: () => controls.showFewer(item),
-    },
-    {
-      icon: 'eyeOff',
-      label: 'Not interested',
-      unmountsTile: true,
-      onSelect: () => controls.notInterested(item),
-    },
   ];
 
   return (

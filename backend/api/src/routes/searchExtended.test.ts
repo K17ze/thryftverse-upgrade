@@ -26,7 +26,7 @@ import Fastify from "fastify";
 import type { Pool, QueryResult, QueryResultRow } from "pg";
 
 import { registerSearchExtendedRoutes } from "./searchExtended.js";
-import { createMockRedis } from "../lib/searchCache.js";
+import { createMockRedis, setCachedSearchResult } from "../lib/searchCache.js";
 
 const LISTING_ROW = {
   id: "lst_1",
@@ -75,13 +75,13 @@ function fakeDb(matcher: (text: string) => QueryResult | undefined) {
   return db;
 }
 
-async function buildApp(db: ReturnType<typeof fakeDb>) {
+async function buildApp(db: ReturnType<typeof fakeDb>, redis = createMockRedis()) {
   const app = Fastify();
   registerSearchExtendedRoutes({
     app,
     db: db as unknown as Pool,
     readDb: db as unknown as Pool,
-    redis: createMockRedis(),
+    redis,
   });
   await app.ready();
   return app;
@@ -315,6 +315,69 @@ test("successful FTS results report no fallback", async () => {
 });
 
 // ── Promoted slots honour the buyer's explicit filters ──────────────────────
+
+test("an empty later page retains the exact search set and its total across cache reads", async () => {
+  const db = fakeDb((text) => {
+    if (isFtsQuery(text) && text.includes('COUNT(DISTINCT l.id)')) return rows([{ total: 25 }]);
+    if (isFtsQuery(text)) return empty();
+    if (isFallbackQuery(text)) return rows([LISTING_ROW]);
+    return undefined;
+  });
+  const app = await buildApp(db);
+  try {
+    const url = '/search/listings?q=nike&page=3&limit=24';
+    const first = await app.inject({ method: 'GET', url });
+    assert.equal(first.statusCode, 200);
+    const body = first.json();
+    assert.equal(body.total, 25);
+    assert.deepEqual(body.items, []);
+    assert.equal(body.decision.fallback, false);
+    assert.equal(body.retrievalMeta.fallbackReason, undefined);
+    assert.equal(db.fallbackCalls().length, 0);
+    const pageCall = db.calls.find((call) => isFtsQuery(call.text) && call.text.includes('LIMIT'));
+    assert.deepEqual(pageCall?.params?.slice(-2), [24, 48]);
+    await new Promise((resolve) => setImmediate(resolve));
+    const second = await app.inject({ method: 'GET', url });
+    const cached = second.json();
+    assert.equal(cached.fromCache, true);
+    assert.equal(cached.total, 25);
+    assert.deepEqual(cached.items, []);
+    assert.equal(cached.decision.fallback, false);
+    assert.equal(db.fallbackCalls().length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("an older-policy cached fallback page is recomputed before it can reach the buyer", async () => {
+  const redis = createMockRedis();
+  await setCachedSearchResult(redis, { q: 'nike', page: 3, limit: 24 }, {
+    ok: true,
+    query: 'nike',
+    total: 500,
+    fallback: true,
+    decision: { policyVersion: 'listing-search-postgres-v3.1', capabilityLevel: 'postgres_lexical', fallback: true },
+    items: [LISTING_ROW],
+  });
+  const db = fakeDb((text) => {
+    if (isFtsQuery(text) && text.includes('COUNT(DISTINCT l.id)')) return rows([{ total: 25 }]);
+    return undefined;
+  });
+  const app = await buildApp(db, redis);
+  try {
+    const result = await app.inject({ method: 'GET', url: '/search/listings?q=nike&page=3&limit=24' });
+    assert.equal(result.statusCode, 200);
+    const body = result.json();
+    assert.equal(body.fromCache, false);
+    assert.equal(body.total, 25);
+    assert.deepEqual(body.items, []);
+    assert.equal(body.decision.fallback, false);
+    assert.equal(body.decision.policyVersion, 'listing-search-postgres-v3.2');
+    assert.equal(db.fallbackCalls().length, 0);
+  } finally {
+    await app.close();
+  }
+});
 
 test("the promoted-slot fetch receives the full explicit filter set", async () => {
   const db = fakeDb((text) => {

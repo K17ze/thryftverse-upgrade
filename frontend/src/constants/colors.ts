@@ -188,7 +188,10 @@ export const LIGHT_COLORS = {
 
   // 4. TEXT - Three levels of hierarchy + inverse for on-brand surfaces
   textPrimary: '#000000',
-  textSecondary: '#666666',
+  // WCAG 2.2 AA: 6.42:1 on surface #F5F5F5, 6.09:1 on surfaceAlt #EFEFEF.
+  // Was #666666 — 4 units from textMuted, i.e. a two-rung ladder with one
+  // rung. Token source: packages/tokens/tokens.json text-secondary.light.
+  textSecondary: '#595959',
   // WCAG 2.2 AA: 4.97:1 on surface #F5F5F5, 4.70:1 on surfaceAlt #EFEFEF,
   // 4.54:1 on rowPressed #EBEBEB (was #6C6C6C at 4.40:1 on rowPressed — failed AA)
   textMuted: '#6A6A6A',

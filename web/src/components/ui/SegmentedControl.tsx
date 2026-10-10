@@ -44,7 +44,7 @@ export function SegmentedControl<T extends string>({
             {opt.label}
             {typeof opt.count === 'number' && opt.count > 0 ? (
               <span
-                className={`tnum text-meta ${
+                className={`tnum text-caption ${
                   active ? 'text-text-inverse/80' : 'text-text-muted'
                 }`}
               >

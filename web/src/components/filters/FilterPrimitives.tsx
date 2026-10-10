@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { CheckMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import type { FacetOption } from '@/components/search/facetCounts';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
+import { facetOptionSearchSummary, matchingFacetOptions } from './facetOptionSearch';
 
 export const FIELD =
   'h-11 w-full rounded-lg border border-border bg-input px-3.5 text-body text-input-text placeholder:text-text-muted focus:border-text-muted';
@@ -32,22 +34,48 @@ export function FacetChips({
   options,
   selected,
   onToggle,
+  searchLabel,
+  countsKnown = true,
+  preserveValueCase = false,
 }: {
   options: FacetOption[];
   selected: string[];
   onToggle: (o: FacetOption) => void;
+  searchLabel?: 'brand' | 'size';
+  countsKnown?: boolean;
+  preserveValueCase?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? options : options.slice(0, MAX_CHIP_OPTIONS);
+  const [query, setQuery] = useState('');
+  const [searchUsed, setSearchUsed] = useState(false);
+  const statusId = useId();
+  const searchable = !!searchLabel && (options.length > MAX_CHIP_OPTIONS || searchUsed);
+  const searching = query.trim().length > 0;
+  const matches = matchingFacetOptions(options, query);
+  const visible = expanded || searching ? matches : matches.slice(0, MAX_CHIP_OPTIONS);
   const hidden = options.length - visible.length;
+  const selectedCount = new Set(preserveValueCase ? selected : selected.map((value) => value.trim().toLowerCase())).size;
 
   return (
     <div className="mt-2.5">
+      {searchable ? <ScopedSearchField value={query}
+        aria-label={`Search ${searchLabel} options`} aria-describedby={searching ? statusId : undefined}
+        placeholder={`Find a ${searchLabel}`} clearLabel={`Clear ${searchLabel} search`} className="mb-2.5"
+        onFocus={() => setSearchUsed(true)} onChange={setQuery}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !query) return;
+          event.preventDefault(); event.stopPropagation(); setQuery('');
+        }}
+      /> : null}
+      {searchable ? <p id={statusId} role="status" aria-atomic="true" className={searching || selectedCount ? 'mb-2 text-caption text-text-secondary' : 'sr-only'}>
+        {searching && searchLabel ? facetOptionSearchSummary(searchLabel, matches.length, selectedCount)
+          : selectedCount ? `${selectedCount} selected` : ''}
+      </p> : null}
       <div className="flex flex-wrap gap-1.5">
         {visible.map((o) => (
           <Chip
             key={o.value}
-            selected={selected.some((s) => s.toLowerCase() === o.value)}
+            selected={selected.some((s) => preserveValueCase ? s === o.value : s.trim().toLowerCase() === o.value)}
             onClick={() => onToggle(o)}
           >
             {o.swatch ? (
@@ -60,11 +88,11 @@ export function FacetChips({
             {o.label}
             {/* Counter appended as "(12)" — eBay chip grammar: the
                 numeral rides the label, never "12 selected". */}
-            <span className="tnum opacity-60">({o.count})</span>
+            <span className="tnum opacity-60" aria-label={countsKnown && o.count !== null ? undefined : 'Count unavailable'}>({(countsKnown ? o.count : null) ?? '—'})</span>
           </Chip>
         ))}
       </div>
-      {options.length > MAX_CHIP_OPTIONS ? (
+      {!searching && options.length > MAX_CHIP_OPTIONS ? (
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
@@ -88,7 +116,7 @@ export function CheckRow({
 }: {
   label: string;
   checked: boolean;
-  count?: number;
+  count?: number | null;
   onToggle: () => void;
 }) {
   return (
@@ -103,9 +131,9 @@ export function CheckRow({
       <span className="min-w-0 flex-1 text-body text-text-primary">
         {label}
       </span>
-      {count != null ? (
-        <span className="tnum shrink-0 text-caption text-text-muted">
-          {count}
+      {count !== undefined ? (
+        <span className="tnum shrink-0 text-caption text-text-muted" aria-label={count === null ? 'Count unavailable' : undefined}>
+          {count ?? '—'}
         </span>
       ) : null}
     </button>

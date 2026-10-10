@@ -405,7 +405,7 @@ function splitList(raw: string | null): string[] {
     .split(',')
     .map((piece) => {
       try {
-        return decodeURIComponent(piece).trim();
+        return decodeURIComponent(piece.trim());
       } catch {
         return piece.trim();
       }

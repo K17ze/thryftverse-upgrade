@@ -2,9 +2,9 @@
 
 /**
  * /item/[id] — flagship PDP. Breadcrumb → one grid: media stage and
- * evidence column left, buy panel pinned right for the whole scroll (the
- * eBay buy-box behaviour — the panel is capped to the viewport and only
- * scrolls internally if a state variant outgrows it). Evidence order
+ * evidence column left, buy panel pinned right while it fits the
+ * viewport (the eBay buy-box behaviour — an oversized panel stays in
+ * document flow so every control scrolls into reach). Evidence order
  * mirrors the mobile ItemDetailScreen scroll zones: item specifics +
  * description → seller reviews → environmental impact → price history &
  * market → questions. Discovery rails close the page. Loading skeleton,
@@ -67,6 +67,7 @@ const PdpRelatedWall = dynamic(() =>
 );
 import { PdpSkeleton } from '@/components/pdp/PdpSkeleton';
 import { PdpBuyDock } from '@/components/pdp/PdpBuyDock';
+import { ViewportSticky } from '@/components/layout/ViewportSticky';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
@@ -164,12 +165,14 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
           </div>
         </div>
 
-        {/* Sticky buy column — capped to the viewport and scrollable in
-            itself so the CTAs stay pinned under the header for the whole
-            page. Without the cap the panel is taller than the viewport and
-            sticky never engages. */}
-        <aside aria-label="Buy panel" className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto">
-          <BuyPanel listing={listing} />
+        {/* Sticky buy column — pinned under the header while the panel
+            fits the viewport; a taller panel stays in document flow so
+            every CTA and disclosure remains reachable by the page's own
+            scroll (the spanning grid row gives it room to travel). */}
+        <aside aria-label="Buy panel" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <ViewportSticky top={80}>
+            <BuyPanel listing={listing} />
+          </ViewportSticky>
         </aside>
 
         {/* Evidence column — aligned under the media stage. */}

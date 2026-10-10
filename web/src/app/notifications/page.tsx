@@ -345,7 +345,7 @@ export default function NotificationsPage() {
                   <Icon name="alert" size={14} className="text-danger-text" aria-hidden />
                 ) : null}
                 <h2
-                  className={`text-label ${
+                  className={`text-caption font-semibold ${
                     g.attention ? 'text-danger-text' : 'text-text-muted'
                   }`}
                 >
@@ -353,7 +353,7 @@ export default function NotificationsPage() {
                 </h2>
                 {g.unreadCount > 0 ? (
                   <span
-                    className={`tnum flex h-4 min-w-4 items-center justify-center rounded-full border px-1 text-meta font-bold leading-none ${
+                    className={`tnum flex h-4 min-w-4 items-center justify-center rounded-full border px-1 text-meta font-semibold leading-none ${
                       g.attention
                         ? 'border-danger-text/40 text-danger-text'
                         : 'border-border text-text-muted'

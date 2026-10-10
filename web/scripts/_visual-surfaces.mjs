@@ -25,6 +25,28 @@ export const SURFACES = [
   { id: 'wallet-1440', route: '/wallet', width: 1440, height: 900, why: 'money surface: figures, ledger rows, action weighting' },
   { id: 'inbox-1440', route: '/inbox', width: 1440, height: 900, why: 'conversation list and thread pane' },
   { id: 'settings-1440', route: '/settings', width: 1440, height: 900, why: 'settings index: row grammar, theme control' },
+  // Discovery and media surfaces — public to guests, populated in fixture mode.
+  { id: 'explore-1440', route: '/explore', width: 1440, height: 900, why: 'desktop discovery: rail + masonry canvas, merchandising interleave' },
+  { id: 'explore-390', route: '/explore', width: 390, height: 844, why: 'mobile discovery: search header, department pills, continuous masonry' },
+  { id: 'pulse-1440', route: '/pulse', width: 1440, height: 900, why: 'short-form commerce feed: full-bleed media card grammar' },
+  { id: 'live-1440', route: '/live', width: 1440, height: 900, why: 'live shopping hub: show tiles and scheduled rail' },
+  { id: 'categories-1440', route: '/categories', width: 1440, height: 900, why: 'department directory: media-first tiles + subcategory index' },
+  { id: 'help-1440', route: '/help', width: 1440, height: 900, why: 'help centre: search-first FAQ rows and guide index' },
+  // Member-scoped surfaces — the harness runs the fixture demo user
+  // (SessionProvider defaults to CURRENT_USER in fixture mode), so these
+  // capture the populated member view, same class as wallet/inbox above.
+  { id: 'moodboards-1440', route: '/moodboards', width: 1440, height: 900, why: 'boards hub: owned rail + public discovery masonry' },
+  { id: 'moodboards-390', route: '/moodboards', width: 390, height: 844, why: 'mobile boards rail and discovery masonry' },
+  { id: 'moodboard-1440', route: '/moodboard/mb1', width: 1440, height: 900, why: 'board detail: pinned-item canvas, member chrome (fixture board mb1)' },
+  { id: 'outfits-1440', route: '/outfits', width: 1440, height: 900, why: 'outfits grid: collage covers, empty-state grammar' },
+  { id: 'orders-1440', route: '/orders', width: 1440, height: 900, why: 'order list: tab rail, search, grouped rows' },
+  { id: 'offers-1440', route: '/offers', width: 1440, height: 900, why: 'offer lifecycle: received/sent tabs, actionable rows' },
+  { id: 'notifications-1440', route: '/notifications', width: 1440, height: 900, why: 'notification stream: filter rail + grouped feed' },
+  { id: 'seller-hub-1440', route: '/seller-hub', width: 1440, height: 900, why: 'seller command surface: earnings header, ops radar, revenue section' },
+  // /onboarding is deliberately absent: the harness seeds
+  // hasSeenOnboarding + ageConfirmedAt (_chrome.mjs), and OnboardingView
+  // answers both-flags-set with router.replace('/') — it renders null in
+  // flight, so the capture would be a blank frame or a second home shot.
   // Document surface. Every other entry is an app surface; a statement page is
   // the class where prose contrast and inline link targets are the whole
   // design, and it is the page a WCAG-EM audit reads first.

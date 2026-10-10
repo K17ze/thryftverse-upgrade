@@ -149,8 +149,9 @@ export function BrowseClient() {
   useEffect(() => {
     syncLoadedPageCount(isPlaceholderData ? 0 : (data?.pageCount ?? 0));
   }, [data?.pageCount, isPlaceholderData, syncLoadedPageCount]);
-  const totalPages =
-    data?.total != null ? Math.ceil(data.total / BROWSE_PAGE_SIZE) : null;
+  const countPending = DATA_MODE === 'live' && (isPlaceholderData || JSON.stringify(queryFilters) !== JSON.stringify(effectiveFilters));
+  const surfaceTotal = countPending || isError ? null : data?.total ?? null;
+  const totalPages = surfaceTotal != null ? Math.ceil(surfaceTotal / BROWSE_PAGE_SIZE) : null;
 
   // Save-search (native BrowseScreen parity) — the chip-rail category is
   // the saved scope, carried as a canonical facet slug so the saved row
@@ -195,13 +196,14 @@ export function BrowseClient() {
       <RefinedResults
         listings={data?.items ?? []}
         isLoading={isLoading}
+        countPending={countPending}
         isError={isError}
         onRetry={() => void refetch()}
         serverOrdered={DATA_MODE === 'live'}
         // Fixture mode counts the filtered set itself — the fixture
         // total skips the client-only colour facet, so it could exceed
         // what the grid shows. Same honesty rule as /search.
-        totalCount={DATA_MODE === 'live' ? (data?.total ?? null) : null}
+        totalCount={DATA_MODE === 'live' ? surfaceTotal : null}
         hasMore={DATA_MODE === 'live' && hasNextPage === true}
         onLoadMore={loadMore}
         isLoadingMore={isFetchingNextPage}
@@ -213,6 +215,7 @@ export function BrowseClient() {
           hrefForPage,
         }}
         filters={effectiveFilters}
+        requestFilters={queryFilters}
         onFiltersChange={setFilters}
         sort={sort}
         onSortChange={setSort}
@@ -226,22 +229,23 @@ export function BrowseClient() {
         hideCategoryFilter
         onSaveSearch={saveable ? (f) => saveSearch(savedScope(f)) : undefined}
         saveSearchSaved={saveable && isSaved(savedScope(effectiveFilters))}
-        // Merchandising layer under the count header, ahead of the grid:
-        // department tiles from the shared category directory (real
-        // covers + real counts — the same vocabulary the scope controls
-        // read), then a quiet brand scan-line the loaded result set's
-        // own brand facet derives. Both self-omit on empty.
+        // The desktop category tree already owns department navigation.
+        // Keep merchandise first there; smaller viewports retain covers.
         preamble={
           <>
-            <BrowseCategoryRail
-              categories={categories}
-              activeSlug={category}
-              hrefForScope={hrefForScope}
-            />
+            <div className="lg:hidden">
+              <BrowseCategoryRail
+                categories={categories}
+                activeSlug={category}
+                hrefForScope={hrefForScope}
+              />
+            </div>
             <BrandFacetChips
+              catalogueScope={DATA_MODE === 'live' ? { category: category ?? undefined } : undefined}
+              requestFilters={queryFilters}
               listings={data?.items ?? []}
               filters={effectiveFilters}
-              label="Trending brands"
+              label="Brands"
             />
           </>
         }

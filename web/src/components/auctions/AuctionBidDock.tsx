@@ -17,6 +17,7 @@
  * owns those states.
  */
 
+import { useEffect, useRef, useState } from 'react';
 import type { AuctionViewModel } from '@/lib/contracts/auction';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
@@ -26,7 +27,11 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useHydrated } from '@/lib/store/useStore';
 import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
+import { useReducedMotion } from '@/lib/motion/useReducedMotion';
 import { formatPrice } from '@/lib/utils/format';
+
+const SUBMIT_SELECTOR = '#bid-form button[type="submit"]';
+const AMOUNT_ID = 'auction-bid-amount';
 
 export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
   const { user } = useSession();
@@ -34,12 +39,63 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
   const { show } = useToast();
   const hydrated = useHydrated();
   const { watched, toggle } = useAuctionWatchlist();
+  const reducedMotion = useReducedMotion();
   const isSeller = user != null && auction.sellerId === user.id;
   const upcoming = auction.lifecycle === 'upcoming';
   const isWatched = hydrated && watched.has(auction.id);
+  const [submitVisible, setSubmitVisible] = useState(false);
+  const [dockZone, setDockZone] = useState(false);
+  const cancelComposerFocus = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const target = document.querySelector(SUBMIT_SELECTOR);
+    if (!target) return;
+    let io: IntersectionObserver | null = null;
+    const arm = () => {
+      io?.disconnect();
+      const headerBottom =
+        document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      const tab = document.querySelector('nav.fixed.bottom-0')?.getBoundingClientRect();
+      const tabTop = tab && tab.height > 0 ? tab.top : window.innerHeight;
+      io = new IntersectionObserver(
+        ([entry]) =>
+          setSubmitVisible(entry.isIntersecting && entry.intersectionRatio >= 1),
+        {
+          rootMargin: `-${Math.max(0, Math.ceil(headerBottom))}px 0px -${Math.max(0, Math.ceil(window.innerHeight - tabTop))}px 0px`,
+          threshold: 1,
+        },
+      );
+      io.observe(target);
+    };
+    arm();
+    window.addEventListener('resize', arm);
+    return () => {
+      io?.disconnect();
+      window.removeEventListener('resize', arm);
+    };
+  }, [auction.id, auction.lifecycle, isSeller]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023.5px)');
+    const onChange = () => setDockZone(media.matches);
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancelComposerFocus.current?.();
+      cancelComposerFocus.current = null;
+    },
+    [],
+  );
+
+  const dockActive =
+    auction.lifecycle !== 'ended' && !isSeller && !submitVisible;
   // 75px dock floats over the 68px tab bar at base — while it renders,
   // the 143px union needs the scroll pad raised past the shared 68px.
-  useDockScrollPad(75, auction.lifecycle !== 'ended' && !isSeller);
+  useDockScrollPad(75, dockActive && dockZone);
   if (auction.lifecycle === 'ended' || isSeller) return null;
 
   const urgency = auctionChipUrgency(auction);
@@ -58,7 +114,32 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
     );
   };
 
-  return (
+  const goToComposer = () => {
+    cancelComposerFocus.current?.();
+    cancelComposerFocus.current = null;
+    const form = document.getElementById('bid-form');
+    const amount = document.getElementById(AMOUNT_ID) as HTMLInputElement | null;
+    if (!form || !amount) return;
+    form.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    let timer = 0;
+    const finish = () => {
+      cleanup();
+      amount.focus({ preventScroll: true });
+    };
+    const onScrollEnd = () => finish();
+    const cleanup = () => {
+      window.removeEventListener('scrollend', onScrollEnd);
+      window.clearTimeout(timer);
+      if (cancelComposerFocus.current === cleanup) {
+        cancelComposerFocus.current = null;
+      }
+    };
+    cancelComposerFocus.current = cleanup;
+    window.addEventListener('scrollend', onScrollEnd);
+    timer = window.setTimeout(finish, reducedMotion ? 60 : 900);
+  };
+
+  return dockActive ? (
     <div
       className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-sticky border-t border-border-subtle bg-background px-4 pb-3 pt-2.5 md:bottom-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:hidden"
       role="region"
@@ -98,14 +179,12 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
             variant="primary"
             size="lg"
             className="min-w-32.5"
-            onClick={() =>
-              document.getElementById('bid')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
+            onClick={goToComposer}
           >
             Place bid
           </Button>
         )}
       </div>
     </div>
-  );
+  ) : null;
 }

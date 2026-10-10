@@ -44,8 +44,13 @@ const SECTIONS: {
   { href: '/seller-hub/analytics', label: 'Analytics', icon: 'analytics' },
   { href: '/seller-hub/storefront', label: 'Storefront', icon: 'store' },
   { href: '/seller-hub/settings', label: 'Settings', icon: 'settings' },
-  // Utility routes — BARE_ROUTES, so nothing highlights on them; they sit
-  // here so every hub destination is reachable from the one nav grammar.
+];
+
+// Utility routes — BARE_ROUTES, so nothing highlights on them; they sit
+// here so every hub destination is reachable from the one nav grammar.
+// The rail renders them in their own group below a hairline, so the
+// column reads sections first, utilities second.
+const UTILITY_ROUTES: typeof SECTIONS = [
   { href: '/seller-hub/import', label: 'Import', icon: 'download' },
   { href: '/seller-hub/quick-replies', label: 'Quick replies', icon: 'zap' },
 ];
@@ -62,39 +67,42 @@ function SellerHubRail() {
     (href === '/seller-hub/listings' &&
       pathname.startsWith('/seller-hub/listings/'));
 
+  const renderRow = (s: (typeof SECTIONS)[number]) => {
+    const active = isActive(s.href);
+    const count = s.queueBadge ? queueCount : 0;
+    return (
+      <Link
+        key={s.href}
+        href={s.href}
+        aria-current={active ? 'page' : undefined}
+        className={`pressable flex min-h-11 items-center gap-2.5 rounded-md px-3 text-body ${
+          active
+            ? 'bg-surface-alt font-medium text-text-primary'
+            : 'text-text-secondary hover:bg-row hover:text-text-primary'
+        }`}
+      >
+        <Icon
+          name={s.icon}
+          size={16}
+          filled={active}
+          className={`shrink-0 ${active ? 'text-text-primary' : 'text-text-muted'}`}
+        />
+        <span className="clamp-1 min-w-0 flex-1">{s.label}</span>
+        {count > 0 ? (
+          <span className="tnum text-meta text-text-muted">
+            {count}
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
+
   return (
     <nav aria-label="Seller hub sections" className="hidden lg:block lg:pt-12">
       <div className="sticky top-26 max-h-[calc(100dvh-7.5rem)] overflow-y-auto pb-10 pr-1">
-        <div className="space-y-px">
-          {SECTIONS.map((s) => {
-            const active = isActive(s.href);
-            const count = s.queueBadge ? queueCount : 0;
-            return (
-              <Link
-                key={s.href}
-                href={s.href}
-                aria-current={active ? 'page' : undefined}
-                className={`pressable flex min-h-11 items-center gap-2.5 rounded-md px-3 text-body ${
-                  active
-                    ? 'bg-surface-alt font-medium text-text-primary'
-                    : 'text-text-secondary hover:bg-row hover:text-text-primary'
-                }`}
-              >
-                <Icon
-                  name={s.icon}
-                  size={16}
-                  filled={active}
-                  className={`shrink-0 ${active ? 'text-text-primary' : 'text-text-muted'}`}
-                />
-                <span className="clamp-1 min-w-0 flex-1">{s.label}</span>
-                {count > 0 ? (
-                  <span className="tnum text-meta text-text-muted">
-                    {count}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
+        <div className="space-y-px">{SECTIONS.map(renderRow)}</div>
+        <div className="mt-4 space-y-px border-t border-border-subtle pt-4">
+          {UTILITY_ROUTES.map(renderRow)}
         </div>
       </div>
     </nav>

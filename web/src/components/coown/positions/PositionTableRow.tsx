@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import type { CandlePoint } from '@/lib/contracts/coown';
-import { coOwnMarkGbp, deriveLifecycleState } from '@/lib/contracts/coown';
+import { deriveLifecycleState } from '@/lib/contracts/coown';
 import { formatDate } from '@/lib/utils/format';
 import { AssetThumb } from '../AssetThumb';
 import { LifecycleTag } from '../LifecycleTag';
@@ -27,18 +27,15 @@ interface PositionTableRowProps {
 }
 
 export function PositionTableRow({ row, candles }: PositionTableRowProps) {
-  const { position, asset, value, plGbp, plPct } = row;
-  const up = plGbp >= 0;
-  // The "last" column is the mark — the server projection's mark
-  // when it reports one, else the last settled trade over the
-  // issue price. Never the stale issuance print alone.
-  const mark = position.markPriceGbp ?? coOwnMarkGbp(asset);
-  const tone = up ? 'text-coown-up' : 'text-coown-down';
+  const { position, asset, title, imageUrl, mark, value, plGbp, plPct } = row;
+  const tone = plGbp == null ? 'text-text-secondary' : plGbp >= 0 ? 'text-coown-up' : 'text-coown-down';
   // Halted/exiting holdings carry the tag — a live position doesn't
   // need the noise.
-  const halted =
+  const halted = asset &&
     deriveLifecycleState(asset) !== 'secondaryTrading' &&
     deriveLifecycleState(asset) !== 'initialOffering';
+  const projectionStatus = position.marketStatus === 'paused' ? 'Trading paused'
+    : position.marketStatus === 'closed' ? 'Market closed' : null;
   // Live-projection enrichments — every one null-safe; fixture
   // positions carry none of these and the lines stay absent.
   const share = ownershipPct(position, asset);
@@ -49,25 +46,24 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
   return (
     <li className="group relative transition-colors hover:bg-row">
       <Link
-        href={`/co-own/${asset.id}`}
+        href={`/co-own/${position.assetId}`}
         className="absolute inset-0 z-0"
-        aria-label={`Open ${asset.title} market`}
+        aria-label={`Open ${title} market`}
       />
       {/* Mobile */}
       <div className="pointer-events-none relative z-1 py-4 md:hidden">
         <div className="flex items-start gap-3">
           <AssetThumb
-            src={asset.imageUrl}
+            src={imageUrl ?? ''}
             alt=""
             className="h-12 w-12 shrink-0"
           />
           <div className="min-w-0 flex-1">
             <p className="clamp-1 text-body font-semibold text-text-primary">
-              {asset.title}
+              {title}
             </p>
             <p className="mt-0.5 text-meta text-text-secondary">
-              <span className="clamp-1">{issuerName(asset)}</span>
-              <span className="text-text-muted"> · </span>
+              {asset ? <><span className="clamp-1">{issuerName(asset)}</span><span className="text-text-muted"> · </span></> : null}
               <span className="tnum">
                 {position.units} units
                 {share != null
@@ -94,18 +90,19 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
                 ) : null}
               </p>
             ) : null}
-            {halted ? <LifecycleTag asset={asset} className="mt-1" /> : null}
+            {projectionStatus ? <p className="mt-1 text-meta text-text-secondary">{projectionStatus}</p>
+              : position.marketStatus == null && halted && asset ? <LifecycleTag asset={asset} className="mt-1" /> : null}
           </div>
           <div className="shrink-0 text-right">
             <PositionSparkline
               candles={candles}
-              assetTitle={asset.title}
+              assetTitle={title}
             />
             <p className="mt-1 text-body text-text-primary tnum">
               {gbp(value)}
             </p>
             <p className={`mt-0.5 text-meta font-semibold tnum ${tone}`}>
-              {signedGbp(plGbp)} ({signedPct(plPct)})
+              {plGbp == null ? '—' : signedGbp(plGbp)}{plPct != null ? ` (${signedPct(plPct)})` : ''}
             </p>
           </div>
         </div>
@@ -116,19 +113,19 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
       >
         <div className="flex min-w-0 items-center gap-3">
           <AssetThumb
-            src={asset.imageUrl}
+            src={imageUrl ?? ''}
             alt=""
             className="h-10 w-10 shrink-0"
           />
           <div className="min-w-0">
             <p className="clamp-1 text-body font-semibold text-text-primary">
-              {asset.title}
+              {title}
             </p>
             <p className="clamp-1 flex items-center gap-1.5 text-meta text-text-secondary">
-              <span className="truncate">{issuerName(asset)}</span>
+              {asset ? <span className="truncate">{issuerName(asset)}</span> : null}
               {share != null ? (
                 <span className="shrink-0 text-text-muted tnum">
-                  · {formatOwnershipPct(share)} of issue
+                    {asset ? '· ' : ''}{formatOwnershipPct(share)} of issue
                 </span>
               ) : null}
               {lockup ? (
@@ -140,7 +137,8 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
                   Until {formatDate(lockup)}
                 </Badge>
               ) : null}
-              {halted ? <LifecycleTag asset={asset} /> : null}
+              {projectionStatus ? <span>{projectionStatus}</span>
+                : position.marketStatus == null && halted && asset ? <LifecycleTag asset={asset} /> : null}
             </p>
           </div>
         </div>
@@ -167,15 +165,15 @@ export function PositionTableRow({ row, candles }: PositionTableRowProps) {
           {gbp(value)}
         </p>
         <p className={`text-right text-body tnum ${tone}`}>
-          {signedGbp(plGbp)}
-          <span className="ml-1.5 text-meta text-text-secondary">
+          {plGbp == null ? '—' : signedGbp(plGbp)}
+          {plPct != null ? <span className="ml-1.5 text-meta text-text-secondary">
             {signedPct(plPct)}
-          </span>
+          </span> : null}
         </p>
         <div className="justify-self-end">
           <PositionSparkline
             candles={candles}
-            assetTitle={asset.title}
+            assetTitle={title}
           />
         </div>
       </div>

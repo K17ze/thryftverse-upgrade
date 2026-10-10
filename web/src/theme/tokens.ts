@@ -1,9 +1,14 @@
 /**
- * ThryftVerse Web Design Tokens — 1:1 port of the mobile app's
- * `frontend/src/constants/colors.ts` + `frontend/src/theme/designTokens.ts`.
+ * ThryftVerse Web Design Tokens — hand-written JS mirror of the token source.
  *
- * The CSS custom properties in `globals.css` are generated from these values;
- * keep them in sync. Dark is the flagship theme.
+ * Source of truth is `packages/tokens/tokens.json`. That file generates
+ * `app/globals.css` (the CSS custom properties the page actually renders)
+ * and `@thryft/tokens`'s generated mirrors; this file is the JS-side copy
+ * for values a component needs as data. It must equal the source — a value
+ * here that differs from the source is the same token rendering two
+ * different colours depending on which path asked for it. `npm run
+ * tokens:check` compares every hex value in this file against the source
+ * and fails on drift. Dark is the flagship theme.
  */
 
 export const DARK_COLORS = {
@@ -17,7 +22,7 @@ export const DARK_COLORS = {
   brandSubtle: 'rgba(244,240,232,0.08)',
   textPrimary: '#FFFFFF',
   textSecondary: '#A3A3A3',
-  textMuted: '#888888',
+  textMuted: '#8C8C8C',
   textInverse: '#000000',
   border: '#262626',
   borderSubtle: '#1E1E1E',
@@ -42,7 +47,7 @@ export const DARK_COLORS = {
   coownDownSubtle: 'rgba(255,155,155,0.16)',
   social: '#9A6B7A',
   discovery: '#B85566',
-  commerceTrust: '#4A7AC4',
+  commerceTrust: '#6490D0',
   commerceTrustSubtle: 'rgba(74,122,196,0.10)',
   discoverySubtle: 'rgba(184,85,102,0.12)',
   antiqueGold: '#C9A46A',
@@ -74,8 +79,8 @@ export const LIGHT_COLORS = {
   brandPressed: '#333333',
   brandSubtle: 'rgba(17,17,17,0.06)',
   textPrimary: '#000000',
-  textSecondary: '#666666',
-  textMuted: '#6C6C6C',
+  textSecondary: '#595959',
+  textMuted: '#6A6A6A',
   textInverse: '#FFFFFF',
   border: '#E5E5E5',
   borderSubtle: '#F0F0F0',
@@ -103,7 +108,11 @@ export const LIGHT_COLORS = {
   commerceTrust: '#06489A',
   commerceTrustSubtle: 'rgba(6,72,154,0.08)',
   discoverySubtle: 'rgba(123,14,30,0.10)',
-  antiqueGold: '#C9A46A',
+  /* The gold rung has two halves on purpose: #C9A46A is legible on dark
+   * surfaces, #8A6420 is the dark enough half to hold 4.5:1 as text on a
+   * light one. The mirror previously carried the dark half in LIGHT_COLORS,
+   * which is the drift the token check now catches. */
+  antiqueGold: '#8A6420',
   scrimTextPrimary: '#FFFFFF',
   scrimTextSecondary: 'rgba(255,255,255,0.88)',
   scrimTextTertiary: 'rgba(255,255,255,0.40)',

@@ -1,17 +1,20 @@
 'use client';
 
 /**
- * PdpGallery — the media stage. Reserved aspect-ratio main image, thumbnail
- * column on desktop (rail below on mobile) that keeps the active thumb in
- * view, sold scrim, price-drop / sustainability badges, a hover expand
- * affordance that opens the fullscreen PdpLightbox, and an on-media auction
- * deadline chip that renders only when a real deadline exists.
+ * PdpGallery — the media stage. Authored aspect-ratio main image on
+ * mobile, a bounded viewport-capped frame at lg (the complete source
+ * inspects at fit=contain), thumbnail column on desktop (rail below on
+ * mobile) that keeps the active thumb in view, sold scrim, price-drop /
+ * sustainability badges, a hover expand affordance that opens the
+ * fullscreen PdpLightbox, and an on-media auction deadline chip that
+ * renders only when a real deadline exists.
  *
  * Video entries in the images list are first-class: the stage plays them
- * through TileVideo (the shared muted/loop/pause grammar), thumbnails and
- * the lightbox render their first frame with a play badge, and paging
- * (thumbs, arrows, keys) reaches them like any photo — a gallery entry is
- * never dropped for being a video (the eBay SRP defect this pre-empts).
+ * through a native controlled element contained in the same sized
+ * frame, thumbnails and the lightbox render their first frame with a
+ * play badge, and paging (thumbs, arrows, keys) reaches them like any
+ * photo — a gallery entry is never dropped for being a video (the eBay
+ * SRP defect this pre-empts).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,7 +24,6 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SustainabilityChip } from '@/components/ui/Badge';
-import { TileVideo } from '@/components/cards/TileVideo';
 import type { Listing } from '@/lib/contracts/domain';
 import { useAuctionBoard } from '@/lib/hooks/auction-queries';
 import { DATA_MODE } from '@/lib/api/client';
@@ -57,7 +59,7 @@ interface PdpGalleryProps {
 
 export function PdpGallery({ listing }: PdpGalleryProps) {
   const hydrated = useHydrated();
-  const images = listing.images.filter(isUsableUri);
+  const images = [...new Set(listing.images.filter(isUsableUri))];
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   /** Pointer position (px inside the stage box) driving the inline
@@ -85,9 +87,9 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   const stageIsVideo = !!stageSrc && isVideoUri(stageSrc);
   /** The active frame's own media record — per-image dims/focal when the
    *  pipeline measured them; the cover record backstops. The stage box
-   *  keeps the single listing `ratio` on purpose: one authored geometry
-   *  for the whole gallery so paging photos never reflows the layout —
-   *  the crop inside it is object-cover + focal point, not distortion. */
+   *  keeps the authored `ratio` below lg and a bounded height at lg so
+   *  paging photos never reflows the layout — inside it the complete
+   *  source inspects at fit=contain, no crop and no distortion. */
   const stageMedia = getMediaRecordForUri(listing.media, stageSrc) ?? primaryMedia;
 
   const showSustainability =
@@ -158,6 +160,8 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   return (
     <div
       ref={galleryRef}
+      role="group"
+      aria-label="Item media"
       className="flex flex-col gap-2 lg:flex-row lg:gap-3"
       onPointerEnter={(e) => {
         if (e.pointerType === 'mouse') hoverRef.current = true;
@@ -176,13 +180,13 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
         >
           {images.map((src, i) => (
             <button
-              key={src + i}
+              key={src}
               type="button"
               aria-pressed={i === current}
               aria-label={isVideoUri(src) ? `Video ${i + 1}` : `Photo ${i + 1}`}
               disabled={!hydrated}
               onClick={() => setActive(i)}
-              className={`pressable relative overflow-hidden rounded-md ${
+              className={`pressable relative min-h-11 shrink-0 overflow-hidden rounded-md ${
                 i === current ? 'ring-2 ring-brand' : 'opacity-70 hover:opacity-100'
               }`}
             >
@@ -217,21 +221,32 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
             same on-media chrome. */}
         <div className="group/stage relative">
           {stageIsVideo && !listing.isSold ? (
-            /* Video stage — TileVideo owns the shared muted/loop/pause
-               grammar. The expand affordance is a real button here: the
-               stage can't wrap the video in the lightbox button (a
-               button inside a button is invalid), so fullscreen gets its
-               own control, visible on touch too. */
+            /* Video stage — a native controlled element contained in the
+               same sized frame the photo stage owns. The expand
+               affordance is a real button here: the stage can't wrap the
+               video in the lightbox button (a button inside a button is
+               invalid), so fullscreen gets its own control, visible on
+               touch too. */
             <div className="relative overflow-hidden rounded-xl bg-surface-alt">
-              <TileVideo
-                src={stageSrc ?? ''}
-                label={listing.title}
-                aspectRatio={ratio}
-              />
+              <div
+                className="w-full lg:h-[min(720px,calc(100svh-180px))]"
+                style={{ aspectRatio: String(ratio) }}
+              >
+                <video
+                  src={stageSrc ?? ''}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-label={listing.title}
+                  className="h-full w-full object-contain"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => setLightbox(true)}
                 aria-label="View video full size"
+                aria-haspopup="dialog"
                 disabled={!hydrated}
                 className="pressable absolute right-3 top-3 flex items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary"
               >
@@ -242,6 +257,7 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
             <button
               type="button"
               onClick={() => setLightbox(true)}
+              aria-haspopup="dialog"
               aria-label={
                 images.length > 0
                   ? stageIsVideo
@@ -250,6 +266,7 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                   : 'No item photos available'
               }
               disabled={!hydrated || images.length === 0}
+              style={{ aspectRatio: String(ratio) }}
               onPointerMove={(e) => {
                 // Inline magnifier — pointer-fine desktops only, photos
                 // only (the video stage keeps its player, the sold scrim
@@ -260,18 +277,19 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                 setLens({ x: e.clientX - r.left, y: e.clientY - r.top });
               }}
               onPointerLeave={() => setLens(null)}
-              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-surface-alt text-left disabled:cursor-default"
+              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-surface-alt text-left disabled:cursor-default lg:h-[min(720px,calc(100svh-180px))]"
             >
               {stageIsVideo ? (
                 /* Sold (or pre-hydration) video — first frame only, no
                    autoplay under the scrim. */
-                <GalleryVideoPoster src={stageSrc ?? ''} aspectRatio={ratio} />
+                <GalleryVideoPoster src={stageSrc ?? ''} />
               ) : (
                 /* The zoom wrap — scale anchored at the pointer, clipped
                    by the stage's overflow-hidden: hovering pans a 2.5×
                    inspection view in place while the click still owns
                    the lightbox (no mode switch for condition checks). */
                 <div
+                  className="h-full w-full"
                   style={
                     lens
                       ? {
@@ -284,14 +302,14 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                   <AppImage
                     src={images[current]}
                     alt={listing.title}
-                    aspectRatio={ratio}
+                    fit="contain"
                     naturalWidth={stageMedia?.width}
                     naturalHeight={stageMedia?.height}
-                    focalPoint={focalPoint}
+                    focalPoint={stageMedia?.focalPoint ?? focalPoint}
                     blurDataURL={stageMedia?.lqip ?? null}
                     priority
                     sizes="(max-width: 1024px) 100vw, (max-width: 1440px) 62vw, 950px"
-                    className="w-full lg:max-h-[75vh]"
+                    className="h-full w-full"
                   />
                 </div>
               )}
@@ -398,7 +416,7 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
           >
             {images.map((src, i) => (
               <button
-                key={src + i}
+                key={src}
                 type="button"
                 aria-pressed={i === current}
                 aria-label={isVideoUri(src) ? `Video ${i + 1}` : `Photo ${i + 1}`}
@@ -461,18 +479,16 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
  * the frame still shows the item. (Live video playback belongs to the
  * TileVideo stage branch; rails use the same still + play badge inline.)
  */
-function GalleryVideoPoster({ src, aspectRatio }: { src: string; aspectRatio: number }) {
+function GalleryVideoPoster({ src }: { src: string }) {
   return (
-    <div className="relative w-full" style={{ aspectRatio: String(aspectRatio) }}>
-      <video
-        src={src}
-        muted
-        playsInline
-        preload="metadata"
-        aria-hidden
-        className="h-full w-full object-cover"
-      />
-    </div>
+    <video
+      src={src}
+      muted
+      playsInline
+      preload="metadata"
+      aria-hidden
+      className="h-full w-full object-cover"
+    />
   );
 }
 

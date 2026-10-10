@@ -18,23 +18,22 @@ const MODE_TABS: { key: FeedMode; label: string }[] = [
 
 /**
  * HomeControlBar — the one composed feed toolbar. Same grammar on every
- * viewport, one DOM tablist: below lg the mode control reads as the
- * underline tab pair (mobile parity); at lg+ the same buttons reskin as
- * a segmented control on a quiet track — no duplicate nodes, so the
- * tab↔tabpanel pairing, roving tabindex and automatic-activation keymap
- * stay single-sourced (mirrors ui/Tabs semantics exactly).
+ * viewport, one DOM tablist: the mode control reads as the underline tab
+ * pair at every width (mobile parity carried to desktop) — no duplicate
+ * nodes, so the tab↔tabpanel pairing, roving tabindex and
+ * automatic-activation keymap stay single-sourced (mirrors ui/Tabs
+ * semantics exactly).
  *
- * Trailing run at lg+: hairline tick, the signal text-rail scroller,
- * the docked "N new drops" affordance (the floating NewDropsPill
- * carries it below lg), then refresh. One row, one hairline — no
- * third rail.
+ * Rows: below lg the bar wraps — row one is mode tabs + refresh, row
+ * two the full-width signal rail (a 320px row can't carry tabs, a
+ * clipped one-word rail and refresh together). At lg+ it is the single
+ * toolbar: tabs, hairline tick, signal rail, docked "N new drops"
+ * (the floating NewDropsPill carries it below lg), refresh.
  *
  * Density: below lg the bar keeps its roomier app-shell rhythm; at lg+
- * it compresses to a 44px toolbar — segmented mode tabs drop to h-8
- * and the controls that can afford it carry the ::after hit-bleed
- * (-inset-y-1) so press areas stay ≥40px, while the 44px
- * refresh target negative-margins into the bar's own padding instead
- * of driving its height.
+ * it compresses to a compact toolbar — the mode tabs keep their 44px
+ * underline targets, while the 44px refresh target negative-margins
+ * into the bar's own padding instead of driving its height.
  */
 export function HomeControlBar({
   mode,
@@ -106,17 +105,15 @@ export function HomeControlBar({
   return (
     // Pinned under the masthead; retreats on committed scroll-down and
     // returns on scroll-up (shared chrome grammar — CollapsibleChrome).
-    <CollapsibleChrome className="sticky top-14 z-elevated flex items-center gap-3 border-b border-border-subtle bg-background px-4 py-2 sm:px-6 md:top-18 lg:gap-4 lg:py-1">
-      {/* Feed mode — one tablist, two skins: underline pair below lg
-          (the page's tab grammar), segmented control at lg+. The
-          underline indicator span drops out at lg so the same buttons
-          carry both reads. */}
+    <CollapsibleChrome className="sticky top-14 z-elevated flex flex-wrap items-center gap-x-3 border-b border-border-subtle bg-background px-4 py-2 sm:px-6 md:top-18 lg:flex-nowrap lg:gap-4 lg:py-0">
+      {/* Feed mode — one tablist, one skin: the underline pair at every
+          width (the page's tab grammar, carried to desktop). */}
       <div
         role="tablist"
         aria-label="Feed mode"
         onKeyDown={onModeKeyDown}
         ref={modeRailRef}
-        className="no-scrollbar flex shrink-0 overflow-x-auto lg:overflow-visible lg:rounded-full lg:bg-surface-alt lg:p-0.5"
+        className="no-scrollbar flex shrink-0 overflow-x-auto lg:overflow-visible"
       >
         {MODE_TABS.map((t, i) => {
           const isActive = t.key === mode;
@@ -134,9 +131,9 @@ export function HomeControlBar({
               }
               tabIndex={i === modeFocusIndex ? 0 : -1}
               onClick={() => onSelectMode(t.key)}
-              className={`pressable relative flex items-baseline gap-1.5 whitespace-nowrap px-3 py-3 text-body lg:h-8 lg:items-center lg:rounded-full lg:px-4 lg:py-0 lg:after:absolute lg:after:-inset-y-1 lg:after:content-[""] ${
+              className={`pressable relative flex min-h-11 items-baseline gap-1.5 whitespace-nowrap px-3 py-3 text-body lg:h-11 lg:items-center lg:py-0 ${
                 isActive
-                  ? 'text-text-primary lg:bg-surface-elevated lg:shadow-subtle'
+                  ? 'text-text-primary'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -151,7 +148,7 @@ export function HomeControlBar({
               {isActive ? (
                 <span
                   aria-hidden
-                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-text-primary lg:hidden"
+                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-text-primary"
                 />
               ) : null}
             </button>
@@ -165,6 +162,16 @@ export function HomeControlBar({
         className="hidden h-5 w-px shrink-0 bg-border-subtle lg:block"
       />
 
+      <span className="ml-auto lg:hidden">
+        <IconButton
+          name="refresh"
+          aria-label="Refresh feed"
+          onClick={onRefresh}
+          disabled={isRefreshing}
+          className={isRefreshing ? 'motion-safe:animate-spin' : ''}
+        />
+      </span>
+
       {/* Signal rail — flat text scroller (eBay/Depop grammar): quiet
           secondary labels, the active signal shifts to primary +
           semibold. One tab stop (the active signal, or the first
@@ -174,7 +181,7 @@ export function HomeControlBar({
         role="group"
         aria-label="Filter your feed"
         onKeyDown={onRovingKeyDown}
-        className="no-scrollbar -mx-1 flex min-w-0 flex-1 gap-4 overflow-x-auto px-1"
+        className="no-scrollbar -mx-1 order-last flex min-w-0 w-full basis-full gap-4 overflow-x-auto px-1 lg:order-none lg:w-auto lg:basis-0 lg:grow"
       >
         {signalChips.map((s, i) => (
           <button
@@ -205,19 +212,21 @@ export function HomeControlBar({
             onDismissNewDrops();
             scrollToFeedTop();
           }}
-          className="pressable relative hidden h-8 shrink-0 items-center rounded-md border border-border bg-surface-elevated px-4 text-caption font-semibold text-text-primary shadow-modal after:absolute after:-inset-y-1 after:content-[''] lg:inline-flex"
+          className="pressable hidden min-h-11 shrink-0 items-center border-l border-border-subtle pl-4 text-caption font-semibold text-text-primary lg:inline-flex"
         >
           {newDrops} new {newDrops === 1 ? 'drop' : 'drops'}
         </button>
       ) : null}
 
-      <IconButton
-        name="refresh"
-        aria-label="Refresh feed"
-        onClick={onRefresh}
-        disabled={isRefreshing}
-        className={`lg:-my-1 ${isRefreshing ? 'motion-safe:animate-spin' : ''}`}
-      />
+      <span className="hidden lg:block">
+        <IconButton
+          name="refresh"
+          aria-label="Refresh feed"
+          onClick={onRefresh}
+          disabled={isRefreshing}
+          className={isRefreshing ? 'motion-safe:animate-spin' : ''}
+        />
+      </span>
     </CollapsibleChrome>
   );
 }

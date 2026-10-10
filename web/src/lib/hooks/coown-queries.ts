@@ -43,6 +43,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/http';
 import * as coownService from '@/lib/api/services/coown';
 import { useSession } from '@/lib/session/SessionProvider';
+import { sessionEpoch } from '@/lib/session/identityEpoch';
 import { useCoOwnVotes } from '@/lib/store/coownVotes';
 import { useHydrated } from '@/lib/store/useStore';
 
@@ -206,16 +207,30 @@ async function fetchCandles(
 
 export function useCoOwnPositions() {
   const queryClient = useQueryClient();
+  const { user } = useSession();
   return useQuery({
     queryKey: ['coown', 'positions'],
-    queryFn: async (): Promise<CoOwnPosition[]> => {
+    enabled: DATA_MODE !== 'live' || !!user,
+    queryFn: async ({ signal }): Promise<CoOwnPosition[]> => {
       if (DATA_MODE === 'live') {
-        const { positions, partial } = await coownService.fetchCoOwnPortfolio();
+        const epoch = sessionEpoch();
+        const { positions, partial } = await coownService.fetchCoOwnPortfolio(signal);
+        // Cache clearing cancels reads on identity change. A late transport
+        // response must also leave the sibling completeness cache untouched.
+        if (signal.aborted || sessionEpoch() !== epoch) throw new Error('Portfolio read superseded');
         // The `partial` flag is portfolio-level meta, not a position row —
         // park it in a sibling cache entry so surfaces can render the
         // "positions may be incomplete" banner without changing this key's
         // shape (session ledger writes treat it as CoOwnPosition[]).
         queryClient.setQueryData(PORTFOLIO_META_KEY, { partial });
+        if (partial) {
+          // A degraded projection is not an empty portfolio. Preserve rows
+          // already read for this account and refresh only reported holdings.
+          const previous = queryClient.getQueryData<CoOwnPosition[]>(['coown', 'positions']) ?? [];
+          const byId = new Map(previous.map((position) => [position.assetId, position]));
+          for (const position of positions) byId.set(position.assetId, position);
+          return [...byId.values()];
+        }
         return positions;
       }
       await tick(120);
@@ -244,6 +259,7 @@ export function useCoOwnPortfolioMeta() {
     // fetches itself; it just surfaces whatever meta landed last.
     staleTime: Infinity,
     gcTime: Infinity,
+    enabled: DATA_MODE !== 'live',
   });
 }
 
@@ -427,18 +443,23 @@ export function useDueDiligence(assetId: string) {
 
 /** The viewer's income receipts across all holdings — newest ex-date first. */
 export function useDistributionReceipts() {
+  const { user } = useSession();
   return useQuery({
     queryKey: ['coown', 'receipts'],
-    queryFn: async (): Promise<DistributionReceipt[]> => {
+    enabled: DATA_MODE !== 'live' || !!user,
+    queryFn: async ({ signal }): Promise<DistributionReceipt[]> => {
       if (DATA_MODE === 'live') {
         // The distributions endpoint is platform-wide — it carries the pot
         // and per-unit rate, not the viewer's entitlement. Project receipts
         // only where the holding is real: a distribution on an asset the
         // portfolio shows zero units of can't pay the viewer anything.
-        const [distributions, { positions }] = await Promise.all([
-          coownService.fetchCoOwnDistributions(),
-          coownService.fetchCoOwnPortfolio(),
+        const [distributions, { positions, partial }] = await Promise.all([
+          coownService.fetchCoOwnDistributions(undefined, signal),
+          coownService.fetchCoOwnPortfolio(signal),
         ]);
+        if (partial && distributions.items.some((distribution) => distribution.unitsAtRecord == null)) {
+          throw new Error('Income entitlement unavailable');
+        }
         const held = new Map(positions.map((p) => [p.assetId, p.units]));
         return distributions.items
           // The wire row already knows the record-date units — prefer it;

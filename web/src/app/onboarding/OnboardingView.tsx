@@ -14,12 +14,15 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
 import { useConfirmAge } from '@/lib/hooks/useConfirmAge';
 import { ONBOARDING_RETURN_KEY } from '@/components/layout/AppShell';
 import { DATA_MODE } from '@/lib/api/client';
+import { LISTINGS } from '@/lib/data/fixtures';
+import { getListingCoverUri } from '@/lib/utils/media';
 
 /**
  * Denial has two honest shapes:
@@ -41,6 +44,21 @@ type Denial = 'dismissed' | 'blocked' | null;
 type Step = 'intro' | 'notify';
 
 const LIVE = DATA_MODE === 'live';
+
+/**
+ * The intro step's media moment — a small authored strip of real
+ * catalogue covers, picked across departments (dress, sneakers, jacket,
+ * bag) so the first-run leads with the product's range the way
+ * Pinterest/Depop open on imagery, not a text wall. Fixture-sourced like
+ * every other surface; live mode never borrows seed imagery as
+ * marketing, so the strip is fixture-only.
+ */
+const INTRO_MEDIA_IDS = ['l6', 'l4', 'l3', 'l8'];
+const INTRO_MEDIA = INTRO_MEDIA_IDS.flatMap((id) => {
+  const listing = LISTINGS.find((l) => l.id === id);
+  const cover = listing ? getListingCoverUri(listing.images) : '';
+  return listing && cover ? [{ id: listing.id, title: listing.title, cover }] : [];
+});
 
 export function OnboardingView() {
   const router = useRouter();
@@ -149,13 +167,15 @@ export function OnboardingView() {
 
   return (
     <div className="flex min-h-[calc(100dvh-56px)] flex-col px-5 pb-10 pt-8 sm:px-8 lg:items-center lg:justify-center lg:py-12">
-      {/* Below lg this inner box is a transparent full-height column —
-          wordmark top, welcome block bottom-anchored, exactly the mobile
-          composition. At lg it becomes a centered first-run card. */}
-      <div className="flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-dialog lg:flex-none lg:rounded-xl lg:border lg:border-border-subtle lg:bg-surface-alt lg:px-10 lg:py-9">
-        <p className="text-body font-bold tracking-tight text-text-primary">ThryftVerse</p>
+      {/* Flat canvas at every tier — below lg a transparent full-height
+          column (wordmark top, welcome block bottom-anchored, exactly the
+          mobile composition); at lg the same column centers itself at
+          dialog width, spacing carrying the structure instead of a
+          boxed card. */}
+      <div className="flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-dialog lg:flex-none">
+        <p className="select-none text-wordmark text-text-primary">ThryftVerse</p>
 
-        <div className="mt-auto max-w-copy lg:mt-10 lg:max-w-none">
+        <div className="mt-auto max-w-copy lg:mt-12 lg:max-w-none">
         {!hydrated || !ageConfirmedAt ? (
           /* The 18+ gate renders first — AgeVerificationScreen sits ahead
              of onboarding natively, so this step is the default paint
@@ -164,7 +184,7 @@ export function OnboardingView() {
             /* Denied — statement only, a quiet way back to re-answer,
                no forward path (mobile's "close app" honesty). */
             <>
-              <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
+              <h1 className="text-screen-title text-text-primary">
                 ThryftVerse is 18+
               </h1>
               <p className="mt-3 max-w-bubble text-body text-text-secondary">
@@ -180,7 +200,7 @@ export function OnboardingView() {
             </>
           ) : (
             <>
-              <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
+              <h1 className="text-screen-title text-text-primary">
                 You must be 18 or older to use ThryftVerse.
               </h1>
               <p className="mt-3 max-w-bubble text-caption leading-relaxed text-text-muted">
@@ -199,7 +219,7 @@ export function OnboardingView() {
           )
         ) : denial === 'blocked' ? (
           <>
-            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title text-text-primary">
               Notifications are blocked
             </h1>
             <p className="mt-3 text-body text-text-secondary">
@@ -219,7 +239,7 @@ export function OnboardingView() {
           </>
         ) : denial === 'dismissed' ? (
           <>
-            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title text-text-primary">
               Notifications off
             </h1>
             <p className="mt-3 text-body text-text-secondary">
@@ -241,7 +261,7 @@ export function OnboardingView() {
           </>
         ) : step === 'notify' ? (
           <>
-            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
+            <h1 className="text-screen-title text-text-primary">
               Stay in the loop
             </h1>
             <p className="mt-3 text-body text-text-secondary">
@@ -267,7 +287,25 @@ export function OnboardingView() {
           </>
         ) : (
           <>
-            <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
+            {/* Catalogue covers lead the pitch — one restrained strip,
+                not a gallery. Alternate tiles drop half a step so the row
+                reads as an authored cluster, not a uniform grid; the
+                listing titles double as honest alt text. */}
+            {!LIVE && INTRO_MEDIA.length > 0 ? (
+              <div className="mb-7 grid grid-cols-4 gap-2 sm:gap-2.5">
+                {INTRO_MEDIA.map((item, i) => (
+                  <AppImage
+                    key={item.id}
+                    src={item.cover}
+                    alt={item.title}
+                    className={`aspect-product rounded-xl ${i % 2 === 1 ? 'mt-4' : ''}`}
+                    sizes="(max-width: 640px) 21vw, 104px"
+                    priority={i < 2}
+                  />
+                ))}
+              </div>
+            ) : null}
+            <h1 className="text-screen-title text-text-primary">
               Find pieces no one else has.
             </h1>
             <p className="mt-3 text-body text-text-secondary">

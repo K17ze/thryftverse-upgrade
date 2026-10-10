@@ -1,0 +1,81 @@
+{
+  "name": "@evo-web/react",
+  "version": "0.4.9",
+  "description": "Collection of core eBay components; considered to be the building blocks for all composite structures, pages & apps.",
+  "keywords": [
+    "React",
+    "eBay Evo",
+    "evo-web",
+    "components",
+    "design-system"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eBay/evo-web.git",
+    "directory": "packages/evo-react"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    "./icons/*": {
+      "types": "./dist/icon/icons/*.d.ts",
+      "default": "./dist/icon/icons/*.js"
+    },
+    "./*": {
+      "types": "./dist/*/index.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "npm run type:check && npm run test && vite build && npm run smoke-test",
+    "build:storybook": "storybook build -o ./_site",
+    "deploy": "npm run build:storybook",
+    "format": "eslint . --fix && prettier . --write --log-level=warn",
+    "generate-locale-info": "node scripts/generate-locale-info.js && prettier --write src/utils/locale-info.ts",
+    "lint": "eslint . && prettier . --check --log-level=warn",
+    "release": "npm run build",
+    "smoke-test": "tsx scripts/smoke-test-package.ts",
+    "start": "storybook dev -p 9001",
+    "test": "vitest run --browser.headless --passWithNoTests",
+    "type:check": "tsc --noEmit",
+    "update-icons": "tsx scripts/import-svg.ts",
+    "version": "npm run update-icons && git add -A src"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{css,scss,md,json}": "prettier --write"
+  },
+  "dependencies": {
+    "@floating-ui/react": "^0.27.17",
+    "@videojs/dash-video": "10.0.0-rc.1",
+    "@videojs/hlsjs-video": "10.0.0-rc.1",
+    "@videojs/native-hls-video": "10.0.0-rc.1",
+    "classnames": "^2.5.1",
+    "makeup-active-descendant": "^0.7.11",
+    "makeup-expander": "^0.11.10",
+    "makeup-floating-label": "^0.4.9",
+    "makeup-focusables": "^0.4.6",
+    "makeup-keyboard-trap": "^0.5.8",
+    "makeup-prevent-scroll-keys": "^0.3.5",
+    "makeup-roving-tabindex": "^0.7.8",
+    "makeup-screenreader-trap": "^0.5.7",
+    "makeup-typeahead": "^0.3.5",
+    "react-remove-scroll": "^2.7.2"
+  },
+  "devDependencies": {
+    "@evo-web/storybook-addon-theme": "*"
+  },
+  "peerDependencies": {
+    "@ebay/skin": "^19",
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

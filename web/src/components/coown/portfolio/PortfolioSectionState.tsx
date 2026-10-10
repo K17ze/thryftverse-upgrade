@@ -21,7 +21,7 @@ export function PortfolioSectionState({
 }: PortfolioSectionStateProps) {
   if (loading) {
     return (
-      <div className="mt-4 space-y-1.5" aria-hidden="true">
+      <div className="mt-4 space-y-1.5" role="status" aria-label="Loading portfolio section" aria-busy="true">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-12" />
         ))}
@@ -30,7 +30,7 @@ export function PortfolioSectionState({
   }
   if (error) {
     return (
-      <div className="mt-4 flex items-center justify-between gap-4 border-y border-border-subtle py-4">
+      <div className="mt-4 flex items-center justify-between gap-4 border-y border-border-subtle py-4" role="alert">
         <p className="text-body text-text-secondary">Couldn’t load this section.</p>
         <Button size="sm" variant="outline" onClick={onRetry}>
           Retry

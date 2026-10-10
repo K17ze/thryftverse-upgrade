@@ -5,7 +5,7 @@
  * idempotency, order-bound resume re-binding, payment intent settlement, and bag cleanup.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Listing, Address, CommerceOrder } from '@/lib/contracts/domain';
@@ -21,9 +21,13 @@ import { intentSettlement, waitForPaymentSettlement } from '@/lib/commerce/payme
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
 import { pickItemShippingQuote } from './checkoutViewModel';
+import { sessionEpoch } from '@/lib/session/identityEpoch';
+import { formatPrice } from '@/lib/utils/format';
 
 interface UseCheckoutPaymentExecutionOptions {
   canPay: boolean;
+  payableTotal: number;
+  reviewedTotals: ReadonlyMap<string, number>;
   items: Listing[];
   parcels: ParcelDeliveryVm[];
   liveQuotes: Record<string, CheckoutDeliveryQuote[]>;
@@ -44,6 +48,8 @@ interface UseCheckoutPaymentExecutionOptions {
 
 export function useCheckoutPaymentExecution({
   canPay,
+  payableTotal,
+  reviewedTotals,
   items,
   parcels,
   liveQuotes,
@@ -67,8 +73,27 @@ export function useCheckoutPaymentExecution({
   /** 'unknown' = the request was sent but its response was lost — one or
    *  more orders may exist server-side. Not a failure; check orders
    *  before retrying (the idem key replays, never double-charges). */
-  const [payOutcome, setPayOutcome] = useState<'unknown' | null>(null);
+  const [payOutcome, setPayOutcome] = useState<'unknown' | 'review' | null>(null);
   const idemRef = useRef<string | null>(null);
+  const reviewOrderRef = useRef<string | null>(null);
+  const mounted = useRef(false);
+  const executing = useRef(false);
+  const owner = `${user?.id ?? ''}:${sessionEpoch()}`;
+  const currentOwner = useRef(owner);
+  currentOwner.current = owner;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    idemRef.current = null;
+    reviewOrderRef.current = null;
+    executing.current = false;
+    setPayStage(null);
+    setOrderId(null);
+    setPayError(null);
+    setPayOutcome(null);
+  }, [owner]);
 
   /** A live multi-item checkout's per-order state — hoisted so the outer
    *  catch can cancel orders that were created but never reached a
@@ -95,7 +120,17 @@ export function useCheckoutPaymentExecution({
   };
 
   const handlePay = async () => {
-    if (!canPay) return;
+    if (!canPay || executing.current || payOutcome === 'review') return;
+    executing.current = true;
+    const startedOwner = owner;
+    const startedEpoch = sessionEpoch();
+    const isCurrent = () => mounted.current && currentOwner.current === startedOwner && sessionEpoch() === startedEpoch;
+    const reviewTotal = (id: string, title: string, expected: number, actual: number) => {
+      reviewOrderRef.current = id;
+      setPayOutcome('review');
+      setPayError(`The total for “${title}” changed from ${formatPrice(expected)} to ${formatPrice(actual)}. Review the unpaid order before paying.`);
+      setPayStage(null);
+    };
     setPayError(null);
     setPayOutcome(null);
 
@@ -156,6 +191,7 @@ export function useCheckoutPaymentExecution({
                 // Gross item value — subtotalGbp is net of any bundle saving.
                 declaredValueGbp: boundOrder.listSubtotalGbp ?? boundOrder.subtotalGbp ?? undefined,
               });
+              if (!isCurrent()) return;
               const fresh =
                 res.quotes.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
                 (res.recommendedQuote?.quoteId ? res.recommendedQuote : null) ??
@@ -174,6 +210,7 @@ export function useCheckoutPaymentExecution({
               shippingCarrierId: bound.carrierId,
               verificationRequested: verification,
             });
+            if (!isCurrent()) return;
             // The PATCH response carries the server-repriced breakdown —
             // write it into the bound-order cache NOW so the displayed
             // payable total is the total the intent will charge. A dropped
@@ -207,19 +244,26 @@ export function useCheckoutPaymentExecution({
                     }
                   : prev,
             );
+            if (Math.round(rebound.checkout.totalGbp * 100) !== Math.round(payableTotal * 100)) {
+              reviewTotal(boundOrder.id, boundItem.title, payableTotal, rebound.checkout.totalGbp);
+              return;
+            }
           }
 
           setPayStage('opening_payment');
           const intent = await commerceService.createCommercePaymentIntent({
             orderId: boundOrder.id,
+            expectedTotalGbp: payableTotal,
             idempotencyKey: useOneze
               ? `oneze_payment_${boundOrder.id}`
               : `web-pay-${boundOrder.id}-${idemRef.current}`,
             gatewayId: useOneze ? 'oneze_internal' : undefined,
           });
+          if (!isCurrent()) return;
           const immediate = intentSettlement(intent.status);
           const outcome =
-            immediate === 'open' ? await waitForPaymentSettlement(intent.id) : immediate;
+            immediate === 'open' ? await waitForPaymentSettlement(intent.id, isCurrent) : immediate;
+          if (!isCurrent()) return;
           void qc.invalidateQueries({ queryKey: ['orders'] });
           void qc.invalidateQueries({ queryKey: ['order', boundOrder.id] });
 
@@ -262,6 +306,7 @@ export function useCheckoutPaymentExecution({
 
         // Phase 1 — one order per item.
         for (const item of items) {
+          if (!isCurrent()) return;
           try {
             const parcel = parcels.find((p) => p.sellerId === item.sellerId);
             const wantedCarrier = parcel?.selected?.carrierId;
@@ -286,9 +331,11 @@ export function useCheckoutPaymentExecution({
                   declaredValueGbp: item.price > 0 ? item.price : undefined,
                 });
               } catch {
+                if (!isCurrent()) return;
                 failed.push(item.title);
                 continue;
               }
+              if (!isCurrent()) return;
               const fresh =
                 res.quotes.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
                 (res.recommendedQuote?.quoteId ? res.recommendedQuote : null) ??
@@ -324,6 +371,7 @@ export function useCheckoutPaymentExecution({
                 bundleListingIds: sameSellerIds.length > 1 ? sameSellerIds : undefined,
               }));
             } catch (orderErr) {
+              if (!isCurrent()) return;
               // The money write's response may have been lost after the
               // server committed — ambiguous, never a clean failure.
               if (isOutcomeAmbiguous(orderErr)) {
@@ -340,26 +388,61 @@ export function useCheckoutPaymentExecution({
               continue;
             }
             createdOrders.push({ id, item, outcome: 'unpaid' });
+            if (!isCurrent()) return;
             if (!itemId) removeFromBag(item.id);
           } catch {
+            if (!isCurrent()) return;
             failed.push(item.title);
+          }
+        }
+
+        if (unknownItems.length > 0) {
+          setPayOutcome('unknown');
+          setPayError('Some order confirmations were lost. Check your orders before continuing; payment has not been started by this attempt.');
+          setPayStage(null);
+          if (createdOrders.length > 0) invalidateListingSurfaces(qc);
+          return;
+        }
+
+        // Read the complete server-priced set before any charge. Later creates
+        // can move combined postage on earlier orders; the payment endpoint
+        // rechecks each reviewed amount transactionally to close the read/pay race.
+        for (const created of createdOrders) {
+          if (!isCurrent()) return;
+          const expected = reviewedTotals.get(created.item.id);
+          const order = await commerceService.fetchOrderById(created.id);
+          if (!isCurrent()) return;
+          if (expected === undefined || !order || !Number.isFinite(order.totalPrice)) {
+            reviewOrderRef.current = created.id;
+            setPayOutcome('review');
+            setPayError('The order total could not be confirmed. Review your unpaid orders before paying.');
+            setPayStage(null);
+            return;
+          }
+          if (Math.round(order.totalPrice * 100) !== Math.round(expected * 100)) {
+            reviewTotal(created.id, created.item.title, expected, order.totalPrice);
+            return;
           }
         }
 
         // Phase 2 — pay each created order in turn.
         for (const created of createdOrders) {
+          if (!isCurrent()) return;
           try {
             setPayStage('opening_payment');
             const intent = await commerceService.createCommercePaymentIntent({
               orderId: created.id,
+              expectedTotalGbp: reviewedTotals.get(created.item.id),
               idempotencyKey: useOneze
                 ? `oneze_payment_${created.id}`
                 : `web-pay-${created.id}-${idemRef.current}`,
               gatewayId: useOneze ? 'oneze_internal' : undefined,
             });
+            if (!isCurrent()) return;
             const immediate = intentSettlement(intent.status);
             const outcome =
-              immediate === 'open' ? await waitForPaymentSettlement(intent.id) : immediate;
+              immediate === 'open' ? await waitForPaymentSettlement(intent.id, isCurrent) : immediate;
+            if (!isCurrent()) return;
             if (outcome === 'succeeded') {
               created.outcome = 'settled';
               settled.push(created.id);
@@ -371,31 +454,29 @@ export function useCheckoutPaymentExecution({
               // discounts and frees the listing. Best-effort: a genuinely
               // in-flight provider attempt 409s and keeps the row.
               await commerceService.cancelOrder(created.id).catch(() => {});
+              if (!isCurrent()) return;
             } else {
               // 'pending' — the payment may still settle (3DS/SCA); the
               // order is a real purchase candidate and stays evidence.
               created.outcome = 'pending';
               pendingOrders.push(created.id);
             }
-          } catch {
+          } catch (error) {
+            if (!isCurrent()) return;
+            if (parseApiError(error, '').code === 'CHECKOUT_TOTAL_CHANGED') {
+              reviewOrderRef.current = created.id;
+              setPayOutcome('review');
+              setPayError(`${settled.length ? `${settled.length} order${settled.length === 1 ? ' was' : 's were'} paid. ` : ''}An unpaid order total changed. Review the remaining orders before paying.`);
+              setPayStage(null);
+              void qc.invalidateQueries({ queryKey: ['orders'] });
+              return;
+            }
             created.outcome = 'pending';
             pendingOrders.push(created.id);
           }
         }
 
         if (createdOrders.length > 0) invalidateListingSurfaces(qc);
-        // Unknown outranks every summary — orders may exist that the
-        // client never confirmed; check them before any retry.
-        if (unknownItems.length > 0) {
-          setPayOutcome('unknown');
-          setPayError(
-            unknownItems.length === 1
-              ? `“${unknownItems[0]}” may have been ordered — the confirmation was lost. Check your orders before trying again; a retry replays safely.`
-              : `${unknownItems.length} items may have been ordered — the confirmations were lost. Check your orders before trying again; a retry replays safely.`,
-          );
-          setPayStage(null);
-          return;
-        }
         if (failed.length === 0 && pendingOrders.length === 0 && settled.length > 0) {
           setOrderId(settled[0]!);
           return;
@@ -429,6 +510,15 @@ export function useCheckoutPaymentExecution({
         setPayStage(null);
         return;
       } catch (error) {
+        if (!isCurrent()) return;
+        if (parseApiError(error, '').code === 'CHECKOUT_TOTAL_CHANGED') {
+          reviewOrderRef.current = boundOrder?.id ?? createdOrders[0]?.id ?? null;
+          setPayOutcome('review');
+          setPayError('The order total changed. Review the updated unpaid order before paying.');
+          setPayStage(null);
+          void qc.invalidateQueries({ queryKey: ['order'] });
+          return;
+        }
         // The run aborted mid-checkout — cancel every order that was
         // created but never reached a payment outcome so it stops
         // holding the listing's reservation and serving as bundle
@@ -436,16 +526,18 @@ export function useCheckoutPaymentExecution({
         // pending ones are shielded by their in-flight intent, so this
         // lands only on truly unpaid 'created' rows. Best-effort.
         for (const created of createdOrders) {
+          if (!isCurrent()) return;
           if (created.outcome === 'unpaid') {
             await commerceService.cancelOrder(created.id).catch(() => {});
           }
         }
+        if (!isCurrent()) return;
         // A dropped POST or a 5xx leaves the order/payment commit
         // indistinguishable — the honest state is unknown, not failure.
         if (isOutcomeAmbiguous(error)) {
           setPayOutcome('unknown');
           setPayError(
-            'The payment confirmation was lost — an order may have been placed. Check your orders before trying again; a retry replays safely.',
+            'The payment confirmation was lost. Check your orders before continuing.',
           );
         } else {
           setPayError(
@@ -457,14 +549,18 @@ export function useCheckoutPaymentExecution({
         }
         setPayStage(null);
         return;
+      } finally {
+        if (isCurrent()) executing.current = false;
       }
     }
 
     // Fixture Mode
     setPayStage('creating_order');
     await new Promise((r) => setTimeout(r, 350));
+    if (!isCurrent()) return;
     setPayStage('opening_payment');
     await new Promise((r) => setTimeout(r, 350));
+    if (!isCurrent()) return;
 
     try {
       const orders = recordOrder(items, {
@@ -481,6 +577,7 @@ export function useCheckoutPaymentExecution({
       setPayOutcome(null);
     } finally {
       setPayStage(null);
+      executing.current = false;
     }
   };
 
@@ -490,7 +587,8 @@ export function useCheckoutPaymentExecution({
   const checkOrderStatus = () => {
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['order'] });
-    router.push(boundOrder ? `/orders/${boundOrder.id}` : '/orders');
+    const existingOrder = reviewOrderRef.current ?? boundOrder?.id;
+    router.push(existingOrder ? `/orders/${existingOrder}` : '/orders');
   };
 
   const dismissPayOutcome = () => {

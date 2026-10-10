@@ -24,8 +24,9 @@ import {
   listingImageUrls,
   type ListingMediaItem,
 } from '../lib/media/listingMediaProjection.js';
-import { reachExcludedSql, reachRankMultiplierExpr } from '../lib/sellerReach.js';
-import { categoryAliasTerms, categoryAliasTermsMany } from '../lib/taxonomyValidation.js';
+import { reachRankMultiplierExpr } from '../lib/sellerReach.js';
+import { buildListingPredicate, listingCsvValues, listingQueryMode, listingWireBoolean, TRGM_MIN_QUERY_LENGTH, type ListingFilterInput } from '../lib/listingPredicates.js';
+import { computeCatalogueFacets } from '../lib/catalogueFacets.js';
 import {
   blendPromotedIntoResults,
   fetchPromotedListingsForQuery,
@@ -43,42 +44,8 @@ type SearchExtendedRouteDependencies = {
   redis: Redis;
 };
 
-// pg_trgm fallback tuning (migration 298). The `%` operator respects
-// pg_trgm.similarity_threshold (default 0.3); the explicit similarity()
-// predicates widen the net slightly below that so near-miss titles and
-// brands still surface. Trigrams are only meaningful at 3+ characters —
-// below that similarity() returns garbage, so short queries stay on the
-// substring-only fallback.
-const TRGM_MIN_QUERY_LENGTH = 3;
-const TRGM_TITLE_THRESHOLD = 0.2;
-const TRGM_BRAND_THRESHOLD = 0.25;
-
-/**
- * Word-boundary match for the short categorical columns (brand, category,
- * size, condition). Raw `POSITION(q IN field)` substring matching let an
- * infix query land inside a larger token — 'men' matched category
- * 'women' and 'tote' matched brand 'Toteme'. Controlled-vocabulary
- * columns instead require the folded query to occur delimited by word
- * boundaries on both ends (`\m`…`\M`), tolerating a trailing 's'/'es'
- * plural so 'bag' still reaches category 'bags' and 'watch' reaches
- * 'watches'. `h&m` still reaches 'H&M' (the '&' is a literal).
- *
- * The query side is regexp-escaped inline before the anchors are
- * concatenated — metacharacters in q ('.*', '(', '[') can only match
- * literally, so a hostile or malformed q cannot widen the leg. The
- * query text stays a bound $-parameter throughout; nothing is
- * interpolated into the SQL.
- *
- * Title and description keep POSITION substring legs: long-text fields
- * legitimately match infix ('crew' inside 'crewneck').
- */
-const categoricalWordMatch = (columnSql: string, queryParam: string): string =>
-  `f_unaccent(lower(COALESCE(${columnSql}, ''))) ~* ('\\m' || ` +
-  `regexp_replace(f_unaccent(lower(${queryParam})), ` +
-  `'([.\\\\^$*+?()\\[\\]{}|])', '\\\\\\1', 'g')` +
-  ` || '(e?s)?\\M')`;
-
 const searchListingsQuerySchema = z.object({
+  facetEncoding: z.literal('uri').optional(),
   q: z.string().trim().min(2).max(120),
   limit: z.coerce.number().int().min(1).max(100).default(24),
   category: z.string().min(1).optional(),
@@ -95,8 +62,8 @@ const searchListingsQuerySchema = z.object({
   priceMax: z.coerce.number().min(0).optional(),
   /** The filter sheet's "Sold items" toggle — widens the status match
    *  beyond active rows. */
-  includeSold: z.coerce.boolean().optional().default(false),
-  sustainableOnly: z.coerce.boolean().optional().default(false),
+  includeSold: listingWireBoolean,
+  sustainableOnly: listingWireBoolean,
   sort: z.enum(['relevance', 'recent', 'price_asc', 'price_desc', 'most_liked', 'ending_soon']).default('relevance'),
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
@@ -129,63 +96,12 @@ export async function computeSearchResults(
 ): Promise<Omit<CachedSearchResult, 'cachedAt' | 'fromCache' | 'stale'>> {
   const offset = (page - 1) * limit;
 
-  // Build dynamic WHERE clause for filters
-  const filterConditions: string[] = [];
-  const filterArgs: unknown[] = [];
-  let filterIdx = 2; // $1 is the query text
-
-  if (categories && categories.length > 0) {
-    // The filter sheet's multi-select — expanded through the taxonomy
-    // alias map so node ids, display keys and stored display names all
-    // resolve (l.category is mixed-vocabulary across clients).
-    filterConditions.push(`LOWER(l.category) = ANY($${filterIdx++})`);
-    filterArgs.push(await categoryAliasTermsMany(dbPool, categories));
-  } else if (category) {
-    // Single-select — same alias resolution so a route slug ('hobbies')
-    // matches rows stored under the display name ('Hobbies & collectables').
-    filterConditions.push(`LOWER(l.category) = ANY($${filterIdx++})`);
-    filterArgs.push(await categoryAliasTerms(dbPool, category));
-  }
-  if (conditions && conditions.length > 0) {
-    filterConditions.push(`l.condition = ANY($${filterIdx++})`);
-    filterArgs.push(conditions);
-  } else if (condition) {
-    filterConditions.push(`l.condition = $${filterIdx++}`);
-    filterArgs.push(condition);
-  }
-  if (size) {
-    filterConditions.push(`l.size = $${filterIdx++}`);
-    filterArgs.push(size);
-  }
-  if (brands && brands.length > 0) {
-    filterConditions.push(`l.brand = ANY($${filterIdx++})`);
-    filterArgs.push(brands);
-  }
-  if (sizes && sizes.length > 0) {
-    filterConditions.push(`l.size = ANY($${filterIdx++})`);
-    filterArgs.push(sizes);
-  }
-  if (priceMin !== undefined) {
-    filterConditions.push(`l.price_gbp >= $${filterIdx++}`);
-    filterArgs.push(priceMin);
-  }
-  if (priceMax !== undefined) {
-    filterConditions.push(`l.price_gbp <= $${filterIdx++}`);
-    filterArgs.push(priceMax);
-  }
-  if (sustainableOnly) {
-    filterConditions.push(`l.sustainability_grade IN ('A', 'B')`);
-  }
-
-  const filterClause = filterConditions.length > 0
-    ? `AND ${filterConditions.join(' AND ')}`
-    : '';
-
-  // Status scope — 'Sold items' widens the match to the sold ledger;
-  // sponsored slots keep their own active-only contract regardless.
-  const statusClause = includeSold
-    ? `l.status IN ('active', 'sold')`
-    : `l.status = 'active'`;
+  const filterInput: ListingFilterInput = {
+    q, category, categories, condition, conditions, size, brands, sizes,
+    priceMin, priceMax, sustainableOnly, includeSold,
+  };
+  const primaryPredicate = await buildListingPredicate(dbPool, 'search', 'primary', filterInput);
+  const filterIdx = primaryPredicate.args.length + 1;
 
   // Determine ORDER BY based on sort option
   const extraJoins: string[] = [];
@@ -279,20 +195,11 @@ export async function computeSearchResults(
       LEFT JOIN users u ON u.id = l.seller_id
       LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       ${extraJoins.join('\n      ')}
-      WHERE ${statusClause}
-        AND (
-          l.search_vector @@ websearch_to_tsquery('simple', f_unaccent($1))
-          OR ${categoricalWordMatch('l.brand', '$1')}
-          OR ${categoricalWordMatch('l.category', '$1')}
-          OR ${categoricalWordMatch('l.size', '$1')}
-          OR ${categoricalWordMatch('l.condition', '$1')}
-        )
-        ${reachExcludedSql('u')}
-        ${filterClause}
+      WHERE ${primaryPredicate.conditions.join(' AND ')}
       ORDER BY ${orderBy}
       LIMIT $${filterIdx} OFFSET $${filterIdx + 1}
     `,
-    [q, ...filterArgs, limit, offset]
+    [...primaryPredicate.args, limit, offset]
   );
 
   // Truthful match count — the same WHERE the page ran under, minus
@@ -304,22 +211,16 @@ export async function computeSearchResults(
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       ${extraJoins.join('\n      ')}
-      WHERE ${statusClause}
-        AND (
-          l.search_vector @@ websearch_to_tsquery('simple', f_unaccent($1))
-          OR ${categoricalWordMatch('l.brand', '$1')}
-          OR ${categoricalWordMatch('l.category', '$1')}
-          OR ${categoricalWordMatch('l.size', '$1')}
-          OR ${categoricalWordMatch('l.condition', '$1')}
-        )
-        ${reachExcludedSql('u')}
-        ${filterClause}
+      WHERE ${primaryPredicate.conditions.join(' AND ')}
     `,
-    [q, ...filterArgs]
+    primaryPredicate.args
   );
   const total = countResult.rows[0]?.total ?? 0;
 
-  if (result.rowCount && result.rowCount > 0) {
+  // Pagination can yield an empty page while exact catalogue matches still
+  // exist. Broaden retrieval only when the primary set itself is empty.
+  // Retain an already-read page if rows disappeared before the count query.
+  if (total > 0 || result.rows.length > 0) {
     const mediaByListing = await loadListingMedia(
       dbPool,
       result.rows.map((row) => row.id),
@@ -390,13 +291,7 @@ export async function computeSearchResults(
   // strictly stronger than trigrams for genuine hits and cover the
   // columns trigrams don't (description, category, size, condition).
   const useTrgmFallback = q.trim().length >= TRGM_MIN_QUERY_LENGTH;
-  const trgmClause = useTrgmFallback
-    ? `
-          OR f_unaccent(l.title) % f_unaccent($1)
-          OR similarity(f_unaccent(l.title), f_unaccent($1)) > ${TRGM_TITLE_THRESHOLD}
-          OR f_unaccent(COALESCE(l.brand, '')) % f_unaccent($1)
-          OR similarity(f_unaccent(COALESCE(l.brand, '')), f_unaccent($1)) > ${TRGM_BRAND_THRESHOLD}`
-    : '';
+  const fallbackPredicate = await buildListingPredicate(dbPool, 'search', 'fallback', filterInput);
 
   // For relevance sort, rank trigram hits by their best title/brand
   // similarity — the ts_rank_cd expression is 0 for every row in this
@@ -438,21 +333,11 @@ export async function computeSearchResults(
       LEFT JOIN users u ON u.id = l.seller_id
       LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       ${extraJoins.join('\n      ')}
-      WHERE ${statusClause}
-        AND (
-          POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.description))) > 0
-          OR ${categoricalWordMatch('l.brand', '$1')}
-          OR ${categoricalWordMatch('l.category', '$1')}
-          OR ${categoricalWordMatch('l.size', '$1')}
-          OR ${categoricalWordMatch('l.condition', '$1')}${trgmClause}
-        )
-        ${reachExcludedSql('u')}
-        ${filterClause}
+      WHERE ${fallbackPredicate.conditions.join(' AND ')}
       ORDER BY ${fallbackOrderBy}
       LIMIT $${filterIdx} OFFSET $${filterIdx + 1}
     `,
-    [q, ...filterArgs, limit, offset]
+    [...fallbackPredicate.args, limit, offset]
   );
 
   // Same honest count for the fallback path — its WHERE is the substring
@@ -463,19 +348,9 @@ export async function computeSearchResults(
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       ${extraJoins.join('\n      ')}
-      WHERE ${statusClause}
-        AND (
-          POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title))) > 0
-          OR POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.description))) > 0
-          OR ${categoricalWordMatch('l.brand', '$1')}
-          OR ${categoricalWordMatch('l.category', '$1')}
-          OR ${categoricalWordMatch('l.size', '$1')}
-          OR ${categoricalWordMatch('l.condition', '$1')}${trgmClause}
-        )
-        ${reachExcludedSql('u')}
-        ${filterClause}
+      WHERE ${fallbackPredicate.conditions.join(' AND ')}
     `,
-    [q, ...filterArgs]
+    fallbackPredicate.args
   );
   const fallbackTotal = fallbackCountResult.rows[0]?.total ?? 0;
 
@@ -560,6 +435,7 @@ export async function computeSearchResults(
 // distribution" signal; clients render the plain slider.
 
 const priceHistogramQuerySchema = z.object({
+  facetEncoding: z.literal('uri').optional(),
   q: z.string().trim().min(1).max(120).optional(),
   category: z.string().min(1).optional(),
   categories: z.string().min(1).optional(),
@@ -578,157 +454,13 @@ const priceHistogramQuerySchema = z.object({
   maxPrice: z.coerce.number().min(0).optional(),
   priceMin: z.coerce.number().min(0).optional(),
   priceMax: z.coerce.number().min(0).optional(),
-  includeSold: z.coerce.boolean().optional().default(false),
-  sustainableOnly: z.coerce.boolean().optional().default(false),
+  includeSold: listingWireBoolean,
+  sustainableOnly: listingWireBoolean,
   /** Requested bucket count — the plan clamps it to ≤ 30 regardless. */
   buckets: z.coerce.number().int().min(1).max(120).default(20),
 });
 
-type HistogramMatchLeg = 'primary' | 'fallback' | 'browse';
-
-interface PriceHistogramFilterInput {
-  q?: string;
-  category?: string;
-  categories?: string[];
-  subcategory?: string;
-  brand?: string;
-  brands?: string[];
-  size?: string;
-  sizes?: string[];
-  condition?: string;
-  conditions?: string[];
-  priceMin?: number;
-  priceMax?: number;
-  includeSold: boolean;
-  sustainableOnly: boolean;
-}
-
-/**
- * Build the WHERE conditions + bound args for one histogram leg — the same
- * predicates the parent endpoint applies for each dimension:
- *   'primary'  — /search/listings' FTS + substring match
- *   'fallback' — its trgm/substring zero-result leg (same thresholds)
- *   'browse'   — GET /listings' ILIKE match
- * Structured facets differ subtly between the two parents (search matches
- * brand/size/condition exactly, browse substring-matches); `mode` selects
- * which grammar the leg runs under.
- */
-async function histogramWhere(
-  dbPool: Pool,
-  leg: HistogramMatchLeg,
-  mode: 'search' | 'browse',
-  f: PriceHistogramFilterInput,
-): Promise<{ conditions: string[]; args: unknown[] }> {
-  const conditions: string[] = [
-    f.includeSold ? `l.status IN ('active', 'sold')` : `l.status = 'active'`,
-  ];
-  const args: unknown[] = [];
-  const bind = (v: unknown) => {
-    args.push(v);
-    return `$${args.length}`;
-  };
-
-  if (f.q) {
-    if (leg === 'primary') {
-      const i = bind(f.q);
-      // Same compound match as computeSearchResults' primary query —
-      // FTS over the folded vector plus infix checks on the metadata
-      // columns the tsvector doesn't weight well.
-      conditions.push(`(
-          l.search_vector @@ websearch_to_tsquery('simple', f_unaccent(${i}))
-          OR ${categoricalWordMatch('l.brand', i)}
-          OR ${categoricalWordMatch('l.category', i)}
-          OR ${categoricalWordMatch('l.size', i)}
-          OR ${categoricalWordMatch('l.condition', i)}
-        )`);
-    } else if (leg === 'fallback') {
-      const i = bind(f.q);
-      // The zero-result leg: substring matching on the long-text columns
-      // plus word-boundary matching on the categorical columns, plus —
-      // at 3+ chars only — pg_trgm similarity on title/brand (same
-      // thresholds as computeSearchResults; shorter strings make
-      // trigrams garbage).
-      const trgmClause =
-        f.q.trim().length >= TRGM_MIN_QUERY_LENGTH
-          ? `
-          OR f_unaccent(l.title) % f_unaccent(${i})
-          OR similarity(f_unaccent(l.title), f_unaccent(${i})) > ${TRGM_TITLE_THRESHOLD}
-          OR f_unaccent(COALESCE(l.brand, '')) % f_unaccent(${i})
-          OR similarity(f_unaccent(COALESCE(l.brand, '')), f_unaccent(${i})) > ${TRGM_BRAND_THRESHOLD}`
-          : '';
-      conditions.push(`(
-          POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(l.title))) > 0
-          OR POSITION(f_unaccent(lower(${i})) IN f_unaccent(lower(l.description))) > 0
-          OR ${categoricalWordMatch('l.brand', i)}
-          OR ${categoricalWordMatch('l.category', i)}
-          OR ${categoricalWordMatch('l.size', i)}
-          OR ${categoricalWordMatch('l.condition', i)}${trgmClause}
-        )`);
-    } else {
-      const i = bind(`%${f.q}%`);
-      // GET /listings' match predicate — plain ILIKE over the four
-      // searchable columns (browse mode, q ≥ 1).
-      conditions.push(`(
-          l.title ILIKE ${i}
-          OR COALESCE(l.description, '') ILIKE ${i}
-          OR COALESCE(l.brand, '') ILIKE ${i}
-          OR COALESCE(l.category, '') ILIKE ${i}
-        )`);
-    }
-  }
-
-  if (f.categories && f.categories.length > 0) {
-    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTermsMany(dbPool, f.categories))})`);
-  } else if (f.category) {
-    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTerms(dbPool, f.category))})`);
-  }
-  if (f.subcategory) {
-    const subTerms = await categoryAliasTerms(dbPool, f.subcategory);
-    conditions.push(`l.subcategory ILIKE ANY(${bind(subTerms.map((t) => `%${t}%`))})`);
-  }
-  if (f.brands && f.brands.length > 0) {
-    // Search matches the stored brand exactly; browse substring-matches.
-    conditions.push(
-      mode === 'search'
-        ? `l.brand = ANY(${bind(f.brands)})`
-        : `l.brand ILIKE ANY(${bind(f.brands.map((b) => `%${b}%`))})`,
-    );
-  } else if (f.brand) {
-    conditions.push(`l.brand ILIKE ${bind(`%${f.brand}%`)}`);
-  }
-  if (f.sizes && f.sizes.length > 0) {
-    conditions.push(
-      mode === 'search'
-        ? `l.size = ANY(${bind(f.sizes)})`
-        : `l.size ILIKE ANY(${bind(f.sizes.map((s) => `%${s}%`))})`,
-    );
-  } else if (f.size) {
-    conditions.push(
-      mode === 'search'
-        ? `l.size = ${bind(f.size)}`
-        : `l.size ILIKE ${bind(`%${f.size}%`)}`,
-    );
-  }
-  if (f.conditions && f.conditions.length > 0) {
-    conditions.push(`l.condition = ANY(${bind(f.conditions)})`);
-  } else if (f.condition) {
-    conditions.push(
-      mode === 'search'
-        ? `l.condition = ${bind(f.condition)}`
-        : `l.condition ILIKE ${bind(`%${f.condition}%`)}`,
-    );
-  }
-  if (f.priceMin !== undefined) {
-    conditions.push(`l.price_gbp >= ${bind(f.priceMin)}`);
-  }
-  if (f.priceMax !== undefined) {
-    conditions.push(`l.price_gbp <= ${bind(f.priceMax)}`);
-  }
-  if (f.sustainableOnly) {
-    conditions.push(`l.sustainability_grade IN ('A', 'B')`);
-  }
-  return { conditions, args };
-}
+type PriceHistogramFilterInput = ListingFilterInput;
 
 /**
  * Compute the price histogram over the filtered set. `matchLeg` chooses
@@ -744,8 +476,8 @@ export async function computePriceHistogram(
   const q = filters.q?.trim() || undefined;
   // The client routing rule, mirrored: q ≥ 2 is the search contract,
   // anything else is browse — so a 1-char q runs the ILIKE predicate.
-  const mode: 'search' | 'browse' = q && q.length >= 2 ? 'search' : 'browse';
-  const legs: HistogramMatchLeg[] =
+  const mode = listingQueryMode(q);
+  const legs: Array<'primary' | 'fallback' | 'browse'> =
     mode === 'search' ? ['primary', 'fallback'] : ['browse'];
 
   const empty = {
@@ -758,7 +490,7 @@ export async function computePriceHistogram(
   };
 
   for (const leg of legs) {
-    const { conditions, args } = await histogramWhere(dbPool, leg, mode, {
+    const { conditions, args } = await buildListingPredicate(dbPool, mode, leg, {
       ...filters,
       q,
     });
@@ -773,8 +505,7 @@ export async function computePriceHistogram(
          COUNT(*)::int AS n
        FROM listings l
        LEFT JOIN users u ON u.id = l.seller_id
-       WHERE ${conditions.join(' AND ')}
-         ${reachExcludedSql('u')}`,
+       WHERE ${conditions.join(' AND ')}`,
       args,
     );
     const n = stats.rows[0]?.n ?? 0;
@@ -800,7 +531,6 @@ export async function computePriceHistogram(
        FROM listings l
        LEFT JOIN users u ON u.id = l.seller_id
        WHERE ${conditions.join(' AND ')}
-         ${reachExcludedSql('u')}
        GROUP BY bucket_index`,
       [...args, minPence, plan.widthPence],
     );
@@ -999,17 +729,17 @@ export const registerSearchExtendedRoutes = ({
   };
 
   app.get('/search/listings', async (request) => {
-    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, sort, page } =
+    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, sort, page, facetEncoding } =
       searchListingsQuerySchema.parse(request.query);
-    const searchPolicyVersion = 'listing-search-postgres-v3.1';
+    const searchPolicyVersion = 'listing-search-postgres-v3.2';
     const startTime = Date.now();
 
     // Multi-value filters arrive as CSV strings; normalize to sorted
     // arrays (sorted for stable cache-key hashing).
-    const brandList = brands ? brands.split(',').map((b) => b.trim()).filter(Boolean).sort() : undefined;
-    const sizeList = sizes ? sizes.split(',').map((s) => s.trim()).filter(Boolean).sort() : undefined;
-    const categoryList = categories ? categories.split(',').map((c) => c.trim()).filter(Boolean).sort() : undefined;
-    const conditionList = conditions ? conditions.split(',').map((c) => c.trim()).filter(Boolean).sort() : undefined;
+    const brandList = listingCsvValues(brands, facetEncoding)?.sort();
+    const sizeList = listingCsvValues(sizes, facetEncoding)?.sort();
+    const categoryList = listingCsvValues(categories, facetEncoding)?.sort();
+    const conditionList = listingCsvValues(conditions, facetEncoding)?.sort();
 
     // The same filter set the organic query applied — sponsored units are
     // held to it too (see applyPromotedSlots).
@@ -1057,9 +787,11 @@ export const registerSearchExtendedRoutes = ({
     };
 
     const cached = await getCachedOrRevalidate(redis, cacheParams, revalidate);
-    if (cached) {
+    // Cached results from an older retrieval policy may contain broadened
+    // matches for an out-of-range exact page. Recompute before serving them.
+    if (cached?.decision?.policyVersion === searchPolicyVersion) {
       const responseTimeMs = Date.now() - startTime;
-      const zeroResults = cached.items.length === 0;
+      const zeroResults = (cached.total ?? cached.items.length) === 0;
 
       // Track analytics (fire-and-forget)
       void recordSearchAnalytics(redis, {
@@ -1085,7 +817,7 @@ export const registerSearchExtendedRoutes = ({
     );
 
     const responseTimeMs = Date.now() - startTime;
-    const zeroResults = computed.items.length === 0;
+    const zeroResults = computed.total === 0;
 
     // Cache the result (fire-and-forget, don't block response)
     void setCachedSearchResult(redis, cacheParams, computed);
@@ -1105,6 +837,45 @@ export const registerSearchExtendedRoutes = ({
       fromCache: false,
       responseTimeMs,
     };
+  });
+
+  app.get('/search/facets', async (request, reply) => {
+    const parsed = priceHistogramQuerySchema.omit({ buckets: true }).extend({
+      q: z.string().trim().max(120).optional(),
+    }).safeParse(request.query ?? {});
+    if (!parsed.success) {
+      reply.code(400);
+      return { ok: false, error: 'Invalid catalogue facet query', details: parsed.error.flatten() };
+    }
+    const p = parsed.data;
+    const priceMin = p.priceMin ?? p.minPrice;
+    const priceMax = p.priceMax ?? p.maxPrice;
+    if (priceMin !== undefined && priceMax !== undefined && priceMin > priceMax) {
+      reply.code(400);
+      return { ok: false, error: 'priceMin must not exceed priceMax', code: 'INVALID_PRICE_RANGE' };
+    }
+    try {
+      return await computeCatalogueFacets(readDb, {
+        q: p.q,
+        category: p.category,
+        categories: listingCsvValues(p.categories, p.facetEncoding),
+        subcategory: p.subcategory,
+        brand: p.brand,
+        brands: listingCsvValues(p.brands, p.facetEncoding),
+        size: p.size,
+        sizes: listingCsvValues(p.sizes, p.facetEncoding),
+        condition: p.condition,
+        conditions: listingCsvValues(p.conditions, p.facetEncoding),
+        priceMin,
+        priceMax,
+        includeSold: p.includeSold,
+        sustainableOnly: p.sustainableOnly,
+      });
+    } catch (err) {
+      request.log.warn({ err }, 'catalogue facet query failed');
+      reply.code(503);
+      return { ok: false, error: 'Catalogue facets are temporarily unavailable', code: 'FACETS_UNAVAILABLE' };
+    }
   });
 
   // ── Price histogram facet ─────────────────────────────────────────────────
@@ -1133,8 +904,7 @@ export const registerSearchExtendedRoutes = ({
 
     // Multi-value filters arrive as CSV strings; normalise to sorted
     // arrays (sorted for stable cache-key hashing — mirrors /search/listings).
-    const csvList = (raw?: string) =>
-      raw ? raw.split(',').map((v) => v.trim()).filter(Boolean).sort() : undefined;
+    const csvList = (raw?: string) => listingCsvValues(raw, p.facetEncoding)?.sort();
 
     const filterInput = {
       q,
@@ -1154,6 +924,7 @@ export const registerSearchExtendedRoutes = ({
     };
 
     const cacheParams: PriceHistogramQueryParams = {
+      policyVersion: 'listing-predicate-v1',
       q: q ?? '',
       buckets: p.buckets,
       filters: {

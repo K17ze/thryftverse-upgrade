@@ -9,7 +9,9 @@ import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
 interface BoardRowProps {
   board: OwnerBoard;
   itemIds: string[];
-  onBoard: boolean;
+  onBoard: boolean | null;
+  busy?: boolean;
+  membershipError?: boolean;
   count: number | null;
   onToggle: () => void;
 }
@@ -20,6 +22,8 @@ export function BoardRow({
   board,
   itemIds,
   onBoard,
+  busy,
+  membershipError,
   count,
   onToggle,
 }: BoardRowProps) {
@@ -32,7 +36,9 @@ export function BoardRow({
       <button
         type="button"
         onClick={onToggle}
-        aria-pressed={onBoard}
+        aria-pressed={onBoard ?? undefined}
+        aria-busy={busy || (onBoard === null && !membershipError)}
+        disabled={onBoard === null || busy}
         className="pressable flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-row"
       >
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
@@ -54,10 +60,14 @@ export function BoardRow({
           </span>
           <span className="tnum block text-meta text-text-muted">
             {count === null ? '' : `${count} ${count === 1 ? 'item' : 'items'}`}
-            {board.kind === 'moodboard' ? ' · moodboard' : ''}
+            {board.kind === 'moodboard' ? count === null ? 'Moodboard' : ' · moodboard' : ''}
           </span>
         </span>
-        <CheckMark checked={onBoard} />
+        {onBoard === null ? (
+          <span className="shrink-0 text-caption text-text-muted">{membershipError ? 'Unavailable' : 'Checking…'}</span>
+        ) : busy ? (
+          <span className="shrink-0 text-caption text-text-muted">Updating…</span>
+        ) : <CheckMark checked={onBoard} />}
       </button>
     </li>
   );

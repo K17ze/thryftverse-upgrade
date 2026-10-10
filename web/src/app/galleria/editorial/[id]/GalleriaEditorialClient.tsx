@@ -142,7 +142,7 @@ export function GalleriaEditorialClient({
 
       <article className="mx-auto w-full max-w-215 px-4 sm:px-6">
         {/* Eyebrow — issue + kicker, one quiet line */}
-        <p className="pt-2 text-label text-text-muted">
+        <p className="pt-2 text-caption text-text-muted">
           {editorial.issueLabel} · {editorial.kicker}
         </p>
 
@@ -221,7 +221,7 @@ export function GalleriaEditorialClient({
         {/* More from the issue */}
         {siblings.length > 0 ? (
           <nav aria-label={`More from ${editorial.issueLabel}`} className="mt-12 border-t border-border-subtle pt-5">
-            <h2 className="text-label text-text-muted">
+            <h2 className="text-body font-semibold text-text-primary">
               More from {editorial.issueLabel}
             </h2>
             <ul className="mt-3 divide-y divide-border-subtle">

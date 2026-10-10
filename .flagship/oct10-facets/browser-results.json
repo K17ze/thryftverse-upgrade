@@ -1,0 +1,157 @@
+[
+  {
+    "width": 1024,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": [],
+        "overflow": 0
+      },
+      {
+        "theme": "dark",
+        "violations": [],
+        "overflow": 0
+      }
+    ],
+    "requests": [
+      "/api/v1/feed/trending?limit=24",
+      "/api/v1/search/trending?limit=6",
+      "/api/v1/taxonomy/category-directory",
+      "/api/v1/search/price-histogram?q=linen&buckets=20",
+      "/api/v1/search/facets?q=linen",
+      "/api/v1/auctions?status=live&sort=endingSoon&query=linen&limit=12",
+      "/api/v1/search/listings?q=linen&sort=relevance&page=1&limit=24",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/autocomplete?q=linen&limit=8",
+      "/api/v1/search/listings?q=linen&page=1&limit=5",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/price-histogram?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&buckets=20",
+      "/api/v1/search/facets?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons",
+      "/api/v1/search/listings?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&sort=relevance&page=1&limit=24",
+      "/api/v1/search/price-histogram?q=linen&brands=A.P.C.&buckets=20",
+      "/api/v1/search/facets?q=linen&brands=A.P.C.",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24",
+      "/api/v1/search/listings?q=linen&brands=A.P.C.&sort=relevance&page=1&limit=24"
+    ],
+    "localSearchPreservedUrl": true,
+    "clearRetainedFocus": true,
+    "hiddenSelectionRecovered": true,
+    "failureRetryVerified": true
+  },
+  {
+    "width": 1440,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": [],
+        "overflow": 0
+      },
+      {
+        "theme": "dark",
+        "violations": [],
+        "overflow": 0
+      }
+    ],
+    "requests": [
+      "/api/v1/feed/trending?limit=24",
+      "/api/v1/search/trending?limit=6",
+      "/api/v1/taxonomy/category-directory",
+      "/api/v1/search/price-histogram?q=linen&buckets=20",
+      "/api/v1/search/facets?q=linen",
+      "/api/v1/auctions?status=live&sort=endingSoon&query=linen&limit=12",
+      "/api/v1/search/listings?q=linen&sort=relevance&page=1&limit=24",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/autocomplete?q=linen&limit=8",
+      "/api/v1/search/listings?q=linen&page=1&limit=5",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/price-histogram?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&buckets=20",
+      "/api/v1/search/facets?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons",
+      "/api/v1/search/listings?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&sort=relevance&page=1&limit=24"
+    ],
+    "localSearchPreservedUrl": true,
+    "clearRetainedFocus": true,
+    "hiddenSelectionRecovered": true,
+    "failureRetryVerified": false
+  },
+  {
+    "width": 1920,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": [],
+        "overflow": 0
+      },
+      {
+        "theme": "dark",
+        "violations": [],
+        "overflow": 0
+      }
+    ],
+    "requests": [
+      "/api/v1/feed/trending?limit=24",
+      "/api/v1/search/trending?limit=6",
+      "/api/v1/taxonomy/category-directory",
+      "/api/v1/search/price-histogram?q=linen&buckets=20",
+      "/api/v1/search/facets?q=linen",
+      "/api/v1/auctions?status=live&sort=endingSoon&query=linen&limit=12",
+      "/api/v1/search/listings?q=linen&sort=relevance&page=1&limit=24",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/autocomplete?q=linen&limit=8",
+      "/api/v1/search/listings?q=linen&page=1&limit=5",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/price-histogram?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&buckets=20",
+      "/api/v1/search/facets?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons",
+      "/api/v1/search/listings?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&sort=relevance&page=1&limit=24"
+    ],
+    "localSearchPreservedUrl": true,
+    "clearRetainedFocus": true,
+    "hiddenSelectionRecovered": true,
+    "failureRetryVerified": false
+  },
+  {
+    "width": 900,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": [],
+        "overflow": 0
+      },
+      {
+        "theme": "dark",
+        "violations": [],
+        "overflow": 0
+      }
+    ],
+    "requests": [
+      "/api/v1/feed/trending?limit=24",
+      "/api/v1/search/trending?limit=6",
+      "/api/v1/taxonomy/category-directory",
+      "/api/v1/search/price-histogram?q=linen&buckets=20",
+      "/api/v1/search/facets?q=linen",
+      "/api/v1/auctions?status=live&sort=endingSoon&query=linen&limit=12",
+      "/api/v1/search/listings?q=linen&sort=relevance&page=1&limit=24",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/autocomplete?q=linen&limit=8",
+      "/api/v1/search/listings?q=linen&page=1&limit=5",
+      "/api/v1/analytics/events/batch",
+      "/api/v1/search/price-histogram?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&buckets=20",
+      "/api/v1/search/facets?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons",
+      "/api/v1/search/listings?q=linen&brands=Comme%2520des%2520Gar%25C3%25A7ons&sort=relevance&page=1&limit=24"
+    ],
+    "localSearchPreservedUrl": true,
+    "clearRetainedFocus": true,
+    "hiddenSelectionRecovered": true,
+    "failureRetryVerified": false
+  }
+]

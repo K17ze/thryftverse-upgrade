@@ -59,8 +59,15 @@ function skeletonTileRatio(index: number): number {
   return 0.75 + ((a + b) / 2) * 0.3;
 }
 
-export function MasonrySkeleton() {
-  const columns = useMasonryColumns();
+export function MasonrySkeleton({
+  columns: columnsProp,
+  count,
+}: {
+  columns?: number;
+  count?: number;
+}) {
+  const measuredColumns = useMasonryColumns();
+  const columns = columnsProp ?? measuredColumns;
   const [containerRef, width, rowGapPx] = useContainerWidth();
 
   const lanes = useMemo(() => {
@@ -68,10 +75,10 @@ export function MasonrySkeleton() {
     const colWidth = (effectiveWidth - (columns - 1) * rowGapPx) / columns;
     const heights = new Array<number>(columns).fill(0);
     const out: number[][] = Array.from({ length: columns }, () => []);
-    // Render `columns * 3` tiles — enough rows to fill the viewport at
+    // Default `columns * 3` tiles — enough rows to fill the viewport at
     // any column count (a six-tile grid collapses to one row on wide
     // canvases and the loaded feed doubles the page height).
-    for (let i = 0; i < columns * 3; i += 1) {
+    for (let i = 0; i < (count ?? columns * 3); i += 1) {
       let target = 0;
       for (let c = 1; c < columns; c += 1) {
         if (heights[c] < heights[target]) target = c;
@@ -82,7 +89,7 @@ export function MasonrySkeleton() {
       heights[target] += colWidth / skeletonTileRatio(i) + TILE_INFO_ESTIMATE_PX;
     }
     return out;
-  }, [columns, width, rowGapPx]);
+  }, [columns, count, width, rowGapPx]);
 
   return (
     <div
@@ -105,15 +112,16 @@ export function MasonrySkeleton() {
               />
               {/* Metadata — the exact TileMetadata reservation (fixed
                   px, border-box), with shimmer bars sketching the real
-                  line structure: title → subtitle → facts → price. */}
+                  line structure: identity (2-line clamp) → price →
+                  facts. */}
               <div
                 className="flex flex-col px-0.5 pt-2"
                 style={{ height: TILE_INFO_ESTIMATE_PX }}
               >
                 <Skeleton className="h-4 w-[70%]" />
-                <Skeleton className="mt-1 h-3.5 w-[52%]" />
-                <Skeleton className="mt-1 h-3 w-[38%]" />
+                <Skeleton className="mt-1 h-4 w-[45%]" />
                 <Skeleton className="mt-1.5 h-5 w-[30%]" />
+                <Skeleton className="mt-1 h-3.5 w-[52%]" />
               </div>
             </div>
           ))}

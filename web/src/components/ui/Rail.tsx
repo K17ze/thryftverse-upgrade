@@ -9,9 +9,10 @@
  * Desktop affordances (capability-gated to hover-capable pointers, like
  * quick-actions): a clipped edge carries a subtle mask fade — the
  * trailing edge while content continues, the leading edge once scrolled
- * — and rail hover/focus surfaces prev/next chevrons that page ~one
- * viewport. Touch keeps native swipe with zero chrome: no mask, no
- * buttons. Reduced motion collapses the smooth scroll and the fades
+ * — and rail hover surfaces prev/next chevrons that page ~one viewport.
+ * Keyboard focus reveals the same controls on every pointer capability;
+ * ordinary touch keeps native swipe with no buttons or desktop mask.
+ * Reduced motion collapses the smooth scroll and the fades
  * resolve instantly. Chevrons disable at the scroll ends, so a rail
  * that fits shows nothing.
  */
@@ -95,6 +96,7 @@ export function Rail({
   }, [children]);
 
   const page = (dir: 1 | -1) => {
+    if (dir === -1 ? !edges.left : !edges.right) return;
     const el = ref.current;
     if (!el) return;
     el.scrollBy({
@@ -152,7 +154,7 @@ export function Rail({
       {(edges.left || edges.right) && (['left', 'right'] as const).map((side) => (
         <div
           key={side}
-          className={`absolute top-1/2 -translate-y-1/2 opacity-0 pointer-events-none transition-opacity [@media(hover:none)]:hidden [@media(hover:hover)]:group-hover/rail:opacity-100 [@media(hover:hover)]:group-hover/rail:pointer-events-auto [@media(hover:hover)]:group-focus-within/rail:opacity-100 [@media(hover:hover)]:group-focus-within/rail:pointer-events-auto ${
+          className={`absolute top-1/2 -translate-y-1/2 opacity-0 pointer-events-none transition-opacity group-has-[:focus-visible]/rail:opacity-100 group-has-[:focus-visible]/rail:pointer-events-auto [@media(hover:hover)]:group-hover/rail:opacity-100 [@media(hover:hover)]:group-hover/rail:pointer-events-auto ${
             side === 'left' ? 'left-2' : 'right-2'
           }`}
         >
@@ -165,7 +167,8 @@ export function Rail({
             name={side === 'left' ? 'back' : 'forward'}
             aria-label={side === 'left' ? `Scroll ${label} back` : `Scroll ${label} forward`}
             aria-controls={listId}
-            disabled={side === 'left' ? !edges.left : !edges.right}
+            aria-disabled={side === 'left' ? !edges.left : !edges.right}
+            className={(side === 'left' ? !edges.left : !edges.right) ? 'opacity-40' : undefined}
             onClick={() => page(side === 'left' ? -1 : 1)}
           />
         </div>

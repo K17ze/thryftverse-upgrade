@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
-import { Icon } from '@/components/ui/Icon';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import type { WalletLedgerAssetFilter } from '@/lib/api/services/walletLedger';
 import { LEDGER_FILTERS, type LedgerFilter } from '../ledgerViewModel';
 
@@ -53,20 +53,13 @@ export function HistoryControls({
     <div className="lg:sticky lg:top-24">
       {/* Controls: Search, Date Range, Export */}
       <div className="mt-6 flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:mt-0 lg:flex-col lg:items-stretch lg:justify-start lg:px-0">
-        <div className="relative flex-1 lg:flex-none">
-          <Icon
-            name="search"
-            size={16}
-            className="pointer-events-none absolute left-3 top-3 text-text-muted"
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by description, item, or ID…"
-            className="h-10 w-full rounded-md border border-border bg-input pl-9 pr-3 text-caption text-text-primary placeholder:text-text-muted focus:border-brand"
-          />
-        </div>
+        <ScopedSearchField
+          value={searchQuery}
+          onChange={onSearchChange}
+          aria-label="Search transactions by description, item, or ID"
+          placeholder="Search by description, item, or ID…"
+          className="flex-1 lg:flex-none"
+        />
 
         <div className="flex items-center gap-2 lg:flex-col lg:items-stretch">
           {/* Date range dropdown */}

@@ -5,6 +5,7 @@
  */
 
 import { fetchJson, getAuthSession } from '../http';
+import { encodeFacetCsv } from '../encodedFacetCsv';
 import {
   mapBackendListingToListing,
   mapBackendListings,
@@ -79,12 +80,13 @@ export async function fetchListings(
   const { categories, brands, sizes, conditions, includeSold, sustainableOnly, page, ...rest } = params;
   const payload = await fetchJson<ListResponse & { total?: number | null }>(
     `/listings${toQuery({
+      facetEncoding: 'uri',
       ...rest,
       page: page && page > 1 ? page : undefined,
-      categories: categories?.length ? categories.join(',') : undefined,
-      brands: brands?.length ? brands.join(',') : undefined,
-      sizes: sizes?.length ? sizes.join(',') : undefined,
-      conditions: conditions?.length ? conditions.join(',') : undefined,
+      categories: encodeFacetCsv(categories),
+      brands: encodeFacetCsv(brands),
+      sizes: encodeFacetCsv(sizes),
+      conditions: encodeFacetCsv(conditions),
       includeSold: includeSold || undefined,
       sustainableOnly: sustainableOnly || undefined,
     })}`,
@@ -124,12 +126,13 @@ export async function searchListings(
   const limit = params.limit ?? 24;
   const payload = await fetchJson<ListResponse & { total?: number | null }>(
     `/search/listings${toQuery({
+      facetEncoding: 'uri',
       q: params.q,
       category: params.category,
-      categories: params.categories?.length ? params.categories.join(',') : undefined,
-      conditions: params.conditions?.length ? params.conditions.join(',') : undefined,
-      brands: params.brands?.length ? params.brands.join(',') : undefined,
-      sizes: params.sizes?.length ? params.sizes.join(',') : undefined,
+      categories: encodeFacetCsv(params.categories),
+      conditions: encodeFacetCsv(params.conditions),
+      brands: encodeFacetCsv(params.brands),
+      sizes: encodeFacetCsv(params.sizes),
       priceMin: params.priceMin,
       priceMax: params.priceMax,
       includeSold: params.includeSold || undefined,
@@ -200,13 +203,14 @@ export async function fetchPriceHistogram(
     fallback?: boolean;
   }>(
     `/search/price-histogram${toQuery({
+      facetEncoding: 'uri',
       q: params.q,
       category: params.category,
-      categories: params.categories?.length ? params.categories.join(',') : undefined,
+      categories: encodeFacetCsv(params.categories),
       subcategory: params.subcategory,
-      brands: params.brands?.length ? params.brands.join(',') : undefined,
-      sizes: params.sizes?.length ? params.sizes.join(',') : undefined,
-      conditions: params.conditions?.length ? params.conditions.join(',') : undefined,
+      brands: encodeFacetCsv(params.brands),
+      sizes: encodeFacetCsv(params.sizes),
+      conditions: encodeFacetCsv(params.conditions),
       minPrice: params.minPrice,
       maxPrice: params.maxPrice,
       includeSold: params.includeSold || undefined,

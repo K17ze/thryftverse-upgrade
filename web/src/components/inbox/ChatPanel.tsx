@@ -98,6 +98,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
         query={workflow.query}
         title={title}
         matchCount={workflow.matches.length}
+        isPartial={workflow.history.hasMore || workflow.history.loading || workflow.history.error}
         onQueryChange={workflow.setQuery}
         onClose={() => workflow.setSearchOpen(false)}
       />
@@ -186,9 +187,14 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
             ) : null}
 
             {workflow.searchQuery && workflow.matches.length === 0 ? (
-              <p className="py-10 text-center text-body text-text-muted">
-                No results for “{workflow.searchQuery}”
-              </p>
+              <div className="py-10 text-center text-body text-text-muted" role="status">
+                <p>{workflow.history.hasMore || workflow.history.loading || workflow.history.error
+                  ? 'No matches in loaded messages'
+                  : `No matches for “${workflow.searchQuery}”`}</p>
+                {workflow.history.hasMore || workflow.history.error ? (
+                  <p className="mt-1 text-caption">Load older messages to search earlier in this conversation.</p>
+                ) : null}
+              </div>
             ) : (
               <ChatMessageList
                 groups={workflow.groups}

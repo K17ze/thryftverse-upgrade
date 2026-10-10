@@ -12,6 +12,7 @@ import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 import { hasFreeDelivery } from '@/components/filters/filterTypes';
 import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
 import { formatClock, formatDuration } from '@/lib/data/fixtures-auctions';
+import { listingIdentity } from '@/lib/utils/listingAlt';
 
 /** Final-five-minutes threshold — the same escalation boundary the
  *  auctions board's countdownUrgency uses. */
@@ -63,26 +64,19 @@ interface TileMetadataProps {
   seller?: DiscoverySellerSummary | null;
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Titles often lead with the brand ("Adidas Samba OG" under brand
- *  "Adidas") — drop a redundant brand prefix (brand + space, hyphen,
- *  dash or colon) for display only; empty remainders keep the title. */
-function stripBrandPrefix(title: string, brand: string): string {
-  const stripped = title
-    .replace(new RegExp(`^${escapeRegExp(brand)}[\\s\\-–—:]+`, 'i'), '')
-    .trim();
-  return stripped.length > 0 ? stripped : title;
-}
-
 /**
- * TileMetadata — Vestiaire structure with eBay's "Was" price and
- * attribute rows:
- * disclosure → brand → title → (authenticity) size · condition →
- * price + struck original + free delivery → auction state | or Best
- * Offer → seller/demand footer.
- * Seller attribution is a text-meta line under the media, never an
- * on-media chip (bare-media grammar); absent `seller` it lives on PDP.
+ * TileMetadata — coherent-identity grammar (eBay item-tile v2.2):
+ * disclosure → brand+title as one identity line (brand merged only where it
+ * adds information, on the authored commerce rung `item-title` 16/600) →
+ * price + struck original + free delivery + offerability as the single
+ * cost line (`price-list` 16/700) → (authenticity) size · condition →
+ * auction market state → seller/demand footer.
+ * The two objects a tile carries are "what it is" then "what it costs",
+ * weight-differentiated 600/700 at one size — the pairing the type scale
+ * in app/globals.css authorises for the commerce rung and the tile is the
+ * surface it exists for. Seller attribution is a text-caption line under
+ * the media, never an on-media chip (bare-media grammar); absent `seller`
+ * it lives on PDP.
  */
 export function TileMetadata({ item, seller }: TileMetadataProps) {
   // W30-A: the order write honours listings.shipping_payer — a 'seller'
@@ -102,6 +96,8 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
   const sellerHandle = seller?.username?.trim() || null;
   const auction = auctionMeta(item);
 
+  const identity = listingIdentity(item.title, item.brand ?? null);
+
   // Demand row (F6) — one competitive signal per tile, strongest first:
   // offers on the table > board saves > likes, thresholded at 2 so a
   // lone like or a fabricated "0 offers" never renders. Counts come from
@@ -116,7 +112,8 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
           ? { icon: 'heart' }
           : null;
 
-  // "or Best Offer" (F2) — quiet meta line under the price. The platform
+  // "or Best Offer" (F2) — a qualification of the offer, rendered on the
+  // facts line so the price line carries only the price. The platform
   // has no per-listing opt-out, so `openToOffers` is the resolved truth
   // (domain.listingOpenToOffers); suppressed on auction tiles where the
   // market-state row owns the slot and offer-on-live-auction isn't a
@@ -128,59 +125,69 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
       {item.disclosure ? (
         <span className="text-meta text-text-muted">{item.disclosure}</span>
       ) : null}
-      <p className="flex flex-col">
-        {/* C2 (audit §8.11): the tile is media + brand + price, so the
-            brand is the dominant text object — item-title (18/600,
-            designTokens.itemTitle parity with the app) — the title sits
-            one step below as supporting copy, and price rises to the
-            price-list role. The old 14-semibold/16-bold pair put every
-            line inside a 2px band, which is the flat-middle tell
-            measured at 91%.
-            MANDATORY, at every column count — no width tier here, and
-            the reason is a ratio, not a breakpoint. The metadata block's
-            width is a fixed fraction of its slot at every rung, so the
-            text block scales with the media above it: 2-up mobile
-            (170px block, 212px media) is 48/212 = 0.23 text-to-media,
-            5-up desktop (296/370) is 0.13. Denser grids get
-            proportionally QUIETER, not louder — the "shouted chrome"
-            worry only bites where a grid over-packs against its own
-            cap (see GalleriaFeaturedAssets, 0.29 at 6-up). A tier here
-            would also contradict the app's own tokens: the mobile tile
-            is 18px at 2 columns. */}
-        <span className="clamp-1 text-item-title text-text-primary">
-          {item.brand ?? item.title}
-        </span>
-        {item.brand ? (
-          <span className="clamp-1 text-body text-text-secondary">
-            {stripBrandPrefix(item.title, item.brand)}
-          </span>
-        ) : null}
+      {/* C2 (audit §8.11): the tile is media + identity + price, so the
+          identity is the dominant text object — one line, brand merged
+          in only when it adds information, on `item-title` (16px/600),
+          the role the type scale in app/globals.css authors for exactly
+          this pairing, with a two-line clamp carrying the full wording.
+          Price holds the price-list role (16px/700) — same size, higher
+          weight, which is how Depop (16/16 bold) and Vinted (15/15 bold)
+          render the same two objects — with its struck original,
+          free-postage and offerability labels at caption size (13px) on
+          the same line, and the size · condition facts under it.
+          MANDATORY, at every column count — no width tier here, and
+          the reason is a ratio, not a breakpoint. The metadata block's
+          width is a fixed fraction of its slot at every rung, so the
+          text block scales with the media above it: denser grids get
+          proportionally QUIETER, not louder. A tier here would also
+          contradict the app's own tokens, which hold the tile identity
+          at one size across column counts. */}
+      <p className="clamp-2 text-item-title text-text-primary" title={identity}>
+        {identity}
       </p>
-      {facts || isVerifiedAuthentic ? (
-        <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
-          {isVerifiedAuthentic ? (
-            <>
-              <Icon name="verified" size={12} className="shrink-0 text-commerce-trust" />
-              <span className="sr-only">Authenticity verified</span>
-            </>
-          ) : null}
-          <span className="clamp-1">{facts}</span>
-        </p>
-      ) : null}
       {item.price != null ? (
         <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
           <span className="tnum text-price-list text-text-primary">
             {formatPrice(item.price)}
           </span>
           {hasPriceDrop ? (
-            <s className="tnum text-meta text-text-muted">
+            <s className="tnum text-caption text-text-muted">
               <span className="sr-only">Was </span>
               {formatPrice(item.originalPrice!)}
             </s>
           ) : null}
           {isFreePostage ? (
-            <span className="text-meta text-commerce-trust">{SELLER_COVERED_POSTAGE_LABEL}</span>
+            <span className="text-caption text-commerce-trust">{SELLER_COVERED_POSTAGE_LABEL}</span>
           ) : null}
+          {/* Offerability is not on the cost line: the price and its
+              struck original are the two things a scanner is looking for,
+              and a phrase repeated across half the wall sitting beside
+              them dilutes the one object that has to dominate. It rides
+              the facts line below, where size and condition already are
+              — all three are qualifications of the same offer. Resolved
+              offerability only (`listingOpenToOffers`), suppressed on
+              auction tiles where the market-state row owns the slot. */}
+        </p>
+      ) : null}
+      {facts || isVerifiedAuthentic || showBestOffer ? (
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-caption text-text-secondary">
+          {isVerifiedAuthentic ? (
+            <>
+              <Icon name="verified" size={12} className="shrink-0 text-commerce-trust" />
+              <span className="sr-only">Authenticity verified</span>
+            </>
+          ) : null}
+          {facts ? <span className="clamp-1">{facts}</span> : null}
+          {showBestOffer && (facts || isVerifiedAuthentic) ? (
+            <span aria-hidden>·</span>
+          ) : null}
+          {/* Offerability joins the facts line rather than the price line
+              or a line of its own: size, condition and "can this be
+              negotiated" are three qualifications of one offer, and the
+              price line has to carry only the price. `flex-wrap` is the
+              narrow-tile path — where the joined line would clamp, the
+              phrase moves down instead of truncating the facts it joins. */}
+          {showBestOffer ? <span className="shrink-0">or Best Offer</span> : null}
         </p>
       ) : null}
       {/* Auction market state (F5) — eBay's attribute-row grammar; each
@@ -189,15 +196,11 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
           countdown is the market truth, and offer-on-auction isn't a
           proven flow to advertise. */}
       {auction ? (
-        <p className={`mt-0.5 text-meta ${auction.tone}`}>
+        <p className={`mt-0.5 text-caption ${auction.tone}`}>
           <span className="tnum" suppressHydrationWarning>
             {auction.text}
           </span>
         </p>
-      ) : showBestOffer ? (
-        // "or Best Offer" (F2) — the quiet attribute row eBay appends
-        // to offerable cards; resolved offerability, never a guess.
-        <p className="mt-0.5 text-meta text-text-muted">or Best Offer</p>
       ) : null}
       {/* Footer meta — one muted line carrying seller attribution (when
           the wall opted in) and the strongest demand signal (F6: offers
@@ -209,7 +212,7 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
       {sellerHandle || demand ? (
         // <div>, not <p> — Avatar's root is a div, and a block inside a
         // paragraph is invalid HTML that React flags as a hydration risk.
-        <div className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
+        <div className="mt-0.5 flex items-center gap-1.5 text-caption text-text-muted">
           {sellerHandle ? (
             <>
               {seller != null && isUsableUri(seller.avatar) ? (

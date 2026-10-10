@@ -103,7 +103,6 @@ export default function OrdersPage() {
       <OrdersSearchBar
         query={query}
         onChange={setQuery}
-        onClear={() => setQuery('')}
       />
 
       <div className="mt-4">

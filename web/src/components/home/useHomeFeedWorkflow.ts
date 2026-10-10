@@ -7,6 +7,7 @@ import {
   type HomeSignal,
 } from '@/components/home/homeSignals';
 import { rankFeedUnits } from '@/components/home/rankFeed';
+import { useStableFeedOrder } from '@/components/home/useStableFeedOrder';
 import { DATA_MODE } from '@/lib/api/client';
 import {
   useFollowingFeed,
@@ -33,6 +34,7 @@ export function useHomeFeedWorkflow() {
   const [mode, setMode] = useState<FeedMode>('foryou');
   const [signal, setSignal] = useState<HomeSignal>({ label: 'All', key: 'all' });
   const [newDrops, setNewDrops] = useState(0);
+  const [orderEpoch, setOrderEpoch] = useState(0);
   const seenUnitIds = useRef<Set<string> | null>(null);
 
   const hydrated = useHydrated();
@@ -264,7 +266,44 @@ export function useHomeFeedWorkflow() {
     resolveListing,
   ]);
 
+  const scopeKey = [
+    hydrated ? 'hydrated' : 'pending',
+    user?.id ?? 'guest',
+    mode,
+    signal.key,
+    feedSource,
+    String(orderEpoch),
+    downKeys.join(','),
+    downSizes.map((s) => `${s.category}:${s.size}`).join(','),
+    ceilings.map((c) => `${c.category}:${c.maxPrice}`).join(','),
+  ].join('|');
+  const stableUnits = useStableFeedOrder<DiscoveryFeedUnit>(units, scopeKey, localRank);
+  const orderedUnits = useMemo(() => Array.from(stableUnits), [stableUnits]);
+
   const activeFeed = followingLive ? followingFeed : feed;
+  const committedScope = useRef(scopeKey);
+  useEffect(() => {
+    committedScope.current = scopeKey;
+  }, [scopeKey]);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const refreshFeed = useCallback(async (): Promise<void> => {
+    const scopeAtCall = scopeKey;
+    const result = await activeFeed.refetch();
+    if (!mountedRef.current || committedScope.current !== scopeAtCall) return;
+    if (result.isError) return;
+    setOrderEpoch((epoch) => epoch + 1);
+    setNewDrops(0);
+  }, [activeFeed, scopeKey]);
+  const acceptNewDrops = useCallback(() => {
+    setOrderEpoch((epoch) => epoch + 1);
+    setNewDrops(0);
+  }, []);
   const loadMore = useCallback(() => {
     void activeFeed.fetchNextPage();
   }, [activeFeed]);
@@ -329,8 +368,10 @@ export function useHomeFeedWorkflow() {
     metaByListing,
     firstPage,
     followingLive,
-    units,
+    units: orderedUnits,
     activeFeed,
+    refreshFeed,
+    acceptNewDrops,
     loadMore,
     isInitialLoad,
     fatalError,

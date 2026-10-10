@@ -1,0 +1,232 @@
+{
+  "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=navigation-disclosure-ebay-carousel--preserve-tab-index&viewMode=story",
+  "accessDate": "2026-10-10",
+  "before": [
+    {
+      "text": "Image here\nCard 1",
+      "hidden": "false",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 1",
+          "tabindex": null
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 2",
+      "hidden": "false",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 2",
+          "tabindex": null
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 3",
+      "hidden": "false",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 3",
+          "tabindex": null
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 4",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 4",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 5",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 5",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 6",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 6",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 7",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 7",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 8",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 8",
+          "tabindex": "-1"
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "text": "Image here\nCard 1",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 1",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 2",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 2",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 3",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 3",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 4",
+      "hidden": "false",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 4",
+          "tabindex": null
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 5",
+      "hidden": "false",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 5",
+          "tabindex": null
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 6",
+      "hidden": "false",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 6",
+          "tabindex": null
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 7",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 7",
+          "tabindex": "-1"
+        }
+      ]
+    },
+    {
+      "text": "Image here\nCard 8",
+      "hidden": "true",
+      "links": [
+        {
+          "text": "Image here",
+          "tabindex": "-1"
+        },
+        {
+          "text": "Card 8",
+          "tabindex": "-1"
+        }
+      ]
+    }
+  ]
+}

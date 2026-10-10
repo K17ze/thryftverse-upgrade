@@ -50,10 +50,14 @@ import { SortDropdown } from './SortDropdown';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { useResultsChips } from './useResultsChips';
 import type { StateCopyDomain } from '@/lib/state-copy';
+import { useCatalogueFacets } from '@/lib/hooks/catalogue-facets';
+import type { CatalogueFacetState } from './CatalogueFacetStatus';
 
 interface RefinedResultsProps {
   listings: Listing[];
   isLoading: boolean;
+  /** Keep the current grid while a new filtered count is unconfirmed. */
+  countPending?: boolean;
   /** Query failure — renders an error state with retry, not "no results". */
   isError?: boolean;
   onRetry?: () => void;
@@ -70,6 +74,7 @@ interface RefinedResultsProps {
   railNavigation?: RailNavigation;
   /** Controlled facets — the page persists them (URL via useFacetParams). */
   filters: ListingFilters;
+  requestFilters?: ListingFilters;
   onFiltersChange: (next: ListingFilters) => void;
   /** Best-match score per listing id — ranks the default relevance sort. */
   relevanceScores?: ReadonlyMap<string, number>;
@@ -118,8 +123,10 @@ interface RefinedResultsProps {
   onSortChange: (next: SortKey) => void;
   /** Quiet line under the toolbar — e.g. a "did you mean" correction. */
   notice?: React.ReactNode;
-  /** Content above the grid inside the results column (e.g. member matches). */
+  /** Content above the grid inside the results column (e.g. brand facet chips). */
   preamble?: React.ReactNode;
+  afterResults?: React.ReactNode;
+  resultsTail?: React.ReactNode;
   onSaveSearch?: (filters: ListingFilters) => void;
   /** True when the current query+facets are already saved — the toolbar
    *  affordance renders its filled/"Saved" state; re-pressing still runs
@@ -140,6 +147,7 @@ interface RefinedResultsProps {
 export function RefinedResults({
   listings,
   isLoading,
+  countPending = false,
   isError,
   onRetry,
   stateDomain = 'listings',
@@ -147,6 +155,7 @@ export function RefinedResults({
   hideCategoryFilter,
   railNavigation,
   filters,
+  requestFilters = filters,
   onFiltersChange,
   relevanceScores,
   serverOrdered = false,
@@ -162,6 +171,8 @@ export function RefinedResults({
   onSortChange,
   notice,
   preamble,
+  afterResults,
+  resultsTail,
   onSaveSearch,
   saveSearchSaved = false,
   emptyContent,
@@ -238,7 +249,7 @@ export function RefinedResults({
     [filtered, query],
   );
 
-  const chips = useResultsChips({ filters, onFiltersChange, categoryName });
+  const chips = useResultsChips({ filters, onFiltersChange, categoryName, preserveValueCase: serverOrdered });
 
   // Append re-announce (wave37 T14 / F14): the toolbar heading sits in an
   // aria-live region, but it only speaks when the *total* changes — on an
@@ -275,9 +286,22 @@ export function RefinedResults({
     category: histogramScope?.category,
     subcategory: histogramScope?.subcategory,
   };
+  // Text search uses exact brand/size values; queryless browse uses substrings.
+  const facetMatchMode = serverOrdered && (query?.trim().length ?? 0) >= 2 ? 'exact' : 'substring';
+  const catalogueQuery = useCatalogueFacets(priceHistogramScope, requestFilters, filters, serverOrdered);
+  const catalogueFacets: CatalogueFacetState | undefined = serverOrdered ? {
+    data: catalogueQuery.data, pending: catalogueQuery.pending, failed: catalogueQuery.isError,
+    paused: catalogueQuery.fetchStatus === 'paused',
+    retry: () => void catalogueQuery.refetch(),
+  } : undefined;
+  const limitedCatalogueScope = filters.colours.length > 0 || filters.onSale || filters.openToOffers || filters.freeDelivery;
 
   const rail = (
     <RefinementRail
+      catalogueFacets={catalogueFacets}
+      limitedCatalogueScope={limitedCatalogueScope}
+      countsKnown={!isLoading && !countPending && !isError}
+      matchMode={facetMatchMode}
       listings={listings}
       filters={filters}
       onChange={onFiltersChange}
@@ -294,7 +318,7 @@ export function RefinedResults({
     <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[272px_minmax(0,1fr)]">
       {/* Refinement rail — desktop only; sticky under the 72px header. */}
       <aside className="hidden lg:block lg:pl-6" aria-label="Refinements">
-        <div className="no-scrollbar sticky top-18 max-h-[calc(100vh-4.5rem)] overflow-y-auto pb-8 pr-1">
+        <div className="no-scrollbar sticky top-18 -ml-1 max-h-[calc(100vh-4.5rem)] overflow-y-auto pb-8 pl-1 pr-1">
           {rail}
         </div>
       </aside>
@@ -313,7 +337,7 @@ export function RefinedResults({
             {/* Live region — a chip removal or facet toggle re-announces
                 the query + count so keyboard/AT users hear the change. */}
             <div className="min-w-0 flex-1" aria-live="polite">
-              {heading(isLoading ? null : displayCount)}
+              {heading(isLoading || countPending || isError ? null : displayCount)}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {/* Save-search entry — desktop only: below lg the same
@@ -430,6 +454,8 @@ export function RefinedResults({
             )}
           </StateGate>
 
+          {resultsTail}
+
           {/* Loaded-count announce — speaks only on append growth; the
               toolbar heading owns count changes (F14). */}
           <p role="status" className="sr-only">
@@ -480,6 +506,8 @@ export function RefinedResults({
             />
           ) : null}
 
+          {afterResults}
+
           {/* Searches related to — trailing row on populated sets, terms
               sourced from the result set itself. */}
           {!isLoading && !isError && units.length > 0 && related.length > 0 ? (
@@ -507,6 +535,10 @@ export function RefinedResults({
 
       {isDesktop ? null : (
         <FilterSheet
+          catalogueFacets={catalogueFacets}
+          limitedCatalogueScope={limitedCatalogueScope}
+          countsKnown={!isLoading && !countPending && !isError}
+          matchMode={facetMatchMode}
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
           listings={listings}
@@ -516,7 +548,7 @@ export function RefinedResults({
           // Same honesty rule as the heading — while the set is arriving
           // there is no truthful number, so the sheet CTA drops the
           // numeral ("Show results") instead of showing a stale one.
-          resultCount={isLoading ? null : displayCount}
+          resultCount={isLoading || countPending || isError ? null : displayCount}
           hideCategory={hideCategoryFilter}
           onSaveSearch={onSaveSearch ? () => onSaveSearch(filters) : undefined}
         />

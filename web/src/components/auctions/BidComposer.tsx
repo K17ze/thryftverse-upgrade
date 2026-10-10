@@ -171,6 +171,7 @@ export function BidComposer({
             £
           </span>
           <input
+            id="auction-bid-amount"
             value={input}
             onChange={(event) => onInput(event.target.value)}
             inputMode="decimal"

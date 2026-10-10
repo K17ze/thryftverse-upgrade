@@ -11,6 +11,7 @@ import { useCheckoutInstruments } from '@/components/checkout/useCheckoutInstrum
 import { useOrderVerification } from '@/lib/hooks/order-queries';
 import { useCheckoutDeliveryState } from '@/components/checkout/useCheckoutDeliveryState';
 import { useCheckoutPaymentExecution } from '@/components/checkout/useCheckoutPaymentExecution';
+import { reviewedOrderTotals } from '@/components/checkout/checkoutPaymentReview';
 import {
   bundleDiscountFor,
   sellerGroups,
@@ -236,7 +237,7 @@ export function useCheckoutWorkflow() {
       };
     }
     return t;
-  }, [items, effectiveDelivery, boundOrder, liveBundle, liveQuotes]);
+  }, [items, effectiveDelivery, boundOrder, liveBundle, liveQuotes, combinedBySeller]);
 
   // The discount the server will price — a bound order carries its own
   // persisted amount; a live multi-item checkout projects the seller's
@@ -325,6 +326,14 @@ export function useCheckoutWorkflow() {
     handlePay,
   } = useCheckoutPaymentExecution({
     canPay,
+    payableTotal,
+    reviewedTotals: reviewedOrderTotals(
+      items,
+      liveQuotes,
+      new Map(parcels.map((parcel) => [parcel.sellerId, parcel.selected?.carrierId])),
+      liveBundle?.netPriceByListingId,
+      combinedBySeller,
+    ),
     items,
     parcels,
     liveQuotes,
@@ -437,7 +446,7 @@ export function useCheckoutWorkflow() {
     effectiveDelivery,
     liveQuotes,
     verification,
-    canPay,
+    canPay: canPay && payOutcome !== 'review',
     paying,
     payStage,
     onezeRequired,

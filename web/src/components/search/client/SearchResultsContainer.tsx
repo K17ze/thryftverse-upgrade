@@ -16,8 +16,10 @@ interface SearchResultsContainerProps {
   query: string;
   listings: Listing[];
   isLoading: boolean;
+  countPending?: boolean;
   isError: boolean;
   filters: ListingFilters;
+  requestFilters?: ListingFilters;
   onFiltersChange: (f: ListingFilters) => void;
   relevanceScores?: ReadonlyMap<string, number>;
   totalCount: number | null;
@@ -49,8 +51,10 @@ export function SearchResultsContainer({
   query: q,
   listings,
   isLoading,
+  countPending = false,
   isError,
   filters,
+  requestFilters,
   onFiltersChange,
   relevanceScores,
   totalCount,
@@ -78,38 +82,42 @@ export function SearchResultsContainer({
         key={q.toLowerCase()}
         listings={listings}
         isLoading={isLoading}
+        countPending={countPending}
         isError={isError}
         stateDomain="search"
         onRetry={onRetry}
         filters={filters}
+        requestFilters={requestFilters}
         onFiltersChange={onFiltersChange}
         relevanceScores={relevanceScores}
         serverOrdered={DATA_MODE === 'live'}
         totalCount={totalCount}
         pagination={pagination}
-        query={q}
+        query={isRelaxed && suggestion ? suggestion : q}
         sort={sort}
         onSortChange={onSortChange}
-        // Auctions rail + member matches sit above the listing grid —
+        // Auctions rail + member matches sit below the listing grid —
         // the rail runs on its own non-blocking query, so a slow or
         // failed auctions read never holds results (and renders nothing).
         // The brand strip leads the block under the query header: it
         // derives from the surfaced result set's own brand facet, so an
         // empty or still-loading run renders it as nothing.
         preamble={
-          <>
-            <BrandFacetChips
-              listings={listings}
-              filters={filters}
-              label="Brands"
-            />
-            {q ? (
-              <>
-                <SearchAuctionRail query={q} />
-                <MemberResults query={q} />
-              </>
-            ) : null}
-          </>
+          <BrandFacetChips
+            catalogueScope={DATA_MODE === 'live' ? { query: isRelaxed && suggestion ? suggestion : q } : undefined}
+            requestFilters={requestFilters}
+            listings={listings}
+            filters={filters}
+            label="Brands"
+          />
+        }
+        afterResults={
+          q ? (
+            <>
+              <SearchAuctionRail query={q} />
+              <MemberResults query={q} />
+            </>
+          ) : null
         }
         notice={
           isRelaxed && suggestion ? (
@@ -140,7 +148,7 @@ export function SearchResultsContainer({
             <span className="break-words text-screen-title font-semibold text-text-primary">
               {q ? `“${isRelaxed && suggestion ? suggestion : q}”` : 'Results'}
             </span>
-            {n != null ? (
+            {countPending && !isError ? <span role="status" className="text-body text-text-secondary">Updating…</span> : n != null ? (
               <span className="tnum text-body text-text-muted">
                 ({n} {n === 1 ? 'result' : 'results'})
               </span>
@@ -158,32 +166,34 @@ export function SearchResultsContainer({
         }
         emptyActionLabel="Clear search"
         onEmptyAction={() => router.push('/search')}
+        resultsTail={
+          hasNextPage ? (
+            <>
+              {/* Tail sentinel — fetches next page while server has nextCursor */}
+              <div ref={sentinelRef} className="h-px" aria-hidden />
+              <div className="flex flex-col items-center gap-2 px-4 py-8">
+                {isFetchingNextPage ? (
+                  <>
+                    <Icon name="refresh" size={18} className="animate-spin text-text-muted" />
+                    <p className="sr-only" role="status">
+                      Loading more results
+                    </p>
+                  </>
+                ) : null}
+                {isFetchNextPageError ? (
+                  <button
+                    type="button"
+                    onClick={onFetchNextPage}
+                    className="pressable rounded-md px-3 py-2 text-caption font-semibold text-brand"
+                  >
+                    Couldn&apos;t load more — try again
+                  </button>
+                ) : null}
+              </div>
+            </>
+          ) : null
+        }
       />
-      {/* Tail sentinel — fetches next page while server has nextCursor */}
-      {hasNextPage ? (
-        <>
-          <div ref={sentinelRef} className="h-px" aria-hidden />
-          <div className="flex flex-col items-center gap-2 px-4 py-8">
-            {isFetchingNextPage ? (
-              <>
-                <Icon name="refresh" size={18} className="animate-spin text-text-muted" />
-                <p className="sr-only" role="status">
-                  Loading more results
-                </p>
-              </>
-            ) : null}
-            {isFetchNextPageError ? (
-              <button
-                type="button"
-                onClick={onFetchNextPage}
-                className="pressable rounded-md px-3 py-2 text-caption font-semibold text-brand"
-              >
-                Couldn&apos;t load more — try again
-              </button>
-            ) : null}
-          </div>
-        </>
-      ) : null}
     </div>
   );
 }

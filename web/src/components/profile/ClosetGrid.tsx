@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * ClosetGrid — dense fixed-column listing grid matching the mobile
- * ClosetScreen feel: uniform 3:4 media, price + brand meta only.
+ * ClosetGrid — uniform 3:4 media, price + brand meta only. Mobile keeps
+ * its fixed columns; desktop fits tiles to the actual content pane.
  * Media is the color; metadata stays inside the mobile budget.
  * Hover-capable devices get an inspect overlay — the item's real like
  * count and price over a quiet scrim, revealed on hover and on keyboard
@@ -22,6 +22,12 @@ import { useStore } from '@/lib/store/useStore';
 import { formatCount, formatPrice } from '@/lib/utils/format';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 import { listingHasPriceDrop } from '@/components/closet/closetFilters';
+
+// The same intrinsic layout serves loaded, editable and skeleton tiles.
+// A profile's narrow pane and Saved's full canvas share a 176px media
+// floor on desktop, without a client measurement or hydration reflow.
+export const CLOSET_GRID_CLASS_NAME =
+  'grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-[repeat(auto-fill,minmax(176px,1fr))]';
 
 export function ClosetTile({ item, priority }: { item: Listing; priority?: boolean }) {
   const cover = getListingCoverUri(item.images);
@@ -43,7 +49,7 @@ export function ClosetTile({ item, priority }: { item: Listing; priority?: boole
           alt={item.title}
           focalPoint={getCategoryFocalPoint(item.category)}
           priority={priority}
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 19vw, 185px"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px"
           className="aspect-portrait media-zoom"
         />
         {/* Price drop reads in the meta line as a struck was-price — no
@@ -175,7 +181,7 @@ function SavedTile({
 export function ClosetGridSkeleton({ count = 10 }: { count?: number }) {
   return (
     <div role="status"
-      className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-6 xl:grid-cols-7"
+      className={CLOSET_GRID_CLASS_NAME}
       aria-busy
       aria-label="Loading items"
     >
@@ -230,7 +236,7 @@ export function ClosetGrid({
   return (
     // Tile gutter tracks the density preference — 4px floor so compact
     // never welds media together.
-    <div className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-6 xl:grid-cols-7">
+    <div className={CLOSET_GRID_CLASS_NAME}>
       {items.map((item) =>
         unsave ? (
           <SavedTile

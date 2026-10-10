@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { ListEnd } from '@/components/ui/ListEnd';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
   OwnedBoardCard,
@@ -49,7 +50,7 @@ function RailSkeleton() {
     <>
       {[0, 1, 2].map((i) => (
         <div key={i} className="w-40 shrink-0 sm:w-44 lg:w-48" aria-hidden>
-          <Skeleton className="aspect-square w-full rounded-lg" />
+          <Skeleton className="aspect-square w-full rounded-xl" />
         </div>
       ))}
     </>
@@ -203,30 +204,28 @@ export default function MoodboardsPage() {
         <h1 className="text-screen-title text-text-primary">
           Moodboards
         </h1>
-        <div className="relative ml-auto w-44 sm:w-64 lg:w-72">
-          <Icon
-            name="search"
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-          />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            type="search"
-            placeholder="Search boards"
-            aria-label="Search moodboards"
-            className="h-10 w-full rounded-md bg-surface-alt pl-9 pr-3 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
-          />
-        </div>
+        <ScopedSearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search boards"
+          aria-label="Search moodboards"
+          className="ml-auto w-44 sm:w-64 lg:w-72"
+        />
       </header>
 
       {/* Your boards — horizontal rail led by the create tile */}
       <section aria-label="Your moodboards" className="mt-3">
-        <div className="flex items-baseline justify-end px-4 sm:px-6">
+        <div className="flex items-baseline justify-between px-4 sm:px-6">
+          <h2 className="text-section-title font-semibold text-text-primary">
+            Your moodboards
+          </h2>
+          {/* Quiet trailing action — the bleed pattern keeps the 15px
+              meta label while the invisible frame carries the 44px
+              target (ListingManagementToolbar grammar). */}
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="pressable text-meta text-text-secondary hover:text-text-primary"
+            className="pressable relative shrink-0 text-meta text-text-secondary after:absolute after:-inset-x-1 after:-inset-y-4 after:content-[''] hover:text-text-primary"
           >
             New board
           </button>
@@ -239,7 +238,7 @@ export default function MoodboardsPage() {
             aria-label="Create a new moodboard"
             className="pressable block w-40 shrink-0 sm:w-44 lg:w-48"
           >
-            <span className="flex aspect-square items-center justify-center rounded-lg border border-dashed border-border bg-surface text-text-muted transition-colors hover:text-text-primary">
+            <span className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-border bg-surface text-text-muted transition-colors hover:text-text-primary">
               <Icon name="plus" size={32} />
             </span>
             <span className="block pt-2 text-left text-body font-semibold text-text-secondary">
@@ -253,7 +252,7 @@ export default function MoodboardsPage() {
           {myBoardsQuery.isLoading || (LIVE && sessionLoading) ? (
             <RailSkeleton />
           ) : LIVE && myBoardsQuery.isError ? (
-            <div className="flex w-40 shrink-0 flex-col items-start justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 sm:w-44">
+            <div className="flex w-40 shrink-0 flex-col items-start justify-center gap-2 rounded-xl border border-dashed border-border px-4 py-6 sm:w-44">
               <p className="text-meta text-text-muted">
                 {isOffline
                   ? 'You’re offline — your boards will load when you reconnect.'
@@ -271,7 +270,7 @@ export default function MoodboardsPage() {
             <button
               type="button"
               onClick={() => router.push('/auth')}
-              className="pressable flex w-40 shrink-0 flex-col items-start justify-center gap-1 rounded-lg border border-border px-4 py-6 text-left sm:w-44"
+              className="pressable flex w-40 shrink-0 flex-col items-start justify-center gap-1 rounded-xl border border-border px-4 py-6 text-left sm:w-44"
             >
               <span className="text-meta font-semibold text-text-primary">Sign in</span>
               <span className="text-meta text-text-muted">
@@ -295,7 +294,7 @@ export default function MoodboardsPage() {
                     onClick={() => void myBoardsQuery.fetchNextPage()}
                     disabled={myBoardsQuery.isFetchingNextPage}
                     aria-busy={myBoardsQuery.isFetchingNextPage}
-                    className="pressable flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-border px-3 text-center text-meta font-semibold text-text-secondary transition-colors hover:text-text-primary"
+                    className="pressable flex aspect-square w-full items-center justify-center rounded-xl border border-dashed border-border px-3 text-center text-meta font-semibold text-text-secondary transition-colors hover:text-text-primary"
                   >
                     {myBoardsQuery.isFetchingNextPage
                       ? 'Loading…'
@@ -319,7 +318,7 @@ export default function MoodboardsPage() {
 
       {/* Discover — public boards, balanced masonry with curator rows */}
       <section aria-label="Discover moodboards" className="mt-8 px-4 sm:px-6">
-        <h2 className="text-body font-semibold text-text-primary">
+        <h2 className="text-section-title font-semibold text-text-primary">
           Discover
         </h2>
         <StateGate

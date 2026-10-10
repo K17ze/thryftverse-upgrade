@@ -12,6 +12,10 @@
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
+import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { Notice } from '@/components/ui/Notice';
+import { StateGate } from '@/components/flagship/StateGate';
 import type { OwnerBoard } from '@/components/profile/useOwnerBoards';
 import { DATA_MODE } from '@/lib/api/client';
 import { useMoodboardEdits } from '@/lib/store/moodboards';
@@ -35,6 +39,7 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
     user,
     isGuest,
     hydrated,
+    boardsQuery,
     query,
     setQuery,
     creating,
@@ -47,7 +52,11 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
     restBoards,
     collectionItems,
     isOnBoard,
-    moodboardDetails,
+    membershipFor,
+    membershipError,
+    membershipPaused,
+    retryMemberships,
+    pendingBoards,
     toggle,
     createBoard,
     close,
@@ -61,10 +70,10 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
       hydrated && b.kind === 'collection'
         ? collectionItems(b.id, b.itemIds)
         : b.itemIds;
-    const onBoard = hydrated && isOnBoard(b);
+    const onBoard = hydrated ? isOnBoard(b) : null;
     const count =
       b.kind === 'moodboard' && LIVE
-        ? (moodboardDetails.data?.[b.id]?.listingIds.length ?? b.itemCount ?? null)
+        ? (membershipFor(b.id)?.data?.listingIds.length ?? b.itemCount ?? null)
         : itemIds.length;
     return (
       <BoardRow
@@ -72,6 +81,8 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
         board={b}
         itemIds={itemIds}
         onBoard={onBoard}
+        busy={pendingBoards.has(b.id)}
+        membershipError={membershipFor(b.id)?.isError}
         count={count}
         onToggle={() => void toggle(b)}
       />
@@ -93,6 +104,19 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
         </label>
       </div>
 
+      {boardsQuery.isError && boardsQuery.boards.length > 0 ? (
+        <Notice tone="warning" edge="band" role="status" action={
+          <Button variant="quiet" size="sm" onClick={boardsQuery.refetch}>Try again</Button>
+        }>Some boards couldn’t load. You can still use the available boards.</Notice>
+      ) : null}
+      {membershipPaused ? (
+        <Notice tone="warning" edge="band" role="status">You&apos;re offline. Reconnect to check these boards.</Notice>
+      ) : membershipError ? (
+        <Notice tone="warning" edge="band" role="status" action={
+          <Button variant="quiet" size="sm" onClick={retryMemberships} aria-label="Try again to check saved items">Try again</Button>
+        }>Couldn’t check some boards.</Notice>
+      ) : null}
+
       <ul
         className="max-h-[50dvh] overflow-y-auto px-2 pb-5"
         aria-label={itemLabel ? `Boards for ${itemLabel}` : 'Boards'}
@@ -111,9 +135,36 @@ export function SaveToBoardSheet({ open, onClose, itemId, itemLabel }: SaveToBoa
 
         {restBoards.map(renderRow)}
 
-        {filtered.length === 0 ? (
+        {boardsQuery.isPaused && boardsQuery.boards.length === 0 ? (
+          <li className="px-3 py-6 text-center text-body text-text-muted" role="status">
+            You&apos;re offline. Your boards will load when you reconnect.
+          </li>
+        ) : boardsQuery.boards.length === 0 && (boardsQuery.isLoading || boardsQuery.isError) ? (
+          <li>
+            <StateGate domain="profile" compact
+              isLoading={boardsQuery.isLoading} isError={boardsQuery.isError}
+              onRetry={boardsQuery.refetch}
+              copy={{ error: 'Couldn’t load your boards', errorRecovery: 'Try again to choose a board.' }}
+              skeleton={
+                <div role="status" aria-label="Loading boards" aria-busy className="space-y-3 px-3 py-4">
+                  {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                </div>
+              }
+            >{null}</StateGate>
+          </li>
+        ) : filtered.length === 0 ? (
           <li className="px-3 py-6 text-center text-body text-text-muted">
-            No boards match “{query.trim()}”.
+            {query.trim()
+              ? boardsQuery.hasMore ? 'No matches in your loaded boards.' : `No boards match “${query.trim()}”.`
+              : 'No boards yet. Create one below.'}
+          </li>
+        ) : null}
+
+        {boardsQuery.hasMore || boardsQuery.isLoadingMore || boardsQuery.loadMoreError ? (
+          <li className="flex justify-center px-3 py-3">
+            <Button variant="quiet" size="sm" disabled={boardsQuery.isLoadingMore || boardsQuery.isPaused} onClick={boardsQuery.loadMore}>
+              {boardsQuery.isPaused ? 'Reconnect to load more' : boardsQuery.isLoadingMore ? 'Loading boards…' : boardsQuery.loadMoreError ? 'Couldn’t load more — try again' : 'Load more boards'}
+            </Button>
           </li>
         ) : null}
 

@@ -1,0 +1,165 @@
+import type { Pool } from 'pg';
+import { z } from 'zod';
+import { categoryAliasTerms, categoryAliasTermsMany } from './taxonomyValidation.js';
+import { reachExcludedSql } from './sellerReach.js';
+
+export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
+export type ListingQueryMode = 'search' | 'browse';
+export type ListingFacetDimension = 'brand' | 'size';
+
+export interface ListingFilterInput {
+  q?: string;
+  category?: string;
+  categories?: string[];
+  subcategory?: string;
+  brand?: string;
+  brands?: string[];
+  size?: string;
+  sizes?: string[];
+  condition?: string;
+  conditions?: string[];
+  priceMin?: number;
+  priceMax?: number;
+  includeSold?: boolean;
+  sustainableOnly?: boolean;
+}
+
+// URL query values are strings: Boolean('false') would widen visibility.
+export const listingWireBoolean = z.preprocess((value) => {
+  if (value === 'true' || value === '1' || value === 1) return true;
+  if (value === 'false' || value === '0' || value === 0) return false;
+  return value;
+}, z.boolean()).optional().default(false);
+
+export const listingCsvValues = (raw?: string, encoding?: 'uri'): string[] | undefined =>
+  raw ? raw.split(',').map((value) => {
+    const trimmed = value.trim();
+    if (encoding !== 'uri') return trimmed;
+    // Split before decoding: encoded commas and edge whitespace belong to
+    // a raw stored value. Legacy CSV never decodes literal percent sequences.
+    try { return decodeURIComponent(trimmed); } catch { return trimmed; }
+  }).filter(Boolean) : undefined;
+
+export const listingQueryMode = (q?: string): ListingQueryMode =>
+  q && q.trim().length >= 2 ? 'search' : 'browse';
+
+export const TRGM_MIN_QUERY_LENGTH = 3;
+const TRGM_TITLE_THRESHOLD = 0.2;
+const TRGM_BRAND_THRESHOLD = 0.25;
+
+// Categorical queries use escaped word boundaries; long text permits infixes.
+const categoricalWordMatch = (columnSql: string, queryParam: string): string =>
+  `f_unaccent(lower(COALESCE(${columnSql}, ''))) ~* ('\\m' || ` +
+  `regexp_replace(f_unaccent(lower(${queryParam})), ` +
+  `'([.\\\\^$*+?()\\[\\]{}|])', '\\\\\\1', 'g')` +
+  ` || '(e?s)?\\M')`;
+
+/** The existing result contracts intentionally differ: search is exact,
+ * browse uses ILIKE with unescaped substring patterns. Keep those semantics
+ * here so aggregates and results cannot silently acquire different scopes. */
+export const listingFacetValuePredicate = (
+  mode: ListingQueryMode,
+  dimension: ListingFacetDimension,
+  valueSql: string,
+): string => mode === 'search'
+  ? `l.${dimension} = ${valueSql}`
+  : `l.${dimension} ILIKE ('%' || ${valueSql} || '%')`;
+
+/** Shared owner for result rows, totals and aggregates. Ordering, ranking
+ * and pagination belong to callers and never enter this filter set. */
+export async function buildListingPredicate(
+  db: Pool,
+  mode: ListingQueryMode,
+  leg: ListingMatchLeg,
+  filters: ListingFilterInput,
+  omitDimension?: ListingFacetDimension,
+): Promise<{ conditions: string[]; args: unknown[] }> {
+  const conditions: string[] = [filters.includeSold
+    ? `l.status IN ('active', 'sold')` : `l.status = 'active'`];
+  const args: unknown[] = [];
+  const bind = (value: unknown): string => {
+    args.push(value);
+    return `$${args.length}`;
+  };
+  const q = filters.q;
+  if (q) {
+    const queryParam = bind(mode === 'browse' ? `%${q}%` : q);
+    if (mode === 'browse') {
+      conditions.push(`(
+          l.title ILIKE ${queryParam}
+          OR COALESCE(l.description, '') ILIKE ${queryParam}
+          OR COALESCE(l.brand, '') ILIKE ${queryParam}
+          OR COALESCE(l.category, '') ILIKE ${queryParam}
+        )`);
+    } else {
+      const categorical = ['brand', 'category', 'size', 'condition']
+        .map((column) => categoricalWordMatch(`l.${column}`, queryParam))
+        .join('\n          OR ');
+      if (leg === 'primary') {
+        conditions.push(`(
+          l.search_vector @@ websearch_to_tsquery('simple', f_unaccent(${queryParam}))
+          OR ${categorical}
+        )`);
+      } else {
+        const trigram = q.trim().length >= TRGM_MIN_QUERY_LENGTH ? `
+          OR f_unaccent(l.title) % f_unaccent(${queryParam})
+          OR similarity(f_unaccent(l.title), f_unaccent(${queryParam})) > ${TRGM_TITLE_THRESHOLD}
+          OR f_unaccent(COALESCE(l.brand, '')) % f_unaccent(${queryParam})
+          OR similarity(f_unaccent(COALESCE(l.brand, '')), f_unaccent(${queryParam})) > ${TRGM_BRAND_THRESHOLD}` : '';
+        conditions.push(`(
+          POSITION(f_unaccent(lower(${queryParam})) IN f_unaccent(lower(l.title))) > 0
+          OR POSITION(f_unaccent(lower(${queryParam})) IN f_unaccent(lower(l.description))) > 0
+          OR ${categorical}${trigram}
+        )`);
+      }
+    }
+  }
+
+  if (filters.categories?.length) {
+    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTermsMany(db, filters.categories))})`);
+  } else if (filters.category) {
+    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTerms(db, filters.category))})`);
+  }
+  if (mode === 'search') {
+    if (filters.conditions?.length) {
+      conditions.push(`l.condition = ANY(${bind(filters.conditions)})`);
+    } else if (filters.condition) {
+      conditions.push(`l.condition = ${bind(filters.condition)}`);
+    }
+    // Search has always applied scalar size AND plural sizes, unlike browse.
+    if (omitDimension !== 'size' && filters.size) {
+      conditions.push(`l.size = ${bind(filters.size)}`);
+    }
+    if (omitDimension !== 'brand' && filters.brands?.length) {
+      conditions.push(`l.brand = ANY(${bind(filters.brands)})`);
+    }
+    if (omitDimension !== 'size' && filters.sizes?.length) {
+      conditions.push(`l.size = ANY(${bind(filters.sizes)})`);
+    }
+    // Scalar brand and subcategory are not supported by /search/listings.
+  } else {
+    if (filters.subcategory) {
+      const aliases = await categoryAliasTerms(db, filters.subcategory);
+      conditions.push(`l.subcategory ILIKE ANY(${bind(aliases.map((value) => `%${value}%`))})`);
+    }
+    for (const dimension of ['brand', 'size'] as const) {
+      if (omitDimension === dimension) continue;
+      const values = dimension === 'brand' ? filters.brands : filters.sizes;
+      if (values?.length) {
+        conditions.push(`l.${dimension} ILIKE ANY(${bind(values.map((value) => `%${value}%`))})`);
+      } else if (filters[dimension]) {
+        conditions.push(`l.${dimension} ILIKE ${bind(`%${filters[dimension]}%`)}`);
+      }
+    }
+    if (filters.conditions?.length) {
+      conditions.push(`l.condition = ANY(${bind(filters.conditions)})`);
+    } else if (filters.condition) {
+      conditions.push(`l.condition ILIKE ${bind(`%${filters.condition}%`)}`);
+    }
+  }
+  if (filters.priceMin !== undefined) conditions.push(`l.price_gbp >= ${bind(filters.priceMin)}`);
+  if (filters.priceMax !== undefined) conditions.push(`l.price_gbp <= ${bind(filters.priceMax)}`);
+  if (filters.sustainableOnly) conditions.push(`l.sustainability_grade IN ('A', 'B')`);
+  conditions.push(reachExcludedSql('u').trim().replace(/^AND\s+/, ''));
+  return { conditions, args };
+}

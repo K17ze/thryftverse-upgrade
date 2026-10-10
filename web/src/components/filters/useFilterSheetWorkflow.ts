@@ -13,6 +13,7 @@ import {
   saleFacetCount,
   soldFacetCount,
   type FacetOption,
+  type FacetMatchMode,
 } from '@/components/search/facetCounts';
 import type { ListingFilters } from './filterTypes';
 
@@ -20,6 +21,7 @@ export function useFilterSheetWorkflow(
   listings: Listing[],
   filters: ListingFilters,
   onChange: (next: ListingFilters) => void,
+  matchMode: FacetMatchMode = 'substring',
 ) {
   const { categories: directoryCategories } = useCategoryDirectory();
 
@@ -47,14 +49,14 @@ export function useFilterSheetWorkflow(
 
   const conditionCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const o of conditionFacets(listings, filters)) {
-      counts.set(o.value, o.count);
+    for (const o of conditionFacets(listings, filters, matchMode)) {
+      counts.set(o.value, o.count ?? 0);
     }
     return counts;
-  }, [listings, filters]);
+  }, [listings, filters, matchMode]);
 
   const categoryOptions = useMemo<FacetOption[]>(() => {
-    const options = categoryFacets(listings, filters, categoryNames, categoryCanonical);
+    const options = categoryFacets(listings, filters, categoryNames, categoryCanonical, matchMode);
     for (const slug of filters.categories) {
       const canonical = categoryCanonical.get(slug.toLowerCase()) ?? slug.toLowerCase();
       if (!options.some((o) => o.value === canonical)) {
@@ -66,7 +68,7 @@ export function useFilterSheetWorkflow(
       }
     }
     return options;
-  }, [listings, filters, categoryNames, categoryCanonical]);
+  }, [listings, filters, categoryNames, categoryCanonical, matchMode]);
 
   const canonicalCategory = (c: string) =>
     categoryCanonical.get(c.toLowerCase()) ?? c.toLowerCase();
@@ -82,32 +84,32 @@ export function useFilterSheetWorkflow(
   };
 
   const brandOptions = useMemo(
-    () => optionsWithSelected(listings, filters, 'brand'),
-    [listings, filters],
+    () => optionsWithSelected(listings, filters, 'brand', matchMode),
+    [listings, filters, matchMode],
   );
   const sizeOptions = useMemo(
-    () => optionsWithSelected(listings, filters, 'size'),
-    [listings, filters],
+    () => optionsWithSelected(listings, filters, 'size', matchMode),
+    [listings, filters, matchMode],
   );
   const colourOptions = useMemo(
-    () => colourFacets(listings, filters),
-    [listings, filters],
+    () => colourFacets(listings, filters, matchMode),
+    [listings, filters, matchMode],
   );
   const soldCount = useMemo(
-    () => soldFacetCount(listings, filters),
-    [listings, filters],
+    () => soldFacetCount(listings, filters, matchMode),
+    [listings, filters, matchMode],
   );
   const saleCount = useMemo(
-    () => saleFacetCount(listings, filters),
-    [listings, filters],
+    () => saleFacetCount(listings, filters, matchMode),
+    [listings, filters, matchMode],
   );
   const offersCount = useMemo(
-    () => offersFacetCount(listings, filters),
-    [listings, filters],
+    () => offersFacetCount(listings, filters, matchMode),
+    [listings, filters, matchMode],
   );
   const freeDeliveryCount = useMemo(
-    () => freeDeliveryFacetCount(listings, filters),
-    [listings, filters],
+    () => freeDeliveryFacetCount(listings, filters, matchMode),
+    [listings, filters, matchMode],
   );
 
   const toggleCondition = (c: ListingCondition) => {

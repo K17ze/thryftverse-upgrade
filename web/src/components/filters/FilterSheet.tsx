@@ -39,8 +39,15 @@ import {
 } from './FilterPrimitives';
 import { PriceRangeField } from './PriceRangeField';
 import { useFilterSheetWorkflow } from './useFilterSheetWorkflow';
+import type { FacetMatchMode } from '@/components/search/facetCounts';
+import { catalogueFacetOptions, toggleCatalogueValue } from '@/components/search/catalogueFacetOptions';
+import { CatalogueFacetStatus, type CatalogueFacetState } from '@/components/search/CatalogueFacetStatus';
 
 interface FilterSheetProps {
+  catalogueFacets?: CatalogueFacetState;
+  limitedCatalogueScope?: boolean;
+  countsKnown?: boolean;
+  matchMode?: FacetMatchMode;
   open: boolean;
   onClose: () => void;
   listings: Listing[];
@@ -71,13 +78,17 @@ export function FilterSheet({
   hideCategory,
   histogramScope,
   onSaveSearch,
+  matchMode,
+  countsKnown = true,
+  catalogueFacets,
+  limitedCatalogueScope = false,
 }: FilterSheetProps) {
   const {
     categoryOptions,
     canonicalCategory,
     toggleCategory,
-    brandOptions,
-    sizeOptions,
+    brandOptions: localBrandOptions,
+    sizeOptions: localSizeOptions,
     colourOptions,
     conditionCounts,
     soldCount,
@@ -85,12 +96,16 @@ export function FilterSheet({
     offersCount,
     freeDeliveryCount,
     toggleCondition,
-  } = useFilterSheetWorkflow(listings, filters, onChange);
+  } = useFilterSheetWorkflow(listings, filters, onChange, matchMode);
+  const catalogueCountsKnown = !!catalogueFacets && !catalogueFacets.pending && !catalogueFacets.failed;
+  const brandOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.brands, filters.brands, 'brand', catalogueCountsKnown) : localBrandOptions;
+  const sizeOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.sizes, filters.sizes, 'size', catalogueCountsKnown) : localSizeOptions;
 
   return (
     <Sheet open={open} onClose={onClose} title="Filters" maxWidth={480}>
       <div className="flex min-h-full flex-col">
         <div className="flex-1 space-y-7 px-5 py-5">
+          {catalogueFacets ? <CatalogueFacetStatus state={catalogueFacets} limitedScope={limitedCatalogueScope} /> : null}
           {onSaveSearch ? (
             <button
               type="button"
@@ -124,42 +139,50 @@ export function FilterSheet({
                     {o.label}
                     {/* Counter appended as "(12)" — eBay chip grammar:
                         the numeral rides the label, never "12 selected". */}
-                    <span className="tnum opacity-60">({o.count})</span>
+                    <span className="tnum opacity-60" aria-label={countsKnown ? undefined : 'Count unavailable'}>({countsKnown ? o.count : '—'})</span>
                   </Chip>
                 ))}
               </div>
             </section>
           )}
 
-          {brandOptions.length > 0 ? (
+          {brandOptions.length > 0 || catalogueFacets ? (
             <section>
               <SectionLabel>Brand</SectionLabel>
               <FacetChips
                 options={brandOptions}
+                countsKnown={catalogueFacets ? catalogueCountsKnown : countsKnown}
+                preserveValueCase={!!catalogueFacets}
+                searchLabel="brand"
                 selected={filters.brands}
                 onToggle={(o) =>
                   onChange({
                     ...filters,
-                    brands: toggleValue(filters.brands, o.label),
+                    brands: catalogueFacets ? toggleCatalogueValue(filters.brands, o.value) : toggleValue(filters.brands, o.label),
                   })
                 }
               />
+              {brandOptions.length === 0 ? <p className="mt-2 text-caption text-text-muted">{catalogueFacets?.pending ? 'Loading options…' : catalogueFacets?.failed ? 'Options unavailable' : 'No options available'}</p> : null}
             </section>
           ) : null}
 
-          {sizeOptions.length > 0 ? (
+          {sizeOptions.length > 0 || catalogueFacets ? (
             <section>
               <SectionLabel>Size</SectionLabel>
               <FacetChips
                 options={sizeOptions}
+                countsKnown={catalogueFacets ? catalogueCountsKnown : countsKnown}
+                preserveValueCase={!!catalogueFacets}
+                searchLabel="size"
                 selected={filters.sizes}
                 onToggle={(o) =>
                   onChange({
                     ...filters,
-                    sizes: toggleValue(filters.sizes, o.label),
+                    sizes: catalogueFacets ? toggleCatalogueValue(filters.sizes, o.value) : toggleValue(filters.sizes, o.label),
                   })
                 }
               />
+              {sizeOptions.length === 0 ? <p className="mt-2 text-caption text-text-muted">{catalogueFacets?.pending ? 'Loading options…' : catalogueFacets?.failed ? 'Options unavailable' : 'No options available'}</p> : null}
             </section>
           ) : null}
 
@@ -168,6 +191,7 @@ export function FilterSheet({
               <SectionLabel>Colour</SectionLabel>
               <FacetChips
                 options={colourOptions}
+                countsKnown={countsKnown}
                 selected={filters.colours}
                 onToggle={(o) =>
                   onChange({
@@ -187,7 +211,7 @@ export function FilterSheet({
                   key={c}
                   label={c}
                   checked={filters.conditions.includes(c)}
-                  count={conditionCounts.get(c) ?? 0}
+                  count={countsKnown ? conditionCounts.get(c) ?? 0 : null}
                   onToggle={() => toggleCondition(c)}
                 />
               ))}
@@ -209,7 +233,7 @@ export function FilterSheet({
                   <CheckRow
                     label="On sale"
                     checked={filters.onSale}
-                    count={saleCount}
+                    count={countsKnown ? saleCount : null}
                     onToggle={() =>
                       onChange({ ...filters, onSale: !filters.onSale })
                     }
@@ -219,7 +243,7 @@ export function FilterSheet({
                   <CheckRow
                     label="Open to offers"
                     checked={filters.openToOffers}
-                    count={offersCount}
+                    count={countsKnown ? offersCount : null}
                     onToggle={() =>
                       onChange({
                         ...filters,
@@ -232,7 +256,7 @@ export function FilterSheet({
                   <CheckRow
                     label="Free delivery"
                     checked={filters.freeDelivery}
-                    count={freeDeliveryCount}
+                    count={countsKnown ? freeDeliveryCount : null}
                     onToggle={() =>
                       onChange({
                         ...filters,
@@ -245,7 +269,7 @@ export function FilterSheet({
                   <CheckRow
                     label="Sold items"
                     checked={filters.includeSold}
-                    count={soldCount}
+                    count={countsKnown ? soldCount : null}
                     onToggle={() =>
                       onChange({ ...filters, includeSold: !filters.includeSold })
                     }

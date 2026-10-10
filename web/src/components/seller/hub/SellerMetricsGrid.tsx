@@ -23,7 +23,7 @@ export function SellerMetricsGrid({ overview, period }: SellerMetricsGridProps) 
       <div className="grid grid-cols-2 gap-px bg-border-subtle sm:grid-cols-5">
         {overview.metrics.map((m: SellerMetric) => (
           <div key={m.key} className="bg-background p-4">
-            <p className="text-label text-text-muted">
+            <p className="text-caption text-text-muted">
               {m.label}
               {m.estimated ? (
                 <span className="ml-1 normal-case tracking-normal">· est.</span>

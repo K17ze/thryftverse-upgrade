@@ -9,6 +9,7 @@
 import type { Listing, ListingCondition } from '@/lib/contracts/domain';
 
 import { CONDITION_OPTIONS } from '@/components/filters/filterTypes';
+import { orderSizeOptions } from '@/components/filters/sizeOrdering';
 
 export type ClosetSortKey = 'newest' | 'price-asc' | 'price-desc' | 'most-liked';
 
@@ -108,9 +109,17 @@ export function extractClosetFacets(items: Listing[]): ClosetFacets {
     .map(([value, count]) => ({ value, label: value, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
-  const sizes = [...tally(items, (l) => l.size).entries()]
-    .map(([value, count]) => ({ value, label: value, count }))
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  /* One rule for one dimension: sizes order the way the search rail orders
+     them (see filters/sizeOrdering.ts). Two surfaces sorting the same
+     values by two rules is how a catalogue starts to look assembled rather
+     than run. */
+  const sizes = orderSizeOptions(
+    [...tally(items, (l) => l.size).entries()].map(([value, count]) => ({
+      value,
+      label: value,
+      count,
+    })),
+  );
 
   const conditionCounts = tally(items, (l) => l.condition);
   const conditions = CONDITION_OPTIONS.filter((c) => conditionCounts.has(c)).map(

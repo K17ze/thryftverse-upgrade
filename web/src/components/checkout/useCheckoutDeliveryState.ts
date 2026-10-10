@@ -5,7 +5,7 @@
  * quote matching, and reactive effective delivery derivation.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Listing, Address, CommerceOrder } from '@/lib/contracts/domain';
 import type { SellerGroup } from '@/lib/data/fixtures';
 import {
@@ -22,6 +22,10 @@ import {
 import type { ParcelDeliveryVm } from './DeliveryPicker';
 import { DATA_MODE } from '@/lib/api/client';
 import * as checkoutService from '@/lib/api/services/checkout';
+import { sessionEpoch } from '@/lib/session/identityEpoch';
+
+const EMPTY_QUOTES: Record<string, CheckoutDeliveryQuote[]> = {};
+const EMPTY_FAILED_IDS: ReadonlySet<string> = new Set();
 
 interface UseCheckoutDeliveryStateOptions {
   items: Listing[];
@@ -46,8 +50,30 @@ export function useCheckoutDeliveryState({
   combinedPostage,
 }: UseCheckoutDeliveryStateOptions) {
   const [quoteRefreshKey, setQuoteRefreshKey] = useState(0);
-  const [liveQuotes, setLiveQuotes] = useState<Record<string, CheckoutDeliveryQuote[]>>({});
-  const [failedQuoteIds, setFailedQuoteIds] = useState<ReadonlySet<string>>(new Set());
+  const quoteContextKey = JSON.stringify([
+    user?.id ?? null,
+    sessionEpoch(),
+    selectedAddress ? [selectedAddress.id, selectedAddress.street, selectedAddress.city, selectedAddress.postcode] : null,
+    liveAddressNumericId,
+    items.map((item) => [item.id, item.sellerId, item.price, item.shippingPayer]),
+    boundOrder ? [boundOrder.id, boundOrder.listingId, boundOrder.shippingCarrierId, boundOrder.fulfilmentSnapshot?.carrierId, boundOrder.listSubtotalGbp, boundOrder.subtotalGbp] : null,
+    quoteRefreshKey,
+  ]);
+  const activeQuoteContext = useRef(quoteContextKey);
+  activeQuoteContext.current = quoteContextKey;
+  const [quoteState, setQuoteState] = useState<{
+    contextKey: string;
+    quotes: Record<string, CheckoutDeliveryQuote[]>;
+    failedIds: ReadonlySet<string>;
+  } | null>(null);
+
+  // Mask the old context during render, before effect cleanup or a new
+  // request can run. The totals, delivery options and Pay gate all consume
+  // this same current-context map, so no old-address quote stays payable.
+  const currentQuoteState = DATA_MODE === 'live' && quoteState?.contextKey === quoteContextKey
+    ? quoteState : null;
+  const liveQuotes = currentQuoteState?.quotes ?? EMPTY_QUOTES;
+  const failedQuoteIds = currentQuoteState?.failedIds ?? EMPTY_FAILED_IDS;
 
   useEffect(() => {
     if (
@@ -56,8 +82,6 @@ export function useCheckoutDeliveryState({
       !selectedAddress ||
       !Number.isFinite(liveAddressNumericId)
     ) {
-      setLiveQuotes({});
-      setFailedQuoteIds(new Set());
       return;
     }
     const addressNum = liveAddressNumericId;
@@ -109,9 +133,8 @@ export function useCheckoutDeliveryState({
           }
         }),
       );
-      if (!cancelled) {
-        setLiveQuotes(next);
-        setFailedQuoteIds(failed);
+      if (!cancelled && activeQuoteContext.current === quoteContextKey) {
+        setQuoteState({ contextKey: quoteContextKey, quotes: next, failedIds: failed });
       }
     };
 
@@ -119,7 +142,7 @@ export function useCheckoutDeliveryState({
     return () => {
       cancelled = true;
     };
-  }, [items, user?.id, selectedAddress, liveAddressNumericId, quoteRefreshKey, boundOrder]);
+  }, [items, user?.id, selectedAddress, liveAddressNumericId, quoteContextKey, boundOrder]);
 
   const liveParcelQuote = useCallback(
     (group: SellerGroup): CheckoutDeliveryQuote | null => {

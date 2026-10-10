@@ -10,7 +10,7 @@
  */
 
 import { Fragment } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import type { AuctionScope } from './AuctionsHubPrimitives';
 
 export function AuctionsBoardToolbar({
@@ -43,30 +43,13 @@ export function AuctionsBoardToolbar({
 
   return (
     <div className="mt-5 hidden items-center justify-between gap-4 lg:mt-0 lg:flex">
-      <label className="relative block w-60 shrink-0">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted">
-          <Icon name="search" size={16} />
-        </span>
-        <input
-          type="search"
-          value={queryInput}
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Search auctions"
-          aria-label="Search auctions"
-          enterKeyHint="search"
-          className="h-9 w-full rounded-md border border-border bg-input pl-9 pr-8 text-body text-input-text placeholder:text-text-muted focus:border-text-muted [&::-webkit-search-cancel-button]:hidden"
-        />
-        {queryInput ? (
-          <button
-            type="button"
-            aria-label="Clear auction search"
-            onClick={() => onQueryChange('')}
-            className="pressable absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
-          >
-            <Icon name="close" size={14} />
-          </button>
-        ) : null}
-      </label>
+      <ScopedSearchField
+        value={queryInput}
+        onChange={onQueryChange}
+        placeholder="Search auctions"
+        aria-label="Search auctions"
+        className="w-60 shrink-0"
+      />
       {showSort ? (
         <div
           className="flex items-center gap-2"

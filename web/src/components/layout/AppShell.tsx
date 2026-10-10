@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header />
+      <Header hasMobileNavigation={chromeNav} />
       <main
         id="main-content"
         role="main"

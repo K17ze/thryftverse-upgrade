@@ -9,6 +9,7 @@ import {
   closetMosaicCells,
   CLOSET_MOSAIC_MIN,
 } from '@/components/closet/ClosetMediaMosaic';
+import { ProfileCoverVideo } from '@/components/profile/hero/ProfileCoverVideo';
 
 interface ProfileCoverBandProps {
   user: User;
@@ -44,7 +45,7 @@ export function ProfileCoverBand({
 
   if (hasCoverMedia) {
     return (
-      <div className="relative left-1/2 h-36 w-screen -translate-x-1/2 overflow-hidden sm:h-48 lg:h-64 xl:h-72">
+      <div className="relative left-1/2 h-36 w-screen -translate-x-1/2 overflow-hidden sm:h-48 lg:h-48">
         {/* Contained-crop art direction: portrait covers keep the
             upper-third subject instead of a dead-centre slice. Scoped
             to lg+ so the mobile crop stays untouched. */}
@@ -59,19 +60,15 @@ export function ProfileCoverBand({
             priority
           />
         ) : null}
-        {/* Cover video — muted ambient loop layered over the photo,
-            which stays mounted as poster + load-error fallback
+        {/* Cover video — user-initiated muted loop layered over the
+            photo, which stays mounted as poster + load-error fallback
             (mobile FlagshipProfileMedia coverVideoUri grammar). */}
         {user.coverVideo ? (
-          <video
+          <ProfileCoverVideo
+            key={user.coverVideo}
             src={user.coverVideo}
             poster={user.coverPhoto}
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-hidden="true"
-            className="absolute inset-0 h-full w-full object-cover lg:object-[50%_35%]"
+            username={user.username}
           />
         ) : null}
         {/* Media scrims — top fade for floating-control contrast, bottom

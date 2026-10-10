@@ -1,9 +1,10 @@
 /**
- * Facet counting — real counts from the current result set, computed with
- * exactly the matching semantics of applyListingFilters. For each facet
+ * Facet counting — counts from the current result set, using the active
+ * brand/size matching contract (exact text search or substring browse).
+ * Counts describe the held rows, not an unseen catalogue. For each facet
  * group the base set is "listings passing every other active filter", so
- * each option's count is what the grid would actually show after clicking
- * it (eBay refinement-rail behaviour — no fabricated tallies).
+ * each option's count describes matching held rows. Live paginated rows
+ * cannot establish catalogue-wide availability or a future query total.
  *
  * Facets are multi-select (union within a dimension): a selected option's
  * count is what that option contributes on top of the relaxed base — the
@@ -12,7 +13,6 @@
 
 import type { Listing } from '@/lib/contracts/domain';
 import {
-  applyListingFilters,
   CONDITION_OPTIONS,
   hasFreeDelivery,
   isOnSale,
@@ -21,6 +21,11 @@ import {
 } from '@/components/filters/filterTypes';
 import { listingOpenToOffers } from '@/lib/contracts/domain';
 import { COLOR_VOCAB } from '@/components/visualsearch/visualSearchTypes';
+import { orderSizeOptions } from '@/components/filters/sizeOrdering';
+
+export type FacetMatchMode = 'exact' | 'substring';
+const matchesValue = (value: string, selected: string, mode: FacetMatchMode) =>
+  mode === 'exact' ? value === selected : value.toLowerCase().includes(selected.toLowerCase());
 
 export type FacetGroupKey =
   | 'category'
@@ -37,7 +42,7 @@ export interface FacetOption {
   /** Value written into ListingFilters when selected. */
   value: string;
   label: string;
-  count: number;
+  count: number | null;
   /** Colour facets carry the vocabulary swatch for a swatch-dot row. */
   swatch?: string;
 }
@@ -47,9 +52,10 @@ function baseExcept(
   listings: Listing[],
   filters: ListingFilters,
   group: FacetGroupKey,
+  matchMode: FacetMatchMode = 'substring',
 ): Listing[] {
-  const brands = filters.brands.map((b) => b.trim().toLowerCase()).filter(Boolean);
-  const sizes = filters.sizes.map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const brands = filters.brands.map((b) => b.trim()).filter(Boolean);
+  const sizes = filters.sizes.map((s) => s.trim()).filter(Boolean);
   const categories = filters.categories.map((c) => c.toLowerCase());
   return listings.filter((l) => {
     if (group !== 'sold' && !filters.includeSold && (l.isSold || l.status === 'sold')) {
@@ -74,14 +80,14 @@ function baseExcept(
     if (
       group !== 'size' &&
       sizes.length > 0 &&
-      !sizes.some((s) => (l.size ?? '').toLowerCase().includes(s))
+      !sizes.some((s) => matchesValue(l.size ?? '', s, matchMode))
     ) {
       return false;
     }
     if (
       group !== 'brand' &&
       brands.length > 0 &&
-      !brands.some((b) => (l.brand ?? '').toLowerCase().includes(b))
+      !brands.some((b) => matchesValue(l.brand ?? '', b, matchMode))
     ) {
       return false;
     }
@@ -132,8 +138,9 @@ export function categoryFacets(
   filters: ListingFilters,
   names: Map<string, string>,
   canonical?: Map<string, string>,
+  matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
-  const base = baseExcept(listings, filters, 'category');
+  const base = baseExcept(listings, filters, 'category', matchMode);
   const counts = tally(base, (l) => l.category.toLowerCase());
   // Merge every alias's tally into its canonical slug first — id-stored
   // and name-stored rows both count toward the one option.
@@ -156,12 +163,13 @@ export function categoryFacets(
   return options;
 }
 
-/** Brand options — distinct values, includes-matched counts, busiest first. */
+/** Brand options — distinct values, contract-matched counts, busiest first. */
 export function brandFacets(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
-  const base = baseExcept(listings, filters, 'brand');
+  const base = baseExcept(listings, filters, 'brand', matchMode);
   const seen = new Map<string, string>(); // lowercase → display value
   for (const l of base) {
     const brand = l.brand?.trim();
@@ -173,43 +181,47 @@ export function brandFacets(
     .map(([key, label]) => ({
       value: key,
       label,
-      // Options must reflect what a click selects — brand filters match
-      // by substring, so the count uses the same rule.
-      count: base.filter((l) => (l.brand ?? '').toLowerCase().includes(key)).length,
+      // Search uses exact values; queryless browse uses substring matching.
+      count: base.filter((l) => matchesValue(l.brand ?? '', label, matchMode)).length,
     }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
 /**
- * Size options — distinct sizes with substring-matched counts, busiest
- * first. Sizes are free-text in the fixtures ("M", "UK 9", "W32 L32"),
- * so the count mirrors the substring rule the filter applies.
+ * Size options — distinct sizes with contract-matched counts, ordered by
+ * the domain's own order (see sizeOrdering.ts): alphabetic ladders first,
+ * then numeric and regional tables, each ascending inside its own system.
+ * Previously "busiest first", which on a mixed-notation catalogue renders
+ * `M · L · S · UK 8 · 40R · UK 10` — three systems interleaved, and a
+ * facet you cannot scan is a facet you skip. No size is converted or invented.
  */
 export function sizeFacets(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
-  const base = baseExcept(listings, filters, 'size');
+  const base = baseExcept(listings, filters, 'size', matchMode);
   const seen = new Map<string, string>(); // lowercase → display value
   for (const l of base) {
     const s = l.size?.trim();
     if (s) seen.set(s.toLowerCase(), s);
   }
-  return [...seen.entries()]
-    .map(([key, label]) => ({
+  return orderSizeOptions(
+    [...seen.entries()].map(([key, label]) => ({
       value: key,
       label,
-      count: base.filter((l) => (l.size ?? '').toLowerCase().includes(key)).length,
-    }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      count: base.filter((l) => matchesValue(l.size ?? '', label, matchMode)).length,
+    })),
+  );
 }
 
 /** Condition options — canonical order, zero-count entries omitted. */
 export function conditionFacets(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
-  const base = baseExcept(listings, filters, 'condition');
+  const base = baseExcept(listings, filters, 'condition', matchMode);
   const counts = tally(base, (l) => l.condition);
   return CONDITION_OPTIONS.filter((c) => (counts.get(c) ?? 0) > 0).map((c) => ({
     value: c,
@@ -227,8 +239,9 @@ export function conditionFacets(
 export function colourFacets(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
-  const base = baseExcept(listings, filters, 'colour');
+  const base = baseExcept(listings, filters, 'colour', matchMode);
   const counts = new Map<string, number>();
   for (const l of base) {
     for (const name of listingColourNames(l)) {
@@ -250,8 +263,9 @@ export function colourFacets(
 export function soldFacetCount(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): number {
-  const base = baseExcept(listings, filters, 'sold');
+  const base = baseExcept(listings, filters, 'sold', matchMode);
   return base.filter((l) => l.isSold === true || l.status === 'sold').length;
 }
 
@@ -262,8 +276,9 @@ export function soldFacetCount(
 export function saleFacetCount(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): number {
-  const base = baseExcept(listings, filters, 'sale');
+  const base = baseExcept(listings, filters, 'sale', matchMode);
   return base.filter(isOnSale).length;
 }
 
@@ -275,8 +290,9 @@ export function saleFacetCount(
 export function offersFacetCount(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): number {
-  const base = baseExcept(listings, filters, 'offers');
+  const base = baseExcept(listings, filters, 'offers', matchMode);
   return base.filter(listingOpenToOffers).length;
 }
 
@@ -288,48 +304,41 @@ export function offersFacetCount(
 export function freeDeliveryFacetCount(
   listings: Listing[],
   filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
 ): number {
-  const base = baseExcept(listings, filters, 'freeship');
+  const base = baseExcept(listings, filters, 'freeship', matchMode);
   return base.filter(hasFreeDelivery).length;
 }
 
 /**
  * Options for a multi-select facet — the relaxed-base tally plus, when a
  * URL-seeded value isn't among them, appended selected options carrying
- * their real substring counts (same matching rule as the filter itself)
+ * their real contract-matched counts
  * so they stay visible and removable.
  */
 export function optionsWithSelected(
   listings: Listing[],
   filters: ListingFilters,
   dim: 'brand' | 'size',
+  matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
   const base =
     dim === 'brand'
-      ? brandFacets(listings, filters)
-      : sizeFacets(listings, filters);
+      ? brandFacets(listings, filters, matchMode)
+      : sizeFacets(listings, filters, matchMode);
   const selected = dim === 'brand' ? filters.brands : filters.sizes;
   const missing = selected.filter(
     (v) => v.trim() && !base.some((o) => o.value === v.trim().toLowerCase()),
   );
   if (missing.length === 0) return base;
-  const relaxed = applyListingFilters(
-    listings,
-    dim === 'brand'
-      ? { ...filters, brands: [] }
-      : { ...filters, sizes: [] },
-  );
+  const relaxed = baseExcept(listings, filters, dim, matchMode);
   const extra = missing.map((raw) => {
     const sel = raw.trim().toLowerCase();
     return {
       value: sel,
       label: raw.trim(),
-      count: relaxed.filter((l) =>
-        (dim === 'brand' ? (l.brand ?? '') : (l.size ?? ''))
-          .toLowerCase()
-          .includes(sel),
-      ).length,
+      count: relaxed.filter((l) => matchesValue(dim === 'brand' ? l.brand ?? '' : l.size ?? '', raw.trim(), matchMode)).length,
     };
   });
-  return [...base, ...extra];
+  return dim === 'brand' ? [...base, ...extra] : orderSizeOptions([...base, ...extra]);
 }

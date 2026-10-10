@@ -23,7 +23,7 @@ import {
 import { validateCompositionDocument } from './lib/compositionValidation.js';
 import { settleCreatorEarningEntries } from './lib/creatorPayoutSettlement.js';
 import { buildListingSortPlan } from './lib/listingSort.js';
-import { categoryAliasTerms, categoryAliasTermsMany } from './lib/taxonomyValidation.js';
+import { buildListingPredicate, listingCsvValues, listingWireBoolean } from './lib/listingPredicates.js';
 import { performUserErasure } from './lib/userErasure.js';
 import {
   propagateUserDeletion,
@@ -1675,7 +1675,7 @@ function isPublicRoute(method: string, path: string) {
 
   // Facet infrastructure — the price histogram is catalogue metadata,
   // not user data; browse/search degrade without it for guests.
-  if (method === 'GET' && path === '/search/price-histogram') {
+  if (method === 'GET' && (path === '/search/price-histogram' || path === '/search/facets')) {
     return true;
   }
 
@@ -17572,6 +17572,7 @@ app.delete('/users/me', async (request, reply) => {
 
 app.get('/listings', async (request, reply) => {
   const querySchema = z.object({
+    facetEncoding: z.literal('uri').optional(),
     q: z.string().trim().min(1).max(120).optional(),
     category: z.string().optional(),
     // Multi-select categories — CSV; takes precedence over `category`.
@@ -17588,13 +17589,13 @@ app.get('/listings', async (request, reply) => {
     // Multi-select conditions — CSV; takes precedence over `condition`.
     conditions: z.string().optional(),
     // The filter sheet's "Sold items" toggle — widens status beyond active.
-    includeSold: z.coerce.boolean().optional().default(false),
+    includeSold: listingWireBoolean,
     minPrice: z.coerce.number().nonnegative().optional(),
     maxPrice: z.coerce.number().nonnegative().optional(),
     // The browse sort contract — the client sends these for every category
     // browse, so rejecting any of them fails the whole listing fetch.
     sort: z.enum(['newest', 'price_asc', 'price_desc', 'most_liked', 'recommended', 'ending_soon']).optional().default('newest'),
-    sustainableOnly: z.literal('true').optional(),
+    sustainableOnly: listingWireBoolean,
     limit: z.coerce.number().int().min(1).max(200).optional().default(100),
     cursor: z.string().optional(),
     // Bookmarkable page anchor — `?page=N` deep links land on a real
@@ -17610,86 +17611,22 @@ app.get('/listings', async (request, reply) => {
     return { ok: false, error: 'minPrice must not exceed maxPrice', code: 'INVALID_PRICE_RANGE' };
   }
 
-  const conditions: string[] = [
-    params.includeSold ? `l.status IN ('active', 'sold')` : `l.status = 'active'`,
-  ];
-  const args: unknown[] = [];
-
-  if (params.q) {
-    conditions.push(`(
-      l.title ILIKE $${args.length + 1}
-      OR COALESCE(l.description, '') ILIKE $${args.length + 1}
-      OR COALESCE(l.brand, '') ILIKE $${args.length + 1}
-      OR COALESCE(l.category, '') ILIKE $${args.length + 1}
-    )`);
-    args.push(`%${params.q}%`);
-  }
-
-  const categoriesList = params.categories
-    ? params.categories.split(',').map((c) => c.trim()).filter(Boolean)
-    : [];
-  if (categoriesList.length > 0) {
-    // Same case-insensitive semantics as the scalar filter, set-scoped —
-    // expanded through the taxonomy alias map so rows stored under the
-    // node id, display key, or display name all match.
-    conditions.push(`LOWER(l.category) = ANY($${args.length + 1})`);
-    args.push(await categoryAliasTermsMany(db, categoriesList));
-  } else if (params.category) {
-    // l.category is mixed-vocabulary (display names from mobile, node ids
-    // from web, legacy free text) — resolve the param to every storable
-    // spelling for the matching taxonomy node.
-    conditions.push(`LOWER(l.category) = ANY($${args.length + 1})`);
-    args.push(await categoryAliasTerms(db, params.category));
-  }
-  if (params.subcategory) {
-    // Same mixed-vocabulary problem on l.subcategory — match any storable
-    // spelling as a substring (stored values are id or name forms).
-    const subTerms = await categoryAliasTerms(db, params.subcategory);
-    conditions.push(`l.subcategory ILIKE ANY($${args.length + 1})`);
-    args.push(subTerms.map((t) => `%${t}%`));
-  }
-  const brandsList = params.brands
-    ? params.brands.split(',').map((b) => b.trim()).filter(Boolean)
-    : [];
-  if (brandsList.length > 0) {
-    conditions.push(`l.brand ILIKE ANY($${args.length + 1})`);
-    args.push(brandsList.map((b) => `%${b}%`));
-  } else if (params.brand) {
-    conditions.push(`l.brand ILIKE $${args.length + 1}`);
-    args.push(`%${params.brand}%`);
-  }
-  const sizesList = params.sizes
-    ? params.sizes.split(',').map((s) => s.trim()).filter(Boolean)
-    : [];
-  if (sizesList.length > 0) {
-    conditions.push(`l.size ILIKE ANY($${args.length + 1})`);
-    args.push(sizesList.map((s) => `%${s}%`));
-  } else if (params.size) {
-    conditions.push(`l.size ILIKE $${args.length + 1}`);
-    args.push(`%${params.size}%`);
-  }
-  const conditionsList = params.conditions
-    ? params.conditions.split(',').map((c) => c.trim()).filter(Boolean)
-    : [];
-  if (conditionsList.length > 0) {
-    conditions.push(`l.condition = ANY($${args.length + 1})`);
-    args.push(conditionsList);
-  } else if (params.condition) {
-    conditions.push(`l.condition ILIKE $${args.length + 1}`);
-    args.push(`%${params.condition}%`);
-  }
-  if (params.minPrice !== undefined) {
-    conditions.push(`l.price_gbp >= $${args.length + 1}`);
-    args.push(params.minPrice);
-  }
-  if (params.maxPrice !== undefined) {
-    conditions.push(`l.price_gbp <= $${args.length + 1}`);
-    args.push(params.maxPrice);
-  }
-  if (params.sustainableOnly) {
-    // Mirrors the client predicate — grades A/B only.
-    conditions.push(`l.sustainability_grade IN ('A', 'B')`);
-  }
+  const { conditions, args } = await buildListingPredicate(db, 'browse', 'browse', {
+    q: params.q,
+    category: params.category,
+    categories: listingCsvValues(params.categories, params.facetEncoding),
+    subcategory: params.subcategory,
+    brand: params.brand,
+    brands: listingCsvValues(params.brands, params.facetEncoding),
+    size: params.size,
+    sizes: listingCsvValues(params.sizes, params.facetEncoding),
+    condition: params.condition,
+    conditions: listingCsvValues(params.conditions, params.facetEncoding),
+    priceMin: params.minPrice,
+    priceMax: params.maxPrice,
+    includeSold: params.includeSold,
+    sustainableOnly: params.sustainableOnly,
+  });
 
   // Snapshot the filter conditions before the cursor predicate joins —
   // pagination narrows a page, never the match total.
@@ -17766,7 +17703,6 @@ app.get('/listings', async (request, reply) => {
       ) li ON li.listing_id = l.id
       LEFT JOIN auctions a ON a.listing_id = l.id AND a.status = 'live'
       WHERE ${conditions.join(' AND ')}
-        ${reachExcludedSql('u')}
       ORDER BY ${orderBy}
       LIMIT $${args.length + 1}
       OFFSET $${args.length + 2}
@@ -17786,7 +17722,6 @@ app.get('/listings', async (request, reply) => {
       LEFT JOIN users u ON u.id = l.seller_id
       LEFT JOIN auctions a ON a.listing_id = l.id AND a.status = 'live'
       WHERE ${countConditions.join(' AND ')}
-        ${reachExcludedSql('u')}
     `,
     countArgs
   );
@@ -29899,6 +29834,10 @@ app.post('/payments/intents', async (request, reply) => {
       minorAmount: z.string().regex(/^\d+$/),
     }).optional(),
     amountGbp: z.number().positive().optional(),
+    expectedTotalGbp: z.number().finite().nonnegative().max(1_000_000).refine(
+      (value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.00001,
+      'Reviewed order total must use whole pence',
+    ).optional(),
     amountCurrency: z.string().length(3).optional(),
     idempotencyKey: z.string().min(6).max(140).optional(),
     returnUrl: z.string().url().optional(),
@@ -29950,6 +29889,7 @@ app.post('/payments/intents', async (request, reply) => {
     money: requestedMoney,
     amountCurrency: legacyCurrency,
     returnUrl: payload.returnUrl ?? null,
+    ...(payload.expectedTotalGbp !== undefined ? { expectedTotalGbp: payload.expectedTotalGbp } : {}),
   });
 
   if (!(await paymentTablesAvailable(db))) {
@@ -29966,6 +29906,11 @@ app.post('/payments/intents', async (request, reply) => {
       ok: false,
       error: 'Provide either orderId or coOwnOrderId, not both',
     };
+  }
+
+  if (payload.expectedTotalGbp !== undefined && (!payload.orderId || payload.coOwnOrderId)) {
+    reply.code(400);
+    return { ok: false, code: 'COMMERCE_REVIEW_REQUIRED', error: 'Reviewed totals apply to commerce orders only' };
   }
 
   if (!payload.orderId && !payload.coOwnOrderId && !payload.channel) {
@@ -30063,6 +30008,12 @@ app.post('/payments/intents', async (request, reply) => {
       // worse, mark the intent succeeded against a dead order.
       const replayedIntent = existing.rows[0];
       const replayTerminal = ['succeeded', 'failed', 'cancelled'].includes(replayedIntent.status);
+      if (!replayTerminal && payload.expectedTotalGbp !== undefined
+        && moneyFromMajorDecimal('GBP', String(replayedIntent.amount_gbp)).minorAmount
+          !== moneyFromMajorDecimal('GBP', payload.expectedTotalGbp.toFixed(2)).minorAmount) {
+        reply.code(409);
+        return { ok: false, code: 'CHECKOUT_TOTAL_CHANGED', error: 'The order total changed. Review the unpaid order before paying.', totalGbp: Number(replayedIntent.amount_gbp) };
+      }
       if (
         !replayTerminal
         && replayedIntent.channel === 'commerce'
@@ -30386,6 +30337,26 @@ app.post('/payments/intents', async (request, reply) => {
           orderRow.total_gbp = postageReprice.totalGbp;
           orderRow.postage_fee_gbp = postageReprice.postageFeeGbp ?? orderRow.postage_fee_gbp;
         }
+      }
+
+      // The reviewed amount is a consent boundary, not a client price override.
+      // The order is locked and both evidence-based reprices have run; reject
+      // before returning a confirmable parked intent or creating a new charge.
+      if (payload.expectedTotalGbp !== undefined
+        && moneyFromMajorDecimal('GBP', String(orderRow.total_gbp)).minorAmount
+          !== moneyFromMajorDecimal('GBP', payload.expectedTotalGbp.toFixed(2)).minorAmount) {
+        await client.query('COMMIT');
+        for (const released of releasedIntentRefs) {
+          await cancelProviderParkedIntent(released, request.log);
+        }
+        reply.code(409);
+        return {
+          ok: false,
+          code: 'CHECKOUT_TOTAL_CHANGED',
+          error: 'The order total changed. Review the updated unpaid order before paying.',
+          totalGbp: Number(orderRow.total_gbp),
+          expectedTotalGbp: payload.expectedTotalGbp,
+        };
       }
 
       if (orderRow.payment_intent_id) {

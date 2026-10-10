@@ -22,7 +22,7 @@ import { useStore, useHydrated } from '@/lib/store/useStore';
 
 export { CountBadge };
 
-export function Header() {
+export function Header({ hasMobileNavigation = true }: { hasMobileNavigation?: boolean }) {
   const { isGuest } = useSession();
   const { requireAuth, wall } = useSignupWall();
 
@@ -44,7 +44,7 @@ export function Header() {
     <>
       <header className="sticky top-0 z-sticky border-b border-border-subtle bg-header">
         <div className="mx-auto flex h-14 max-w-shell items-center gap-2 px-4 sm:gap-3 md:h-18 md:gap-4 md:px-6">
-          <Logo className="shrink-0" />
+          <Logo className="min-w-0 truncate md:shrink-0" />
 
           {/* Search — command-center, grows to fill. Below md it collapses
               to an icon that routes to the dedicated /search surface; the
@@ -61,6 +61,7 @@ export function Header() {
             hydrated={hydrated}
             isGuest={isGuest}
             requireAuth={requireAuth}
+            hasMobileNavigation={hasMobileNavigation}
           />
         </div>
 

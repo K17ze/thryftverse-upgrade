@@ -21,11 +21,13 @@ export function AuctionItemPicker({
 }: AuctionItemPickerProps) {
   return (
     <fieldset>
-      <legend className="text-label text-text-secondary">Item</legend>
+      <legend className="text-section-title font-semibold text-text-primary">
+        Choose an item
+      </legend>
       <div
-        className="no-scrollbar mt-3 flex gap-3 overflow-x-auto pb-1"
+        className="mt-3 flex max-h-[420px] flex-col gap-2 overflow-y-auto"
         role="radiogroup"
-        aria-label="Your listings"
+        aria-label="Choose an item"
         onKeyDown={onRadioGroupKeyDown}
       >
         {available.map((listing, i) => (
@@ -36,32 +38,35 @@ export function AuctionItemPicker({
             aria-checked={listing.id === listingId}
             tabIndex={listing.id === listingId || (!listingId && i === 0) ? 0 : -1}
             onClick={() => onPick(listing.id)}
-            className={`pressable relative w-40 shrink-0 overflow-hidden rounded-lg border text-left ${
+            className={`pressable relative flex items-center gap-3 rounded-lg border p-2.5 pr-10 text-left ${
               listing.id === listingId ? 'border-text-primary' : 'border-border'
             }`}
           >
-            <AppImage
-              src={listing.images[0]}
-              alt={listing.title}
-              className="aspect-square"
-              sizes="160px"
-            />
+            <span className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-md bg-surface-alt">
+              <AppImage
+                src={listing.images[0]}
+                alt={listing.title}
+                fill
+                sizes="72px"
+                className="h-full w-full"
+              />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="clamp-2 text-body font-medium text-text-primary">
+                {listing.title}
+              </span>
+              <span className="tnum text-price-list font-bold text-text-primary">
+                {formatPrice(listing.price)}
+              </span>
+            </span>
             {listing.id === listingId ? (
               <span
                 aria-hidden
-                className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-text-inverse"
+                className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-text-inverse"
               >
                 <Icon name="check" size={12} />
               </span>
             ) : null}
-            <span className="flex flex-col gap-0.5 px-2 py-2">
-              <span className="clamp-1 text-caption font-medium text-text-primary">
-                {listing.title}
-              </span>
-              <span className="tnum text-meta text-text-muted">
-                {formatPrice(listing.price)}
-              </span>
-            </span>
           </button>
         ))}
       </div>

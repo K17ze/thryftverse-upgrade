@@ -5,6 +5,9 @@ import {
   withoutItemIds,
 } from '@/lib/store/collectionEdits';
 import type { UserCollection } from '@/lib/data/fixtures-collections';
+import type { ApiCollection } from '@/lib/api/services/collections';
+import { CollectionMembershipError } from '@/lib/hooks/collections-queries';
+import { sessionEpoch } from '@/lib/session/identityEpoch';
 import { LIVE, USER_COLLECTIONS_KEY } from './collectionDetailTypes';
 
 export interface UseCollectionItemOperationsParams {
@@ -36,33 +39,65 @@ export function useCollectionItemOperations({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [importOpen, setImportOpen] = useState(false);
 
+  // Undo callbacks can outlive the render that removed the items. Resolve
+  // membership when the action runs rather than diffing that old snapshot.
+  const currentItemIds = () =>
+    (LIVE ? queryClient.getQueryData<ApiCollection | null>(['collection', id])?.itemIds : undefined) ??
+    queryClient.getQueryData<UserCollection[]>(USER_COLLECTIONS_KEY)?.find((c) => c.id === id)?.itemIds ??
+    itemIds;
+
+  const refreshCollection = () => Promise.allSettled([
+    queryClient.invalidateQueries({ queryKey: USER_COLLECTIONS_KEY }),
+    queryClient.invalidateQueries({ queryKey: ['collection', id] }),
+  ]);
+
   const commitItems = async (next: string[]): Promise<boolean> => {
-    const before = new Set(itemIds);
+    const current = currentItemIds();
+    const before = new Set(current);
     const after = new Set(next);
     const added = next.filter((x) => !before.has(x));
-    const removed = itemIds.filter((x) => !after.has(x));
+    const removed = current.filter((x) => !after.has(x));
+    const epoch = sessionEpoch();
     try {
-      if (added.length > 0) await addItemsToCollection(id, added);
-      if (removed.length > 0) await removeItemsFromCollection(id, removed);
-      if (added.length === 0 && removed.length === 0) {
-        if (!LIVE) {
-          setCollectionItems(id, next);
-          queryClient.setQueryData<UserCollection[]>(USER_COLLECTIONS_KEY, (old) =>
-            old?.map((c) => (c.id === id ? { ...c, itemIds: [...next] } : c)),
-          );
+      const batches: Array<{ count: number; write: Promise<unknown> }> = [];
+      if (added.length > 0) batches.push({ count: new Set(added).size, write: addItemsToCollection(id, added) });
+      if (removed.length > 0) batches.push({ count: new Set(removed).size, write: removeItemsFromCollection(id, removed) });
+      const results = await Promise.allSettled(batches.map((batch) => batch.write));
+      if (LIVE && sessionEpoch() !== epoch) return false;
+      let confirmed = 0;
+      let rejected = 0;
+      let unknown = 0;
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') confirmed += batches[index].count;
+        else if (result.reason instanceof CollectionMembershipError) {
+          confirmed += result.reason.confirmedCount;
+          rejected += result.reason.rejectedCount;
+          unknown += result.reason.unknownCount;
+        } else {
+          rejected += batches[index].count;
+          unknown += batches[index].count;
         }
-      } else if (!LIVE) {
+      });
+      if (rejected > 0) throw new CollectionMembershipError(confirmed, rejected, unknown);
+      if (!LIVE) {
         setCollectionItems(id, next);
         queryClient.setQueryData<UserCollection[]>(USER_COLLECTIONS_KEY, (old) =>
           old?.map((c) => (c.id === id ? { ...c, itemIds: [...next] } : c)),
         );
-      } else {
-        void queryClient.invalidateQueries({ queryKey: ['collection', id] });
       }
       return true;
-    } catch {
-      show("Couldn't update this collection — try again", 'error');
+    } catch (error) {
+      if (LIVE && sessionEpoch() !== epoch) return false;
+      show(
+        error instanceof CollectionMembershipError ? error.message : "Couldn't confirm these changes — refresh the collection before trying again.",
+        'error',
+        LIVE ? { label: 'Refresh', onPress: () => { void refreshCollection(); } } : undefined,
+      );
       return false;
+    } finally {
+      if (LIVE && sessionEpoch() === epoch && (added.length > 0 || removed.length > 0)) {
+        await refreshCollection();
+      }
     }
   };
 
@@ -83,8 +118,8 @@ export function useCollectionItemOperations({
 
   const removeWithUndo = (ids: string[]) => {
     if (ids.length === 0) return;
-    const orderBefore = itemIds;
-    const next = withoutItemIds(itemIds, new Set(ids));
+    const orderBefore = currentItemIds();
+    const next = withoutItemIds(orderBefore, new Set(ids));
     setSelectedIds((prev) => {
       const cleared = new Set(prev);
       for (const x of ids) cleared.delete(x);
@@ -96,7 +131,7 @@ export function useCollectionItemOperations({
       show(
         ids.length === 1 ? 'Removed 1 item' : `Removed ${ids.length} items`,
         'info',
-        { label: 'Undo', onPress: () => void commitItems(orderBefore) },
+        { label: 'Undo', onPress: () => void commitItems(LIVE ? withItemsAdded(currentItemIds(), ids) : orderBefore) },
       );
     })();
   };
@@ -108,13 +143,14 @@ export function useCollectionItemOperations({
 
   const addItems = (ids: string[]) => {
     setImportOpen(false);
-    const fresh = ids.filter((x) => !itemIds.includes(x));
+    const current = currentItemIds();
+    const fresh = ids.filter((x) => !current.includes(x));
     if (fresh.length === 0) {
       show('Already in this collection', 'info');
       return;
     }
     void (async () => {
-      const ok = await commitItems(withItemsAdded(itemIds, fresh));
+      const ok = await commitItems(withItemsAdded(current, fresh));
       if (ok) {
         show(
           fresh.length === 1 ? 'Added 1 item' : `Added ${fresh.length} items`,

@@ -10,11 +10,12 @@
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { BoardCard, BoardGrid } from './BoardGrid';
+import { BoardResults } from './BoardResults';
 import { BoardSortControl } from './BoardSortControl';
 import { ProfileSectionHeader } from './SectionHeader';
 import { boardHref } from './profileViewModel';
 import { useBoardCoverThumbs } from './boardMedia';
-import type { OwnerBoard } from './useOwnerBoards';
+import type { OwnerBoard, OwnerBoardsResult } from './useOwnerBoards';
 
 /** Board card — the collage resolves through the live-aware hook so a
  *  live board never renders catalogue ghosts (fixture keeps the same
@@ -29,7 +30,7 @@ function OwnerBoardCard({ board }: { board: OwnerBoard }) {
       href={boardHref(board)}
       title={board.title}
       thumbs={thumbs}
-      count={board.itemCount ?? board.itemIds.length}
+      count={board.itemCount === null ? null : board.itemCount ?? board.itemIds.length}
       isPrivate={board.isPrivate}
     />
   );
@@ -37,31 +38,26 @@ function OwnerBoardCard({ board }: { board: OwnerBoard }) {
 
 export function OwnerBoardsPanel({
   boards,
+  query,
   onNewBoard,
 }: {
   boards: OwnerBoard[];
+  query: OwnerBoardsResult;
   onNewBoard: () => void;
 }) {
-  if (boards.length === 0) {
-    return (
-      <EmptyState
-        icon="layers"
-        title="No boards yet"
-        subtitle="Collect items into boards to plan outfits and capsules."
-        actionLabel="New board"
-        onAction={onNewBoard}
-        compact
-      />
-    );
-  }
-
   const moodboards = boards.filter((b) => b.kind === 'moodboard');
   const collections = boards.filter((b) => b.kind === 'collection');
   // Section headers only earn their place when both kinds are present.
   const showSections = moodboards.length > 0 && collections.length > 0;
 
   return (
-    <>
+    <BoardResults query={query} empty={
+      <EmptyState
+        icon="layers" title="No boards yet"
+        subtitle="Collect items into boards to plan outfits and capsules."
+        actionLabel="New board" onAction={onNewBoard} compact
+      />
+    }>
       <div className="mb-3 flex items-center justify-end gap-2 px-4 sm:px-6">
         <Button variant="quiet" size="sm" icon="plus" onClick={onNewBoard}>
           New board
@@ -92,6 +88,6 @@ export function OwnerBoardsPanel({
           ))}
         </BoardGrid>
       )}
-    </>
+    </BoardResults>
   );
 }

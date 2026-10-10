@@ -1,0 +1,124 @@
+[
+  {
+    "theme": "light",
+    "pointer": "hover-none",
+    "rest": {
+      "hover": false,
+      "controls": [
+        {
+          "name": "Scroll Ways into the catalogue back",
+          "disabled": true,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        },
+        {
+          "name": "Scroll Ways into the catalogue forward",
+          "disabled": false,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        }
+      ],
+      "scroll": 0,
+      "width": 390,
+      "scrollWidth": 1568
+    },
+    "focused": {
+      "hover": false,
+      "controls": [
+        {
+          "name": "Scroll Ways into the catalogue back",
+          "disabled": true,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        },
+        {
+          "name": "Scroll Ways into the catalogue forward",
+          "disabled": false,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        }
+      ],
+      "scroll": 0,
+      "width": 390,
+      "scrollWidth": 1568
+    },
+    "beforeDefect": true
+  },
+  {
+    "theme": "dark",
+    "pointer": "hover-none",
+    "rest": {
+      "hover": false,
+      "controls": [
+        {
+          "name": "Scroll Ways into the catalogue back",
+          "disabled": true,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        },
+        {
+          "name": "Scroll Ways into the catalogue forward",
+          "disabled": false,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        }
+      ],
+      "scroll": 0,
+      "width": 390,
+      "scrollWidth": 1568
+    },
+    "focused": {
+      "hover": false,
+      "controls": [
+        {
+          "name": "Scroll Ways into the catalogue back",
+          "disabled": true,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        },
+        {
+          "name": "Scroll Ways into the catalogue forward",
+          "disabled": false,
+          "ariaDisabled": null,
+          "focused": false,
+          "focusVisible": false,
+          "display": "none",
+          "opacity": "0",
+          "pointerEvents": "none"
+        }
+      ],
+      "scroll": 0,
+      "width": 390,
+      "scrollWidth": 1568
+    },
+    "beforeDefect": true
+  }
+]

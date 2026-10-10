@@ -20,12 +20,14 @@ interface UseResultsChipsOptions {
   filters: ListingFilters;
   onFiltersChange: (next: ListingFilters) => void;
   categoryName: (slug: string) => string;
+  preserveValueCase?: boolean;
 }
 
 export function useResultsChips({
   filters,
   onFiltersChange,
   categoryName,
+  preserveValueCase = false,
 }: UseResultsChipsOptions): ResultsChip[] {
   return useMemo<ResultsChip[]>(() => {
     const set = (next: Partial<ListingFilters>) =>
@@ -72,20 +74,20 @@ export function useResultsChips({
     for (const s of filters.sizes) {
       if (!s.trim()) continue;
       out.push({
-        key: `size:${s.toLowerCase()}`,
+        key: `size:${preserveValueCase ? s : s.toLowerCase()}`,
         label: `Size ${s.trim()}`,
         context: 'size filter',
-        onRemove: () => set({ sizes: dropValue(filters.sizes, s) }),
+        onRemove: () => set({ sizes: preserveValueCase ? filters.sizes.filter((value) => value !== s) : dropValue(filters.sizes, s) }),
       });
     }
 
     for (const b of filters.brands) {
       if (!b.trim()) continue;
       out.push({
-        key: `brand:${b.toLowerCase()}`,
+        key: `brand:${preserveValueCase ? b : b.toLowerCase()}`,
         label: b.trim(),
         context: 'brand filter',
-        onRemove: () => set({ brands: dropValue(filters.brands, b) }),
+        onRemove: () => set({ brands: preserveValueCase ? filters.brands.filter((value) => value !== b) : dropValue(filters.brands, b) }),
       });
     }
 
@@ -136,5 +138,5 @@ export function useResultsChips({
     }
 
     return out;
-  }, [filters, onFiltersChange, categoryName]);
+  }, [filters, onFiltersChange, categoryName, preserveValueCase]);
 }

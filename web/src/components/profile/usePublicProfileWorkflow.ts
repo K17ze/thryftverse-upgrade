@@ -84,7 +84,8 @@ export function usePublicProfileWorkflow() {
     [looksQuery.data, user?.id],
   );
 
-  const boards = useOwnerBoards(user?.id ?? '', false);
+  const boardsQuery = useOwnerBoards(user?.id ?? '', false, aggregate?.canViewSocialContent !== false);
+  const boards = boardsQuery.boards;
 
   const closetListings = listings ?? [];
   const forSale = closetListings.filter((l) => !l.isSold);
@@ -130,8 +131,8 @@ export function usePublicProfileWorkflow() {
     ...(canViewSocial && looks.length > 0
       ? [{ key: 'looks' as const, label: 'Looks', count: looks.length }]
       : []),
-    ...(canViewSocial && boards.length > 0
-      ? [{ key: 'boards' as const, label: 'Boards', count: boards.length }]
+    ...(canViewSocial && (boards.length > 0 || boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore)
+      ? [{ key: 'boards' as const, label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boards.length }]
       : []),
     { key: 'about' as const, label: 'About' },
     // Reviews earns a tab only once reviews exist — mobile's tab grammar
@@ -194,6 +195,7 @@ export function usePublicProfileWorkflow() {
     showMosaic,
     looks,
     boards,
+    boardsQuery,
     reviewRows,
     reviewSummary,
     reviewsLoading,

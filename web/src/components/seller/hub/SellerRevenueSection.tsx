@@ -35,8 +35,8 @@ export function SellerRevenueSection({
         <SegmentedControl options={PERIODS} value={period} onChange={onPeriodChange} />
       </div>
       <p className="tnum mt-1 text-meta text-text-muted">
-        {formatPrice(overview.revenueTotal, overview.currency)} · prev{' '}
-        {formatPrice(overview.revenuePrev, overview.currency)}
+        {formatPrice(overview.revenueTotal, overview.currency)} this period ·{' '}
+        {formatPrice(overview.revenuePrev, overview.currency)} previous
       </p>
       <div className="mt-4">
         <RevenueChart

@@ -245,6 +245,8 @@ export interface CommercePaymentIntent {
 export async function createCommercePaymentIntent(input: {
   orderId: string;
   idempotencyKey: string;
+  /** Buyer-reviewed GBP total. The server rejects repricing before charging. */
+  expectedTotalGbp?: number;
   /** Payment gateway — 'oneze_internal' settles the intent synchronously
    *  from the buyer's 1ZE pocket (mirrors mobile createOnezeCheckoutIntent);
    *  absent means the default card gateway. */
@@ -259,6 +261,7 @@ export async function createCommercePaymentIntent(input: {
         channel: 'commerce',
         orderId: input.orderId,
         idempotencyKey: input.idempotencyKey,
+        ...(input.expectedTotalGbp !== undefined ? { expectedTotalGbp: input.expectedTotalGbp } : {}),
         ...(input.gatewayId ? { gatewayId: input.gatewayId } : {}),
       }),
     },

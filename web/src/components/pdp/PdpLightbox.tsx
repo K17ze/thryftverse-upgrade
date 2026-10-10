@@ -11,8 +11,12 @@
  * zoom control) to zoom 2.5× anchored at the pointer, drag to pan, arrows
  * pan while zoomed, Escape/−/0 or click returns to fit. The zoom-in cursor
  * is honest now — it maps to actual magnification, not just enlargement.
- * Video entries page like photos but play through the native player —
- * no zoom chrome, the controls own the stage.
+ * Search-by-image sits on this surface (top-left, the mirror of Close):
+ * the fullscreen frame is the largest, clearest rendering of the item the
+ * buyer has, which is where "find things like this" earns its place — the
+ * tile carries the same affordance for the browse surfaces. Video entries
+ * page like photos but play through the native player — no zoom chrome,
+ * the controls own the stage, and no visual search either.
  */
 
 import { createPortal } from 'react-dom';
@@ -89,6 +93,24 @@ export function PdpLightbox({
       className="fixed inset-0 z-modal flex flex-col bg-overlay lg:bg-scrim-ink"
       onClick={onClose}
     >
+      {/* Search by image — the magnifier belongs on the biggest, clearest
+          rendering of the item, which is this surface and not the 250px
+          tile: the same Pinterest grammar as "search the items in this
+          Pin", reached at the moment the buyer is actually looking. It
+          queries the frame on screen, so paging to a different photo
+          changes what the search means — and it hides on a video frame
+          for the same reason the zoom control does: there is no still
+          image to claim similarity to. */}
+      {!currentIsVideo && images[current] ? (
+        <IconButton
+          name="search"
+          aria-label="Find items visually similar to this photo"
+          onMedia
+          href={`/search/visual?image=${encodeURIComponent(images[current])}`}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute left-2 top-2 z-elevated sm:left-4 sm:top-4"
+        />
+      ) : null}
       {!currentIsVideo ? (
         <IconButton
           name={zoomed ? 'remove' : 'plus'}

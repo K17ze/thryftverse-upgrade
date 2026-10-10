@@ -25,7 +25,10 @@ const CRITICAL_CSS = `
     color-scheme: light;
     --background: #FFFFFF;
     --text-primary: #000000;
-    --text-secondary: #666666;
+    /* Copied literals, not imports — this page has to render when the
+     * app's own stylesheet is what failed. Keep them equal to
+     * packages/tokens/tokens.json; text-secondary is #595959 there. */
+    --text-secondary: #595959;
     --border: #E5E5E5;
   }
   body {

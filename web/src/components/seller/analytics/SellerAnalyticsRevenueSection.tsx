@@ -10,7 +10,7 @@ export function SellerAnalyticsRevenueSection({ data }: { data: SellerAnalyticsV
   return (
     <section aria-labelledby="analytics-revenue">
       <div className="flex items-baseline justify-between gap-3">
-        <SectionTitle>Revenue</SectionTitle>
+        <SectionTitle id="analytics-revenue">Revenue</SectionTitle>
         <span className="tnum flex items-baseline gap-2">
           <span className="text-price-list font-semibold text-text-primary">
             {formatPrice(data.revenueTotal)}
@@ -48,7 +48,7 @@ export function SellerAnalyticsRevenueSection({ data }: { data: SellerAnalyticsV
           },
         ].map((c) => (
           <div key={c.label} className="px-3 py-2.5 first:pl-0">
-            <dt className="text-meta text-text-muted">{c.label}</dt>
+            <dt className="text-caption text-text-muted">{c.label}</dt>
             <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">
               {c.value}
             </dd>

@@ -15,6 +15,7 @@ interface HeaderUtilitiesProps {
   hydrated: boolean;
   isGuest: boolean;
   requireAuth: (reason: SignupAction) => boolean;
+  hasMobileNavigation: boolean;
 }
 
 export function HeaderUtilities({
@@ -24,6 +25,7 @@ export function HeaderUtilities({
   hydrated,
   isGuest,
   requireAuth,
+  hasMobileNavigation,
 }: HeaderUtilitiesProps) {
   const router = useTransitionRouter();
   const { t } = useLocale();
@@ -46,7 +48,7 @@ export function HeaderUtilities({
         />
         {hydrated ? <CountBadge count={unreadNotifs} /> : null}
       </span>
-      <span className="relative hidden sm:inline-flex">
+      <span className="relative hidden md:inline-flex">
         <IconButton
           name="inbox"
           aria-label={`${t('chrome.header.inbox')}${
@@ -69,16 +71,10 @@ export function HeaderUtilities({
         {hydrated ? <CountBadge count={bagTotal} tone="neutral" /> : null}
       </span>
 
-      {/* Creator entry — mobile-only counterpart of the tab bar's centre
-          create button; lands on the /create picker (look | poster). */}
-      <IconButton
-        name="create"
-        aria-label={t('chrome.header.create')}
-        onClick={() => {
-          if (requireAuth('create_content')) router.push('/create');
-        }}
-        className="ml-1 md:hidden"
-      />
+      {/* Create and account entry live on the mobile tab bar; the header
+          keeps search + alerts + bag below md on ordinary routes (eBay
+          top-nav grammar — three targets max). Immersive routes without
+          the tab bar keep the account/sign-in target too — four. */}
       <Button
         variant="primary"
         size="sm"
@@ -92,16 +88,28 @@ export function HeaderUtilities({
       </Button>
 
       {isGuest ? (
-        <Button
-          variant="secondary"
-          size="md"
-          className="ml-2"
-          onClick={() => router.push('/auth')}
-        >
-          {t('chrome.tabs.signIn')}
-        </Button>
+        <>
+          <span className={hasMobileNavigation ? 'hidden' : 'md:hidden'}>
+            <IconButton
+              name="profile"
+              aria-label={t('chrome.tabs.signIn')}
+              onClick={() => router.push('/auth')}
+            />
+          </span>
+          <div className="ml-2 hidden md:block">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => router.push('/auth')}
+            >
+              {t('chrome.tabs.signIn')}
+            </Button>
+          </div>
+        </>
       ) : (
-        <AccountMenu />
+        <div className={hasMobileNavigation ? 'hidden md:block' : ''}>
+          <AccountMenu />
+        </div>
       )}
     </div>
   );

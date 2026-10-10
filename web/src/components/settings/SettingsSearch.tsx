@@ -7,8 +7,8 @@
  * true (route push, index sheet, or the theme toggle) — no dead rows.
  */
 
-import { useMemo, useRef } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { useMemo } from 'react';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import { SettingsRow } from './SettingsRow';
 import { filterSettingsDestinations, type SettingsDestination } from './settingsDestinations';
 
@@ -21,7 +21,6 @@ interface SettingsSearchProps {
 }
 
 export function SettingsSearch({ query, onQueryChange, onActivate }: SettingsSearchProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const searching = query.trim().length > 0;
   const results = useMemo(() => filterSettingsDestinations(query), [query]);
 
@@ -36,44 +35,22 @@ export function SettingsSearch({ query, onQueryChange, onActivate }: SettingsSea
   return (
     <>
       <div className="mb-6 px-4 sm:px-5" role="search">
-        <label className="relative block">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-            <Icon name="search" size={18} />
-          </span>
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && searching) {
-                e.preventDefault();
-                onQueryChange('');
-              } else if (e.key === 'Enter' && results.length > 0) {
-                // Flat-list grammar: Enter activates the top result.
-                e.preventDefault();
-                onActivate(results[0]);
-              }
-            }}
-            placeholder="Search settings"
-            aria-label="Search settings"
-            autoComplete="off"
-            className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-10 pr-10 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised"
-          />
-          {searching ? (
-            <button
-              type="button"
-              aria-label="Clear settings search"
-              onClick={() => {
-                onQueryChange('');
-                inputRef.current?.focus();
-              }}
-              className="pressable absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-text-muted"
-            >
-              <Icon name="close" size={16} />
-            </button>
-          ) : null}
-        </label>
+        <ScopedSearchField
+          value={query}
+          onChange={onQueryChange}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && searching) {
+              e.preventDefault();
+              onQueryChange('');
+            } else if (e.key === 'Enter' && results.length > 0) {
+              // Flat-list grammar: Enter activates the top result.
+              e.preventDefault();
+              onActivate(results[0]);
+            }
+          }}
+          placeholder="Search settings"
+          aria-label="Search settings"
+        />
       </div>
 
       <p role="status" aria-live="polite" className="sr-only">

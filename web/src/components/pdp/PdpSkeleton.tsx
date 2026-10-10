@@ -31,7 +31,7 @@ export function PdpSkeleton() {
               ))}
             </div>
             <div className="min-w-0 flex-1">
-              <Skeleton className="aspect-portrait w-full rounded-xl lg:max-h-[75vh]" />
+              <Skeleton className="aspect-portrait w-full rounded-xl lg:aspect-auto lg:h-[min(720px,calc(100svh-180px))]" />
               {/* Mobile thumb rail — mirrors the below-stage strip */}
               <div className="mt-2 flex gap-2 overflow-hidden lg:hidden" aria-hidden>
                 {Array.from({ length: 4 }).map((_, i) => (

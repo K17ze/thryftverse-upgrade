@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { siteOrigin } from '@/lib/seo/siteOrigin';
 
 /**
  * Public static routes only. Entity URLs (listings, profiles, auctions,
@@ -27,9 +28,9 @@ const STATIC_ROUTES = [
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.thryftverse.com';
+  const origin = siteOrigin();
   return STATIC_ROUTES.map((path) => ({
-    url: `${siteUrl}${path}`,
+    url: `${origin}${path}`,
     lastModified: new Date(),
     changeFrequency: path === '/' ? 'daily' : 'weekly',
   }));

@@ -100,8 +100,9 @@ export function CategoryClient({ slug }: { slug: string }) {
   useEffect(() => {
     syncLoadedPageCount(isPlaceholderData ? 0 : (data?.pageCount ?? 0));
   }, [data?.pageCount, isPlaceholderData, syncLoadedPageCount]);
-  const totalPages =
-    data?.total != null ? Math.ceil(data.total / BROWSE_PAGE_SIZE) : null;
+  const countPending = DATA_MODE === 'live' && (isPlaceholderData || JSON.stringify(queryFilters) !== JSON.stringify(effectiveFilters));
+  const surfaceTotal = countPending || isError ? null : data?.total ?? null;
+  const totalPages = surfaceTotal != null ? Math.ceil(surfaceTotal / BROWSE_PAGE_SIZE) : null;
 
   // Save-search (native BrowseScreen parity) — the category is the saved
   // scope, carried as a canonical category facet slug so the saved row
@@ -220,9 +221,11 @@ export function CategoryClient({ slug }: { slug: string }) {
         key={slug}
         listings={listings}
         isLoading={isLoading}
+        countPending={countPending}
         isError={isError}
         onRetry={() => void refetch()}
         filters={effectiveFilters}
+        requestFilters={queryFilters}
         onFiltersChange={setFilters}
         hideCategoryFilter
         // The price histogram rides the same server scope the listing
@@ -236,7 +239,7 @@ export function CategoryClient({ slug }: { slug: string }) {
         // Fixture mode counts the filtered set itself — the fixture
         // total skips the client-only colour facet, so it could exceed
         // what the grid shows. Same honesty rule as /search.
-        totalCount={DATA_MODE === 'live' ? (data?.total ?? null) : null}
+        totalCount={DATA_MODE === 'live' ? surfaceTotal : null}
         hasMore={DATA_MODE === 'live' && hasNextPage === true}
         onLoadMore={loadMore}
         isLoadingMore={isFetchingNextPage}

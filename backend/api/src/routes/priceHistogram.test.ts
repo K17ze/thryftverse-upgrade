@@ -26,7 +26,7 @@ import Fastify from "fastify";
 import type { Pool, QueryResult, QueryResultRow } from "pg";
 
 import { registerSearchExtendedRoutes } from "./searchExtended.js";
-import { createMockRedis } from "../lib/searchCache.js";
+import { createMockRedis, getCachedPriceHistogram, setCachedPriceHistogram } from "../lib/searchCache.js";
 
 function empty<T extends QueryResultRow>(): QueryResult<T> {
   return { rows: [] as T[], rowCount: 0 } as QueryResult<T>;
@@ -66,17 +66,40 @@ function fakeDb(matcher: (text: string) => QueryResult | undefined) {
   return db;
 }
 
-async function buildApp(db: ReturnType<typeof fakeDb>) {
+async function buildApp(db: ReturnType<typeof fakeDb>, redis = createMockRedis()) {
   const app = Fastify();
   registerSearchExtendedRoutes({
     app,
     db: db as unknown as Pool,
     readDb: db as unknown as Pool,
-    redis: createMockRedis(),
+    redis,
   });
   await app.ready();
   return app;
 }
+
+test("shared predicate policy isolates histogram caches while preserving legacy keys", async (t) => {
+  const redis = createMockRedis();
+  const params = { q: "nike", buckets: 20, filters: { includeSold: false, sustainableOnly: false } };
+  await setCachedPriceHistogram(redis, params, {
+    ok: true, currency: "GBP", minPence: 99999, maxPence: 99999,
+    bucketWidthPence: null, buckets: [],
+  });
+  assert.equal((await getCachedPriceHistogram(redis, { ...params, policyVersion: undefined }))?.minPence, 99999);
+  assert.equal(await getCachedPriceHistogram(redis, { ...params, policyVersion: "listing-predicate-v1" }), null);
+  const db = fakeDb((sql) => isStatsQuery(sql)
+    ? rows([{ min_pence: "1000", max_pence: "1000", n: 3 }]) : undefined);
+  const app = await buildApp(db, redis);
+  t.after(() => app.close());
+  const response = await app.inject('/search/price-histogram?q=nike');
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().minPence, 1000);
+  assert.equal(db.statsCalls().length, 1);
+  const next = await app.inject('/search/price-histogram?q=nike');
+  assert.equal(next.json().fromCache, true);
+  assert.equal(await getCachedPriceHistogram(redis, { ...params, policyVersion: "listing-predicate-v2" }), null);
+  assert.equal((await getCachedPriceHistogram(redis, params))?.minPence, 99999);
+});
 
 interface HistogramBody {
   ok: boolean;

@@ -17,7 +17,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { AppIconName } from '@/components/ui/Icon';
-import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
+import { ClosetGrid, ClosetGridSkeleton, CLOSET_GRID_CLASS_NAME } from '@/components/profile/ClosetGrid';
 import { EditableClosetTile } from './EditableClosetTile';
 import { ClosetFilterControls } from './ClosetFilterControls';
 import {
@@ -108,7 +108,7 @@ export function ClosetListingsSection({
           compact
         />
       ) : editable ? (
-        <div className="grid grid-cols-2 gap-[max(4px,var(--density-row-gap))] px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5 xl:grid-cols-6">
+        <div className={CLOSET_GRID_CLASS_NAME}>
           {filtered.map((item) => (
             <EditableClosetTile key={item.id} item={item} />
           ))}

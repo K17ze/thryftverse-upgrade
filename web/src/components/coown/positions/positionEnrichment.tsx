@@ -6,12 +6,15 @@ import { Sparkline } from '../Sparkline';
 
 export interface PositionRow {
   position: CoOwnPosition;
-  asset: CoOwnAsset;
-  /** units × last trade price. */
-  value: number;
-  /** (last − avg entry) × units — honest unrealised P&L. */
-  plGbp: number;
-  plPct: number;
+  /** Optional discovery metadata; a holding never depends on this join. */
+  asset?: CoOwnAsset;
+  title: string;
+  imageUrl: string | null;
+  mark: number | null;
+  cost: number | null;
+  value: number | null;
+  plGbp: number | null;
+  plPct: number | null;
 }
 
 export type SortKey = 'name' | 'value' | 'pl';
@@ -38,9 +41,9 @@ export function issuerName(asset: CoOwnAsset): string {
  *  (the position row only renders against a joined asset row). */
 export function ownershipPct(
   position: CoOwnPosition,
-  asset: CoOwnAsset,
+  asset?: CoOwnAsset,
 ): number | null {
-  if (asset.totalUnits <= 0 || position.units <= 0) return null;
+  if (!asset || asset.totalUnits <= 0 || position.units <= 0) return null;
   const pct = (position.units / asset.totalUnits) * 100;
   if (!Number.isFinite(pct) || pct <= 0) return null;
   return pct;

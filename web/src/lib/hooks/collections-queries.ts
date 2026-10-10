@@ -5,10 +5,9 @@
  * collection store in fixture mode, mirroring the mobile store's collections
  * slice. Live mode reads/writes `/collections` on the shared backend.
  *
- * Write honesty: every live mutation is optimistic with revert-on-failure —
- * the cache moves now, a failed write snaps back and the error is rethrown
- * so the caller toasts the real outcome. Nothing here swallows: a failed
- * rename/privacy/membership/delete must never read as success.
+ * Membership writes commit independently per item. Batches wait for every
+ * response, mirror acknowledged changes and reconcile server truth even
+ * after a partial failure; they never restore an obsolete list snapshot.
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +20,8 @@ import { patchCollectionFixture } from '@/components/profile/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
 import * as collectionsService from '@/lib/api/services/collections';
 import { useCollectionEdits, withItemsAdded, withoutItemIds } from '@/lib/store/collectionEdits';
+import { ApiRequestError } from '@/lib/api/http';
+import { sessionEpoch } from '@/lib/session/identityEpoch';
 
 const COLLECTIONS_KEY = ['user-collections'] as const;
 
@@ -70,8 +71,34 @@ export interface CollectionPatch {
   isPrivate?: boolean;
 }
 
-/** Collection mutations — live mode posts to /collections with an
- *  optimistic cache mirror that reverts on failure; fixture mode mutates
+export class CollectionMembershipError extends Error {
+  constructor(
+    readonly confirmedCount: number,
+    readonly rejectedCount: number,
+    readonly unknownCount: number,
+  ) {
+    const message = unknownCount > 0
+      ? confirmedCount > 0
+        ? "Some items were updated. Couldn't confirm the remaining changes — refresh the collection before trying again."
+        : "Couldn't confirm these changes — refresh the collection before trying again."
+      : confirmedCount > 0
+        ? "Some items were updated; the rest couldn't be changed — try again."
+        : "Couldn't update these items — try again.";
+    super(message);
+    this.name = 'CollectionMembershipError';
+  }
+}
+
+function membershipOutcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof ApiRequestError)) return true;
+  const details = error.details;
+  if (typeof details === 'object' && details !== null &&
+      'code' in details && details.code === 'OFFLINE_WRITE_NOT_SUBMITTED') return false;
+  return error.status === undefined || error.status >= 500 || error.status === 408;
+}
+
+/** Collection mutations — metadata uses optimistic rollback; independent
+ *  membership writes mirror acknowledged results. Fixture mode mutates
  *  the cache, matching the mobile store API. */
 export function useCollectionActions() {
   const queryClient = useQueryClient();
@@ -80,6 +107,53 @@ export function useCollectionActions() {
     queryClient.setQueryData<UserCollection[]>(COLLECTIONS_KEY, (old) =>
       old ? fn(old) : old,
     );
+  };
+
+  const writeMembership = async (
+    collectionId: string,
+    listingIds: string[],
+    operation: 'add' | 'remove',
+  ): Promise<void> => {
+    const ids = [...new Set(listingIds)];
+    if (ids.length === 0) return;
+    const epoch = sessionEpoch();
+    const results = await Promise.allSettled(ids.map((listingId) =>
+      operation === 'add'
+        ? collectionsService.addToCollection(collectionId, listingId)
+        : collectionsService.removeFromCollection(collectionId, listingId),
+    ));
+    const confirmed = ids.filter((_, index) => results[index].status === 'fulfilled');
+    const rejected = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+
+    // A session switch clears the account cache. Late mutation results must
+    // never populate the next account's unscoped collection queries.
+    if (sessionEpoch() === epoch) {
+      const apply = (items: string[]) => operation === 'add'
+        ? withItemsAdded(items, confirmed)
+        : withoutItemIds(items, new Set(confirmed));
+      if (confirmed.length > 0) {
+        update((collections) => collections.map((c) =>
+          c.id === collectionId ? { ...c, itemIds: apply(c.itemIds) } : c,
+        ));
+        queryClient.setQueryData<collectionsService.ApiCollection | null>(
+          ['collection', collectionId],
+          (current) => current ? { ...current, itemIds: apply(current.itemIds) } : current,
+        );
+      }
+      // Await the full batch before reading: an early rejection must not
+      // trigger a refresh while sibling requests are still committing.
+      await Promise.allSettled([
+        queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['collection', collectionId] }),
+      ]);
+    }
+    if (rejected.length > 0) {
+      throw new CollectionMembershipError(
+        confirmed.length,
+        rejected.length,
+        rejected.filter((result) => membershipOutcomeUnknown(result.reason)).length,
+      );
+    }
   };
 
   return {
@@ -151,9 +225,8 @@ export function useCollectionActions() {
       });
     },
 
-    /** POST /collections/:id/items — membership add, optimistic mirror with
-     *  revert. Fixture mode writes the overlay store (the persistence layer
-     *  there) plus the cache mirror the hub grid reads. */
+    /** POST /collections/:id/items — settle and reconcile independent writes.
+     *  Fixture mode retains its overlay + cache persistence. */
     addItems: (collectionId: string, listingIds: string[]): Promise<void> => {
       const applyAdd = (cols: UserCollection[]): UserCollection[] =>
         cols.map((c) =>
@@ -162,20 +235,7 @@ export function useCollectionActions() {
             : c,
         );
       if (DATA_MODE === 'live') {
-        const prev = queryClient.getQueryData<UserCollection[]>(COLLECTIONS_KEY);
-        if (prev) queryClient.setQueryData(COLLECTIONS_KEY, applyAdd(prev));
-        return Promise.all(
-          listingIds.map((listingId) =>
-            collectionsService.addToCollection(collectionId, listingId),
-          ),
-        )
-          .then(() => {
-            void queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY });
-          })
-          .catch((err) => {
-            if (prev) queryClient.setQueryData(COLLECTIONS_KEY, prev);
-            throw err;
-          });
+        return writeMembership(collectionId, listingIds, 'add');
       }
       const edits = useCollectionEdits.getState();
       const current =
@@ -187,8 +247,7 @@ export function useCollectionActions() {
       return Promise.resolve();
     },
 
-    /** DELETE /collections/:id/items/:listingId — membership remove, same
-     *  optimistic + revert grammar as addItems. */
+    /** DELETE /collections/:id/items/:listingId — same settlement as addItems. */
     removeItems: (collectionId: string, listingIds: string[]): Promise<void> => {
       const drop = new Set(listingIds);
       const applyRemove = (cols: UserCollection[]): UserCollection[] =>
@@ -198,20 +257,7 @@ export function useCollectionActions() {
             : c,
         );
       if (DATA_MODE === 'live') {
-        const prev = queryClient.getQueryData<UserCollection[]>(COLLECTIONS_KEY);
-        if (prev) queryClient.setQueryData(COLLECTIONS_KEY, applyRemove(prev));
-        return Promise.all(
-          listingIds.map((listingId) =>
-            collectionsService.removeFromCollection(collectionId, listingId),
-          ),
-        )
-          .then(() => {
-            void queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY });
-          })
-          .catch((err) => {
-            if (prev) queryClient.setQueryData(COLLECTIONS_KEY, prev);
-            throw err;
-          });
+        return writeMembership(collectionId, listingIds, 'remove');
       }
       const edits = useCollectionEdits.getState();
       const current =

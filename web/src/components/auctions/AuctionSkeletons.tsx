@@ -38,27 +38,31 @@ export function AuctionRowSkeleton() {
 /** Detail skeleton — media stage left, transaction rail right. */
 export function AuctionDetailSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
-      <div className="flex flex-col gap-3">
-        <Skeleton className="aspect-product w-full rounded-xl" />
-        <div className="flex gap-2">
-          <Skeleton className="h-16 w-16 rounded-md" />
-          <Skeleton className="h-16 w-16 rounded-md" />
-        </div>
-        <Skeleton className="mt-2 h-6 w-3/4" />
-        <Skeleton className="h-4 w-40" />
+    <div className="mx-auto w-full max-w-wide pb-16">
+      <div className="flex flex-col gap-3 px-4 pt-4 sm:px-6 lg:pt-6">
+        <Skeleton className="h-7 w-3/4" />
+        <Skeleton className="h-10 w-48" />
       </div>
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-7 w-36" />
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-4 w-56" />
-        <Skeleton className="h-12 w-full rounded-lg" />
-        <div className="flex gap-2">
-          <Skeleton className="h-9 flex-1 rounded-md" />
-          <Skeleton className="h-9 flex-1 rounded-md" />
-          <Skeleton className="h-9 flex-1 rounded-md" />
+      <div className="mt-4 grid grid-cols-1 gap-8 px-4 sm:px-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
+        <div className="flex flex-col gap-3">
+          <Skeleton className="aspect-product w-full rounded-xl lg:aspect-auto lg:h-[min(720px,calc(100svh-180px))]" />
+          <div className="flex gap-2">
+            <Skeleton className="h-16 w-16 rounded-md" />
+            <Skeleton className="h-16 w-16 rounded-md" />
+          </div>
         </div>
-        <Skeleton className="h-13 w-full rounded-md" />
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-7 w-36" />
+          <Skeleton className="h-9 w-40" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <div className="flex gap-2">
+            <Skeleton className="h-9 flex-1 rounded-md" />
+            <Skeleton className="h-9 flex-1 rounded-md" />
+            <Skeleton className="h-9 flex-1 rounded-md" />
+          </div>
+          <Skeleton className="h-13 w-full rounded-md" />
+        </div>
       </div>
     </div>
   );

@@ -64,6 +64,7 @@ export function WalletActivityHub({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
+            aria-label="Search transactions by item or keyword"
             placeholder="Search transactions by item or keyword…"
             className="h-10 w-full rounded-md border border-border bg-input pl-9 pr-3 text-caption text-text-primary placeholder:text-text-muted focus:border-brand"
           />

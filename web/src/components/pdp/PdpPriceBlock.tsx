@@ -5,19 +5,33 @@
  * all-in price total decomposed the Vinted way (item + Buyer Protection
  * fee = total, all contract numbers — the fee is the server-declared
  * priceWithProtection minus the row price, never a client-guessed rate),
- * structured facts grid (Condition, Size, Category), and size guide
- * modal trigger.
+ * and the Item details module (Condition, Size, Category, size guide
+ * trigger).
  *
  * The Condition fact is a disclosure, not just a value (eBay VI grammar):
  * its affordance expands the canonical grade definition plus the
  * seller's own condition notes where the listing declares them — the
  * terms are decided before the CTA, not discovered below the fold.
+ *
+ * Item details is a titled module, not a hairline band. It used to be a
+ * three-cell row bounded by two rules with nothing naming it, with the
+ * size-guide control sitting outside it as a fourth row — the row-stack
+ * idiom the design-language register calls out (gap register D4), and the
+ * one block on this page that the benchmarks all name: eBay's item page
+ * has an "Item specifics" module after the buy box, Vinted's has
+ * "Details". The column already titles its other module ("Delivery and
+ * returns") with the same heading role, so this now reads as two modules
+ * in one column rather than a stack of ruled rows. The size guide moved
+ * to the Size cell it explains, and the condition expansion took the
+ * same in-place panel the Buyer Protection row in this column already
+ * uses — the house treatment for an expansion, not a new one.
  */
 
 import { useState } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
+import { listingIdentity } from '@/lib/utils/listingAlt';
 import { CONDITION_META } from './PdpAbout';
 
 interface PdpPriceBlockProps {
@@ -67,13 +81,8 @@ export function PdpPriceBlock({
       {listing.promoted ? (
         <span className="text-meta text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
       ) : null}
-      {listing.brand ? (
-        <span className="text-body font-semibold text-text-secondary">
-          {listing.brand}
-        </span>
-      ) : null}
-      <h1 className="mt-0.5 text-item-title font-semibold text-text-primary sm:text-screen-title">
-        {listing.title}
+      <h1 className="mt-0.5 text-screen-title font-semibold text-text-primary">
+        {listingIdentity(listing.title, listing.brand ?? null)}
       </h1>
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -101,26 +110,19 @@ export function PdpPriceBlock({
           const protectionFee =
             Math.round((listing.priceWithProtection! - listing.price) * 100) / 100;
           return (
-            <p className="mt-1.5 flex items-center gap-1.5 text-body text-text-secondary">
-              <Icon name="shieldCheck" size={16} className="shrink-0 text-commerce-trust" />
+            <p className="mt-1.5 flex items-baseline gap-1.5 text-body text-text-secondary">
+              <Icon name="shieldCheck" size={16} className="shrink-0 self-center text-commerce-trust" />
+              <span>
+                <span className="tnum font-semibold text-text-primary">
+                  {formatPrice(listing.priceWithProtection)}
+                </span>{' '}
+                incl. Buyer Protection
+              </span>
               {protectionFee > 0 ? (
-                <span>
-                  <span className="tnum">
-                    {formatPrice(listing.price)} + {formatPrice(protectionFee)}
-                  </span>{' '}
-                  Buyer Protection ={' '}
-                  <span className="tnum font-semibold text-text-primary">
-                    {formatPrice(listing.priceWithProtection)}
-                  </span>
+                <span className="tnum text-caption text-text-muted">
+                  {formatPrice(protectionFee)} protection fee
                 </span>
-              ) : (
-                <span>
-                  <span className="tnum font-semibold text-text-primary">
-                    {formatPrice(listing.priceWithProtection)}
-                  </span>{' '}
-                  incl. Buyer Protection
-                </span>
-              )}
+              ) : null}
             </p>
           );
         })()
@@ -135,68 +137,84 @@ export function PdpPriceBlock({
         </p>
       ) : null}
 
-      {/* Facts grid — the condition cell carries the disclosure
-          affordance: definition + seller notes expand in place inside
-          the same ledger block. */}
-      <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-border-subtle py-4">
-        {facts.map((f) => (
-          <div key={f.label}>
-            <dt className="text-meta text-text-muted">{f.label}</dt>
-            <dd
-              className={`mt-0.5 text-body font-medium capitalize text-text-primary ${
-                f.label === 'Condition' && canDisclose ? '' : 'clamp-1'
-              }`}
-            >
-              {f.label === 'Condition' && canDisclose ? (
-                <button
-                  type="button"
-                  aria-expanded={conditionOpen}
-                  onClick={() => setConditionOpen((v) => !v)}
-                  className="pressable -ml-1 inline-flex items-center gap-1 rounded-md px-1 text-left font-medium text-text-primary hover:text-text-secondary"
+      {/* Item details — a titled module, not a ruled band. The heading and
+          the spacing are what make it one thing; the rules came off.
+          The condition cell carries the disclosure affordance: definition
+          + seller notes expand in place, inside the same module, on the
+          panel treatment this column already uses for Buyer Protection. */}
+      <section className="mt-5" aria-labelledby="pdp-item-details">
+        <h2 id="pdp-item-details" className="text-item-title font-semibold text-text-primary">
+          Item details
+        </h2>
+        <dl className="mt-3 grid grid-cols-3 gap-3">
+          {facts.map((f) => {
+            const disclose = f.label === 'Condition' && canDisclose;
+            /* The guide stays inside the Size cell's <dd>, not as a third
+               child of the dl's wrapper div — axe's definition-list rule
+               requires those wrappers to hold only a dt/dd pair, and a
+               control is description of the term, not a sibling of it. */
+            const withGuide = f.label === 'Size' && hasSizeGuide;
+            return (
+              <div key={f.label}>
+                <dt className="text-caption text-text-muted">{f.label}</dt>
+                <dd
+                  className={`mt-0.5 text-body font-medium capitalize text-text-primary ${
+                    disclose || withGuide ? '' : 'clamp-1'
+                  }`}
                 >
-                  <span className="capitalize">{f.value}</span>
-                  <Icon
-                    name={conditionOpen ? 'chevronUp' : 'info'}
-                    size={14}
-                    className="shrink-0 text-text-muted"
-                  />
-                </button>
-              ) : (
-                f.value
-              )}
-            </dd>
-          </div>
-        ))}
-        {conditionOpen && canDisclose ? (
-          <div className="col-span-3 border-t border-border-subtle pt-3">
-            {conditionMeta ? (
-              <p className="text-caption leading-relaxed text-text-secondary">
-                {conditionMeta.definition}
-              </p>
-            ) : null}
-            {sellerNotes ? (
-              <p className="mt-1 text-caption leading-relaxed text-text-secondary">
-                <span className="font-medium text-text-primary">
-                  Seller notes ·{' '}
-                </span>
-                {sellerNotes}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </dl>
-
-      {/* Size guide link */}
-      {hasSizeGuide ? (
-        <button
-          type="button"
-          onClick={onOpenSizeGuide}
-          className="pressable -ml-2 mt-1 inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
-        >
-          <Icon name="scan" size={14} className="shrink-0" />
-          Size guide
-        </button>
-      ) : null}
+                  {disclose ? (
+                    <button
+                      type="button"
+                      aria-expanded={conditionOpen}
+                      onClick={() => setConditionOpen((v) => !v)}
+                      className="pressable -ml-2 -my-1.5 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-left font-medium text-text-primary hover:text-text-secondary"
+                    >
+                      <span className="capitalize">{f.value}</span>
+                      <Icon
+                        name={conditionOpen ? 'chevronUp' : 'info'}
+                        size={14}
+                        className="shrink-0 text-text-muted"
+                      />
+                    </button>
+                  ) : (
+                    <span className={withGuide ? 'block' : undefined}>{f.value}</span>
+                  )}
+                  {/* The guide belongs with the size it describes (Vinted
+                     puts it under the size row); it used to sit outside the
+                     block as its own row. */}
+                  {withGuide ? (
+                    <button
+                      type="button"
+                      onClick={onOpenSizeGuide}
+                      className="pressable -ml-2 mt-1 flex min-h-11 items-center gap-1.5 rounded-md px-2 text-caption font-semibold text-text-secondary hover:text-text-primary"
+                    >
+                      <Icon name="scan" size={14} className="shrink-0" />
+                      Size guide
+                    </button>
+                  ) : null}
+                </dd>
+              </div>
+            );
+          })}
+          {conditionOpen && canDisclose ? (
+            <div className="col-span-3 mt-1 rounded-lg bg-surface-alt p-3.5">
+              {conditionMeta ? (
+                <p className="text-caption leading-relaxed text-text-secondary">
+                  {conditionMeta.definition}
+                </p>
+              ) : null}
+              {sellerNotes ? (
+                <p className="mt-1 text-caption leading-relaxed text-text-secondary">
+                  <span className="font-medium text-text-primary">
+                    Seller notes ·{' '}
+                  </span>
+                  {sellerNotes}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </dl>
+      </section>
     </div>
   );
 }

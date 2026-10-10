@@ -4,10 +4,10 @@
  * RefinementRail — the desktop (lg+) refinement column behind search,
  * category and browse results. eBay grammar: collapsible facet groups
  * (Category, Brand, Size, Colour, Condition, Show, Price), each option
- * carrying its real count from the current result set, "Show more" past
+ * carrying its count from the held result set, "Show more" past
  * six options. Brand/size/category/colour are multi-select checkboxes —
  * union semantics like the mobile sheet. Counts come from facetCounts.ts
- * — what the grid would show on click, never a fabricated tally. Mobile
+ * — page-local counts, not catalogue-wide prospective totals. Mobile
  * keeps the sheet/toolbar pattern.
  */
 
@@ -27,9 +27,14 @@ import {
   saleFacetCount,
   soldFacetCount,
   type FacetOption,
+  type FacetMatchMode,
 } from './facetCounts';
 import { FacetOptionRow } from './FacetOptionRow';
 import { PriceRangeField } from '@/components/filters/PriceRangeField';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
+import { facetOptionSearchSummary, matchingFacetOptions } from '@/components/filters/facetOptionSearch';
+import { catalogueFacetOptions, toggleCatalogueValue } from './catalogueFacetOptions';
+import { CatalogueFacetStatus, type CatalogueFacetState } from './CatalogueFacetStatus';
 
 const MAX_VISIBLE = 6;
 
@@ -56,6 +61,10 @@ export interface RailNavigation {
 }
 
 interface RefinementRailProps {
+  catalogueFacets?: CatalogueFacetState;
+  limitedCatalogueScope?: boolean;
+  countsKnown?: boolean;
+  matchMode?: FacetMatchMode;
   /** The current result set — facet counts derive from this, unfiltered. */
   listings: Listing[];
   filters: ListingFilters;
@@ -109,10 +118,16 @@ export function RefinementRail({
   loading,
   activeCount,
   onClearAll,
+  matchMode = 'substring',
+  countsKnown = true,
+  catalogueFacets,
+  limitedCatalogueScope = false,
 }: RefinementRailProps) {
   const navigationName = useId();
+  const optionStatusId = useId();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expandedOptions, setExpandedOptions] = useState<Record<string, boolean>>({});
+  const [optionSearch, setOptionSearch] = useState<Record<string, string>>({});
   const railRef = useRef<HTMLDivElement>(null);
   // Clear-all unmounts its own button the moment the write lands —
   // remember the intent so focus lands on the first facet group instead
@@ -154,8 +169,8 @@ export function RefinementRail({
 
     if (!hideCategory) {
       // Selected slugs that aren't present in the result set stay visible
-      // (honest 0) so they can be unchecked here.
-      const catOptions = categoryFacets(listings, filters, categoryNames, categoryCanonical);
+      // so they can be unchecked here. Unconfirmed counts render as unknown.
+      const catOptions = categoryFacets(listings, filters, categoryNames, categoryCanonical, matchMode);
       for (const slug of filters.categories) {
         const canonical = categoryCanonical.get(slug.toLowerCase()) ?? slug.toLowerCase();
         if (!catOptions.some((o) => o.value === canonical)) {
@@ -195,25 +210,25 @@ export function RefinementRail({
       {
         key: 'size',
         title: 'Size',
-        options: optionsWithSelected(listings, filters, 'size'),
+        options: catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.sizes, filters.sizes, 'size', !catalogueFacets.pending && !catalogueFacets.failed) : optionsWithSelected(listings, filters, 'size', matchMode),
         isSelected: (o) =>
-          filters.sizes.some((s) => s.trim().toLowerCase() === o.value),
+          filters.sizes.some((s) => catalogueFacets ? s === o.value : s.trim().toLowerCase() === o.value),
         toggle: (o) =>
-          onChange({ ...filters, sizes: toggleValue(filters.sizes, o.label) }),
+          onChange({ ...filters, sizes: catalogueFacets ? toggleCatalogueValue(filters.sizes, o.value) : toggleValue(filters.sizes, o.label) }),
       },
       {
         key: 'brand',
         title: 'Brand',
-        options: optionsWithSelected(listings, filters, 'brand'),
+        options: catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.brands, filters.brands, 'brand', !catalogueFacets.pending && !catalogueFacets.failed) : optionsWithSelected(listings, filters, 'brand', matchMode),
         isSelected: (o) =>
-          filters.brands.some((b) => b.trim().toLowerCase() === o.value),
+          filters.brands.some((b) => catalogueFacets ? b === o.value : b.trim().toLowerCase() === o.value),
         toggle: (o) =>
-          onChange({ ...filters, brands: toggleValue(filters.brands, o.label) }),
+          onChange({ ...filters, brands: catalogueFacets ? toggleCatalogueValue(filters.brands, o.value) : toggleValue(filters.brands, o.label) }),
       },
       {
         key: 'colour',
         title: 'Colour',
-        options: colourFacets(listings, filters),
+        options: colourFacets(listings, filters, matchMode),
         isSelected: (o) =>
           filters.colours.some((c) => c.toLowerCase() === o.value.toLowerCase()),
         toggle: (o) =>
@@ -222,7 +237,7 @@ export function RefinementRail({
       {
         key: 'condition',
         title: 'Condition',
-        options: conditionFacets(listings, filters),
+        options: conditionFacets(listings, filters, matchMode),
         isSelected: (o) => filters.conditions.includes(o.label as ListingCondition),
         toggle: (o) => {
           const c = o.label as ListingCondition;
@@ -244,22 +259,22 @@ export function RefinementRail({
           {
             value: 'sale',
             label: 'On sale',
-            count: saleFacetCount(listings, filters),
+            count: saleFacetCount(listings, filters, matchMode),
           },
           {
             value: 'offers',
             label: 'Open to offers',
-            count: offersFacetCount(listings, filters),
+            count: offersFacetCount(listings, filters, matchMode),
           },
           {
             value: 'freeship',
             label: 'Free delivery',
-            count: freeDeliveryFacetCount(listings, filters),
+            count: freeDeliveryFacetCount(listings, filters, matchMode),
           },
           {
             value: 'sold',
             label: 'Sold items',
-            count: soldFacetCount(listings, filters),
+            count: soldFacetCount(listings, filters, matchMode),
           },
         ],
         isSelected: (o) =>
@@ -282,7 +297,7 @@ export function RefinementRail({
     );
 
     return g;
-  }, [listings, filters, hideCategory, categoryNames, categoryCanonical, onChange]);
+  }, [listings, filters, hideCategory, categoryNames, categoryCanonical, onChange, matchMode, catalogueFacets]);
 
   // Groups with no refinements under the current combination disappear —
   // an empty facet list is noise, not honesty. The Show group stays while
@@ -290,26 +305,27 @@ export function RefinementRail({
   // ("On sale", "Sold items") remain discoverable.
   const activeGroups = groups.filter(
     (g) =>
-      g.options.length > 0 &&
+      (g.options.length > 0 || g.key in optionSearch || (!!catalogueFacets && (g.key === 'brand' || g.key === 'size'))) &&
       (g.key !== 'sold' ||
-        g.options.some((o) => o.count > 0 || g.isSelected(o))),
+        g.options.some((o) => (o.count ?? 0) > 0 || g.isSelected(o))),
   );
 
   return (
     <div ref={railRef} className="pb-4">
+      {catalogueFacets ? <CatalogueFacetStatus state={catalogueFacets} limitedScope={limitedCatalogueScope} /> : null}
       {/* No "Refine" heading — the groups label themselves. The row only
           exists to host Clear all, and only while two or more facets are
           applied (eBay reset rule — a single selection is removed by its
           own checkbox, so a bulk clear beside it is noise). */}
       {activeCount > 1 ? (
-        <div className="flex h-9 items-center justify-end">
+        <div className="flex h-11 items-center justify-end">
           <button
             type="button"
             onClick={() => {
               clearFocusPending.current = true;
               onClearAll();
             }}
-            className="pressable rounded-md px-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+            className="pressable h-full rounded-md px-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
           >
             Clear all
           </button>
@@ -402,10 +418,14 @@ export function RefinementRail({
           : activeGroups.map((group) => {
           const isCollapsed = collapsed[group.key] ?? false;
           const showAll = expandedOptions[group.key] ?? false;
-          const visible = showAll
-            ? group.options
-            : group.options.slice(0, MAX_VISIBLE);
-          const hidden = group.options.length - visible.length;
+          const searchable = (group.key === 'brand' || group.key === 'size') &&
+            (group.options.length > MAX_VISIBLE || group.key in optionSearch);
+          const query = optionSearch[group.key] ?? '';
+          const searching = query.trim().length > 0;
+          const matches = matchingFacetOptions(group.options, query);
+          const visible = searching || showAll ? matches : matches.slice(0, MAX_VISIBLE);
+          const selected = group.options.filter(group.isSelected).length;
+          const statusId = `${optionStatusId}-${group.key}`;
 
           return (
             <li key={group.key} className="py-1.5">
@@ -419,6 +439,12 @@ export function RefinementRail({
               >
                 <span className="text-body font-semibold text-text-primary">
                   {group.title}
+                  {selected > 0 ? (
+                    <span className="tnum ml-1.5 text-caption font-normal text-text-muted">
+                      {selected}
+                      <span className="sr-only"> selected</span>
+                    </span>
+                  ) : null}
                 </span>
                 <Icon
                   name="chevronUp"
@@ -431,17 +457,37 @@ export function RefinementRail({
 
               {!isCollapsed ? (
                 <>
-                  <ul className="mt-0.5">
+                  {searchable ? <ScopedSearchField
+                    value={query}
+                    aria-label={`Search ${group.title.toLowerCase()} options`}
+                    aria-describedby={searching ? statusId : undefined}
+                    placeholder={`Find a ${group.title.toLowerCase()}`}
+                    clearLabel={`Clear ${group.title.toLowerCase()} search`}
+                    className="my-2"
+                    onFocus={() => setOptionSearch((current) => ({ ...current, [group.key]: current[group.key] ?? '' }))}
+                    onChange={(value) => setOptionSearch((current) => ({ ...current, [group.key]: value }))}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Escape' || !query) return;
+                      event.preventDefault(); event.stopPropagation();
+                      setOptionSearch((current) => ({ ...current, [group.key]: '' }));
+                    }}
+                  /> : null}
+                  {searchable ? <p id={statusId} role="status" aria-atomic="true" className={searching ? 'mb-1 text-caption text-text-secondary' : 'sr-only'}>
+                    {searching ? facetOptionSearchSummary(group.key === 'brand' ? 'brand' : 'size', matches.length, selected) : ''}
+                  </p> : null}
+                  <ul className="mt-0.5" aria-label={`${group.title} options`}>
                     {visible.map((o) => (
                       <FacetOptionRow
                         key={o.value}
                         option={o}
+                        countsKnown={catalogueFacets && (group.key === 'brand' || group.key === 'size') ? !catalogueFacets.pending && !catalogueFacets.failed : countsKnown}
                         selected={group.isSelected(o)}
                         onToggle={() => group.toggle(o)}
                       />
                     ))}
                   </ul>
-                  {hidden > 0 ? (
+                  {catalogueFacets && group.options.length === 0 && (group.key === 'brand' || group.key === 'size') ? <p className="py-2 text-caption text-text-muted">{catalogueFacets.pending ? 'Loading options…' : catalogueFacets.failed ? 'Options unavailable' : 'No options available'}</p> : null}
+                  {!searching && group.options.length > MAX_VISIBLE ? (
                     <button
                       type="button"
                       onClick={() =>
@@ -453,7 +499,9 @@ export function RefinementRail({
                       aria-expanded={showAll}
                       className="pressable mt-0.5 flex h-8 items-center gap-1 rounded-md px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
                     >
-                      {showAll ? 'Show less' : `Show ${hidden} more`}
+                      {showAll
+                        ? 'Show less'
+                        : `Show ${group.options.length - MAX_VISIBLE} more`}
                       <Icon name={showAll ? 'chevronUp' : 'chevronDown'} size={14} />
                     </button>
                   ) : null}

@@ -41,7 +41,7 @@ export function PdpSellerCard({
   if (!sellerUsername) return null;
 
   return (
-    <div className="flex items-center gap-3 border-b border-border-subtle py-4">
+    <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle py-4">
       <Link
         href={`/u/${sellerUsername}`}
         aria-label={`Open @${sellerUsername}'s shop`}
@@ -66,7 +66,7 @@ export function PdpSellerCard({
           ) : null}
         </p>
         {typeof seller?.rating === 'number' || typeof sellerTrust?.rating === 'number' ? (
-          <p className="mt-0.5 flex items-center gap-1 text-meta text-text-secondary">
+          <p className="mt-0.5 flex items-center gap-1 text-caption text-text-secondary">
             <Icon name="star" filled size={12} className="text-rating-star" />
             <span className="tnum">
               {(seller?.rating ?? sellerTrust?.rating ?? 0).toFixed(1)}
@@ -83,7 +83,7 @@ export function PdpSellerCard({
         (sellerTrust.responseTimeLabel ||
           sellerTrust.completedSales ||
           sellerTrust.memberSince) ? (
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-meta text-text-muted">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-text-muted">
             {sellerTrust.responseTimeLabel ? (
               <span>Usually responds in {sellerTrust.responseTimeLabel}</span>
             ) : null}

@@ -11,6 +11,7 @@ import {
 } from './positions/positionEnrichment';
 import { PositionSortControls } from './positions/PositionSortControls';
 import { PositionTableRow } from './positions/PositionTableRow';
+import { sortPortfolioRows } from './portfolio/portfolioViewModel';
 
 export type { PositionRow };
 
@@ -21,16 +22,7 @@ export function PositionsTable({ rows }: { rows: PositionRow[] }) {
   const [sortDir, setSortDir] = useState<SortDir>('desc');
 
   const sorted = useMemo(() => {
-    const dir = sortDir === 'asc' ? 1 : -1;
-    const list = [...rows];
-    if (sortKey === 'name') {
-      list.sort((a, b) => dir * a.asset.title.localeCompare(b.asset.title));
-    } else if (sortKey === 'pl') {
-      list.sort((a, b) => dir * (a.plGbp - b.plGbp));
-    } else {
-      list.sort((a, b) => dir * (a.value - b.value));
-    }
-    return list;
+    return sortPortfolioRows(rows, sortKey, sortDir);
   }, [rows, sortKey, sortDir]);
 
   const onSort = (key: SortKey) => {
@@ -44,7 +36,7 @@ export function PositionsTable({ rows }: { rows: PositionRow[] }) {
 
   // One batched price-history read for every row's 1M sparkline —
   // a per-row hook would fan out N requests per render pass.
-  const assetIds = useMemo(() => rows.map((r) => r.asset.id), [rows]);
+  const assetIds = useMemo(() => rows.map((r) => r.position.assetId), [rows]);
   const historyMap = usePriceHistoryMap(assetIds, '1M');
   const candlesById = useMemo(
     () => new Map(historyMap.map((h) => [h.assetId, h.candles] as const)),
@@ -65,7 +57,7 @@ export function PositionsTable({ rows }: { rows: PositionRow[] }) {
   }
 
   return (
-    <section aria-label="Positions">
+    <div>
       <PositionSortControls
         sortKey={sortKey}
         sortDir={sortDir}
@@ -75,12 +67,12 @@ export function PositionsTable({ rows }: { rows: PositionRow[] }) {
       <ul className="divide-y divide-border-subtle">
         {sorted.map((row) => (
           <PositionTableRow
-            key={row.asset.id}
+            key={row.position.assetId}
             row={row}
-            candles={candlesById.get(row.asset.id) ?? []}
+            candles={candlesById.get(row.position.assetId) ?? []}
           />
         ))}
       </ul>
-    </section>
+    </div>
   );
 }

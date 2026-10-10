@@ -1,7 +1,7 @@
 import React from 'react';
 import type { SellerAnalyticsView } from '@/lib/hooks/seller-queries';
 import {
-  calculateStepPct,
+  calculateSharePct,
   FunnelRow,
   SectionTitle,
 } from './SellerAnalyticsPrimitives';
@@ -15,20 +15,20 @@ export function SellerAnalyticsFunnelSection({
 }) {
   return (
     <section className="mt-10 lg:mt-0" aria-labelledby="analytics-funnel">
-      <SectionTitle>Demand funnel</SectionTitle>
+      <SectionTitle id="analytics-funnel">Demand</SectionTitle>
       {funnelBase ? (
         <ul className="mt-4 space-y-3">
           <FunnelRow
             label="Views"
             value={data.viewsTotal}
             widthPct={100}
-            stepPct={null}
+            sharePct={null}
           />
           <FunnelRow
             label="Likes"
             value={data.likesTotal}
             widthPct={(data.likesTotal / funnelBase) * 100}
-            stepPct={calculateStepPct(data.likesTotal, data.viewsTotal)}
+            sharePct={calculateSharePct(data.likesTotal, funnelBase)}
           />
           <FunnelRow
             label="Offers received"
@@ -38,16 +38,13 @@ export function SellerAnalyticsFunnelSection({
                 ? (data.offersReceived / funnelBase) * 100
                 : 0
             }
-            stepPct={calculateStepPct(data.offersReceived, data.likesTotal)}
+            sharePct={calculateSharePct(data.offersReceived, funnelBase)}
           />
           <FunnelRow
             label="Orders"
             value={data.ordersTotal}
             widthPct={(data.ordersTotal / funnelBase) * 100}
-            stepPct={calculateStepPct(
-              data.ordersTotal,
-              data.offersReceived ?? data.likesTotal,
-            )}
+            sharePct={calculateSharePct(data.ordersTotal, funnelBase)}
           />
         </ul>
       ) : (

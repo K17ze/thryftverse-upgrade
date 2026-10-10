@@ -18,14 +18,14 @@
  * before localStorage truth lands — createdMoodboards included.
  */
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useCollectionEdits, type CollectionOverlay } from '@/lib/store/collectionEdits';
 import { useMoodboardEdits, type MoodboardOverlay } from '@/lib/store/moodboards';
 import { useHydrated } from '@/lib/store/useStore';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
 import type { Moodboard } from '@/lib/contracts/domain';
-import { useMyMoodboards } from '@/lib/hooks/moodboard-queries';
+import { useMyMoodboards, usePublicMoodboards } from '@/lib/hooks/moodboard-queries';
 import { useUserCollections } from '@/lib/hooks/collections-queries';
 import { boardsForOwner, type ProfileBoard } from './fixtures';
 import { useBoardPrefs } from './boardPrefs';
@@ -36,9 +36,21 @@ export interface OwnerBoard extends ProfileBoard {
   /** Live wire item count — the list wire carries counts/thumbs, not
    *  membership, so moodboard cards render this instead of
    *  itemIds.length (which stays empty for live boards). */
-  itemCount?: number;
+  itemCount?: number | null;
   /** Live wire item thumbs — real item media for the card collage. */
   thumbs?: string[];
+}
+
+export interface OwnerBoardsResult {
+  boards: OwnerBoard[];
+  isLoading: boolean;
+  isError: boolean;
+  isPaused: boolean;
+  refetch: () => void;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMoreError: boolean;
+  loadMore: () => void;
 }
 
 const LIVE = DATA_MODE === 'live';
@@ -59,7 +71,7 @@ function useMyLiveMoodboards(enabled: boolean, sessionUserId?: string) {
   return { ...query, data: boards };
 }
 
-export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBoard[] {
+export function useOwnerBoards(ownerId: string, includePrivate = false, enabled = true): OwnerBoardsResult {
   const hydrated = useHydrated();
   const { user } = useSession();
   // Fixture-scoped overlay reads — in live mode the persisted overlays
@@ -75,16 +87,25 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
   const createdMoodboards = useBoardPrefs((s) => s.createdMoodboards);
   // The collections list only matters for the session member's own boards —
   // don't fire it for guests or when deriving someone else's profile.
-  const { data: collections } = useUserCollections({ enabled: !!user });
+  const isOwner = !!ownerId && ownerId === user?.id;
+  const canRead = enabled && !!ownerId;
+  const collectionsQuery = useUserCollections({ enabled: canRead && isOwner });
+  const collections = collectionsQuery.data;
   // Live moodboards resolve only for the session member's own profile.
-  const { data: liveMoodboards } = useMyLiveMoodboards(
-    LIVE && !!user && ownerId === user.id,
+  const moodboardsQuery = useMyLiveMoodboards(
+    LIVE && canRead && isOwner,
     user?.id,
   );
+  const publicQuery = usePublicMoodboards(LIVE && canRead && !isOwner, ownerId);
+  const publicBoards = useMemo(() => (publicQuery.data?.pages ?? []).flatMap((page) => page.items), [publicQuery.data]);
+  const liveMoodboards = isOwner ? moodboardsQuery.data : publicBoards;
+  const activeQuery = isOwner ? moodboardsQuery : publicQuery;
 
-  return useMemo(() => {
+  const boards = useMemo(() => {
     const byId = new Map<string, OwnerBoard>();
-    for (const b of boardsForOwner(ownerId, includePrivate)) byId.set(b.id, b);
+    if (!LIVE) {
+      for (const b of boardsForOwner(ownerId, includePrivate)) byId.set(b.id, b);
+    }
     // Live + session-created collections resolve through the query cache —
     // the fixture arrays only know the seeded boards.
     if (ownerId === user?.id) {
@@ -101,21 +122,24 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
           });
         }
       }
+    }
+    if (LIVE) {
       // Live moodboards — the list wire carries title/cover/thumbs/counts,
       // not membership, so itemIds stay empty and cards render the wire's
       // itemCount + thumbs instead of a fabricated "0 items".
       for (const b of liveMoodboards) {
         if (byId.has(b.id)) continue;
+        if (!isOwner && b.isPublic !== true) continue;
         byId.set(b.id, {
           id: b.id,
           ownerId,
           title: b.title,
           kind: 'moodboard',
           itemIds: [],
-          itemCount: b.itemCount ?? undefined,
+          itemCount: b.itemCount ?? null,
           thumbs: b.thumbs,
           coverUri: b.coverUri || undefined,
-          isPrivate: b.isPublic !== true,
+          isPrivate: typeof b.isPublic === 'boolean' ? !b.isPublic : undefined,
           createdAt: b.createdAt,
         });
       }
@@ -123,7 +147,7 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
     // Web-created moodboards are persisted account truth — same hydration
     // gate as the edit merges below, so SSR and the first client render
     // agree before localStorage lands them.
-    if (hydrated) {
+    if (hydrated && !LIVE) {
       for (const b of createdMoodboards) {
         if (b.ownerId === ownerId && !byId.has(b.id)) byId.set(b.id, b);
       }
@@ -145,12 +169,13 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
           const edit = collectionEdits[b.id];
           if (edit?.itemIds) next = { ...next, itemIds: edit.itemIds };
         }
-        if (pref?.isPrivate !== undefined) next = { ...next, isPrivate: pref.isPrivate };
+        if (!LIVE && pref?.isPrivate !== undefined) next = { ...next, isPrivate: pref.isPrivate };
         return next;
       })
       .filter((b) => (hydrated && boardPrefs[b.id]?.archived ? false : includePrivate || !b.isPrivate));
   }, [
     ownerId,
+    isOwner,
     includePrivate,
     hydrated,
     moodboardEdits,
@@ -161,4 +186,32 @@ export function useOwnerBoards(ownerId: string, includePrivate = false): OwnerBo
     liveMoodboards,
     user?.id,
   ]);
+
+  const refetchCollections = collectionsQuery.refetch;
+  const refetchMoodboards = activeQuery.refetch;
+  const fetchNextPage = activeQuery.fetchNextPage;
+  const isFetching = activeQuery.isFetching;
+  const hasMore = LIVE && canRead && activeQuery.hasNextPage === true;
+  const collectionError = isOwner && collectionsQuery.isError;
+  const boardError = LIVE && activeQuery.isError && !activeQuery.isFetchNextPageError;
+  const refetch = useCallback(() => {
+    if (!canRead) return;
+    if (collectionError) void refetchCollections();
+    if (boardError) void refetchMoodboards();
+  }, [canRead, collectionError, boardError, refetchCollections, refetchMoodboards]);
+  const loadMore = useCallback(() => {
+    if (hasMore && !isFetching) void fetchNextPage({ cancelRefetch: false });
+  }, [hasMore, isFetching, fetchNextPage]);
+
+  return {
+    boards,
+    isLoading: !hydrated || (canRead && ((isOwner && collectionsQuery.isPending) || (LIVE && activeQuery.isPending))),
+    isError: canRead && (collectionError || boardError),
+    isPaused: canRead && ((isOwner && collectionsQuery.fetchStatus === 'paused') || (LIVE && activeQuery.fetchStatus === 'paused')),
+    refetch,
+    hasMore,
+    isLoadingMore: hasMore && isFetching,
+    loadMoreError: LIVE && canRead && activeQuery.isFetchNextPageError,
+    loadMore,
+  };
 }

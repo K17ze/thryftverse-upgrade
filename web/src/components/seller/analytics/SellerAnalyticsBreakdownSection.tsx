@@ -12,7 +12,7 @@ export function SellerAnalyticsBreakdownSection({ data }: { data: SellerAnalytic
           contract doesn't carry it, so live mode says so rather than
           faking a split. */}
       <section className="mt-10" aria-labelledby="analytics-mix">
-        <SectionTitle>Category mix</SectionTitle>
+        <SectionTitle id="analytics-mix">Category mix</SectionTitle>
         <div className="mt-4">
           {data.categoryMix == null ? (
             <p className="text-body text-text-muted">
@@ -37,7 +37,7 @@ export function SellerAnalyticsBreakdownSection({ data }: { data: SellerAnalytic
       {/* Repeat buyers — cohort-style: distinct buyers, how many came
           back for a second order. */}
       <section className="mt-10" aria-labelledby="analytics-repeat">
-        <SectionTitle>Repeat buyers</SectionTitle>
+        <SectionTitle id="analytics-repeat">Repeat buyers</SectionTitle>
         <div className="mt-4">
           {data.repeatBuyers == null ? (
             <p className="text-body text-text-muted">

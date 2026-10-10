@@ -4,19 +4,21 @@
  * HomeFeed — the authored home canvas. The discovery feed is rendered as
  * sequential MasonryGrid chunks with full-bleed module bands interleaved
  * between them (shelves are siblings of the grid, never inside columns).
- * The caller-owned `lead` zone opens the surface — the dominant object
- * (LeadSpotlight) plus the catalogue entries (EntryBand) compose the
- * first viewport before the wall: dominant object → curated entries →
- * grid (eBay hero+deals, Depop editorial lead). Stories follow the
- * second chunk. Supporting rails never delay the first buyable item.
+ * The wall opens the surface — the first buyable chunk is the first
+ * viewport; the caller-owned `lead` zone (LeadSpotlight + EntryBand)
+ * follows chunk 0 as the editorial break before the supplementary bands
+ * (eBay hero+deals, Depop editorial lead — support content, never a
+ * gate in front of merchandise). Stories follow the second chunk.
+ * Supporting rails never delay the first buyable item.
  * Density alternates on purpose — a product rail, session memory, a
  * denser grid, a quiet editorial/members break, back to the feed
  * (Vinted rhythm; the Looks band ports the mobile HomeLookBreak
  * interruption):
  *
- *   lead zone    → LeadSpotlight + EntryBand (caller-owned, first viewport)
- *   chunk 0–8    → Recently viewed rail (session memory — self-omits
- *                  for guests/empty; still leads the error/empty states)
+ *   chunk 0–8    → the wall opens; the lead zone lands after chunk 0,
+ *                  ahead of the Recently viewed rail (session memory —
+ *                  self-omits for guests/empty; still follows the
+ *                  error/empty states)
  *   chunk 8–16   → Ending soon auctions rail
  *   chunk 16–24  → Fresh drops rail
  *   chunk 24–32  → Looks to shop rail
@@ -82,9 +84,9 @@ interface HomeFeedProps {
     onAction?: () => void;
   };
   /** The lead zone — the surface's dominant object plus the catalogue
-   *  entry band, rendered above chunk 0 in the populated path and kept
-   *  above the empty/error states (the lead owns its own data, so a
-   *  failed or empty feed never blanks the opening viewport). The
+   *  entry band, rendered after chunk 0 in the populated path and after
+   *  the empty/error states (the lead owns its own data, so a failed or
+   *  empty feed still keeps it reachable below the honest state). The
    *  loading skeleton paints a matching silhouette — CLS-0 on the swap. */
   lead?: ReactNode;
   /** Catalogue shortcuts remain available below an empty/error state. */
@@ -111,16 +113,27 @@ const MODULE_BANDS: {
 ];
 
 /**
- * Loading state mirrors the composition it replaces — when the caller
- * composes a lead zone the skeleton paints its silhouette first (the
- * spotlight's exact media rungs plus the entry band's title + tile-rail
- * geometry), then the masonry twin. The first paint already reads as
- * the composed surface — dominant object, entries, wall — and the swap
- * into real content never re-flows it.
+ * Loading state mirrors the composition it replaces — the masonry twin
+ * leads (the wall opens the surface), then, when the caller composes a
+ * lead zone, its silhouette follows (the spotlight's exact media rungs
+ * plus the entry band's title + tile-rail geometry). The first paint
+ * already reads as the composed surface — wall, dominant object,
+ * entries — and the swap into real content never re-flows it.
  */
-function HomeFeedSkeleton({ hasLead }: { hasLead: boolean }) {
+function HomeFeedSkeleton({ hasLead, columns }: { hasLead: boolean; columns: number }) {
   return (
     <div role="status" className="flex flex-col" aria-busy="true" aria-label="Loading feed">
+      {/* Same top-up the loaded chunks get — MasonrySkeleton carries the
+          band padding internally, so the edges land where tiles will. The
+          feed/masonry twin (UPX-5) runs the grid's exact container math,
+          so the swap into real tiles is CLS-0. It leads the surface, as
+          the populated path does. */}
+      <div className="px-2.5 sm:px-4 lg:px-2">
+        <MasonrySkeleton
+          columns={columns}
+          count={columns >= 4 ? Math.ceil(8 / columns) * columns : 8}
+        />
+      </div>
       {hasLead ? (
         <>
           {/* Lead silhouette — LeadSpotlightSkeleton's exact rungs, then
@@ -144,14 +157,6 @@ function HomeFeedSkeleton({ hasLead }: { hasLead: boolean }) {
           </div>
         </>
       ) : null}
-      {/* Same top-up the loaded chunks get — MasonrySkeleton carries the
-          band padding internally, so the edges land where tiles will. The
-          feed/masonry twin (UPX-5) derives its own columns from
-          useMasonryColumns and runs the grid's exact container math, so
-          the swap into real tiles is CLS-0. */}
-      <div className="px-2.5 sm:px-4 lg:px-2">
-        <MasonrySkeleton />
-      </div>
     </div>
   );
 }
@@ -193,17 +198,20 @@ export function HomeFeed({
     return () => io.disconnect();
   }, [hasMore, onLoadMore, loadMoreError]);
 
-  // Complete the desktop's opening selection before the first module.
-  // Eight items leave two empty columns at five-column widths, although
-  // the feed still has stock. Later editorial breakpoints stay intact.
-  const bands = useMemo(
-    () => MODULE_BANDS.map((band, index) =>
-      index === 0 && columns >= 4
-        ? { ...band, after: Math.ceil(band.after / columns) * columns }
-        : band,
-    ),
-    [columns],
-  );
+  // Every module boundary lands on a whole column row at desktop — a
+  // mid-row breakpoint leaves empty cells beside the rail while the feed
+  // still has stock. Mobile keeps the authored 8-unit cadence; equal
+  // boundaries (wider-than-band columns) dedupe to one slot.
+  const bands = useMemo(() => {
+    if (columns < 4) return MODULE_BANDS;
+    const rounded = MODULE_BANDS.map((band) => ({
+      ...band,
+      after: Math.ceil(band.after / columns) * columns,
+    }));
+    return rounded.filter(
+      (band, index) => index === 0 || band.after !== rounded[index - 1].after,
+    );
+  }, [columns]);
 
   // Split the feed at the module breakpoints → chunks interleaved with bands.
   const chunks = useMemo(() => {
@@ -218,7 +226,7 @@ export function HomeFeed({
   if (isLoading) {
     return (
       <div className="flex flex-col">
-        <HomeFeedSkeleton hasLead={lead != null} />
+        <HomeFeedSkeleton hasLead={lead != null} columns={columns} />
         {discoveryBreak}
         {storyRail}
       </div>
@@ -226,13 +234,10 @@ export function HomeFeed({
   }
 
   if (isError) {
-    // The lead owns its data — a failed feed still opens composed.
-    // Session memory survives a failed fetch too — the rail still
-    // renders above the error state, same as the empty branch.
+    // Honest state leads — the error owns the opening viewport; the lead
+    // (independently sourced) and session memory stay reachable below.
     return (
       <div className="flex flex-col">
-        {lead}
-        <RecentlyViewedRail />
         <EmptyState
           icon="warning"
           title="Couldn’t load the feed"
@@ -241,6 +246,8 @@ export function HomeFeed({
           onAction={onRetry}
           compact
         />
+        {lead}
+        <RecentlyViewedRail />
         {discoveryBreak}
         {storyRail}
       </div>
@@ -248,15 +255,13 @@ export function HomeFeed({
   }
 
   if (units.length === 0) {
-    // Session memory survives an empty/filtered feed — the rail still
-    // renders above the empty state when it has entries.
+    // Honest empty leads; session memory and the lead stay reachable
+    // below it when they have entries.
     return (
       <div className="flex flex-col">
         {refreshError ? (
           <RefreshErrorBanner onRetry={onRefreshRetry} />
         ) : null}
-        {lead}
-        <RecentlyViewedRail />
         <div className="px-2.5 sm:px-4 lg:px-2">
           <MasonryGrid
             units={[]}
@@ -267,6 +272,8 @@ export function HomeFeed({
             onEmptyAction={empty?.onAction}
           />
         </div>
+        {lead}
+        <RecentlyViewedRail />
         {discoveryBreak}
         {storyRail}
       </div>
@@ -278,8 +285,6 @@ export function HomeFeed({
       {refreshError ? (
         <RefreshErrorBanner onRetry={onRefreshRetry} />
       ) : null}
-      {/* Lead zone — dominant object → entry facets → the wall. */}
-      {lead}
       {chunks.map((chunk, i) => {
         const band = i < bands.length ? bands[i] : null;
         const showBand = band !== null && units.length > band.after;
@@ -294,6 +299,10 @@ export function HomeFeed({
                 <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} showSeller />
               </div>
             ) : null}
+            {/* Lead zone lands after the first chunk — the wall opens
+                the surface; spotlight + entry facets are the editorial
+                break ahead of the supplementary bands. */}
+            {i === 0 && chunk.length > 0 ? lead : null}
             {i === 0 && chunk.length > 0 ? discoveryBreak : null}
             {/* Short selections still retain access to stories. */}
             {(i === 1 || (i === 0 && units.length <= bands[0].after)) && chunk.length > 0 ? storyRail : null}

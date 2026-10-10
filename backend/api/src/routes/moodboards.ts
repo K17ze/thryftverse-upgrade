@@ -24,6 +24,10 @@ const listMoodboardsQuerySchema = z.object({
   theme: z.string().trim().max(80).optional(),
 });
 
+const publicMoodboardsQuerySchema = listMoodboardsQuerySchema.extend({
+  creatorId: z.string().trim().min(1).max(120).optional(),
+});
+
 const relatedMoodboardsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(24).default(12),
   offset: z.coerce.number().int().min(0).default(0),
@@ -589,7 +593,7 @@ export function registerMoodboardRoutes({
   ensureUserExists,
 }: MoodboardRouteDependencies): void {
   app.get('/moodboards', async (request) => {
-    const { limit, offset, q, theme } = listMoodboardsQuerySchema.parse(request.query);
+    const { limit, offset, q, theme, creatorId } = publicMoodboardsQuerySchema.parse(request.query);
 
     const params: Array<string | number> = [];
     let whereClause = `WHERE m.visibility = 'public' AND m.deleted_at IS NULL`;
@@ -601,6 +605,10 @@ export function registerMoodboardRoutes({
       params.push(theme);
       whereClause += ` AND m.theme = $${params.length}`;
     }
+    if (creatorId) {
+      params.push(creatorId);
+      whereClause += ` AND m.creator_id = $${params.length}`;
+    }
     // Fetch one row past the page so hasMore is truthful without a COUNT.
     params.push(limit + 1, offset);
 
@@ -610,7 +618,7 @@ export function registerMoodboardRoutes({
         FROM moodboards m
         LEFT JOIN users u ON u.id = m.creator_id
         ${whereClause}
-        ORDER BY m.updated_at DESC
+        ORDER BY m.updated_at DESC${creatorId ? ', m.id DESC' : ''}
         LIMIT $${params.length - 1} OFFSET $${params.length}
       `,
       params

@@ -1,0 +1,244 @@
+{
+  "evidence_id": "ev_17cf0f9d84a965c947c27bf2609ef728ea3b83e3f4bf3cb5434ed8ca7f8e99be",
+  "subject": null,
+  "provider": {
+    "id": "rea-playwright-browser-scenario",
+    "name": "REA Playwright browser scenario capture provider",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.browser-scenario-capture",
+  "operation": "capture_browser_scenario",
+  "parameters": {
+    "browser": {
+      "mode": "launch",
+      "executable_path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "headless": true
+    },
+    "start_url": {
+      "url": "https://www.depop.com/necessary_vintage/",
+      "query": []
+    },
+    "environment": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "device_scale_factor": 1
+      },
+      "locale": "en-GB",
+      "timezone": "Europe/London",
+      "color_scheme": "light",
+      "reduced_motion": "reduce",
+      "service_workers": "block"
+    },
+    "actions": [
+      {
+        "step_id": "shop-document",
+        "timeout_ms": 10000,
+        "action": "wait_for",
+        "locator": {
+          "kind": "css",
+          "selector": "body"
+        },
+        "state": "attached"
+      }
+    ],
+    "storage": {
+      "cookies": [],
+      "local_storage": [],
+      "session_storage": []
+    },
+    "secrets": [],
+    "capture": {
+      "after_each_step": [],
+      "at_end": [
+        "url",
+        "dom",
+        "accessibility"
+      ],
+      "events": [
+        "page-errors"
+      ],
+      "network": {
+        "request_body": false,
+        "response_body": false,
+        "header_values": false
+      }
+    },
+    "scenario_sha256": "1c878ce88fb9ce0407973dfc7a9f2f7a93f5b14ce380b97fc483649d11f88fa4"
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "browser": {
+      "mode": "launch",
+      "process_ownership": "provider-owned",
+      "cleanup": "terminated-owned-process",
+      "product": "Chromium",
+      "version": "154.0.8037.98"
+    },
+    "scenario": {
+      "start_origin": "https://www.depop.com",
+      "action_count": 1,
+      "secret_references": [],
+      "network_content": {
+        "request_body": false,
+        "response_body": false,
+        "header_values": false
+      }
+    },
+    "duration_ms": 1947,
+    "steps": [
+      {
+        "step_index": 0,
+        "step_id": "scenario_start",
+        "action": "goto_start",
+        "elapsed_ms": 1633,
+        "before_url": {
+          "url": "about:blank",
+          "origin": null,
+          "query_parameter_names": [],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://www.depop.com/necessary_vintage/",
+          "origin": "https://www.depop.com",
+          "query_parameter_names": [],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "not_requested"
+          },
+          "accessibility": {
+            "state": "not_requested"
+          },
+          "url": {
+            "state": "not_requested"
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      },
+      {
+        "step_index": 1,
+        "step_id": "shop-document",
+        "action": "wait_for",
+        "elapsed_ms": 41,
+        "before_url": {
+          "url": "https://www.depop.com/necessary_vintage/",
+          "origin": "https://www.depop.com",
+          "query_parameter_names": [],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://www.depop.com/necessary_vintage/",
+          "origin": "https://www.depop.com",
+          "query_parameter_names": [],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "captured",
+            "value": {
+              "sha256": "148462c193da3dbc48d38f95e2cfd89d99a37705fec842d1c49576f8aa60572f",
+              "bytes": 24838,
+              "text": "<!DOCTYPE html><html lang=\"en\"><head>\n    <meta charset=\"utf-8\">\n    <title>Forbidden - Depop</title>\n    <style>\n      * {\n        box-sizing: border-box;\n      }\n\n      body {\n        margin: 0;\n        padding: 0;\n        font-size: 27px;\n        /*font-family: Helvetica, sans-serif;*/\n        font-family: Arial, sans-serif;\n      }\n\n      a {\n        color: inherit;\n        font-weight: bold;\n      }\n\n      .boundingBox {\n        display: flex;\n        flex-direction: column;\n        justify-content: space-between;\n        height: 100vh;\n        padding: 16px 7.5vw;\n      }\n\n      .logo-link {\n        width: 100%;\n        max-width: 90px;\n        display: inline-block;\n      }\n\n      .logo-svg-path {\n        display: inline-block;\n        width: 100%;\n        height: 100%;\n        fill: #ff2300;\n      }\n\n      .bigError {\n        font-weight: normal;\n        font-size: 36px;\n      }\n\n      .statusCode {\n        font-size: 18px;\n      }\n\n      @media screen and (max-width: 700px) {\n        .boundingBox {\n          padding: 30px 10px;\n        }\n      }\n    </style>\n    <link rel=\"shortcut icon\" type=\"image/x-icon\" href=\"data:image/ico;base64,AAABAAMAEBAAAAAAIABoBAAANgAAACAgAAAAACAAqBAAAJ4EAAAwMAAAAAAgAKglAABGFQAAKAAAABAAAAAgAAAAAQAgAAAAAABABAAAAAAAAAAAAAAAAAAAAAAAAAAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AH+X/ABON/wAOaf8ADWT/AA1k/wANZP8ADWT/AA1k/wAf5v8AI///ACP//wAj//8AI///ACP//wAj//8AGsP/AAEN/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AHdb/ACP//wAj//8AI///ACP//wAj//8AI///AAc3/wAAAP8AAAD/AAc4/wAUlP8AFZn/AAMa/wAAAP8AAAD/AB3W/wAj//8AI///ACP//wAj//8AI///ACP//wACEf8AAAD/AAAA/wAawP8AI///ACP//wAGLP8AAAD/AAAA/wAd1v8AI///ACP//wAj//8AI///ACP//wAj//8ABzX/AAAA/wAAAP8AC1T/ABm+/wAaw/8ABCL/AAAA/wAAAP8AHdb/ACP//wAj//8AI///ACP//wAj//8AI///ABm6/wAABf8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AB3W/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AHNP/AA9v/wAKSv8ACUT/AAlE/wABDP8AAAD/AAAA/wAd1v8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ABiz/AAAA/wAAAP8AHdb/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///AAYs/wAAAP8AAAD/AB3W/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAObf8ACk//AApP/wAf4/8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//KAAAACAAAABAAAAAAQAgAAAAAACAEAAAAAAAAAAAAAAAAAAAAAAAAAAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIO//ABzU/wAawf8AGbr/ABm5/wAZuf8AGbn/ABm5/wAZuf8AGbn/ABm5/wAZuf8AGbn/ABm5/wAf6P8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIfL/ABak/wAJRv8ABSr/AAMX/wACEP8AAg//AAIP/wACD/8AAg//AAIP/wACD/8AAg//AAIP/wACD/8AAg//ABiy/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIv7/AB3Z/wAGM/8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AF63/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAf5v8AClD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAXrf8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ABOQ/wAAA/8AAAD/AAAA/wAAAP8AAAD/AAAA/wACFP8ABzv/AAlD/wAJRP8ACUT/AAMY/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABet/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ACUn/AAAA/wAAAP8AAAD/AAAA/wAAAP8ABCT/ABeq/wAf5f8AIO3/ACDu/wAg7v8AC1P/AAAA/wAAAP8AAAD/AAAA/wAAAP8AF63/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAEIf8AAAD/AAAA/wAAAP8AAAD/AAAA/wARff8AI///ACP//wAj//8AI///ACP//wAMWP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAXrf8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///AAQi/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABKH/wAj//8AI///ACP//wAj//8AI///AAxY/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABet/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ACUn/AAAA/wAAAP8AAAD/AAAA/wAAAP8ACD//AB3Z/wAj//8AI///ACP//wAj//8ADFj/AAAA/wAAAP8AAAD/AAAA/wAAAP8AF63/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wASjP8AAAL/AAAA/wAAAP8AAAD/AAAA/wAABv8ABzX/AA90/wAShv8AEoj/ABKI/wAGL/8AAAD/AAAA/wAAAP8AAAD/AAAA/wAXrf8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///AB7g/wAIQv8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABet/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIv3/ABvI/wADF/8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AF63/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///AB7h/wAPc/8ABSn/AAEM/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAXrf8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACL7/wAc0/8AGLb/ABSb/wATjf8AEon/ABKJ/wASif8AEon/AAYw/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABet/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ADFj/AAAA/wAAAP8AAAD/AAAA/wAAAP8AF63/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAMWP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAXrf8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///AAxY/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABet/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ADFj/AAAA/wAAAP8AAAD/AAAA/wAAAP8AF63/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAMWP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAXrf8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ABnA/wAVnv8AFZ7/ABWe/wAVnv8AFZ7/AB7g/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAAAAwAAAAYAAAAAEAIAAAAAAAgCUAAAAAAAAAAAAAAAAAAAAAAAAAI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AH+X/ABal/wAObf8ACk3/AAg8/wAGLv8ABi3/AAYt/wAGLf8ABi3/AAYt/wAGLf8ABi3/AAYt/wAGLf8ABi3/AAYt/wAGLf8ABi3/AAYt/wAGLf8AFZv/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ABvI/wAKT/8AAAP/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAi/P8AD3P/AAAC/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACL9/wAMXP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ABOQ/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIO7/AAIP/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AFZ7/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAC/wAMW/8AFqf/ABvG/wAczv8AHM7/ABzO/wAczv8ADmz/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AC1b/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/ABak/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ABzj/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8ABi7/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ABSf/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8ADFn/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8ACDv/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8ACUT/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AC1f/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAQ7/AB/l/wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AFZz/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAc3/wAc0v8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AH+n/AAEJ/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAf8ABCT/AAlE/wAKTf8ACk3/AApN/wAKTf8ABSj/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ABB7/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACH1/wAHNv8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAg7P8ABzX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIvv/ABGA/wABDP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAh8f8AFJP/AApM/wACEv8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIO//AB7e/wAcz/8AHM7/ABzO/wAczv8AHM7/ABzO/wAczv8ADmz/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AEoX/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AEoX/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AIff/ACDt/wAg7f8AIO3/ACDt/wAg7f8AIO3/ACDt/wAg7f8AIff/ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AI///ACP//wAj//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8AAAAAAAD//wAAAAAAAP//AAAAAAAA//8=\">\n  </head>\n  <body>\n    <div class=\"boundingBox\">\n      <div class=\"logo\">\n        <a class=\"logo-link\" href=\"https://depop.com\">\n          <svg viewBox=\"0 0 1295 333\">\n            <path class=\"logo-svg-path\" fill=\"#ff2300\" fillrule=\"nonzero\" d=\"M0 167.9c0-54.5 38.884-88 101.06-88h64.373V0H246v251H100.76C38.883 251 0 218.8 0 167.9zm85-2.7c0 20.9 12.653 31.8 36.96 31.8H165v-64h-42.64C98.05 133 85 144 85 165.2zm682-.1c0 54.5-38.884 88-101.06 88h-64.373V333H521V82h145.24C728.117 82 767 114.2 767 165.1zm-85 2.7c0-20.9-12.668-31.8-37.007-31.8H602v64h42.693c24.34 0 37.307-11 37.307-32.2zm613-2.7c0 54.5-38.884 88-101.06 88h-64.373V333H1049V82h145.24c61.876 0 100.76 32.2 100.76 83.1zm-85 2.7c0-20.9-12.668-31.8-37.007-31.8H1130v64h42.693c24.34 0 37.307-11 37.307-32.2zm-419-1.2c0-60.996 48.8-93.6 116-93.6s116 32.604 116 93.6c0 60.993-48.8 94.4-116 94.4-67.2-.1-116-33.407-116-94.4zm153-.95c0-29.733-14.9-44.65-37.5-44.65S869 135.917 869 165.65c0 29.332 14.9 45.35 37.5 45.35 22.7-.1 37.5-16.018 37.5-45.35zm-450 4.262C494 108.918 454.77 72 383.898 72 315.82 72 272 108.918 272 166.702 272 225.19 315.422 260 387.79 260c45.52 0 82.253-17.054 101.618-44.743l-57.696-21.067c-9.982 10.935-25.055 16.954-40.926 16.954-23.857 0-40.427-9.63-44.72-25.983-.3-1.102-.5-2.106-.698-3.31H494v-11.938zM346 144c1.902-19.814 15.62-32 39.45-32 23.832 0 37.55 12.88 37.55 32h-77z\"></path>\n          </svg>\n        </a>\n      </div>\n      <div class=\"errorContent\">\n        <h1 class=\"bigError\">Sorry, not authorized.</h1>\n        <p class=\"statusCode\">403 Forbidden</p>\n        <p class=\"errorName\">If this is unexpected, check the <a href=\"https://depopstatus.com/\">status page</a> for any known issues. If the problem persists, contact Depop <a href=\"https://depophelp.zendesk.com/\">support</a> to let us know you were blocked. Describe what you were doing when this page came up and include your IP ( 82.0.169.16 ) and the following identifier: a487f0aaefd524be</p>\n      </div>\n      <div></div>\n    </div>\n  <script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js/v4bc70e2c01a94c73b74392e4234840661791215815920\" integrity=\"sha512-L0ha0OXavK/8okipN9F8BtP84dg9DUhPERbBXzwI6dgTA55d2+yweo3pn5CSFYs45/r8md2+xvUPtTdvTNRfjA==\" data-cf-beacon=\"{&quot;version&quot;:&quot;2024.11.0&quot;,&quot;token&quot;:&quot;970cb57ecf60440c89470cdf1cc37b8f&quot;,&quot;spa&quot;:2}\" crossorigin=\"anonymous\"></script>\n<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML=\"window.__CF$cv$params={r:'a487f0aaefd524be',t:'MTc5MTY1OTU4Mw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);\";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><iframe height=\"1\" width=\"1\" style=\"position: absolute; top: 0px; left: 0px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; visibility: hidden;\"></iframe>\n</body></html>"
+            }
+          },
+          "accessibility": {
+            "state": "captured",
+            "value": {
+              "sha256": "b2a5b01d48e8c9c5da4ba744c3b6e15e900635bde82d495a38d081cbf997c133",
+              "bytes": 584,
+              "text": "- document:\n  - link:\n    - /url: https://depop.com\n    - img\n  - heading \"Sorry, not authorized.\" [level=1]\n  - paragraph: 403 Forbidden\n  - paragraph:\n    - text: If this is unexpected, check the\n    - link \"status page\":\n      - /url: https://depopstatus.com/\n    - text: for any known issues. If the problem persists, contact Depop\n    - link \"support\":\n      - /url: https://depophelp.zendesk.com/\n    - text: \"to let us know you were blocked. Describe what you were doing when this page came up and include your IP ( 82.0.169.16 ) and the following identifier: a487f0aaefd524be\""
+            }
+          },
+          "url": {
+            "state": "captured",
+            "value": {
+              "url": "https://www.depop.com/necessary_vintage/",
+              "origin": "https://www.depop.com",
+              "query_parameter_names": [],
+              "redacted": false
+            }
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      }
+    ],
+    "events": {
+      "retained": 0,
+      "dropped": 0,
+      "items": []
+    },
+    "completeness": {
+      "status": "complete",
+      "equality_eligible": true,
+      "missing_sections": [],
+      "truncated_sections": []
+    },
+    "limitations": [
+      "Event sequence records provider receipt order; simultaneous browser causality is not inferred.",
+      "Network content is retained only when selected; response bytes are browser-decoded, not compressed wire bytes.",
+      "Request bytes are limited to what Playwright exposes; not_exposed does not establish body absence or multipart file coverage.",
+      "Network content reads settle within 5 seconds each and never wait for unfinished responses or refetch them.",
+      "Playwright scenario events do not expose request initiator stacks; receipt order does not prove causality.",
+      "Storage values are hashed only after declared-secret redaction."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "controlled-replay",
+  "environment": {
+    "id": "Chromium@154.0.8037.98",
+    "platform": "unknown",
+    "architecture": "unknown",
+    "isolation": "process"
+  },
+  "limitations": [
+    "Artifact identity is unavailable for this observation.",
+    "Event sequence records provider receipt order; simultaneous browser causality is not inferred.",
+    "Network content is retained only when selected; response bytes are browser-decoded, not compressed wire bytes.",
+    "Request bytes are limited to what Playwright exposes; not_exposed does not establish body absence or multipart file coverage.",
+    "Network content reads settle within 5 seconds each and never wait for unfinished responses or refetch them.",
+    "Playwright scenario events do not expose request initiator stacks; receipt order does not prove causality.",
+    "Storage values are hashed only after declared-secret redaction.",
+    "Browser host platform and architecture were not observed."
+  ],
+  "locations": [],
+  "evidence_links": []
+}

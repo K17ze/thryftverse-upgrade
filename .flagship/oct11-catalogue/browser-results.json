@@ -1,0 +1,294 @@
+[
+  {
+    "width": 1024,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": []
+      },
+      {
+        "theme": "dark",
+        "violations": []
+      }
+    ],
+    "requests": [
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&page=1&limit=5"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=2&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=price_asc&page=1&limit=24"
+      }
+    ],
+    "realSeededHandler": true,
+    "otherBrandRetained": true,
+    "pageAndSortReuse": true,
+    "delayedAndFailedFacetReadVerified": false,
+    "offlineReconnectVerified": false
+  },
+  {
+    "width": 1440,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": []
+      },
+      {
+        "theme": "dark",
+        "violations": []
+      }
+    ],
+    "requests": [
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&page=1&limit=5"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=2&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=price_asc&page=1&limit=24"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas&sort=price_asc&page=1&limit=24"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas%2Cnike&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas%2Cnike&sort=price_asc&page=1&limit=24"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas%2Cnike&sizes=S&sort=price_asc&page=1&limit=24"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike&sizes=S"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas%2Cnike&sizes=S&buckets=20"
+      }
+    ],
+    "realSeededHandler": true,
+    "otherBrandRetained": true,
+    "pageAndSortReuse": true,
+    "delayedAndFailedFacetReadVerified": true,
+    "offlineReconnectVerified": true
+  },
+  {
+    "width": 1920,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": []
+      },
+      {
+        "theme": "dark",
+        "violations": []
+      }
+    ],
+    "requests": [
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&page=1&limit=5"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=2&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=price_asc&page=1&limit=24"
+      }
+    ],
+    "realSeededHandler": true,
+    "otherBrandRetained": true,
+    "pageAndSortReuse": true,
+    "delayedAndFailedFacetReadVerified": false,
+    "offlineReconnectVerified": false
+  },
+  {
+    "width": 900,
+    "audits": [
+      {
+        "theme": "light",
+        "violations": []
+      },
+      {
+        "theme": "dark",
+        "violations": []
+      }
+    ],
+    "requests": [
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&page=1&limit=5"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=relevance&page=2&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Nike&sort=price_asc&page=1&limit=24"
+      }
+    ],
+    "realSeededHandler": true,
+    "otherBrandRetained": true,
+    "pageAndSortReuse": true,
+    "delayedAndFailedFacetReadVerified": false,
+    "offlineReconnectVerified": false
+  }
+]

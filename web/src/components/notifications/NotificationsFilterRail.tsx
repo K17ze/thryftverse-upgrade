@@ -116,7 +116,7 @@ export function NotificationsFilterRail({
             ) : null}
             {f.label}
             {count > 0 ? (
-              <span className="tnum ml-auto text-meta text-text-muted">
+              <span className="tnum ml-auto text-caption text-text-muted">
                 {count}
               </span>
             ) : null}

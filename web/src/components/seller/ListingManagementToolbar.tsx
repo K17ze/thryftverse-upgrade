@@ -58,7 +58,7 @@ export function ListingManagementToolbar({
         <span className="mr-1 text-meta text-text-muted">
           {visibleCount} of {totalCount}
         </span>
-        <span className="text-meta text-text-muted">Sort</span>
+        <span className="text-caption text-text-muted">Sort</span>
         {SORTS.map((s, index) => (
           <React.Fragment key={s.key}>
             {index > 0 ? (
@@ -68,7 +68,7 @@ export function ListingManagementToolbar({
               type="button"
               onClick={() => onSort(s.key)}
               aria-pressed={sort === s.key}
-              className={`pressable relative text-meta after:absolute after:-inset-y-1 after:content-[""] ${
+              className={`pressable relative text-caption after:absolute after:-inset-x-1.5 after:-inset-y-2.5 after:content-[""] ${
                 sort === s.key
                   ? 'font-semibold text-text-primary'
                   : 'font-medium text-text-muted hover:text-text-primary'

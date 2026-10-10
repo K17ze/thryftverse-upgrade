@@ -97,7 +97,13 @@ export function resetAccountSlices(): void {
   });
 
   // Search, money, commerce overlays.
-  useSavedSearches.setState({ searches: [], syncError: null, stale: true });
+  useSavedSearches.setState({
+    searches: [],
+    syncError: null,
+    stale: useSavedSearches.getInitialState().stale,
+    readStatus: useSavedSearches.getInitialState().readStatus,
+    pendingIds: new Set<string>(),
+  });
   useUserPaymentData.setState({
     extraAddresses: [],
     extraPaymentMethods: [],

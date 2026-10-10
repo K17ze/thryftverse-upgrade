@@ -77,7 +77,7 @@ function CreateAuctionPageInner() {
         isLoading={isLoading || relistPending}
         isError={isError}
         skeleton={
-          <div className="mx-auto w-full max-w-narrow px-4 pt-6 sm:px-6">
+          <div className="mx-auto w-full max-w-measure px-4 pt-6 sm:px-6">
             <div role="status" className="flex flex-col gap-4" aria-busy aria-label="Loading your listings">
               <div className="skeleton h-7 w-56 rounded-md" />
               <div className="flex gap-3">
@@ -115,7 +115,7 @@ function CreateAuctionPageInner() {
 
   if (createOutcome === 'unknown') {
     return (
-      <div className="mx-auto w-full max-w-narrow px-4 pb-16 pt-6 sm:px-6">
+      <div className="mx-auto w-full max-w-measure px-4 pb-16 pt-6 sm:px-6">
         <UnknownOutcomeState
           body="The confirmation was lost — the auction may have been created. Check your auctions before submitting again; resubmitting replays the same request and can't double-list it."
           onCheckStatus={() => void checkCreateStatus()}
@@ -140,15 +140,15 @@ function CreateAuctionPageInner() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-narrow px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-measure px-4 pb-16 pt-6 sm:px-6">
       <h1 className="text-screen-title text-text-primary">
         {relist != null ? 'Relist item' : 'Create auction'}
       </h1>
-      <p className="mt-1 text-body text-text-secondary">
-        {relist != null
-          ? 'Same item, fresh window — the prior run’s settings carried over.'
-          : 'Pick an item, set the opening bid, choose the window.'}
-      </p>
+      {relist != null ? (
+        <p className="mt-1 text-body text-text-secondary">
+          Same item, fresh window — the prior run’s settings carried over.
+        </p>
+      ) : null}
 
       {relist != null ? (
         <p className="mt-4 rounded-md bg-surface-alt px-3 py-2.5 text-caption text-text-secondary">
@@ -157,20 +157,26 @@ function CreateAuctionPageInner() {
         </p>
       ) : null}
 
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-6">
+      {/* Workspace: the selected item owns the left context lane on
+          wide viewports and the first DOM position on both — the form
+          reads item → pricing → timing → commit in one order. */}
+      <form
+        onSubmit={submit}
+        className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-10"
+      >
         {relist != null ? (
           /* The item is bound on a relist — the ended run's listing goes
              again, so the picker gives way to the bound row. */
           <div>
             <span className="text-label text-text-secondary">Item</span>
             <div className="mt-3 flex items-center gap-3">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-surface-alt">
+              <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-md bg-surface-alt">
                 {relist.image ? (
                   <AppImage
                     src={relist.image}
                     alt={relist.title}
                     fill
-                    sizes="64px"
+                    sizes="72px"
                     className="h-full w-full"
                   />
                 ) : (
@@ -180,10 +186,10 @@ function CreateAuctionPageInner() {
                 )}
               </div>
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="clamp-1 text-body font-medium text-text-primary">
+                <span className="clamp-2 text-body font-medium text-text-primary">
                   {relist.title}
                 </span>
-                <span className="text-meta text-text-muted">
+                <span className="text-caption text-text-muted">
                   Same item as the ended auction
                 </span>
               </span>
@@ -198,8 +204,16 @@ function CreateAuctionPageInner() {
           />
         )}
 
-        <div className="flex flex-col gap-5 border-t border-border-subtle pt-6">
-          <AuctionPricingFields
+        <div className="flex flex-col gap-8">
+          <section aria-labelledby="auction-pricing">
+            <h2
+              id="auction-pricing"
+              className="text-section-title font-semibold text-text-primary"
+            >
+              Pricing
+            </h2>
+            <div className="mt-4 flex flex-col gap-5">
+              <AuctionPricingFields
             startingBid={startingBid}
             onStartingBidChange={(val) => {
               setStartingBid(val);
@@ -219,30 +233,42 @@ function CreateAuctionPageInner() {
               setReserveInput(val);
               setErrors((e) => (e.reserve ? { ...e, reserve: undefined } : e));
             }}
-            liveMode={liveMode}
-            errors={errors}
-          />
+                liveMode={liveMode}
+                errors={errors}
+              />
+            </div>
+          </section>
 
-          <AuctionScheduleFields
+          <section aria-labelledby="auction-timing">
+            <h2
+              id="auction-timing"
+              className="text-section-title font-semibold text-text-primary"
+            >
+              Timing
+            </h2>
+            <div className="mt-4 flex flex-col gap-5">
+              <AuctionScheduleFields
+                schedule={schedule}
+                onScheduleChange={setSchedule}
+                startAt={startAt}
+                onStartAtChange={(val) => {
+                  setStartAt(val);
+                  setErrors((e) => (e.schedule ? { ...e, schedule: undefined } : e));
+                }}
+                minStart={minStart}
+                durationHours={durationHours}
+                onDurationChange={setDurationHours}
+                error={errors.schedule}
+              />
+            </div>
+          </section>
+
+          <AuctionCommitSection
+            creating={creating}
             schedule={schedule}
-            onScheduleChange={setSchedule}
-            startAt={startAt}
-            onStartAtChange={(val) => {
-              setStartAt(val);
-              setErrors((e) => (e.schedule ? { ...e, schedule: undefined } : e));
-            }}
-            minStart={minStart}
-            durationHours={durationHours}
-            onDurationChange={setDurationHours}
-            error={errors.schedule}
+            liveMode={liveMode}
           />
         </div>
-
-        <AuctionCommitSection
-          creating={creating}
-          schedule={schedule}
-          liveMode={liveMode}
-        />
       </form>
     </div>
   );

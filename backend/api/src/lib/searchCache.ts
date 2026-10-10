@@ -118,6 +118,8 @@ export interface SearchAnalytics {
 export interface PriceHistogramQueryParams {
   /** Normalised query text — '' for browse scope (no q). */
   q: string;
+  /** Isolates aggregates when the shared listing predicate policy changes. */
+  policyVersion?: string;
   /** Requested bucket count (pre-clamp — the payload itself is capped). */
   buckets: number;
   filters?: {
@@ -287,6 +289,7 @@ export async function getCachedOrRevalidate(
 function priceHistogramCacheKey(params: PriceHistogramQueryParams): string {
   const normalized: Record<string, unknown> = {
     q: params.q.trim().toLowerCase(),
+    ...(params.policyVersion ? { policyVersion: params.policyVersion } : {}),
     buckets: params.buckets,
     filters: params.filters
       ? Object.fromEntries(

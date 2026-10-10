@@ -113,7 +113,8 @@
   --brand-subtle: rgba(17, 17, 17, 0.06);
   --brand-border: rgba(17, 17, 17, 0.16);
   --text-primary: #000000;
-  --text-secondary: #666666;
+  /* Qualification rung — was #666666, which measured 4 units from text-muted #6A6A6A on every light surface: a two-rung ladder with one rung. #595959 is 6.42:1 on surface #F5F5F5 and 6.09:1 on surface-alt #EFEFEF, so the step against muted (documented at its AA floor, 4.70:1) is real. Lightness matches Vinted's measured live tile grey rgb(90,101,102); Depop's de-emphasis #747474 sits lower because its surfaces are pure white, which widens the legal band. */
+  --text-secondary: #595959;
   --text-muted: #6A6A6A;
   --text-inverse: #FFFFFF;
   --border: #E5E5E5;

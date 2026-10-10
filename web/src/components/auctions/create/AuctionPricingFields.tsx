@@ -36,7 +36,7 @@ export function AuctionPricingFields({
     <>
       {/* Starting bid */}
       <div className="flex flex-col gap-2">
-        <label htmlFor="starting-bid" className="text-label text-text-secondary">
+        <label htmlFor="starting-bid" className="text-body font-medium text-text-primary">
           Starting bid
         </label>
         <div className="relative">
@@ -56,7 +56,7 @@ export function AuctionPricingFields({
         {errors.startingBid ? (
           <p role="alert" className="text-caption text-danger-text">{errors.startingBid}</p>
         ) : (
-          <p className="text-meta text-text-muted">
+          <p className="text-caption text-text-muted">
             {/* The 5% ladder is the fixture grammar — the live server
                 steps each bid just above the last. */}
             {liveMode
@@ -73,11 +73,11 @@ export function AuctionPricingFields({
           role="checkbox"
           aria-checked={buyNowOn}
           onClick={onToggleBuyNow}
-          className="pressable flex h-11 items-center gap-2.5 self-start text-body font-medium text-text-primary"
+          className="pressable flex min-h-11 w-full items-center gap-2.5 text-body font-medium text-text-primary"
         >
           <CheckMark checked={buyNowOn} />
           Buy now price
-          <span className="text-meta font-normal text-text-muted">optional</span>
+          <span className="ml-auto text-caption font-normal text-text-muted">optional</span>
         </button>
         {buyNowOn ? (
           <div className="relative">
@@ -85,20 +85,22 @@ export function AuctionPricingFields({
               £
             </span>
             <input
+              id="buy-now-price"
               value={buyNowInput}
               onChange={(event) => onBuyNowInputChange(event.target.value)}
               inputMode="decimal"
               placeholder="0"
               aria-label="Buy now price in pounds"
+              aria-describedby="buy-now-price-hint"
               aria-invalid={!!errors.buyNow}
               className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
         ) : null}
         {errors.buyNow ? (
-          <p role="alert" className="text-caption text-danger-text">{errors.buyNow}</p>
+          <p role="alert" id="buy-now-price-hint" className="text-caption text-danger-text">{errors.buyNow}</p>
         ) : buyNowOn ? (
-          <p className="text-meta text-text-muted">
+          <p id="buy-now-price-hint" className="text-caption text-text-muted">
             The first buyer at this price ends the auction — the lot is
             gone the moment they pay.
           </p>
@@ -112,11 +114,11 @@ export function AuctionPricingFields({
           role="checkbox"
           aria-checked={reserveOn}
           onClick={onToggleReserve}
-          className="pressable flex h-11 items-center gap-2.5 self-start text-body font-medium text-text-primary"
+          className="pressable flex min-h-11 w-full items-center gap-2.5 text-body font-medium text-text-primary"
         >
           <CheckMark checked={reserveOn} />
           Reserve price
-          <span className="text-meta font-normal text-text-muted">optional</span>
+          <span className="ml-auto text-caption font-normal text-text-muted">optional</span>
         </button>
         {reserveOn ? (
           <div className="relative">
@@ -124,20 +126,22 @@ export function AuctionPricingFields({
               £
             </span>
             <input
+              id="reserve-price"
               value={reserveInput}
               onChange={(event) => onReserveInputChange(event.target.value)}
               inputMode="decimal"
               placeholder="0"
               aria-label="Reserve price in pounds"
+              aria-describedby="reserve-price-hint"
               aria-invalid={!!errors.reserve}
               className="h-12 w-full rounded-lg border border-border bg-input pl-9 pr-4 text-body tnum text-input-text placeholder:text-text-muted focus:border-text-muted"
             />
           </div>
         ) : null}
         {errors.reserve ? (
-          <p role="alert" className="text-caption text-danger-text">{errors.reserve}</p>
+          <p role="alert" id="reserve-price-hint" className="text-caption text-danger-text">{errors.reserve}</p>
         ) : reserveOn ? (
-          <p className="text-meta text-text-muted">
+          <p id="reserve-price-hint" className="text-caption text-text-muted">
             The lowest hammer you&apos;ll accept — bidders only see whether the
             reserve is met, never the number.
           </p>

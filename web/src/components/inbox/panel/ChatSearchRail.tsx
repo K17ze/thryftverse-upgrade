@@ -14,13 +14,14 @@ interface ChatSearchRailProps {
   query: string;
   title: string;
   matchCount: number;
+  isPartial: boolean;
   onQueryChange: (val: string) => void;
   onClose: () => void;
 }
 
 export const ChatSearchRail = forwardRef<HTMLInputElement, ChatSearchRailProps>(
   function ChatSearchRail(
-    { open, query, title, matchCount, onQueryChange, onClose },
+    { open, query, title, matchCount, isPartial, onQueryChange, onClose },
     ref,
   ) {
     if (!open) return null;
@@ -42,16 +43,17 @@ export const ChatSearchRail = forwardRef<HTMLInputElement, ChatSearchRailProps>(
               else onClose();
             }
           }}
-          placeholder={`Search in ${title}`}
-          aria-label={`Search in ${title}`}
+          placeholder={isPartial ? 'Search loaded messages' : `Search in ${title}`}
+          aria-label={isPartial ? `Search loaded messages in ${title}` : `Search in ${title}`}
           className="h-11 -my-1.5 min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted"
         />
         {trimmed ? (
           <span
             className="tnum shrink-0 text-meta text-text-muted"
-            aria-live="polite"
+            role="status"
+            aria-atomic="true"
           >
-            {matchCount} {matchCount === 1 ? 'result' : 'results'}
+            {matchCount} {matchCount === 1 ? 'match' : 'matches'}{isPartial ? ' so far' : ''}
           </span>
         ) : null}
         <IconButton

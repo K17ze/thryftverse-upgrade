@@ -123,7 +123,7 @@ export function AuctionsBoardRail({
           <div className="mt-6">
             <p
               id={`${ids}-cat-heading`}
-              className="px-3 pb-1.5 text-label text-text-muted"
+              className="px-3 pb-1.5 text-caption font-medium text-text-muted"
             >
               Category
             </p>
@@ -169,7 +169,7 @@ export function AuctionsBoardRail({
           <div className="mt-6">
             <p
               id={`${ids}-price-heading`}
-              className="px-3 pb-1.5 text-label text-text-muted"
+              className="px-3 pb-1.5 text-caption font-medium text-text-muted"
             >
               Price
             </p>

@@ -27,7 +27,6 @@ export default function HomePage() {
     signal,
     setSignal,
     newDrops,
-    setNewDrops,
     signalChips,
     followingCount,
     feedSource,
@@ -36,6 +35,8 @@ export default function HomePage() {
     followingLive,
     units,
     activeFeed,
+    refreshFeed,
+    acceptNewDrops,
     loadMore,
     isInitialLoad,
     fatalError,
@@ -60,19 +61,16 @@ export default function HomePage() {
         signalChips={signalChips}
         activeSignal={signal}
         onSelectSignal={setSignal}
-        onRefresh={() => {
-          setNewDrops(0);
-          void activeFeed.refetch();
-        }}
+        onRefresh={() => void refreshFeed()}
         isRefreshing={isRefreshing}
         newDrops={newDrops}
-        onDismissNewDrops={() => setNewDrops(0)}
+        onDismissNewDrops={acceptNewDrops}
         idBase={tabsId}
       />
 
       <NewDropsPill
         newDrops={newDrops}
-        onDismiss={() => setNewDrops(0)}
+        onDismiss={acceptNewDrops}
       />
 
       {/* The feed is the mode tablist's panel — For you / Following swap
@@ -96,9 +94,9 @@ export default function HomePage() {
           columns={columns}
           isLoading={isInitialLoad}
           isError={fatalError}
-          onRetry={() => void activeFeed.refetch()}
+          onRetry={() => void refreshFeed()}
           refreshError={refreshFailed}
-          onRefreshRetry={() => void activeFeed.refetch()}
+          onRefreshRetry={() => void refreshFeed()}
           hasMore={activeFeed.hasNextPage === true}
           isLoadingMore={activeFeed.isFetchingNextPage}
           loadMoreError={loadMoreError}

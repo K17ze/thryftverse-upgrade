@@ -224,7 +224,7 @@ export function PdpAbout({ listing }: PdpAboutProps) {
           means. The photos jump stays generic (no photo is tagged as
           condition evidence) and lands back on the media stage. */}
       <div className="mt-4">
-        <p className="flex items-center gap-2 text-body font-semibold text-text-primary">
+        <p className="flex items-center gap-2 text-item-title font-semibold text-text-primary">
           <span
             aria-hidden
             className={`h-2.5 w-2.5 shrink-0 rounded-full bg-current ${conditionMeta?.dot ?? 'text-text-muted'}`}
@@ -240,7 +240,7 @@ export function PdpAbout({ listing }: PdpAboutProps) {
           <button
             type="button"
             onClick={scrollToGallery}
-            className="pressable -ml-1 mt-1 inline-flex items-center gap-1.5 rounded-md px-1 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+            className="pressable -ml-1 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
           >
             <Icon name="images" size={14} className="shrink-0" />
             View all photos
@@ -257,7 +257,7 @@ export function PdpAbout({ listing }: PdpAboutProps) {
         {sections.map((section, si) => (
           <div key={section.title ?? 'identity'} className={si > 0 ? 'mt-4' : ''}>
             {section.title ? (
-              <h3 className="mb-1 text-meta font-semibold text-text-muted">
+              <h3 className="mb-1 text-item-title font-semibold text-text-secondary">
                 {section.title}
               </h3>
             ) : null}
@@ -284,7 +284,7 @@ export function PdpAbout({ listing }: PdpAboutProps) {
         <button
           type="button"
           onClick={() => setSizeGuideOpen(true)}
-          className="pressable -ml-1 mt-2 inline-flex items-center gap-1.5 rounded-md px-1 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+          className="pressable -ml-1 mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
         >
           <Icon name="scan" size={14} className="shrink-0" />
           Size guide
@@ -310,7 +310,7 @@ export function PdpAbout({ listing }: PdpAboutProps) {
               type="button"
               aria-expanded={expanded}
               onClick={() => setExpanded((v) => !v)}
-              className="pressable -ml-1 mt-1 inline-flex items-center gap-1 rounded-md px-1 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+              className="pressable -ml-1 mt-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
             >
               {expanded ? 'Show less' : 'Read more'}
               <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={14} />

@@ -107,7 +107,7 @@ export function WalletBalanceHero({
       {/* Pending Delivery Clearance Notice */}
       {pending > 0 && !balanceHidden ? (
         <Notice tone="warning" icon="clock" className="mt-3">
-          <strong className="tnum font-semibold">{formatPrice(pending, currency)}</strong> pending — clears into available balance upon delivery confirmation
+          <strong className="tnum font-semibold">{formatPrice(pending, currency)}</strong> pending — clears when the buyer confirms delivery
         </Notice>
       ) : null}
 

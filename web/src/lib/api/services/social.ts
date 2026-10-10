@@ -355,6 +355,8 @@ function mapMoodboardRow(row: Record<string, unknown>): Moodboard {
 export interface MoodboardListParams {
   limit?: number;
   offset?: number;
+  /** Public profile scope — the backend still applies public visibility. */
+  creatorId?: string;
 }
 
 export interface MoodboardsPage {
@@ -380,6 +382,7 @@ async function fetchMoodboardList(
   if (params?.offset != null && params.offset > 0) {
     usp.set('offset', String(params.offset));
   }
+  if (params?.creatorId) usp.set('creatorId', params.creatorId);
   const qs = usp.toString() ? `?${usp.toString()}` : '';
   const payload = await fetchJson<MoodboardListPayload>(
     `${path}${qs}`,

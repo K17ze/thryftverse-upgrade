@@ -77,12 +77,13 @@ export function MasonrySkeleton({ columns = 4 }: { columns?: number }) {
                 style={{ aspectRatio: String(skeletonTileRatio(i)) }}
               />
               {/* Info block — mirrors TileMetadata's geometry
-                  (px-0.5 pt-2; brand/title → facts → price lines) so the
+                  (px-0.5 pt-2; identity 2-line → price → facts lines) so the
                   real metadata lands inside the reserved budget. */}
               <div className="flex flex-col gap-1 px-0.5 pt-2">
                 <Skeleton className="h-3.5 w-[82%]" />
-                <Skeleton className="h-3 w-[52%]" />
+                <Skeleton className="h-3.5 w-[55%]" />
                 <Skeleton className="mt-0.5 h-4 w-[30%]" />
+                <Skeleton className="h-3 w-[52%]" />
               </div>
             </div>
           ))}

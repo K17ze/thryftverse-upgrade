@@ -179,11 +179,17 @@ export function useMessageHistory(
         setState((prev) => {
           if (prev.cid !== conversationId) return prev;
           const seen = new Set(prev.older.map((m) => m.id));
-          const freshRows = page.messages.filter((m) => !seen.has(m.id));
+          const freshRows = page.messages.filter((m) => {
+            if (seen.has(m.id)) return false;
+            seen.add(m.id);
+            return true;
+          });
           return {
             ...prev,
             loading: false,
-            older: [...prev.older, ...freshRows],
+            // Each before-page is already chronological; it belongs ahead
+            // of the history window so the stream can preserve its anchor.
+            older: [...freshRows, ...prev.older],
             oldestCursor: page.oldestCursor ?? prev.oldestCursor,
             hasMore:
               page.hasMore ??

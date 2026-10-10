@@ -4,12 +4,13 @@ import { Icon } from '@/components/ui/Icon';
 
 export type CreatePoolStep = 'asset' | 'rules';
 
-const STEPS: { key: CreatePoolStep; n: string; label: string }[] = [
-  { key: 'asset', n: '01', label: 'Target' },
-  { key: 'rules', n: '02', label: 'Rules' },
+const STEPS: { key: CreatePoolStep; label: string }[] = [
+  { key: 'asset', label: 'Target' },
+  { key: 'rules', label: 'Rules' },
 ];
 
-/** Two-step rail — done steps collapse to a check, the active step leads. */
+/** Two-step rail — done steps collapse to a check, the active step leads
+ *  with its position ("Step 1 of 2") ahead of a readable label. */
 export function StepRail({ step }: { step: CreatePoolStep }) {
   const activeIndex = step === 'asset' ? 0 : 1;
   return (
@@ -28,20 +29,19 @@ export function StepRail({ step }: { step: CreatePoolStep }) {
             >
               {done ? (
                 <Icon name="check" size={14} className="text-coown-up" />
-              ) : (
-                <span
-                  className={`tnum text-meta font-semibold ${
-                    active ? 'text-brand' : 'text-text-muted'
-                  }`}
-                >
-                  {s.n}
-                </span>
-              )}
+              ) : null}
               <span
-                className={`text-label ${
-                  active ? 'text-text-primary' : 'text-text-muted'
+                className={`text-caption ${
+                  active
+                    ? 'font-medium text-text-primary'
+                    : 'text-text-muted'
                 }`}
               >
+                {active ? (
+                  <span className="tnum font-normal text-text-muted">
+                    {`Step ${i + 1} of ${STEPS.length} · `}
+                  </span>
+                ) : null}
                 {s.label}
               </span>
             </span>

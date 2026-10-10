@@ -109,7 +109,7 @@ export function ClosetMediaMosaic({
     <Link
       href={`/collection/closet-${ownerId}`}
       aria-label={`Browse @${username}'s closet${itemCount != null ? `, ${itemCount} items` : ''}`}
-      className="group relative left-1/2 block h-40 w-screen -translate-x-1/2 overflow-hidden bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:h-52 lg:h-64 xl:h-72"
+      className="group relative left-1/2 block h-40 w-screen -translate-x-1/2 overflow-hidden bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:h-52 lg:h-48"
     >
       <div className="flex h-full gap-0.5">
         {/* Dominant cell — the lead listing carries the band. */}

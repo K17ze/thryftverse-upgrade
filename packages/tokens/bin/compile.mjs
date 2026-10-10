@@ -31,6 +31,7 @@ const SRC_FILE = join(ROOT, 'packages', 'tokens', 'tokens.json');
 const GLOBALS_CSS = join(ROOT, 'web', 'src', 'app', 'globals.css');
 const MOBILE_OUT = join(ROOT, 'frontend', 'src', 'theme', 'coreTokens.generated.ts');
 const WEB_MOTION = join(ROOT, 'web', 'src', 'lib', 'motion', 'tokens.ts');
+const WEB_COLORS = join(ROOT, 'web', 'src', 'theme', 'tokens.ts');
 const MOBILE_FILES = {
   colors: join(ROOT, 'frontend', 'src', 'constants', 'colors.ts'),
   designTokens: join(ROOT, 'frontend', 'src', 'theme', 'designTokens.ts'),
@@ -453,6 +454,34 @@ function checkWebMotionParity() {
   }
 }
 
+// web/src/theme/tokens.ts is the JS-side copy of the palette for values a
+// component needs as data, so a hex here that differs from the source is one
+// token rendering two colours depending on which path asked for it. Only hex
+// rungs are compared: the mirror writes rgba() in its own spacing, and a
+// formatting difference is not a colour difference. Keys the mirror does not
+// carry are skipped — it is a subset by design, not a generated mirror.
+function checkWebColorParity() {
+  if (!existsSync(WEB_COLORS)) return;
+  const src = stripComments(readFileSync(WEB_COLORS, 'utf8'));
+  for (const theme of ['dark', 'light']) {
+    const block = extractBlock(src, `${theme.toUpperCase()}_COLORS = {`);
+    if (!block) { errors.push(`web/src/theme/tokens.ts: ${theme.toUpperCase()}_COLORS block not found`); continue; }
+    for (const t of SRC.color.tokens) {
+      if (!t.mobile) continue;
+      const expected = t[theme];
+      if (!/^#[0-9a-f]{6}$/i.test(expected)) continue;
+      const actual = lookupStr(block, t.mobile);
+      if (actual == null) continue;
+      if (!/^#[0-9a-f]{6}$/i.test(actual)) continue;
+      checkEq(
+        `web/src/theme/tokens.ts ${theme.toUpperCase()}_COLORS.${t.mobile}`,
+        expected.toUpperCase(),
+        actual.toUpperCase(),
+      );
+    }
+  }
+}
+
 // ── run ───────────────────────────────────────────────────────────────────────
 
 // Line-ending tolerance: generated artefacts are LF by contract (.gitattributes
@@ -501,6 +530,7 @@ if (CHECK) {
     );
   }
   checkWebMotionParity();
+  checkWebColorParity();
   checkMobileParity();
 
   if (errors.length) {

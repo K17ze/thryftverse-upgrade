@@ -85,7 +85,8 @@ export default function ProfilePage() {
   // One board derivation shared with /saved — fixture truth plus the
   // owner's persisted title/item edits. No 'me' fallback: a null user is
   // a guest (walled above), never the demo account.
-  const boardsRaw = useOwnerBoards(user?.id ?? '', true);
+  const boardsQuery = useOwnerBoards(user?.id ?? '', true);
+  const boardsRaw = boardsQuery.boards;
 
   const boardSort = useBoardPrefs((s) => s.sort);
   const boards = useMemo(() => sortBoards(boardsRaw, boardSort), [boardsRaw, boardSort]);
@@ -113,7 +114,7 @@ export default function ProfilePage() {
   const tabs: { key: TabKey; label: string; count?: number }[] = [
     { key: 'listings', label: 'Shop', count: listingsLoading ? undefined : listings.length },
     { key: 'looks', label: 'Looks', count: looks.length },
-    { key: 'boards', label: 'Boards', count: boards.length },
+    { key: 'boards', label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boards.length },
     { key: 'saved', label: 'Saved', count: mounted ? saved.length : undefined },
     { key: 'about', label: 'About' },
     // Mobile parity — the rail only carries Reviews once reviews exist;
@@ -209,8 +210,7 @@ export default function ProfilePage() {
 
         {tab === 'boards' ? (
           <>
-            <OwnerBoardsPanel boards={boards} onNewBoard={() => setCreateBoardOpen(true)} />
-            {boards.length > 0 ? <ListEnd /> : null}
+            <OwnerBoardsPanel boards={boards} query={boardsQuery} onNewBoard={() => setCreateBoardOpen(true)} />
           </>
         ) : null}
 

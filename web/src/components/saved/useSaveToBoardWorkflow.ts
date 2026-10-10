@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import { useOwnerBoards, type OwnerBoard } from '@/components/profile/useOwnerBoards';
 import { useBoardPrefs } from '@/components/profile/boardPrefs';
@@ -41,28 +41,22 @@ export function useSaveToBoardWorkflow(
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [creatingBusy, setCreatingBusy] = useState(false);
+  const [pendingBoards, setPendingBoards] = useState<ReadonlySet<string>>(() => new Set());
 
-  const boards = useOwnerBoards(user?.id ?? '', true);
+  const boardsQuery = useOwnerBoards(user?.id ?? '', true);
+  const boards = boardsQuery.boards;
 
   const moodboardIds = useMemo(
     () => (LIVE ? boards.filter((b) => b.kind === 'moodboard').map((b) => b.id) : []),
     [boards],
   );
-  const moodboardKey = useMemo(() => moodboardIds.join('\n'), [moodboardIds]);
-  const moodboardDetails = useQuery({
-    queryKey: ['moodboard-details', moodboardKey],
-    enabled: LIVE && moodboardIds.length > 0,
-    queryFn: async () => {
-      const results = await Promise.allSettled(
-        moodboardIds.map((id) => fetchMoodboard(id)),
-      );
-      const map: Record<
-        string,
-        { listingIds: string[]; rowIdByListingId: Record<string, string> }
-      > = {};
-      results.forEach((r, i) => {
-        const wire = r.status === 'fulfilled' ? r.value : null;
-        if (!wire) return;
+  const membershipQueries = useQueries({
+    queries: moodboardIds.map((id) => ({
+      queryKey: ['moodboard-membership', user?.id, id],
+      enabled: LIVE && itemId !== null,
+      queryFn: async () => {
+        const wire = await fetchMoodboard(id);
+        if (!wire) throw new Error('Board unavailable');
         const listingIds: string[] = [];
         const rowIdByListingId: Record<string, string> = {};
         for (const item of wire.items) {
@@ -71,11 +65,18 @@ export function useSaveToBoardWorkflow(
             rowIdByListingId[item.listingId] = item.id;
           }
         }
-        map[moodboardIds[i]] = { listingIds, rowIdByListingId };
-      });
-      return map;
-    },
+        return { listingIds, rowIdByListingId };
+      },
+    })),
   });
+  // Stable per-board query keys retain known membership when another
+  // page loads. A missing/failed read is unknown, never "not saved".
+  const membershipFor = (id: string) => membershipQueries[moodboardIds.indexOf(id)];
+  const retryMemberships = () => {
+    for (const query of membershipQueries) {
+      if (query.isError) void query.refetch();
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -104,10 +105,13 @@ export function useSaveToBoardWorkflow(
     return overlays[boardId]?.itemIds ?? cached ?? fallback;
   };
 
-  const isOnBoard = (board: OwnerBoard): boolean => {
+  const isOnBoard = (board: OwnerBoard): boolean | null => {
     if (!itemId) return false;
     if (board.kind === 'moodboard' && LIVE) {
-      return moodboardDetails.data?.[board.id]?.listingIds.includes(itemId) ?? false;
+      const membership = membershipFor(board.id);
+      return membership?.data && !membership.isError && membership.fetchStatus === 'idle'
+        ? membership.data.listingIds.includes(itemId)
+        : null;
     }
     const current =
       board.kind === 'collection'
@@ -117,19 +121,21 @@ export function useSaveToBoardWorkflow(
   };
 
   const toggle = async (board: OwnerBoard) => {
-    if (!itemId) return;
-    markRecent(board.id);
+    if (!itemId || pendingBoards.has(board.id)) return;
     const wasOn = isOnBoard(board);
+    if (wasOn === null) return;
+    markRecent(board.id);
     const savedLabel = `Saved to “${board.title}”`;
     const removedLabel = `Removed from “${board.title}”`;
 
     if (LIVE) {
+      setPendingBoards((current) => new Set(current).add(board.id));
       try {
         if (board.kind === 'collection') {
           if (wasOn) await removeItems(board.id, [itemId]);
           else await addItems(board.id, [itemId]);
         } else {
-          const rowId = moodboardDetails.data?.[board.id]?.rowIdByListingId[itemId];
+          const rowId = membershipFor(board.id)?.data?.rowIdByListingId[itemId];
           if (wasOn && rowId) await removeMoodItems(board.id, [itemId], [rowId]);
           else if (!wasOn) await addMoodItems(board.id, [itemId]);
           else {
@@ -137,10 +143,16 @@ export function useSaveToBoardWorkflow(
             return;
           }
         }
-        void queryClient.invalidateQueries({ queryKey: ['moodboard-details', moodboardKey] });
+        await queryClient.invalidateQueries({ queryKey: ['moodboard-membership', user?.id, board.id] });
         show(wasOn ? removedLabel : savedLabel, 'info');
       } catch {
         show(`Couldn't update “${board.title}” — try again`, 'error');
+      } finally {
+        setPendingBoards((current) => {
+          const next = new Set(current);
+          next.delete(board.id);
+          return next;
+        });
       }
       return;
     }
@@ -203,6 +215,7 @@ export function useSaveToBoardWorkflow(
     user,
     isGuest,
     hydrated,
+    boardsQuery,
     query,
     setQuery,
     creating,
@@ -215,7 +228,11 @@ export function useSaveToBoardWorkflow(
     restBoards,
     collectionItems,
     isOnBoard,
-    moodboardDetails,
+    membershipFor,
+    membershipError: membershipQueries.some((query) => query.isError),
+    membershipPaused: membershipQueries.some((query) => query.fetchStatus === 'paused'),
+    retryMemberships,
+    pendingBoards,
     toggle,
     createBoard,
     close,

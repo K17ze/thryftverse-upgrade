@@ -1,0 +1,91 @@
+{
+  "accessDate": "2026-10-10",
+  "commit": "ace66bfa36a43244489ab8e19e204d7314ec6b4d",
+  "files": [
+    {
+      "localPath": "packages__ebayui-core-react__package.json",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/package.json",
+      "sha256": "2cbb695e901da990d240c526afd2784291f06817b97bbdcb7f28efb7387d024c"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-carousel__carousel-control-button.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-carousel/carousel-control-button.tsx",
+      "sha256": "88ebb8e1a946e0c04dd3fd651f5fe803c2ec642b56f88acd21e688aac5a86d7e"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-carousel__carousel-item.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-carousel/carousel-item.tsx",
+      "sha256": "8e89087cecca36c319d2ec8dd681d85500f60b612efb5201e5bd4708ff4bc8c6"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-carousel__carousel.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-carousel/carousel.tsx",
+      "sha256": "c104eef8c77377141bc22b69bffa55708d968447efdad936157c73d142bfaeea"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-carousel__helpers.ts",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-carousel/helpers.ts",
+      "sha256": "0670760a3854837ba19a915687ad8d083d18d9b7316dff220791693c27e3b53f"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-carousel____tests____index.stories.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-carousel//tests//index.stories.tsx",
+      "sha256": "4085eb419dc536b6dc08327a98f306dbf9494f0cebaa7e91bb58cac0b629b0b4"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-filter-menu-button__filter-menu-button.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-filter-menu-button/filter-menu-button.tsx",
+      "sha256": "7c93c6eb2b5a2a7bd899899708bc01ef93a9df1930060c78ba57d1bf043c5e54"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-filter-menu-button____tests____index.stories.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-filter-menu-button//tests//index.stories.tsx",
+      "sha256": "bfc1840403aa1819492a3e157aad90f942b6af727f0586b9994aecb57fc42bd4"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-filter-menu__filter-menu.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-filter-menu/filter-menu.tsx",
+      "sha256": "ef173f8190f2c275d52050f1f34f61e999a0317acacdeddcc7baf48f976fdca0"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-item-tile__item-tile-sub-title.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-item-tile/item-tile-sub-title.tsx",
+      "sha256": "c4d30a15ef2e592f7d93919256361963339729683f61658f027be7334c326efb"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-item-tile__item-tile-title.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-item-tile/item-tile-title.tsx",
+      "sha256": "4ed4e9e0cef17f6224e55d6f49a7985b9b095acc26606de8b948395c5017adaa"
+    },
+    {
+      "localPath": "packages__ebayui-core-react__src__ebay-item-tile__item-tile.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/ebayui-core-react/src/ebay-item-tile/item-tile.tsx",
+      "sha256": "73b7ec5d7d3d467a180cd63dc3626a7932cf9330589e714753ff66e2d10feeb7"
+    },
+    {
+      "localPath": "packages__evo-react__package.json",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/evo-react/package.json",
+      "sha256": "9828a4f552b6f32fe669d6c434594a07617224e7511c9c2f484b62cedcb6229a"
+    },
+    {
+      "localPath": "packages__evo-react__src__filter-chip__filter-chip.tsx",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/evo-react/src/filter-chip/filter-chip.tsx",
+      "sha256": "c7b197ea0cd94879f467a7e4b1a1d82da527c5c8b43840a91e2c45f37d7aae50"
+    },
+    {
+      "localPath": "packages__skin__package.json",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/skin/package.json",
+      "sha256": "68257f6d61c89cbe798105fd2e81546dd3ab35e16b5311016bd796635ccbb850"
+    },
+    {
+      "localPath": "packages__skin__src__sass__item-tile__item-tile.scss",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/packages/skin/src/sass/item-tile/item-tile.scss",
+      "sha256": "f697576bef79e3c352abf94f5efb843e898c116702c2c6e67c582ee41b292132"
+    },
+    {
+      "localPath": "src__routes___index__components__carousel__+page.marko",
+      "sourceUrl": "https://raw.githubusercontent.com/eBay/evo-web/ace66bfa36a43244489ab8e19e204d7314ec6b4d/src/routes/_index/components/carousel/+page.marko",
+      "sha256": "1cbd39ebe8dfea0f2377e7da729370eb707a9b3530be892102ea698ffe949bc5"
+    }
+  ]
+}

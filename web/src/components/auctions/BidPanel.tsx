@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BID_INCREMENT_RATE,
+  type AuctionBid,
   type AuctionViewModel,
 } from '@/lib/contracts/auction';
 import type { Listing } from '@/lib/contracts/domain';
@@ -69,18 +70,14 @@ interface BidPanelProps {
   listing: Listing | null;
   /** The underlying listing still exists — buy-now can route to checkout. */
   hasListing: boolean;
-  /** Viewer's highest bid, when they have one (drives ended-state copy). */
-  viewerMaxBid?: number;
-  /** Username of the current top bid (surfaced when the auction ends). */
-  topBidderName?: string | null;
+  bids?: AuctionBid[];
 }
 
 export function BidPanel({
   auction,
   listing,
   hasListing,
-  viewerMaxBid,
-  topBidderName,
+  bids,
 }: BidPanelProps) {
   const { show } = useToast();
   const { isGuest, user } = useSession();
@@ -145,6 +142,38 @@ export function BidPanel({
   // The server's armed ceiling (viewerMaxBidGbp on the detail read) wins
   // over the session's own record — it knows when a ceiling died.
   const proxyMax = viewerProxyMax(auction.id, user?.id, auction.viewerMaxBidGbp);
+
+  const viewerMaxBid = useMemo(() => {
+    // The detail read carries the server's authoritative viewer max —
+    // prefer it over re-deriving from a 50-row bid window (a deeper
+    // bidder history would silently truncate the lead below currentBid).
+    if (typeof auction?.viewerHighestBid === 'number') return auction.viewerHighestBid;
+    // Withdrawn rows can never feed the viewer's standing max — the
+    // serve already filters them out of viewerHighestBid, so the
+    // fallback over the ledger window must match.
+    const mine = (bids ?? []).filter(
+      (bid) => bid.bidderId === user?.id && !bid.retractedAt,
+    );
+    return mine.length ? Math.max(...mine.map((bid) => bid.amount)) : undefined;
+  }, [auction?.viewerHighestBid, bids, user?.id]);
+
+  const topBidderName = useMemo(() => {
+    if (!bids?.length) return null;
+    // Only standing rows can name the winner — a retracted bid still
+    // tops the amount sort but can never be "Sold to". When the server
+    // bound a winner their identity wins over the amount order (their
+    // live row may sit below a dead higher one).
+    const standing = bids.filter((bid) => !bid.retractedAt);
+    const winnerRows =
+      auction?.winnerBidderId != null
+        ? standing.filter((bid) => bid.bidderId === auction.winnerBidderId)
+        : [];
+    const pool = winnerRows.length > 0 ? winnerRows : standing;
+    const top = [...pool].sort(
+      (a, b) => b.amount - a.amount || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    )[0];
+    return top?.bidderName ?? null;
+  }, [bids, auction?.winnerBidderId]);
 
   const ladder = useMemo(() => {
     const steps: number[] = [];
@@ -594,13 +623,20 @@ export function BidPanel({
       {/* The published bid contract — every figure read off the resolved
           close policy or the wire, the rules listed once rather than
           scattered across states. */}
-      <section aria-label="How bidding works" className="border-t border-border-subtle pt-3">
-        <p className="text-label text-text-muted">How bidding works</p>
+      <details className="group/rules border-t border-border-subtle pt-1">
+        <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-label text-text-muted [&::-webkit-details-marker]:hidden">
+          How bidding works
+          <Icon
+            name="chevronDown"
+            size={14}
+            className="transition-transform duration-150 group-open/rules:rotate-180"
+          />
+        </summary>
         <BidContractLegend
-          className="mt-2"
+          className="mt-1 pb-2"
           rows={auctionContractRows(auction, composerMinimum)}
         />
-      </section>
+      </details>
 
       <AuctionConfirmSheet
         open={confirming != null}

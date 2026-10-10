@@ -19,9 +19,10 @@ interface TileQuickActionsProps {
  * hover-capable devices it fades in on tile hover and stays visible
  * while the tile has focus-within or the item is already wishlisted;
  * on touch (hover:none) it is always visible — the same
- * `.quick-actions` capability gate as the bottom cluster. Share/save
- * keep the bottom-right cluster grammar (hover/focus reveal, hidden on
- * touch where the heart covers the save action). Sold tiles suppress
+ * `.quick-actions` capability gate as the bottom cluster. Save and
+ * share live inside the overflow menu on every pointer type (including
+ * surfaces without feed controls), so the tile carries at most the
+ * heart, the magnifier and one menu trigger. Sold tiles suppress
  * save/wishlist/share while preserving feed item tuning.
  */
 export function TileQuickActions({ item }: TileQuickActionsProps) {
@@ -54,9 +55,7 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
     });
   };
 
-  const handleSave = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const saveItem = () => {
     if (!requireAuth('save_item')) return;
     const removing = isSaved;
     void toggleSaved(item.id).then((ok) => {
@@ -77,8 +76,10 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
       try {
         await navigator.share({ title: `${item.title} on ThryftVerse`, url });
         return;
-      } catch {
-        // Dismissed or unsupported — fall through to clipboard.
+      } catch (error) {
+        // A cancelled native sheet is a dismissal, not a failure — it
+        // ends quietly instead of falling through to the clipboard copy.
+        if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
     try {
@@ -89,11 +90,20 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
     }
   };
 
-  const handleShare = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    void shareListing();
-  };
+  const menuActions = item.isSold
+    ? []
+    : [
+        {
+          icon: 'bookmark' as const,
+          label: isSaved ? 'Remove from saved' : 'Save item',
+          onSelect: saveItem,
+        },
+        {
+          icon: 'share' as const,
+          label: 'Share listing',
+          onSelect: () => void shareListing(),
+        },
+      ];
 
   return (
     <>
@@ -144,42 +154,10 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
         </div>
       ) : null}
       <div className="quick-actions absolute bottom-0 right-0 z-elevated flex items-center transition-opacity">
-        {/* Feed controls — renders only inside a feed surface (FeedControlsProvider); null everywhere else. */}
-        <FeedItemMenu item={item} />
-        {item.isSold ? null : (
-          <div className="flex items-center [@media(hover:none)]:hidden">
-            <button
-              type="button"
-              onClick={handleShare}
-              aria-label="Share listing"
-              className="pressable flex h-11 w-11 items-center justify-center"
-            >
-              <Icon
-                name="share"
-                size={20}
-                className="text-scrim-text-primary drop-scrim"
-              />
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              aria-label={isSaved ? 'Remove from saved' : 'Save item'}
-              aria-pressed={isSaved}
-              className="pressable flex h-11 w-11 items-center justify-center"
-            >
-              <Icon
-                name="bookmark"
-                filled={isSaved}
-                size={20}
-                className={
-                  isSaved
-                    ? 'text-scrim-warning drop-scrim'
-                    : 'text-scrim-text-primary drop-scrim'
-                }
-              />
-            </button>
-          </div>
-        )}
+        {/* The overflow menu owns save/share plus feed tuning — one
+            trigger everywhere, tuning items only where a feed supplies
+            them. */}
+        <FeedItemMenu item={item} actions={menuActions} />
       </div>
     </>
   );

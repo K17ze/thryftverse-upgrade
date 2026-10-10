@@ -57,18 +57,18 @@ const FIXTURE_BOARD_PAGE_SIZE = 6;
 /** One page of the public discovery list — Moodboard rows in both modes
  *  (fixture rows are normalised so the hub's search predicate reads the
  *  same title/description/curator fields the wire carries). */
-export function usePublicMoodboards(enabled = true) {
+export function usePublicMoodboards(enabled = true, creatorId?: string) {
   return useInfiniteQuery({
-    queryKey: ['moodboards', 'public', DATA_MODE],
+    queryKey: ['moodboards', 'public', DATA_MODE, creatorId ?? 'all'],
     enabled,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }): Promise<socialService.MoodboardsPage> =>
       DATA_MODE === 'live'
         ? socialService.fetchMoodboards(
-            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam },
+            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam, creatorId },
             signal,
           )
-        : Promise.resolve(sliceFixturePage(fixturePublicBoards(), pageParam)),
+        : Promise.resolve(sliceFixturePage(fixturePublicBoards().filter((b) => !creatorId || b.ownerId === creatorId), pageParam)),
     getNextPageParam: (last) => last.nextOffset ?? undefined,
     staleTime: 60_000,
   });
@@ -184,6 +184,7 @@ export function useMoodboardActions() {
   const invalidateBoards = () => {
     void queryClient.invalidateQueries({ queryKey: MY_MOODBOARDS_KEY });
     void queryClient.invalidateQueries({ queryKey: MOODBOARD_DETAIL_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['moodboard-membership'] });
   };
 
   /** Restore the pre-write overlay — an absent overlay is removed entirely

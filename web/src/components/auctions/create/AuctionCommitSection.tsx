@@ -25,7 +25,7 @@ export function AuctionCommitSection({
             ? 'Schedule the auction'
             : 'Start the auction'}
       </Button>
-      <p className="text-meta text-text-muted">
+      <p className="text-caption text-text-muted">
         {liveMode
           ? 'The auction is created on the live marketplace — the listing pauses while it runs.'
           : 'Fixture mode — the auction joins this session board and clears on reload.'}

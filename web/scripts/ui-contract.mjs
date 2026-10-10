@@ -283,6 +283,297 @@ if (want('explore-themes-tiles')) {
   await m.ctx.close();
 }
 
+const headerAudit = (page) =>
+  page.evaluate(() => {
+    const vw = window.innerWidth;
+    const header = document.querySelector('header');
+    if (!header) return { missing: 'header' };
+    const vis = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (getComputedStyle(n).display === 'none') return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const logo = [...header.querySelectorAll('a')].find((a) => vis(a));
+    const utility = [...header.querySelectorAll('button, a')].filter(
+      (b) => vis(b) && /search items|notifications|bag/i.test(b.getAttribute('aria-label') ?? ''),
+    );
+    const sizes = utility.map((b) => {
+      const r = b.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height)];
+    });
+    const over = [...header.querySelectorAll('*')].filter(
+      (el) => vis(el) && el.getBoundingClientRect().right > vw + 1,
+    ).length;
+    const create = [...header.querySelectorAll('button, a')].filter(
+      (b) => vis(b) && /create|sell/i.test(b.getAttribute('aria-label') ?? b.textContent),
+    ).length;
+    return {
+      vw,
+      scrollW: document.documentElement.scrollWidth,
+      logo: !!logo,
+      utility: utility.length,
+      labels: utility.map((b) => b.getAttribute('aria-label')),
+      sizes,
+      over,
+      create,
+    };
+  });
+const headerOk = (m) =>
+  !m.missing &&
+  m.logo === true &&
+  m.utility === 3 &&
+  m.labels.some((l) => /^Search items/.test(l)) &&
+  m.labels.some((l) => /^Notifications/.test(l)) &&
+  m.labels.some((l) => /^Bag/.test(l)) &&
+  m.sizes.every(([w, h]) => w >= 44 && h >= 44) &&
+  m.over === 0 &&
+  m.create === 0 &&
+  m.scrollW <= m.vw;
+if (want('header-mobile-320-authed')) {
+  const { ctx, page } = await open('/', 320, 700);
+  const m = await headerAudit(page);
+  record('header-mobile-320-authed', headerOk(m), JSON.stringify(m));
+  await ctx.close();
+}
+if (want('header-mobile-320-guest')) {
+  const { ctx, page } = await open('/', 1440, 900);
+  await page.locator('header button[aria-label*="account" i], header button[aria-label*="Account" i]').first().click();
+  await page.waitForTimeout(400);
+  await page.getByRole('menuitem', { name: /sign out/i }).click();
+  await page.waitForTimeout(1500);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.waitForTimeout(600);
+  const m = await headerAudit(page);
+  const guest = await page.evaluate(() => ({
+    bottomSignIn: !!document.querySelector('nav a[href="/auth"], nav a[href="/auth/signup"]'),
+  }));
+  const heart = page.locator('article button[aria-label="Add to wishlist"]').first();
+  await heart.dispatchEvent('click').catch(() => {});
+  await page.waitForTimeout(900);
+  const wall = await page.evaluate(() => ({
+    dialog: document.querySelectorAll('[role="dialog"], [role="alertdialog"]').length,
+    text: /create an account|sign up|join thryftverse/i.test(document.body.innerText),
+  }));
+  record(
+    'header-mobile-320-guest',
+    headerOk(m) && guest.bottomSignIn === true && (wall.dialog > 0 || wall.text),
+    JSON.stringify({ ...m, ...guest, wall }),
+  );
+  await ctx.close();
+}
+
+if (want('header-focused-320')) {
+  const { ctx, page } = await open('/look/look-1', 320, 700);
+  const m = await headerAudit(page);
+  const account = await page.evaluate(() => {
+    const vis = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (getComputedStyle(n).display === 'none') return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const btn = [...document.querySelectorAll('header button')].find(
+      (b) => vis(b) && /your account/i.test(b.getAttribute('aria-label') ?? ''),
+    );
+    return { avatar: !!btn };
+  });
+  let menu = null;
+  if (account.avatar) {
+    await page.locator('header button[aria-label*="account" i]').first().click();
+    await page.waitForTimeout(400);
+    menu = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('[role="menu"] a, [role="menuitem"]')]
+        .map((a) => a.getAttribute('href'))
+        .filter(Boolean),
+    }));
+    menu.ok = ['/profile', '/create', '/inbox'].every((h) => menu.links.includes(h));
+  }
+  record(
+    'header-focused-320',
+    headerOk(m) && account.avatar === true && menu?.ok === true,
+    JSON.stringify({ ...m, ...account, menu }),
+  );
+  await ctx.close();
+}
+if (want('header-focused-320-guest')) {
+  const { ctx, page } = await open('/', 1440, 900);
+  await page.locator('header button[aria-label*="account" i]').first().click();
+  await page.waitForTimeout(400);
+  await page.getByRole('menuitem', { name: /sign out/i }).click();
+  await page.waitForTimeout(1500);
+  const lookLink = page.locator('a[href^="/look/"]').first();
+  const lookCount = await lookLink.count();
+  if (lookCount) {
+    await lookLink.click();
+    await page.waitForTimeout(2500);
+  }
+  const onLook = /\/look\//.test(page.url());
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.waitForTimeout(600);
+  const m = await headerAudit(page);
+  const signIn = page.locator('header button[aria-label="Sign in"]');
+  const n = await signIn.count();
+  if (n > 0) {
+    await signIn.first().click();
+    await page.waitForTimeout(1200);
+  }
+  const atAuth = /\/auth/.test(page.url());
+  record('header-focused-320-guest', lookCount > 0 && onLook && headerOk(m) && n === 1 && atAuth, JSON.stringify({ ...m, onLook, signInTargets: n, atAuth }));
+  await ctx.close();
+}
+if (want('home-controls-meaningful-rail')) {
+  const { ctx, page } = await open('/', 320, 700);
+  const m = await page.evaluate(() => {
+    const rail = document.querySelector('[role="group"][aria-label="Filter your feed"]');
+    const tabs = document.querySelector('[role="tablist"][aria-label="Feed mode"]');
+    if (!rail || !tabs) return { missing: !rail ? 'rail' : 'tabs' };
+    const rr = rail.getBoundingClientRect();
+    const tr = tabs.getBoundingClientRect();
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.left < window.innerWidth && r.right > 0;
+    };
+    const chips = [...rail.querySelectorAll('[aria-pressed]')].filter(visible);
+    return {
+      railTop: Math.round(rr.top),
+      tabsBottom: Math.round(tr.bottom),
+      railW: Math.round(rr.width),
+      vw: window.innerWidth,
+      chipsVisible: chips.length,
+      scrollable: rail.scrollWidth > rail.clientWidth,
+    };
+  });
+  const ok =
+    m.railTop >= m.tabsBottom &&
+    m.railW >= m.vw - 40 &&
+    (m.scrollable || m.chipsVisible >= 2);
+  record('home-controls-meaningful-rail', ok, JSON.stringify(m));
+  await ctx.close();
+}
+
+if (want('control-bar-focus-order')) {
+  for (const [name, w, h] of [['mobile', 320, 700], ['desktop', 1440, 900]]) {
+    const { ctx, page } = await open('/', w, h);
+    await page.locator('[role="tab"][aria-selected="true"]').focus();
+    const seq = [];
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('Tab');
+      seq.push(await page.evaluate(() => {
+        const el = document.activeElement;
+        return el ? (el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 30)) : null;
+      }));
+    }
+    const ok = name === 'mobile'
+      ? /refresh feed/i.test(seq[0] ?? '') && !/refresh/i.test(seq[1] ?? '')
+      : !/refresh/i.test(seq[0] ?? '') && /refresh feed/i.test(seq[1] ?? '');
+    record(`control-bar-focus-order-${name}`, ok, JSON.stringify(seq));
+    await ctx.close();
+  }
+}
+
+if (want('home-products-before-lead')) {
+  const { ctx, page } = await open('/', 390, 844);
+  const m = await page.evaluate(() => {
+    const tile = document.querySelector('article a[href^="/item/"]');
+    const startHere = document.querySelector('section[aria-label="Start here"]');
+    return {
+      tile: !!tile,
+      startHere: !!startHere,
+      before: !!(tile && startHere && tile.compareDocumentPosition(startHere) & Node.DOCUMENT_POSITION_FOLLOWING),
+    };
+  });
+  record('home-products-before-lead', m.tile && m.startHere && m.before, JSON.stringify(m));
+  await ctx.close();
+}
+
+if (want('search-products-before-adjunct')) {
+  const { ctx, page } = await open('/search?q=bag', 1440, 900);
+  const m = await page.evaluate(() => {
+    const tile = document.querySelector('article a[href^="/item/"]');
+    const auctions = document.querySelector('section[aria-label="Auctions"]');
+    const members = document.querySelector('section[aria-label="Members"]');
+    return {
+      tile: !!tile,
+      auctions: !!auctions,
+      auctionsAfter: !!(tile && auctions && tile.compareDocumentPosition(auctions) & Node.DOCUMENT_POSITION_FOLLOWING),
+      members: members
+        ? !!(tile && tile.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING)
+        : 'absent',
+    };
+  });
+  record(
+    'search-products-before-adjunct',
+    m.tile && m.auctions && m.auctionsAfter && (m.members === 'absent' || m.members === true),
+    JSON.stringify(m),
+  );
+  await ctx.close();
+}
+
+if (want('tile-identity-price-order')) {
+  const { ctx, page } = await open('/browse', 1440, 900);
+  const EXPECTED = [
+    { id: 'l8', identity: 'Chanel Quilted Leather Shoulder Bag', price: '£2,450', facts: 'Very good', extra: 'or Best Offer', disclosure: 'Sponsored' },
+    { id: 'l1', identity: 'Yves Saint Laurent Wool Sweater', price: '£200', was: '£350', facts: 'M · Very good', extra: 'or Best Offer' },
+    { id: 'l3', identity: 'Polo Ralph Lauren Harrington Jacket', price: '£85', was: '£160', facts: 'L · Good' },
+    { id: 'l5', identity: "Vintage Levi's 501 Jeans", price: '£38', facts: 'W32 L32 · Good', extra: 'or Best Offer', freePost: 'Free delivery — covered by seller' },
+    { id: 'l4', identity: 'Nike Air Jordan 1 Retro High OG', price: '£145', facts: 'UK 9 · Very good', auction: '£132 · 14 bids' },
+  ];
+  const rows = await page.$$eval('article', (arts) =>
+    arts.map((a) => {
+      const href = a.querySelector('a[href^="/item/"]')?.getAttribute('href') ?? '';
+      const leaves = [...a.querySelectorAll('*')]
+        .filter((el) => el.children.length === 0 && el.textContent.trim())
+        .map((el) => {
+          const cs = getComputedStyle(el);
+          return {
+            t: el.textContent.trim(),
+            fs: parseFloat(cs.fontSize),
+            fw: cs.fontWeight,
+            tag: el.tagName.toLowerCase(),
+          };
+        });
+      const struck = [...a.querySelectorAll('s')].map((el) => ({
+        t: el.textContent.trim(),
+        fs: parseFloat(getComputedStyle(el).fontSize),
+      }));
+      return { href, leaves, struck };
+    }),
+  );
+  const detail = {};
+  let allOk = true;
+  for (const exp of EXPECTED) {
+    const row = rows.find((r) => r.href === `/item/${exp.id}`);
+    if (!row) { detail[exp.id] = 'tile-absent'; allOk = false; continue; }
+    const at = (pred) => row.leaves.findIndex(pred);
+    const identIdx = at((l) => l.t === exp.identity);
+    const priceIdx = at((l) => l.t === exp.price && l.fs === 16 && Number(l.fw) >= 700);
+    const factsIdx = at((l) => l.t.includes(exp.facts));
+    const extraIdx = exp.extra ? at((l) => l.t === exp.extra) : -2;
+    const freeIdx = exp.freePost ? at((l) => l.t === exp.freePost) : -2;
+    const auctionIdx = exp.auction
+      ? at((l) => l.t.startsWith(exp.auction) && /Ends in/.test(l.t))
+      : -2;
+    const discIdx = exp.disclosure ? at((l) => l.t === exp.disclosure) : -2;
+    const struck = exp.was ? row.struck.find((s) => s.t.includes(exp.was)) : null;
+    const ok =
+      identIdx >= 0 && row.leaves[identIdx]?.fs === 15 &&
+      priceIdx > identIdx &&
+      factsIdx > priceIdx && row.leaves[factsIdx]?.fs >= 13 &&
+      (!exp.was || (struck != null && struck.fs >= 13)) &&
+      (!exp.extra || (extraIdx > factsIdx && row.leaves[extraIdx]?.fs >= 13)) &&
+      (!exp.freePost || (freeIdx > priceIdx && row.leaves[freeIdx]?.fs >= 13)) &&
+      (!exp.auction || (auctionIdx > factsIdx && row.leaves[auctionIdx]?.fs >= 13)) &&
+      (!exp.disclosure || (discIdx >= 0 && discIdx < identIdx));
+    detail[exp.id] = { ok, identIdx, priceIdx, factsIdx, extraIdx, freeIdx, auctionIdx, struck: struck?.t };
+    if (!ok) allOk = false;
+  }
+  record('tile-identity-price-order', allOk, JSON.stringify(detail));
+  await ctx.close();
+}
+
 // ── Settings: System / Light / Dark ──
 if (want('settings-theme-three-way')) {
   const { ctx, page } = await open('/settings', 1440, 900);
@@ -291,6 +582,157 @@ if (want('settings-theme-three-way')) {
     names.map((n) => page.getByRole('button', { name: n, exact: true }).count()),
   );
   record('settings-theme-three-way', counts.every((c) => c >= 1), JSON.stringify(counts));
+  await ctx.close();
+}
+
+if (want('header-utility-navigation')) {
+  const targets = [
+    { label: /^Search items/, path: '/search', heading: /^Trending$/ },
+    { label: /^Notifications/, path: '/notifications', heading: /^Notifications/ },
+    { label: /^Bag/, path: '/bag', heading: /^Your bag/ },
+  ];
+  const detail = {};
+  let allOk = true;
+  for (const t of targets) {
+    const { ctx, page } = await open('/', 390, 844);
+    let nav = { ok: false };
+    try {
+      const c = page.locator('header button[aria-label], header a[aria-label]');
+      const count = await c.count();
+      let clicked = false;
+      for (let i = 0; i < count && !clicked; i++) {
+        const el = c.nth(i);
+        const label = (await el.getAttribute('aria-label')) ?? '';
+        if (t.label.test(label) && (await el.isVisible())) {
+          await Promise.all([
+            page.waitForURL(`**${t.path}`, { timeout: 8000 }),
+            el.click(),
+          ]);
+          clicked = true;
+        }
+      }
+      if (clicked) {
+        const heading = page.getByRole('heading', { name: t.heading }).first();
+        await heading.waitFor({ state: 'visible', timeout: 10000 });
+        const rendered = await page.evaluate(() => location.pathname);
+        nav = { ok: rendered === t.path, url: rendered, heading: await heading.textContent() };
+      }
+    } catch (e) {
+      nav = { ok: false, error: String(e).slice(0, 120) };
+    }
+    detail[t.path] = nav;
+    if (!nav.ok) allOk = false;
+    await ctx.close();
+  }
+  record('header-utility-navigation', allOk, JSON.stringify(detail));
+}
+
+if (want('home-signal-filter-actions')) {
+  const { ctx, page } = await open('/', 390, 844);
+  const idsOf = () =>
+    page.$$eval('[role="tabpanel"] a[href^="/item/"]', (as) => as.map((a) => a.getAttribute('href')));
+  await page.waitForFunction(
+    () => document.querySelectorAll('[role="tabpanel"] a[href^="/item/"]').length > 0,
+    undefined,
+    { timeout: 15000 },
+  );
+  const allIds = await idsOf();
+  const allBtn = page.getByRole('button', { name: 'All', exact: true }).first();
+  const menBtn = page.getByRole('button', { name: 'Men', exact: true }).first();
+  const startPressed = await allBtn.getAttribute('aria-pressed');
+  await menBtn.click();
+  let men = { pressed: false, allOff: false, changed: false, count: 0 };
+  try {
+    await page.waitForFunction(
+      (prev) => {
+        const men = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Men');
+        const all = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'All');
+        const ids = [...document.querySelectorAll('[role="tabpanel"] a[href^="/item/"]')].map((a) => a.getAttribute('href'));
+        return (
+          men?.getAttribute('aria-pressed') === 'true' &&
+          all?.getAttribute('aria-pressed') === 'false' &&
+          ids.length > 0 &&
+          ids.join() !== prev
+        );
+      },
+      allIds.join(),
+      { timeout: 10000 },
+    );
+    const menIds = await idsOf();
+    men = { pressed: true, allOff: true, changed: true, count: menIds.length };
+  } catch {
+    men = { pressed: await menBtn.getAttribute('aria-pressed') === 'true', count: (await idsOf()).length };
+  }
+  await allBtn.click();
+  let restored = false;
+  try {
+    await page.waitForFunction(
+      (prev) => {
+        const all = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'All');
+        const ids = [...document.querySelectorAll('[role="tabpanel"] a[href^="/item/"]')].map((a) => a.getAttribute('href'));
+        return all?.getAttribute('aria-pressed') === 'true' && ids.join() === prev;
+      },
+      allIds.join(),
+      { timeout: 10000 },
+    );
+    restored = true;
+  } catch {}
+  record(
+    'home-signal-filter-actions',
+    startPressed === 'true' && men.pressed && men.allOff && men.changed && restored,
+    JSON.stringify({ startPressed, men, allCount: allIds.length, restored }),
+  );
+  await ctx.close();
+}
+
+if (want('search-member-recovery')) {
+  const { ctx, page } = await open('/search?q=marie', 1440, 900);
+  await page.waitForTimeout(3000);
+  const m = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    if (!main) return { missing: true };
+    const sections = [...main.querySelectorAll('section[aria-label], [aria-label]')].map((e) => e.getAttribute('aria-label'));
+    const members = main.querySelector('section[aria-label="Members"], [aria-label="Members"]');
+    const link = members?.querySelector('a[href="/u/mariefullery"]') ?? null;
+    const tile = main.querySelector('article a[href^="/item/"]');
+    const items = [...main.querySelectorAll('article a[href^="/item/"]')].length;
+    const texts = [...main.querySelectorAll('*')]
+      .filter((e) => e.children.length === 0 && e.textContent.trim())
+      .map((e) => e.textContent.trim());
+    const emptyIdx = texts.findIndex((t) => /no results|nothing|try a different|empty/i.test(t));
+    const membersIdx = members ? texts.findIndex((t) => t === 'Members') : -1;
+    const memberRect = link?.getBoundingClientRect();
+    const ordered = tile && members
+      ? !!(tile.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING)
+      : emptyIdx >= 0 && membersIdx > emptyIdx;
+    return {
+      missing: false,
+      items,
+      primaryTile: tile?.getAttribute('href') ?? null,
+      emptyIdx,
+      membersIdx,
+      membersPresent: !!members,
+      membersAfterPrimary: ordered,
+      memberLinkVisible: !!memberRect && memberRect.width > 0 && memberRect.height > 0,
+      linkHref: link?.getAttribute('href') ?? null,
+      sections: sections.filter(Boolean),
+    };
+  });
+  let navOk = false;
+  if (m.memberLinkVisible) {
+    const link = page.locator('section[aria-label="Members"] a[href="/u/mariefullery"]').first();
+    await Promise.all([page.waitForURL('**/u/mariefullery**', { timeout: 8000 }).catch(() => null), link.click()]);
+    await page.waitForTimeout(1500);
+    navOk = /\/u\/mariefullery/.test(page.url()) && (await page.locator('main').count()) > 0;
+  }
+  record(
+    'search-member-recovery',
+    m.membersPresent === true &&
+      m.memberLinkVisible === true &&
+      m.membersAfterPrimary === true &&
+      navOk,
+    JSON.stringify({ ...m, navOk }),
+  );
   await ctx.close();
 }
 

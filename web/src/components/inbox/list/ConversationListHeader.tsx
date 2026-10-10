@@ -1,7 +1,7 @@
 'use client';
 
-import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 
 interface ConversationListHeaderProps {
   query: string;
@@ -29,26 +29,20 @@ export function ConversationListHeader({
           className="-mr-2"
         />
       </div>
-      <label className="relative mt-3 block">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-          <Icon name="search" size={16} />
-        </span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          onKeyDown={(e) => {
-            // Escape clears a live query, then releases the field
-            if (e.key === 'Escape') {
-              if (query) onQueryChange('');
-              else e.currentTarget.blur();
-            }
-          }}
-          placeholder="Search messages"
-          aria-label="Search messages"
-          className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
-        />
-      </label>
+      <ScopedSearchField
+        value={query}
+        onChange={onQueryChange}
+        onKeyDown={(e) => {
+          // Escape clears a live query, then releases the field
+          if (e.key === 'Escape') {
+            if (query) onQueryChange('');
+            else e.currentTarget.blur();
+          }
+        }}
+        placeholder="Search conversations"
+        aria-label="Search conversations"
+        className="mt-3"
+      />
     </>
   );
 }

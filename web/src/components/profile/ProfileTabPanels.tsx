@@ -5,11 +5,12 @@ import { ListEnd } from '@/components/ui/ListEnd';
 import { ClosetListingsSection } from '@/components/closet';
 import { LooksGrid } from '@/components/profile/LooksGrid';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
+import { BoardResults } from '@/components/profile/BoardResults';
 import { ProfileAbout, type StorefrontPolicies } from '@/components/profile/ProfileAbout';
 import { ReviewList, ReviewListSkeleton, ReviewSummary } from '@/components/profile/ReviewList';
 import { boardHref } from '@/components/profile/profileViewModel';
 import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
-import type { OwnerBoard } from '@/components/profile/useOwnerBoards';
+import type { OwnerBoard, OwnerBoardsResult } from '@/components/profile/useOwnerBoards';
 import type { ProfileTabKey } from './usePublicProfileWorkflow';
 import type { Listing, Look, Review, User } from '@/lib/contracts/domain';
 
@@ -26,7 +27,7 @@ export function PublicBoardCard({ board }: { board: OwnerBoard }) {
       href={boardHref(board)}
       title={board.title}
       thumbs={thumbs}
-      count={board.itemCount ?? board.itemIds.length}
+      count={board.itemCount === null ? null : board.itemCount ?? board.itemIds.length}
     />
   );
 }
@@ -43,6 +44,7 @@ export function ProfileTabPanels({
   onFetchNextPage,
   looks,
   boards,
+  boardsQuery,
   reviewRows,
   reviewSummary,
   reviewsLoading,
@@ -59,6 +61,7 @@ export function ProfileTabPanels({
   onFetchNextPage: () => void;
   looks: Look[];
   boards: OwnerBoard[];
+  boardsQuery: OwnerBoardsResult;
   reviewRows: Review[];
   reviewSummary?: Parameters<typeof ReviewSummary>[0]['summary'];
   reviewsLoading: boolean;
@@ -127,23 +130,20 @@ export function ProfileTabPanels({
       ) : null}
 
       {activeTab === 'boards' ? (
-        boards.length === 0 ? (
+        <BoardResults query={boardsQuery} empty={
           <EmptyState
             icon="layers"
             title="No public boards"
             subtitle={`@${user.username} hasn't shared any collections.`}
             compact
           />
-        ) : (
-          <>
+        }>
             <BoardGrid>
               {boards.map((b) => (
                 <PublicBoardCard key={b.id} board={b} />
               ))}
             </BoardGrid>
-            <ListEnd />
-          </>
-        )
+        </BoardResults>
       ) : null}
 
       {activeTab === 'about' ? (

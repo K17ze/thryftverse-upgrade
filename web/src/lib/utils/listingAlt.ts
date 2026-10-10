@@ -27,6 +27,25 @@ type TileAltFields = Pick<
   | 'status'
 >;
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** One identity, brand-first only when the brand adds information: if
+ *  it already occurs as a complete brand anywhere in the title — at a
+ *  whitespace or Unicode-punctuation boundary (space, hyphen, en/em
+ *  dash, slash, parens, colon) — the title's own wording stands ("Polo
+ *  Ralph Lauren Harrington Jacket" stays itself, brand stays "Ralph
+ *  Lauren"). Otherwise the identity is "Brand Title". */
+export function listingIdentity(title: string, brand: string | null): string {
+  const trimmedTitle = title.trim();
+  const trimmedBrand = brand?.trim() ?? '';
+  if (!trimmedBrand) return trimmedTitle;
+  const occurs = new RegExp(
+    `(^|[\\s\\p{P}])${escapeRegExp(trimmedBrand)}(?=$|[\\s\\p{P}])`,
+    'iu',
+  ).test(trimmedTitle);
+  return occurs ? trimmedTitle : `${trimmedBrand} ${trimmedTitle}`;
+}
+
 export function listingTileAlt(item: TileAltFields): string {
   const parts: string[] = [item.title?.trim() || 'Listing'];
   if (item.brand) parts.push(`brand: ${item.brand}`);

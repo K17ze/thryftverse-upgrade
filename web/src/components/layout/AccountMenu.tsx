@@ -18,6 +18,8 @@ import { useLocale } from '@/lib/i18n';
 /** labelKey resolves under chrome.* via useLocale().t at render. */
 const DESTINATIONS: { href: string; labelKey: string; icon: AppIconName }[] = [
   { href: '/profile', labelKey: 'tabs.profile', icon: 'profile' },
+  { href: '/create', labelKey: 'links.listAnItem', icon: 'create' },
+  { href: '/inbox', labelKey: 'tabs.inbox', icon: 'inbox' },
   { href: '/orders', labelKey: 'links.orders', icon: 'receipt' },
   { href: '/saved', labelKey: 'account.saved', icon: 'heart' },
   { href: '/outfits', labelKey: 'links.outfits', icon: 'layers' },

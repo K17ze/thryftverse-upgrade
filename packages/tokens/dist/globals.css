@@ -113,7 +113,8 @@
   --brand-subtle: rgba(17, 17, 17, 0.06);
   --brand-border: rgba(17, 17, 17, 0.16);
   --text-primary: #000000;
-  --text-secondary: #666666;
+  /* Qualification rung — was #666666, which measured 4 units from text-muted #6A6A6A on every light surface: a two-rung ladder with one rung. #595959 is 6.42:1 on surface #F5F5F5 and 6.09:1 on surface-alt #EFEFEF, so the step against muted (documented at its AA floor, 4.70:1) is real. Lightness matches Vinted's measured live tile grey rgb(90,101,102); Depop's de-emphasis #747474 sits lower because its surfaces are pure white, which widens the legal band. */
+  --text-secondary: #595959;
   --text-muted: #6A6A6A;
   --text-inverse: #FFFFFF;
   --border: #E5E5E5;
@@ -303,93 +304,136 @@
   --radius-full: 999px;
   /* @thryft-tokens:end radius */
 
-  /* Type scale — mirrors mobile TypographyV2: size / line-height / weight /
-     letter-spacing are all part of the role. Tracking is the perceptual
-     half of the scale — display roles tighten, microtype opens. */
-  --text-micro: 10px;
-  --text-micro--line-height: 14px;
-  --text-micro--letter-spacing: 0.2px;
-  --text-micro--font-weight: 500;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
-  --text-caption--letter-spacing: 0.1px;
+  /* Type scale — five size rungs; emphasis runs on the weight axis.
+     ──────────────────────────────────────────────────────────────────────
+     WAVE-40 COLLAPSE. This bridge used to declare 25 roles over 17 sizes
+     (10 11 11 12 13 13 14 15 15 16 17 18 20 20 22 24 26 28 28 32 40 56),
+     and the whole commerce middle — 14 body / 15 body-emphasis / 15
+     body-strong / 16 body-large / 17 section-title / 18 item-title / 20
+     price-list / 20 module-title / 24 display-small — stepped 1px apart at
+     one or two weights. A reader cannot see the difference between a 14px
+     line and a 15px "emphasis" line; the step costs a token, a review and
+     a rendering decision and buys a distinction nobody perceives. On its
+     own no one of those sizes is wrong — stacked, they are exactly what a
+     viewer reads as machine-made: a staircase with no cliffs.
+     The surfaces this product is actually judged against run the opposite
+     way. Depop 44 → 16 → 13/12. Vinted 20 → 15 → 13/11. eBay 24 → 16 →
+     15 → 12. Pinterest 70 → 16 → 12 with no intermediate tier at all.
+     Few rungs, steep steps, and emphasis carried by weight, case and
+     colour — never by inventing a size between two sizes.
+     So this scale is 11 → 13 → 15 → 16 → 20 → 28 → 34: seven sizes.
+     Everything else that used to be a new size is now the same size on an
+     axis a reader can see (font-weight, case + tracking, tabular figures).
+     Mechanical rules, enforced by scripts/anti-patterns.mjs
+     (type-role-signature, type-role-cluster) and measured on the rendered
+     page by web/scripts/typography-census.mjs:
+       1. no two roles may share a signature (size, weight, case, tracking);
+       2. roles inside one 4px window may not exceed 3, and the cluster
+          must span a weight band or a case change — no flat middle;
+       3. a browse surface's first viewport renders ≤3 distinct sizes and
+          carries ≤1 weight-700 object.
+     Leading: 1.36 on microtype, 1.47 on body, tightening to 1.21 on
+     display — enough leading for an 11px attribute row to stay scannable
+     at 4.5:1 without turning dense marketplace copy into a column of air. */
+
+  /* Rung 1 — microtype, 11px. Attribute rows, counts, timestamps, seller
+     handles. This is the floor, not a convenience: UPX-7 forbids anything
+     below 11px on a tile, and a rung only earns its existence when its
+     text:px ratio stays under 4.5 (meta is 15/11 = 1.36).
+     meta (500) is the row text; numeric-meta (600, tabular) is a figure
+     inside that row; label (600, uppercase, +0.6px) is the SYSTEM STATE —
+     the only role in the product that is allowed to be uppercase, and only
+     where a state or a group boundary is being announced, never as an
+     eyebrow over an object the picture already explains. */
   --text-meta: 11px;
-  --text-meta--line-height: 14px;
+  --text-meta--line-height: 15px;
   --text-meta--letter-spacing: 0.15px;
   --text-meta--font-weight: 500;
-  --text-label: 11px;
-  --text-label--line-height: 14px;
-  --text-label--letter-spacing: 0.5px;
-  --text-label--font-weight: 600;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
-  --text-body--letter-spacing: -0.2px;
-  --text-body-emphasis: 15px;
-  --text-body-emphasis--line-height: 21px;
-  --text-body-emphasis--letter-spacing: 0px;
-  /* Emphasized body — mirrors mobile TypographyV2.bodyStrong (the role
-     bodyEmphasis aliases to on mobile). */
-  --text-body-strong: 15px;
-  --text-body-strong--line-height: 21px;
-  --text-body-strong--letter-spacing: 0px;
-  --text-body-strong--font-weight: 600;
-  --text-body-large: 16px;
-  --text-body-large--line-height: 22px;
-  --text-body-large--letter-spacing: -0.2px;
-  --text-caption-elevated: 13px;
-  --text-caption-elevated--line-height: 18px;
-  --text-caption-elevated--letter-spacing: 0px;
-  --text-caption-elevated--font-weight: 500;
-  --text-numeric-meta: 13px;
-  --text-numeric-meta--line-height: 18px;
+  --text-numeric-meta: 11px;
+  --text-numeric-meta--line-height: 15px;
   --text-numeric-meta--letter-spacing: 0px;
   --text-numeric-meta--font-weight: 600;
-  --text-section-title: 17px;
-  --text-section-title--line-height: 24px;
-  --text-section-title--letter-spacing: -0.4px;
-  --text-section-title--font-weight: 600;
-  --text-item-title: 18px;
-  --text-item-title--line-height: 24px;
+  --text-label: 11px;
+  --text-label--line-height: 14px;
+  --text-label--letter-spacing: 0.6px;
+  --text-label--font-weight: 600;
+
+  /* Rung 2 — caption, 13px. Supporting copy that must read as secondary
+     to body without becoming a size of its own (Vinted 13, eBay 12–13).
+     400-weight on purpose: the demotion is carried by weight and colour,
+     so the 2px step from body never has to carry a whole role. */
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-caption--letter-spacing: 0.1px;
+  --text-caption--font-weight: 400;
+
+  /* Rung 3 — body, 15px. The reading size, and the size the ladder was
+     missing: 14px was one step below what the category standards use for
+     running copy (eBay 15, Vinted 15, Depop 16), which is why product
+     copy here read as fine print next to their cards. 400 only — emphasis
+     is `font-medium`/`font-semibold` on this rung, not a new rung.
+     body-emphasis / body-strong / body-large are gone for that reason. */
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body--letter-spacing: -0.2px;
+  --text-body--font-weight: 400;
+  /* Rung 4 — title, 20px/700. Section and module headers, the only title
+     size outside a tile. section-title and module-title were the same job
+     at 17/600 and 20/600; one role, and it steps a clear 4px-plus above
+     the commerce rung instead of sitting on top of it. */
+  --text-section-title: 20px;
+  --text-section-title--line-height: 26px;
+  --text-section-title--letter-spacing: -0.44px;
+  --text-section-title--font-weight: 700;
+
+  /* The commerce rung — 16px, and the only size permitted inside the
+     body/title window, because inside a tile it is not a third voice: a
+     tile carries two objects and nothing else, "what it is" then "what it
+     costs", weight-differentiated (600 / 700) exactly as Vinted (15/15
+     bold) and Depop (16/16 bold) render them. The 20 price-list used to
+     sit here is the tell the audit measured: a price larger than the
+     brand it belongs to reads as dashboard chrome, not as an item.
+     Same size, different weight is allowed by rule 1 — same size, same
+     weight would not be. */
+  --text-item-title: 16px;
+  --text-item-title--line-height: 21px;
   --text-item-title--letter-spacing: -0.3px;
   --text-item-title--font-weight: 600;
-  /* Module title — the display register for merchandising section headers
-     (ModuleSection: home rails, entry band, auctions discovery tail).
-     Visibly heavier than tile titles (item-title 18/600), deliberately
-     quieter than the page h1 (screen-title 24/700). */
-  --text-module-title: 20px;
-  --text-module-title--line-height: 28px;
-  --text-module-title--letter-spacing: -0.5px;
-  --text-module-title--font-weight: 600;
-  --text-price-list: 20px;
-  --text-price-list--line-height: 24px;
+  --text-price-list: 16px;
+  --text-price-list--line-height: 21px;
   --text-price-list--letter-spacing: -0.3px;
   --text-price-list--font-weight: 700;
-  --text-screen-title: 24px;
-  --text-screen-title--line-height: 32px;
-  --text-screen-title--letter-spacing: -0.6px;
+
+  /* Rung 5 — display, 28px/700. The page's subject (browse query,
+     category name, screen h1) and the money figure on a detail surface.
+     The old scale had 24 display-small, 28 price-hero, 28 hero, 28
+     editorial and 32 display in one 8px band; a 4px cliff from the title
+     rung is what makes a header read as a header. */
+  --text-screen-title: 28px;
+  --text-screen-title--line-height: 34px;
+  --text-screen-title--letter-spacing: -0.56px;
   --text-screen-title--font-weight: 700;
+  /* A price at display size is the same rung, differentiated the way
+     numerals require: tabular figures and no negative tracking, because
+     -0.56px tracking jams digits and breaks the column they are read in
+     (.text-price-hero). */
   --text-price-hero: 28px;
   --text-price-hero--line-height: 32px;
-  --text-price-hero--letter-spacing: -0.5px;
+  --text-price-hero--letter-spacing: 0px;
   --text-price-hero--font-weight: 700;
-  --text-hero: 28px;
-  --text-hero--line-height: 34px;
-  --text-hero--letter-spacing: -0.5px;
-  --text-hero--font-weight: 700;
-  --text-display: 32px;
-  --text-display--line-height: 38px;
-  --text-display--letter-spacing: -0.5px;
-  --text-display--font-weight: 700;
-  --text-display-small: 24px;
-  --text-display-small--line-height: 30px;
-  --text-display-small--letter-spacing: -0.4px;
-  --text-display-small--font-weight: 700;
-  --text-display-large: 40px;
-  --text-display-large--line-height: 48px;
+  /* The one size above 28, and one job: the number a balance screen is
+     about (wallet balance, converted amount, portfolio value). Reserved —
+     an h1 never reaches it. */
+  --text-display-large: 34px;
+  --text-display-large--line-height: 40px;
   --text-display-large--letter-spacing: -0.6px;
   --text-display-large--font-weight: 700;
-  /* Editorial serif roles — Playfair, used sparingly (asset/lot titles,
-     editorial module headers), mirrors mobile editorialDisplay/Title. */
+  /* Editorial serif register — Playfair, a second voice with its own
+     rules, not another rung of the sans scale (asset/lot titles, the
+     Galleria cover story). It is exempt from the cluster census and
+     capped at three roles on purpose: a display face is the one
+     typographic claim this product makes, and it only works while it is
+     rare. Censused separately by web/scripts/typography-census.mjs. */
   --text-editorial-display: 28px;
   --text-editorial-display--line-height: 36px;
   --text-editorial-display--letter-spacing: -0.3px;
@@ -624,16 +668,17 @@ body {
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
-/* Canonical role refinements the theme tokens can't express — mobile
-   TypographyV2: label is the only uppercase role; price/numeric roles
-   always use tabular figures; editorial roles are Playfair. */
+/* Canonical role refinements the theme tokens can't express — label is the
+   only uppercase role; price/numeric roles always use tabular figures;
+   editorial roles are Playfair. These classes ride on top of the role
+   utilities, they do not define a size. */
 .text-label {
   text-transform: uppercase;
 }
 .text-price-list,
 .text-price-hero,
 .text-numeric-meta,
-.text-display-small {
+.text-display-large {
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
@@ -649,28 +694,41 @@ body {
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
 }
 
-/* Skeleton shimmer — subtle, restrained */
+/* Skeleton shimmer — subtle, restrained. The sheen rides a ::before layer
+   swept across a flat --surface-alt fill: animating background-position
+   repaints the element every frame on the main thread, while a translateX
+   on a dedicated layer is composite-only — a feed skeleton (~18 tiles)
+   shimmers without competing with the load it masks (F2). The pseudo
+   element inherits the tile's radius so the sheen clips to rounded
+   corners; `inset: 0` keeps it the element's exact size so the sweep is
+   a pure 2D transform. */
 @keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
+  to {
+    transform: translateX(100%);
   }
 }
 .skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+.skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: linear-gradient(
     100deg,
-    var(--surface-alt) 40%,
+    transparent 40%,
     var(--surface-raised) 50%,
-    var(--surface-alt) 60%
+    transparent 60%
   );
-  background-size: 200% 100%;
+  transform: translateX(-100%);
   animation: shimmer 1.6s var(--ease-standard) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton::before {
     animation: none;
   }
   .pressable:active {
@@ -1012,28 +1070,6 @@ h2 {
   .group:focus-within .quick-actions {
     opacity: 1;
     pointer-events: auto;
-  }
-}
-
-/* Tile hover swap — second photo crossfades in on hover-capable devices.
-   Touch devices never load-show it (display none keeps it out of paint). */
-@media (hover: hover) {
-  .tile-alt {
-    opacity: 0;
-    transition: opacity 200ms var(--ease-standard);
-  }
-  .group:hover .tile-alt {
-    opacity: 1;
-  }
-}
-@media (hover: none) {
-  .tile-alt {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tile-alt {
-    transition: none;
   }
 }
 

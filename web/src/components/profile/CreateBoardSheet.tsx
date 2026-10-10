@@ -10,6 +10,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
@@ -30,6 +31,7 @@ interface CreateBoardSheetProps {
 
 export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { show } = useToast();
   const { user } = useSession();
   const { createCollection } = useCollectionActions();
@@ -65,15 +67,19 @@ export function CreateBoardSheet({ open, onClose }: CreateBoardSheetProps) {
                 visibility: isPrivate ? 'private' : 'public',
               })).id
             : `mb-web-${Date.now().toString(36)}`;
-        addMoodboard({
-          id,
-          ownerId: user.id,
-          title: name,
-          kind: 'moodboard',
-          itemIds: [],
-          isPrivate,
-          createdAt: new Date().toISOString(),
-        });
+        if (DATA_MODE === 'live') {
+          void queryClient.invalidateQueries({ queryKey: ['moodboards'] });
+        } else {
+          addMoodboard({
+            id,
+            ownerId: user.id,
+            title: name,
+            kind: 'moodboard',
+            itemIds: [],
+            isPrivate,
+            createdAt: new Date().toISOString(),
+          });
+        }
         reset();
         onClose();
         show('Moodboard created', 'success');

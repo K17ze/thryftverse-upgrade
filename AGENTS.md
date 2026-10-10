@@ -2551,3 +2551,9 @@ import { registerExampleRoutes } from './routes/example.js';
 // ...
 registerExampleRoutes({ app, db });
 ```
+
+### Native audit runtime on Windows
+
+- Reuse the existing ThryftverseAudit AVD and installed com.thryftverse.app development client when available.
+- If detached Metro fails runtimeversion child processes with 0xC0000142, launch Metro in a console window with Start-Process cmd /k; do not change app configuration or disable update/security checks.
+- Android emulator reaches host Metro at 10.0.2.2:8081; use the existing local API configuration and adb reverse for host-only localhost services. Web captures do not replace native validation.

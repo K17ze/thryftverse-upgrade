@@ -43,6 +43,7 @@ export function ProfileClient() {
     showMosaic,
     looks,
     boards,
+    boardsQuery,
     reviewRows,
     reviewSummary,
     reviewsLoading,
@@ -141,6 +142,7 @@ export function ProfileClient() {
                 onFetchNextPage={() => void fetchNextPage()}
                 looks={looks}
                 boards={boards}
+                boardsQuery={boardsQuery}
                 reviewRows={reviewRows}
                 reviewSummary={reviewSummary}
                 reviewsLoading={reviewsLoading}

@@ -107,9 +107,12 @@ export function AuctionLeadHero({
       {/* One link owns the whole lockup — "Place a bid" is the primary
           action's face but part of the same navigation, never a nested
           control. */}
+      {/* No aria-label — the accessible name is derived from the link's
+          content, so it always contains the rendered text by construction
+          (a hand-built label can never satisfy label-in-name here: axe
+          concatenates "Ends in 35m£42" with no separator). */}
       <Link
         href={`/auctions/${auction.id}`}
-        aria-label={`${auction.title}, ${bid}, ${countdown}`}
         className="pressable group relative block"
       >
         <div className={`relative overflow-hidden rounded-xl ${rung.media}`}>
@@ -152,7 +155,7 @@ export function AuctionLeadHero({
                 {countdown}
               </span>
             </span>
-            <span className="tnum text-meta text-text-muted">{bid}</span>
+            <span className="tnum text-caption text-text-muted">{bid}</span>
           </p>
           <span className="mt-3 flex h-11 items-center justify-center rounded-md bg-brand px-5 text-body font-semibold text-text-inverse group-hover:bg-brand-pressed sm:mt-4 sm:inline-flex">
             Place a bid

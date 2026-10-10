@@ -49,7 +49,7 @@ interface CheckoutAsideProps {
   payError: string | null;
   /** 'unknown' — the pay request's response was lost mid-flight; an
    *  order may exist. Renders the check-status recovery, not an error. */
-  payOutcome?: 'unknown' | null;
+  payOutcome?: 'unknown' | 'review' | null;
   onCheckOrderStatus?: () => void;
   onDismissPayOutcome?: () => void;
   dispatchDays: number;
@@ -182,7 +182,7 @@ export function CheckoutAside({
       {payError && payOutcome !== 'unknown' ? (
         <Notice
           ref={payErrorRef}
-          tone="danger"
+          tone={payOutcome === 'review' ? 'warning' : 'danger'}
           icon="alert"
           role="alert"
           tabIndex={-1}
@@ -191,11 +191,11 @@ export function CheckoutAside({
           <p className="font-medium">{payError}</p>
           <button
             type="button"
-            onClick={onPay}
-            disabled={!canPay}
-            className="pressable mt-1.5 font-semibold underline underline-offset-2"
+            onClick={payOutcome === 'review' ? onCheckOrderStatus : onPay}
+            disabled={payOutcome !== 'review' && !canPay}
+            className="pressable mt-1.5 min-h-11 font-semibold underline underline-offset-2"
           >
-            Try again
+            {payOutcome === 'review' ? 'Review unpaid orders' : 'Try again'}
           </button>
         </Notice>
       ) : null}

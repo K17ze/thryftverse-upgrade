@@ -39,6 +39,11 @@ export const USERS: User[] = [
     username: 'mariefullery',
     avatar: img('photo-1494790108377-be9c29b29330', 200),
     coverPhoto: img('photo-1441986300917-64674bd600d8', 1200),
+    // Same codec-safe CC0 clip as the live-replay fixtures (webm plays in
+    // headless browsers too) — exercises the real user-initiated
+    // cover-video path on the seller profile.
+    coverVideo:
+      'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm',
     rating: 4.8,
     reviewCount: 54,
     location: 'South Elmsall, United Kingdom',
@@ -48,7 +53,7 @@ export const USERS: User[] = [
     badges: ['Frequent Uploads'],
     lastSeen: '2 hours ago',
     listingCount: 26,
-    bio: 'Pre-loved designer pieces, carefully authenticated. Ship within 24h.',
+    bio: 'Pre-loved designer pieces, carefully authenticated in-house before they list. Mostly archive womenswear and bags, sourced across South Yorkshire. Ship within 24h, tracked. Questions welcome — I measure everything flat.',
     identityVerified: true,
     sellerVerified: true,
     trustLevel: 'seller',

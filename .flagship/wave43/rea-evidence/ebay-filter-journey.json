@@ -1,0 +1,524 @@
+{
+  "evidence_id": "ev_607e1049b2cdfca202f90d7ce6ef013efad3d0d493d27ac1c9fd7d2962a6676c",
+  "subject": null,
+  "provider": {
+    "id": "rea-playwright-browser-scenario",
+    "name": "REA Playwright browser scenario capture provider",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.browser-scenario-capture",
+  "operation": "capture_browser_scenario",
+  "parameters": {
+    "browser": {
+      "mode": "launch",
+      "executable_path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "headless": true
+    },
+    "start_url": {
+      "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html",
+      "query": [
+        {
+          "name": "id",
+          "value": {
+            "source": "literal",
+            "value": "buttons-ebay-filter-menu-button--with-search"
+          }
+        },
+        {
+          "name": "viewMode",
+          "value": {
+            "source": "literal",
+            "value": "story"
+          }
+        }
+      ]
+    },
+    "environment": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "device_scale_factor": 1
+      },
+      "locale": "en-GB",
+      "timezone": "Europe/London",
+      "color_scheme": "light",
+      "reduced_motion": "reduce",
+      "service_workers": "block"
+    },
+    "actions": [
+      {
+        "step_id": "filter-trigger",
+        "timeout_ms": 20000,
+        "action": "wait_for",
+        "locator": {
+          "kind": "role",
+          "role": "button",
+          "name": "Country"
+        },
+        "state": "visible"
+      },
+      {
+        "step_id": "open-reference-filter",
+        "timeout_ms": 10000,
+        "action": "click",
+        "locator": {
+          "kind": "role",
+          "role": "button",
+          "name": "Country"
+        },
+        "button": "left",
+        "click_count": 1
+      },
+      {
+        "step_id": "search-options",
+        "timeout_ms": 10000,
+        "action": "fill",
+        "locator": {
+          "kind": "role",
+          "role": "textbox",
+          "name": "Search"
+        },
+        "value": {
+          "source": "literal",
+          "value": "United"
+        }
+      },
+      {
+        "step_id": "dismiss-reference-filter",
+        "timeout_ms": 10000,
+        "action": "press",
+        "locator": {
+          "kind": "role",
+          "role": "textbox",
+          "name": "Search"
+        },
+        "key": "Escape"
+      }
+    ],
+    "storage": {
+      "cookies": [],
+      "local_storage": [],
+      "session_storage": []
+    },
+    "secrets": [],
+    "capture": {
+      "after_each_step": [
+        "url",
+        "accessibility"
+      ],
+      "at_end": [
+        "url",
+        "accessibility"
+      ],
+      "events": [
+        "page-errors"
+      ],
+      "network": {
+        "request_body": false,
+        "response_body": false,
+        "header_values": false
+      }
+    },
+    "scenario_sha256": "def6844328dc085267c48205a0ab42b15c67f386f6f6f51cdbfd21054543f0de"
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "browser": {
+      "mode": "launch",
+      "process_ownership": "provider-owned",
+      "cleanup": "terminated-owned-process",
+      "product": "Chromium",
+      "version": "154.0.8037.98"
+    },
+    "scenario": {
+      "start_origin": "https://opensource.ebay.com",
+      "action_count": 4,
+      "secret_references": [],
+      "network_content": {
+        "request_body": false,
+        "response_body": false,
+        "header_values": false
+      }
+    },
+    "duration_ms": 6992,
+    "steps": [
+      {
+        "step_index": 0,
+        "step_id": "scenario_start",
+        "action": "goto_start",
+        "elapsed_ms": 5463,
+        "before_url": {
+          "url": "about:blank",
+          "origin": null,
+          "query_parameter_names": [],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "not_requested"
+          },
+          "accessibility": {
+            "state": "captured",
+            "value": {
+              "sha256": "56866acd9b713f351889ef2731ef171bade4c16f48aa1cda8687f17a1a21be2a",
+              "bytes": 10,
+              "text": "- document"
+            }
+          },
+          "url": {
+            "state": "captured",
+            "value": {
+              "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+              "origin": "https://opensource.ebay.com",
+              "query_parameter_names": [
+                "id",
+                "viewMode"
+              ],
+              "redacted": false
+            }
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      },
+      {
+        "step_index": 1,
+        "step_id": "filter-trigger",
+        "action": "wait_for",
+        "elapsed_ms": 872,
+        "before_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "not_requested"
+          },
+          "accessibility": {
+            "state": "captured",
+            "value": {
+              "sha256": "ba1f5ccd785039df9c1395773955ae6fd37c05a81962848021c431d8339c2b19",
+              "bytes": 32,
+              "text": "- document:\n  - button \"Country\""
+            }
+          },
+          "url": {
+            "state": "captured",
+            "value": {
+              "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+              "origin": "https://opensource.ebay.com",
+              "query_parameter_names": [
+                "id",
+                "viewMode"
+              ],
+              "redacted": false
+            }
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      },
+      {
+        "step_index": 2,
+        "step_id": "open-reference-filter",
+        "action": "click",
+        "elapsed_ms": 192,
+        "before_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "not_requested"
+          },
+          "accessibility": {
+            "state": "captured",
+            "value": {
+              "sha256": "37d1bb153ad6ce30875eac9d5c5aa78871992f314f33511ab699db1d15b10dcd",
+              "bytes": 9504,
+              "text": "- document:\n  - button \"Country\" [expanded]\n  - textbox \"Search\":\n    - menu:\n      - menuitemcheckbox \"Afghanistan\"\n      - menuitemcheckbox \"ÅlandIslands\"\n      - menuitemcheckbox \"Albania\"\n      - menuitemcheckbox \"Algeria\"\n      - menuitemcheckbox \"AmericanSamoa\"\n      - menuitemcheckbox \"AndorrA\"\n      - menuitemcheckbox \"Angola\"\n      - menuitemcheckbox \"Anguilla\"\n      - menuitemcheckbox \"Antarctica\"\n      - menuitemcheckbox \"Antiguaand Barbuda\"\n      - menuitemcheckbox \"Argentina\"\n      - menuitemcheckbox \"Armenia\"\n      - menuitemcheckbox \"Aruba\"\n      - menuitemcheckbox \"Australia\"\n      - menuitemcheckbox \"Austria\"\n      - menuitemcheckbox \"Azerbaijan\"\n      - menuitemcheckbox \"Bahamas\"\n      - menuitemcheckbox \"Bahrain\"\n      - menuitemcheckbox \"Bangladesh\"\n      - menuitemcheckbox \"Barbados\"\n      - menuitemcheckbox \"Belarus\"\n      - menuitemcheckbox \"Belgium\"\n      - menuitemcheckbox \"Belize\"\n      - menuitemcheckbox \"Benin\"\n      - menuitemcheckbox \"Bermuda\"\n      - menuitemcheckbox \"Bhutan\"\n      - menuitemcheckbox \"Bolivia\"\n      - menuitemcheckbox \"Bosniaand Herzegovina\"\n      - menuitemcheckbox \"Botswana\"\n      - menuitemcheckbox \"BouvetIsland\"\n      - menuitemcheckbox \"Brazil\"\n      - menuitemcheckbox \"BritishIndian Ocean Territory\"\n      - menuitemcheckbox \"BruneiDarussalam\"\n      - menuitemcheckbox \"Bulgaria\"\n      - menuitemcheckbox \"BurkinaFaso\"\n      - menuitemcheckbox \"Burundi\"\n      - menuitemcheckbox \"Cambodia\"\n      - menuitemcheckbox \"Cameroon\"\n      - menuitemcheckbox \"Canada\"\n      - menuitemcheckbox \"CapeVerde\"\n      - menuitemcheckbox \"CaymanIslands\"\n      - menuitemcheckbox \"CentralAfrican Republic\"\n      - menuitemcheckbox \"Chad\"\n      - menuitemcheckbox \"Chile\"\n      - menuitemcheckbox \"China\"\n      - menuitemcheckbox \"ChristmasIsland\"\n      - menuitemcheckbox \"Cocos(Keeling) Islands\"\n      - menuitemcheckbox \"Colombia\"\n      - menuitemcheckbox \"Comoros\"\n      - menuitemcheckbox \"Congo\"\n      - menuitemcheckbox \"Congo The Democratic Republic of the\"\n      - menuitemcheckbox \"CookIslands\"\n      - menuitemcheckbox \"CostaRica\"\n      - menuitemcheckbox \"CoteD'Ivoire\"\n      - menuitemcheckbox \"Croatia\"\n      - menuitemcheckbox \"Cuba\"\n      - menuitemcheckbox \"Cyprus\"\n      - menuitemcheckbox \"CzechRepublic\"\n      - menuitemcheckbox \"Denmark\"\n      - menuitemcheckbox \"Djibouti\"\n      - menuitemcheckbox \"Dominica\"\n      - menuitemcheckbox \"DominicanRepublic\"\n      - menuitemcheckbox \"Ecuador\"\n      - menuitemcheckbox \"Egypt\"\n      - menuitemcheckbox \"ElSalvador\"\n      - menuitemcheckbox \"EquatorialGuinea\"\n      - menuitemcheckbox \"Eritrea\"\n      - menuitemcheckbox \"Estonia\"\n      - menuitemcheckbox \"Ethiopia\"\n      - menuitemcheckbox \"FalklandIslands (Malvinas)\"\n      - menuitemcheckbox \"FaroeIslands\"\n      - menuitemcheckbox \"Fiji\"\n      - menuitemcheckbox \"Finland\"\n      - menuitemcheckbox \"France\"\n      - menuitemcheckbox \"FrenchGuiana\"\n      - menuitemcheckbox \"FrenchPolynesia\"\n      - menuitemcheckbox \"FrenchSouthern Territories\"\n      - menuitemcheckbox \"Gabon\"\n      - menuitemcheckbox \"Gambia\"\n      - menuitemcheckbox \"Georgia\"\n      - menuitemcheckbox \"Germany\"\n      - menuitemcheckbox \"Ghana\"\n      - menuitemcheckbox \"Gibraltar\"\n      - menuitemcheckbox \"Greece\"\n      - menuitemcheckbox \"Greenland\"\n      - menuitemcheckbox \"Grenada\"\n      - menuitemcheckbox \"Guadeloupe\"\n      - menuitemcheckbox \"Guam\"\n      - menuitemcheckbox \"Guatemala\"\n      - menuitemcheckbox \"Guernsey\"\n      - menuitemcheckbox \"Guinea\"\n      - menuitemcheckbox \"GuineaBissau\"\n      - menuitemcheckbox \"Guyana\"\n      - menuitemcheckbox \"Haiti\"\n      - menuitemcheckbox \"HeardIsland and Mcdonald Islands\"\n      - menuitemcheckbox \"HolySee (Vatican City State)\"\n      - menuitemcheckbox \"Honduras\"\n      - menuitemcheckbox \"HongKong\"\n      - menuitemcheckbox \"Hungary\"\n      - menuitemcheckbox \"Iceland\"\n      - menuitemcheckbox \"India\"\n      - menuitemcheckbox \"Indonesia\"\n      - menuitemcheckbox \"Iran Islamic Republic Of\"\n      - menuitemcheckbox \"Iraq\"\n      - menuitemcheckbox \"Ireland\"\n      - menuitemcheckbox \"Isleof Man\"\n      - menuitemcheckbox \"Israel\"\n      - menuitemcheckbox \"Italy\"\n      - menuitemcheckbox \"Jamaica\"\n      - menuitemcheckbox \"Japan\"\n      - menuitemcheckbox \"Jersey\"\n      - menuitemcheckbox \"Jordan\"\n      - menuitemcheckbox \"Kazakhstan\"\n      - menuitemcheckbox \"Kenya\"\n      - menuitemcheckbox \"Kiribati\"\n      - menuitemcheckbox \"Korea Democratic People'S Republic of\"\n      - menuitemcheckbox \"Korea Republic of\"\n      - menuitemcheckbox \"Kuwait\"\n      - menuitemcheckbox \"Kyrgyzstan\"\n      - menuitemcheckbox \"LaoPeopleS Democratic Republic\"\n      - menuitemcheckbox \"Latvia\"\n      - menuitemcheckbox \"Lebanon\"\n      - menuitemcheckbox \"Lesotho\"\n      - menuitemcheckbox \"Liberia\"\n      - menuitemcheckbox \"LibyanArab Jamahiriya\"\n      - menuitemcheckbox \"Liechtenstein\"\n      - menuitemcheckbox \"Lithuania\"\n      - menuitemcheckbox \"Luxembourg\"\n      - menuitemcheckbox \"Macao\"\n      - menuitemcheckbox \"Macedonia The Former Yugoslav Republic of\"\n      - menuitemcheckbox \"Madagascar\"\n      - menuitemcheckbox \"Malawi\"\n      - menuitemcheckbox \"Malaysia\"\n      - menuitemcheckbox \"Maldives\"\n      - menuitemcheckbox \"Mali\"\n      - menuitemcheckbox \"Malta\"\n      - menuitemcheckbox \"MarshallIslands\"\n      - menuitemcheckbox \"Martinique\"\n      - menuitemcheckbox \"Mauritania\"\n      - menuitemcheckbox \"Mauritius\"\n      - menuitemcheckbox \"Mayotte\"\n      - menuitemcheckbox \"Mexico\"\n      - menuitemcheckbox \"Micronesia Federated States of\"\n      - menuitemcheckbox \"Moldova Republic of\"\n      - menuitemcheckbox \"Monaco\"\n      - menuitemcheckbox \"Mongolia\"\n      - menuitemcheckbox \"Montserrat\"\n      - menuitemcheckbox \"Morocco\"\n      - menuitemcheckbox \"Mozambique\"\n      - menuitemcheckbox \"Myanmar\"\n      - menuitemcheckbox \"Namibia\"\n      - menuitemcheckbox \"Nauru\"\n      - menuitemcheckbox \"Nepal\"\n      - menuitemcheckbox \"Netherlands\"\n      - menuitemcheckbox \"NetherlandsAntilles\"\n      - menuitemcheckbox \"NewCaledonia\"\n      - menuitemcheckbox \"NewZealand\"\n      - menuitemcheckbox \"Nicaragua\"\n      - menuitemcheckbox \"Niger\"\n      - menuitemcheckbox \"Nigeria\"\n      - menuitemcheckbox \"Niue\"\n      - menuitemcheckbox \"NorfolkIsland\"\n      - menuitemcheckbox \"NorthernMariana Islands\"\n      - menuitemcheckbox \"Norway\"\n      - menuitemcheckbox \"Oman\"\n      - menuitemcheckbox \"Pakistan\"\n      - menuitemcheckbox \"Palau\"\n      - menuitemcheckbox \"PalestinianTerritory Occupied\"\n      - menuitemcheckbox \"Panama\"\n      - menuitemcheckbox \"PapuaNew Guinea\"\n      - menuitemcheckbox \"Paraguay\"\n      - menuitemcheckbox \"Peru\"\n      - menuitemcheckbox \"Philippines\"\n      - menuitemcheckbox \"Pitcairn\"\n      - menuitemcheckbox \"Poland\"\n      - menuitemcheckbox \"Portugal\"\n      - menuitemcheckbox \"PuertoRico\"\n      - menuitemcheckbox \"Qatar\"\n      - menuitemcheckbox \"Reunion\"\n      - menuitemcheckbox \"Romania\"\n      - menuitemcheckbox \"RussianFederation\"\n      - menuitemcheckbox \"RWANDA\"\n      - menuitemcheckbox \"SaintHelena\"\n      - menuitemcheckbox \"SaintKitts and Nevis\"\n      - menuitemcheckbox \"SaintLucia\"\n      - menuitemcheckbox \"SaintPierre and Miquelon\"\n      - menuitemcheckbox \"SaintVincent and the Grenadines\"\n      - menuitemcheckbox \"Samoa\"\n      - menuitemcheckbox \"SanMarino\"\n      - menuitemcheckbox \"SaoTome and Principe\"\n      - menuitemcheckbox \"SaudiArabia\"\n      - menuitemcheckbox \"Senegal\"\n      - menuitemcheckbox \"Serbiaand Montenegro\"\n      - menuitemcheckbox \"Seychelles\"\n      - menuitemcheckbox \"SierraLeone\"\n      - menuitemcheckbox \"Singapore\"\n      - menuitemcheckbox \"Slovakia\"\n      - menuitemcheckbox \"Slovenia\"\n      - menuitemcheckbox \"SolomonIslands\"\n      - menuitemcheckbox \"Somalia\"\n      - menuitemcheckbox \"SouthAfrica\"\n      - menuitemcheckbox \"SouthGeorgia and the South Sandwich Islands\"\n      - menuitemcheckbox \"Spain\"\n      - menuitemcheckbox \"SriLanka\"\n      - menuitemcheckbox \"Sudan\"\n      - menuitemcheckbox \"Suriname\"\n      - menuitemcheckbox \"Svalbardand Jan Mayen\"\n      - menuitemcheckbox \"Swaziland\"\n      - menuitemcheckbox \"Sweden\"\n      - menuitemcheckbox \"Switzerland\"\n      - menuitemcheckbox \"SyrianArab Republic\"\n      - menuitemcheckbox \"Taiwan Province of China\"\n      - menuitemcheckbox \"Tajikistan\"\n      - menuitemcheckbox \"Tanzania United Republic of\"\n      - menuitemcheckbox \"Thailand\"\n      - menuitemcheckbox \"TimorLeste\"\n      - menuitemcheckbox \"Togo\"\n      - menuitemcheckbox \"Tokelau\"\n      - menuitemcheckbox \"Tonga\"\n      - menuitemcheckbox \"Trinidadand Tobago\"\n      - menuitemcheckbox \"Tunisia\"\n      - menuitemcheckbox \"Turkey\"\n      - menuitemcheckbox \"Turkmenistan\"\n      - menuitemcheckbox \"Turksand Caicos Islands\"\n      - menuitemcheckbox \"Tuvalu\"\n      - menuitemcheckbox \"Uganda\"\n      - menuitemcheckbox \"Ukraine\"\n      - menuitemcheckbox \"UnitedArab Emirates\"\n      - menuitemcheckbox \"UnitedKingdom\"\n      - menuitemcheckbox \"United States\"\n      - menuitemcheckbox \"United States Minor Outlying Islands\"\n      - menuitemcheckbox \"Uruguay\"\n      - menuitemcheckbox \"Uzbekistan\"\n      - menuitemcheckbox \"Vanuatu\"\n      - menuitemcheckbox \"Venezuela\"\n      - menuitemcheckbox \"VietNam\"\n      - menuitemcheckbox \"VirginIslands British\"\n      - menuitemcheckbox \"VirginIslands U.S.\"\n      - menuitemcheckbox \"Wallisand Futuna\"\n      - menuitemcheckbox \"WesternSahara\"\n      - menuitemcheckbox \"Yemen\"\n      - menuitemcheckbox \"Zambia\"\n      - menuitemcheckbox \"Zimbabwe\"\n  - button \"Clear\""
+            }
+          },
+          "url": {
+            "state": "captured",
+            "value": {
+              "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+              "origin": "https://opensource.ebay.com",
+              "query_parameter_names": [
+                "id",
+                "viewMode"
+              ],
+              "redacted": false
+            }
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      },
+      {
+        "step_index": 3,
+        "step_id": "search-options",
+        "action": "fill",
+        "elapsed_ms": 57,
+        "before_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "not_requested"
+          },
+          "accessibility": {
+            "state": "captured",
+            "value": {
+              "sha256": "0b4e1dd3b7755b53f650b3f2b57a0d75c91bde8240e86c435edd3f1629ceb151",
+              "bytes": 363,
+              "text": "- document:\n  - button \"Country\" [expanded]\n  - textbox \"Search\":\n    - text: United\n    - menu:\n      - menuitemcheckbox \"Tanzania United Republic of\"\n      - menuitemcheckbox \"UnitedArab Emirates\"\n      - menuitemcheckbox \"UnitedKingdom\"\n      - menuitemcheckbox \"United States\"\n      - menuitemcheckbox \"United States Minor Outlying Islands\"\n  - button \"Clear\""
+            }
+          },
+          "url": {
+            "state": "captured",
+            "value": {
+              "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+              "origin": "https://opensource.ebay.com",
+              "query_parameter_names": [
+                "id",
+                "viewMode"
+              ],
+              "redacted": false
+            }
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      },
+      {
+        "step_index": 4,
+        "step_id": "dismiss-reference-filter",
+        "action": "press",
+        "elapsed_ms": 27,
+        "before_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "after_url": {
+          "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+          "origin": "https://opensource.ebay.com",
+          "query_parameter_names": [
+            "id",
+            "viewMode"
+          ],
+          "redacted": false
+        },
+        "event_sequence_start": 1,
+        "event_sequence_end": 0,
+        "artifacts": {
+          "screenshot": {
+            "state": "not_requested"
+          },
+          "dom": {
+            "state": "not_requested"
+          },
+          "accessibility": {
+            "state": "captured",
+            "value": {
+              "sha256": "ba1f5ccd785039df9c1395773955ae6fd37c05a81962848021c431d8339c2b19",
+              "bytes": 32,
+              "text": "- document:\n  - button \"Country\""
+            }
+          },
+          "url": {
+            "state": "captured",
+            "value": {
+              "url": "https://opensource.ebay.com/evo-web/ebayui-core-react/main/iframe.html?id=buttons-ebay-filter-menu-button--with-search&viewMode=story",
+              "origin": "https://opensource.ebay.com",
+              "query_parameter_names": [
+                "id",
+                "viewMode"
+              ],
+              "redacted": false
+            }
+          },
+          "history": {
+            "state": "not_requested"
+          },
+          "storage": {
+            "state": "not_requested"
+          }
+        },
+        "completeness": {
+          "status": "complete",
+          "equality_eligible": true,
+          "missing_sections": [],
+          "truncated_sections": []
+        },
+        "status": "completed",
+        "error": null
+      }
+    ],
+    "events": {
+      "retained": 0,
+      "dropped": 0,
+      "items": []
+    },
+    "completeness": {
+      "status": "complete",
+      "equality_eligible": true,
+      "missing_sections": [],
+      "truncated_sections": []
+    },
+    "limitations": [
+      "Event sequence records provider receipt order; simultaneous browser causality is not inferred.",
+      "Network content is retained only when selected; response bytes are browser-decoded, not compressed wire bytes.",
+      "Request bytes are limited to what Playwright exposes; not_exposed does not establish body absence or multipart file coverage.",
+      "Network content reads settle within 5 seconds each and never wait for unfinished responses or refetch them.",
+      "Playwright scenario events do not expose request initiator stacks; receipt order does not prove causality.",
+      "Storage values are hashed only after declared-secret redaction."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "controlled-replay",
+  "environment": {
+    "id": "Chromium@154.0.8037.98",
+    "platform": "unknown",
+    "architecture": "unknown",
+    "isolation": "process"
+  },
+  "limitations": [
+    "Artifact identity is unavailable for this observation.",
+    "Event sequence records provider receipt order; simultaneous browser causality is not inferred.",
+    "Network content is retained only when selected; response bytes are browser-decoded, not compressed wire bytes.",
+    "Request bytes are limited to what Playwright exposes; not_exposed does not establish body absence or multipart file coverage.",
+    "Network content reads settle within 5 seconds each and never wait for unfinished responses or refetch them.",
+    "Playwright scenario events do not expose request initiator stacks; receipt order does not prove causality.",
+    "Storage values are hashed only after declared-secret redaction.",
+    "Browser host platform and architecture were not observed."
+  ],
+  "locations": [],
+  "evidence_links": []
+}

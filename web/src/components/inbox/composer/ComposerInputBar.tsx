@@ -141,6 +141,7 @@ export function ComposerInputBar({
             }}
             placeholder={activeEdit ? 'Edit message…' : 'Message…'}
             aria-label={activeEdit ? 'Edit message' : 'Message'}
+            enterKeyHint="send"
             className="max-h-32 w-full resize-none bg-transparent py-1.5 text-body text-input-text placeholder:text-text-muted focus:outline-none"
           />
         </div>

@@ -107,7 +107,7 @@ export function Footer() {
                   (heading-order). A decrease is always legal. */}
               <h2
                 id={`footer-col-${col.titleKey}`}
-                className="text-label text-text-muted"
+                className="text-caption font-semibold text-text-primary"
               >
                 {t(`chrome.${col.titleKey}`)}
               </h2>

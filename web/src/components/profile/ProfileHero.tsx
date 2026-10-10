@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useCreateConversation } from '@/lib/hooks/queries';
 import { closetMosaicCells, CLOSET_MOSAIC_MIN } from '@/components/closet/ClosetMediaMosaic';
+import { ViewportSticky } from '@/components/layout/ViewportSticky';
 import { SharePassportSheet } from './SharePassportSheet';
 import { ProfileCoverBand } from './hero/ProfileCoverBand';
 import { ProfileHeroIdentity } from './hero/ProfileHeroIdentity';
@@ -130,9 +131,10 @@ export function ProfileHero({
             lives on the rail, not the avatar, so the rail's own box top
             is what pins at top-26: once stuck, the avatar still clears
             the 72px site header instead of sliding under it. */}
-        <div
-          ref={identityRef}
-          className={`px-4 sm:px-6 lg:sticky lg:top-26 lg:self-start lg:px-0 ${
+        <ViewportSticky
+          top={104}
+          elementRef={identityRef}
+          className={`px-4 sm:px-6 lg:self-start lg:px-0 ${
             hasCoverBand ? 'lg:-mt-18.75' : ''
           }`}
         >
@@ -160,7 +162,7 @@ export function ProfileHero({
             />
           </ProfileHeroIdentity>
           {railNav}
-        </div>
+        </ViewportSticky>
 
         {children ? <div className="min-w-0">{children}</div> : null}
       </div>

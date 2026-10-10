@@ -33,6 +33,7 @@ import {
 import { syncStoreAcrossTabs } from './crossTabSync';
 
 export type SavedSearchKind = 'text' | 'visual';
+export type SavedSearchReadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface SavedSearch {
   id: string;
@@ -86,9 +87,18 @@ interface SavedSearchesState {
   /** True until the first live hydrate lands (or after a failed one) —
    *  the persisted list may be stale relative to the server. */
   stale: boolean;
+  /** Live reads distinguish not-yet-loaded from a known empty list. */
+  readStatus: SavedSearchReadStatus;
+  /** In-flight live alert/delete writes; runtime only. */
+  pendingIds: ReadonlySet<string>;
 }
 
 let counter = 0;
+let hydrateRequest = 0;
+let hydrateRevision = 0;
+let mutationRevision = 0;
+const pendingWrites = new Map<string, symbol>();
+let deferredHydrate: { userId: string; epoch: number } | null = null;
 const nextId = () =>
   `ss-${Date.now().toString(36)}-${(counter++).toString(36)}${Math.random()
     .toString(36)
@@ -199,6 +209,8 @@ export const useSavedSearches = create<SavedSearchesState>()(
       searches: [],
       syncError: null,
       stale: LIVE,
+      readStatus: LIVE ? 'idle' : 'ready',
+      pendingIds: new Set<string>(),
 
       saveSearch: (query, filters, opts) => {
         // Same normalized (query + filters) is already saved — return it
@@ -221,12 +233,20 @@ export const useSavedSearches = create<SavedSearchesState>()(
             ? { resultCount: opts.resultCount }
             : {}),
         };
-        set((s) => ({ searches: [search, ...s.searches] }));
+        const write = Symbol();
+        if (LIVE) {
+          mutationRevision += 1;
+          pendingWrites.set(search.id, write);
+        }
+        set((s) => ({
+          searches: [search, ...s.searches],
+          ...(LIVE ? { pendingIds: new Set(s.pendingIds).add(search.id) } : {}),
+        }));
         if (LIVE) {
           const userId = sessionUserId();
           const epoch = sessionEpoch();
           const stillCurrent = () =>
-            !!userId && sessionIdentityIsCurrent(userId, epoch);
+            !!userId && sessionIdentityIsCurrent(userId, epoch) && pendingWrites.get(search.id) === write;
           void savedService
             .createSavedSearch({
               query,
@@ -235,6 +255,7 @@ export const useSavedSearches = create<SavedSearchesState>()(
             })
             .then((remote) => {
               if (!stillCurrent()) return;
+              mutationRevision += 1;
               const confirmed = {
                 ...mapRemoteSearch(remote),
                 kind: search.kind,
@@ -246,16 +267,15 @@ export const useSavedSearches = create<SavedSearchesState>()(
               // differ from the optimistic local one.
               set((s) => ({
                 syncError: null,
-                searches: s.searches.map((x) =>
-                  x.id === search.id
-                    ? confirmed
-                    : x,
-                ),
+                searches: [confirmed, ...s.searches.filter((x) =>
+                  x.id !== search.id && x.id !== confirmed.id,
+                )],
               }));
               opts?.onSaved?.(confirmed);
             })
             .catch(() => {
               if (!stillCurrent()) return;
+              mutationRevision += 1;
               // Rollback — a failed save drops the optimistic row and
               // flags the failure instead of pretending it persisted.
               set((s) => ({
@@ -263,6 +283,17 @@ export const useSavedSearches = create<SavedSearchesState>()(
                 syncError: 'save',
               }));
               opts?.onError?.();
+            })
+            .finally(() => {
+              if (pendingWrites.get(search.id) !== write) return;
+              pendingWrites.delete(search.id);
+              if (sessionUserId() !== userId) return;
+              set((s) => {
+                const pendingIds = new Set(s.pendingIds);
+                pendingIds.delete(search.id);
+                return { pendingIds };
+              });
+              resumeSavedSearchHydrate();
             });
         } else {
           opts?.onSaved?.(search);
@@ -271,51 +302,123 @@ export const useSavedSearches = create<SavedSearchesState>()(
       },
 
       removeSearch: (id) => {
+        if (get().pendingIds.has(id)) return;
+        const userId = sessionUserId();
+        const epoch = sessionEpoch();
+        if (LIVE && (!userId || get().stale || get().readStatus !== 'ready')) return;
         const before = get().searches;
         const index = before.findIndex((x) => x.id === id);
         if (index < 0) return;
-        set((s) => ({ searches: s.searches.filter((x) => x.id !== id) }));
+        const write = Symbol();
+        if (LIVE) {
+          mutationRevision += 1;
+          pendingWrites.set(id, write);
+        }
+        const stillCurrent = () =>
+          !!userId && sessionIdentityIsCurrent(userId, epoch) && pendingWrites.get(id) === write;
+        const revision = hydrateRevision;
+        set((s) => ({
+          searches: s.searches.filter((x) => x.id !== id),
+          ...(LIVE ? { pendingIds: new Set(s.pendingIds).add(id) } : {}),
+        }));
         if (LIVE) {
           void savedService
             .deleteSavedSearch(id)
-            .then(() => set({ syncError: null }))
-            .catch(() =>
+            .then(() => {
+              if (!stillCurrent()) return;
+              mutationRevision += 1;
               set((s) => ({
-                // Reinsert at the original position — the row was never
-                // actually deleted server-side.
-                searches: [
-                  ...s.searches.slice(0, index),
-                  before[index],
-                  ...s.searches.slice(index),
-                ],
+                searches: s.searches.filter((x) => x.id !== id),
+                syncError: null,
+              }));
+            })
+            .catch(() => {
+              if (!stillCurrent()) return;
+              mutationRevision += 1;
+              set((s) => ({
+                // A newer authoritative read or cross-tab row owns its
+                // state; an old failure must not resurrect or duplicate it.
+                searches: hydrateRevision !== revision || s.searches.some((x) => x.id === id)
+                  ? s.searches
+                  : [
+                      ...s.searches.slice(0, index),
+                      before[index],
+                      ...s.searches.slice(index),
+                    ],
                 syncError: 'remove',
-              })),
-            );
+              }));
+            })
+            .finally(() => {
+              if (pendingWrites.get(id) !== write) return;
+              pendingWrites.delete(id);
+              if (sessionUserId() !== userId) return;
+              set((s) => {
+                const pendingIds = new Set(s.pendingIds);
+                pendingIds.delete(id);
+                return { pendingIds };
+              });
+              resumeSavedSearchHydrate();
+            });
         }
       },
 
       toggleAlert: (id) => {
+        if (get().pendingIds.has(id)) return;
+        const userId = sessionUserId();
+        const epoch = sessionEpoch();
+        if (LIVE && (!userId || get().stale || get().readStatus !== 'ready')) return;
         const before = get().searches;
         const target = before.find((x) => x.id === id);
         if (!target) return;
+        const write = Symbol();
+        if (LIVE) {
+          mutationRevision += 1;
+          pendingWrites.set(id, write);
+        }
+        const stillCurrent = () =>
+          !!userId && sessionIdentityIsCurrent(userId, epoch) && pendingWrites.get(id) === write;
         const next = !target.alertsOn;
+        const optimistic = { ...target, alertsOn: next };
         set((s) => ({
           searches: s.searches.map((x) =>
-            x.id === id ? { ...x, alertsOn: next } : x,
+            x.id === id ? optimistic : x,
           ),
+          ...(LIVE ? { pendingIds: new Set(s.pendingIds).add(id) } : {}),
         }));
         if (LIVE) {
           void savedService
             .setSavedSearchAlerts(id, next)
-            .then(() => set({ syncError: null }))
-            .catch(() =>
+            .then((remote) => {
+              if (!stillCurrent()) return;
+              mutationRevision += 1;
               set((s) => ({
                 searches: s.searches.map((x) =>
-                  x.id === id ? { ...x, alertsOn: !next } : x,
+                  x.id === id ? { ...x, alertsOn: remote.alertsEnabled ?? next } : x,
+                ),
+                syncError: null,
+              }));
+            })
+            .catch(() => {
+              if (!stillCurrent()) return;
+              mutationRevision += 1;
+              set((s) => ({
+                searches: s.searches.map((x) =>
+                  x === optimistic ? target : x,
                 ),
                 syncError: 'alert',
-              })),
-            );
+              }));
+            })
+            .finally(() => {
+              if (pendingWrites.get(id) !== write) return;
+              pendingWrites.delete(id);
+              if (sessionUserId() !== userId) return;
+              set((s) => {
+                const pendingIds = new Set(s.pendingIds);
+                pendingIds.delete(id);
+                return { pendingIds };
+              });
+              resumeSavedSearchHydrate();
+            });
         }
       },
 
@@ -342,6 +445,16 @@ syncStoreAcrossTabs({
   },
 });
 
+/** A read requested mid-write resumes once the current account is idle. */
+function resumeSavedSearchHydrate(): void {
+  if (!deferredHydrate || useSavedSearches.getState().pendingIds.size > 0) return;
+  const pending = deferredHydrate;
+  deferredHydrate = null;
+  if (sessionIdentityIsCurrent(pending.userId, pending.epoch)) {
+    void hydrateSavedSearches(pending.userId);
+  }
+}
+
 /**
  * Live mode: replace the local list with the server-authoritative saved
  * searches once the session resolves. Called from the session provider —
@@ -352,16 +465,32 @@ syncStoreAcrossTabs({
 export async function hydrateSavedSearches(forUserId: string): Promise<void> {
   if (!LIVE) return;
   const epoch = sessionEpoch();
-  const stillCurrent = () => sessionIdentityIsCurrent(forUserId, epoch);
+  if (!sessionIdentityIsCurrent(forUserId, epoch)) return;
+  const request = ++hydrateRequest;
+  const stillCurrent = () =>
+    request === hydrateRequest && sessionIdentityIsCurrent(forUserId, epoch);
+  useSavedSearches.setState({ readStatus: 'loading', stale: true });
+  if (useSavedSearches.getState().pendingIds.size > 0) {
+    deferredHydrate = { userId: forUserId, epoch };
+    return;
+  }
+  deferredHydrate = null;
+  const revision = mutationRevision;
   try {
     const rows = await savedService.fetchSavedSearches();
     if (!stillCurrent()) return;
+    if (revision !== mutationRevision) {
+      await hydrateSavedSearches(forUserId);
+      return;
+    }
+    hydrateRevision += 1;
     useSavedSearches.setState({
       searches: rows.map(mapRemoteSearch),
       stale: false,
       syncError: null,
+      readStatus: 'ready',
     });
   } catch {
-    if (stillCurrent()) useSavedSearches.setState({ stale: true });
+    if (stillCurrent()) useSavedSearches.setState({ stale: true, readStatus: 'error' });
   }
 }

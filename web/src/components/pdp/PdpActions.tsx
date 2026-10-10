@@ -3,6 +3,8 @@
 /**
  * PdpActions — CTA actions: Buy now, Make an offer (with active offer state),
  * Add to Bag, Message seller, Offer to likers, and honest capability state copy.
+ * Sold and unavailable lanes carry the two recovery paths that exist for a
+ * 1-of-1: the taxonomy ("browse similar") and the image ("search by photo").
  */
 
 import Link from 'next/link';
@@ -11,10 +13,12 @@ import type { Listing } from '@/lib/contracts/domain';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { OfferToLikers } from './OfferToLikers';
 import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
+import { getListingCoverUri } from '@/lib/utils/media';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
 
 interface PdpActionsProps {
@@ -56,6 +60,11 @@ export function PdpActions({
   // Sold/unavailable CTAs deep-link the item's real category — never a
   // generic /explore dead end when the taxonomy knows where this lives.
   const similarHref = useSimilarBrowseHref(listing);
+  // The image-side recovery, empty when the listing carries no image.
+  const cover = getListingCoverUri(listing.images);
+  const visualSearchHref = cover
+    ? `/search/visual?image=${encodeURIComponent(cover)}`
+    : null;
 
   if (isOwner) {
     return (
@@ -86,6 +95,20 @@ export function PdpActions({
         <Button variant="secondary" size="lg" fullWidth onClick={() => router.push(similarHref)}>
           Browse similar items
         </Button>
+        {/* The second way out of a dead end, and the one the taxonomy can't
+            do: a sold 1-of-1 has no equivalent row to point at, but its
+            photo is a real query. Same route the tile's magnifier uses,
+            same rule as there — no image, no affordance, because there is
+            nothing to search with. */}
+        {visualSearchHref ? (
+          <Link
+            href={visualSearchHref}
+            className="pressable -ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-2 text-caption font-semibold text-text-secondary hover:text-text-primary"
+          >
+            <Icon name="search" size={16} />
+            Search by photo
+          </Link>
+        ) : null}
       </div>
     );
   }
@@ -135,32 +158,27 @@ export function PdpActions({
           now (same row, same size), never demoted to a second tier.
           Once an offer stands, the slot swaps for the standing-offer
           card instead of a dead second-offer control. */}
-      <div className="flex items-stretch gap-2">
-        <Button
-          variant="primary"
-          size="lg"
-          className="min-w-0 flex-1"
-          onClick={onBuyNow}
-        >
-          Buy now
-        </Button>
-
-        {activeOffer ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="tnum text-body font-semibold text-text-primary">
-                Your offer · {formatPrice(activeOffer.amount)}
-              </p>
-              <p className="clamp-1 text-meta text-text-secondary">
-                {activeOffer.status === 'countered'
-                  ? 'Countered — reply in Offers'
-                  : 'Waiting for the seller'}
-              </p>
-              <OfferExpiryText expiresAt={activeOffer.expiresAt} />
-            </div>
+      {activeOffer ? (
+        /* A standing offer is a state, not a second CTA — the status
+           strip takes the full decision lane above Buy now, and its
+           Offers/Withdraw actions are their own targets so nothing
+           squeezes into a word-column beside the primary button. */
+        <div className="rounded-lg border border-border px-4 py-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <p className="tnum text-price-list font-semibold text-text-primary">
+              {formatPrice(activeOffer.amount)}
+            </p>
+            <p className="text-caption text-text-secondary">
+              {activeOffer.status === 'countered'
+                ? 'Countered — reply in Offers'
+                : 'Waiting for the seller'}
+            </p>
+            <OfferExpiryText expiresAt={activeOffer.expiresAt} />
+          </div>
+          <div className="mt-1 flex flex-wrap items-center">
             <Link
               href="/offers"
-              className="pressable shrink-0 rounded-md px-2 py-1.5 text-caption font-semibold text-text-secondary hover:text-text-primary"
+              className="pressable -ml-2 inline-flex min-h-11 items-center rounded-md px-2 text-caption font-semibold text-text-secondary hover:text-text-primary"
             >
               Offers
             </Link>
@@ -173,12 +191,27 @@ export function PdpActions({
                   onError: () => showToast('Could not withdraw the offer — try again.', 'error'),
                 });
               }}
-              className="pressable shrink-0 rounded-md px-2 py-1.5 text-caption font-semibold text-text-secondary hover:text-danger-text disabled:opacity-40"
+              className="pressable inline-flex min-h-11 items-center rounded-md px-2 text-caption font-semibold text-text-secondary hover:text-danger-text disabled:opacity-40"
             >
               {withdrawOffer.isPending ? 'Withdrawing…' : 'Withdraw'}
             </button>
           </div>
-        ) : (
+        </div>
+      ) : null}
+
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row">
+        <Button
+          variant="primary"
+          size="lg"
+          id="pdp-buy-now"
+          className="min-w-0 flex-1"
+          fullWidth={activeOffer != null}
+          onClick={onBuyNow}
+        >
+          Buy now
+        </Button>
+
+        {!activeOffer ? (
           <Button
             variant="secondary"
             size="lg"
@@ -188,7 +221,7 @@ export function PdpActions({
           >
             Make offer
           </Button>
-        )}
+        ) : null}
       </div>
 
       {/* Quiet commerce row — bag + message, both below the pair. */}
@@ -198,11 +231,12 @@ export function PdpActions({
           size="sm"
           icon="bag"
           iconFilled={inBag}
+          className="min-h-11"
           onClick={onAddToBag}
         >
           {inBag ? 'In bag — view' : 'Add to bag'}
         </Button>
-        <Button variant="quiet" size="sm" icon="chat" onClick={onMessage}>
+        <Button variant="quiet" size="sm" icon="chat" className="min-h-11" onClick={onMessage}>
           Message seller
         </Button>
       </div>

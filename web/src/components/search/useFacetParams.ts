@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useMemo } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   filtersFromParams,
   writeFilterParams,
@@ -42,7 +42,6 @@ export function useFacetParams(): [
   ListingFilters,
   (next: ListingFilters) => void,
 ] {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -50,24 +49,27 @@ export function useFacetParams(): [
 
   const setFilters = useCallback(
     (next: ListingFilters) => {
+      if (typeof window === 'undefined') return;
       // Merge onto the freshest params — window.location wins over the
       // React snapshot so rapid consecutive toggles can't clobber an
       // in-flight write.
       const sp = new URLSearchParams(
-        typeof window !== 'undefined'
-          ? window.location.search
-          : params.toString(),
+        window.location.search,
       );
+      const previous = filtersFromParams(sp);
       writeFilterParams(sp, next);
       const qs = sp.toString();
       const href = qs ? `${pathname}?${qs}` : pathname;
-      if (onlyPriceChanged(filtersFromParams(params), next)) {
-        router.replace(href, { scroll: false });
+      // Native history integrates with Next's useSearchParams. These
+      // client-owned filters retain the mounted page while offline;
+      // the query layer resumes data retrieval on reconnect.
+      if (onlyPriceChanged(previous, next)) {
+        window.history.replaceState(null, '', href);
       } else {
-        router.push(href, { scroll: false });
+        window.history.pushState(null, '', href);
       }
     },
-    [params, router, pathname],
+    [pathname],
   );
 
   return [filters, setFilters];

@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import { DsaReportSheet } from '@/components/report';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 import { RETURN_WINDOW_LABEL } from '@/lib/commerce/marketplaceWindows';
@@ -138,19 +139,14 @@ export default function HelpPage() {
       <div className="lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-x-16">
       <div className="min-w-0">
       {/* Search */}
-      <label className="relative mt-6 block lg:mt-0" role="search">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-          <Icon name="search" size={18} />
-        </span>
-        <input
-          type="search"
+      <div role="search" className="mt-6 lg:mt-0">
+        <ScopedSearchField
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           placeholder="Search help"
           aria-label="Search help articles"
-          className="h-11 w-full rounded-md border border-transparent bg-surface-alt pl-10 pr-4 text-body text-input-text placeholder:text-text-muted focus:border-border focus:bg-surface-raised"
         />
-      </label>
+      </div>
 
       {/* FAQ */}
       <div className="mt-6">
