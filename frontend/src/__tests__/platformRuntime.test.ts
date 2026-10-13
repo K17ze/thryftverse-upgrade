@@ -2,11 +2,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { queryClient } from '../platform/server/queryClient';
 import { queryKeys } from '../platform/server/queryKeys';
 import { clearUserScopedQueryCache } from '../platform/server/clearUserCache';
-import { initSentry, isSentryInitialised, resetSentryForTesting, Sentry } from '../platform/monitoring/sentry';
+import { initSentry, isSentryInitialised, isSentryAvailable, resetSentryForTesting, Sentry } from '../platform/monitoring/sentry';
+import type { ErrorEvent, ReactNativeOptions } from '@sentry/react-native';
+
+const nativeSentry = vi.hoisted(() => ({ init: vi.fn<(options: ReactNativeOptions) => void>(), setTag: vi.fn(),
+  captureException: vi.fn(), captureMessage: vi.fn(), mobileReplayIntegration: vi.fn() }));
+const sdkLoader = vi.hoisted(() => vi.fn());
+vi.mock('../platform/monitoring/nativeSentry', () => ({ loadNativeSentry: sdkLoader }));
 
 describe('Platform: Sentry runtime behaviour', () => {
   beforeEach(() => {
     resetSentryForTesting();
+    vi.resetAllMocks();
+    sdkLoader.mockReturnValue(nativeSentry);
+    nativeSentry.mobileReplayIntegration.mockReturnValue({ name: 'MobileReplay' });
   });
 
   afterEach(() => {
@@ -25,6 +34,8 @@ describe('Platform: Sentry runtime behaviour', () => {
   it('initSentry with DSN sets initialised flag', () => {
     initSentry({ dsn: 'https://test@sentry.example/1' });
     expect(isSentryInitialised()).toBe(true);
+    expect(isSentryAvailable()).toBe(true);
+    expect(nativeSentry.init).toHaveBeenCalledWith(expect.objectContaining({ dsn: 'https://test@sentry.example/1' }));
   });
 
   it('initSentry is idempotent — second call does not reset', () => {
@@ -32,6 +43,55 @@ describe('Platform: Sentry runtime behaviour', () => {
     const stateAfterFirst = isSentryInitialised();
     initSentry({ dsn: 'https://different@sentry.example/2' });
     expect(isSentryInitialised()).toBe(stateAfterFirst);
+    expect(nativeSentry.init).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays unavailable and retries when loading the native SDK fails', () => {
+    sdkLoader.mockImplementationOnce(() => { throw new Error('Native module unavailable'); });
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    expect(isSentryInitialised()).toBe(false); expect(isSentryAvailable()).toBe(false);
+    Sentry.captureException?.(new Error('Failure before init'));
+    expect(nativeSentry.captureException).not.toHaveBeenCalled();
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    expect(nativeSentry.init).toHaveBeenCalledTimes(1); expect(isSentryAvailable()).toBe(true);
+  });
+
+  it('stays retryable when SDK initialization fails', () => {
+    nativeSentry.init.mockImplementationOnce(() => { throw new Error('Initialization failed'); });
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    expect(isSentryInitialised()).toBe(false); expect(isSentryAvailable()).toBe(false);
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    expect(nativeSentry.init).toHaveBeenCalledTimes(2); expect(isSentryAvailable()).toBe(true);
+  });
+
+  it('keeps a configured SDK available when ancillary platform tagging fails', () => {
+    nativeSentry.setTag.mockImplementationOnce(() => { throw new Error('Tag unavailable'); });
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    const error = new Error('Actual app error'); Sentry.captureException?.(error);
+    expect(nativeSentry.captureException).toHaveBeenCalledWith(error);
+    expect(isSentryAvailable()).toBe(true);
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    expect(nativeSentry.init).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses an SDK missing its initialization method', () => {
+    sdkLoader.mockReturnValueOnce({ captureException: vi.fn() });
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    expect(isSentryInitialised()).toBe(false); expect(isSentryAvailable()).toBe(false);
+  });
+
+  it('preserves the JS scrubber and replay privacy options at the controlled SDK boundary', async () => {
+    initSentry({ dsn: 'https://test@sentry.example/1' });
+    const options = nativeSentry.init.mock.calls[0][0];
+    const event: ErrorEvent = { type: undefined, request: { headers: { Authorization: 'secret' }, cookies: { session: 'secret' },
+      data: 'private body', method: 'POST' }, breadcrumbs: [{ category: 'auth', message: 'private' },
+      { category: 'payment' }, { category: 'chat' }, { category: 'profile' }, { category: 'navigation' }] };
+    const filtered = await options.beforeSend?.(event, {});
+    expect(filtered?.request).toEqual({ method: 'POST' });
+    expect(filtered?.breadcrumbs).toEqual([{ category: 'navigation' }]);
+    expect(options.replaysSessionSampleRate).toBe(0);
+    expect(options.replaysOnErrorSampleRate).toBe(1);
+    expect(nativeSentry.mobileReplayIntegration).toHaveBeenCalledWith({ maskAllText: true, maskAllImages: true });
   });
 
   it('Sentry proxy is a no-op when not initialised', () => {

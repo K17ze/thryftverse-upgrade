@@ -1,18 +1,8 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
-
-type SentryLike = {
-  init?: (...args: unknown[]) => unknown;
-  captureException?: (...args: unknown[]) => unknown;
-  captureMessage?: (...args: unknown[]) => unknown;
-  addBreadcrumb?: (...args: unknown[]) => unknown;
-  setTag?: (...args: unknown[]) => unknown;
-  setUser?: (...args: unknown[]) => unknown;
-  setContext?: (...args: unknown[]) => unknown;
-  withScope?: (...args: unknown[]) => unknown;
-  [key: string]: unknown;
-};
+import { loadNativeSentry, type SentryLike } from './nativeSentry';
+import type { ErrorEvent } from '@sentry/react-native';
 
 // Holds the `reactNavigationIntegration` instance (when available) so App.tsx
 // can register the navigation container ref for per-screen transaction tracing.
@@ -44,10 +34,9 @@ export function initSentry(opts?: SentryInitOptions): void {
 
   if (!dsn) return;
 
-  sentryInitialised = true;
-
   try {
-    const realSentry = require('@sentry/react-native');
+    const realSentry = loadNativeSentry();
+    if (typeof realSentry.init !== 'function') throw new Error('Sentry initialization is unavailable');
     const environment = opts?.environment ?? (__DEV__ ? 'development' : 'production');
     const release = opts?.release ?? Constants?.expoConfig?.version;
     // dist: prefer caller-supplied, then OTA updateId for update correlation,
@@ -133,7 +122,7 @@ export function initSentry(opts?: SentryInitOptions): void {
       replaysOnErrorSampleRate: 1.0,
       replaysSessionSampleRate: 0.0,
       integrations,
-      beforeSend(event: any) {
+      beforeSend(event: ErrorEvent) {
         if (!event) return event;
         if (event.request) {
           delete event.request.headers;
@@ -141,7 +130,7 @@ export function initSentry(opts?: SentryInitOptions): void {
           delete event.request.data;
         }
         if (event.breadcrumbs) {
-          event.breadcrumbs = event.breadcrumbs.filter((bc: any) => {
+          event.breadcrumbs = event.breadcrumbs.filter((bc) => {
             const cat = bc?.category ?? '';
             if (cat === 'auth' || cat === 'payment' || cat === 'chat' || cat === 'profile') {
               return false;
@@ -153,31 +142,39 @@ export function initSentry(opts?: SentryInitOptions): void {
       },
     });
 
-    realSentry.setTag('platform', Platform.OS);
+    // This records successful JS SDK configuration, not native crash/replay
+    // readiness or successful event delivery. Failed loading/init stays retryable.
+    sentryInstance = realSentry;
+    sentryInitialised = true;
+    realSentry.setTag?.('platform', Platform.OS);
 
     // expo-updates attribution — tag events with the update context so Sentry
     // can correlate crashes to a specific OTA update, not just the binary release.
     try {
-      realSentry.setTag('expo-update-id', Updates.updateId ?? 'embedded');
-      realSentry.setTag('expo-is-embedded-update', Updates.isEmbeddedLaunch);
-      const updateGroup = Updates.manifest?.id
-        ?? (Updates.manifest as any)?.extra?.expoClient?.updateGroup;
+      realSentry.setTag?.('expo-update-id', Updates.updateId ?? 'embedded');
+      realSentry.setTag?.('expo-is-embedded-update', Updates.isEmbeddedLaunch);
+      const manifest = Updates.manifest;
+      const extra = manifest && 'extra' in manifest ? manifest.extra : undefined;
+      const expoClient = extra && typeof extra === 'object' && 'expoClient' in extra ? extra.expoClient : undefined;
+      const clientMetadata = expoClient && typeof expoClient === 'object' ? expoClient : undefined;
+      const updateGroup = manifest?.id ?? (clientMetadata && 'updateGroup' in clientMetadata ? clientMetadata.updateGroup : undefined);
       if (typeof updateGroup === 'string') {
-        realSentry.setTag('expo-update-group-id', updateGroup);
+        realSentry.setTag?.('expo-update-group-id', updateGroup);
         if (__DEV__) {
-          const owner = (Updates.manifest as any)?.extra?.expoClient?.owner ?? '[account]';
-          const slug = (Updates.manifest as any)?.extra?.expoClient?.slug ?? '[project]';
-          realSentry.setTag(
+          const owner = clientMetadata && 'owner' in clientMetadata && typeof clientMetadata.owner === 'string' ? clientMetadata.owner : '[account]';
+          const slug = clientMetadata && 'slug' in clientMetadata && typeof clientMetadata.slug === 'string' ? clientMetadata.slug : '[project]';
+          realSentry.setTag?.(
             'expo-update-debug-url',
             `https://expo.dev/accounts/${owner}/projects/${slug}/updates/${updateGroup}`,
           );
         }
       }
     } catch { /* expo-updates not available or not initialised */ }
-
-    sentryInstance = realSentry as SentryLike;
   } catch {
-    sentryInstance = SentryStub;
+    if (!sentryInitialised) {
+      sentryInstance = SentryStub;
+      reactNavigationIntegrationRef = null;
+    }
   }
 }
 
