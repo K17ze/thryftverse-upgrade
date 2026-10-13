@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
+import { buildListingPredicate } from '../lib/listingPredicates.js';
+import { reachExcludedSql } from '../lib/sellerReach.js';
 
 /**
  * Seller reach distribution contract (lib/sellerReach.ts, migration 300):
@@ -374,9 +376,44 @@ test('POST /auctions/:auctionId/buy-now gates on seller reach before bid + order
 
 // ── Distribution-surface wiring pins ──
 
-test('GET /listings browse query excludes suspended sellers', () => {
+// The predicate builder reaches into the pool only to expand category
+// aliases. A filter set without a category must not query at all, so a pool
+// that throws also pins that.
+const neverQueryDb = {
+  query: () => { throw new Error('this predicate case must not reach the pool'); },
+} as unknown as Pool;
+
+test('GET /listings takes its filters from the shared browse predicate, which excludes suspended sellers', async () => {
   const handler = sliceHandler(indexSource, "app.get('/listings'", "\napp.post('/listings'");
-  assert.match(handler, /reachExcludedSql\('u'\)/);
+  // Browse filtering moved behind lib/listingPredicates.ts (69be55a9) so
+  // browse, search and the facet rails cannot drift apart. The reach
+  // exclusion is no longer a literal in this handler, so the guard follows
+  // the invariant across the seam instead of pinning a call site: the route
+  // must obtain its WHERE clause from the shared builder, and that builder
+  // must emit the exclusion for every filter shape it is given.
+  assert.match(handler, /await buildListingPredicate\(\s*db,\s*'browse',\s*'browse'/);
+
+  // The same clause the builder applies, computed the same way, so a change
+  // to the exclusion text moves the expectation with it instead of turning
+  // this into a second copy of a string.
+  const expected = reachExcludedSql('u').trim().replace(/^AND\s+/, '');
+  const filterShapes: Array<Record<string, unknown>> = [
+    {},
+    { q: 'boots' },
+    { includeSold: true },
+    { sustainableOnly: true, priceMin: 5, priceMax: 50 },
+    { brands: ['patagonia'], sizes: ['M'] },
+    { conditions: ['new'] },
+  ];
+  for (const mode of ['browse', 'search'] as const) {
+    for (const filters of filterShapes) {
+      const { conditions } = await buildListingPredicate(neverQueryDb, mode, 'browse', filters);
+      assert.ok(
+        conditions.includes(expected),
+        `${mode} predicate lost the reach exclusion for ${JSON.stringify(filters)}: ${conditions.join(' AND ')}`,
+      );
+    }
+  }
 });
 
 test('GET /listings/:listingId/related excludes suspended sellers', () => {
