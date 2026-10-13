@@ -1689,6 +1689,7 @@
       "lessOfThis": "Less of this",
       "weightUsual": "Usual",
       "removeTopic": "Remove topic",
+      "dismissSheet": "Dismiss topic controls",
       "lockHint": "Kept for trust. You can pause its influence on your feed."
     },
     "addTopic": {

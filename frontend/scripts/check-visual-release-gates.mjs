@@ -669,26 +669,30 @@ function main() {
   // Report
   console.log('\n=== Visual Release Gates ===\n');
 
-  if (p0Violations.length > 0) {
-    const level = strict ? console.error : console.warn;
-    level(`P0 violations: ${p0Violations.length}\n`);
-    for (const v of p0Violations.slice(0, 30)) {
+  // A gate that hides 23 of its own 53 blockers cannot be acted on. Violations
+  // are printed in full and grouped by rule first, so the work is countable
+  // rather than a headline number.
+  const byRule = (violations) => {
+    const counts = new Map();
+    for (const violation of violations) counts.set(violation.rule, (counts.get(violation.rule) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  };
+
+  const printViolations = (label, violations, level) => {
+    if (violations.length === 0) return;
+    level(`${label}: ${violations.length}\n`);
+    const grouped = byRule(violations);
+    if (grouped.length > 1) {
+      for (const [rule, count] of grouped) level(`  ${count} x [${rule}]`);
+      level('');
+    }
+    for (const v of violations) {
       level(`  ${v.file}:${v.line} [${v.rule}] ${v.message}`);
     }
-    if (p0Violations.length > 30) {
-      level(`  ... and ${p0Violations.length - 30} more P0 violations`);
-    }
-  }
+  };
 
-  if (p1Violations.length > 0) {
-    console.warn(`\nP1 violations: ${p1Violations.length}\n`);
-    for (const v of p1Violations.slice(0, 30)) {
-      console.warn(`  ${v.file}:${v.line} [${v.rule}] ${v.message}`);
-    }
-    if (p1Violations.length > 30) {
-      console.warn(`  ... and ${p1Violations.length - 30} more P1 violations`);
-    }
-  }
+  printViolations('P0 violations', p0Violations, strict ? console.error : console.warn);
+  printViolations('P1 violations', p1Violations, console.warn);
 
   if (warnings.length > 0) {
     console.warn(`\nWarnings (heuristic): ${warnings.length}\n`);

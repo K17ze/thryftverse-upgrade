@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { MEDIA_STAGE_SURFACE } from '../../constants/colors';
 import { Video, ResizeMode } from '../compat/Video';
 import type {
   OrderSaleReceipt,
@@ -237,7 +238,9 @@ const styles = StyleSheet.create({
     aspectRatio: 16 / 9,
     borderRadius: Radius.md,
     marginTop: Space.sm,
-    backgroundColor: '#000',
+    // A video stage: the letterbox behind a clip stays black in both themes,
+    // which is why it is a named constant rather than a theme surface.
+    backgroundColor: MEDIA_STAGE_SURFACE,
     overflow: 'hidden',
   },
   clipFallback: {

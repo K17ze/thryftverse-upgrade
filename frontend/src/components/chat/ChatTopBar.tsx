@@ -10,6 +10,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { colorForId } from '../../utils/avatarColor';
+import { AVATAR_INITIALS_TEXT } from '../../constants/colors';
 
 interface ChatTopBarProps {
   title: string;
@@ -158,10 +159,10 @@ export function ChatTopBar({
               {avatarUrl ? (
                 <CachedImage uri={avatarUrl} style={styles.avatarImage} contentFit="cover" />
               ) : avatarSeedId ? (
-                // Fixed white — AVATAR_PALETTE fills are tuned for ≥3:1
-                // against white; textInverse flips to black in dark mode
-                // and would fail contrast on the same fills.
-                <Text style={[styles.avatarText, { color: '#FFFFFF' }]}>
+                // Named in constants/colors.ts: AVATAR_PALETTE fills are
+                // curated for ≥3:1 against this foreground, and textInverse
+                // flips to black in dark mode on the same fills.
+                <Text style={[styles.avatarText, { color: AVATAR_INITIALS_TEXT }]}>
                   {initials ?? (variant === 'group' ? 'G' : '?')}
                 </Text>
               ) : (

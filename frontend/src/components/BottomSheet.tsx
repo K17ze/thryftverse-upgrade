@@ -160,8 +160,8 @@ export function BottomSheet({
     topRadius: topRadius ?? baseConfig.topRadius,
   };
   const styles = React.useMemo(
-    () => createStyles(colors, isDark, variantConfig),
-    [colors, isDark, variantConfig],
+    () => createStyles(colors, variantConfig),
+    [colors, variantConfig],
   );
   const sheetHeight = screenHeight * snapPoint;
   const translateY = useSharedValue(sheetHeight);
@@ -330,7 +330,6 @@ export function BottomSheet({
 
 const createStyles = (
   colors: ReturnType<typeof useAppTheme>['colors'],
-  isDark: boolean,
   config: SheetVariantConfig,
 ) =>
   StyleSheet.create({
@@ -370,7 +369,10 @@ const createStyles = (
       width: 36,
       height: 4,
       borderRadius: Radius.full,
-      backgroundColor: isDark ? colors.border : 'rgba(0,0,0,0.2)',
+      // Hairline chrome on an opaque sheet: in light mode 0.2 black over the
+      // sheet composites to the palette border value, so one token covers
+      // both themes instead of a per-theme blend.
+      backgroundColor: colors.border,
     },
     contentWrap: {
       flex: 1,

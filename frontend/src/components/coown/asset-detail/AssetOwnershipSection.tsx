@@ -464,6 +464,7 @@ export function AssetOwnershipSection({
           {pastEvents.length > 0 ? (
             <Pressable onPress={() => setEventsExpanded(value => !value)}
               accessibilityRole="button" accessibilityState={{ expanded: eventsExpanded }}
+              accessibilityLabel={eventsExpanded ? 'Hide past events' : `Past events (${pastEvents.length})`}
               style={({ pressed }) => [styles.disclosure, { borderTopColor: colors.borderSubtle }, pressed && styles.pressed]}>
               <Text style={[styles.body, styles.flex, { color: colors.textPrimary }]}>
                 {eventsExpanded ? 'Hide past events' : `Past events (${pastEvents.length})`}

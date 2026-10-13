@@ -62,11 +62,12 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, 'UnifiedDiscovery'>;
 
 // Feed-control sheet — flat canvas, hairline-free rows, same idiom as the
-// DiscoverScene feed-control sheet and the YourAlgorithm topic sheet.
+// DiscoverScene feed-control sheet and the YourAlgorithm topic sheet. Only
+// static geometry lives here; the scrim and every surface colour are applied
+// from the theme at the call site, as they are for the sheet itself below.
 const feedbackStyles = StyleSheet.create({
   sheetScrim: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
     justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: Radius.lg,
@@ -735,7 +736,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
         onRequestClose={() => setFeedbackItem(null)}
       >
         <Pressable
-          style={feedbackStyles.sheetScrim}
+          style={[feedbackStyles.sheetScrim, { backgroundColor: colors.overlay }]}
           onPress={() => setFeedbackItem(null)}
           accessibilityRole="button"
           accessibilityLabel="Dismiss feed controls"

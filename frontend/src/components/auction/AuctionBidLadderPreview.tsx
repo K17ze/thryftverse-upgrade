@@ -20,9 +20,9 @@ export function AuctionBidLadderPreview({
   buyNowPrice,
   currencyCode,
 }: AuctionBidLadderPreviewProps) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const { fxRates } = useCurrencyContext();
-  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Calculate dynamic increment based on price band
   const increment = useMemo(() => {
@@ -139,7 +139,7 @@ export function AuctionBidLadderPreview({
           <View style={styles.rungRow}>
             <View style={styles.rungIndicatorCol}>
               <View style={[styles.rungDot, styles.rungDotBuyNow]}>
-                <Ionicons name="flash" size={11} color="#f59e0b" />
+                <Ionicons name="flash" size={11} color={colors.warning} />
               </View>
             </View>
             <View style={styles.rungContent}>
@@ -161,7 +161,7 @@ export function AuctionBidLadderPreview({
   );
 }
 
-function createStyles(colors: ThemeColors, isDark: boolean) {
+function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: {
       backgroundColor: colors.surfaceAlt,
@@ -224,8 +224,14 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderWidth: 1,
       borderColor: colors.border,
     },
+    // The reserve and buy-now rungs are the two states that change what a bid
+    // means, so they carry the palette's semantic pairs rather than per-theme
+    // blends. A reserved ladder is a brand-marked state (its dot border was
+    // already colors.brand while its fill was a hand-rolled blue that ignored
+    // the user's accent preset). An instant buyout is the irreversible rung,
+    // which is the cautionary role: warningSubtle fill with a warning border.
     rungDotReserveActive: {
-      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(37, 99, 235, 0.1)',
+      backgroundColor: colors.brandSubtle,
       borderWidth: 1,
       borderColor: colors.brand,
     },
@@ -235,9 +241,9 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderColor: colors.border,
     },
     rungDotBuyNow: {
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.2)' : 'rgba(245, 158, 11, 0.1)',
+      backgroundColor: colors.warningSubtle,
       borderWidth: 1,
-      borderColor: '#f59e0b',
+      borderColor: colors.warningBorder,
     },
     rungLine: {
       width: Stroke.emphasis,
@@ -271,7 +277,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       overflow: 'hidden',
     },
     rungBadgeConfidential: {
-      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(37, 99, 235, 0.12)',
+      backgroundColor: colors.brandSubtle,
       color: colors.brand,
     },
     rungBadgeNone: {
@@ -284,8 +290,10 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       paddingHorizontal: Space.xs + 2,
       paddingVertical: 1,
       borderRadius: Radius.sm,
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.2)' : 'rgba(245, 158, 11, 0.12)',
-      color: '#f59e0b',
+      // warningText, not warning: this is 10px bold text on a tinted fill, and
+      // the fill accent does not meet AA as text (F08).
+      backgroundColor: colors.warningSubtle,
+      color: colors.warningText,
       overflow: 'hidden',
     },
     rungIncrementTag: {
@@ -307,7 +315,10 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     rungPrimaryValueHighlight: {
       fontSize: TypographyV2.body.size,
       fontFamily: Typography.family.bold,
-      color: '#f59e0b',
+      // Same role as the buy-now badge: a figure that is not an ordinary bid.
+      // warningText is the AA-safe foreground for it in both themes; the
+      // previous amber (#f59e0b) measured about 2.1:1 on the light surface.
+      color: colors.warningText,
       fontVariant: ['tabular-nums'],
     },
     rungValueMuted: {

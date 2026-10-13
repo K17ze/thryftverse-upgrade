@@ -299,6 +299,46 @@ export const LIGHT_COLORS = {
   ],
 } as const;
 
+// Two colour roles are deliberately theme-independent, so they are named
+// constants here instead of palette entries: a theme that flipped either one
+// would break the thing it exists to keep legible.
+//
+// - Initials on a seeded avatar fill. AVATAR_PALETTE in utils/avatarColor.ts is
+//   curated so every fill holds at least 3:1 against white initials. A
+//   theme-flipped foreground (textInverse is black in dark mode) fails that bar
+//   on the same fills, so the foreground and the palette it is paired with are
+//   kept in this one file rather than repeated at each avatar call site.
+export const AVATAR_INITIALS_TEXT = '#FFFFFF';
+
+// - A video or poster letterbox stage. Platform players present video on black
+//   in both themes; a themed stage would read as a coloured frame around the
+//   clip. Named here so components do not carry their own '#000'.
+export const MEDIA_STAGE_SURFACE = '#000000';
+
+// - The control and loading foreground on that stage. It pairs with
+//   MEDIA_STAGE_SURFACE as a fixed pair: a theme-flipped foreground (a
+//   textInverse-style token is black in dark mode) would put a black spinner
+//   on a black stage. Text drawn over media under a scrim is a different role
+//   and uses the mediaOverlay*/scrim* tokens instead.
+export const MEDIA_STAGE_FOREGROUND = '#FFFFFF';
+
+// Per-conversation chat canvases. A user picks one of these in a conversation
+// and the backend stores the choice, so the names are a wire contract and the
+// tints are design-system data — both live here so a theme cannot be offered
+// without a colour, and cannot be coloured without being a valid choice. The
+// tints are deliberately restrained: they hold message contrast in both
+// application themes, which is why they are not derived from the app palette.
+export const CHAT_CANVAS_THEMES = ['Emerald', 'Midnight', 'Sunset', 'Lavender', 'Cobalt'] as const;
+export type ChatCanvasTheme = (typeof CHAT_CANVAS_THEMES)[number];
+
+export const CHAT_THEME_CANVAS_COLORS: Record<ChatCanvasTheme, { light: string; dark: string }> = {
+  Emerald: { light: '#F0F7F3', dark: '#111C17' },
+  Midnight: { light: '#EDF1F7', dark: '#111722' },
+  Sunset: { light: '#FCF2EB', dark: '#241912' },
+  Lavender: { light: '#F5F0FA', dark: '#1D1626' },
+  Cobalt: { light: '#EFF4FD', dark: '#121C2C' },
+};
+
 // ============================================================================
 // USAGE GUIDELINES (simplified from previous complex rules)
 // ============================================================================

@@ -141,12 +141,16 @@ const createStyles = (colors: ThemeColors, screenHeight: number) => StyleSheet.c
     gap: Space.xs,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
+    // Hairline separators sit over live video, so they follow the on-media
+    // chrome token: scrimTextTertiary is the documented rung for borders,
+    // tracks and rules on a scrim (~3.2:1 worst case). The 0.14 alpha this
+    // replaces was invisible against bright frames.
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.14)' },
+    borderBottomColor: colors.scrimTextTertiary },
   chatRow: {
     paddingVertical: Space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.14)' },
+    borderBottomColor: colors.scrimTextTertiary },
   chatLine: {
     flexShrink: 1 },
   chatSender: {

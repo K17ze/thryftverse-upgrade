@@ -1,6 +1,13 @@
 import { fetchJson } from '../lib/apiClient';
+import {
+  CHAT_CANVAS_THEMES,
+  CHAT_THEME_CANVAS_COLORS,
+} from '../constants/colors';
 
-export const CHAT_THEMES = ['Default', 'Emerald', 'Midnight', 'Sunset', 'Lavender', 'Cobalt'] as const;
+// The choices a conversation can carry. The selectable set and its colours come
+// from constants/colors.ts, so the wire contract and the palette cannot drift
+// apart; 'Default' means "no canvas tint, use the app surface".
+export const CHAT_THEMES = ['Default', ...CHAT_CANVAS_THEMES] as const;
 export type ChatTheme = (typeof CHAT_THEMES)[number];
 export type ChatPreferences = { theme: ChatTheme };
 
@@ -25,15 +32,6 @@ export async function saveChatTheme(conversationId: string, theme: ChatTheme) {
   ));
 }
 
-// Restrained canvas tints preserve message contrast in both application themes.
-const backgrounds: Record<Exclude<ChatTheme, 'Default'>, { light: string; dark: string }> = {
-  Emerald: { light: '#F0F7F3', dark: '#111C17' },
-  Midnight: { light: '#EDF1F7', dark: '#111722' },
-  Sunset: { light: '#FCF2EB', dark: '#241912' },
-  Lavender: { light: '#F5F0FA', dark: '#1D1626' },
-  Cobalt: { light: '#EFF4FD', dark: '#121C2C' },
-};
-
 export function chatThemeBackground(theme: ChatTheme | undefined, isDark: boolean, fallback: string) {
-  return !theme || theme === 'Default' ? fallback : backgrounds[theme][isDark ? 'dark' : 'light'];
+  return !theme || theme === 'Default' ? fallback : CHAT_THEME_CANVAS_COLORS[theme][isDark ? 'dark' : 'light'];
 }

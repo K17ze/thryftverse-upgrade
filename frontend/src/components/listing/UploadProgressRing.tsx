@@ -101,11 +101,11 @@ export function UploadProgressRing({
           accessibilityRole="button"
           accessibilityLabel={retryLabel}
         >
-          <View style={[styles.scrim, styles.scrimStrong]}>
+          <View style={[styles.scrim, { backgroundColor: colors.mediaOverlayScrim }]}>
             <AppIcon
               name={status === 'cancelled' ? 'close' : 'refresh'}
               size={20}
-              color="textInverse"
+              color="mediaOverlayText"
               accessible={false} />
           </View>
         </Pressable>
@@ -118,16 +118,16 @@ export function UploadProgressRing({
           accessibilityLabel={status === 'preparing' ? 'Preparing' : status === 'pending' ? queuedLabel : statusLabel}
           accessibilityValue={status === 'pending' ? undefined : { min: 0, max: 100, now: Math.round(progress * 100) }}
         >
-          <View style={styles.scrim}>
+          <View style={[styles.scrim, { backgroundColor: colors.mediaOverlayScrim }]}>
             {status === 'preparing' ? (
-              <ActivityIndicator size="small" color={colors.textInverse} />
+              <ActivityIndicator size="small" color={colors.mediaOverlayText} />
             ) : status === 'pending' ? (
               <Svg width={RING_SIZE} height={RING_SIZE}>
                 <SvgCircle
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
                   r={radius}
-                  stroke="rgba(255,255,255,0.45)"
+                  stroke={colors.scrimTextTertiary}
                   strokeWidth={STROKE}
                   fill="none" />
               </Svg>
@@ -137,14 +137,14 @@ export function UploadProgressRing({
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
                   r={radius}
-                  stroke="rgba(0,0,0,0.25)"
+                  stroke={colors.scrimTextTertiary}
                   strokeWidth={STROKE}
                   fill="none" />
                 <AnimatedCircle
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
                   r={radius}
-                  stroke={colors.textInverse}
+                  stroke={colors.mediaOverlayText}
                   strokeWidth={STROKE}
                   fill="none"
                   strokeLinecap="round"
@@ -158,7 +158,7 @@ export function UploadProgressRing({
       )}
       {isOffline && (status === 'uploading' || status === 'pending') && (
         <Text
-          style={[styles.waitingLabel, { color: colors.textInverse }]}
+          style={[styles.waitingLabel, { color: colors.mediaOverlayText, textShadowColor: colors.mediaOverlayShadow }]}
           accessibilityLiveRegion="polite"
         >
           {waitingLabel}
@@ -182,21 +182,22 @@ const styles = StyleSheet.create({
     height: Control.hit,
     alignItems: 'center',
     justifyContent: 'center' },
+  // This control is drawn on top of the image that is uploading. The scrim is
+  // the media-overlay scrim and the ring chrome follows the on-media tokens,
+  // both of which are theme-stable by contract: a theme-flipped token such as
+  // textInverse is black in dark mode, which put a black ring and a black
+  // retry glyph on a dark scrim over a photo.
   scrim: {
     width: SCRIM_SIZE,
     height: SCRIM_SIZE,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(0,0,0,0.35)',
     alignItems: 'center',
     justifyContent: 'center' },
-  scrimStrong: {
-    backgroundColor: 'rgba(0,0,0,0.45)' },
   waitingLabel: {
     position: 'absolute',
     bottom: 2,
     fontSize: 10,
     lineHeight: 12,
     fontWeight: '500',
-    textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2 } });

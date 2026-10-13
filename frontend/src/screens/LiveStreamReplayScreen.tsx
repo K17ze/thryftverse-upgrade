@@ -30,6 +30,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { MEDIA_STAGE_FOREGROUND } from '../constants/colors';
 import { EditorCanvas, Space, Radius, Control, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import {
@@ -135,7 +136,9 @@ const ReplayPlayer = React.memo(function ReplayPlayer({
       ) : null}
       {!ready ? (
         <View pointerEvents="none" style={stageStyles.loadingCenter}>
-          <ActivityIndicator color="#FFFFFF" />
+          {/* The stage is black in both themes, so its loading indicator is
+              the fixed stage foreground rather than a theme-flipping token. */}
+          <ActivityIndicator color={MEDIA_STAGE_FOREGROUND} />
         </View>
       ) : null}
     </View>

@@ -409,10 +409,11 @@ export function DiscoverScene({
         container: { flex: 1, backgroundColor: colors.background },
         stateWrap: { flex: 1 },
         // Feed-control sheet — flat canvas, hairline-free rows, same idiom as
-        // the YourAlgorithm topic sheet.
+        // the YourAlgorithm topic sheet. The dim behind the sheet is the
+        // palette's overlay layer, the same one ShippingPickerSheet uses.
         sheetScrim: {
           flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.4)',
+          backgroundColor: colors.overlay,
           justifyContent: 'flex-end' },
         sheet: {
           borderTopLeftRadius: Radius.lg,

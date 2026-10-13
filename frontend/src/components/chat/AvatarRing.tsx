@@ -4,6 +4,7 @@ import { CachedImage } from '../CachedImage';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Radius } from '../../theme/designTokens';
 import { colorForId } from '../../utils/avatarColor';
+import { AVATAR_INITIALS_TEXT } from '../../constants/colors';
 
 import { Text } from 'react-native';
 
@@ -71,7 +72,11 @@ export function AvatarRing({
               alignItems: 'center',
             }}
           >
-            <Text style={{ fontSize: size * 0.35, color: seeded ? '#FFFFFF' : colors.textPrimary, fontWeight: '600' }}>
+            {/* Initials sit on a seeded fill from AVATAR_PALETTE, which is
+                curated for contrast against this one foreground. Without a
+                seed the circle is a surface, so the theme's text colour is
+                the correct one there. */}
+            <Text style={{ fontSize: size * 0.35, color: seeded ? AVATAR_INITIALS_TEXT : colors.textPrimary, fontWeight: '600' }}>
               {fallbackInitials}
             </Text>
           </View>

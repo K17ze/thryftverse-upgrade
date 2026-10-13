@@ -21,7 +21,7 @@ const CLOSE_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 // transparent 44pt close target (the "title + close" house idiom; the
 // Reset/Apply action pair lives in the bottom dock).
 function FilterSheetHeaderBase({ activeFilterCount, onClose }: Props) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
 
   return (
@@ -35,7 +35,7 @@ function FilterSheetHeaderBase({ activeFilterCount, onClose }: Props) {
         <View
           style={[
             styles.handle,
-            { backgroundColor: isDark ? colors.border : 'rgba(0,0,0,0.2)' }]}
+            { backgroundColor: colors.border }]}
         />
       </View>
 

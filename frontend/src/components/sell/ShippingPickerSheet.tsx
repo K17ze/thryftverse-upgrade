@@ -30,7 +30,7 @@ function ShippingPickerSheet({
   shippingPayer,
   onSetShippingMethod,
   onSetShippingPayer }: ShippingPickerSheetProps) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const { t } = useAppTranslation('listing');
   const insets = useSafeAreaInsets();
 
@@ -53,7 +53,7 @@ function ShippingPickerSheet({
         >
           {/* Header */}
           <View style={styles.shippingSheetHeader}>
-            <View style={[styles.shippingSheetHandle, { backgroundColor: isDark ? colors.border : 'rgba(0,0,0,0.2)' }]} />
+            <View style={[styles.shippingSheetHandle, { backgroundColor: colors.border }]} />
             <View style={styles.shippingSheetTitleRow}>
               <Text style={[styles.shippingSheetTitle, { color: colors.textPrimary }]}>{t('shipping.title')}</Text>
               <Pressable

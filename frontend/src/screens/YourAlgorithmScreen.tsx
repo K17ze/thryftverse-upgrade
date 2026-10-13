@@ -354,7 +354,15 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
         animationType="slide"
         onRequestClose={() => setSheetTopicId(null)}
       >
-        <Pressable style={styles.sheetScrim} onPress={() => setSheetTopicId(null)}>
+        {/* Tapping the dim closes the sheet. The same affordance in the
+            feed-control sheet is announced as a dismiss control; this one was
+            a bare press target with nothing for a screen reader to read. */}
+        <Pressable
+          style={styles.sheetScrim}
+          onPress={() => setSheetTopicId(null)}
+          accessibilityRole="button"
+          accessibilityLabel={t('topics.dismissSheet')}
+        >
           <View
             style={[styles.sheet, { backgroundColor: colors.surface }]}
             onStartShouldSetResponder={() => true}
@@ -559,7 +567,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       borderRadius: Radius.md },
     sheetScrim: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      backgroundColor: colors.overlay,
       justifyContent: 'flex-end' },
     sheet: {
       borderTopLeftRadius: Radius.lg,

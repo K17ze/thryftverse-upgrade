@@ -120,11 +120,10 @@ export function CoOwnMarketHighlightsCarousel({
           emptyIcon="diamond-outline"
           focalPoint={item.focalPoint}
         />
-        {/* Media scrim — derived from colors.shadow (the theme's scrim
-            base, '#000000' in both themes; scrims over media stay dark
-            regardless of theme). The Gradients export has no scrim ramp,
-            so hex-alpha stops follow the `${token}4D` gradients.ts
-            pattern rather than hardcoded rgba literals. */}
+        {/* Media scrim — alpha suffixes on colors.shadow, the theme's scrim
+            base, which stays dark-on-image in both themes. The Gradients
+            export has no scrim ramp, so the stops are built here from the
+            token rather than from literal rgba values. */}
         <LinearGradient
           colors={[`${colors.shadow}00`, `${colors.shadow}33`, `${colors.shadow}C7`]}
           locations={[0.35, 0.58, 1]}

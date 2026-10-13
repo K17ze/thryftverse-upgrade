@@ -26,10 +26,10 @@ interface Props {
 }
 
 export function BottomSheetPicker({ visible, onClose, title, options, selectedValue, onSelect, searchable }: Props) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const { t } = useAppTranslation('common');
   const { height, width } = useWindowDimensions();
-  const styles = React.useMemo(() => createStyles(colors, isDark, width, height), [colors, isDark, width, height]);
+  const styles = React.useMemo(() => createStyles(colors, width, height), [colors, width, height]);
   const [searchQuery, setSearchQuery] = useState('');
   const [shouldRender, setShouldRender] = useState(visible);
   const translateY = useSharedValue(height);
@@ -162,7 +162,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
   );
 }
 
-const createStyles = (colors: ThemeColors, isDark: boolean, width: number, height: number) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, width: number, height: number) => StyleSheet.create({
   sheet: {
     position: 'absolute',
     bottom: 0,
@@ -177,7 +177,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean, width: number, heigh
     width: 36,
     height: 4,
     borderRadius: Radius.full,
-    backgroundColor: isDark ? colors.border : 'rgba(0,0,0,0.2)',
+    // The grabber is hairline chrome on an opaque sheet. In light mode a
+    // 0.2 black over the sheet composites to the palette's border value, so
+    // one token answers both themes instead of a per-theme blend.
+    backgroundColor: colors.border,
   },
   header: { alignItems: 'center', marginBottom: 12 },
   headerTitle: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, letterSpacing: 0.08 },
@@ -185,7 +188,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean, width: number, heigh
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: isDark ? colors.surface : colors.surfaceAlt,
+    // The field is recessed against the sheet, which is what the palette's
+    // input role is for; choosing surface/surfaceAlt per theme reached for
+    // surfaces instead of naming the control.
+    backgroundColor: colors.input,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     marginHorizontal: 20,
