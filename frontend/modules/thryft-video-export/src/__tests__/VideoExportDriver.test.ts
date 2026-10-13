@@ -108,4 +108,63 @@ describe('exportVideo driver (native module linked)', () => {
       message: 'encoder crashed',
     });
   });
+
+  /**
+   * A device that declines an export says why, in a code and in prose. The code
+   * is the part that survives this boundary: it is what a caller can map to copy
+   * in the user's language, and what a log can be counted by. The prose is kept
+   * beside it for diagnosis, never rendered.
+   */
+  it.each([
+    [
+      'unsupported:codec_unavailable:this device has no decoder for video/hevc',
+      'codec_unavailable',
+      'this device has no decoder for video/hevc',
+    ],
+    [
+      'unsupported:decoder_resolution_unavailable:no decoder for video/avc will take 3840x2160 (2 components examined)',
+      'decoder_resolution_unavailable',
+      'no decoder for video/avc will take 3840x2160 (2 components examined)',
+    ],
+    [
+      'unsupported:encoder_unavailable:no video encoder on this device will produce 1920x1080 (0 components examined)',
+      'encoder_unavailable',
+      'no video encoder on this device will produce 1920x1080 (0 components examined)',
+    ],
+  ])('keeps the capability reason from %s', async (message, reason, detail) => {
+    fakeModule.exportVideo.mockRejectedValue(new Error(message));
+    const handle = exportVideo({
+      sourceUri: 'file:///tmp/in.mp4',
+      sessionId: 's5',
+    });
+    await expect(handle.promise).rejects.toEqual({
+      type: 'unsupported',
+      reason,
+      message: detail,
+    });
+  });
+
+  it('does not invent a reason when the native side gives none', async () => {
+    // The pre-existing shape must stay valid: an unlinked module, and any older
+    // native message, still produce a bare `unsupported`.
+    fakeModule.exportVideo.mockRejectedValue(
+      new Error('unsupported: export is not supported on this platform'),
+    );
+    const handle = exportVideo({
+      sourceUri: 'file:///tmp/in.mp4',
+      sessionId: 's6',
+    });
+    await expect(handle.promise).rejects.toEqual({ type: 'unsupported' });
+  });
+
+  it('does not pass an unknown cause through as if a caller could map it', async () => {
+    fakeModule.exportVideo.mockRejectedValue(
+      new Error('unsupported:some_future_cause:added on the native side'),
+    );
+    const handle = exportVideo({
+      sourceUri: 'file:///tmp/in.mp4',
+      sessionId: 's7',
+    });
+    await expect(handle.promise).rejects.toEqual({ type: 'unsupported' });
+  });
 });

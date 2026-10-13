@@ -21,6 +21,7 @@ import type {
   VideoExportRequest,
   VideoExportResult,
   VideoExportError,
+  VideoExportUnsupportedReason,
   VideoOverlay,
   VideoOverlayKind,
   VideoTextAlignment,
@@ -87,6 +88,17 @@ const ERROR_TAGS = new Set([
   'invalid_input',
 ]);
 
+/**
+ * The capability causes the native probes report. Kept here as a closed set so
+ * an unrecognised cause degrades to a plain `unsupported` rather than passing a
+ * string through that no caller can map to copy.
+ */
+const CAPABILITY_REASONS = new Set([
+  'codec_unavailable',
+  'decoder_resolution_unavailable',
+  'encoder_unavailable',
+]);
+
 function toVideoExportError(error: unknown): VideoExportError {
   // Already a shaped VideoExportError (e.g. re-thrown from a guard).
   if (
@@ -112,7 +124,21 @@ function toVideoExportError(error: unknown): VideoExportError {
     const type = prefixMatch[1] as VideoExportError['type'];
     const detail = prefixMatch[2];
     if (type === 'cancelled') return { type: 'cancelled' };
-    if (type === 'unsupported') return { type: 'unsupported' };
+    if (type === 'unsupported') {
+      // A capability refusal arrives as
+      // `unsupported:codec_unavailable:this device has no decoder for video/hevc`,
+      // i.e. the reason is the first segment of the detail. It is kept because
+      // it is the only part of this message a caller can act on or show in the
+      // user's language; everything after it is diagnostic prose.
+      const separator = detail.indexOf(':');
+      const code = separator === -1 ? detail : detail.slice(0, separator);
+      if (!CAPABILITY_REASONS.has(code)) return { type: 'unsupported' };
+      return {
+        type: 'unsupported',
+        reason: code as VideoExportUnsupportedReason,
+        message: separator === -1 ? undefined : detail.slice(separator + 1),
+      };
+    }
     return { type, message: detail };
   }
 

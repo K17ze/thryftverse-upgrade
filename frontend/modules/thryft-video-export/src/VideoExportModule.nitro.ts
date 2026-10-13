@@ -187,13 +187,33 @@ export interface VideoExportResult {
 // ── Errors ──────────────────────────────────────────────────────────
 
 /**
+ * Why a device declined. These strings are the contract with the native
+ * capability probe (`MediaCapabilities.CapabilityReason` in the Android module);
+ * the prose that travels beside them is for logs, never for UI. The app renders
+ * its own localised copy from the code, which is why the code is carried here at
+ * all instead of being folded into a message a user might have to read in a
+ * language it was not written in.
+ */
+export type VideoExportUnsupportedReason =
+  | 'codec_unavailable'
+  | 'decoder_resolution_unavailable'
+  | 'encoder_unavailable';
+
+/**
  * Discriminated union of export failures. The JS wrapper (`exportVideoViaNative`)
  * normalises native throws into this shape so callers can switch on `type`
  * without parsing error strings.
  */
 export type VideoExportError =
   | { type: 'cancelled' }
-  | { type: 'unsupported' }
+  /**
+   * Two different situations carry this tag and the distinction matters to the
+   * caller. No `reason` means the native module is not linked — the documented
+   * fallback is the backend render path. A `reason` means this device declined
+   * this specific job for a stated capability cause, which the backend path may
+   * still be able to do on a server that has its own decoders.
+   */
+  | { type: 'unsupported'; reason?: VideoExportUnsupportedReason; message?: string }
   | { type: 'render_failed'; message: string }
   | { type: 'invalid_input'; message: string };
 

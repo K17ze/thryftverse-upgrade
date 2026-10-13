@@ -228,6 +228,7 @@ object VideoExportPipeline {
   ): VideoExportResult {
     val sourceDurationMs = sourceDurationMs(request.request.sourceUri)
     val frameSize = sourceFrameSize(request.request.sourceUri)
+    requireDeviceCanRun(request, frameSize)
     val segments = buildSegments(request, sourceDurationMs)
     val composition = buildComposition(context, request, segments, frameSize)
 
@@ -303,6 +304,78 @@ object VideoExportPipeline {
         buildResult(outputFile)
       } finally {
         poller.cancel()
+      }
+    }
+  }
+
+  // MARK: - Device capability
+
+  /**
+   * Ask this device whether it can do the job before doing the job.
+   *
+   * Only the paths that decode are checked. The stream-copy path asks the handset
+   * for neither a decoder nor an encoder, so it has no business being refused on
+   * capability grounds — a file the phone could not decode is still a file it can
+   * copy. The paths that re-encode ask for both: a decoder for every track fed
+   * into Transformer, and a video encoder for the frame size that comes out.
+   *
+   * Failing here produces a specific, machine-readable reason and costs nothing.
+   * Failing inside Transformer costs the user the whole export and returns a render
+   * error with no explanation in it.
+   */
+  private fun requireDeviceCanRun(
+    request: AnalysedVideoExportRequest,
+    frameSize: Pair<Int, Int>,
+  ) {
+    val tracks = try {
+      AndroidMediaCapabilities.probeSource(filePathOf(request.request.sourceUri))
+    } catch (e: Throwable) {
+      // The probe is the extra step here, not a gate on the ordinary path. If it
+      // cannot run, the export proceeds and whatever actually fails is reported.
+      Log.w(TAG, "source capability probe failed: ${e.message}")
+      return
+    }
+
+    val inventory = AndroidMediaCapabilities.inventory()
+    // Mirrors buildComposition's dropAudio: a track that is never fed in does not
+    // need a decoder for it.
+    val keepAudio = !request.isMuted && !request.isReversed
+
+    for (track in tracks) {
+      if (!track.isVideo && !keepAudio) continue
+      val plan = MediaCapabilities.decideDecode(
+        inventory.decoders,
+        track,
+        AndroidMediaCapabilities::supports,
+      )
+      if (plan is DecodePlan.Available) {
+        // Not a wall, but the reason an export is slow, worth having on record.
+        if (plan.softwareFallback) {
+          Log.i(TAG, "only a software decoder exists for ${track.mimeType}: ${plan.decoderName}")
+        }
+        continue
+      }
+      val (reason, detail) = MediaCapabilities.describe(plan)
+      Log.w(TAG, "export refused: $detail")
+      throw VideoExportException.unsupported("${reason.code}:$detail")
+    }
+
+    val width = request.request.outputWidth?.toInt() ?: frameSize.first
+    val height = request.request.outputHeight?.toInt() ?: frameSize.second
+    if (width <= 0 || height <= 0) return
+
+    when (val plan = MediaCapabilities.decideVideoEncoder(
+      inventory.encoders,
+      width,
+      height,
+      AndroidMediaCapabilities::supports,
+    )) {
+      is EncodePlan.Available ->
+        Log.d(TAG, "encoder for ${width}x$height: ${plan.encoderName} (${plan.mimeType})")
+      else -> {
+        val (reason, detail) = MediaCapabilities.describe(plan)
+        Log.w(TAG, "export refused: $detail")
+        throw VideoExportException.unsupported("${reason.code}:$detail")
       }
     }
   }
@@ -599,27 +672,81 @@ object VideoExportPipeline {
     }
   }
 
+  /**
+   * Describe the produced file, or refuse it.
+   *
+   * Reading metadata back out is how this pipeline knows what it made — there is
+   * no better source for the width, height and duration a caller needs. The old
+   * version returned whatever it read, so a MediaMuxer output left truncated after
+   * `stop()`, or a Media3 output that a reader cannot open, came back as a
+   * successful result carrying 0 for everything that makes a video a video. The
+   * caller then handed that to the editor, the upload and the publish.
+   *
+   * A result that describes nothing is a failure, and saying so is what lets the
+   * app show a failure instead of an empty clip.
+   */
   private fun buildResult(outputFile: File): VideoExportResult {
+    val read = readOutputMetadata(outputFile)
+    when (val verdict = ExportOutputVerification.verdict(
+      fileExists = outputFile.exists(),
+      sizeBytes = outputFile.length(),
+      width = read.width,
+      height = read.height,
+      durationMs = read.durationMs,
+    )) {
+      is OutputVerdict.Reject -> {
+        Log.w(TAG, "export output rejected: ${verdict.reason}")
+        outputFile.delete()
+        throw VideoExportException.renderFailed(
+          "the export produced a file that is not a playable video — ${verdict.reason}")
+      }
+      is OutputVerdict.Accept -> {
+        return VideoExportResult(
+          uri = "file://${outputFile.absolutePath}",
+          width = verdict.width.toDouble(),
+          height = verdict.height.toDouble(),
+          durationMs = verdict.durationMs.toDouble(),
+          sizeBytes = outputFile.length().toDouble(),
+          mimeType = "video/mp4",
+        )
+      }
+    }
+  }
+
+  private data class OutputMetadata(
+    val width: Int?,
+    val height: Int?,
+    val durationMs: Long?,
+  )
+
+  private fun readOutputMetadata(outputFile: File): OutputMetadata {
+    if (!outputFile.exists()) return OutputMetadata(null, null, null)
     val retriever = MediaMetadataRetriever()
-    val (width, height, durationMs) = try {
+    return try {
       retriever.setDataSource(outputFile.absolutePath)
-      val w = retriever.extractMetadata(
-        MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toDouble() ?: 0.0
-      val h = retriever.extractMetadata(
-        MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toDouble() ?: 0.0
-      val d = retriever.extractMetadata(
-        MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDouble() ?: 0.0
-      Triple(w, h, d)
+      OutputMetadata(
+        width = intMetadata(retriever, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
+        height = intMetadata(retriever, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
+        durationMs = longMetadata(retriever, MediaMetadataRetriever.METADATA_KEY_DURATION),
+      )
+    } catch (_: Throwable) {
+      // A reader that cannot open the file is the finding, not an error to raise
+      // here — the verdict says which part of the file failed to describe a video.
+      OutputMetadata(null, null, null)
     } finally {
       retriever.release()
     }
-    return VideoExportResult(
-      uri = "file://${outputFile.absolutePath}",
-      width = width,
-      height = height,
-      durationMs = durationMs,
-      sizeBytes = outputFile.length().toDouble(),
-      mimeType = "video/mp4",
-    )
+  }
+
+  private fun intMetadata(retriever: MediaMetadataRetriever, key: Int): Int? = try {
+    retriever.extractMetadata(key)?.toInt()
+  } catch (_: Throwable) {
+    null
+  }
+
+  private fun longMetadata(retriever: MediaMetadataRetriever, key: Int): Long? = try {
+    retriever.extractMetadata(key)?.toLong()
+  } catch (_: Throwable) {
+    null
   }
 }
