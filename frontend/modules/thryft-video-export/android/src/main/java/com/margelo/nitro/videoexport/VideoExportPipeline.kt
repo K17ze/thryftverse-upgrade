@@ -244,7 +244,9 @@ object VideoExportPipeline {
         withContext(Dispatchers.Main) {
           suspendCancellableCoroutine<VideoExportResult> { continuation ->
             val transformer = Transformer.Builder(context)
-              .setListener(object : Transformer.Listener {
+              // Media3 1.5+ replaced the single setListener with a listener
+              // list; addListener is the only supported registration.
+              .addListener(object : Transformer.Listener {
                 override fun onCompleted(c: Composition, result: ExportResult) {
                   session.progress = 1.0
                   continuation.resume(buildResult(outputFile))
@@ -478,7 +480,9 @@ object VideoExportPipeline {
     }
     if (compositionEffects.isNotEmpty()) {
       items.replaceAll { item ->
-        EditedMediaItem.Builder(item)
+        // EditedMediaItem.Builder(EditedMediaItem) is private in Media3 1.5+;
+        // buildUpon() is the supported copy path.
+        item.buildUpon()
           .setEffects(Effects(
             item.effects.audioProcessors,
             ImmutableList.builder<androidx.media3.common.Effect>()

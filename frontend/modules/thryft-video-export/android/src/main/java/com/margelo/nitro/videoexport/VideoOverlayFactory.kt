@@ -3,10 +3,10 @@
 //  thryft-video-export
 //
 //  Maps `VideoOverlay`s (normalised 0..1, top-left origin — the document
-//  model's `layerTopLeft` convention) onto Media3 `Overlay` objects for
-//  `OverlayEffect`.
+//  model's `layerTopLeft` convention) onto Media3 `TextureOverlay`s
+//  (`BitmapOverlay` / `TextOverlay`) for `OverlayEffect`.
 //
-//  Coordinate mapping: Media3 `OverlaySettings.setOverlayFrameAnchor`
+//  Coordinate mapping: Media3 `StaticOverlaySettings.setOverlayFrameAnchor`
 //  positions the overlay's *centre* in NDC (-1..1, y-up). The document
 //  model carries top-left corners in 0..1 y-down, so the conversion is:
 //    anchorX =  (x + w/2) * 2 - 1
@@ -33,9 +33,9 @@ import android.text.style.AlignmentSpan
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import androidx.media3.effect.BitmapOverlay
-import androidx.media3.effect.Overlay
-import androidx.media3.effect.OverlaySettings
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.TextureOverlay
 import com.google.common.collect.ImmutableList
 import kotlin.math.abs
 
@@ -47,8 +47,8 @@ object VideoOverlayFactory {
     overlays: Array<VideoOverlay>?,
     frameWidth: Int,
     frameHeight: Int,
-  ): ImmutableList<Overlay> {
-    val list = ImmutableList.builder<Overlay>()
+  ): ImmutableList<TextureOverlay> {
+    val list = ImmutableList.builder<TextureOverlay>()
     overlays?.forEach { overlay ->
       overlay.match(
         first = { text -> list.add(textOverlay(text, frameWidth, frameHeight)) },
@@ -91,7 +91,7 @@ object VideoOverlayFactory {
     overlay: VideoTextOverlay,
     frameWidth: Int,
     frameHeight: Int,
-  ): Overlay {
+  ): TextureOverlay {
     val spannable = SpannableString(overlay.text)
     spannable.setSpan(
       ForegroundColorSpan(parseColor(overlay.textColor, Color.WHITE)),
@@ -114,7 +114,7 @@ object VideoOverlayFactory {
       0, spannable.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
     val geometry = TextGeometry(overlay)
-    val settings = OverlaySettings.Builder()
+    val settings = StaticOverlaySettings.Builder()
       .setOverlayFrameAnchor(anchorX(geometry), anchorY(geometry))
       .setRotationDegrees(overlay.rotationDeg.toFloat())
       .setAlphaScale(overlay.opacity.toFloat())
@@ -177,7 +177,7 @@ object VideoOverlayFactory {
     overlay: VideoStickerOverlay,
     frameWidth: Int,
     frameHeight: Int,
-  ): Overlay? {
+  ): TextureOverlay? {
     val uri = overlay.stickerImageUri ?: return null
     val path = if (uri.startsWith("file://")) uri.removePrefix("file://") else uri
     val bitmap = BitmapFactory.decodeFile(path) ?: return null
@@ -189,7 +189,7 @@ object VideoOverlayFactory {
     val scaleX = if (bitmap.width > 0) targetW / bitmap.width else 1f
     val scaleY = if (bitmap.height > 0) targetH / bitmap.height else 1f
 
-    val settings = OverlaySettings.Builder()
+    val settings = StaticOverlaySettings.Builder()
       .setOverlayFrameAnchor(anchorX(geometry), anchorY(geometry))
       .setRotationDegrees(overlay.rotationDeg.toFloat())
       .setAlphaScale(overlay.opacity.toFloat())
