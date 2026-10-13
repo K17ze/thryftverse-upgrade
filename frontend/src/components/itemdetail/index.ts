@@ -1,4 +1,3 @@
-export { ItemDetailPaginationDots } from './ItemDetailPaginationDots';
 export { ItemDetailStateCanvas } from './ItemDetailStateCanvas';
 export type { ItemDetailStateCanvasProps } from './ItemDetailStateCanvas';
 export { ItemDetailHeader } from './ItemDetailHeader';

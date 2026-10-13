@@ -9,6 +9,7 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Space, Control } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -39,7 +40,16 @@ export function UserProfileTopUtilityRow({
   // to #000000 in dark mode, making icons invisible on the dark overlay.
   const SCRIM_PRIMARY = colors.scrimTextPrimary;
 
+  const reducedMotion = useReducedMotion();
+
+  // The row goes away because these icons are no longer over the cover, which is
+  // a legibility decision and not a decoration. Under Reduce Motion that
+  // decision still happens at the same scroll position; what is removed is the
+  // gradual fade and the upward slide.
   const topUtilityStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      return { opacity: scrollY.value < 80 ? 1 : 0 };
+    }
     const opacity = interpolate(scrollY.value, [0, 80], [1, 0], Extrapolation.CLAMP);
     const translateY = interpolate(scrollY.value, [0, 80], [0, -8], Extrapolation.CLAMP);
     return { opacity, transform: [{ translateY }] };

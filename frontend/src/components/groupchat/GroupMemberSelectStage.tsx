@@ -5,7 +5,7 @@
  * from CreateGroupChatScreen.
  */
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { ScrollView, Text, View, Pressable } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -63,6 +63,22 @@ export function GroupMemberSelectStage({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createGroupChatStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+
+  // FlashList only keeps cells recycled while the renderItem identity is stable.
+  // This stage re-renders on every keystroke in the search field above, so an
+  // inline arrow here rebuilt the function each time and the list threw away the
+  // rows it had just built. The callback is keyed on exactly the two values the
+  // row reads, so a selection change still reaches every visible row.
+  const renderMember = useCallback(
+    ({ item }: { item: SelectableUser }) => (
+      <GroupMemberSelectRow
+        user={item}
+        selected={selectedIds.includes(item.id)}
+        onToggle={onToggleMember}
+      />
+    ),
+    [selectedIds, onToggleMember],
+  );
 
   return (
     <FlagshipScreen header={<FlagshipHeader title="New group" onBack={onBack} />} scrollEnabled={false}>
@@ -208,13 +224,7 @@ export function GroupMemberSelectStage({
         <FlashList
           data={results}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <GroupMemberSelectRow
-              user={item}
-              selected={selectedIds.includes(item.id)}
-              onToggle={onToggleMember}
-            />
-          )}
+          renderItem={renderMember}
           contentContainerStyle={styles.memberList}
           showsVerticalScrollIndicator={false}
         />

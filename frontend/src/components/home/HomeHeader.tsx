@@ -9,6 +9,7 @@ import Reanimated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Space, FontFamily, Control, Elevation, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -48,7 +49,19 @@ export function HomeHeader({
     return { height: headerHeightSV.value };
   });
 
+  // Scroll position decides three things here: whether the wordmark is still
+  // readable against the feed, how far it has lifted, and whether the header is
+  // floating above content. Under Reduce Motion the decisions stay at the same
+  // thresholds — the header still takes over, the wordmark still gives way —
+  // but nothing slides and nothing fades in stages. The threshold used for the
+  // snap is the midpoint of the range the ramp crosses, so the point at which
+  // the header changes state is the same one it changes state at today.
+  const reducedMotion = useReducedMotion();
+
   const headerTitleStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      return { opacity: scrollY.value < 70 ? 1 : 0 };
+    }
     const opacity = interpolate(scrollY.value, [0, 70], [1, 0], Extrapolation.CLAMP);
     const translateY = interpolate(scrollY.value, [0, 90], [0, -10], Extrapolation.CLAMP);
     return {
@@ -57,6 +70,13 @@ export function HomeHeader({
   });
 
   const headerShadowStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      const floating = scrollY.value >= 30;
+      return {
+        shadowOpacity: floating ? Elevation.floating.shadowOpacity : 0,
+        shadowRadius: floating ? Elevation.floating.shadowRadius : 0,
+        elevation: floating ? 6 : 0 };
+    }
     const shadowOpacity = interpolate(scrollY.value, [0, 60], [0, Elevation.floating.shadowOpacity], Extrapolation.CLAMP);
     const shadowRadius = interpolate(scrollY.value, [0, 60], [0, Elevation.floating.shadowRadius], Extrapolation.CLAMP);
     return {

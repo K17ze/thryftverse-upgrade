@@ -28,6 +28,7 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { CoOwnStateCanvas } from '../components/coown';
 import { useInvalidateCoOwnAsset } from '../platform/server';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { OrderStatus } from '../data/coOwnModels';
 import { t } from '../i18n';
 
@@ -174,10 +175,20 @@ function HighlightRowWrapper({
   isHighlighted: boolean;
   brandColor: string;
 }) {
+  const reducedMotion = useReducedMotion();
   const fade = React.useRef(new Animated.Value(isHighlighted ? 1 : 0)).current;
   React.useEffect(() => {
     if (isHighlighted) {
       fade.setValue(1);
+      if (reducedMotion) {
+        // Being sent to one order out of a list is the reason this row is
+        // marked, and the mark is the information - the fade is only how it
+        // leaves. Under Reduce Motion the mark holds for the same three seconds
+        // and then clears, so nothing moves and the row still says which entry
+        // the notification was about.
+        const hold = setTimeout(() => fade.setValue(0), 3000);
+        return () => clearTimeout(hold);
+      }
       const anim = Animated.timing(fade, {
         toValue: 0,
         duration: 3000,
@@ -187,7 +198,7 @@ function HighlightRowWrapper({
       return () => anim.stop();
     }
     fade.setValue(0);
-  }, [isHighlighted, fade]);
+  }, [isHighlighted, fade, reducedMotion]);
 
   const backgroundColor = fade.interpolate({
     inputRange: [0, 1],
@@ -534,7 +545,11 @@ export default function CoOwnOrderHistoryScreen() {
     });
   }, [remoteEntries, sideFilter, dateFilter]);
 
+  const reducedMotion = useReducedMotion();
+
   // Auto-scroll to the highlighted row once it is present in the filtered list.
+  // The jump itself is the function here - the row has to be on screen - so
+  // under Reduce Motion it is a jump rather than a glide.
   React.useEffect(() => {
     if (!highlightedEntryId) return;
     const index = entries.findIndex((e) => e.id === highlightedEntryId);
@@ -542,14 +557,18 @@ export default function CoOwnOrderHistoryScreen() {
     // Defer until the list has laid out the target row.
     const timer = setTimeout(() => {
       try {
-        listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.4 });
+        listRef.current?.scrollToIndex({
+          index,
+          animated: !reducedMotion,
+          viewPosition: 0.4,
+        });
       } catch {
         // scrollToIndex may throw if the row hasn't been laid out yet; the
         // highlight alone is sufficient fallback.
       }
     }, 120);
     return () => clearTimeout(timer);
-  }, [highlightedEntryId, entries]);
+  }, [highlightedEntryId, entries, reducedMotion]);
 
   // Clear the highlight after a few seconds so it is temporary.
   React.useEffect(() => {

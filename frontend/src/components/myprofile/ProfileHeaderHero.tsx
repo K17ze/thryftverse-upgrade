@@ -17,6 +17,7 @@ import { Space, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { isVideoUri } from '../../utils/media';
 import type { ProfileMediaState } from '../../hooks/useProfileMediaUpload';
 import { COVER_HEIGHT } from '../../hooks/myprofile';
@@ -51,7 +52,17 @@ export function ProfileHeaderHero({
   const { t: tt } = useAppTranslation('myProfile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
+  // The cover carries the profile photograph, and the parallax here moves that
+  // photograph at a different rate from the list under it while scaling it from
+  // 1.25 down to 1. That is the movement most likely to be uncomfortable, and it
+  // is exactly what the OS "Reduce motion / Remove animations" setting asks for.
+  // Under that setting the cover stays where it is: no drift, no scale. The
+  // controls still leave the cover at the same scroll position they leave it at
+  // now, because that is a legibility decision and not decoration.
+  const reducedMotion = useReducedMotion();
+
   const coverStyle = useAnimatedStyle(() => {
+    if (reducedMotion) return {};
     const translateY = interpolate(
       scrollY.value,
       [-100, 0, COVER_HEIGHT],
@@ -62,18 +73,24 @@ export function ProfileHeaderHero({
     return { transform: [{ translateY }, { scale }] };
   });
 
-  const coverActionStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: interpolate(
-          scrollY.value,
-          [0, COVER_HEIGHT],
-          [0, -COVER_HEIGHT],
-          Extrapolation.CLAMP
-        ) },
-    ] }));
+  const coverActionStyle = useAnimatedStyle(() => {
+    if (reducedMotion) return {};
+    return {
+      transform: [
+        {
+          translateY: interpolate(
+            scrollY.value,
+            [0, COVER_HEIGHT],
+            [0, -COVER_HEIGHT],
+            Extrapolation.CLAMP
+          ) },
+      ] };
+  });
 
   const topUtilityStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      return { opacity: scrollY.value < 80 ? 1 : 0 };
+    }
     const opacity = interpolate(scrollY.value, [0, 80], [1, 0], Extrapolation.CLAMP);
     const translateY = interpolate(scrollY.value, [0, 80], [0, -8], Extrapolation.CLAMP);
     return {
@@ -82,6 +99,9 @@ export function ProfileHeaderHero({
   });
 
   const headerOpacityStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      return { opacity: scrollY.value >= COVER_HEIGHT - 66 ? 1 : 0 };
+    }
     const opacity = interpolate(
       scrollY.value,
       [COVER_HEIGHT - 88, COVER_HEIGHT - 44],

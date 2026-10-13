@@ -22,10 +22,12 @@ export interface ItemDetailMediaResult {
 
 /**
  * Owns the media-stage state for the item detail screen: the active image
- * index and the full-screen viewer visibility. The spring-driven pagination
- * SharedValue remains in the screen because it is tightly coupled to the
- * Reanimated scroll handler; this hook owns the discrete integer state that
- * feeds it.
+ * index and the full-screen viewer visibility. This is the discrete integer
+ * state the stage and the thumbnail rail report. There is no second, animated
+ * copy of it: the page indicator the detail screen shows is the thumbnail rail
+ * inside the stage, so the spring-driven float the removed dot component used
+ * to be fed has been deleted rather than kept running for a consumer that no
+ * longer exists.
  */
 export function useItemDetailMedia(
   ctx: ItemDetailMediaContext,

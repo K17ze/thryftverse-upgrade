@@ -5,7 +5,7 @@ import {
   StatusBar,
   RefreshControl,
 } from 'react-native';
-import Reanimated, { FadeIn, withSpring } from 'react-native-reanimated';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -182,11 +182,11 @@ export default function ItemDetailScreen() {
   const { requireAuth } = useSignupWall();
 
   // ── Gesture/worklet domain ──
-  // Scroll offset, spring-driven pagination index, swipe-to-dismiss pan,
-  // chrome-fade styles, and the double-tap big-heart values all live in
-  // the dismiss hook — the screen only binds them to the tree.
+  // Scroll offset, swipe-to-dismiss pan, chrome-fade styles, and the
+  // double-tap big-heart values all live in the dismiss hook — the screen
+  // only binds them to the tree.
   const {
-    scrollY, scrollHandler, paginationIndex, dismissPan,
+    scrollY, scrollHandler, dismissPan,
     dismissContainerStyle, dismissChromeStyle,
     bigHeartScale, bigHeartOpacity, handleDoubleTap,
   } = useItemDetailDismiss({
@@ -442,9 +442,6 @@ export default function ItemDetailScreen() {
           initialIndex={media.activeIndex}
           onActiveIndexChange={(index) => {
             media.setActiveIndex(index);
-            paginationIndex.value = reducedMotion
-              ? index
-              : withSpring(index, spring.tap);
           }}
           bigHeartOpacity={bigHeartOpacity}
           bigHeartScale={bigHeartScale}

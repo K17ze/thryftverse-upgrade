@@ -167,9 +167,18 @@ const HAS_ACCESSIBLE = /accessible\s*=\s*\{?\s*(?:true|false)/;
 // hitSlop pattern
 const HAS_HITSLOP = /hitSlop\s*=/;
 
-// Reduced motion patterns
-const USES_REANIMATED_ANIMATION =
-  /useAnimatedStyle|useAnimatedScrollHandler|withSpring|withTiming|withSequence|withDecay|withRepeat|useSharedValue|Animated\.(View|Image|ScrollView|FlatList|Text)\b/;
+// Reduced motion. A file owes a reduced-motion branch only when it is the file
+// producing the motion. Two things a file can do with Reanimated are not motion:
+// recording a value (useSharedValue, useAnimatedScrollHandler) and applying a
+// value a parent drives (an animated style that reads a shared value straight
+// through). Neither can honour the setting on its own - the decision belongs to
+// the code that computes the ramp - and treating them as gaps reported two false
+// positives when this rule was first written. What does owe the branch is an
+// animation function, or a style built from an interpolated ramp.
+const MOTION_RUNS_DIRECTLY =
+  /withSpring|withTiming|withSequence|withDelay|withDecay|withRepeat|Animated\.(?:timing|spring|decay|sequence|parallel|loop)\b/;
+const MOTION_RUNS_BY_INTERPOLATION =
+  /useAnimatedStyle\([\s\S]{0,1200}?\binterpolate\(/;
 const HAS_REDUCED_MOTION =
   /useReducedMotion|useMotionConfig|isReduceMotion|reducedMotion|AccessibilityInfo\.isReduceMotionEnabled/;
 
@@ -452,24 +461,19 @@ function checkReducedMotion(files) {
     if (isCameraSurface(file)) continue;
     const src = readFileSync(file, 'utf-8');
 
-    if (!USES_REANIMATED_ANIMATION.test(src)) continue;
+    // Only the code that produces the motion can honour the setting, so this is
+    // the question the rule asks. Recording a scroll offset, or rendering an
+    // opacity a parent animates, is reported by the file that computes the ramp.
+    const producesMotion =
+      MOTION_RUNS_DIRECTLY.test(src) || MOTION_RUNS_BY_INTERPOLATION.test(src);
+    if (!producesMotion) continue;
     if (HAS_REDUCED_MOTION.test(src)) continue;
-
-    // Skip if the file only uses Animated.View without any animation hooks
-    // (e.g. just wrapping for animated style from a parent)
-    const onlyAnimatedComponent =
-      /Animated\.(View|Image|ScrollView|FlatList|Text)/.test(src) &&
-      !/useAnimatedStyle|useAnimatedScrollHandler|withSpring|withTiming|withSequence|withDecay|withRepeat|useSharedValue/.test(
-        src
-      );
-
-    if (onlyAnimatedComponent) continue;
 
     violations.push({
       file: relPath(file),
       line: 1,
       rule: 'missing-reduced-motion',
-      message: `File uses Reanimated animations but has no useReducedMotion/useMotionConfig handling`,
+      message: `This file runs an animation of its own - an animated style built from interpolate(), or an animation function - with no reduced-motion branch (useReducedMotion, useReducedMotionShared or useMotionConfig)`,
     });
   }
   return violations;

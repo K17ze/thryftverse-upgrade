@@ -36,9 +36,9 @@ export interface ItemDetailDismissContext {
 
 /**
  * Owns the Reanimated gesture/worklet state for the item detail screen:
- * the scroll offset SharedValue + scroll handler, the spring-driven
- * pagination index, the swipe-to-dismiss pan gesture with its animated
- * container/chrome styles, and the double-tap big-heart values.
+ * the scroll offset SharedValue + scroll handler, the swipe-to-dismiss pan
+ * gesture with its animated container/chrome styles, and the double-tap
+ * big-heart values.
  *
  * These SharedValues are bound to the media stage and the screen's root
  * container, so they are created once per mounted screen inside this hook
@@ -51,12 +51,6 @@ export function useItemDetailDismiss(ctx: ItemDetailDismissContext) {
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
   });
-
-  // ── Image pagination ──
-  // Spring-driven active index. The integer page comes from the media
-  // stage's onViewableItemsChanged; we spring the float so each dot's
-  // width interpolates smoothly.
-  const paginationIndex = useSharedValue(0);
 
   // ── Swipe-to-dismiss ──
   // Vertical drag down (from the top of the scroll content) scales the
@@ -194,7 +188,6 @@ export function useItemDetailDismiss(ctx: ItemDetailDismissContext) {
   return {
     scrollY,
     scrollHandler,
-    paginationIndex,
     dismissPan,
     dismissContainerStyle,
     dismissChromeStyle,

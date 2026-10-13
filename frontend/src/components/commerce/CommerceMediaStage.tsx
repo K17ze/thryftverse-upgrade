@@ -768,9 +768,10 @@ export interface CommerceMediaStageProps {
   initialIndex?: number;
   /**
    * When false, suppresses the built-in dot/counter page indicator.
-   * Callers that overlay their own indicator (e.g. the iOS Photos
-   * pill-stretch PaginationDots on ItemDetailScreen) set this to false
-   * to avoid duplicate indicators competing for attention.
+   * The detail hero sets this to false because it renders the thumbnail
+   * rail instead, and a rail and a dot row on the same media would be two
+   * answers to the same question. Callers that suppress this are
+   * responsible for providing their own indication of position.
    * Defaults to true for backward compatibility.
    */
   showPageIndicator?: boolean;
