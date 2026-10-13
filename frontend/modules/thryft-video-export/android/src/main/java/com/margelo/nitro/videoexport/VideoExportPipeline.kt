@@ -80,6 +80,15 @@ object VideoExportPipeline {
 
   private const val PROGRESS_POLL_MS = 250L
 
+  /**
+   * What progress reports once the frames are encoded but the file is not yet
+   * final. The fast-start rewrite streams the whole file after the encode, and a
+   * caller shown 100% at that moment is watching a bar that is already lying: the
+   * artefact does not exist yet and can still be cancelled. 1.0 is reserved for
+   * the point where a verified file is about to be returned.
+   */
+  private const val RENDERING_DONE_PROGRESS = 0.99
+
   private const val TAG = "ThryftVideoExport"
 
   /** A slice of the output timeline. */
@@ -182,7 +191,7 @@ object VideoExportPipeline {
           muxer.writeSampleData(dstTrack, buffer, info)
           wroteAny = true
           if (totalUs > 0) {
-            session.progress = min(0.99, extractor.sampleTime / totalUs.toDouble())
+            session.progress = min(RENDERING_DONE_PROGRESS, extractor.sampleTime / totalUs.toDouble())
           }
           extractor.advance()
         }
@@ -199,9 +208,16 @@ object VideoExportPipeline {
     } finally {
       extractor.release()
     }
+    if (session.cancelled.get()) {
+      // Same rule as the encode path: a copy the user stopped is not an export,
+      // even one that had already reached the end of the source.
+      outputFile.delete()
+      throw VideoExportException.cancelled()
+    }
     applyFastStart(outputFile)
+    val result = buildResult(outputFile)
     session.progress = 1.0
-    return buildResult(outputFile)
+    return result
   }
 
   /**
@@ -267,7 +283,8 @@ object VideoExportPipeline {
               // list; addListener is the only supported registration.
               .addListener(object : Transformer.Listener {
                 override fun onCompleted(c: Composition, result: ExportResult) {
-                  session.progress = 1.0
+                  // The encode is done; the file is not. See RENDERING_DONE_PROGRESS.
+                  session.progress = max(session.progress, RENDERING_DONE_PROGRESS)
                   // Only the completion is resumed here. The file rewrite
                   // below must not run on the transformer's looper thread.
                   continuation.resume(Unit)
@@ -297,11 +314,23 @@ object VideoExportPipeline {
           }
         }
 
+        // A cancellation that arrives after the encode is still a cancellation.
+        // The transformer has finished and the file is complete-but-unrewritten;
+        // the user asked to stop, so the job ends here and the file is removed
+        // rather than handed to a caller who asked not to have it.
+        if (session.cancelled.get()) {
+          outputFile.delete()
+          throw VideoExportException.cancelled()
+        }
+
         // Fast-start rewrite. Deliberately outside the main-dispatcher
         // block: it streams the whole file, and the transformer's looper
         // thread is not where that belongs.
         withContext(Dispatchers.IO) { applyFastStart(outputFile) }
-        buildResult(outputFile)
+        val result = buildResult(outputFile)
+        // Only now is there something finished to report.
+        session.progress = 1.0
+        result
       } finally {
         poller.cancel()
       }

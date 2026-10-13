@@ -180,9 +180,13 @@ const PROGRESS_POLL_MS = 250;
  * plumbing — the caller-facing API over the raw HybridObject surface.
  *
  * - `onProgress` receives the real 0..1 progress polled from the native
- *   pipeline (`getExportProgress`) on a 250ms cadence.
- * - The returned handle's `cancel()` aborts the native pipeline; the
- *   promise rejects with `{ type: 'cancelled' }`.
+ *   pipeline (`getExportProgress`) on a 250ms cadence. The native pipeline
+ *   reports at most 0.99 until the file itself is final, and 1.0 only when a
+ *   verified result is about to be returned.
+ * - The returned handle's `cancel()` aborts the native pipeline and the promise
+ *   rejects with `{ type: 'cancelled' }` — including when the native call had
+ *   already finished, in which case the file it produced is discarded rather
+ *   than handed to the caller.
  * - Cancellation and progress are keyed off `sessionId` inside the native
  *   module, so the job survives JS teardown of this handle.
  */
@@ -222,9 +226,17 @@ export function exportVideo(
 
   const promise = exportVideoViaNative(request)
     .then((result) => {
+      if (cancelled) {
+        // The caller asked to stop. A result that arrived anyway is not
+        // delivered: whoever cancels an export is saying they do not want the
+        // file, and a promise that resolves into one after that is how a
+        // cancelled export ends up saved to the camera roll. The native module
+        // applies the same rule on its side and removes the file it produced.
+        throw { type: 'cancelled' } satisfies VideoExportError;
+      }
       // Report honest completion — the native session is already
       // unregistered at this point, so `getExportProgress` would read 0.
-      if (onProgress && !cancelled) onProgress(1);
+      if (onProgress) onProgress(1);
       return result;
     })
     .finally(() => {

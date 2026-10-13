@@ -41,7 +41,18 @@ class HybridVideoExportModule : HybridVideoExportModuleSpec() {
       val session = VideoExportSession(request.sessionId)
       registry.register(session)
       try {
-        VideoExportPipeline.export(context, analysed, session)
+        val result = VideoExportPipeline.export(context, analysed, session)
+        if (session.cancelled.get()) {
+          // A cancellation that arrives after the pipeline finished is still a
+          // cancellation: the caller asked to stop, so no file is handed over
+          // and none is left behind. The pipeline checks the same flag between
+          // its phases to avoid doing work it will throw away; this is the
+          // point where the promise is settled, so it is where the invariant
+          // ("a cancelled export produces nothing") is guaranteed.
+          session.outputFile?.delete()
+          throw VideoExportException.cancelled()
+        }
+        result
       } finally {
         registry.unregister(request.sessionId)
       }

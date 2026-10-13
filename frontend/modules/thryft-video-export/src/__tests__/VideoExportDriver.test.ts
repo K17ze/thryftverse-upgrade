@@ -167,4 +167,58 @@ describe('exportVideo driver (native module linked)', () => {
     });
     await expect(handle.promise).rejects.toEqual({ type: 'unsupported' });
   });
+
+  /**
+   * A cancelled export is not delivered.
+   *
+   * `cancel()` and the native completion race each other: the encode can finish
+   * while the caller is pressing Stop, and the native call then resolves with a
+   * file. The promise is owned here, so this is where the caller's intent is
+   * honoured — the result is refused, and the progress stream never reports the
+   * job as finished. The native module applies the same rule and removes the
+   * file it produced.
+   */
+  it('refuses to deliver a result the caller cancelled', async () => {
+    const result = {
+      uri: 'file:///tmp/out.mp4',
+      width: 1080,
+      height: 1920,
+      durationMs: 5000,
+      sizeBytes: 1024,
+      mimeType: 'video/mp4',
+    };
+    fakeModule.exportVideo.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(result), 120)),
+    );
+
+    const onProgress = vi.fn();
+    const handle = exportVideo(
+      { sourceUri: 'file:///tmp/in.mp4', sessionId: 's8' },
+      onProgress,
+    );
+    handle.cancel();
+
+    await expect(handle.promise).rejects.toEqual({ type: 'cancelled' });
+    expect(fakeModule.cancelExport).toHaveBeenCalledWith('s8');
+    expect(onProgress).not.toHaveBeenCalledWith(1);
+  });
+
+  it('still delivers an export that was not cancelled', async () => {
+    const result = {
+      uri: 'file:///tmp/out.mp4',
+      width: 1080,
+      height: 1920,
+      durationMs: 5000,
+      sizeBytes: 1024,
+      mimeType: 'video/mp4',
+    };
+    fakeModule.exportVideo.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(result), 40)),
+    );
+    const handle = exportVideo({
+      sourceUri: 'file:///tmp/in.mp4',
+      sessionId: 's9',
+    });
+    await expect(handle.promise).resolves.toEqual(result);
+  });
 });

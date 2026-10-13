@@ -12,6 +12,12 @@
 //  a 0..1 fraction. During the pre-export phase (media load, remux copy)
 //  the session reports a nominal 0.05 so callers see the job as started.
 //
+//  1.0 is not a rendering milestone. Encoding frames and rewriting the
+//  container's `moov` box are separate work, and a bar at 100% while that
+//  rewrite is still running describes a file that does not exist yet — it can
+//  still be cancelled. Progress therefore stops below 1 until the pipeline has
+//  a verified output to return, and only then reaches 1.0.
+//
 
 package com.margelo.nitro.videoexport
 
