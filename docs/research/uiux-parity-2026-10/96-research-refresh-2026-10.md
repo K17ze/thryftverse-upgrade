@@ -6,6 +6,13 @@ snapshot in [95-parity-matrix.md](95-parity-matrix.md), and record what that cha
 Everything below is either a fetched source or a measurement taken in this repository; nothing is
 inferred from memory.
 
+> **Read forward:** this is the 2026-10-05 snapshot and it is now seven days behind the working
+> tree. For the current measured position of this product against the same three benchmarks —
+> including layout stability, grid alignment, hierarchy and interaction depth, measured in a browser
+> on our surfaces and theirs with one instrument — see
+> [97-root-cause-diagnosis-2026-10-12.md](97-root-cause-diagnosis-2026-10-12.md). Scores quoted
+> here are not re-measured values.
+
 ---
 
 ## 1. Benchmarks moved — verified today

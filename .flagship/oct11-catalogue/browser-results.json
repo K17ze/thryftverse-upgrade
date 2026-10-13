@@ -161,8 +161,28 @@
         "search": "?facetEncoding=uri&q=coat&brands=Adidas%2CNike%2Cnike"
       },
       {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike&buckets=20"
+      },
+      {
+        "path": "/search/facets",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike"
+      },
+      {
         "path": "/search/listings",
-        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas%2Cnike&sizes=S&sort=price_asc&page=1&limit=24"
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike&sort=price_asc&page=1&limit=24"
+      },
+      {
+        "path": "/search/price-histogram",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike%2CNike&buckets=20"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike%2CNike&sort=price_asc&page=1&limit=24"
+      },
+      {
+        "path": "/search/listings",
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike%2CNike&sizes=S&sort=price_asc&page=1&limit=24"
       },
       {
         "path": "/search/facets",
@@ -170,7 +190,7 @@
       },
       {
         "path": "/search/price-histogram",
-        "search": "?facetEncoding=uri&q=coat&brands=Nike%2CAdidas%2Cnike&sizes=S&buckets=20"
+        "search": "?facetEncoding=uri&q=coat&brands=Adidas%2Cnike%2CNike&sizes=S&buckets=20"
       }
     ],
     "realSeededHandler": true,

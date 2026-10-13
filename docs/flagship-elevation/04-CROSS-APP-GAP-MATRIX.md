@@ -12,6 +12,13 @@
 | Background export | Images treated as color; blur/gradient edits omitted | Shared gradient geometry, decoded image/blur sources | Render-operation PASS; native pixel parity pending |
 | Mask publication | Registry IDs not uploaded; failed mask silently omitted | Resolved references, receipt coverage, fail-closed compositing | Real server pixels PASS; live endpoint pending |
 | Overlay export | Unsupported visible stickers silently skipped | Explicit renderer capability gate and full-renderer fallback | Behavioral PASS; local sticker rendering incomplete |
+| Text fidelity | Divergent font maps, ignored sizes and single-line export | Authored metrics, exact faces, paragraph/Pango shaping and readiness | Behavioral/server pixels PASS; native/iOS parity pending |
+| Publication boundary | Render I/O preceded permission/receipt checks | Canonical authorization and receipt preflight | Side-effect negative tests PASS; live DB pending |
+| Media readiness | Processing completion overrode terminal states; poster URLs leaked non-ready state | Shared lifecycle/scan/moderation readiness policy | Fastify projection tests PASS; live endpoint pending |
+| Upload completion | Asset read omitted readiness; client trusted status and multipart could fall back to unchecked source URL | Canonical readiness receipt and confirmed delivery in polling/single-PUT/multipart; pending draft remains resumable | Behavioral pause/resume/abort/timeout PASS; live upload pending |
+| Video overlay failure | Sticker, animated-overlay and group errors were skipped; missing dimensions dropped overlays | Required-layer failures abort render and clean prepared artifacts | Real rasterization/controlled-encoder regressions PASS; native/real video encoding pending |
+| Drawing durability | Reopening started blank; 51st stroke discarded older content; stroke opacity was stripped | Restore editable strokes, retain all content with bounded undo, preserve opacity | Actual hook and persistence/reopening regressions PASS; native restart pending |
+| Drawing fidelity | Authoring/replay/export used different curves and widths; server flattened all brushes to pen | Shared native curve/width math and isolated server/Skia brush rendering | Real five-brush server pixels and image composition PASS; native GPU/iOS comparison pending |
 | Other departments | No end-to-end evidence yet in this slice | Route/service audit ledger | OPEN, not assessed as fixed |
 
 The intended reference benchmarks remain Pinterest discovery, Depop social commerce, eBay transactional integrity and Snapchat creative interaction. No parity score is claimed from this matrix.
