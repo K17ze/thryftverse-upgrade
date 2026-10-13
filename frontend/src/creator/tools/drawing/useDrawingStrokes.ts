@@ -10,9 +10,9 @@
  *   exactly twice per stroke: once at begin (mount the live renderer with
  *   the fixed brush meta) and once at end (commit the full point array).
  *   The emoji brush keeps the legacy JS accumulation because its stamp
- *   layout is computed in JS and rendered through the RN-Text overlay.
+ *   layout is computed in JS and rendered through the same Skia canvas.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import {
   useAnimatedReaction,
@@ -26,6 +26,38 @@ import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-expor
 
 export const MAX_UNDO_LEVELS = 50;
 let strokeIdCounter = 0;
+
+type DrawingEdit = { type: 'append'; stroke: Stroke } | { type: 'clear'; strokes: Stroke[] };
+interface DrawingHistory { strokes: Stroke[]; past: DrawingEdit[]; future: DrawingEdit[] }
+type HistoryAction = { type: 'restore'; strokes: Stroke[] } | { type: 'append'; stroke: Stroke }
+  | { type: 'clear' } | { type: 'undo' } | { type: 'redo' };
+
+function restoredHistory(strokes: Stroke[]): DrawingHistory {
+  return { strokes, past: strokes.slice(-MAX_UNDO_LEVELS).map(stroke => ({ type: 'append', stroke })), future: [] };
+}
+
+/** Bound reversible operations, never authored content. A clear retains the
+ * complete stroke array by reference and is undone as one operation. */
+function drawingHistory(state: DrawingHistory, action: HistoryAction): DrawingHistory {
+  if (action.type === 'restore') return restoredHistory(action.strokes);
+  if (action.type === 'append') return { strokes: [...state.strokes, action.stroke],
+    past: [...state.past, action].slice(-MAX_UNDO_LEVELS), future: [] };
+  if (action.type === 'clear') {
+    if (!state.strokes.length) return state;
+    return { strokes: [], past: [...state.past, { type: 'clear' as const, strokes: state.strokes }]
+      .slice(-MAX_UNDO_LEVELS), future: [] };
+  }
+  if (action.type === 'undo') {
+    const edit = state.past[state.past.length - 1];
+    if (!edit) return state;
+    return { strokes: edit.type === 'clear' ? edit.strokes : state.strokes.slice(0, -1),
+      past: state.past.slice(0, -1), future: [...state.future, edit] };
+  }
+  const edit = state.future[state.future.length - 1];
+  if (!edit) return state;
+  return { strokes: edit.type === 'clear' ? [] : [...state.strokes, edit.stroke],
+    past: [...state.past, edit].slice(-MAX_UNDO_LEVELS), future: state.future.slice(0, -1) };
+}
 
 interface UseDrawingStrokesParams {
   brushType: BrushType;
@@ -46,27 +78,15 @@ export function useDrawingStrokes({
   initialStrokes,
   visible = true,
 }: UseDrawingStrokesParams) {
-  const [strokes, setStrokes] = useState<Stroke[]>(() => initialStrokes ?? []);
-  const [redoStack, setRedoStack] = useState<Stroke[]>([]);
-  const undoFloor = useRef(Math.max(0, (initialStrokes?.length ?? 0) - MAX_UNDO_LEVELS));
-
-  const replaceStrokes = useCallback((next: Stroke[]) => {
-    undoFloor.current = Math.max(0, next.length - MAX_UNDO_LEVELS);
-    setStrokes(next);
-  }, []);
+  const [history, dispatch] = useReducer(drawingHistory, initialStrokes ?? [], restoredHistory);
+  const { strokes } = history;
   useEffect(() => {
     if (visible) {
-      replaceStrokes(initialStrokes ?? []);
-      setRedoStack([]);
+      dispatch({ type: 'restore', strokes: initialStrokes ?? [] });
     }
-  }, [visible, initialStrokes, replaceStrokes]);
+  }, [visible, initialStrokes]);
   const appendStroke = useCallback((stroke: Stroke) => {
-    setStrokes(previous => {
-      const next = [...previous, stroke];
-      undoFloor.current = Math.max(0, next.length - MAX_UNDO_LEVELS);
-      return next;
-    });
-    setRedoStack([]);
+    dispatch({ type: 'append', stroke });
   }, []);
 
   // ── UI-thread live stroke (non-emoji brushes) ──
@@ -248,28 +268,17 @@ export function useDrawingStrokes({
 
   // ── History ──
   const handleUndo = useCallback(() => {
-    setStrokes((prev) => {
-      if (prev.length <= undoFloor.current) return prev;
-      const last = prev[prev.length - 1];
-      setRedoStack((r) => [...r, last]);
-      return prev.slice(0, -1);
-    });
+    dispatch({ type: 'undo' });
   }, []);
 
   const handleRedo = useCallback(() => {
-    setRedoStack((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setStrokes((s) => [...s, last]);
-      return prev.slice(0, -1);
-    });
+    dispatch({ type: 'redo' });
   }, []);
+  const handleClear = useCallback(() => { dispatch({ type: 'clear' }); }, []);
 
   /** Clears all stroke state — used when the workspace is hidden. */
   const resetStrokes = useCallback(() => {
-    undoFloor.current = 0;
-    setStrokes([]);
-    setRedoStack([]);
+    dispatch({ type: 'restore', strokes: [] });
     setLiveStroke(null);
     setLiveMeta(null);
     liveMetaRef.current = null;
@@ -280,16 +289,15 @@ export function useDrawingStrokes({
 
   return {
     strokes,
-    setStrokes: replaceStrokes,
-    canUndo: strokes.length > undoFloor.current,
-    redoStack,
-    setRedoStack,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
     liveStroke,
     liveMeta,
     livePathSV,
     drawGesture,
     handleUndo,
     handleRedo,
+    handleClear,
     resetStrokes,
   };
 }

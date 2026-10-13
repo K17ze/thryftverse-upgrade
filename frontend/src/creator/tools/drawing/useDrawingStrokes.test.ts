@@ -63,4 +63,67 @@ describe('drawing history preserves authored content', () => {
     expect(state!.canUndo).toBe(true);
     act(() => view!.unmount());
   });
+
+  it('undoes and redoes clearing a large drawing as one action without losing older strokes', () => {
+    const initialStrokes = Array.from({ length: 75 }, (_, index) => ({ id: `saved_${index}`,
+      brushType: 'pen' as const, color: '#ffffff', size: 8, points: [{ x: index, y: 10 }] }));
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() {
+      state = useDrawingStrokes({ brushType: 'pen', brushColor: '#ff0000', brushSize: 5, brushOpacity: 25,
+        emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 }, initialStrokes });
+      return null;
+    }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    act(() => state!.handleClear());
+    expect(state!.strokes).toEqual([]); expect(state!.canUndo).toBe(true); expect(state!.canRedo).toBe(false);
+    act(() => state!.handleUndo());
+    expect(state!.strokes).toEqual(initialStrokes); expect(state!.canRedo).toBe(true);
+    act(() => state!.handleRedo());
+    expect(state!.strokes).toEqual([]); expect(state!.canUndo).toBe(true);
+    act(() => state!.handleUndo());
+    expect(state!.strokes).toEqual(initialStrokes);
+    act(() => state!.handleUndo());
+    expect(state!.strokes).toEqual(initialStrokes.slice(0, -1));
+    act(() => state!.handleRedo());
+    expect(state!.strokes).toEqual(initialStrokes);
+    act(() => state!.handleRedo()); expect(state!.strokes).toEqual([]);
+    act(() => view!.unmount());
+  });
+
+  it('drops an abandoned redo branch when drawing after undoing a clear', () => {
+    const initialStrokes = [{ id: 'saved', brushType: 'pen' as const, color: '#ffffff', size: 8,
+      points: [{ x: 10, y: 10 }] }];
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() {
+      state = useDrawingStrokes({ brushType: 'pen', brushColor: '#ff0000', brushSize: 5, brushOpacity: 25,
+        emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 }, initialStrokes });
+      return null;
+    }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    act(() => state!.handleClear()); act(() => state!.handleUndo());
+    act(() => { gestures.begin({ x: 20, y: 20 }); gestures.end(); });
+    expect(state!.strokes).toHaveLength(2); expect(state!.canRedo).toBe(false);
+    act(() => state!.handleRedo()); expect(state!.strokes).toHaveLength(2);
+    act(() => state!.handleUndo()); expect(state!.strokes).toEqual(initialStrokes);
+    act(() => state!.handleUndo()); expect(state!.strokes).toEqual([]);
+    act(() => view!.unmount());
+  });
+
+  it('clearing an already empty drawing preserves the redo operation', () => {
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() {
+      state = useDrawingStrokes({ brushType: 'pen', brushColor: '#ff0000', brushSize: 5, brushOpacity: 25,
+        emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 } });
+      return null;
+    }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    act(() => { gestures.begin({ x: 20, y: 20 }); gestures.end(); });
+    act(() => state!.handleUndo()); act(() => state!.handleClear());
+    expect(state!.canRedo).toBe(true);
+    act(() => state!.handleRedo()); expect(state!.strokes[0].points).toEqual([{ x: 20, y: 20 }]);
+    act(() => view!.unmount());
+  });
 });

@@ -50,7 +50,7 @@ import type { CreatorColor } from '../../color/';
 import type { BrushType, DrawingDocument, EmojiBrushConfig } from './DrawingTypes';
 import { DrawingPaletteBar } from './DrawingPaletteBar';
 import { skiaAvailable, probeSkiaAvailability, StrokePath, LiveStrokePath } from './drawingSkia';
-import { useDrawingStrokes, MAX_UNDO_LEVELS } from './useDrawingStrokes';
+import { useDrawingStrokes } from './useDrawingStrokes';
 import { DrawingEmojiPanel } from './drawingEmojiPanel';
 import { DrawingToolBar, DrawingBrushPills } from './drawingToolbar';
 
@@ -135,15 +135,14 @@ export function DrawingWorkspace({
   const {
     strokes,
     canUndo,
-    setStrokes,
-    redoStack,
-    setRedoStack,
+    canRedo,
     liveStroke,
     liveMeta,
     livePathSV,
     drawGesture,
     handleUndo,
     handleRedo,
+    handleClear: clearStrokes,
     resetStrokes } = useDrawingStrokes({
     brushType,
     brushColor,
@@ -197,11 +196,8 @@ export function DrawingWorkspace({
       message: 'Clear all strokes? Undoable.',
       confirmLabel: 'Clear',
       variant: 'danger',
-      onConfirm: () => {
-        setRedoStack((r) => [...r, ...strokes].slice(-MAX_UNDO_LEVELS));
-        setStrokes([]);
-      } });
-  }, [strokes, setRedoStack, setStrokes]);
+      onConfirm: clearStrokes });
+  }, [strokes, clearStrokes]);
 
   const handleDone = useCallback(() => {
     const doc: DrawingDocument = {
@@ -362,7 +358,7 @@ export function DrawingWorkspace({
             eraserSelected={brushType === 'eraser'}
             colorPickerSelected={showColorPicker && brushType !== 'emoji'}
             undoDisabled={!canUndo}
-            redoDisabled={redoStack.length === 0}
+            redoDisabled={!canRedo}
             overflowSelected={showOverflow}
             onBrushTool={handleBrushTool}
             onEraserTool={handleEraserTool}
@@ -469,10 +465,12 @@ export function DrawingWorkspace({
             >
               <Pressable
                 onPress={handleClear}
-                style={styles.overflowItem}
+                disabled={strokes.length === 0}
+                style={[styles.overflowItem, { opacity: strokes.length === 0 ? 0.4 : 1 }]}
                 accessibilityLabel="Clear drawing"
                 accessibilityHint="Erases all strokes"
                 accessibilityRole="button"
+                accessibilityState={{ disabled: strokes.length === 0 }}
               >
                 <Ionicons name="trash-outline" size={20} color={colors.textPrimary} />
                 <Text style={styles.overflowItemText}>Clear</Text>

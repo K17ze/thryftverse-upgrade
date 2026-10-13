@@ -10,9 +10,8 @@
 export type BrushType = 'pen' | 'marker' | 'highlighter' | 'neon' | 'eraser' | 'emoji';
 
 /**
- * Emoji brush configuration. Each stamp is an emoji glyph rendered as text
- * on the Skia canvas at the configured size, spaced `spacing` px apart
- * along the drag path (Snapchat emoji-brush parity).
+ * Emoji brush configuration. Each stamp uses pinned licensed SVG artwork
+ * on the Skia canvas, spaced `spacing` px apart along the drag path.
  */
 export interface EmojiBrushConfig {
   /** The emoji character to stamp (e.g. "🔥"). */
