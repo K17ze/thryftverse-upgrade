@@ -56,20 +56,22 @@ async function computeGroup(
          ORDER BY count DESC, l.${dimension} COLLATE "C" ASC
          LIMIT $${args.length + 1}`
       : `WITH filtered AS MATERIALIZED (
-         SELECT DISTINCT l.id, l.${dimension}
+         SELECT l.${dimension}, COUNT(DISTINCT l.id)::int AS weight
          FROM listings l
          LEFT JOIN users u ON u.id = l.seller_id
          WHERE ${conditions.join(' AND ')}
-       ), candidates AS (
-         SELECT DISTINCT ${dimension} AS value FROM filtered
+         GROUP BY l.${dimension}
+       ), candidates AS MATERIALIZED (
+         SELECT ${dimension} AS value FROM filtered
          WHERE ${dimension} IS NOT NULL AND BTRIM(${dimension}) <> ''
+         ORDER BY weight DESC, ${dimension} COLLATE "C" ASC
+         LIMIT $${args.length + 1}
        )
        SELECT candidates.value,
-         (SELECT COUNT(DISTINCT l.id)::int FROM filtered l
+         (SELECT COALESCE(SUM(l.weight), 0)::int FROM filtered l
           WHERE ${listingFacetValuePredicate(mode, dimension, 'candidates.value')}) AS count
        FROM candidates
-       ORDER BY count DESC, candidates.value COLLATE "C" ASC
-       LIMIT $${args.length + 1}`;
+       ORDER BY count DESC, candidates.value COLLATE "C" ASC`;
     const result = await db.query<{ value: string; count: number }>(
       aggregateSql,
       [...args, MAX_FACET_OPTIONS + 1],
@@ -89,7 +91,11 @@ async function computeGroup(
 
 /** Counts are contributions under each self-relaxed group's disclosed leg,
  * not prospective OR-selection totals. Browse candidates use the result
- * route's substring grammar (Nike includes Nike Golf, S includes XS). */
+ * route's substring grammar (Nike includes Nike Golf, S includes XS).
+ * Browse evaluates at most 201 most-frequent raw values (stable raw-value
+ * tie-break), then sorts those by full-catalogue substring contributions.
+ * It does not promise the globally highest substring-count options. Null
+ * and blank raw groups still contribute to inherited wildcard matching. */
 export async function computeCatalogueFacets(
   db: Pool,
   filters: ListingFilterInput,

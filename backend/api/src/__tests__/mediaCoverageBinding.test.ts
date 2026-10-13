@@ -30,6 +30,22 @@ import { __testables } from '../services/creatorPublicationService.js';
 
 const { extractMediaReferences, validateMediaCoverage } = __testables;
 
+describe('registry-backed canvas and masks', () => {
+  it('binds resolved blur and mask URLs to their respective receipts', () => {
+    const doc = { assetRegistry: { bg: { uri: 'https://cdn.example/bg.png' }, mask: { uri: 'https://cdn.example/mask.png' } },
+      canvas: { background: { type: 'blur', value: '#1a1a1a', blurAssetId: 'bg', mediaFinalizationId: 'fin___canvas___canvas-background' } },
+      pages: [{ layers: [{ id: 'photo', type: 'media', maskRef: 'mask', maskFinalizationId: 'fin_photo_mask', payload: {} }] }] };
+    const refs = extractMediaReferences(doc);
+    expect(refs.map((ref) => [ref.role, ref.uri])).toEqual([
+      ['canvas-background', 'https://cdn.example/bg.png'], ['mask', 'https://cdn.example/mask.png'],
+    ]);
+    expect(validateMediaCoverage(refs, [expected('__canvas__', 'canvas-background', 'https://cdn.example/bg.png'),
+      expected('photo', 'mask', 'https://cdn.example/mask.png')]).ok).toBe(true);
+    expect(validateMediaCoverage(refs, [expected('__canvas__', 'canvas-background', 'https://cdn.example/other.png'),
+      expected('photo', 'mask', 'https://cdn.example/mask.png')]).ok).toBe(false);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------

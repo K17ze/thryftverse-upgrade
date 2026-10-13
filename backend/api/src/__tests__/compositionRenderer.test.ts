@@ -510,7 +510,7 @@ describe('renderComposition — video path', () => {
     expect(inputCount).toBe(2);
   });
 
-  it('retries without overlays when the overlay burn-in fails', async () => {
+  it('refuses a partial video when the overlay burn-in fails', async () => {
     const doc = videoDocWithLayers(
       [
         {
@@ -531,21 +531,28 @@ describe('renderComposition — video path', () => {
       { speed: 2, videoDurationMs: 10000 },
     );
 
-    // First render (with overlays) fails; the default mock resolves the retry.
+    // Rendering fails; a media-only retry would incorrectly discard authored text.
     ffmpegMock.runFfmpeg.mockRejectedValueOnce(new Error('drawtext font not found'));
 
     const result = await renderComposition(doc, 'https://cdn.example.com/clip.mp4');
 
-    // The video still publishes (retry without overlays succeeds).
-    expect(result).not.toBeNull();
-    expect(ffmpegMock.runFfmpeg).toHaveBeenCalledTimes(2);
+    expect(result).toBeNull();
+    expect(ffmpegMock.runFfmpeg).toHaveBeenCalledTimes(1);
+    expect(fsMock.readFile).not.toHaveBeenCalled();
+  });
 
-    // The retry args contain no drawtext — trim/speed only.
-    const retryArgs = ffmpegMock.runFfmpeg.mock.calls[1]![0] as string[];
-    expect(retryArgs).toContain('-vf');
-    const retryVf = retryArgs[retryArgs.indexOf('-vf') + 1] as string;
-    expect(retryVf).toBe('setpts=PTS/2');
-    expect(retryVf).not.toContain('drawtext');
+  it('rasterizes authored text with the bundled face instead of a generic drawtext font', async () => {
+    const doc = videoDocWithLayers([{ id: 'authored', type: 'text', x: 0.5, y: 0.2, width: 0.8, height: 0.2,
+      scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,
+      payload: { text: 'Your words', textStyle: 'clean', fontReferenceWidth: 360, fontFamilyId: 'Inter_400Regular',
+        fontSize: 20, lineHeight: 1.3, letterSpacing: 0, textColor: '#ffffff' } }], { videoDurationMs: 10000 });
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    expect(args).toContain('-filter_complex');
+    expect(args).toContain('-loop');
+    expect(args[args.indexOf('-filter_complex') + 1]).toContain('overlay=');
+    expect(args.join(' ')).not.toContain('drawtext');
+    expect(fsMock.writeFile.mock.calls.some(([, bytes]) => Buffer.isBuffer(bytes) && bytes[0] === 0x89)).toBe(true);
   });
 
   it('remuxes a trim-only video with -c copy (no re-encode)', async () => {

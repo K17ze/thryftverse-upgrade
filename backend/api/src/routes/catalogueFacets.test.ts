@@ -43,8 +43,8 @@ test('facets self-relax only their dimension, retain route scope and raw values'
   assert.equal(body.groups.brands.matchLeg, 'primary');
   assert.equal(body.groups.brands.truncated, false);
   const aggregates = calls.filter(({ sql }) => isAggregate(sql));
-  const brand = aggregates.find(({ sql }) => sql.includes('l.brand AS') || sql.includes('l.id, l.brand'))!;
-  const size = aggregates.find(({ sql }) => (sql.includes('l.id, l.size') || sql.includes('l.size AS value')))!;
+  const brand = aggregates.find(({ sql }) => sql.includes('l.brand AS') || sql.includes('GROUP BY l.brand'))!;
+  const size = aggregates.find(({ sql }) => (sql.includes('GROUP BY l.size') || sql.includes('l.size AS value')))!;
   assert.ok(!brand.sql.includes('l.brand = ANY'));
   assert.match(brand.sql, /l\.size = \$\d+.*AND l\.size = ANY/s);
   assert.ok(brand.args.includes('S'));
@@ -86,7 +86,7 @@ test('each group chooses fallback from its complete relaxed total', async (t) =>
   const body = response.json<CatalogueFacets>();
   assert.equal(body.groups.brands.matchLeg, 'primary');
   assert.equal(body.groups.sizes.matchLeg, 'fallback');
-  assert.match(calls.find(({ sql }) => isAggregate(sql) && (sql.includes('l.id, l.size') || sql.includes('l.size AS value')))!.sql, /similarity.*> 0\.25/s);
+  assert.match(calls.find(({ sql }) => isAggregate(sql) && (sql.includes('GROUP BY l.size') || sql.includes('l.size AS value')))!.sql, /similarity.*> 0\.25/s);
 });
 
 test('positive primary with no known facet values never broadens retrieval', async (t) => {
@@ -118,11 +118,11 @@ test('one-character and blank queries use browse scope and preserve substring op
     const body = response.json<CatalogueFacets>();
     assert.equal(body.groups.brands.matchLeg, 'browse');
     assert.ok(calls.every(({ sql }) => !sql.includes('search_vector')));
-    const brand = calls.find(({ sql }) => isAggregate(sql) && sql.includes('l.id, l.brand'))!;
+    const brand = calls.find(({ sql }) => isAggregate(sql) && sql.includes('GROUP BY l.brand'))!;
     assert.match(brand.sql, /l\.brand ILIKE \('%' \|\| candidates\.value \|\| '%'\)/);
     assert.match(brand.sql, /l\.size ILIKE ANY/);
     assert.match(brand.sql, /l\.condition ILIKE/);
-    const size = calls.find(({ sql }) => isAggregate(sql) && (sql.includes('l.id, l.size') || sql.includes('l.size AS value')))!;
+    const size = calls.find(({ sql }) => isAggregate(sql) && (sql.includes('GROUP BY l.size') || sql.includes('l.size AS value')))!;
     assert.ok(size.args.some((arg) => Array.isArray(arg) && arg.includes('%Nike%%')));
     if (q) assert.ok(brand.args.includes('%n%'));
     else assert.ok(!brand.args.includes('%%'));

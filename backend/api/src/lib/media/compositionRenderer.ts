@@ -14,8 +14,8 @@
  *
  * The renderer is defensive by contract: a malformed document, an
  * unreachable source, or any render error returns `null` so the
- * publication flow falls back to the source media URL rather than failing
- * the publication.
+ * publication flow rejects non-trivial edits instead of publishing a
+ * partial or unedited result.
  *
  * @packageDocumentation
  */
@@ -25,6 +25,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import { renderAuthoredText } from './creatorTextRenderer.js';
 import { logger } from '../logger.js';
 import { fetchPinnedRemoteMedia } from '../safeRemoteMediaFetch.js';
 import { runFfmpeg, runFfmpegStreaming } from './ffmpeg.js';
@@ -167,6 +168,8 @@ interface CompositionBackground {
   gradientStops?: Array<{ position: number; color: string }>;
   gradientAngle?: number;
   imageBlur?: number;
+  blurAssetId?: string;
+  blurRadius?: number;
 }
 
 interface CompositionDocument {
@@ -396,7 +399,15 @@ function parseDocument(doc: unknown): CompositionDocument | null {
 
   const c = canvas as Record<string, unknown>;
   const aspectRatio = num(c['aspectRatio'], 0.8);
-  const background = (c['background'] ?? { type: 'color', value: '#1a1a1a' }) as CompositionBackground;
+  const rawBackground = (c['background'] ?? { type: 'color', value: '#1a1a1a' }) as CompositionBackground;
+  const registry = root['assetRegistry'] as Record<string, { uri?: unknown }> | undefined;
+  const resolveAsset = (reference: string): string => {
+    const uri = registry?.[reference]?.uri;
+    return typeof uri === 'string' ? uri : reference;
+  };
+  const background = rawBackground.type === 'blur' && rawBackground.blurAssetId
+    ? { ...rawBackground, value: resolveAsset(rawBackground.blurAssetId) }
+    : rawBackground;
 
   const parsedPages: CompositionPage[] = pages.map((raw) => {
     const page = raw as Record<string, unknown>;
@@ -404,7 +415,8 @@ function parseDocument(doc: unknown): CompositionDocument | null {
     return {
       id: str(page['id'], 'page'),
       layers: foldAdjustmentLayers(
-        layers.map(parseLayer).filter((l): l is CompositionLayer => l !== null),
+        layers.map(parseLayer).filter((l): l is CompositionLayer => l !== null)
+          .map((layer) => layer.maskRef ? { ...layer, maskRef: resolveAsset(layer.maskRef) } : layer),
       ),
     };
   });
@@ -773,8 +785,10 @@ function computeFocalCrop(
     cropW = srcW;
     cropH = cropW / targetAspect;
   }
-  let left = focalX * srcW - cropW / 2;
-  let top = focalY * srcH - cropH / 2;
+  // Normalized alignment across the available overflow matches the native
+  // preview and Skia exporter (0 = start, 0.5 = center, 1 = end).
+  let left = (srcW - cropW) * focalX;
+  let top = (srcH - cropH) * focalY;
   left = clamp(left, 0, srcW - cropW);
   top = clamp(top, 0, srcH - cropH);
   return {
@@ -1283,21 +1297,23 @@ async function renderMediaLayer(
   if (layer.maskRef) {
     try {
       const maskBuffer = await fetchSourceBuffer(layer.maskRef, allowedUrls);
-      const mask = await sharp(maskBuffer, { failOn: 'none' })
-        .resize(layerW, layerH, { fit: 'fill' })
-        .ensureAlpha()
-        .png()
-        .toBuffer();
+      let maskImage = sharp(maskBuffer, { failOn: 'none' });
+      if (contentFit === 'cover') {
+        const maskMeta = await maskImage.metadata();
+        if (!maskMeta.width || !maskMeta.height) throw new Error('Mask has no dimensions');
+        maskImage = maskImage.extract(computeFocalCrop(maskMeta.width, maskMeta.height, layerW, layerH, focalX, focalY))
+          .resize(layerW, layerH, { fit: 'fill' });
+      } else {
+        maskImage = maskImage.resize(layerW, layerH, { fit: contentFit === 'contain' ? 'contain' : 'fill',
+          background: { r: 0, g: 0, b: 0, alpha: 0 } });
+      }
+      const mask = await maskImage.ensureAlpha().png().toBuffer();
       finalBuffer = await sharp(finalBuffer)
         .composite([{ input: mask, blend: 'dest-in' }])
         .png()
         .toBuffer();
     } catch (error) {
-      // A mask that fails to fetch/decode must not silently render the
-      // uncut image — but it also must not abort the whole render. Log
-      // loudly and continue unmasked; coverage validation already
-      // guarantees the asset exists, so this path is exceptional.
-      logger.warn({ maskRef: layer.maskRef, error: String(error) }, '[compositionRenderer] mask apply failed');
+      throw new Error('Required composition mask could not be rendered', { cause: error });
     }
   }
 
@@ -1770,9 +1786,8 @@ function msToSec(ms: number): string {
  * Font file path for FFmpeg `drawtext`. The `drawtext` filter requires a
  * concrete font file (`fontfile`) when libfontconfig is unavailable (the
  * default in the Alpine runtime image). Overridable via env so deployments
- * can point at an installed font. When the file is absent, the drawtext
- * filter fails and the render is retried without overlays (see
- * {@link renderVideoComposition}).
+ * can point at an installed font. When absent, legacy drawtext rendering
+ * fails; authored overlays are never removed to make an encode succeed.
  */
 const DRAWTEXT_FONT_PATH =
   process.env['FFMPEG_DRAWTEXT_FONT_PATH'] ?? '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
@@ -2070,8 +2085,8 @@ function animatedOverlayXY(layer: CompositionLayer, plan: AnimatedOverlayPlan): 
  *
  * Defensive by contract: any failure (fetch, probe, transcode, I/O) is logged
  * and returns `null` so the publication flow falls back to the source URL.
- * If the overlay burn-in itself fails, the render is retried once with
- * trim/speed only so the video still publishes. Temp files are cleaned up
+ * Overlay failures produce no artifact; authored layers are never removed
+ * for a successful retry. Temp files are cleaned up
  * in a `finally` block on every path.
  */
 async function renderVideoComposition(
@@ -2252,7 +2267,8 @@ async function renderVideoComposition(
     const textLayers = overlayLayers.filter((l) => l.type === 'text');
     const stickerLayers = overlayLayers.filter((l) => l.type !== 'text');
     const drawtextLayers = textLayers.filter(
-      (l) => !(l.keyframes ?? []).some((k) => k.property === 'scale' || k.property === 'rotation'),
+      (l) => l.payload['fontReferenceWidth'] === undefined
+        && !(l.keyframes ?? []).some((k) => k.property === 'scale' || k.property === 'rotation'),
     );
     const animatedOverlayLayers = [
       ...stickerLayers.filter((l) => layerHasKeyframes(l.keyframes)),
@@ -2297,7 +2313,8 @@ async function renderVideoComposition(
           ? buildTextLayerSvg(rasterLayer, width, height)
           : buildStickerLayerSvg(rasterLayer, width, height);
         if (!svg) continue;
-        const png = await sharp(svg).png().toBuffer();
+        const png = al.type === 'text' && al.payload['fontReferenceWidth'] !== undefined
+          ? await renderAuthoredText(rasterLayer, width, height) : await sharp(svg).png().toBuffer();
         const pngPath = path.join(tmpdir(), `comp-anov-${randomUUID()}.png`);
         await writeFile(pngPath, png);
         overlayPngPaths.push(pngPath);
@@ -2307,6 +2324,7 @@ async function renderVideoComposition(
           { layerId: al.id, error: String(error) },
           '[compositionRenderer] animated overlay rasterise failed — skipping layer',
         );
+        if (al.payload['fontReferenceWidth'] !== undefined) throw error;
       }
     }
 
@@ -2337,8 +2355,6 @@ async function renderVideoComposition(
         }
       }
     }
-    const hasOverlays = drawtextFilters.length > 0 || stickerGroups.length > 0
-      || animatedOverlays.length > 0;
 
     // Authored pixel effects on the media layer — filters, recipes,
     // adjusts, blur, vignette, grain — translate into an FFmpeg chain
@@ -2365,11 +2381,9 @@ async function renderVideoComposition(
     };
     const audioOut = hasAudio && !muted;
 
-    // Build the FFmpeg argument vector. `withOverlays` toggles the
-    // drawtext/overlay burn-in so the same builder powers the initial
-    // render and the defensive retry (media edits only). `streaming`
-    // swaps the file output for a pipe so upload can overlap encode.
-    const buildArgs = (withOverlays: boolean, streaming: boolean): string[] => {
+    // Build the FFmpeg argument vector with all authored overlays.
+    // Streaming swaps file output for a pipe so upload overlaps encode.
+    const buildArgs = (streaming: boolean): string[] => {
       const a: string[] = ['-y'];
       // Input-seek trim. -ss before -i is a fast input seek; -t before -i
       // limits the input read duration so the trim window is exact
@@ -2383,9 +2397,9 @@ async function renderVideoComposition(
       }
       a.push('-i', inputPath!);
 
-      const activeDrawtexts = withOverlays ? drawtextFilters : [];
-      const activeStickerGroups = withOverlays ? stickerGroups : [];
-      const activeAnimated = withOverlays ? animatedOverlays : [];
+      const activeDrawtexts = drawtextFilters;
+      const activeStickerGroups = stickerGroups;
+      const activeAnimated = animatedOverlays;
       // Sticker PNGs are inputs 1..K (one per timeRange group); each
       // animated layer follows as a `-loop 1` input at the output frame
       // rate so its `t` tracks output time for the sampled expressions.
@@ -2628,9 +2642,9 @@ async function renderVideoComposition(
     if (streamOutput) {
       // Transcode-upload overlap: each encoded byte range becomes an S3
       // part as soon as it fills — upload throughput runs concurrently
-      // with the encode instead of after it. The overlay retry opens a
-      // fresh session (the failed attempt's parts are aborted).
-      const runStreamed = async (withOverlays: boolean): Promise<RenderedComposition> => {
+      // with the encode instead of after it. Failed parts are aborted;
+      // the authored composition is never replaced with a partial render.
+      const runStreamed = async (): Promise<RenderedComposition> => {
         const uploader = new StreamingMultipartUpload(
           streamOutput.objectKey,
           streamOutput.contentType,
@@ -2638,7 +2652,7 @@ async function renderVideoComposition(
         );
         try {
           await runFfmpegStreaming(
-            buildArgs(withOverlays, true),
+            buildArgs(true),
             (chunk) => uploader.push(chunk),
             onProgress,
             { totalDurationMs: outputDurationMs, timeoutMs: VIDEO_RENDER_TIMEOUT_MS },
@@ -2661,37 +2675,12 @@ async function renderVideoComposition(
           durationMs: outputDurationMs,
         };
       };
-      try {
-        return await runStreamed(true);
-      } catch (error) {
-        if (!hasOverlays) throw error;
-        logger.warn(
-          { sourceUrl, error: String(error) },
-          '[compositionRenderer] streamed render with overlays failed — retrying without overlays',
-        );
-        return await runStreamed(false);
-      }
+      return await runStreamed();
     }
 
-    try {
-      await runFfmpeg(buildArgs(true, false), onProgress, {
-        totalDurationMs: outputDurationMs,
-        timeoutMs: VIDEO_RENDER_TIMEOUT_MS,
-      });
-    } catch (error) {
-      if (!hasOverlays) throw error;
-      // The overlay burn-in failed (e.g. missing font, bad filter). Retry
-      // with the media edits only so the video still publishes without
-      // overlays rather than falling back to the unedited source.
-      logger.warn(
-        { sourceUrl, error: String(error) },
-        '[compositionRenderer] video render with overlays failed — retrying without overlays',
-      );
-      await runFfmpeg(buildArgs(false, false), onProgress, {
-        totalDurationMs: outputDurationMs,
-        timeoutMs: VIDEO_RENDER_TIMEOUT_MS,
-      });
-    }
+    await runFfmpeg(buildArgs(false), onProgress, {
+      totalDurationMs: outputDurationMs, timeoutMs: VIDEO_RENDER_TIMEOUT_MS,
+    });
 
     const buffer = await readFile(outputPath);
 
@@ -2749,8 +2738,8 @@ async function renderVideoComposition(
  *   Used as the source for the cover media layer.
  * @param options - Optional render overrides (e.g. page index).
  * @returns The rendered buffer + content type, or `null` when the
- *   document is malformed or rendering fails. The caller must fall back to
- *   the source URL on `null`.
+ *   document is malformed or rendering fails. The caller must reject a
+ *   non-trivial composition on `null` rather than dropping authored edits.
  */
 export async function renderComposition(
   compositionDocument: unknown,
@@ -2790,12 +2779,17 @@ export async function renderComposition(
   // back to the source URL.
   const primaryMedia = page.layers.find((l) => l.type === 'media');
   if (primaryMedia && str(primaryMedia.payload['mediaType'], 'image') === 'video') {
+    if (primaryMedia.maskRef || page.layers.some((layer) => layer !== primaryMedia
+      && layer.type === 'media' && !layer.hidden && layer.opacity > 0)) return null;
     // Non-media layers (text, stickers) on this page are burned into the
     // video as drawtext/overlay filters. Hidden layers are skipped.
     const overlayLayers = page.layers.filter(
       (l) => l !== primaryMedia && !l.hidden && l.type !== 'media',
     );
     const bg = doc.canvas.background;
+    // This video path accepts only solid backgrounds. Refuse other authored
+    // backgrounds until it can composite them instead of dropping the edit.
+    if (bg.type !== 'color') return null;
     // FFmpeg's lavfi color source does not know 'transparent' — the
     // serializer's full-bleed sentinel. mp4 has no alpha; composite on
     // the opaque default instead of erroring the whole render.
@@ -2821,25 +2815,16 @@ export async function renderComposition(
     // cover-fills the canvas — the SVG rect path only handles color/gradient.
     let basePng: Buffer;
     const canvasBg = doc.canvas.background;
-    if (canvasBg.type === 'image' && /^https?:\/\//.test(canvasBg.value ?? '')) {
-      try {
-        const bgBuffer = await fetchSourceBuffer(canvasBg.value, allowedUrls);
-        let bgImage = sharp(bgBuffer, { failOn: 'none' })
-          .resize(canvasWidth, canvasHeight, { fit: 'cover' });
-        const blurSigma = Number(canvasBg.imageBlur ?? 0);
-        if (blurSigma > 0) {
-          bgImage = bgImage.blur(Math.min(50, blurSigma / 2));
-        }
-        basePng = await bgImage.png().toBuffer();
-      } catch (error) {
-        logger.warn(
-          { error: String(error) },
-          '[compositionRenderer] background image fetch failed — falling back to color base',
-        );
-        basePng = await sharp(
-          buildBackgroundSvg(canvasWidth, canvasHeight, { ...canvasBg, type: 'color' }),
-        ).png().toBuffer();
+    if (canvasBg.type === 'image' || canvasBg.type === 'blur') {
+      if (!/^https?:\/\//.test(canvasBg.value ?? '')) throw new Error('Background has no finalized image URL');
+      const bgBuffer = await fetchSourceBuffer(canvasBg.value, allowedUrls);
+      let bgImage = sharp(bgBuffer, { failOn: 'none' })
+        .resize(canvasWidth, canvasHeight, { fit: 'cover' });
+      const blurSigma = Number(canvasBg.type === 'blur' ? canvasBg.blurRadius ?? 12 : canvasBg.imageBlur ?? 0);
+      if (blurSigma > 0) {
+        bgImage = bgImage.blur(Math.min(50, blurSigma / 2));
       }
+      basePng = await bgImage.png().toBuffer();
     } else {
       basePng = await sharp(
         buildBackgroundSvg(canvasWidth, canvasHeight, canvasBg),
@@ -2848,7 +2833,7 @@ export async function renderComposition(
 
     // Sort visible layers by zIndex (painter's order).
     const visibleLayers = page.layers
-      .filter((l) => !l.hidden)
+      .filter((l) => !l.hidden && l.opacity > 0 && num(l.payload['opacity'], 1) > 0)
       .sort((a, b) => a.zIndex - b.zIndex);
 
     const composites: CompositeLayer[] = [];
@@ -2857,32 +2842,28 @@ export async function renderComposition(
       try {
         if (layer.type === 'media') {
           // Use the supplied source URL for the primary media layer; for
-          // secondary media layers, fall back to the layer's own mediaUri
-          // when available (best-effort — non-primary fetches may fail and
-          // are skipped defensively).
+          // secondary media layers, use their receipt-bound mediaUri.
           const isPrimary = layer === primaryMedia;
           const url = isPrimary
             ? sourceMediaUrl
             : str(layer.payload['mediaUri'], '');
-          if (!url) continue;
+          if (!url) throw new Error('Required composition media has no source');
           const rendered = await renderMediaLayer(layer, canvasWidth, canvasHeight, url, allowedUrls);
-          if (rendered) {
-            composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
-          }
+          if (!rendered) throw new Error('Required composition media could not be rendered');
+          composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
         } else if (layer.type === 'text') {
           const svg = buildTextLayerSvg(layer, canvasWidth, canvasHeight);
           if (svg) {
-            const png = await sharp(svg).png().toBuffer();
+            const png = layer.payload['fontReferenceWidth'] !== undefined
+              ? await renderAuthoredText(layer, canvasWidth, canvasHeight) : await sharp(svg).png().toBuffer();
             composites.push(await compositeEntryForLayer(png, layer, canvasWidth, canvasHeight));
           }
         } else if (layer.type === 'gif') {
           const stillUrl = str(layer.payload['stillUrl'], '');
-          if (stillUrl) {
-            const rendered = await renderMediaLayer(layer, canvasWidth, canvasHeight, stillUrl, allowedUrls);
-            if (rendered) {
-              composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
-            }
-          }
+          if (!stillUrl) throw new Error('GIF has no finalized still frame');
+          const rendered = await renderMediaLayer(layer, canvasWidth, canvasHeight, stillUrl, allowedUrls);
+          if (!rendered) throw new Error('Required GIF frame could not be rendered');
+          composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
         } else {
           const svg = buildStickerLayerSvg(layer, canvasWidth, canvasHeight);
           if (svg) {
@@ -2891,11 +2872,13 @@ export async function renderComposition(
           }
         }
       } catch (error) {
-        // A single bad layer must not fail the whole render.
+        // A partial render is not the authored composition. Publication's
+        // non-trivial render guard rejects null and preserves the draft.
         logger.warn(
           { layerId: layer.id, layerType: layer.type, error: String(error) },
-          '[compositionRenderer] layer render failed — skipping layer',
+          '[compositionRenderer] required layer render failed',
         );
+        throw error;
       }
     }
 
@@ -2931,7 +2914,7 @@ export async function renderComposition(
       height: meta.height ?? canvasHeight,
     };
   } catch (error) {
-    logger.warn({ error: String(error) }, '[compositionRenderer] render failed — falling back to source');
+    logger.warn({ error: String(error) }, '[compositionRenderer] render failed — returning no artifact');
     return null;
   }
 }

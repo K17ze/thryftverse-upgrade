@@ -1487,6 +1487,9 @@ function isPublicRoute(method: string, path: string) {
     'GET /search/trending',
     'GET /search/health',
     'GET /feed/looks',
+    // Discovery lists only public, non-deleted boards. Personalised
+    // pickers, private detail reads, and every write remain authenticated.
+    'GET /moodboards',
     'GET /oracle/gold/latest',
     'POST /auth/signup',
     'POST /auth/login',

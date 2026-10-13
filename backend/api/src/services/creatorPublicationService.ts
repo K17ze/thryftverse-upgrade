@@ -417,25 +417,33 @@ function extractMediaReferences(doc: unknown): MediaReference[] {
   const root = doc as {
     pages?: Array<{ layers?: Array<Record<string, unknown>> }>;
     canvas?: { background?: Record<string, unknown> };
+    assetRegistry?: Record<string, { uri?: unknown }>;
   };
   const pages = root.pages;
   if (!Array.isArray(pages)) return [];
 
   const refs: MediaReference[] = [];
+  const resolveAsset = (reference: unknown): string | undefined => {
+    if (typeof reference !== 'string') return undefined;
+    const uri = root.assetRegistry?.[reference]?.uri;
+    return typeof uri === 'string' ? uri : reference;
+  };
 
   // Canvas background image — document-scoped media. Must mirror the
   // frontend walker (mediaReferenceWalker.ts): fixed '__canvas__' layer
   // id and 'canvas-background' role, or coverage mismatches.
   const bg = root.canvas?.background;
   if (
-    bg && bg['type'] === 'image'
+    bg && (bg['type'] === 'image' || bg['type'] === 'blur')
     && (typeof bg['value'] === 'string' || bg['mediaFinalizationId'] !== undefined || bg['mediaAssetId'] !== undefined)
   ) {
     refs.push({
       layerId: '__canvas__',
       field: 'backgroundValue',
       role: 'canvas-background',
-      uri: typeof bg['value'] === 'string' ? bg['value'] : undefined,
+      uri: bg['type'] === 'blur' && bg['blurAssetId']
+        ? resolveAsset(bg['blurAssetId'])
+        : typeof bg['value'] === 'string' ? bg['value'] : undefined,
       finalizationId: typeof bg['mediaFinalizationId'] === 'string' ? bg['mediaFinalizationId'] : undefined,
       mediaAssetId: typeof bg['mediaAssetId'] === 'string' ? bg['mediaAssetId'] : undefined,
     });
@@ -461,7 +469,7 @@ function extractMediaReferences(doc: unknown): MediaReference[] {
           layerId,
           field: 'maskRef',
           role: 'mask',
-          uri: typeof layer['maskRef'] === 'string' ? layer['maskRef'] : undefined,
+          uri: resolveAsset(layer['maskRef']),
           finalizationId: typeof layer['maskFinalizationId'] === 'string' ? layer['maskFinalizationId'] : undefined,
           mediaAssetId: typeof layer['maskMediaAssetId'] === 'string' ? layer['maskMediaAssetId'] : undefined,
         });

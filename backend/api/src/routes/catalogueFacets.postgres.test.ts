@@ -185,4 +185,72 @@ test('embedded PostgreSQL proves catalogue counts and search/browse filter seman
     const browseLegacy = await read(new URLSearchParams({ brands: 'AC%20Brand' }).toString());
     assert.deepEqual(counts(browseLegacy.groups.sizes), { 'Percent%20Size': 1 });
   });
+  await t.test('browse weights retain wildcard contributions and bound candidate work before counting', async (subtest) => {
+    await postgres.exec(`
+      INSERT INTO listings
+        SELECT 'weighted_' || n, 'seller', 'Weighted item', '', 'Value ' || (n % 300), 'S', 'weighted',
+          '', 'good', 20, 'active', 'A', to_tsvector('simple', 'Weighted item')
+        FROM generate_series(1, 3000) n;
+      INSERT INTO listings
+        SELECT 'wildcard_' || n, 'seller', 'Weighted item', '',
+          CASE WHEN n <= 20 THEN '%' WHEN n <= 35 THEN '_'
+            WHEN n <= 42 THEN '' WHEN n <= 49 THEN ' ' ELSE NULL END,
+          CASE WHEN n <= 20 THEN 'XS' WHEN n <= 35 THEN '_'
+            WHEN n <= 42 THEN '' WHEN n <= 49 THEN ' ' ELSE NULL END,
+          'weighted', '', 'good', 20, 'active', 'A', to_tsvector('simple', 'Weighted item')
+        FROM generate_series(1, 56) n;
+    `);
+    calls.splice(0);
+    const body = await read('category=weighted');
+    assert.equal(body.groups.brands.truncated, true);
+    assert.equal(body.groups.brands.options.length, 200);
+    assert.equal(body.groups.sizes.truncated, false);
+    const byBrand = counts(body.groups.brands);
+    assert.equal(byBrand['%'], 3049, 'wildcards include blank and whitespace groups, but not null');
+    assert.equal(byBrand['_'], 3042, 'single-character wildcard excludes the empty raw group');
+    assert.deepEqual(counts(body.groups.sizes), { _: 3042, S: 3020, XS: 20 });
+    for (const { value, count } of body.groups.brands.options.slice(0, 10)) {
+      const naive = await postgres.query(`
+        SELECT COUNT(DISTINCT l.id)::int AS count
+        FROM listings l LEFT JOIN users u ON u.id = l.seller_id
+        WHERE LOWER(l.category) = 'weighted' AND l.status = 'active'
+          AND COALESCE(u.reach_state, 'normal') <> 'suspended'
+          AND l.brand ILIKE ('%' || $1 || '%')`, [value]);
+      assert.equal(count, naive.rows[0].count, `full-catalogue contribution for ${value}`);
+    }
+    const aggregate = calls.find(({ sql }) =>
+      sql.includes('WITH filtered AS MATERIALIZED') && sql.includes('GROUP BY l.brand'))!;
+    const explanation = await postgres.query(`EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF) ${aggregate.sql}`, aggregate.args);
+    interface PlanNode {
+      'Node Type': string;
+      'Relation Name'?: string;
+      'CTE Name'?: string;
+      'Actual Loops': number;
+      'Actual Rows': number;
+      'Group Key'?: string[];
+      Plans?: PlanNode[];
+    }
+    const root = (explanation.rows[0]['QUERY PLAN'] as Array<{ Plan: PlanNode }>)[0].Plan;
+    const nodes: PlanNode[] = [];
+    const visit = (node: PlanNode) => { nodes.push(node); node.Plans?.forEach(visit); };
+    visit(root);
+    const listingScans = nodes.filter((node) => node['Relation Name'] === 'listings');
+    assert.equal(listingScans.length, 1);
+    assert.equal(listingScans[0]['Actual Loops'], 1);
+    const grouping = nodes.find((node) => node['Group Key']?.includes('l.brand'))!;
+    assert.equal(grouping['Actual Loops'], 1);
+    assert.equal(grouping['Actual Rows'], 305);
+    const scans = nodes.filter((node) => node['CTE Name'] === 'filtered');
+    assert.ok(scans.every((node) => node['Actual Loops'] <= 201));
+    assert.ok(scans.some((node) => node['Actual Loops'] === 201));
+    const candidateLimit = nodes.find((node) => node['Node Type'] === 'Limit')!;
+    assert.equal(candidateLimit['Actual Rows'], 201);
+    subtest.diagnostic(JSON.stringify({
+      fixtureListingRows: 3056,
+      groupedRawValues: grouping['Actual Rows'],
+      listingScanLoops: listingScans[0]['Actual Loops'],
+      candidateRows: candidateLimit['Actual Rows'],
+      weightedScanLoops: scans.map((node) => node['Actual Loops']),
+    }));
+  });
 });

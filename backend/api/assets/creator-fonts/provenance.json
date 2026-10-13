@@ -1,0 +1,93 @@
+[
+  {
+    "fontId": "Anton_400Regular",
+    "sourcePackage": "@expo-google-fonts/anton",
+    "version": "0.4.2",
+    "sha256": "97aae409210d255fb3b92f18c8af2ed14941e10a1ee134a35bb91f52086de1d0",
+    "licenseFile": "anton-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "BebasNeue_400Regular",
+    "sourcePackage": "@expo-google-fonts/bebas-neue",
+    "version": "0.4.1",
+    "sha256": "830ea186acffc2316ed1a4e42319246ba3b46b04e33a211079249bf901193f04",
+    "licenseFile": "bebas-neue-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Caveat_400Regular",
+    "sourcePackage": "@expo-google-fonts/caveat",
+    "version": "0.4.2",
+    "sha256": "271ee7c4a60b1be2ba13a66990e7475c76c982ac6e906c9db25139976282f6b8",
+    "licenseFile": "caveat-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Inter_400Regular",
+    "sourcePackage": "@expo-google-fonts/inter",
+    "version": "0.4.2",
+    "sha256": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50",
+    "licenseFile": "inter-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Inter_600SemiBold",
+    "sourcePackage": "@expo-google-fonts/inter",
+    "version": "0.4.2",
+    "sha256": "f30e9d2574c3bec5144347ff965f9841c8f06857f0b7383000f8c9489a161841",
+    "licenseFile": "inter-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Inter_700Bold",
+    "sourcePackage": "@expo-google-fonts/inter",
+    "version": "0.4.2",
+    "sha256": "fbe825cbfc749317f57a1433d3905aa9d3f388732fd29b8e8a36f34845e3bc3e",
+    "licenseFile": "inter-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Inter_400Regular_Italic",
+    "sourcePackage": "@expo-google-fonts/inter",
+    "version": "0.4.2",
+    "sha256": "c8c09e4bd08de7b901b4561f16ce9bb1ab3ffa420cfaef9f2a40286e14300e75",
+    "licenseFile": "inter-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Inter_600SemiBold_Italic",
+    "sourcePackage": "@expo-google-fonts/inter",
+    "version": "0.4.2",
+    "sha256": "70decc884a5641a35126dc6b7926235f888e7633691259e007ab45d01f09632c",
+    "licenseFile": "inter-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Inter_700Bold_Italic",
+    "sourcePackage": "@expo-google-fonts/inter",
+    "version": "0.4.2",
+    "sha256": "bcc655acbd25f44eed4894f3c65f836503476db411c540d8dd5b616ef60c1825",
+    "licenseFile": "inter-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "PlayfairDisplay_400Regular",
+    "sourcePackage": "@expo-google-fonts/playfair-display",
+    "version": "0.4.2",
+    "sha256": "861f838d481d28cbbd4793e45dc02f01d04c81e06ed98ab2779ca152ace9f27b",
+    "licenseFile": "playfair-display-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "PlayfairDisplay_700Bold",
+    "sourcePackage": "@expo-google-fonts/playfair-display",
+    "version": "0.4.2",
+    "sha256": "4f3b87b5aa297eed5e5a48dbd9941356ca0313d4725b02c29a298cb042b7b31b",
+    "licenseFile": "playfair-display-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "PlayfairDisplay_400Regular_Italic",
+    "sourcePackage": "@expo-google-fonts/playfair-display",
+    "version": "0.4.2",
+    "sha256": "40a6afa92220254c2c426ccef129d3615dd19e4c591fbfa997e5f28ebba8302c",
+    "licenseFile": "playfair-display-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "PlayfairDisplay_700Bold_Italic",
+    "sourcePackage": "@expo-google-fonts/playfair-display",
+    "version": "0.4.2",
+    "sha256": "db5737059ff617317aca97e9e35730f8933a2e187c75bbe2deaf45c4d72f5b1d",
+    "licenseFile": "playfair-display-LICENSE_FONT.txt"
+  }
+]

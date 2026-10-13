@@ -236,7 +236,7 @@ function mapItem(row: MoodboardItemRow) {
     sourceType: row.source_type,
     sourceLookId: row.source_look_id ?? null,
     mediaType: row.media_type,
-    imageUri: isVideo ? (row.poster_url || row.media_url) : row.media_url,
+    imageUri: isVideo ? (row.poster_url || '') : row.media_url,
     videoUri: isVideo ? row.media_url : '',
     mediaAssetId: row.media_asset_id ?? null,
     title: row.title,
@@ -263,7 +263,7 @@ function mapMoodboard(
     id: row.id,
     title: row.title,
     description: row.description,
-    curator: row.curator_name ?? row.creator_id,
+    curator: row.curator_name ?? null,
     curatorAvatar: row.curator_avatar ?? '',
     creatorId: row.creator_id,
     viewerRole: row.viewer_role ?? null,
@@ -300,7 +300,9 @@ async function requireBoardCapability(
   );
   if (!result.rowCount) return { board: null, member: null };
   const row = result.rows[0];
-  return { board: row, member: row.role ? { role: row.role } : null };
+  // Creator identity is authoritative even when a legacy board has no
+  // owner membership row. Membership governs every other actor.
+  return { board: row, member: row.creator_id === actorUserId ? { role: 'owner' } : row.role ? { role: row.role } : null };
 }
 
 function hasCapability(
@@ -599,7 +601,7 @@ export function registerMoodboardRoutes({
     let whereClause = `WHERE m.visibility = 'public' AND m.deleted_at IS NULL`;
     if (q) {
       params.push(`%${q}%`);
-      whereClause += ` AND (m.title ILIKE $${params.length} OR m.description ILIKE $${params.length})`;
+      whereClause += ` AND (m.title ILIKE $${params.length} OR m.description ILIKE $${params.length} OR u.username ILIKE $${params.length} OR u.display_name ILIKE $${params.length})`;
     }
     if (theme) {
       params.push(theme);
@@ -1215,7 +1217,7 @@ export function registerMoodboardRoutes({
       try {
         await client.query('BEGIN');
         const { board, member } = await requireBoardCapability(client, moodboardId, actorUserId, ['owner', 'editor']);
-        if (!board) {
+        if (!board || (board.visibility === 'private' && !member && request.authUser?.role !== 'admin')) {
           await client.query('ROLLBACK');
           reply.code(404);
           return { ok: false, error: 'Moodboard not found' };
@@ -1238,7 +1240,7 @@ export function registerMoodboardRoutes({
         }
 
         const sortOrderResult = await client.query<{ max_sort: string | number | null }>(
-          `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+          `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`,
           [moodboardId]
         );
         const sortOrder = Number(sortOrderResult.rows[0].max_sort) + 1;
@@ -1279,7 +1281,7 @@ export function registerMoodboardRoutes({
         // for video items.
         const coverCandidate =
           resolved.mediaType === 'video'
-            ? resolved.posterUrl || resolved.mediaUrl
+            ? resolved.posterUrl
             : resolved.mediaUrl;
         if (coverCandidate) {
           // If no cover image is set on the moodboard, use the first item's media.
@@ -1323,7 +1325,7 @@ export function registerMoodboardRoutes({
       try {
         await client.query('BEGIN');
         const { board, member } = await requireBoardCapability(client, moodboardId, actorUserId, ['owner', 'editor']);
-        if (!board) {
+        if (!board || (board.visibility === 'private' && !member && request.authUser?.role !== 'admin')) {
           await client.query('ROLLBACK');
           reply.code(404);
           return { ok: false, error: 'Moodboard not found' };
@@ -1360,6 +1362,78 @@ export function registerMoodboardRoutes({
     }
   );
 
+  // Revive the original row for undo. Board-first locking serializes this
+  // with other canvas writes; retries leave both revisions unchanged.
+  app.post<{ Params: { moodboardId: string; itemId: string } }>(
+    '/moodboards/:moodboardId/items/:itemId/restore',
+    async (request, reply) => {
+      const actorUserId = resolveAuthenticatedUserId(request);
+      const { moodboardId, itemId } = request.params;
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        const { board, member } = await requireBoardCapability(client, moodboardId, actorUserId, ['owner', 'editor']);
+        const isOwner = board?.creator_id === actorUserId;
+        const isAdmin = request.authUser?.role === 'admin';
+        if (!board || (board.visibility === 'private' && !isOwner && !isAdmin && !member)) {
+          await client.query('ROLLBACK');
+          reply.code(404);
+          return { ok: false, error: 'Moodboard not found' };
+        }
+        if (!isOwner && !hasCapability(member, ['owner', 'editor'], request)) {
+          await client.query('ROLLBACK');
+          reply.code(403);
+          return { ok: false, error: 'Forbidden: insufficient capability' };
+        }
+
+        const itemResult = await client.query<MoodboardItemRow>(
+          `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
+           FROM moodboard_items
+           WHERE id = $1 AND moodboard_id = $2
+           FOR UPDATE`,
+          [itemId, moodboardId]
+        );
+        if (!itemResult.rowCount) {
+          await client.query('ROLLBACK');
+          reply.code(404);
+          return { ok: false, error: 'Item not found' };
+        }
+
+        let item = itemResult.rows[0];
+        let revision: number | null = null;
+        if (item.deleted_at !== null) {
+          const restored = await client.query<MoodboardItemRow>(
+            `UPDATE moodboard_items SET deleted_at = NULL, revision = revision + 1
+             WHERE id = $1 AND moodboard_id = $2 AND deleted_at IS NOT NULL
+             RETURNING ${MOODBOARD_ITEM_SELECT_COLUMNS}`,
+            [itemId, moodboardId]
+          );
+          item = restored.rows[0];
+          const boardResult = await client.query<{ revision: string | number }>(
+            `UPDATE moodboards SET updated_at = NOW(), revision = revision + 1, updated_by = $1
+             WHERE id = $2 RETURNING revision`,
+            [actorUserId, moodboardId]
+          );
+          revision = Number(boardResult.rows[0].revision);
+        }
+        await client.query('COMMIT');
+        if (revision !== null) {
+          void publishRealtimeEvent({
+            topic: moodboardTopic(moodboardId),
+            type: 'moodboard.item.restored',
+            payload: { boardId: moodboardId, itemId, revision, actorId: actorUserId },
+          }).catch(() => undefined);
+        }
+        return mapItem(item);
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+  );
+
   // ── PATCH /moodboards/:moodboardId/items/:itemId — update item position ──
   app.patch<{ Params: { moodboardId: string; itemId: string } }>(
     '/moodboards/:moodboardId/items/:itemId',
@@ -1392,7 +1466,7 @@ export function registerMoodboardRoutes({
       try {
         await client.query('BEGIN');
         const { board, member } = await requireBoardCapability(client, moodboardId, actorUserId, ['owner', 'editor']);
-        if (!board) {
+        if (!board || (board.visibility === 'private' && !member && request.authUser?.role !== 'admin')) {
           await client.query('ROLLBACK');
           reply.code(404);
           return { ok: false, error: 'Moodboard not found' };
@@ -1450,7 +1524,7 @@ export function registerMoodboardRoutes({
       try {
         await client.query('BEGIN');
         const { board, member } = await requireBoardCapability(client, moodboardId, actorUserId, ['owner', 'editor']);
-        if (!board) {
+        if (!board || (board.visibility === 'private' && !member && request.authUser?.role !== 'admin')) {
           await client.query('ROLLBACK');
           reply.code(404);
           return { ok: false, error: 'Moodboard not found' };
@@ -1461,26 +1535,23 @@ export function registerMoodboardRoutes({
           return { ok: false, error: 'Forbidden: insufficient capability' };
         }
 
-        if (direction === 'front') {
-          const maxResult = await client.query<{ max_sort: string | number | null }>(
-            `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL FOR UPDATE`,
-            [moodboardId]
-          );
-          const newSort = Number(maxResult.rows[0].max_sort) + 1;
-          await client.query(
-            `UPDATE moodboard_items SET sort_order = $1, revision = revision + 1 WHERE id = $2 AND moodboard_id = $3 AND deleted_at IS NULL`,
-            [newSort, itemId, moodboardId]
-          );
-        } else {
-          const minResult = await client.query<{ min_sort: string | number | null }>(
-            `SELECT COALESCE(MIN(sort_order), 0) AS min_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL FOR UPDATE`,
-            [moodboardId]
-          );
-          const newSort = Number(minResult.rows[0].min_sort) - 1;
-          await client.query(
-            `UPDATE moodboard_items SET sort_order = $1, revision = revision + 1 WHERE id = $2 AND moodboard_id = $3 AND deleted_at IS NULL`,
-            [newSort, itemId, moodboardId]
-          );
+        // The board lock already serializes layer writes. PostgreSQL does
+        // not allow row-lock clauses on aggregate queries.
+        const boundary = await client.query<{ boundary_sort: string | number }>(
+          direction === 'front'
+            ? `SELECT COALESCE(MAX(sort_order), -1) AS boundary_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`
+            : `SELECT COALESCE(MIN(sort_order), 0) AS boundary_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`,
+          [moodboardId]
+        );
+        const newSort = Number(boundary.rows[0].boundary_sort) + (direction === 'front' ? 1 : -1);
+        const result = await client.query(
+          `UPDATE moodboard_items SET sort_order = $1, revision = revision + 1 WHERE id = $2 AND moodboard_id = $3 AND deleted_at IS NULL`,
+          [newSort, itemId, moodboardId]
+        );
+        if (!result.rowCount) {
+          await client.query('ROLLBACK');
+          reply.code(404);
+          return { ok: false, error: 'Item not found' };
         }
 
         await client.query(
@@ -1695,7 +1766,7 @@ export function registerMoodboardRoutes({
           }
 
           const sortOrderResult = await client.query<{ max_sort: string | number | null }>(
-            `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+            `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`,
             [moodboardId]
           );
           const sortOrder = Number(sortOrderResult.rows[0].max_sort) + 1;
@@ -1752,7 +1823,7 @@ export function registerMoodboardRoutes({
         } else if (op.type === 'item.reorder') {
           if (payload.direction === 'front') {
             const maxResult = await client.query<{ max_sort: string | number | null }>(
-              `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+              `SELECT COALESCE(MAX(sort_order), -1) AS max_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`,
               [moodboardId]
             );
             const newSort = Number(maxResult.rows[0].max_sort) + 1;
@@ -1762,7 +1833,7 @@ export function registerMoodboardRoutes({
             );
           } else {
             const minResult = await client.query<{ min_sort: string | number | null }>(
-              `SELECT COALESCE(MIN(sort_order), 0) AS min_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+              `SELECT COALESCE(MIN(sort_order), 0) AS min_sort FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`,
               [moodboardId]
             );
             const newSort = Number(minResult.rows[0].min_sort) - 1;

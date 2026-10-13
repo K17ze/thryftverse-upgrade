@@ -188,7 +188,8 @@ export const registerStorefrontRoutes = ({
   app.get('/storefronts/me', async (request: FastifyRequest, reply: FastifyReply) => {
     const sellerId = resolveAuthenticatedUserId(request);
 
-    const sfResult = await readDb.query<{ id: string }>(
+    // Owner reads use the primary so result checks observe acknowledged writes.
+    const sfResult = await db.query<{ id: string }>(
       `SELECT id FROM storefronts WHERE seller_id = $1 LIMIT 1`,
       [sellerId]
     );
@@ -197,6 +198,7 @@ export const registerStorefrontRoutes = ({
       // No storefront yet — return a default draft state.
       return {
         ok: true,
+        featuredListingIds: [],
         storefront: {
           id: null,
           sellerId,
@@ -214,12 +216,17 @@ export const registerStorefrontRoutes = ({
       };
     }
 
-    const storefront = await serializeStorefront(readDb, sfResult.rows[0].id);
+    const storefront = await serializeStorefront(db, sfResult.rows[0].id);
     if (!storefront) {
       reply.code(404);
       return { ok: false, error: 'Storefront not found' };
     }
-    return { ok: true, storefront };
+    const featured = await db.query<{ listing_id: string }>(
+      `SELECT listing_id FROM storefront_featured_listings
+       WHERE storefront_id = $1 ORDER BY rank ASC`,
+      [storefront.id]
+    );
+    return { ok: true, storefront, featuredListingIds: featured.rows.map((row) => row.listing_id) };
   });
 
   // ── GET /storefronts/:sellerId — public storefront (published only) ─

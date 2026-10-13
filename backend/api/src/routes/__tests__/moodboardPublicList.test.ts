@@ -7,7 +7,7 @@ import { registerMoodboardRoutes } from '../moodboards.js';
 
 type Row = Record<string, unknown>;
 type Page = {
-  items: Array<{ id: string; creatorId: string; isPublic: boolean; deletedAt: null }>;
+  items: Array<{ id: string; creatorId: string; curator: string | null; isPublic: boolean; deletedAt: null }>;
   hasMore: boolean;
   nextOffset: number | null;
 };
@@ -91,6 +91,7 @@ test('public moodboards without a creator filter retain defaults and exclude pri
   const page = response.json<Page>();
   assert.deepEqual(page.items.map((b) => b.id), ['board-other', 'board-a', 'board-b', 'board-c']);
   assert.ok(page.items.every((b) => b.isPublic && b.deletedAt === null));
+  assert.ok(page.items.every((b) => b.curator === null), 'missing curator identity must not expose an internal creator ID as a name');
   assert.equal(page.hasMore, false);
   assert.equal(page.nextOffset, null);
   assert.deepEqual(calls[0].params, [25, 0]);

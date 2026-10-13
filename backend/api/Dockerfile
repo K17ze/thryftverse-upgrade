@@ -18,6 +18,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
+COPY assets/creator-fonts ./assets/creator-fonts
 
 # Copy migration SQL files so the compiled migrate.js can read them at runtime.
 COPY --from=builder /app/src/db/migrations ./dist/db/migrations
