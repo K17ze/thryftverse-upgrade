@@ -52,6 +52,7 @@ export interface InlineTextEditorProps {
   canvasHeight: number;
   /** Pixel offset of the canvas top from the screen top (canvasVerticalOffset). */
   canvasTopOffset: number;
+  canvasLeftOffset?: number;
   screenWidth: number;
   screenHeight: number;
   onCommit: (
@@ -85,6 +86,7 @@ export function InlineTextEditor({
   canvasWidth,
   canvasHeight,
   canvasTopOffset,
+  canvasLeftOffset = 0,
   screenWidth: _screenWidth,
   screenHeight,
   onCommit,
@@ -202,7 +204,7 @@ export function InlineTextEditor({
   const baseHeight = layer.height * canvasHeight;
   const w = baseWidth * layer.scale;
   const h = baseHeight * layer.scale;
-  const left = layer.x * canvasWidth - w / 2;
+  const left = canvasLeftOffset + layer.x * canvasWidth - w / 2;
   const top = canvasTopOffset + layer.y * canvasHeight - h / 2;
 
   const preset = getPresetById(activePresetId);

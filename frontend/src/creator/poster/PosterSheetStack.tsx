@@ -46,6 +46,7 @@ import { CropCutoutSheets } from './sheetStack/CropCutoutSheets';
 import { TemplatePickerSheets } from './sheetStack/TemplatePickerSheets';
 import { PageMenuSheet } from './sheetStack/PageMenuSheet';
 import { EffectsSheets } from './sheetStack/EffectsSheets';
+import type { DrawingScene } from '../tools/drawing/DrawingCompositionStage';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -141,7 +142,7 @@ export interface PosterSheetStackProps {
   // ── Asset picker ──
   pickerMode: AssetPickerMode | null;
   editingLayer: CreatorLayer | null;
-  backgroundMediaUri: string | undefined;
+  drawingScene?: DrawingScene;
   handlePickerClose: () => void;
   handlePickerAddLayer: (layer: CreatorLayer) => void;
 
@@ -235,7 +236,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     setDocument,
     pickerMode,
     editingLayer,
-    backgroundMediaUri,
+    drawingScene,
     handlePickerClose,
     handlePickerAddLayer,
     pageMenuIndex,
@@ -339,7 +340,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         setDocument={setDocument}
         pickerMode={pickerMode}
         editingLayer={editingLayer}
-        backgroundMediaUri={backgroundMediaUri}
+        drawingScene={drawingScene}
         handlePickerClose={handlePickerClose}
         handlePickerAddLayer={handlePickerAddLayer}
       />

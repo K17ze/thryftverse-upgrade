@@ -6,7 +6,9 @@ import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-expor
 type DrawPayload = Extract<CreatorLayer, { type: 'draw' }>['payload'];
 
 export function compositionDrawingStrokes(drawing: DrawingDocument): DrawPayload['strokes'] {
-  if (drawing.width <= 0 || drawing.height <= 0) throw new Error('Drawing dimensions are unavailable');
+  if (![drawing.width, drawing.height].every(Number.isFinite) || drawing.width <= 0 || drawing.height <= 0) {
+    throw new Error('Drawing dimensions are unavailable');
+  }
   return drawing.strokes.map(stroke => ({
     points: stroke.points.map(point => ({ x: point.x / drawing.width, y: point.y / drawing.height })),
     color: stroke.color, width: stroke.size, opacity: stroke.opacity ?? 1, tool: stroke.brushType,

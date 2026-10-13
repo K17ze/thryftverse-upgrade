@@ -89,7 +89,6 @@ export function LookSheetHost({
   haptic,
   pickerMode,
   editingLayer,
-  backgroundMediaUri,
   setPickerMode,
   setEditingLayer,
   swapLookAsset,
@@ -138,7 +137,6 @@ export function LookSheetHost({
   haptic: ReturnType<typeof useHaptic>;
   pickerMode: AssetPickerMode | null;
   editingLayer: CreatorLayer | null;
-  backgroundMediaUri: string | undefined;
   setPickerMode: React.Dispatch<React.SetStateAction<AssetPickerMode | null>>;
   setEditingLayer: React.Dispatch<React.SetStateAction<CreatorLayer | null>>;
   swapLookAsset: CreatorContextValue['swapLookAsset'];
@@ -385,7 +383,7 @@ export function LookSheetHost({
         visible={pickerMode !== null}
         mode={pickerMode ?? 'media'}
         editingLayer={editingLayer}
-        backgroundUri={backgroundMediaUri}
+        drawingScene={page ? { document, page } : undefined}
         onClose={() => { setPickerMode(null); setEditingLayer(null); }}
         onAddLayer={(layer) => {
           if (editingLayer) {

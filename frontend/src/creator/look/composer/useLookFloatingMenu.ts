@@ -23,6 +23,8 @@ export function useLookFloatingMenu({
   selectedLayer,
   canvasWidth,
   canvasHeight,
+  canvasHorizontalOffset,
+  canvasVerticalOffset,
   haptic,
 }: {
   cs: LookComposerStateResult;
@@ -30,12 +32,13 @@ export function useLookFloatingMenu({
   selectedLayer: CreatorLayer | null;
   canvasWidth: number;
   canvasHeight: number;
+  canvasHorizontalOffset: number;
+  canvasVerticalOffset: number;
   haptic: HapticApi;
 }) {
   const {
     multiSelectMode,
     editingTextLayerId,
-    canvasLayoutRef,
   } = cs;
   const {
     selectedLayerId,
@@ -64,17 +67,16 @@ export function useLookFloatingMenu({
   // Compute the floating menu position from the selected layer's
   // normalized coordinates and the canvas layout.
   const floatingMenuPos = useMemo(() => {
-    if (!selectedLayer || !canvasLayoutRef.current) return { x: 0, y: 0 };
-    const layout = canvasLayoutRef.current;
+    if (!selectedLayer) return { x: 0, y: 0 };
     // Layer center in screen coords
-    const centerX = layout.x + selectedLayer.x * canvasWidth;
+    const centerX = canvasHorizontalOffset + selectedLayer.x * canvasWidth;
     // Top edge of the layer in screen coords
-    const topY = layout.y + (selectedLayer.y - selectedLayer.height * selectedLayer.scale / 2) * canvasHeight;
+    const topY = canvasVerticalOffset + (selectedLayer.y - selectedLayer.height * selectedLayer.scale / 2) * canvasHeight;
     return {
       x: centerX,
-      y: Math.max(layout.y + Space.sm, topY - 48),
+      y: Math.max(canvasVerticalOffset + Space.sm, topY - 48),
     };
-  }, [selectedLayer, canvasWidth, canvasHeight, canvasLayoutRef]);
+  }, [selectedLayer, canvasWidth, canvasHeight, canvasHorizontalOffset, canvasVerticalOffset]);
 
   const floatingMenuActions = useMemo<LayerFloatingMenuAction[]>(() => {
     if (!selectedLayerId) return [];

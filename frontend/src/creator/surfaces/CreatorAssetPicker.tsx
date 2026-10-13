@@ -1,6 +1,5 @@
 import React, {
   useState,
-  useMemo,
   useCallback } from 'react';
 import { createStableId } from '../../utils/createStableId';
 import type { CreatorLayer } from '../core/projectStore/composition';
@@ -13,9 +12,8 @@ import { TextEditorSheet } from '../tools/text/TextEditorSheet';
 import type { TextStyleConfig as NewTextStyleConfig } from '../tools/text/textStylePresets';
 import { StickerBrowserSheet } from '../tools/stickers/StickerBrowserSheet';
 import type { StickerDef as NewStickerDef } from '../tools/stickers/StickerCategories';
-import { DrawingWorkspace } from '../tools/drawing/DrawingWorkspace';
-import type { DrawingDocument } from '../tools/drawing/DrawingTypes';
-import { compositionDrawingStrokes, workspaceDrawing } from '../tools/drawing/drawingDocumentAdapter';
+import { DrawingWorkspaceAdapter } from '../tools/drawing/DrawingWorkspaceAdapter';
+import type { DrawingScene } from '../tools/drawing/DrawingCompositionStage';
 import { AudioBrowserSheet } from '../tools/audio/AudioBrowserSheet';
 import type { AudioConfig as NewAudioConfig } from '../tools/audio/AudioTypes';
 import { baseLayer, TEXT_COLORS, SHAPE_COLORS } from './pickers/pickerShared';
@@ -44,16 +42,15 @@ export interface CreatorAssetPickerProps {
   onClose: () => void;
   onAddLayer: (layer: CreatorLayer) => void;
   editingLayer?: CreatorLayer | null;
-  /** Media URI to render as the drawing background (draw-on-media pattern).
-   *  Only used by the 'draw' mode. */
-  backgroundUri?: string;
+  /** Canonical composition and playhead for the drawing tool's preview. */
+  drawingScene?: DrawingScene;
 }
 
-export function CreatorAssetPicker({ visible, mode, onClose, onAddLayer, editingLayer, backgroundUri }: CreatorAssetPickerProps) {
+export function CreatorAssetPicker({ visible, mode, onClose, onAddLayer, editingLayer, drawingScene }: CreatorAssetPickerProps) {
   if (!visible) return null;
 
   return (
-    <AssetPickerContent mode={mode} onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} backgroundUri={backgroundUri} />
+    <AssetPickerContent mode={mode} onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} drawingScene={drawingScene} />
   );
 }
 
@@ -182,42 +179,6 @@ function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; o
   );
 }
 
-/** Adapter for DrawingWorkspace — converts drawing commit → draw layer. */
-function DrawingWorkspaceAdapter({ onClose, onAddLayer, editingLayer, backgroundUri }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null; backgroundUri?: string }) {
-  const isEditing = editingLayer?.type === 'draw';
-  const initialDrawing = useMemo(() => editingLayer?.type === 'draw'
-    ? workspaceDrawing(editingLayer.payload, 320, 400) : undefined, [editingLayer]);
-
-  const handleCommit = useCallback((drawing: DrawingDocument) => {
-    const strokes = compositionDrawingStrokes(drawing);
-    if (isEditing && editingLayer) {
-      onAddLayer({
-        ...editingLayer,
-        payload: { ...editingLayer.payload, strokes } } as CreatorLayer);
-    } else {
-      onAddLayer({
-        ...baseLayer(createStableId('draw'), 10),
-        type: 'draw',
-        width: 0.8,
-        height: 0.8,
-        payload: { strokes, opacity: 1 } });
-    }
-    onClose();
-  }, [isEditing, editingLayer, onAddLayer, onClose]);
-
-  return (
-    <DrawingWorkspace
-      visible={true}
-      onClose={onClose}
-      onCommit={handleCommit}
-      canvasWidth={320}
-      canvasHeight={400}
-      backgroundUri={backgroundUri}
-      initialDrawing={initialDrawing}
-    />
-  );
-}
-
 /** Adapter for AudioBrowserSheet — converts audio config → music layer. */
 function AudioBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
   const handleConfirm = useCallback((config: NewAudioConfig) => {
@@ -251,7 +212,7 @@ function AudioBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; onA
   );
 }
 
-export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, backgroundUri }: { mode: AssetPickerMode; onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null; backgroundUri?: string }) {
+export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, drawingScene }: { mode: AssetPickerMode; onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null; drawingScene?: DrawingScene }) {
   switch (mode) {
     case 'media':
       return <MediaPicker onClose={onClose} onAddLayer={onAddLayer} />;
@@ -268,7 +229,7 @@ export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, ba
     case 'vote':
       return <VotePicker onClose={onClose} onAddLayer={onAddLayer} />;
     case 'draw':
-      return <DrawingWorkspaceAdapter onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} backgroundUri={backgroundUri} />;
+      return <DrawingWorkspaceAdapter onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} scene={drawingScene} />;
     case 'gif':
       return <GifPicker onClose={onClose} onAddLayer={onAddLayer} />;
     case 'music':

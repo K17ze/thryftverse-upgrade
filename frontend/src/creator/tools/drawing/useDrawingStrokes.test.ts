@@ -2,11 +2,22 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { useDrawingStrokes } from './useDrawingStrokes';
+import { drawingInputTransform } from './drawingViewport';
+import type { DrawLayer } from './drawingViewport';
+import { compositionDrawingStrokes } from './drawingDocumentAdapter';
 
-const gestures = vi.hoisted(() => ({ begin: (_event: { x: number; y: number }) => {}, end: () => {} }));
+const gestures = vi.hoisted(() => ({ begin: (_event: { x: number; y: number }) => {},
+  change: (_event: { x: number; y: number }) => {}, end: (_success = true) => {}, finalize: (_success = true) => {} }));
 vi.mock('react-native-gesture-handler', () => ({ Gesture: { Pan: () => {
-  const pan = { activateAfterLongPress: () => pan, onBegin: (fn: typeof gestures.begin) => { gestures.begin = fn; return pan; },
-    onChange: () => pan, onEnd: (fn: typeof gestures.end) => { gestures.end = fn; return pan; }, onFinalize: () => pan };
+  const pan = { enabled: () => pan, maxPointers: () => pan, activateAfterLongPress: () => pan,
+    onBegin: (fn: typeof gestures.begin) => { gestures.begin = fn; return pan; },
+    onChange: (fn: typeof gestures.change) => { gestures.change = fn; return pan; },
+    onEnd: (fn: (event: { x: number; y: number }, success: boolean) => void) => {
+      gestures.end = (success = true) => fn({ x: 0, y: 0 }, success); return pan;
+    },
+    onFinalize: (fn: (event: { x: number; y: number }, success: boolean) => void) => {
+      gestures.finalize = (success = true) => fn({ x: 0, y: 0 }, success); return pan;
+    } };
   return pan;
 } } }));
 vi.mock('react-native-reanimated', async () => {
@@ -18,6 +29,44 @@ vi.mock('@shopify/react-native-skia', () => ({ Skia: { Path: { Make: () => ({}) 
 vi.mock('./drawingSkia', () => ({ skiaAvailable: true, smoothPathToSkia: () => ({}) }));
 
 describe('drawing history preserves authored content', () => {
+  it('maps a rotated scaled layer gesture into its persisted local coordinates', () => {
+    const frame: DrawLayer = { id: 'draw', type: 'draw', x: 0.3, y: 0.6, width: 0.4, height: 0.6,
+      rotation: 90, scale: 1.5, opacity: 1, zIndex: 1, hidden: false, locked: false,
+      payload: { strokes: [], opacity: 1 } };
+    const inputTransform = drawingInputTransform(frame, 0.8, 360);
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() {
+      state = useDrawingStrokes({ brushType: 'pen', brushColor: '#ff0000', brushSize: 8 / 1.5, brushOpacity: 25,
+        emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 }, inputTransform });
+      return null;
+    }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    act(() => { gestures.begin({ x: 108, y: 270 }); gestures.change({ x: 108, y: 378 }); gestures.end(); gestures.finalize(); });
+    expect(state!.strokes).toHaveLength(1);
+    const saved = compositionDrawingStrokes({ width: 144, height: 270, strokes: state!.strokes });
+    expect(saved[0].points[0]).toEqual({ x: 0.5, y: 0.5 });
+    expect(saved[0].points[1].x).toBeCloseTo(1);
+    expect(saved[0].points[1].y).toBeCloseTo(0.5);
+    expect(saved[0].sourceWidth).toBe(144); expect(saved[0].width).toBeCloseTo(8 / 1.5);
+    act(() => view!.unmount());
+  });
+
+  it.each(['pen', 'emoji'] as const)('discards a canceled %s gesture and keeps later gestures usable', brushType => {
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() {
+      state = useDrawingStrokes({ brushType, brushColor: '#ff0000', brushSize: 8, brushOpacity: 100,
+        emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 } });
+      return null;
+    }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    act(() => { gestures.begin({ x: 20, y: 20 }); gestures.change({ x: 40, y: 20 }); gestures.end(false); gestures.finalize(false); });
+    expect(state!.strokes).toEqual([]); expect(state!.canUndo).toBe(false);
+    act(() => { gestures.begin({ x: 10, y: 10 }); gestures.end(); gestures.finalize(); });
+    expect(state!.strokes).toHaveLength(1); expect(state!.strokes[0].points).toEqual([{ x: 10, y: 10 }]);
+    act(() => view!.unmount());
+  });
   it('rehydrates a saved drawing on opening and reopening without overwriting in-session strokes', () => {
     const initialStrokes = [{ id: 'saved', brushType: 'pen' as const, color: '#ffffff', size: 8, opacity: 0.5,
       points: [{ x: 10, y: 10 }] }];

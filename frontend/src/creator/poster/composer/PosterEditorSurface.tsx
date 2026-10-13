@@ -71,6 +71,7 @@ export interface PosterEditorSurfaceProps {
   canvasWidth: number;
   canvasHeight: number;
   canvasVerticalOffset: number;
+  canvasHorizontalOffset: number;
   /** Haptic engine. */
   haptic: Haptic;
   /** The CreatorContext value (document + mutations + selection). */
@@ -117,6 +118,7 @@ export function PosterEditorSurface({
   canvasWidth,
   canvasHeight,
   canvasVerticalOffset,
+  canvasHorizontalOffset,
   haptic,
   creator,
   page,
@@ -198,6 +200,7 @@ export function PosterEditorSurface({
         canvasWidth={canvasWidth}
         canvasHeight={canvasHeight}
         canvasVerticalOffset={canvasVerticalOffset}
+        canvasHorizontalOffset={canvasHorizontalOffset}
         screenWidth={screenWidth}
         screenHeight={screenHeight}
         selectedLayerId={selectedLayerId}
@@ -498,7 +501,8 @@ export function PosterEditorSurface({
         setDocument={setDocument}
         pickerMode={edit.pickerMode}
         editingLayer={edit.editingLayer}
-        backgroundMediaUri={media.backgroundMediaUri}
+        drawingScene={page ? { document, page, playbackClock: playback.playbackClock,
+          currentTimeMs: playback.playbackState.currentTimeMs, activeClip: zoom.canvasActiveClip } : undefined}
         handlePickerClose={edit.handlePickerClose}
         handlePickerAddLayer={edit.handlePickerAddLayer}
         pageMenuIndex={ui.pageMenuIndex}

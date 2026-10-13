@@ -38,10 +38,10 @@ export function LookComposerWorkspace({
     canvasWidth,
     canvasHeight,
     canvasVerticalOffset,
+    canvasHorizontalOffset,
     page,
     selectedLayer,
     showEntryScreen,
-    backgroundMediaUri,
     // creator context
     document,
     selectedLayerId,
@@ -210,6 +210,7 @@ export function LookComposerWorkspace({
       {/* ── Neutral workspace canvas ────────────────────────────────── */}
       <LookCanvasStage
         canvasVerticalOffset={canvasVerticalOffset}
+        canvasHorizontalOffset={canvasHorizontalOffset}
         handleCanvasLayout={handleCanvasLayout}
         document={document}
         page={page}
@@ -376,7 +377,6 @@ export function LookComposerWorkspace({
         haptic={haptic}
         pickerMode={pickerMode}
         editingLayer={editingLayer}
-        backgroundMediaUri={backgroundMediaUri}
         setPickerMode={setPickerMode}
         setEditingLayer={setEditingLayer}
         swapLookAsset={swapLookAsset}

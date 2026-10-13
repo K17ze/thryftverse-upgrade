@@ -8,6 +8,7 @@ import { CreatorTemplateBrowser } from '../../surfaces/CreatorTemplateBrowser';
 import type { CreatorTemplate } from '../../studio/templates';
 import { CreatorAssetPicker, type AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
 import type { CreatorLayer, CreatorDocument } from '../../core/projectStore/composition';
+import type { DrawingScene } from '../../tools/drawing/DrawingCompositionStage';
 
 interface TemplatePickerSheetsProps {
   showTemplates: boolean;
@@ -16,7 +17,7 @@ interface TemplatePickerSheetsProps {
   setDocument: (doc: CreatorDocument) => void;
   pickerMode: AssetPickerMode | null;
   editingLayer: CreatorLayer | null;
-  backgroundMediaUri: string | undefined;
+  drawingScene?: DrawingScene;
   handlePickerClose: () => void;
   handlePickerAddLayer: (layer: CreatorLayer) => void;
 }
@@ -28,7 +29,7 @@ export function TemplatePickerSheets({
   setDocument,
   pickerMode,
   editingLayer,
-  backgroundMediaUri,
+  drawingScene,
   handlePickerClose,
   handlePickerAddLayer }: TemplatePickerSheetsProps) {
   return (
@@ -47,7 +48,7 @@ export function TemplatePickerSheets({
         visible={pickerMode !== null}
         mode={pickerMode ?? 'media'}
         editingLayer={editingLayer}
-        backgroundUri={backgroundMediaUri}
+        drawingScene={drawingScene}
         onClose={handlePickerClose}
         onAddLayer={handlePickerAddLayer}
       />

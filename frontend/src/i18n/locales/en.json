@@ -2093,6 +2093,23 @@
     }
   },
   "creator": {
+    "drawing": {
+      "changed": "This frame changed. Close and reopen drawing to continue.",
+      "done": "Done",
+      "doneHint": "Keeps the drawing in your composition and exits",
+      "canvasUnavailable": "Your canvas is unavailable. Close and reopen drawing.",
+      "close": "Close drawing",
+      "closeHint": "Returns to the composition",
+      "unavailable": "Drawing unavailable",
+      "retry": "Try again",
+      "retryHint": "Loads the drawing engine again",
+      "preparing": "Preparing canvas",
+      "hiddenPreview": "Hidden preview",
+      "hiddenPreviewHint": "This layer is shown for editing but is not visible in the composition at this frame.",
+      "discardTitle": "Discard drawing changes?",
+      "discardMessage": "Changes since opening drawing will be lost.",
+      "discard": "Discard"
+    },
     "crop": {
       "done": "Done",
       "reset": "Reset",

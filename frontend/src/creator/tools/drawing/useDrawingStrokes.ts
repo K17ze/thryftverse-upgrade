@@ -23,6 +23,7 @@ import { Skia } from '@shopify/react-native-skia';
 import type { BrushType, EmojiBrushConfig, Stroke } from './DrawingTypes';
 import { skiaAvailable, smoothPathToSkia, type SkPath } from './drawingSkia';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { drawingPointFromViewport, drawingPointIsInside, type DrawingInputTransform } from './drawingViewport';
 
 export const MAX_UNDO_LEVELS = 50;
 let strokeIdCounter = 0;
@@ -67,6 +68,8 @@ interface UseDrawingStrokesParams {
   emojiBrush: EmojiBrushConfig;
   initialStrokes?: Stroke[];
   visible?: boolean;
+  inputTransform?: DrawingInputTransform;
+  enabled?: boolean;
 }
 
 export function useDrawingStrokes({
@@ -77,6 +80,8 @@ export function useDrawingStrokes({
   emojiBrush,
   initialStrokes,
   visible = true,
+  inputTransform,
+  enabled = true,
 }: UseDrawingStrokesParams) {
   const [history, dispatch] = useReducer(drawingHistory, initialStrokes ?? [], restoredHistory);
   const { strokes } = history;
@@ -207,36 +212,53 @@ export function useDrawingStrokes({
 
   // ── Pan gesture — UI thread; emoji detours to the JS path above ──
   const isEmoji = brushType === 'emoji';
+  const discardStroke = useCallback(() => {
+    currentPointsRef.current = []; currentMetaRef.current = null;
+    liveMetaRef.current = null; setLiveMeta(null); setLiveStroke(null);
+    renderTickSV.value = -1;
+  }, [renderTickSV]);
   const drawGesture = useMemo(
     () =>
       Gesture.Pan()
+        .enabled(enabled)
+        .maxPointers(1)
         .activateAfterLongPress(0)
         .onBegin((e) => {
           'worklet';
+          const point = inputTransform ? drawingPointFromViewport(e.x, e.y, inputTransform) : { x: e.x, y: e.y };
+          if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+          if (inputTransform && !drawingPointIsInside(point, inputTransform)) return;
           if (isEmoji) {
-            runOnJS(startStroke)(e.x, e.y);
+            runOnJS(startStroke)(point.x, point.y);
             return;
           }
-          livePointsSV.value = [{ x: e.x, y: e.y }];
+          livePointsSV.value = [point];
           runOnJS(beginLiveStroke)();
         })
         .onChange((e) => {
           'worklet';
+          const point = inputTransform ? drawingPointFromViewport(e.x, e.y, inputTransform) : { x: e.x, y: e.y };
+          if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
           if (isEmoji) {
-            runOnJS(addPoint)(e.x, e.y);
+            runOnJS(addPoint)(point.x, point.y);
             return;
           }
           const pts = livePointsSV.value;
           const last = pts[pts.length - 1];
           if (!last) return;
-          const dx = e.x - last.x;
-          const dy = e.y - last.y;
+          const dx = point.x - last.x;
+          const dy = point.y - last.y;
           if (dx * dx + dy * dy > 4) {
-            livePointsSV.value = [...pts, { x: e.x, y: e.y }];
+            livePointsSV.value = [...pts, point];
           }
         })
-        .onEnd(() => {
+        .onEnd((_event, success) => {
           'worklet';
+          if (!success) {
+            livePointsSV.value = [];
+            runOnJS(discardStroke)();
+            return;
+          }
           if (isEmoji) {
             runOnJS(commitStroke)();
             return;
@@ -245,18 +267,18 @@ export function useDrawingStrokes({
           livePointsSV.value = [];
           runOnJS(commitLiveStroke)(pts);
         })
-        .onFinalize(() => {
+        .onFinalize((_event, success) => {
           'worklet';
-          if (isEmoji) {
-            runOnJS(commitStroke)();
-            return;
+          if (!success) {
+            livePointsSV.value = [];
+            runOnJS(discardStroke)();
           }
-          const pts = livePointsSV.value;
-          livePointsSV.value = [];
-          runOnJS(commitLiveStroke)(pts);
         }),
     [
       isEmoji,
+      enabled,
+      inputTransform,
+      discardStroke,
       startStroke,
       addPoint,
       commitStroke,

@@ -37,6 +37,7 @@ export interface UsePosterCanvasInteractionInput {
   canvasHeight: number;
   /** Vertical letterbox offset of the authored canvas. */
   canvasVerticalOffset: number;
+  canvasHorizontalOffset: number;
   /** Exits multi-select mode (from usePosterMultiSelectOps). */
   exitMultiSelect: () => void;
   /** Single-layer selection (from CreatorContext). */
@@ -65,6 +66,7 @@ export function usePosterCanvasInteraction({
   canvasWidth,
   canvasHeight,
   canvasVerticalOffset,
+  canvasHorizontalOffset,
   exitMultiSelect,
   selectLayer,
   toggleLayerInSelection,
@@ -108,17 +110,17 @@ export function usePosterCanvasInteraction({
   }, [selectedLayerId, multiSelectMode, editingTextLayerId]);
 
   // Menu anchors above the layer's top edge in screen coords. The canvas
-  // sits at left:0, top:canvasVerticalOffset — no measurement needed.
+  // uses the authored canvas's fitted viewport origin — no measurement needed.
   const floatingMenuPos = useMemo(() => {
     if (!selectedLayer) return { x: 0, y: 0 };
     return {
-      x: selectedLayer.x * canvasWidth,
+      x: canvasHorizontalOffset + selectedLayer.x * canvasWidth,
       y: Math.max(
         canvasVerticalOffset + Space.sm,
         canvasVerticalOffset + (selectedLayer.y - (selectedLayer.height * selectedLayer.scale) / 2) * canvasHeight - 48,
       ),
     };
-  }, [selectedLayer, canvasWidth, canvasHeight, canvasVerticalOffset]);
+  }, [selectedLayer, canvasWidth, canvasHeight, canvasVerticalOffset, canvasHorizontalOffset]);
 
   const floatingMenuActions = useMemo<LayerFloatingMenuAction[]>(() => {
     return buildLayerFloatingMenuActions({

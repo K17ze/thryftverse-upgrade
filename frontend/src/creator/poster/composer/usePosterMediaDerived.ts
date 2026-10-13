@@ -1,38 +1,22 @@
 /**
  * usePosterMediaDerived — media-derived values for the Poster composer.
  *
- * Extracted from PosterComposerScreen (pure extraction — no behavioral
- * change). Owns the background-media URI for draw-on-media, content
- * presence, video/audio detection, and the waveform audio URI.
+ * Owns content presence, video/audio detection and the waveform audio URI.
+ * Drawing previews use the canonical composition renderer.
  */
 import { useMemo } from 'react';
 
-import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
+import type { CreatorDocument } from '../../core/projectStore/composition';
 import { derivePosterAudioUri } from './posterDerived';
 
 export interface UsePosterMediaDerivedInput {
   /** The composition document. */
   document: CreatorDocument;
-  /** The active page being edited. */
-  page: CreatorPage | undefined;
 }
 
 export function usePosterMediaDerived({
   document,
-  page,
 }: UsePosterMediaDerivedInput) {
-  // ── Background media URI for draw-on-media ─────────────────────────
-  // The first (lowest-zIndex) media layer on the current page is the
-  // "background" that the drawing workspace renders underneath strokes,
-  // so the user draws directly ON the photo/video (Snapchat/Instagram
-  // pattern) instead of on a blank canvas.
-  const backgroundMediaUri = useMemo(() => {
-    const mediaLayer = page?.layers
-      .filter((l) => l.type === 'media' && !l.hidden)
-      .sort((a, b) => a.zIndex - b.zIndex)[0];
-    return mediaLayer?.type === 'media' ? mediaLayer.payload.mediaUri : undefined;
-  }, [page]);
-
   const hasContent = document.pages.some((p) => p.layers.length > 0);
 
   // ── Video detection — any page with video media ────────────────────
@@ -76,7 +60,7 @@ export function usePosterMediaDerived({
   const audioUri = useMemo(() => derivePosterAudioUri(document), [document]);
 
   return {
-    backgroundMediaUri,
+
     hasContent,
     hasVideoContent,
     hasAudioContent,

@@ -23,7 +23,6 @@ import {
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { Motion } from '../../../theme/motionTokens';
 import { withAlpha } from '../../../components/poster/shared/colorUtils';
-import type { CreatorLayer } from '../../core/projectStore/composition';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -52,20 +51,7 @@ export function PickerShell({ title, onClose, children, compact }: { title: stri
   );
 }
 
-export function baseLayer(id: string, zIndex: number): Omit<CreatorLayer, 'type' | 'payload'> {
-  return {
-    id,
-    x: 0.5,
-    y: 0.5,
-    width: 0.4,
-    height: 0.4,
-    scale: 1,
-    rotation: 0,
-    zIndex,
-    locked: false,
-    hidden: false,
-    opacity: 1 };
-}
+export { baseLayer } from '../../core/projectStore/composition/baseLayer';
 
 export const GRID_COLUMNS = 3;
 

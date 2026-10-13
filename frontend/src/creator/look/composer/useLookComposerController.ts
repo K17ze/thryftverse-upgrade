@@ -17,6 +17,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useCreator, type CreatorContextValue } from '../../studio/CreatorContext';
+import { fitCanvasViewport } from '../../engine/canvasGeometry';
 import { useMultiSelect } from '../../shared/useMultiSelect';
 import { useLookEffects } from '../useLookEffects';
 import { useLookComposerState } from './useLookComposerState';
@@ -83,17 +84,12 @@ export function useLookComposerController() {
   // contentFit="cover" filling the authored canvas, not by changing the
   // canvas dimensions. This ensures editor, viewer, thumbnail, and export
   // all use the same coordinate space.
-  const canvasWidth = screenWidth;
-  const canvasHeight = useMemo(() => {
-    // Always use the authored aspect ratio — never the physical screen ratio.
-    return Math.floor(screenWidth / creator.document.canvas.aspectRatio);
-  }, [screenWidth, creator.document.canvas.aspectRatio]);
-
-  // Canvas vertical position: vertically centered in the viewport.
-  const canvasVerticalOffset = useMemo(() => {
-    if (canvasHeight >= screenHeight) return 0;
-    return Math.floor((screenHeight - canvasHeight) / 2);
-  }, [canvasHeight, screenHeight]);
+  const canvasViewport = useMemo(() => fitCanvasViewport(screenWidth, screenHeight, creator.document.canvas.aspectRatio),
+    [screenWidth, screenHeight, creator.document.canvas.aspectRatio]);
+  const canvasWidth = canvasViewport?.width ?? 0;
+  const canvasHeight = canvasViewport?.height ?? 0;
+  const canvasVerticalOffset = canvasViewport?.top ?? 0;
+  const canvasHorizontalOffset = canvasViewport?.left ?? 0;
 
   // Truthful back + autosave, then the shared surface-dismiss cascade,
   // then canvas/selection handlers — in the original declaration order.
@@ -119,15 +115,9 @@ export function useLookComposerController() {
     selectedLayer,
     canvasWidth,
     canvasHeight,
+    canvasVerticalOffset,
+    canvasHorizontalOffset,
     haptic });
-
-  // Background media URI for draw-on-media (Snapchat/Instagram pattern)
-  const backgroundMediaUri = useMemo(() => {
-    const mediaLayer = page?.layers
-      .filter((l) => l.type === 'media' && !l.hidden)
-      .sort((a, b) => a.zIndex - b.zIndex)[0];
-    return mediaLayer?.type === 'media' ? mediaLayer.payload.mediaUri : undefined;
-  }, [page]);
 
   const chrome = useLookChromeFade();
   const entry = useLookEntryTransition({
@@ -136,7 +126,7 @@ export function useLookComposerController() {
     navigation,
     canvasWidth,
     canvasHeight,
-    canvasVerticalOffset });
+    canvasVerticalOffset, canvasHorizontalOffset });
   const objectActions = useLookObjectActions({ cs, creator, haptic });
   const surfaceActions = useLookSurfaceActions({ cs, selectedLayer, haptic });
 
@@ -208,10 +198,10 @@ export function useLookComposerController() {
     canvasWidth,
     canvasHeight,
     canvasVerticalOffset,
+    canvasHorizontalOffset,
     page,
     selectedLayer,
     showEntryScreen,
-    backgroundMediaUri,
     ...creator,
     ...cs,
     ...source,

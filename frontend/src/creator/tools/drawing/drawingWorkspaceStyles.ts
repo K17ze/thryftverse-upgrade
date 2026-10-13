@@ -1,0 +1,139 @@
+import { StyleSheet } from 'react-native';
+import {
+  Space,
+  Radius,
+  FontFamily,
+  Elevation,
+  Stroke as StrokeToken,
+} from '../../../theme/designTokens';
+import { TypographyV2 } from '../../../theme/typography.v2';
+import type { useAppTheme } from '../../../theme/ThemeContext';
+
+export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
+  return StyleSheet.create({
+    canvasCenter: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    fallbackCanvas: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surfaceAlt,
+    },
+    fallbackText: {
+      fontSize: TypographyV2.meta.size,
+      color: colors.textMuted,
+      fontFamily: FontFamily.regular,
+    },
+    fallbackRetryBtn: {
+      marginTop: Space.md,
+      height: 44,
+      paddingHorizontal: Space.lg,
+      borderRadius: Radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    fallbackRetryText: {
+      fontFamily: FontFamily.semibold,
+      fontSize: TypographyV2.bodyStrong.size,
+    },
+    topBar: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: Space.md,
+      paddingBottom: Space.sm,
+      zIndex: 10,
+    },
+    doneButton: {
+      height: 50,
+      paddingHorizontal: Space.lg,
+      borderRadius: Radius.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    doneText: {
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: FontFamily.semibold,
+      letterSpacing: TypographyV2.bodyStrong.letterSpacing,
+    },
+    panel: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      borderTopWidth: StrokeToken.standard,
+      borderTopLeftRadius: Radius.xl,
+      borderTopRightRadius: Radius.xl,
+      paddingHorizontal: Space.md,
+      paddingTop: Space.sm,
+      gap: Space.sm,
+    },
+    // ── Sliders ──
+    sliderRow: {
+      gap: Space.xs,
+    },
+    sliderHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    sliderLabel: {
+      fontFamily: FontFamily.regular,
+      fontSize: TypographyV2.captionElevated.size,
+      lineHeight: 18,
+      color: colors.textSecondary,
+    },
+    sliderValue: {
+      fontFamily: FontFamily.medium,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      color: colors.textMuted,
+    },
+    sliderWithPreview: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+    },
+    strokePreview: {
+      width: 40,
+      height: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    strokePreviewBar: {
+      width: 40,
+    },
+    // ── Overflow menu ──
+    overflowBackdrop: {
+      ...StyleSheet.absoluteFill,
+      zIndex: 20,
+    },
+    overflowMenu: {
+      position: 'absolute',
+      right: Space.md,
+      borderRadius: Radius.md,
+      borderWidth: StrokeToken.standard,
+      ...Elevation.floating,
+    },
+    overflowItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
+    },
+    overflowItemText: {
+      fontFamily: FontFamily.medium,
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      color: colors.textPrimary,
+    },
+  });
+}

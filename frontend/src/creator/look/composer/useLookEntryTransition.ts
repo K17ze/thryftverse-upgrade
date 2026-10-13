@@ -24,6 +24,7 @@ export function useLookEntryTransition({
   canvasWidth,
   canvasHeight,
   canvasVerticalOffset,
+  canvasHorizontalOffset,
 }: {
   cs: LookComposerStateResult;
   creator: CreatorContextValue;
@@ -31,6 +32,7 @@ export function useLookEntryTransition({
   canvasWidth: number;
   canvasHeight: number;
   canvasVerticalOffset: number;
+  canvasHorizontalOffset: number;
 }) {
   const { setEntryComplete } = cs;
   const { document, setDocument } = creator;
@@ -96,7 +98,7 @@ export function useLookEntryTransition({
       setEntrySourceTransform(null);
     }
     setEntryPinnedDestination(firstMedia ? {
-      left: (firstMedia.x - firstMedia.width / 2) * canvasWidth,
+      left: canvasHorizontalOffset + (firstMedia.x - firstMedia.width / 2) * canvasWidth,
       top: canvasVerticalOffset + (firstMedia.y - firstMedia.height / 2) * canvasHeight,
       width: firstMedia.width * canvasWidth,
       height: firstMedia.height * canvasHeight } : null);
@@ -106,7 +108,7 @@ export function useLookEntryTransition({
       updatedAt: new Date().toISOString() };
     setDocument(newDoc);
     setEntryComplete(true);
-  }, [canvasHeight, canvasVerticalOffset, canvasWidth, document, setDocument, setEntryComplete]);
+  }, [canvasHeight, canvasVerticalOffset, canvasHorizontalOffset, canvasWidth, document, setDocument, setEntryComplete]);
 
   const handleEntryBlankStart = useCallback(() => {
     setEntryPinnedUri(null);

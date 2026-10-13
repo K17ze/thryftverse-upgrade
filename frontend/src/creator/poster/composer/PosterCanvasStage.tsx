@@ -89,6 +89,7 @@ export interface PosterCanvasStageProps {
   canvasHeight: number;
   /** Vertical letterbox offset of the authored canvas within the viewport. */
   canvasVerticalOffset: number;
+  canvasHorizontalOffset: number;
   screenWidth: number;
   screenHeight: number;
   selectedLayerId: string | null;
@@ -156,6 +157,7 @@ export function PosterCanvasStage({
   canvasWidth,
   canvasHeight,
   canvasVerticalOffset,
+  canvasHorizontalOffset,
   screenWidth,
   screenHeight,
   selectedLayerId,
@@ -201,7 +203,7 @@ export function PosterCanvasStage({
   return (
     <GestureDetector gesture={frameSwipeGesture}>
       <View style={styles.canvasStage}>
-        <View style={{ position: 'absolute', top: canvasVerticalOffset, left: 0, right: 0 }}>
+        <View style={{ position: 'absolute', top: canvasVerticalOffset, left: canvasHorizontalOffset, width: canvasWidth }}>
           <CreatorCanvas
             document={document}
             page={page}
@@ -308,6 +310,7 @@ export function PosterCanvasStage({
               canvasWidth={canvasWidth}
               canvasHeight={canvasHeight}
               canvasTopOffset={canvasVerticalOffset}
+              canvasLeftOffset={canvasHorizontalOffset}
               screenWidth={screenWidth}
               screenHeight={screenHeight}
               onCommit={(text, styleUpdates) => {

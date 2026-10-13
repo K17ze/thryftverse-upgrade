@@ -39,8 +39,9 @@ import { WeatherLayerContent } from './WeatherLayerContent';
 //   0 — text has no container
 export function getLayerRadius(layer: CreatorLayer): number {
   switch (layer.type) {
-    case 'media':
     case 'draw':
+      return 0; // Transparent ink has no rounded container or cropped corners.
+    case 'media':
     case 'decorative':
     case 'gif':
       return Radius.sm;

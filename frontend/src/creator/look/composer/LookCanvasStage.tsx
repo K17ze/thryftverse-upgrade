@@ -26,6 +26,7 @@ import { lookComposerStyles as styles } from '../LookComposerStyles';
 // text editor, and the canvas-level loading / error / dim overlays.
 export function LookCanvasStage({
   canvasVerticalOffset,
+  canvasHorizontalOffset,
   handleCanvasLayout,
   document,
   page,
@@ -66,6 +67,7 @@ export function LookCanvasStage({
   handleRetrySourceLook,
   colors }: {
   canvasVerticalOffset: number;
+  canvasHorizontalOffset: number;
   handleCanvasLayout: (e: LayoutChangeEvent) => void;
   document: CreatorDocument;
   page: CreatorPage;
@@ -112,7 +114,7 @@ export function LookCanvasStage({
       {/* Look is spatial. The 4:5 canvas sits in a neutral dark workspace
           with breathing room. Media objects are directly manipulated. */}
       <View style={styles.canvasStage}>
-        <View style={[{ position: 'absolute', top: canvasVerticalOffset, left: 0, right: 0 }, Elevation.subtle]} onLayout={handleCanvasLayout}>
+        <View style={[{ position: 'absolute', top: canvasVerticalOffset, left: canvasHorizontalOffset, width: canvasWidth }, Elevation.subtle]} onLayout={handleCanvasLayout}>
           <CreatorCanvas
             document={document}
             page={page}
@@ -190,6 +192,7 @@ export function LookCanvasStage({
                 canvasWidth={canvasWidth}
                 canvasHeight={canvasHeight}
                 canvasTopOffset={canvasVerticalOffset}
+                canvasLeftOffset={canvasHorizontalOffset}
                 screenWidth={screenWidth}
                 screenHeight={screenHeight}
                 onCommit={(text, styleUpdates) => {

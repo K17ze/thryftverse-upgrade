@@ -8,6 +8,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { useToast } from '../../context/ToastContext';
 import { useCreator } from '../studio/CreatorContext';
+import { fitCanvasViewport } from '../engine/canvasGeometry';
 import { type NativeStackNavigationProp, type RootStackParamList, type CreatorInitialMedia } from '../../navigation/types';
 import { useHaptic } from '../../hooks/useHaptic';
 import { usePosterEffects } from './usePosterEffects';
@@ -163,16 +164,12 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
   // Full-bleed media (width=1, height=1) describes how media fits INSIDE
   // this authored canvas via contentFit="cover" (cropping as needed); it
   // does not redefine the canvas geometry itself.
-  const canvasWidth = screenWidth;
-  const canvasHeight = useMemo(() => {
-    const h = Math.floor(screenWidth / document.canvas.aspectRatio);
-    return Math.min(h, screenHeight);
-  }, [screenWidth, document.canvas.aspectRatio, screenHeight]);
-
-  const canvasVerticalOffset = useMemo(() => {
-    if (canvasHeight >= screenHeight) return 0;
-    return Math.floor((screenHeight - canvasHeight) / 2);
-  }, [canvasHeight, screenHeight]);
+  const canvasViewport = useMemo(() => fitCanvasViewport(screenWidth, screenHeight, document.canvas.aspectRatio),
+    [screenWidth, screenHeight, document.canvas.aspectRatio]);
+  const canvasWidth = canvasViewport?.width ?? 0;
+  const canvasHeight = canvasViewport?.height ?? 0;
+  const canvasVerticalOffset = canvasViewport?.top ?? 0;
+  const canvasHorizontalOffset = canvasViewport?.left ?? 0;
 
   // ── Multi-select mode ops (extracted to usePosterMultiSelectOps) ────
   // The hook owns the exit/delete handlers, the auto-exit effects (empty
@@ -207,6 +204,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     canvasWidth,
     canvasHeight,
     canvasVerticalOffset,
+    canvasHorizontalOffset,
     exitMultiSelect: multi.exitMultiSelect,
     selectLayer,
     toggleLayerInSelection,
@@ -252,9 +250,8 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
   });
 
   // ── Media-derived values (extracted to usePosterMediaDerived) ──────
-  // The hook owns the background-media URI for draw-on-media, content
-  // presence, video/audio detection, and the waveform audio URI.
-  const media = usePosterMediaDerived({ document, page });
+  // The hook owns content presence, video/audio detection and waveform URI.
+  const media = usePosterMediaDerived({ document });
 
   // ── Entry / camera→editor crossfade (usePosterEntryTransition) ─────
   // The hook owns entry completion, pinned media for the crossfade, the
@@ -535,6 +532,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
       canvasWidth={canvasWidth}
       canvasHeight={canvasHeight}
       canvasVerticalOffset={canvasVerticalOffset}
+      canvasHorizontalOffset={canvasHorizontalOffset}
       haptic={haptic}
       creator={creator}
       page={page}
@@ -569,7 +567,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
       pinnedMediaUri={entry.entryPinnedUri}
       pinnedMediaKind={entry.entryPinnedKind}
       pinnedMediaDestination={{
-        left: 0,
+        left: canvasHorizontalOffset,
         top: canvasVerticalOffset,
         width: canvasWidth,
         height: canvasHeight,
@@ -577,7 +575,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
       sourceContentTransform={entry.entrySourceTransform}
       destinationContentTransform={{
         frame: {
-          left: 0,
+          left: canvasHorizontalOffset,
           top: canvasVerticalOffset,
           width: canvasWidth,
           height: canvasHeight,

@@ -48,6 +48,7 @@ export interface LayerRendererProps {
   canvasWidth: number;
   canvasHeight: number;
   mode: 'edit' | 'preview' | 'view';
+  contentOverride?: React.ReactNode;
   isSelected: boolean;
   /** True for the first (primary) layer in a multi-select set. */
   isPrimarySelected?: boolean;
@@ -110,6 +111,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   canvasWidth,
   canvasHeight,
   mode,
+  contentOverride,
   isSelected,
   isMultiSelectActive,
   multiSelectIndex,
@@ -306,7 +308,8 @@ export const LayerRenderer = React.memo(function LayerRenderer({
       elevation: lift * 4 };
   });
 
-  const content = renderLayerContent(layer, layer.width * canvasWidth, layer.height * canvasHeight, playbackClock, currentTimeMs, activeClip, videoPlayerRef, siblingLayers, compareOriginal, resolvedLayer, documentType, canvasWidth);
+  const content = contentOverride !== undefined ? contentOverride
+    : renderLayerContent(layer, layer.width * canvasWidth, layer.height * canvasHeight, playbackClock, currentTimeMs, activeClip, videoPlayerRef, siblingLayers, compareOriginal, resolvedLayer, documentType, canvasWidth);
 
   // Smart alignment guides: while dragging, detect when this layer's
   // left/right/centre aligns with a sibling's left/right/centre (vertical

@@ -48,6 +48,11 @@ export interface CreatorCanvasProps {
   canvasWidth: number;
   canvasHeight: number;
   mode: 'edit' | 'preview' | 'view';
+  /** Tool workspaces retain editor rendering while owning their own gestures. */
+  interactionEnabled?: boolean;
+  /** Replace only a tool's live layer content; retain canonical composition,
+   * crop, z-order, clipping, alpha and outer transforms. */
+  layerContentOverrides?: ReadonlyMap<string, React.ReactNode>;
   selectedLayerId?: string | null;
   /** Full multi-select set. When non-empty, all listed layers show selection. */
   selectedLayerIds?: string[];
@@ -133,6 +138,8 @@ export function CreatorCanvas({
   canvasWidth,
   canvasHeight,
   mode,
+  interactionEnabled = true,
+  layerContentOverrides,
   selectedLayerId,
   selectedLayerIds,
   onLayerPress,
@@ -339,8 +346,8 @@ export function CreatorCanvas({
       ]}
       accessibilityLabel={getCanvasLabel(visibleLayers.length, mode)}
       accessibilityRole="image"
-      accessibilityHint="Use custom actions to select the next, previous, top, or bottom layer"
-      accessibilityActions={CANVAS_ACCESSIBILITY_ACTIONS}
+      accessibilityHint={interactionEnabled && onLayerPress ? 'Use custom actions to select the next, previous, top, or bottom layer' : 'Shows the composition'}
+      accessibilityActions={interactionEnabled && onLayerPress ? CANVAS_ACCESSIBILITY_ACTIONS : undefined}
       onAccessibilityAction={(event) => {
         const actionName = (event as { actionName?: string }).actionName;
         if (actionName === 'selectNextLayer' && onLayerPress) {
@@ -360,7 +367,7 @@ export function CreatorCanvas({
     >
       {renderBackground()}
 
-      {mode === 'edit' && (
+      {mode === 'edit' && interactionEnabled && (
         <Pressable
           style={styles.backgroundPressLayer}
           onPress={onCanvasPress}
@@ -405,7 +412,8 @@ export function CreatorCanvas({
           resolvedLayer={resolvedByLayerId.get(layer.id)}
           canvasWidth={canvasWidth}
           canvasHeight={canvasHeight}
-          mode={mode}
+          mode={interactionEnabled ? mode : 'preview'}
+          contentOverride={layerContentOverrides?.get(layer.id)}
           isSelected={isSelected}
           isPrimarySelected={isPrimarySelected}
           isMultiSelectActive={isInMultiSelect && isSelected && (selectedLayerIds?.length ?? 0) > 1}

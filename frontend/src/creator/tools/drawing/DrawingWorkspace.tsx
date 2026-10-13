@@ -20,10 +20,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
+  BackHandler,
   StyleSheet,
   Text,
   View } from 'react-native';
-import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
@@ -31,16 +32,13 @@ import Reanimated, {
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Canvas } from '@shopify/react-native-skia';
-import { Image as ExpoImage } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 
-import { Space, Radius, FontFamily, Elevation, Stroke as StrokeToken } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { Space } from '../../../theme/designTokens';
 import { Motion } from '../../../theme/motionTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { ConfirmationSheet } from '../../../components/ConfirmationSheet';
 import { PressScale } from '../../shared/CreatorAnimations';
-import { CreatorSlider, CreatorIconButton } from '../../controls';
 import {
   useCreatorColorHistory,
   toHexString,
@@ -48,11 +46,14 @@ import {
   normalize } from '../../color/';
 import type { CreatorColor } from '../../color/';
 import type { BrushType, DrawingDocument, EmojiBrushConfig } from './DrawingTypes';
-import { DrawingPaletteBar } from './DrawingPaletteBar';
 import { skiaAvailable, probeSkiaAvailability, StrokePath, LiveStrokePath } from './drawingSkia';
 import { useDrawingStrokes } from './useDrawingStrokes';
-import { DrawingEmojiPanel } from './drawingEmojiPanel';
-import { DrawingToolBar, DrawingBrushPills } from './drawingToolbar';
+import { DrawingToolPanel } from './DrawingToolPanel';
+import { DrawingCompositionStage, type DrawingScene } from './DrawingCompositionStage';
+import { drawingInputTransform, fitDrawingViewport, type DrawLayer } from './drawingViewport';
+import { drawingPresentation } from './drawingPresentation';
+import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
+import { DrawingWorkspaceHeader } from './DrawingWorkspaceHeader';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -63,17 +64,13 @@ interface DrawingWorkspaceProps {
   onCommit: (drawing: DrawingDocument) => void;
   canvasWidth: number;
   canvasHeight: number;
-  /** Media URI to render as the drawing background (Snapchat/Instagram
-   *  pattern: draw directly ON the photo/video, not on a blank canvas).
-   *  When omitted, falls back to a solid color background. */
-  backgroundUri?: string;
+  scene: DrawingScene;
+  layer: DrawLayer;
+  commitEnabled?: boolean;
   initialDrawing?: DrawingDocument;
 }
 
 const DEFAULT_EMOJI = '🔥';
-
-const MIN_SIZE = 1;
-const MAX_SIZE = 50;
 
 const SNAP_TIMING = { duration: Motion.duration.snapToGuide, easing: Motion.easing.entrance };
 
@@ -86,11 +83,12 @@ export function DrawingWorkspace({
   onCommit,
   canvasWidth,
   canvasHeight,
-  backgroundUri, initialDrawing }: DrawingWorkspaceProps) {
+  scene, layer, initialDrawing, commitEnabled = true }: DrawingWorkspaceProps) {
   const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useTranslation('creator');
+  const styles = useMemo(() => createDrawingWorkspaceStyles(colors), [colors]);
 
   const [skiaReady, setSkiaReady] = useState(skiaAvailable);
   const handleRetrySkia = useCallback(() => {
@@ -111,6 +109,17 @@ export function DrawingWorkspace({
   const [showColorPicker, setShowColorPicker] = useState<boolean>(true);
   const [showOverflow, setShowOverflow] = useState<boolean>(false);
   const [panelHeight, setPanelHeight] = useState<number>(0);
+  const [topHeight, setTopHeight] = useState(0);
+  const [stageBounds, setStageBounds] = useState({ width: 0, height: 0 });
+  const viewport = useMemo(() => topHeight > 0 && panelHeight > 0
+    ? fitDrawingViewport(stageBounds.width, stageBounds.height, scene.document.canvas.aspectRatio) : null,
+  [stageBounds, topHeight, panelHeight, scene.document.canvas.aspectRatio]);
+  const presentation = useMemo(() => drawingPresentation(layer, scene), [layer, scene]);
+  const inputTransform = useMemo(() => viewport
+    ? drawingInputTransform(presentation.frame, scene.document.canvas.aspectRatio, viewport.width) : undefined,
+  [viewport, presentation.frame, scene.document.canvas.aspectRatio]);
+  const drawingReady = skiaReady && !!viewport && commitEnabled;
+  const paintScale = inputTransform ? inputTransform.viewportScale * inputTransform.scale : 1;
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -130,6 +139,8 @@ export function DrawingWorkspace({
 
   // Recent color history (persisted via AsyncStorage, spec §4).
   const { recents, commitColor: commitRecentColor } = useCreatorColorHistory();
+  const authoredEmojiBrush = useMemo(() => ({ ...emojiBrush, size: emojiBrush.size / paintScale,
+    spacing: emojiBrush.spacing / paintScale }), [emojiBrush, paintScale]);
 
   // ── Stroke lifecycle + history (see useDrawingStrokes) ──
   const {
@@ -146,9 +157,11 @@ export function DrawingWorkspace({
     resetStrokes } = useDrawingStrokes({
     brushType,
     brushColor,
-    brushSize,
+    brushSize: brushSize / paintScale,
     brushOpacity,
-    emojiBrush,
+    emojiBrush: authoredEmojiBrush,
+    inputTransform,
+    enabled: drawingReady,
     initialStrokes: initialDrawing?.strokes,
     visible,
   });
@@ -186,6 +199,19 @@ export function DrawingWorkspace({
   const canvasStyle = useAnimatedStyle(() => ({
     opacity: canvasOpacity.value }));
 
+  const hasChanges = useMemo(() => strokes.length !== (initialDrawing?.strokes.length ?? 0)
+    || strokes.some((stroke, index) => stroke !== initialDrawing?.strokes[index]), [strokes, initialDrawing]);
+  const requestClose = useCallback(() => {
+    if (!hasChanges) { onClose(); return; }
+    setConfirmSheet({ visible: true, title: t('drawing.discardTitle'), message: t('drawing.discardMessage'),
+      confirmLabel: t('drawing.discard'), variant: 'danger', onConfirm: onClose });
+  }, [hasChanges, onClose, t]);
+  useEffect(() => {
+    if (!visible) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
+    return () => subscription.remove();
+  }, [visible, requestClose]);
+
   // ── Toolbar actions ──
   const handleClear = useCallback(() => {
     setShowOverflow(false);
@@ -200,12 +226,13 @@ export function DrawingWorkspace({
   }, [strokes, clearStrokes]);
 
   const handleDone = useCallback(() => {
+    if (!drawingReady) return;
     const doc: DrawingDocument = {
       strokes,
       width: canvasWidth,
       height: canvasHeight };
     onCommit(doc);
-  }, [strokes, canvasWidth, canvasHeight, onCommit]);
+  }, [strokes, canvasWidth, canvasHeight, onCommit, drawingReady]);
 
   // ── Color selection (CreatorColorPicker) ──
   // Transient change — updates the live color without creating a history entry.
@@ -240,6 +267,18 @@ export function DrawingWorkspace({
   const handleColorTool = useCallback(() => {
     setShowColorPicker((v) => !v);
   }, []);
+  const handleToggleOverflow = useCallback(() => setShowOverflow(value => !value), []);
+  const toolbarProps = useMemo(() => ({ isDrawBrush: brushType !== 'eraser' && brushType !== 'emoji',
+    eraserSelected: brushType === 'eraser', colorPickerSelected: showColorPicker && brushType !== 'emoji',
+    undoDisabled: !canUndo, redoDisabled: !canRedo, overflowSelected: showOverflow,
+    onBrushTool: handleBrushTool, onEraserTool: handleEraserTool, onColorTool: handleColorTool,
+    onUndo: handleUndo, onRedo: handleRedo, onToggleOverflow: handleToggleOverflow }),
+  [brushType, showColorPicker, canUndo, canRedo, showOverflow, handleBrushTool, handleEraserTool,
+    handleColorTool, handleUndo, handleRedo, handleToggleOverflow]);
+  const paletteProps = useMemo(() => ({ color: brushColorObj, onColorChange: handleColorChange,
+    onColorCommit: handleColorCommit, recents, onCommitRecent: commitRecentColor,
+    accessibilityLabel: 'Drawing stroke color palette', accessibilityHint: 'Choose a stroke color' }),
+  [brushColorObj, handleColorChange, handleColorCommit, recents, commitRecentColor]);
 
   // ── Rendered strokes (committed) + live preview ──
   const committedPaths = useMemo(
@@ -260,190 +299,40 @@ export function DrawingWorkspace({
 
   if (!visible) return null;
 
-  const brushOpacityFactor =
-    brushType === 'marker' ? 0.6 :
-    brushType === 'highlighter' ? 0.3 :
-    1;
-  const isDrawBrush = brushType !== 'eraser' && brushType !== 'emoji';
-  const previewBarHeight = Math.min(
-    brushType === 'highlighter' ? brushSize * 1.8 : brushSize,
-    16,
-  );
-
   return (
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
-        {/* ── Canvas — full-bleed, no border/shadow/card ── */}
-        <Reanimated.View style={[StyleSheet.absoluteFill, canvasStyle]}>
-          {backgroundUri ? (
-            <ExpoImage
-              source={{ uri: backgroundUri }}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-            />
-          ) : null}
-
-          <View style={styles.canvasCenter}>
-            {skiaReady ? (
-              <View style={{ width: canvasWidth, height: canvasHeight }}>
-                <Canvas style={{ width: canvasWidth, height: canvasHeight }}>
-                  {committedPaths}
-                  {livePath}
-                </Canvas>
-              </View>
-            ) : (
-              <View style={styles.fallbackCanvas}>
-                <Text style={styles.fallbackText}>
-                  Drawing unavailable
-                </Text>
-                <PressScale
-                  onPress={handleRetrySkia}
-                  style={[styles.fallbackRetryBtn, { backgroundColor: colors.brand }]}
-                  accessibilityLabel="Try again"
-                  accessibilityHint="Re-attempts loading the drawing engine"
-                  accessibilityRole="button"
-                >
-                  <Text style={[styles.fallbackRetryText, { color: colors.textInverse }]}>
-                    Try again
-                  </Text>
-                </PressScale>
-              </View>
-            )}
-
-            <GestureDetector gesture={drawGesture}>
-              <View
-                style={{
-                  position: 'absolute',
-                  width: canvasWidth,
-                  height: canvasHeight }}
-              />
-            </GestureDetector>
-          </View>
+        <Reanimated.View style={[StyleSheet.absoluteFill, styles.canvasCenter,
+          { top: topHeight, bottom: panelHeight }, canvasStyle]}
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setStageBounds(previous => previous.width === width && previous.height === height ? previous : { width, height });
+          }}>
+          {drawingReady && viewport ? (
+            <DrawingCompositionStage scene={scene} layer={presentation.frame} width={viewport.width} height={viewport.height}
+              gesture={drawGesture}>{committedPaths}{livePath}</DrawingCompositionStage>
+          ) : !commitEnabled ? <Text style={styles.fallbackText} accessibilityRole="alert">{t('drawing.changed')}</Text>
+            : !skiaReady ? (
+            <View style={styles.fallbackCanvas}>
+              <Text style={styles.fallbackText} accessibilityRole="alert">{t('drawing.unavailable')}</Text>
+              <PressScale onPress={handleRetrySkia} style={[styles.fallbackRetryBtn, { backgroundColor: colors.brand }]}
+                accessibilityLabel={t('drawing.retry')} accessibilityHint={t('drawing.retryHint')} accessibilityRole="button">
+                <Text style={[styles.fallbackRetryText, { color: colors.textInverse }]}>{t('drawing.retry')}</Text>
+              </PressScale>
+            </View>
+          ) : <Text style={styles.fallbackText} accessibilityLiveRegion="polite">{t('drawing.preparing')}</Text>}
         </Reanimated.View>
 
-        {/* ── Top bar — Close + Done only ── */}
-        <View style={[styles.topBar, { paddingTop: insets.top + Space.xs }]}>
-          <CreatorIconButton
-            icon="close"
-            onPress={onClose}
-            accessibilityLabel="Close drawing"
-            accessibilityHint="Exits the drawing workspace"
-            overlay
-          />
-          <PressScale
-            accessibilityLabel="Done"
-            accessibilityHint="Saves the drawing and exits"
-            onPress={handleDone}
-            style={[styles.doneButton, { backgroundColor: colors.brand }]}
-          >
-            <Text style={[styles.doneText, { color: colors.textInverse }]}>Done</Text>
-          </PressScale>
-        </View>
+        <DrawingWorkspaceHeader topInset={insets.top} ready={drawingReady} hiddenPreview={presentation.hiddenPreview}
+          onClose={requestClose} onDone={handleDone} onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)} />
 
-        {/* ── Bottom tool panel ── */}
-        <Reanimated.View
-          style={[
-            styles.panel,
-            {
-              backgroundColor: colors.surface,
-              paddingBottom: Math.max(insets.bottom, Space.sm),
-              borderColor: colors.border },
-            panelStyle,
-          ]}
-          onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}
-        >
-          {/* Tool bar — primary tools, 44pt targets, no labels */}
-          <DrawingToolBar
-            isDrawBrush={isDrawBrush}
-            eraserSelected={brushType === 'eraser'}
-            colorPickerSelected={showColorPicker && brushType !== 'emoji'}
-            undoDisabled={!canUndo}
-            redoDisabled={!canRedo}
-            overflowSelected={showOverflow}
-            onBrushTool={handleBrushTool}
-            onEraserTool={handleEraserTool}
-            onColorTool={handleColorTool}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            onToggleOverflow={() => setShowOverflow((v) => !v)}
-          />
+        <DrawingToolPanel brushType={brushType} brushColor={brushColor} brushSize={brushSize} brushOpacity={brushOpacity}
+          setBrushSize={setBrushSize} setBrushOpacity={setBrushOpacity} emojiBrush={emojiBrush} setEmojiBrush={setEmojiBrush}
+          showColorPicker={showColorPicker} bottomInset={insets.bottom} panelStyle={panelStyle}
+          toolbar={toolbarProps} palette={paletteProps} handleSelectBrush={handleSelectBrush}
+          onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)} />
 
-          {/* Brush picker — horizontal scroll of 36pt pills */}
-          <DrawingBrushPills brushType={brushType} onSelectBrush={handleSelectBrush} />
 
-          {/* Color picker — DrawingPaletteBar with curated palettes + custom colors */}
-          {brushType !== 'emoji' && showColorPicker && (
-            <DrawingPaletteBar
-              color={brushColorObj}
-              onColorChange={handleColorChange}
-              onColorCommit={handleColorCommit}
-              recents={recents}
-              onCommitRecent={commitRecentColor}
-              accessibilityLabel="Drawing stroke color palette"
-              accessibilityHint="Choose a stroke color"
-            />
-          )}
-
-          {/* ── Emoji brush panel (replaces color/size when emoji mode active) ── */}
-          {brushType === 'emoji' ? (
-            <DrawingEmojiPanel emojiBrush={emojiBrush} setEmojiBrush={setEmojiBrush} />
-          ) : (
-            <>
-              {/* Size slider — label + value + live stroke preview */}
-              <View style={styles.sliderRow}>
-                <View style={styles.sliderHeader}>
-                  <Text style={styles.sliderLabel}>Size</Text>
-                  <Text style={styles.sliderValue}>{brushSize}pt</Text>
-                </View>
-                <View style={styles.sliderWithPreview}>
-                  <View style={styles.strokePreview}>
-                    <View
-                      style={[
-                        styles.strokePreviewBar,
-                        {
-                          height: previewBarHeight,
-                          borderRadius: previewBarHeight / 2,
-                          backgroundColor: brushType === 'eraser' ? 'transparent' : brushColor,
-                          borderWidth: brushType === 'eraser' ? StrokeToken.standard : 0,
-                          borderColor: colors.border,
-                          opacity: brushType === 'eraser' ? 1 : (brushOpacity / 100) * brushOpacityFactor,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <CreatorSlider
-                    value={brushSize}
-                    min={MIN_SIZE}
-                    max={MAX_SIZE}
-                    step={1}
-                    onValueChange={setBrushSize}
-                    onCommit={setBrushSize}
-                    accessibilityLabel="Brush size"
-                    accessibilityHint="Adjusts the stroke width"
-                  />
-                </View>
-              </View>
-
-              {/* Opacity slider — label + value */}
-              <View style={styles.sliderRow}>
-                <View style={styles.sliderHeader}>
-                  <Text style={styles.sliderLabel}>Opacity</Text>
-                  <Text style={styles.sliderValue}>{brushOpacity}%</Text>
-                </View>
-                <CreatorSlider
-                  value={brushOpacity}
-                  min={0}
-                  max={100}
-                  step={1}
-                  onValueChange={setBrushOpacity}
-                  onCommit={setBrushOpacity}
-                  accessibilityLabel="Brush opacity"
-                  accessibilityHint="Adjusts the stroke opacity"
-                />
-              </View>
-            </>
-          )}
-        </Reanimated.View>
 
         {/* ── Overflow menu — Clear ── */}
         {showOverflow && (
@@ -486,119 +375,8 @@ export function DrawingWorkspace({
         message={confirmSheet.message}
         confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
         variant={confirmSheet.variant ?? 'default'}
-        onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
+        onConfirm={() => { const action = confirmSheet.onConfirm; setConfirmSheet((s) => ({ ...s, visible: false })); action(); }}
       />
     </GestureHandlerRootView>
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Styles
-// ─────────────────────────────────────────────────────────────────────────────
-function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
-  return StyleSheet.create({
-    canvasCenter: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    fallbackCanvas: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surfaceAlt },
-    fallbackText: {
-      fontSize: TypographyV2.meta.size,
-      color: colors.textMuted,
-      fontFamily: FontFamily.regular },
-    fallbackRetryBtn: {
-      marginTop: Space.md,
-      height: 44,
-      paddingHorizontal: Space.lg,
-      borderRadius: Radius.md,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    fallbackRetryText: {
-      fontFamily: FontFamily.semibold,
-      fontSize: TypographyV2.bodyStrong.size },
-    topBar: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Space.md,
-      paddingBottom: Space.sm,
-      zIndex: 10 },
-    doneButton: {
-      height: 50,
-      paddingHorizontal: Space.lg,
-      borderRadius: Radius.lg,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    doneText: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.semibold,
-      letterSpacing: TypographyV2.bodyStrong.letterSpacing },
-    panel: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-      borderTopWidth: StrokeToken.standard,
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
-      paddingHorizontal: Space.md,
-      paddingTop: Space.sm,
-      gap: Space.sm },
-    // ── Sliders ──
-    sliderRow: {
-      gap: Space.xs },
-    sliderHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between' },
-    sliderLabel: {
-      fontFamily: FontFamily.regular,
-      fontSize: TypographyV2.captionElevated.size,
-      lineHeight: 18,
-      color: colors.textSecondary },
-    sliderValue: {
-      fontFamily: FontFamily.medium,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      color: colors.textMuted },
-    sliderWithPreview: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm },
-    strokePreview: {
-      width: 40,
-      height: 20,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    strokePreviewBar: {
-      width: 40 },
-    // ── Overflow menu ──
-    overflowBackdrop: {
-      ...StyleSheet.absoluteFill,
-      zIndex: 20 },
-    overflowMenu: {
-      position: 'absolute',
-      right: Space.md,
-      borderRadius: Radius.md,
-      borderWidth: StrokeToken.standard,
-      ...Elevation.floating },
-    overflowItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm },
-    overflowItemText: {
-      fontFamily: FontFamily.medium,
-      fontSize: TypographyV2.body.size,
-      lineHeight: TypographyV2.body.lineHeight,
-      color: colors.textPrimary } });
 }
