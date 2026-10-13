@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { ApiRequestError, fetchJson } from '../../../lib/apiClient';
-import { finalizePresignedMedia, MediaProcessingError, waitForPublishableMedia } from '../../../services/mediaUpload';
+import { finalizePresignedMedia, MediaProcessingError, publishedMediaUrl, waitForPublishableMedia } from '../../../services/mediaUpload';
 import { putFile } from '../../../platform/media/nativeUploadTransport';
 import { createStableId } from '../../../utils/createStableId';
 import { detectMimeType, deriveFileName } from './MimeDetector';
@@ -917,7 +917,7 @@ export class UploadManager {
 
     const finalizationId = result.finalizationId;
     let remoteUrl = result.publicUrl;
-    let mediaAssetId = result.mediaAssetId;
+    const mediaAssetId = result.mediaAssetId;
 
     // Wait for the media asset to reach a publishable state â€” same
     // guarantee as the single-PUT path. The backend's /complete endpoint
@@ -929,9 +929,7 @@ export class UploadManager {
     // assembled object's public URL.
     if (mediaAssetId) {
       const publishedAsset = await waitForPublishableMedia(mediaAssetId, signal);
-      if (publishedAsset.canonicalUrl) {
-        remoteUrl = publishedAsset.canonicalUrl;
-      }
+      remoteUrl = publishedMediaUrl(publishedAsset);
     }
 
     await this.persistState(job.id, {

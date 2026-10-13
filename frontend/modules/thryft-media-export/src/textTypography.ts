@@ -36,7 +36,7 @@ export function resolveTextTypography(payload: TextTypographyPayload, canvasWidt
   const preset = textStyleDefinition(payload.textStyle);
   const authored = payload.fontReferenceWidth !== undefined;
   const referenceWidth = authored ? payload.fontReferenceWidth! : TEXT_REFERENCE_WIDTH;
-  if (!Number.isFinite(referenceWidth) || referenceWidth <= 0) throw new Error('Invalid text authoring width');
+  if (!Number.isFinite(referenceWidth) || referenceWidth < 128 || referenceWidth > 10000) throw new Error('Invalid text authoring width');
   const unitScale = canvasWidth / referenceWidth * scale;
   let fontId: string = authored ? payload.fontFamilyId ?? preset.fontId : preset.fontId;
   if (authored && fontId.startsWith('Inter_')) {

@@ -28,6 +28,8 @@ export interface EmojiBrushConfig {
   rotation: number;
   /** Random position offset 0–1 as a fraction of stamp size. */
   jitter: number;
+  /** Immutable bundled artwork version; absent on historical system-font drafts. */
+  artworkId?: string;
 }
 
 export interface Stroke {

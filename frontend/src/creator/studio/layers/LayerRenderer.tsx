@@ -277,9 +277,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const animatedStyle = useAnimatedStyle(() => {
     const baseWidth = layer.width * canvasWidth;
     const baseHeight = layer.height * canvasHeight;
-    const scalesText = layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined;
-    const w = baseWidth * (scalesText ? 1 : scaleSV.value);
-    const h = baseHeight * (scalesText ? 1 : scaleSV.value);
+    const scalesContent = layer.type === 'draw' || (layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined);
+    const w = baseWidth * (scalesContent ? 1 : scaleSV.value);
+    const h = baseHeight * (scalesContent ? 1 : scaleSV.value);
     const lift = liftSV.value;
     // Selected peers follow the multi-drag delta on the UI thread. The
     // gesture owner already includes the translation in its own SVs.
@@ -296,7 +296,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
       height: h,
       transform: [
         { rotate: `${rotationSV.value}deg` },
-        { scale: (scalesText ? scaleSV.value : 1) * (1 + lift * 0.02) },
+        { scale: (scalesContent ? scaleSV.value : 1) * (1 + lift * 0.02) },
       ],
       opacity: effectiveOpacity,
       shadowColor: colors.shadow,
@@ -402,9 +402,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const previewRotation = keyframeValues?.rotation ?? layer.rotation;
   const previewLeft = (keyframeValues?.position !== undefined ? keyframeValues.position : layer.x) * canvasWidth;
   const previewTop = layer.y * canvasHeight;
-  const scalesText = layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined;
-  const width = layer.width * canvasWidth * (scalesText ? 1 : previewScale);
-  const height = layer.height * canvasHeight * (scalesText ? 1 : previewScale);
+  const scalesContent = layer.type === 'draw' || (layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined);
+  const width = layer.width * canvasWidth * (scalesContent ? 1 : previewScale);
+  const height = layer.height * canvasHeight * (scalesContent ? 1 : previewScale);
 
   return (
     <View
@@ -414,7 +414,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
         top: previewTop - height / 2,
         width,
         height,
-        transform: [{ rotate: `${previewRotation}deg` }, { scale: scalesText ? previewScale : 1 }],
+        transform: [{ rotate: `${previewRotation}deg` }, { scale: scalesContent ? previewScale : 1 }],
         opacity: effectiveOpacity,
         zIndex: layer.zIndex }}
       pointerEvents="none"

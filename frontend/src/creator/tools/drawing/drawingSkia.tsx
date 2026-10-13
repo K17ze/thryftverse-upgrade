@@ -16,6 +16,8 @@ import {
 } from '@shopify/react-native-skia';
 import type { DerivedValue } from 'react-native-reanimated';
 import type { Stroke } from './DrawingTypes';
+import { traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
+import { EmojiStroke } from './EmojiStroke';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Skia availability guard
@@ -51,27 +53,7 @@ export function smoothPathToSkia(points: { x: number; y: number }[], tension = 0
   'worklet';
   if (!skiaAvailable || points.length === 0) return null;
   const path = Skia.Path.Make();
-  if (points.length === 1) {
-    path.moveTo(points[0].x, points[0].y);
-    return path;
-  }
-  if (points.length === 2) {
-    path.moveTo(points[0].x, points[0].y);
-    path.lineTo(points[1].x, points[1].y);
-    return path;
-  }
-  path.moveTo(points[0].x, points[0].y);
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] || points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] || p2;
-    const cp1x = p1.x + ((p2.x - p0.x) / 6) * tension;
-    const cp1y = p1.y + ((p2.y - p0.y) / 6) * tension;
-    const cp2x = p2.x - ((p3.x - p1.x) / 6) * tension;
-    const cp2y = p2.y - ((p3.y - p1.y) / 6) * tension;
-    path.cubicTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
-  }
+  traceDrawingPath(path, points, tension);
   return path;
 }
 
@@ -81,9 +63,10 @@ export function smoothPathToSkia(points: { x: number; y: number }[], tension = 0
 interface StrokePathProps {
   stroke: Stroke;
   keyPrefix: string;
+  seed: number;
 }
 
-export const StrokePath = React.memo(function StrokePath({ stroke, keyPrefix }: StrokePathProps) {
+export const StrokePath = React.memo(function StrokePath({ stroke, keyPrefix, seed }: StrokePathProps) {
   if (!skiaAvailable) return null;
 
   const userOpacity = stroke.opacity ?? 1;
@@ -105,11 +88,12 @@ export const StrokePath = React.memo(function StrokePath({ stroke, keyPrefix }: 
     );
   }
 
-  // Emoji brush: stamps render in the RN-Text overlay above the canvas
-  // (shared deterministic layout — preview/replay/export identical, and
-  // no Skia emoji-font dependency that returns null on Android).
   if (stroke.brushType === 'emoji') {
-    return null;
+    const config = stroke.emojiConfig;
+    if (!config?.emoji) throw new Error('Required emoji drawing settings are missing');
+    return <EmojiStroke emoji={config.emoji} artworkId={config.artworkId} points={stroke.points}
+      size={config.size} spacing={Math.max(4, config.spacing)} jitter={config.jitter} rotation={config.rotation}
+      opacity={userOpacity} seed={seed} />;
   }
 
   const path = smoothPathToSkia(stroke.points);

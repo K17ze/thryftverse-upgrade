@@ -335,6 +335,20 @@ export class MediaProcessingError extends Error {
   }
 }
 
+function hasCanonicalDelivery(asset: MediaAssetReceipt): asset is MediaAssetReceipt & { canonicalUrl: string } {
+  return asset.publishable === true
+    && typeof asset.canonicalUrl === 'string'
+    && /^https?:\/\/\S+$/i.test(asset.canonicalUrl);
+}
+
+/** A source-object URL is never a substitute for a confirmed publication. */
+export function publishedMediaUrl(asset: MediaAssetReceipt): string {
+  if (asset.status !== 'published' || !hasCanonicalDelivery(asset)) {
+    throw new Error('The media processor has not confirmed a published delivery URL');
+  }
+  return asset.canonicalUrl;
+}
+
 export async function waitForPublishableMedia(
   assetId: string,
   signal?: AbortSignal,
@@ -352,12 +366,12 @@ export async function waitForPublishableMedia(
 
   while (Date.now() < deadline) {
     if (signal?.aborted) throw createAbortError();
-    const asset = await fetchMediaAsset(assetId, signal);
-    if (asset.status === 'published') {
-      return asset;
+    let asset = await fetchMediaAsset(assetId, signal);
+    if (asset.status === 'publishable' && hasCanonicalDelivery(asset)) {
+      asset = await publishMediaAsset(assetId, signal);
     }
-    if (asset.status === 'publishable') {
-      return publishMediaAsset(assetId, signal);
+    if (asset.status === 'published' && hasCanonicalDelivery(asset)) {
+      return asset;
     }
     if (terminalFailureStatuses.has(asset.status)) {
       throw new MediaProcessingError(
@@ -432,10 +446,7 @@ export async function finalizePresignedMedia(
       throw new Error('The media processor did not return a canonical asset reference');
     }
     const publishedAsset = await waitForPublishableMedia(finalization.mediaAsset.id, signal);
-    if (!publishedAsset.canonicalUrl) {
-      throw new Error('The published media asset has no canonical delivery URL');
-    }
-    resolvedPublicUrl = publishedAsset.canonicalUrl;
+    resolvedPublicUrl = publishedMediaUrl(publishedAsset);
     resolvedAsset = publishedAsset;
   }
 

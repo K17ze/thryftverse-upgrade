@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   truncateWrite: false,
   decode: vi.fn(),
   drawImageRect: vi.fn(), drawPaint: vi.fn(), saveLayer: vi.fn(), restore: vi.fn(), clipRect: vi.fn(),
+  drawPath: vi.fn(),
+  drawSvg: vi.fn(), svgDecode: vi.fn(), svgs: [] as Array<{ dispose: ReturnType<typeof vi.fn> }>,
   snapshotDispose: vi.fn(), surfaceDispose: vi.fn(), gradient: vi.fn(),
   paragraphLayout: vi.fn(), paragraphPaint: vi.fn(), paragraphStyle: vi.fn(), fontRegister: vi.fn(),
   paragraphDispose: vi.fn(), providerDispose: vi.fn(),
@@ -24,19 +26,23 @@ vi.mock('react-native-nitro-modules', () => ({ getHybridObjectConstructor: () =>
 vi.mock('@shopify/react-native-skia', () => {
   const paint = () => ({
     blend: 'srcOver',
+    alpha: 1, strokeWidth: 0,
     setBlendMode(value: string) { this.blend = value; },
-    setAntiAlias: vi.fn(), setAlphaf: vi.fn(), setColor: vi.fn(), setShader: vi.fn(), setImageFilter: vi.fn(),
-    setStyle: vi.fn(), setStrokeWidth: vi.fn(), dispose: vi.fn(),
+    setAntiAlias: vi.fn(), setAlphaf(value: number) { this.alpha = value; }, setColor: vi.fn(), setShader: vi.fn(), setImageFilter: vi.fn(),
+    setStyle: vi.fn(), setStrokeWidth(value: number) { this.strokeWidth = value; },
+    setStrokeCap: vi.fn(), setStrokeJoin: vi.fn(), dispose: vi.fn(),
   });
   const canvas = { save: vi.fn(), rotate: vi.fn(), restore: state.restore, saveLayer: state.saveLayer,
-    clipRect: state.clipRect, drawImageRect: state.drawImageRect, drawPaint: state.drawPaint, drawRRect: vi.fn() };
+    clipRect: state.clipRect, drawImageRect: state.drawImageRect, drawPaint: state.drawPaint, drawRRect: vi.fn(), drawPath: state.drawPath,
+    drawSvg: state.drawSvg, translate: vi.fn() };
   return {
-    BlendMode: { Src: 'src', SrcOver: 'srcOver', DstIn: 'dstIn' }, TileMode: { Clamp: 'clamp' },
+    BlendMode: { Src: 'src', SrcOver: 'srcOver', DstIn: 'dstIn', DstOut: 'dstOut', Plus: 'plus', Multiply: 'multiply' }, TileMode: { Clamp: 'clamp' },
     ImageFormat: { PNG: 'png' }, PaintStyle: {}, StrokeCap: {}, StrokeJoin: {}, ClipOp: { Intersect: 'intersect' },
     TextAlign: { Left: 'left', Center: 'center', Right: 'right', Justify: 'justify' },
     TextDecoration: { Underline: 'underline', NoDecoration: 'none' },
     Skia: {
-      Paint: paint, Path: {}, Color: (color: string) => color,
+      Paint: paint, Path: { Make: () => ({ moveTo: vi.fn(), lineTo: vi.fn(), cubicTo: vi.fn(), dispose: vi.fn() }) }, Color: (color: string) => color,
+      SVG: { MakeFromString: state.svgDecode },
       Data: { fromURI: state.decode },
       Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
       TypefaceFontProvider: { Make: () => ({ registerFont: state.fontRegister, dispose: state.providerDispose }) },
@@ -81,6 +87,28 @@ const document = () => ({ id: 'composition', type: 'look',
   pages: [{ id: 'page', layers: [layer()] }] });
 
 describe('offscreen image export contract', () => {
+  it('renders scaled, smoothed strokes with user alpha and an isolated eraser before persisting an image', async () => {
+    const stroke = { tool: 'pen', color: '#ffffff', width: 10, sourceWidth: 270, opacity: 0.25,
+      points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.9 }, { x: 0.9, y: 0.1 }] };
+    const drawing = { ...layer('draw'), type: 'draw', opacity: 0.8,
+      payload: { strokes: [stroke, { ...stroke, tool: 'eraser' }], opacity: 0.5 } };
+    const result = await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [layer(), drawing] }] }), 'page', intent, 'job');
+    expect(state.files.has(result.uri)).toBe(true);
+    expect(state.drawPath).toHaveBeenCalledTimes(2);
+    expect(state.drawPath.mock.calls[0][0].cubicTo).toHaveBeenCalledTimes(2);
+    expect(state.drawPath.mock.calls[0][1]).toMatchObject({ alpha: 0.25, strokeWidth: 20, blend: 'srcOver' });
+    expect(state.drawPath.mock.calls[1][1]).toMatchObject({ alpha: 1, strokeWidth: 40, blend: 'dstOut' });
+    expect(state.saveLayer).toHaveBeenCalledWith(expect.objectContaining({ alpha: 0.4 }));
+    expect(state.drawPath.mock.calls.every(([path, paint]) => path.dispose.mock.calls.length === 1 && paint.dispose.mock.calls.length === 1)).toBe(true);
+  });
+
+  it('refuses an unavailable emoji artwork version rather than writing a substituted drawing', async () => {
+    const drawing = { ...layer('draw'), type: 'draw', payload: {
+      strokes: [{ tool: 'emoji', color: '#ffffff', width: 4, emoji: '🔥', emojiArtworkId: 'unavailable', points: [{ x: 0.5, y: 0.5 }] }] } };
+    await expect(jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [layer(), drawing] }] }), 'page', intent, 'job'))
+      .rejects.toThrow('full export renderer');
+    expect(state.files.size).toBe(0); expect(state.drawPath).not.toHaveBeenCalled();
+  });
   it('refuses unsupported visible stickers without writing a partial image', async () => {
     const doc = document();
     doc.pages[0].layers.push({ ...layer('vote'), type: 'vote' });
@@ -90,11 +118,41 @@ describe('offscreen image export contract', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks(); state.files.clear(); state.images.clear(); state.missing.clear(); state.truncateWrite = false;
+    state.svgs = [];
+    state.svgDecode.mockImplementation((xml: string) => {
+      const svg = { xml, dispose: vi.fn() }; state.svgs.push(svg); return svg;
+    });
     state.decode.mockImplementation(async (uri: string) => {
       if (state.missing.has(uri)) throw new Error('Media missing');
       return uri;
     });
     state.gradient.mockReturnValue({});
+  });
+
+  it('renders bundled vector emoji at authored spacing, alpha and proportions before a later eraser', async () => {
+    const emoji = { tool: 'emoji', color: '#ffffff', width: 4, emoji: '🍉', emojiSize: 32, emojiSpacing: 48,
+      sourceWidth: 270, emojiRotation: 0, opacity: 0.5, points: [{ x: 0.2, y: 0.5 }, { x: 0.8, y: 0.5 }] };
+    const drawing = { ...layer('draw'), type: 'draw', payload: { strokes: [emoji, { ...emoji, tool: 'eraser' }] } };
+    const result = await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [layer(), drawing] }] }), 'page', intent, 'job');
+    expect(state.files.has(result.uri)).toBe(true);
+    expect(state.drawSvg).toHaveBeenCalledTimes(4);
+    expect(state.drawSvg.mock.calls[0][1]).toBe(64);
+    expect(state.drawSvg.mock.calls[0][2]).toBeCloseTo(64 * 25.22 / 36);
+    expect(state.saveLayer).toHaveBeenCalledWith(expect.objectContaining({ alpha: 0.5 }));
+    expect(state.drawPath.mock.calls[0][1].blend).toBe('dstOut');
+    expect(state.drawSvg.mock.invocationCallOrder.at(-1)).toBeLessThan(state.drawPath.mock.invocationCallOrder[0]);
+    expect(state.svgs).toHaveLength(1); expect(state.svgs[0].dispose).toHaveBeenCalledOnce();
+  });
+
+  it('cleans already decoded resources and writes no artifact when required emoji decoding fails', async () => {
+    state.svgDecode.mockReturnValueOnce({ dispose: vi.fn() }).mockReturnValueOnce(null);
+    const strokes = ['🔥', '❤️'].map(emoji => ({ tool: 'emoji', emoji, color: '#ffffff', width: 4,
+      points: [{ x: 0.5, y: 0.5 }] }));
+    const drawing = { ...layer('draw'), type: 'draw', payload: { strokes } };
+    await expect(jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [layer(), drawing] }] }), 'page', intent, 'job'))
+      .rejects.toThrow('Emoji artwork could not be rendered');
+    expect(state.svgDecode.mock.results[0].value.dispose).toHaveBeenCalledOnce();
+    expect(state.files.size).toBe(0); expect(state.images.get('file:///photo.jpg')?.dispose).toHaveBeenCalledOnce();
   });
 
   it('renders an image background and an isolated alpha mask before returning persisted PNG bytes', async () => {

@@ -1,5 +1,6 @@
 import React, {
   useState,
+  useMemo,
   useCallback } from 'react';
 import { createStableId } from '../../utils/createStableId';
 import type { CreatorLayer } from '../core/projectStore/composition';
@@ -14,6 +15,7 @@ import { StickerBrowserSheet } from '../tools/stickers/StickerBrowserSheet';
 import type { StickerDef as NewStickerDef } from '../tools/stickers/StickerCategories';
 import { DrawingWorkspace } from '../tools/drawing/DrawingWorkspace';
 import type { DrawingDocument } from '../tools/drawing/DrawingTypes';
+import { compositionDrawingStrokes, workspaceDrawing } from '../tools/drawing/drawingDocumentAdapter';
 import { AudioBrowserSheet } from '../tools/audio/AudioBrowserSheet';
 import type { AudioConfig as NewAudioConfig } from '../tools/audio/AudioTypes';
 import { baseLayer, TEXT_COLORS, SHAPE_COLORS } from './pickers/pickerShared';
@@ -183,26 +185,11 @@ function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; o
 /** Adapter for DrawingWorkspace — converts drawing commit → draw layer. */
 function DrawingWorkspaceAdapter({ onClose, onAddLayer, editingLayer, backgroundUri }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null; backgroundUri?: string }) {
   const isEditing = editingLayer?.type === 'draw';
+  const initialDrawing = useMemo(() => editingLayer?.type === 'draw'
+    ? workspaceDrawing(editingLayer.payload, 320, 400) : undefined, [editingLayer]);
 
   const handleCommit = useCallback((drawing: DrawingDocument) => {
-    // Convert DrawingDocument strokes to composition DrawStroke format.
-    // Workspace points are raw pixels in the drawing surface; the
-    // composition contract is normalized 0-1 relative to layer bounds.
-    const dw = drawing.width || 1;
-    const dh = drawing.height || 1;
-    const strokes = drawing.strokes.map((s) => ({
-      points: s.points.map((p) => ({
-        x: Math.min(1, Math.max(0, p.x / dw)),
-        y: Math.min(1, Math.max(0, p.y / dh)) })),
-      color: s.color,
-      width: s.size,
-      tool: s.brushType,
-      emoji: s.emojiConfig?.emoji,
-      emojiSize: s.emojiConfig?.size ?? 32,
-      emojiSpacing: s.emojiConfig?.spacing ?? 24,
-      emojiJitter: s.emojiConfig?.jitter ?? 0,
-      sourceWidth: drawing.width,
-      sourceHeight: drawing.height }));
+    const strokes = compositionDrawingStrokes(drawing);
     if (isEditing && editingLayer) {
       onAddLayer({
         ...editingLayer,
@@ -226,6 +213,7 @@ function DrawingWorkspaceAdapter({ onClose, onAddLayer, editingLayer, background
       canvasWidth={320}
       canvasHeight={400}
       backgroundUri={backgroundUri}
+      initialDrawing={initialDrawing}
     />
   );
 }

@@ -33,7 +33,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Canvas } from '@shopify/react-native-skia';
 import { Image as ExpoImage } from 'expo-image';
-import { layoutEmojiStamps } from './emojiStampLayout';
 
 import { Space, Radius, FontFamily, Elevation, Stroke as StrokeToken } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -68,6 +67,7 @@ interface DrawingWorkspaceProps {
    *  pattern: draw directly ON the photo/video, not on a blank canvas).
    *  When omitted, falls back to a solid color background. */
   backgroundUri?: string;
+  initialDrawing?: DrawingDocument;
 }
 
 const DEFAULT_EMOJI = '🔥';
@@ -86,7 +86,7 @@ export function DrawingWorkspace({
   onCommit,
   canvasWidth,
   canvasHeight,
-  backgroundUri }: DrawingWorkspaceProps) {
+  backgroundUri, initialDrawing }: DrawingWorkspaceProps) {
   const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -134,6 +134,7 @@ export function DrawingWorkspace({
   // ── Stroke lifecycle + history (see useDrawingStrokes) ──
   const {
     strokes,
+    canUndo,
     setStrokes,
     redoStack,
     setRedoStack,
@@ -149,6 +150,8 @@ export function DrawingWorkspace({
     brushSize,
     brushOpacity,
     emojiBrush,
+    initialStrokes: initialDrawing?.strokes,
+    visible,
   });
 
   // ── Panel entrance ──
@@ -246,32 +249,18 @@ export function DrawingWorkspace({
   const committedPaths = useMemo(
     () =>
       strokes.map((s, i) => (
-        <StrokePath key={`committed_${s.id}_${i}`} stroke={s} keyPrefix="committed" />
+        <StrokePath key={`committed_${s.id}_${i}`} stroke={s} keyPrefix="committed" seed={i} />
       )),
     [strokes],
   );
 
-  // Live stroke renders from the UI-thread derived path (non-emoji brushes).
-  // Emoji strokes preview through the RN-Text stamp overlay below instead.
-  const livePath = liveMeta ? (
+  // Both live and committed emoji strokes remain inside the drawing buffer.
+  const livePath = liveStroke?.brushType === 'emoji' ? (
+    <StrokePath stroke={liveStroke} keyPrefix="live" seed={strokes.length} />
+  ) : liveMeta ? (
     <LiveStrokePath meta={liveMeta} path={livePathSV} />
   ) : null;
 
-  // Emoji-brush stamps render as RN Text over the canvas — the shared
-  // deterministic layout matches the committed-layer replay and export.
-  const emojiStamps = useMemo(() => {
-    const all = liveStroke ? [...strokes, liveStroke] : strokes;
-    const out: { key: string; x: number; y: number; size: number; rotation: number; emoji: string }[] = [];
-    all.forEach((stroke, i) => {
-      if (stroke.brushType !== 'emoji' || !stroke.emojiConfig?.emoji) return;
-      const cfg = stroke.emojiConfig;
-      layoutEmojiStamps(stroke.points, Math.max(4, cfg.spacing), cfg.jitter, cfg.size, i)
-        .forEach((pt, j) => {
-          out.push({ key: `${stroke.id}_${j}`, x: pt.x, y: pt.y, size: cfg.size, rotation: pt.rotation, emoji: cfg.emoji });
-        });
-    });
-    return out;
-  }, [strokes, liveStroke]);
 
   if (!visible) return null;
 
@@ -305,25 +294,6 @@ export function DrawingWorkspace({
                   {committedPaths}
                   {livePath}
                 </Canvas>
-                {emojiStamps.length > 0 ? (
-                  <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                    {emojiStamps.map((s) => (
-                      <Text
-                        key={s.key}
-                        style={{
-                          position: 'absolute',
-                          left: s.x - s.size / 2,
-                          top: s.y - s.size / 2,
-                          fontSize: s.size,
-                          lineHeight: s.size * 1.15,
-                          width: s.size * 1.2,
-                          textAlign: 'center',
-                          transform: [{ rotate: `${s.rotation}deg` }] }}>
-                        {s.emoji}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
               </View>
             ) : (
               <View style={styles.fallbackCanvas}>
@@ -391,7 +361,7 @@ export function DrawingWorkspace({
             isDrawBrush={isDrawBrush}
             eraserSelected={brushType === 'eraser'}
             colorPickerSelected={showColorPicker && brushType !== 'emoji'}
-            undoDisabled={strokes.length === 0}
+            undoDisabled={!canUndo}
             redoDisabled={redoStack.length === 0}
             overflowSelected={showOverflow}
             onBrushTool={handleBrushTool}

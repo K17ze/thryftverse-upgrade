@@ -12,7 +12,7 @@
  *   The emoji brush keeps the legacy JS accumulation because its stamp
  *   layout is computed in JS and rendered through the RN-Text overlay.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import {
   useAnimatedReaction,
@@ -22,6 +22,7 @@ import {
 import { Skia } from '@shopify/react-native-skia';
 import type { BrushType, EmojiBrushConfig, Stroke } from './DrawingTypes';
 import { skiaAvailable, smoothPathToSkia, type SkPath } from './drawingSkia';
+import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 
 export const MAX_UNDO_LEVELS = 50;
 let strokeIdCounter = 0;
@@ -32,6 +33,8 @@ interface UseDrawingStrokesParams {
   brushSize: number;
   brushOpacity: number;
   emojiBrush: EmojiBrushConfig;
+  initialStrokes?: Stroke[];
+  visible?: boolean;
 }
 
 export function useDrawingStrokes({
@@ -40,9 +43,31 @@ export function useDrawingStrokes({
   brushSize,
   brushOpacity,
   emojiBrush,
+  initialStrokes,
+  visible = true,
 }: UseDrawingStrokesParams) {
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [strokes, setStrokes] = useState<Stroke[]>(() => initialStrokes ?? []);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
+  const undoFloor = useRef(Math.max(0, (initialStrokes?.length ?? 0) - MAX_UNDO_LEVELS));
+
+  const replaceStrokes = useCallback((next: Stroke[]) => {
+    undoFloor.current = Math.max(0, next.length - MAX_UNDO_LEVELS);
+    setStrokes(next);
+  }, []);
+  useEffect(() => {
+    if (visible) {
+      replaceStrokes(initialStrokes ?? []);
+      setRedoStack([]);
+    }
+  }, [visible, initialStrokes, replaceStrokes]);
+  const appendStroke = useCallback((stroke: Stroke) => {
+    setStrokes(previous => {
+      const next = [...previous, stroke];
+      undoFloor.current = Math.max(0, next.length - MAX_UNDO_LEVELS);
+      return next;
+    });
+    setRedoStack([]);
+  }, []);
 
   // ── UI-thread live stroke (non-emoji brushes) ──
   const livePointsSV = useSharedValue<{ x: number; y: number }[]>([]);
@@ -101,7 +126,7 @@ export function useDrawingStrokes({
         size: brushSize,
         opacity: brushOpacity / 100,
         points: [],
-        emojiConfig: brushType === 'emoji' ? { ...emojiBrush } : undefined };
+        emojiConfig: brushType === 'emoji' ? { ...emojiBrush, artworkId: emojiBrush.artworkId ?? DRAWING_EMOJI_ARTWORK_ID } : undefined };
       renderTickSV.value = renderTickSV.value + 1;
     },
     [brushType, brushColor, brushSize, brushOpacity, emojiBrush, renderTickSV],
@@ -128,13 +153,12 @@ export function useDrawingStrokes({
       ...currentMetaRef.current,
       points: currentPointsRef.current };
     if (stroke.points.length > 0) {
-      setStrokes((prev) => [...prev, stroke].slice(-MAX_UNDO_LEVELS));
-      setRedoStack([]);
+      appendStroke(stroke);
     }
     currentPointsRef.current = [];
     currentMetaRef.current = null;
     renderTickSV.value = -1;
-  }, [renderTickSV]);
+  }, [renderTickSV, appendStroke]);
 
   // Non-emoji path: one JS crossing at begin to mount the live renderer,
   // one at end to commit the UI-thread-accumulated points.
@@ -156,10 +180,9 @@ export function useDrawingStrokes({
       liveMetaRef.current = null;
       setLiveMeta(null);
       if (!meta || points.length === 0) return;
-      setStrokes((prev) => [...prev, { ...meta, points }].slice(-MAX_UNDO_LEVELS));
-      setRedoStack([]);
+      appendStroke({ ...meta, points });
     },
-    [],
+    [appendStroke],
   );
 
   // ── Pan gesture — UI thread; emoji detours to the JS path above ──
@@ -226,7 +249,7 @@ export function useDrawingStrokes({
   // ── History ──
   const handleUndo = useCallback(() => {
     setStrokes((prev) => {
-      if (prev.length === 0) return prev;
+      if (prev.length <= undoFloor.current) return prev;
       const last = prev[prev.length - 1];
       setRedoStack((r) => [...r, last]);
       return prev.slice(0, -1);
@@ -244,6 +267,7 @@ export function useDrawingStrokes({
 
   /** Clears all stroke state — used when the workspace is hidden. */
   const resetStrokes = useCallback(() => {
+    undoFloor.current = 0;
     setStrokes([]);
     setRedoStack([]);
     setLiveStroke(null);
@@ -256,7 +280,8 @@ export function useDrawingStrokes({
 
   return {
     strokes,
-    setStrokes,
+    setStrokes: replaceStrokes,
+    canUndo: strokes.length > undoFloor.current,
     redoStack,
     setRedoStack,
     liveStroke,

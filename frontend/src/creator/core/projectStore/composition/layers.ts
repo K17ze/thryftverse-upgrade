@@ -164,7 +164,7 @@ const TextLayerPayloadSchema = z.object({
   fontFamilyId: z.string().optional(),
   // Explicit authoring width opts into proportional typography. Absent
   // on historical layers, whose original canvas appearance is retained.
-  fontReferenceWidth: z.number().positive().max(10000).optional(),
+  fontReferenceWidth: z.number().min(128).max(10000).optional(),
   fontWeight: z.union([z.string(), z.number()]).optional(),
   fontSize: z.number().min(8).max(200).optional(),
   bold: z.boolean().optional(),
@@ -361,13 +361,16 @@ const DecorativeLayerPayloadSchema = z.object({
 const DrawStrokeSchema = z.object({
   points: z.array(z.object({ x: z.number(), y: z.number() })),
   color: z.string().default('#ffffff'),
-  width: z.number().min(1).max(50).default(4),
+  width: z.number().min(0.05).max(10000).default(4),
+  opacity: z.number().min(0).max(1).optional(),
   tool: z.enum(['pen', 'marker', 'highlighter', 'neon', 'eraser', 'emoji']).default('pen'),
   // Emoji brush config — present only when tool === 'emoji'.
   emoji: z.string().optional(),
   emojiSize: z.number().min(8).max(120).default(32),
   emojiSpacing: z.number().min(4).max(100).default(24),
   emojiJitter: z.number().min(0).max(1).default(0),
+  emojiRotation: z.number().min(0).max(180).optional(),
+  emojiArtworkId: z.string().max(80).optional(),
   // Logical size of the drawing surface the stroke was authored on — emoji
   // size/spacing are authored in those pixels and scaled by the renderer's
   // layer size. Optional for backward compatibility with strokes saved

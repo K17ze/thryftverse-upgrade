@@ -33,6 +33,8 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls';
 import type { EmojiBrushConfig } from './DrawingTypes';
+import { DrawingEmojiIcon } from './DrawingEmojiIcon';
+import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 
 // ── Emoji picker catalog (Snapchat emoji-brush parity) ────────────────────
 interface EmojiCategory {
@@ -57,7 +59,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'animals',
     name: 'Animals',
-    emojis: ['🐶', '🐱', '🦄', '🦋', '🐝', '🦋', '🐢', '🦊', '🐼', '🦁', '🐯', '🐸'] },
+    emojis: ['🐶', '🐱', '🦄', '🦋', '🐝', '🐹', '🐢', '🦊', '🐼', '🦁', '🐯', '🐸'] },
   {
     id: 'food',
     name: 'Food',
@@ -171,17 +173,18 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
             return (
               <Pressable
                 key={em}
-                onPress={() => setEmojiBrush((prev) => ({ ...prev, emoji: em }))}
+                onPress={() => setEmojiBrush((prev) => ({ ...prev, emoji: em, artworkId: DRAWING_EMOJI_ARTWORK_ID }))}
                 accessibilityLabel={`Select ${em} emoji`}
                 accessibilityHint="Sets this emoji as the stamp"
                 accessibilityRole="button"
+                accessibilityState={{ selected }}
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 style={[
                   styles.emojiCell,
                   { borderColor: selected ? colors.brand : 'transparent' },
                 ]}
               >
-                <Text style={styles.emojiCellText}>{em}</Text>
+                <DrawingEmojiIcon emoji={em} />
               </Pressable>
             );
           },
@@ -189,7 +192,7 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
       </View>
 
       <View style={styles.sizeRow}>
-        <Text style={styles.emojiSizePreview}>{emojiBrush.emoji}</Text>
+        <View style={styles.emojiSizePreview}><DrawingEmojiIcon emoji={emojiBrush.emoji} size={32} /></View>
         <CreatorSlider
           value={emojiBrush.size}
           min={EMOJI_MIN_SIZE}
@@ -269,13 +272,9 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StrokeToken.emphasis,
       alignItems: 'center',
       justifyContent: 'center' },
-    emojiCellText: {
-      fontSize: TypographyV2.hero.size,
-      lineHeight: 32 },
     emojiSizePreview: {
-      fontSize: TypographyV2.display.size,
       width: Control.chrome,
-      textAlign: 'center' },
+      alignItems: 'center' },
     sizeRow: {
       flexDirection: 'row',
       alignItems: 'center',

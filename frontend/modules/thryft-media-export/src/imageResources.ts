@@ -1,3 +1,5 @@
+import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
+
 export interface ImageResourceLayer {
   id: string;
   type: string;
@@ -19,6 +21,9 @@ export function canRenderStaticLayers(layers: ImageResourceLayer[]): boolean {
     if (layer.hidden || layer.opacity <= 0 || (layer.payload.opacity ?? 1) <= 0) return true;
     if (layer.maskRef && layer.type !== 'media' && layer.type !== 'gif') return false;
     if (layer.type === 'gif') return typeof layer.payload.stillUrl === 'string' && layer.payload.stillUrl.length > 0;
+    if (layer.type === 'draw' && Array.isArray(layer.payload.strokes)
+      && layer.payload.strokes.some(stroke => stroke?.tool === 'emoji'
+        && !getDrawingEmojiArtwork(stroke.emoji ?? '', stroke.emojiArtworkId))) return false;
     return ['media', 'text', 'decorative', 'draw'].includes(layer.type)
       && (layer.type !== 'media' || layer.payload.mediaType !== 'video');
   });

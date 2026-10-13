@@ -29,6 +29,9 @@ import type { ThryftMediaExport } from './ThryftMediaExport.nitro';
 import { collectImageResources, loadImageResources, releaseImageResources } from './imageResources';
 import { gradientEndpoints } from './backgroundGeometry';
 import { drawTextLayer } from './textRenderer';
+import { drawDrawingLayer } from './drawingRenderer';
+import type { DrawingStroke } from './drawingGeometry';
+import { loadDrawingEmojiResources } from './drawingEmojiResources';
 import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { writeImageArtifact } from './writeImageArtifact';
@@ -49,8 +52,6 @@ import {
   TileMode,
   ImageFormat,
   PaintStyle,
-  StrokeCap,
-  StrokeJoin,
   ClipOp,
   type SkImage,
   type SkCanvas,
@@ -270,18 +271,7 @@ interface JsLayerPayload {
   color?: string;
   fillColor?: string;
   // draw
-  strokes?: Array<{
-    points: Array<{ x: number; y: number }>;
-    color: string;
-    width: number;
-    tool: string;
-    emoji?: string;
-    emojiSize?: number;
-    emojiSpacing?: number;
-    emojiJitter?: number;
-    sourceWidth?: number;
-    sourceHeight?: number;
-  }>;
+  strokes?: DrawingStroke[];
   // product / look snapshots
   snapshotImageUrl?: string;
   snapshotTitle?: string;
@@ -953,155 +943,6 @@ function drawDecorativeLayer(
   canvas.restore();
 }
 
-// ── Emoji stamp layout — replicated from
-// src/creator/tools/drawing/emojiStampLayout.ts (this module cannot import
-// app code). Must stay in lockstep: the deterministic seeded walk is what
-// keeps export identical to authoring preview and canvas replay.
-function seededJitter(seed: number): number {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-function layoutEmojiStamps(
-  points: { x: number; y: number }[],
-  spacing: number,
-  jitter: number,
-  stampSize: number,
-  seedBase = 0,
-): { x: number; y: number; rotation: number }[] {
-  if (points.length === 0) return [];
-  const stamps: { x: number; y: number; rotation: number }[] = [];
-  const jitterRange = jitter * stampSize * 0.5;
-  const makeStamp = (x: number, y: number, j: number) => ({
-    x: x + (seededJitter(seedBase * 997 + j * 13) - 0.5) * jitterRange,
-    y: y + (seededJitter(seedBase * 997 + j * 29) - 0.5) * jitterRange,
-    rotation: (seededJitter(seedBase * 997 + j * 41) - 0.5) * 30,
-  });
-  stamps.push(makeStamp(points[0]!.x, points[0]!.y, 0));
-  if (points.length === 1) return stamps;
-  let accumulated = 0;
-  let stampIndex = 0;
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1]!;
-    const curr = points[i]!;
-    const dx = curr.x - prev.x;
-    const dy = curr.y - prev.y;
-    const segLen = Math.sqrt(dx * dx + dy * dy);
-    if (segLen === 0) continue;
-    accumulated += segLen;
-    while (accumulated >= spacing) {
-      const overshoot = accumulated - spacing;
-      const t = 1 - overshoot / segLen;
-      stampIndex += 1;
-      stamps.push(makeStamp(prev.x + dx * t, prev.y + dy * t, stampIndex));
-      accumulated -= spacing;
-    }
-  }
-  return stamps;
-}
-
-function drawDrawLayer(
-  canvas: SkCanvas,
-  layer: JsLayer,
-  canvasW: number,
-  canvasH: number,
-): void {
-  const p = layer.payload;
-  const strokes = p.strokes;
-  if (!strokes || strokes.length === 0) return;
-  const layerOpacity = clamp(layer.opacity * (p.opacity ?? 1), 0, 1);
-  if (layerOpacity <= 0) return;
-
-  // Draw strokes are normalized 0-1 relative to the layer bounds.
-  const lx = layer.x * canvasW - (layer.width * canvasW * layer.scale) / 2;
-  const ly = layer.y * canvasH - (layer.height * canvasH * layer.scale) / 2;
-  const lw = layer.width * canvasW * layer.scale;
-  const lh = layer.height * canvasH * layer.scale;
-
-  canvas.save();
-  if (layer.rotation !== 0) {
-    canvas.rotate(layer.rotation, layer.x * canvasW, layer.y * canvasH);
-  }
-
-  // saveLayer: eraser strokes clear within the draw layer's own buffer —
-  // they must subtract earlier strokes, not punch through the media below.
-  canvas.saveLayer();
-
-  for (let i = 0; i < strokes.length; i++) {
-    const stroke = strokes[i]!;
-    if (stroke.points.length < 1) continue;
-    const tool = stroke.tool ?? 'pen';
-
-    if (tool === 'emoji') {
-      // Emoji-brush stroke: stamp the glyph along the polyline using the
-      // shared deterministic layout. Spacing/size are authored in
-      // source-canvas pixels; scale to the rendered layer bounds.
-      if (!stroke.emoji) continue;
-      const scale = stroke.sourceWidth ? lw / stroke.sourceWidth : 1;
-      const size = (stroke.emojiSize ?? 32) * scale;
-      const spacing = Math.max(4, (stroke.emojiSpacing ?? 48) * scale);
-      const jitter = stroke.emojiJitter ?? 0;
-      const pxPoints = stroke.points.map((pt) => ({
-        x: lx + pt.x * lw,
-        y: ly + pt.y * lh,
-      }));
-      const font = Skia.Font(undefined, size);
-      const paint = Skia.Paint();
-      paint.setAntiAlias(true);
-      paint.setAlphaf(layerOpacity);
-      paint.setColor(Skia.Color(stroke.color || '#ffffff'));
-      for (const stamp of layoutEmojiStamps(pxPoints, spacing, jitter, size, i)) {
-        canvas.save();
-        canvas.translate(stamp.x, stamp.y);
-        canvas.rotate(stamp.rotation, 0, 0);
-        canvas.drawText(stroke.emoji, -size * 0.4, size * 0.8, paint, font);
-        canvas.restore();
-      }
-      continue;
-    }
-
-    const makePaint = (alpha: number, widthScale: number, blend: BlendMode): SkPaint => {
-      const paint = Skia.Paint();
-      paint.setAntiAlias(true);
-      paint.setBlendMode(blend);
-      paint.setAlphaf(alpha * layerOpacity);
-      paint.setColor(Skia.Color(stroke.color));
-      paint.setStyle(PaintStyle.Stroke);
-      paint.setStrokeWidth(stroke.width * widthScale);
-      paint.setStrokeCap(tool === 'highlighter' ? StrokeCap.Butt : StrokeCap.Round);
-      paint.setStrokeJoin(StrokeJoin.Round);
-      return paint;
-    };
-
-    const path = Skia.Path.Make();
-    const pts = stroke.points;
-    const first = pts[0]!;
-    path.moveTo(lx + first.x * lw, ly + first.y * lh);
-    for (let j = 1; j < pts.length; j++) {
-      const pt = pts[j]!;
-      path.lineTo(lx + pt.x * lw, ly + pt.y * lh);
-    }
-
-    if (tool === 'eraser') {
-      const paint = makePaint(1, 2, BlendMode.Clear);
-      canvas.drawPath(path, paint);
-    } else if (tool === 'neon') {
-      canvas.drawPath(path, makePaint(0.15, 3, BlendMode.Plus));
-      canvas.drawPath(path, makePaint(0.3, 2, BlendMode.Plus));
-      canvas.drawPath(path, makePaint(1, 1, BlendMode.SrcOver));
-    } else if (tool === 'highlighter') {
-      canvas.drawPath(path, makePaint(0.3, 1.8, BlendMode.Multiply));
-    } else if (tool === 'marker') {
-      canvas.drawPath(path, makePaint(0.6, 1.25, BlendMode.SrcOver));
-    } else {
-      canvas.drawPath(path, makePaint(1, 1, BlendMode.SrcOver));
-    }
-  }
-
-  canvas.restore(); // saveLayer → composite buffer
-  canvas.restore();
-}
-
 /**
  * Render a single image composition (poster/look frame) to a PNG file
  * using an offscreen Skia surface. This is the JS fallback for the native
@@ -1171,7 +1012,9 @@ export async function jsExportImage(
   let surface: SkSurface | null = null;
   let snapshot: SkImage | null = null;
   let typefaces = new Map<string, SkTypeface>();
+  let emojiResources: ReturnType<typeof loadDrawingEmojiResources> | undefined;
   try {
+    emojiResources = loadDrawingEmojiResources(visibleLayers);
     typefaces = await loadTextStyleTypefaces(visibleLayers);
     surface = Skia.Surface.MakeOffscreen(canvasW, canvasH) as SkSurface | null;
     if (!surface) {
@@ -1212,7 +1055,7 @@ export async function jsExportImage(
           drawDecorativeLayer(canvas, layer, canvasW, canvasH);
           break;
         case 'draw':
-          drawDrawLayer(canvas, layer, canvasW, canvasH);
+          drawDrawingLayer(canvas, layer, canvasW, canvasH, emojiResources);
           break;
         // Unsupported visible objects are rejected before rendering starts.
         default:
@@ -1249,6 +1092,7 @@ export async function jsExportImage(
     snapshot?.dispose();
     surface?.dispose();
     for (const typeface of typefaces.values()) typeface.dispose();
+    if (emojiResources) for (const svg of emojiResources.values()) svg.dispose();
     releaseImageResources(images, (image) => image.dispose());
   }
 }

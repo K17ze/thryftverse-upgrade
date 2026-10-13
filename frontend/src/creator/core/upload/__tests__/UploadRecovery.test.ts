@@ -80,7 +80,7 @@ beforeEach(() => {
   vi.mocked(AsyncStorage.getItem).mockImplementation(async (k) => storage.get(k) ?? null);
   vi.mocked(AsyncStorage.setItem).mockImplementation(async (k, value) => { storage.set(k, value); });
   vi.mocked(fetchJson).mockResolvedValue({
-    asset: { id: 'media-1', status: 'published', canonicalUrl },
+    asset: { id: 'media-1', status: 'published', publishable: true, canonicalUrl },
   });
 });
 
@@ -154,6 +154,27 @@ describe('upload crash recovery', () => {
 });
 
 describe('upload attempt recovery', () => {
+  it('retains a confirming multipart draft while delivery is unconfirmed, then resumes to the canonical URL', async () => {
+    const sourceUrl = 'https://cdn.example.test/unmoderated.mp4';
+    vi.mocked(fetchJson).mockResolvedValue({
+      asset: { id: 'media-1', status: 'published', publishable: false, canonicalUrl: null },
+    });
+    vi.spyOn(MultipartUploader.prototype, 'initiate').mockResolvedValue(session());
+    vi.spyOn(MultipartUploader.prototype, 'resume').mockResolvedValue({
+      publicUrl: sourceUrl, finalizationId: 'fin-1', mediaAssetId: 'media-1',
+    });
+    const manager = createManager(seed([job()]));
+    await manager.processQueue(); await vi.advanceTimersByTimeAsync(3_000);
+    expect((await manager.getJobs('project-1'))[0]).toMatchObject({ status: 'confirming' });
+    expect((await manager.getJobs('project-1'))[0].remoteUrl).toBeUndefined();
+    manager.pauseJob('job-1'); await vi.advanceTimersByTimeAsync(0);
+    expect((await manager.getJobs('project-1'))[0]).toMatchObject({ status: 'paused', session: expect.any(Object) });
+    vi.mocked(fetchJson).mockResolvedValue({ asset: { id: 'media-1', status: 'published', publishable: true, canonicalUrl } });
+    await manager.resumeJob('job-1'); await vi.advanceTimersByTimeAsync(3_000);
+    expect((await manager.getJobs('project-1'))[0]).toMatchObject({ status: 'completed', remoteUrl: canonicalUrl });
+    expect((await manager.getJobs('project-1'))[0].remoteUrl).not.toBe(sourceUrl);
+  });
+
   it('reuses a checkpointed multipart session and ETags on an in-run retry', async () => {
     const initiate = vi.spyOn(MultipartUploader.prototype, 'initiate')
       .mockImplementation(async () => session());
@@ -468,7 +489,7 @@ describe('single-PUT intent checkpoint', () => {
           finalization: { id: 'fin-9', status: 'finalized', mediaAsset: { id: 'media-9' } },
         } as never;
       }
-      return { asset: { id: 'media-9', status: 'published', canonicalUrl } } as never;
+      return { asset: { id: 'media-9', status: 'published', publishable: true, canonicalUrl } } as never;
     });
     const { putFile } = await import('../../../../platform/media/nativeUploadTransport');
     vi.mocked(putFile).mockResolvedValue(undefined as never);
