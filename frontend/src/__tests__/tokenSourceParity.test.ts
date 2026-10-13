@@ -5,7 +5,7 @@
  * token source (tokens/tokens.json → theme/coreTokens.generated.ts).
  * Call sites are intentionally NOT migrated (wave-27 C brief) — this test is
  * the explicit source-vs-hand-file drift check, so a hand-edit to any covered
- * token fails here and in `node scripts/tokens/compile.mjs --check`.
+ * token fails here and in `npm run tokens:check`.
  *
  * Change tokens in tokens/tokens.json and recompile — never hand-edit the
  * generated module or patch the mirrors out of sync with the source.

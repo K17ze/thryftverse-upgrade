@@ -225,8 +225,8 @@ function emitMobileTs() {
   const out = [];
   out.push('/**');
   out.push(' * GENERATED FILE — DO NOT EDIT.');
-  out.push(` * Compiled by scripts/tokens/compile.mjs from tokens/tokens.json (${SRC.meta.name}@${SRC.meta.version}).`);
-  out.push(' * Regenerate: node scripts/tokens/compile.mjs · drift gate: --check (CI: token-drift job).');
+  out.push(` * Compiled by packages/tokens/bin/compile.mjs from tokens/tokens.json (${SRC.meta.name}@${SRC.meta.version}).`);
+  out.push(' * Regenerate: npm run tokens:compile (node packages/tokens/bin/compile.mjs) · drift gate: npm run tokens:check (CI: token-drift job).');
   out.push(` * source-content-sha256: ${HASH}`);
   out.push(' *');
   out.push(' * This is the machine-checkable mobile mirror of the compiled token source.');

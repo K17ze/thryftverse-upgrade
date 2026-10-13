@@ -297,10 +297,7 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-  --radius-rail: 18px;
   --radius-chat: 20px;
-  --radius-sheet: 20px;
-  --radius-xxl: 24px;
   --radius-full: 999px;
   /* @thryft-tokens:end radius */
 
@@ -377,14 +374,18 @@
   --text-body--line-height: 22px;
   --text-body--letter-spacing: -0.2px;
   --text-body--font-weight: 400;
-  /* Rung 4 — title, 20px/700. Section and module headers, the only title
+  /* Rung 4 — title, 20px/600. Section and module headers, the only title
      size outside a tile. section-title and module-title were the same job
      at 17/600 and 20/600; one role, and it steps a clear 4px-plus above
-     the commerce rung instead of sitting on top of it. */
+     the commerce rung instead of sitting on top of it. The token declared
+     700 at wave-40, but ~9 in 10 call sites stack `font-semibold` over it
+     and utility order lets that class win — the product has always
+     rendered this rung at 600, and rule 3 (≤1 weight-700 object per
+     browse viewport) prefers it. The token now states what ships. */
   --text-section-title: 20px;
   --text-section-title--line-height: 26px;
   --text-section-title--letter-spacing: -0.44px;
-  --text-section-title--font-weight: 700;
+  --text-section-title--font-weight: 600;
 
   /* The commerce rung — 16px, and the only size permitted inside the
      body/title window, because inside a tile it is not a third voice: a
@@ -449,6 +450,20 @@
   --text-editorial-hero--line-height: 58px;
   --text-editorial-hero--letter-spacing: -0.8px;
   --text-editorial-hero--font-weight: 700;
+  /* Long-form reading role — 17px/28px (1.65), the only role in the scale
+     whose job is to be read for several minutes rather than scanned. It is
+     NOT a fourth editorial serif role: it carries no display face, it sits
+     under the serif subheads and pull quotes that use --text-editorial-title,
+     and it exists because 15px/22 is UI scanning type. A 5-minute article set
+     at 15/22 across 672px is the reason a generated page reads as generated.
+     Benchmark band as of 2026-10: Substack body 19/1.5, Medium 21/1.59,
+     Vinted/Grailed long-form 16-17/1.6; 17/28 is the middle of it and the
+     smallest size that clears the product's own 16px UI rungs by a real step.
+     Used by the Galleria article renderer only (one surface, censused). */
+  --text-prose: 17px;
+  --text-prose--line-height: 28px;
+  --text-prose--letter-spacing: 0px;
+  --text-prose--font-weight: 400;
   /* Wordmark — the brand mark is a role, not display copy (mirrors the
      mobile screens' `wordmark` style): Inter extrabold, tighter tracking
      than any display size. `wordmark` is the chrome size (header, gate
@@ -551,8 +566,20 @@
    Base
    ============================================================================ */
 
-* {
-  border-color: var(--border);
+/* The house hairline colour, declared inside the base layer. Written unlayered
+ * it sat above Tailwind's utilities — the cascade puts unlayered author rules
+ * after every @layer — so anything that asked for `border-transparent` (a fill
+ * now, an edge only when focused) was painted with a 1px --border line anyway.
+ * That is the mechanism behind "the box has its outline drawn twice": the search
+ * field, the message composer and the filter fields all carried a stroke over
+ * their own fill. Inside @layer base the default still fills in for every bare
+ * `border`, and an explicit colour utility now means what it says. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
 }
 
 html {
@@ -790,6 +817,14 @@ body {
   pointer-events: none;
 }
 
+/* The hairline is worth drawing when the box *is* the media. A contain-fit
+   image that has loaded is smaller than its box, so inset:0 would trace the
+   empty canvas beside the subject and read as a frame no design drew — the
+   same reason AppImage drops the mat there. appimg-unframed is that signal. */
+.appimg-unframed::after {
+  box-shadow: none;
+}
+
 /* ============================================================================
    Dual-thumb range slider — components/ui/RangeSlider.tsx. Two overlaid
    native inputs carry the semantics (slider role, arrow/PageUp/Home/End
@@ -900,6 +935,38 @@ h2 {
   text-wrap: balance;
 }
 
+/* Drop cap — the opening letter of a Galleria story's first paragraph, set in
+   the display face and floated into three lines of measure. It is the oldest
+   piece of editorial furniture there is, and it is the single fastest signal
+   on a page that what follows is an article written for reading rather than a
+   description block generated for a card. Float only from the tablet width
+   up: at 390px a 3.1em letter eats a third of the measure and the paragraph
+   becomes a column of short lines, which is worse than not doing it at all.
+   `initial-letter` is still not safe cross-browser, so the float is the
+   portable form; the negative bottom margin pulls the letter into the
+   baseline grid instead of leaving a gap under it. */
+@media (min-width: 768px) {
+  .galleria-lede::first-letter {
+    float: left;
+    font-family: var(--font-playfair), Georgia, serif;
+    font-size: 3.1em;
+    font-weight: 700;
+    line-height: 0.78;
+    margin: 0.05em 0.08em -0.1em 0;
+    color: var(--text-primary);
+  }
+}
+
+/* Article line-breaking — a one-word last line (or a lone last line of one
+   word) is the most legible sign that a block of text was flowed without
+   care. `pretty` runs the browser's own widow/orow algorithm inside the
+   article column only; `balance` above is a heading tool and would wrap a
+   paragraph at its widest point, which is the wrong strategy for copy. */
+.galleria-prose p,
+.galleria-prose li {
+  text-wrap: pretty;
+}
+
 /* Hide scrollbar utility for horizontal rails */
 .no-scrollbar {
   -ms-overflow-style: none;
@@ -921,6 +988,23 @@ h2 {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+/* Clamp that also RESERVES its budget. `.clamp-2` bounds how much text may
+   appear; this one also fixes how much vertical space the block occupies,
+   sized from the type role it belongs to. It exists because a listing grid
+   aligns by construction or not at all: with a bounding clamp only, a
+   one-line title reserved 21px and a two-line title reserved 42px, and the
+   price that follows them sat 21-36px apart across a single row. Measured in
+   docs/research/uiux-parity-2026-10/97-root-cause-diagnosis-2026-10-12.md
+   (§RC3); the same instrument measured 0px on eBay's SRP and 2px on Depop's.
+   Top-aligned on purpose: the first line of every identity sits at the same
+   height, and so does the value below it. */
+.identity-budget {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(var(--text-item-title--line-height) * 2);
 }
 .clamp-3 {
   display: -webkit-box;
