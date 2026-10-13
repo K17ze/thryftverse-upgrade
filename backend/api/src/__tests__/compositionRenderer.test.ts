@@ -476,6 +476,29 @@ describe('renderComposition — video path', () => {
     expect(vf).toContain('Hello world');
   });
 
+  it.each(['#ffffff:fontsize=200', '#ffffff,negate', 'url(#paint)'])('refuses legacy text color %s before encoding', async textColor => {
+    const doc = videoDocWithLayers([{ id: 'caption', type: 'text',
+      x: 0.5, y: 0.5, width: 0.8, height: 0.12, scale: 1, rotation: 0,
+      zIndex: 1, hidden: false, opacity: 1,
+      payload: { text: 'Caption', textColor, fontSize: 48 },
+    }], { videoDurationMs: 10000 });
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).toBeNull();
+    expect(ffmpegMock.runFfmpeg).not.toHaveBeenCalled();
+  });
+
+  it.each([['#0f0', '0x00ff00'], ['#0f08', '0x00ff0088'], ['#00ff0080', '0x00ff0080']])(
+    'passes the authored %s color to legacy video text', async (textColor, expected) => {
+      const doc = videoDocWithLayers([{ id: 'caption', type: 'text',
+        x: 0.5, y: 0.5, width: 0.8, height: 0.12, scale: 1, rotation: 0,
+        zIndex: 1, hidden: false, opacity: 1,
+        payload: { text: 'Caption', textColor, fontSize: 48 },
+      }], { videoDurationMs: 10000 });
+      expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+      const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+      expect(args[args.indexOf('-vf') + 1]).toContain(`fontcolor=${expected}:fontsize=`);
+    },
+  );
+
   it('burns sticker overlays into the video via the overlay filter', async () => {
     const doc = videoDocWithLayers(
       [

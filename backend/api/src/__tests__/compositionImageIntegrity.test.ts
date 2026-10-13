@@ -128,6 +128,59 @@ describe('composition image integrity with real pixel compositing', () => {
     expect(await renderComposition(document(), photo, options)).toBeNull();
   });
 
+  it('rejects a color that inserts an unauthored shape into an overlay', async () => {
+    const doc = document();
+    const shape = layer('shape');
+    Object.assign(shape, { type: 'decorative', zIndex: 1, payload: {
+      shape: 'square', fillColor: 'none',
+      color: '#ffffff"/><rect width="1080" height="1080" fill="#00ff00"/><path stroke="none',
+    } });
+    doc.pages[0].layers.push(shape);
+    const result = await renderComposition(doc, photo, options);
+    expect(result === null).toBe(true);
+  });
+
+  it.each([
+    ['text', 'textColor'], ['text', 'backgroundColor'],
+    ['question', 'backgroundColor'], ['question', 'textColor'],
+    ['countdown', 'color'], ['countdown', 'textColor'],
+    ['link', 'backgroundColor'], ['link', 'textColor'],
+    ['hashtag', 'backgroundColor'], ['hashtag', 'textColor'],
+    ['decorative', 'fillColor'],
+  ])('refuses a paint-server reference in %s.%s instead of publishing a partial image', async (type, field) => {
+    const doc = document();
+    const overlay = layer('overlay');
+    Object.assign(overlay, { type, zIndex: 1, payload: {
+      text: 'Caption', shape: 'square', [field]: 'url(https://example.com/paint.svg#pattern)',
+    } });
+    doc.pages[0].layers.push(overlay);
+    expect(await renderComposition(doc, photo, options)).toBeNull();
+  });
+
+  it.each(['color', 'gradient'])('refuses external paint in the %s background', async type => {
+    const doc = document();
+    Object.assign(doc.canvas.background, { type,
+      value: type === 'color' ? 'url(#foreign)' : '#0000ff',
+      gradientStops: [{ position: 0, color: '#0000ff' }, { position: 1, color: 'url(#foreign)' }],
+    });
+    expect(await renderComposition(doc, photo, options)).toBeNull();
+    expect(fetchMedia).not.toHaveBeenCalled();
+  });
+
+  it('preserves a valid translucent authored color over receipt-bound media', async () => {
+    const doc = document(); const shape = layer('shape');
+    Object.assign(shape, { type: 'decorative', zIndex: 1,
+      payload: { shape: 'square', fillColor: 'rgba(0,255,0,0.5)', color: 'transparent' } });
+    doc.pages[0].layers.push(shape);
+    const result = await renderComposition(doc, photo, options);
+    expect(result).not.toBeNull();
+    const { data, info } = await sharp(result!.buffer).raw().toBuffer({ resolveWithObject: true });
+    const pixel = [...data.subarray((540 * info.width + 540) * info.channels, (540 * info.width + 540) * info.channels + 3)];
+    expect(pixel[0]).toBeGreaterThan(120); expect(pixel[0]).toBeLessThan(140);
+    expect(pixel[1]).toBeGreaterThan(120); expect(pixel[1]).toBeLessThan(140);
+    expect(pixel[2]).toBeLessThan(10);
+  });
+
   it('resolves registry blur and mask sources while retaining the receipt allowlist', async () => {
     const doc = { ...document(), assetRegistry: { bg: { uri: background }, cutout: { uri: mask } } };
     Object.assign(doc.canvas.background, { type: 'blur', value: '#1a1a1a', blurAssetId: 'bg', blurRadius: 10 });

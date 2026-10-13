@@ -27,6 +27,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { renderAuthoredText } from './creatorTextRenderer.js';
 import { renderDrawingLayer } from './drawingRenderer.js';
+import { svgSolidColor } from './svgSolidColor.js';
 import { logger } from '../logger.js';
 import { fetchPinnedRemoteMedia } from '../safeRemoteMediaFetch.js';
 import { runFfmpeg, runFfmpegStreaming } from './ffmpeg.js';
@@ -1191,7 +1192,7 @@ function creatorColorToRgba(color: unknown, fallback = 'rgba(255,255,255,1)'): s
 // ── Background ─────────────────────────────────────────────────────────
 
 function buildBackgroundSvg(width: number, height: number, bg: CompositionBackground): Buffer {
-  const value = bg.value || '#1a1a1a';
+  const value = svgSolidColor(bg.value, '#1a1a1a');
   let defs = '';
   let body = '';
   if (bg.type === 'gradient') {
@@ -1206,7 +1207,7 @@ function buildBackgroundSvg(width: number, height: number, bg: CompositionBackgr
     const x2 = (Math.cos(rad) * 0.5 + 0.5) * 100;
     const y2 = (Math.sin(rad) * 0.5 + 0.5) * 100;
     const stopSvg = stops
-      .map((s) => `<stop offset="${(clamp(s.position, 0, 1) * 100).toFixed(2)}%" stop-color="${s.color}"/>`)
+      .map((s) => `<stop offset="${(clamp(s.position, 0, 1) * 100).toFixed(2)}%" stop-color="${svgSolidColor(s.color, value)}"/>`)
       .join('');
     defs = `<linearGradient id="bg" x1="0%" y1="0%" x2="${x2}%" y2="${y2}%">${stopSvg}</linearGradient>`;
     body = `<rect width="${width}" height="${height}" fill="url(#bg)"/>`;
@@ -1367,7 +1368,7 @@ function buildTextLayerSvg(
 
   const fill = p['fill'] !== undefined
     ? creatorColorToRgba(p['fill'], 'rgba(255,255,255,1)')
-    : (str(p['textColor'], '#ffffff') || '#ffffff');
+    : svgSolidColor(p['textColor'], '#ffffff');
 
   const bold = bool(p['bold'], false);
   const italic = bool(p['italic'], false);
@@ -1406,7 +1407,7 @@ function buildTextLayerSvg(
     const padY = num(bgC['paddingY'], 4);
     bgRect = `<rect x="${-padX}" y="${startY - fontPx - padY}" width="${layerW + padX * 2}" height="${totalTextHeight + padY * 2}" rx="${bgRadius}" fill="${creatorColorToRgba(bgC['color'], 'rgba(0,0,0,0)')}" opacity="${num((bgC['color'] as Record<string, unknown> | undefined)?.['a'] ?? 1, 1)}"/>`;
   } else if (p['backgroundColor'] !== undefined) {
-    bgRect = `<rect x="0" y="${startY - fontPx}" width="${layerW}" height="${totalTextHeight + 8}" rx="4" fill="${str(p['backgroundColor'], 'transparent')}"/>`;
+    bgRect = `<rect x="0" y="${startY - fontPx}" width="${layerW}" height="${totalTextHeight + 8}" rx="4" fill="${svgSolidColor(p['backgroundColor'], 'transparent')}"/>`;
   }
 
   const textLines = lines.map((line, i) => {
@@ -1449,17 +1450,17 @@ function buildStickerLayerSvg(
     }
     case 'question': {
       const prompt = str(p['prompt'], 'Ask me');
-      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="${str(p['backgroundColor'], '#9b0202')}"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.3)}" fill="${str(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(prompt)}</text>`;
+      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="${svgSolidColor(p['backgroundColor'], '#9b0202')}"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.3)}" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(prompt)}</text>`;
       break;
     }
     case 'countdown': {
       const label = str(p['label'], 'Countdown');
-      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="${str(p['color'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.32)}" font-weight="700" fill="${str(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(label)}</text>`;
+      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="${svgSolidColor(p['color'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.32)}" font-weight="700" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(label)}</text>`;
       break;
     }
     case 'link': {
       const cta = str(p['ctaText'], 'Link');
-      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="${str(p['backgroundColor'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.45)}" font-weight="600" fill="${str(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(cta)}</text>`;
+      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="${svgSolidColor(p['backgroundColor'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.45)}" font-weight="600" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(cta)}</text>`;
       break;
     }
     case 'location': {
@@ -1469,7 +1470,7 @@ function buildStickerLayerSvg(
     }
     case 'hashtag': {
       const tag = '#' + str(p['tag'], 'tag');
-      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="${str(p['backgroundColor'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.42)}" font-weight="600" fill="${str(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(tag)}</text>`;
+      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="${svgSolidColor(p['backgroundColor'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.42)}" font-weight="600" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(tag)}</text>`;
       break;
     }
     case 'emojiSlider': {
@@ -1480,8 +1481,8 @@ function buildStickerLayerSvg(
     }
     case 'decorative': {
       const shape = str(p['shape'], 'circle');
-      const color = str(p['color'], '#ffffff');
-      const fillColor = p['fillColor'] !== undefined ? str(p['fillColor']) : 'none';
+      const color = svgSolidColor(p['color'], '#ffffff');
+      const fillColor = svgSolidColor(p['fillColor'], 'none', true);
       if (shape === 'circle') {
         content = `<circle cx="${layerW / 2}" cy="${layerH / 2}" r="${Math.min(layerW, layerH) / 2}" fill="${fillColor}" stroke="${color}" stroke-width="3"/>`;
       } else if (shape === 'square') {
@@ -1803,8 +1804,12 @@ function drawtextFontColor(layer: CompositionLayer): string {
     const hex = `0x${toHex2(r)}${toHex2(g)}${toHex2(b)}`;
     return a < 1 ? `${hex}@${a.toFixed(3)}` : hex;
   }
-  const hex = str(p['textColor'], '#ffffff') || '#ffffff';
-  return `0x${hex.replace(/^#/, '')}`;
+  const hex = p['textColor'] === undefined ? '#ffffff' : p['textColor'];
+  if (typeof hex !== 'string' || !/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) {
+    throw new Error('Legacy video text requires a hexadecimal color');
+  }
+  const digits = hex.slice(1);
+  return `0x${digits.length < 6 ? [...digits].map(digit => digit + digit).join('') : digits}`;
 }
 
 /**

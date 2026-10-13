@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { creatorEmojiArtwork } from './creatorEmojiArtwork.js';
 import { layoutEmojiStamps } from './emojiStampLayout.js';
+import { svgSolidColor } from './svgSolidColor.js';
 
 interface DrawingLayer {
   width: number; height: number; scale: number; opacity: number;
@@ -12,9 +13,6 @@ function finite(value: unknown, fallback: number): number {
   if (value === undefined) return fallback;
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Invalid drawing geometry');
   return value;
-}
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /** Matches the creator's Catmull-Rom path in normalized drawing space. */
@@ -76,7 +74,7 @@ export async function renderDrawingLayer(layer: DrawingLayer, canvasWidth: numbe
       image = await sharp(image).composite([{ input, blend: 'over' }]).png().toBuffer();
       continue;
     }
-    const color = escapeAttribute(typeof stroke['color'] === 'string' ? stroke['color'] : '#ffffff');
+    const color = svgSolidColor(stroke['color'], '#ffffff');
     const d = pathData(points);
     type Pass = { width: number; alpha: number; blend: 'over' | 'add' | 'multiply' | 'dest-out' };
     const passes: Pass[] = tool === 'eraser' ? [{ width: 2, alpha: 1, blend: 'dest-out' }]
