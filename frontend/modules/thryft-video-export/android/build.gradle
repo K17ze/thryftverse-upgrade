@@ -151,8 +151,11 @@ dependencies {
   // Media3 Transformer — the flagship-grade export pipeline (CapCut/VN
   // equivalent on Android). media3-transformer drives the encode;
   // media3-effect provides SpeedChangeEffect / OverlayEffect /
-  // Presentation; media3-muxer is the MP4 writer Transformer's InAppMuxer
-  // defaults to.
+  // Presentation; media3-muxer is the writer Transformer builds internally
+  // (InAppMp4Muxer wrapping androidx.media3.muxer.Mp4Muxer - verified with
+  // javap against the 1.8.0 classes). Mp4Muxer.Builder does expose
+  // setAttemptStreamableOutputEnabled, but no Transformer.Builder setter
+  // reaches it, which is what Mp4FastStart exists for.
   def media3Version = "1.8.0"
   implementation "androidx.media3:media3-transformer:$media3Version"
   implementation "androidx.media3:media3-effect:$media3Version"
@@ -163,6 +166,10 @@ dependencies {
   implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
   // ImmutableList used by the Effects/overlay APIs.
   implementation "com.google.guava:guava:33.4.0-android"
+
+  // JVM unit tests: Mp4FastStartTest builds synthetic MP4s and verifies the
+  // byte offsets it reads back. No device, no instrumentation.
+  testImplementation "junit:junit:4.13.2"
 }
 
 tasks.register('prepareHeaders', Copy) {

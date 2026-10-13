@@ -40,6 +40,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
+import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -78,6 +79,8 @@ object VideoExportPipeline {
   private const val CHUNK_MS = 33.0
 
   private const val PROGRESS_POLL_MS = 250L
+
+  private const val TAG = "ThryftVideoExport"
 
   /** A slice of the output timeline. */
   data class Segment(
@@ -196,8 +199,23 @@ object VideoExportPipeline {
     } finally {
       extractor.release()
     }
+    applyFastStart(outputFile)
     session.progress = 1.0
     return buildResult(outputFile)
+  }
+
+  /**
+   * Makes the finished file start with its `moov` box. Never fails an
+   * export: whatever [Mp4FastStart] declines to do, the file the muxer or
+   * transformer produced is returned unchanged and the reason is logged.
+   */
+  private fun applyFastStart(outputFile: File) {
+    when (val outcome = Mp4FastStart.apply(outputFile)) {
+      is Mp4FastStart.Outcome.Applied ->
+        Log.i(TAG, "fast-start applied: ${outcome.reason} (offsets +${outcome.shiftBytes})")
+      is Mp4FastStart.Outcome.Unchanged ->
+        Log.i(TAG, "fast-start skipped: ${outcome.reason}")
+    }
   }
 
   // MARK: - Transcode / compose (Media3 Transformer)
@@ -242,14 +260,16 @@ object VideoExportPipeline {
         // Transformer must be driven from a thread with a Looper — the
         // main dispatcher guarantees one.
         withContext(Dispatchers.Main) {
-          suspendCancellableCoroutine<VideoExportResult> { continuation ->
+          suspendCancellableCoroutine<Unit> { continuation ->
             val transformer = Transformer.Builder(context)
               // Media3 1.5+ replaced the single setListener with a listener
               // list; addListener is the only supported registration.
               .addListener(object : Transformer.Listener {
                 override fun onCompleted(c: Composition, result: ExportResult) {
                   session.progress = 1.0
-                  continuation.resume(buildResult(outputFile))
+                  // Only the completion is resumed here. The file rewrite
+                  // below must not run on the transformer's looper thread.
+                  continuation.resume(Unit)
                 }
 
                 override fun onError(
@@ -275,6 +295,12 @@ object VideoExportPipeline {
             }
           }
         }
+
+        // Fast-start rewrite. Deliberately outside the main-dispatcher
+        // block: it streams the whole file, and the transformer's looper
+        // thread is not where that belongs.
+        withContext(Dispatchers.IO) { applyFastStart(outputFile) }
+        buildResult(outputFile)
       } finally {
         poller.cancel()
       }
