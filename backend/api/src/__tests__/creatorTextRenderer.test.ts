@@ -53,6 +53,10 @@ describe('authored text server pixels', () => {
     doc.payload.fontFamilyId = 'Inter_400Regular'; doc.payload.text = '<span foreground="red">Your words</span>';
     expect((await alphaBounds(await renderAuthoredText(doc, 360, 450))).visible).toBeGreaterThan(100);
   });
+  it('rejects an undersized authoring reference before it can inflate glyph allocations', async () => {
+    const doc = layer(); doc.payload.fontReferenceWidth = 0.000001;
+    await expect(renderAuthoredText(doc, 1080, 1350)).rejects.toThrow('authoring width');
+  });
 
   it('retains an outline when the fill is transparent and applies opacity once', async () => {
     const doc = layer(); doc.payload.fill = { r: 1, g: 1, b: 1, a: 0 };

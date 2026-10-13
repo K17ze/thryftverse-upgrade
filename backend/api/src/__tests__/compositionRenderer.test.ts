@@ -541,6 +541,64 @@ describe('renderComposition — video path', () => {
     expect(fsMock.readFile).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('refuses a required drawing overlay with no renderable document (animated=%s)', async animated => {
+    const doc = videoDocWithLayers([{ id: 'draw', type: 'draw', x: 0.5, y: 0.5, width: 1, height: 1,
+      scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1, payload: {},
+      keyframes: animated ? [{ property: 'scale', timeMs: 0, value: 1 }, { property: 'scale', timeMs: 1000, value: 2 }] : [],
+    }], { videoDurationMs: 10000 });
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).toBeNull();
+    expect(ffmpegMock.runFfmpeg).not.toHaveBeenCalled();
+    expect(fsMock.readFile).not.toHaveBeenCalled();
+    expect(fsMock.rm).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([false, true])('uses the drawing rasterizer for required video ink (animated=%s)', async animated => {
+    const doc = videoDocWithLayers([{ id: 'draw', type: 'draw', x: 0.5, y: 0.5, width: 0.3, height: 0.3,
+      scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,
+      payload: { strokes: [{ tool: 'pen', color: '#ffffff', width: 4, sourceWidth: 320,
+        points: [{ x: 0.2, y: 0.5 }, { x: 0.8, y: 0.5 }] }] },
+      keyframes: animated ? [{ property: 'scale', timeMs: 0, value: 1 }, { property: 'scale', timeMs: 1000, value: 2 }] : [],
+    }], { videoDurationMs: 10000 });
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+    expect(ffmpegMock.runFfmpeg).toHaveBeenCalledOnce();
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    expect(args).toContain('-filter_complex'); expect(args.join(' ')).toContain('overlay=');
+    const pngWrites = fsMock.writeFile.mock.calls.filter(([, bytes]) => Buffer.isBuffer(bytes) && bytes[0] === 0x89);
+    expect(pngWrites).toHaveLength(1);
+  });
+
+  it('rejects a failed sticker group and cleans an earlier prepared overlay instead of dropping it', async () => {
+    const base = { x: 0.5, y: 0.5, width: 0.4, height: 0.1, scale: 1, rotation: 0, hidden: false, opacity: 1 };
+    const doc = videoDocWithLayers([
+      { ...base, id: 'valid', type: 'mention', zIndex: 1, payload: { username: 'creator' }, timeRange: { startMs: 0, endMs: 10000 } },
+      { ...base, id: 'invalid', type: 'decorative', zIndex: 2, payload: { shape: 'circle', color: '"' },
+        timeRange: { startMs: 1000, endMs: 2000 } },
+    ], { videoDurationMs: 10000 });
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).toBeNull();
+    expect(ffmpegMock.runFfmpeg).not.toHaveBeenCalled(); expect(fsMock.readFile).not.toHaveBeenCalled();
+    const overlayPaths = fsMock.writeFile.mock.calls.map(([file]) => file).filter(file => String(file).includes('comp-overlay-'));
+    expect(overlayPaths).toHaveLength(1);
+    expect(fsMock.rm).toHaveBeenCalledWith(overlayPaths[0], { force: true });
+  });
+
+  it('rejects authored overlays when source dimensions could not be measured', async () => {
+    ffprobeMock.probeMedia.mockRejectedValue(new Error('Probe unavailable'));
+    const doc = videoDocWithLayers([{ id: 'text', type: 'text', x: 0.5, y: 0.5, width: 1, height: 0.1,
+      scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1, payload: { text: 'Keep this text' } }]);
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).toBeNull();
+    expect(ffmpegMock.runFfmpeg).not.toHaveBeenCalled();
+  });
+
+  it.each([{ hidden: true }, { opacity: 0 }, { payload: { opacity: 0 } }])(
+    'keeps intentionally invisible overlays out of required rendering %j', async state => {
+      const doc = videoDocWithLayers([{ id: 'draw', type: 'draw', x: 0.5, y: 0.5, width: 1, height: 1,
+        scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1, payload: {}, ...state }],
+      { speed: 2, videoDurationMs: 10000 });
+      expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+      expect(ffmpegMock.runFfmpeg).toHaveBeenCalledOnce();
+    },
+  );
+
   it('rasterizes authored text with the bundled face instead of a generic drawtext font', async () => {
     const doc = videoDocWithLayers([{ id: 'authored', type: 'text', x: 0.5, y: 0.2, width: 0.8, height: 0.2,
       scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,

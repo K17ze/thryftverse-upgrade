@@ -7,6 +7,7 @@ import {
   assertMediaAssetTransition,
   canTransitionMediaAsset,
   resolveMediaProcessingOutcome,
+  mediaAssetDelivery,
   type MediaAssetStatus,
 } from '../lib/mediaLifecycle.js';
 import { deleteObject } from '../lib/s3.js';
@@ -109,7 +110,14 @@ const processingResultSchema = z.object({
   })).max(20).default([]),
 });
 
+function assetDelivery(row: MediaAssetRow) {
+  return mediaAssetDelivery({ status: row.status, canonicalUrl: row.canonical_url,
+    scanStatus: row.scan_status, moderationStatus: row.moderation_status, processingStatus: row.processing_status });
+}
+
 function serializeAsset(row: MediaAssetRow) {
+  const delivery = assetDelivery(row);
+  const ready = delivery.publishable;
   return {
     id: row.id,
     finalizationId: row.upload_finalization_id,
@@ -125,19 +133,18 @@ function serializeAsset(row: MediaAssetRow) {
       : Number(row.detected_size_bytes),
     checksumSha256: row.checksum_sha256,
     status: row.status,
+    publishable: delivery.publishable,
     scanStatus: row.scan_status,
     moderationStatus: row.moderation_status,
     processingStatus: row.processing_status,
-    canonicalUrl: row.status === 'publishable' || row.status === 'published'
-      ? row.canonical_url
-      : null,
+    canonicalUrl: delivery.canonicalUrl,
     // For video, canonicalUrl is the HLS master playlist — surfaces that
     // need a still (posterUrl) or a progressive file (downloadUrl) must
     // not reuse it.
-    posterUrl: typeof row.metadata?.posterUrl === 'string'
+    posterUrl: ready && typeof row.metadata?.posterUrl === 'string'
       ? row.metadata.posterUrl
       : null,
-    downloadUrl: row.status === 'publishable' || row.status === 'published'
+    downloadUrl: ready
       ? row.original_object_url
       : null,
     width: row.width,
@@ -610,11 +617,7 @@ export const registerMediaAssetRoutes = ({
         reply.code(403);
         return { ok: false, error: 'Access denied' };
       }
-      if (asset.status === 'published') {
-        await client.query('COMMIT');
-        return { ok: true, replayed: true, asset: serializeAsset(asset) };
-      }
-      if (asset.status !== 'publishable' || !asset.canonical_url) {
+      if (!assetDelivery(asset).publishable) {
         await client.query('ROLLBACK');
         reply.code(409);
         return {
@@ -622,6 +625,10 @@ export const registerMediaAssetRoutes = ({
           error: 'Media must pass processing and moderation before publication',
           status: asset.status,
         };
+      }
+      if (asset.status === 'published') {
+        await client.query('COMMIT');
+        return { ok: true, replayed: true, asset: serializeAsset(asset) };
       }
       assertMediaAssetTransition(asset.status, 'published');
       const updated = await client.query<MediaAssetRow>(
@@ -669,7 +676,8 @@ export const registerMediaAssetRoutes = ({
         reply.code(404);
         return { ok: false, error: 'Media asset not found' };
       }
-      if (asset.owner_id !== actorUserId || asset.status !== 'published') {
+      if (asset.owner_id !== actorUserId || asset.status !== 'published'
+        || !assetDelivery(asset).publishable) {
         await client.query('ROLLBACK');
         reply.code(409);
         return { ok: false, error: 'Only published media owned by the actor can be bound' };

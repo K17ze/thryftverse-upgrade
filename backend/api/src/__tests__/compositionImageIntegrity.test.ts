@@ -85,6 +85,29 @@ describe('composition image integrity with real pixel compositing', () => {
     expect(await renderComposition(doc, photo, options)).toBeNull();
   });
 
+  it('refuses a required drawing layer without a renderable document instead of returning only the photo', async () => {
+    const doc = document();
+    const drawing = layer('draw'); Object.assign(drawing, { type: 'draw', zIndex: 1, payload: {} });
+    doc.pages[0].layers.push(drawing);
+    expect(await renderComposition(doc, photo, options)).toBeNull();
+  });
+
+  it('composites scaled ink and erasing through the canonical image path without erasing the photo', async () => {
+    const doc = document(); const drawing = layer('draw');
+    const strokes = [{ tool: 'pen', color: '#ffffff', width: 10, sourceWidth: 100, opacity: 1,
+      points: [{ x: 0.2, y: 0.5 }, { x: 0.8, y: 0.5 }] },
+    { tool: 'eraser', color: '#000000', width: 10, sourceWidth: 100, opacity: 1,
+      points: [{ x: 0.5, y: 0.2 }, { x: 0.5, y: 0.8 }] }];
+    Object.assign(drawing, { type: 'draw', zIndex: 1, payload: { strokes, opacity: 1 } });
+    doc.pages[0].layers.push(drawing);
+    const result = await renderComposition(doc, photo, options);
+    expect(result).not.toBeNull();
+    const { data, info } = await sharp(result!.buffer).raw().toBuffer({ resolveWithObject: true });
+    const pixel = (x: number) => [...data.subarray((540 * info.width + x) * info.channels, (540 * info.width + x) * info.channels + 3)];
+    expect(pixel(300).every(channel => channel > 240)).toBe(true);
+    expect(pixel(540)[0]).toBeGreaterThan(240); expect(pixel(540)[1]).toBeLessThan(15);
+  });
+
   it('produces deterministic bytes for an unchanged masked composition and captures a changed edit', async () => {
     const doc = document(); Object.assign(doc.pages[0].layers[0], { maskRef: mask });
     const first = await renderComposition(doc, photo, options);

@@ -13,12 +13,29 @@ import {
   createUploadUrl,
   presignPartUpload,
 } from '../lib/s3.js';
-import { mediaKindForContentType } from '../lib/mediaLifecycle.js';
+import { mediaAssetDelivery, mediaKindForContentType } from '../lib/mediaLifecycle.js';
 import { createModerationProvider } from '../lib/moderation/index.js';
 import { moderateImageAsset } from '../lib/moderation/moderationService.js';
 import { enqueueMediaIngestJob } from '../lib/queues.js';
 
 const MULTIPART_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+type UploadMediaAssetRow = {
+  id: string;
+  status: string;
+  media_kind: 'image' | 'video' | 'audio' | 'document';
+  canonical_url: string | null;
+  scan_status: string;
+  moderation_status: string;
+  processing_status: string;
+};
+
+function uploadMediaAssetReceipt(asset: UploadMediaAssetRow) {
+  return { id: asset.id, status: asset.status, mediaKind: asset.media_kind,
+    ...mediaAssetDelivery({ status: asset.status, canonicalUrl: asset.canonical_url,
+      scanStatus: asset.scan_status, moderationStatus: asset.moderation_status,
+      processingStatus: asset.processing_status }) };
+}
 
 function multipartSessionExpiry(session: { initiated_at: Date | string; expires_at: Date | string }): number {
   return Math.max(
@@ -461,6 +478,7 @@ export const registerUploadRoutes = ({
         status: string;
         mediaKind: 'image' | 'video' | 'audio' | 'document';
         canonicalUrl: string | null;
+        publishable: boolean;
       } | null = null;
 
       if (status === 'finalized') {
@@ -473,12 +491,7 @@ export const registerUploadRoutes = ({
 
         const mediaAssetId = row.media_asset_id ?? `masset_${crypto.randomUUID()}`;
         const mediaKind = mediaKindForContentType(row.content_type);
-        const assetResult = await client.query<{
-          id: string;
-          status: string;
-          media_kind: 'image' | 'video' | 'audio' | 'document';
-          canonical_url: string | null;
-        }>(
+        const assetResult = await client.query<UploadMediaAssetRow>(
           `INSERT INTO media_assets (
              id, upload_finalization_id, owner_id, bucket, object_key,
              file_name, intended_purpose, media_kind,
@@ -495,7 +508,8 @@ export const registerUploadRoutes = ({
            DO UPDATE SET
              intended_purpose = EXCLUDED.intended_purpose,
              metadata = media_assets.metadata || EXCLUDED.metadata
-           RETURNING id, status, media_kind::text, canonical_url`,
+           RETURNING id, status, media_kind::text, canonical_url,
+                     scan_status, moderation_status, processing_status`,
           [
             mediaAssetId,
             row.id,
@@ -529,12 +543,7 @@ export const registerUploadRoutes = ({
           [`mjob_${crypto.randomUUID()}`, asset.id],
         );
 
-        mediaAsset = {
-          id: asset.id,
-          status: asset.status,
-          mediaKind: asset.media_kind,
-          canonicalUrl: asset.canonical_url,
-        };
+        mediaAsset = uploadMediaAssetReceipt(asset);
       }
 
       await client.query('COMMIT');
@@ -620,19 +629,11 @@ export const registerUploadRoutes = ({
           headCheckedAt: row.head_checked_at,
           createdAt: row.created_at,
           updatedAt: row.updated_at,
-          mediaAsset: mediaAsset
-            ? {
-              ...mediaAsset,
-              publishable: mediaAsset.status === 'publishable'
-                || mediaAsset.status === 'published',
-            }
-            : null,
+          mediaAsset,
         },
         mediaAsset: mediaAsset
           ? {
             ...mediaAsset,
-            publishable: mediaAsset.status === 'publishable'
-              || mediaAsset.status === 'published',
             processingRequired: mediaAsset.status === 'integrity_verified'
               || mediaAsset.status === 'processing'
               || mediaAsset.status === 'moderation_pending'
@@ -675,17 +676,12 @@ export const registerUploadRoutes = ({
 
     const row = result.rows[0];
     const mediaAssetResult = row.media_asset_id
-      ? await db.query<{
-        id: string;
-        status: string;
-        media_kind: 'image' | 'video' | 'document';
-        canonical_url: string | null;
-      }>(
-        `SELECT id, status, media_kind, canonical_url
+      ? await db.query<UploadMediaAssetRow>(
+        `SELECT id, status, media_kind, canonical_url, scan_status, moderation_status, processing_status
          FROM media_assets
-         WHERE id = $1
+         WHERE id = $1 AND owner_id = $2
          LIMIT 1`,
-        [row.media_asset_id],
+        [row.media_asset_id, actorUserId],
       )
       : null;
     const mediaAsset = mediaAssetResult?.rows[0] ?? null;
@@ -709,33 +705,9 @@ export const registerUploadRoutes = ({
         failureReason: row.failure_reason,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-        mediaAsset: mediaAsset
-          ? {
-            id: mediaAsset.id,
-            status: mediaAsset.status,
-            mediaKind: mediaAsset.media_kind,
-            canonicalUrl: mediaAsset.status === 'publishable'
-              || mediaAsset.status === 'published'
-              ? mediaAsset.canonical_url
-              : null,
-            publishable: mediaAsset.status === 'publishable'
-              || mediaAsset.status === 'published',
-          }
-          : null,
+        mediaAsset: mediaAsset ? uploadMediaAssetReceipt(mediaAsset) : null,
       },
-      mediaAsset: mediaAsset
-        ? {
-          id: mediaAsset.id,
-          status: mediaAsset.status,
-          mediaKind: mediaAsset.media_kind,
-          canonicalUrl: mediaAsset.status === 'publishable'
-            || mediaAsset.status === 'published'
-            ? mediaAsset.canonical_url
-            : null,
-          publishable: mediaAsset.status === 'publishable'
-            || mediaAsset.status === 'published',
-        }
-        : null,
+      mediaAsset: mediaAsset ? uploadMediaAssetReceipt(mediaAsset) : null,
     };
   });
 
@@ -994,10 +966,13 @@ export const registerUploadRoutes = ({
         asset_status: string;
         media_kind: 'image' | 'video' | 'audio' | 'document';
         canonical_url: string | null;
+        scan_status: string;
+        moderation_status: string;
+        processing_status: string;
       }>(
         `SELECT f.id, f.object_key, f.public_url, f.content_type, f.size_bytes::text,
                 a.id AS media_asset_id, a.status AS asset_status,
-                a.media_kind::text, a.canonical_url
+                a.media_kind::text, a.canonical_url, a.scan_status, a.moderation_status, a.processing_status
          FROM upload_finalizations f
          JOIN media_assets a ON a.upload_finalization_id = f.id AND a.owner_id = f.owner_id
          WHERE f.object_key = $1 AND f.owner_id = $2 AND f.bucket = $3 AND f.status = 'finalized'
@@ -1018,8 +993,9 @@ export const registerUploadRoutes = ({
             id: existing.media_asset_id,
             status: existing.asset_status,
             mediaKind: existing.media_kind,
-            canonicalUrl: existing.canonical_url,
-            publishable: existing.asset_status === 'publishable' || existing.asset_status === 'published',
+            ...mediaAssetDelivery({ status: existing.asset_status, canonicalUrl: existing.canonical_url,
+              scanStatus: existing.scan_status, moderationStatus: existing.moderation_status,
+              processingStatus: existing.processing_status }),
             processingRequired: ['integrity_verified', 'processing', 'moderation_pending', 'processing_failed'].includes(existing.asset_status),
           },
         };
@@ -1111,6 +1087,7 @@ export const registerUploadRoutes = ({
       status: string;
       mediaKind: 'image' | 'video' | 'audio' | 'document';
       canonicalUrl: string | null;
+      publishable: boolean;
     } | null = null;
     let finalizedRowId = finalizationId;
     try {
@@ -1157,12 +1134,7 @@ export const registerUploadRoutes = ({
       // finalize path so downstream moderation/derivatives run identically.
       const mediaAssetId = `masset_${crypto.randomUUID()}`;
       const mediaKind = mediaKindForContentType(finRow.content_type);
-      const assetResult = await client.query<{
-        id: string;
-        status: string;
-        media_kind: 'image' | 'video' | 'audio' | 'document';
-        canonical_url: string | null;
-      }>(
+      const assetResult = await client.query<UploadMediaAssetRow>(
         `INSERT INTO media_assets (
            id, upload_finalization_id, owner_id, bucket, object_key,
            file_name, intended_purpose, media_kind,
@@ -1179,7 +1151,8 @@ export const registerUploadRoutes = ({
          DO UPDATE SET
            intended_purpose = EXCLUDED.intended_purpose,
            metadata = media_assets.metadata || EXCLUDED.metadata
-         RETURNING id, status, media_kind::text, canonical_url`,
+         RETURNING id, status, media_kind::text, canonical_url,
+                   scan_status, moderation_status, processing_status`,
         [
           mediaAssetId,
           finRow.id,
@@ -1212,12 +1185,7 @@ export const registerUploadRoutes = ({
         [`mjob_${crypto.randomUUID()}`, asset.id],
       );
 
-      mediaAsset = {
-        id: asset.id,
-        status: asset.status,
-        mediaKind: asset.media_kind,
-        canonicalUrl: asset.canonical_url,
-      };
+      mediaAsset = uploadMediaAssetReceipt(asset);
 
       await client.query('COMMIT');
     } catch (error) {
@@ -1285,8 +1253,6 @@ export const registerUploadRoutes = ({
       mediaAsset: mediaAsset
         ? {
           ...mediaAsset,
-          publishable: mediaAsset.status === 'publishable'
-            || mediaAsset.status === 'published',
           processingRequired: mediaAsset.status === 'integrity_verified'
             || mediaAsset.status === 'processing'
             || mediaAsset.status === 'moderation_pending'

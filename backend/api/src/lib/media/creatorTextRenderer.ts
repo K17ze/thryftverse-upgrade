@@ -26,7 +26,7 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   const fontId = typeof p.fontFamilyId === 'string' ? p.fontFamilyId : '';
   if (!FONT_IDS.has(fontId)) throw new Error('The authored text font is unavailable');
   const referenceWidth = number(p.fontReferenceWidth, 0);
-  if (referenceWidth <= 0) throw new Error('Invalid text authoring width');
+  if (referenceWidth < 128 || referenceWidth > 10000) throw new Error('Invalid text authoring width');
   const unit = canvasWidth / referenceWidth * layer.scale;
   const width = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   const height = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));

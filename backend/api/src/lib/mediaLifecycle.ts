@@ -80,6 +80,24 @@ export function isMediaAssetTerminal(status: MediaAssetStatus): boolean {
   return terminalStatuses.has(status);
 }
 
+/** URL exposure and publication share one readiness policy. Missing or
+ * forward-version states never imply that an asset is safe to publish. */
+type MediaReadiness = {
+  status: unknown; scanStatus: unknown; moderationStatus: unknown; processingStatus: unknown;
+};
+
+export function isMediaAssetPublishable(asset: MediaReadiness): boolean {
+  return (asset.status === 'publishable' || asset.status === 'published')
+    && asset.scanStatus === 'clean' && asset.moderationStatus === 'approved'
+    && asset.processingStatus === 'completed';
+}
+
+export function mediaAssetDelivery(asset: MediaReadiness & { canonicalUrl: unknown }) {
+  const canonicalUrl = typeof asset.canonicalUrl === 'string' && asset.canonicalUrl.trim()
+    && isMediaAssetPublishable(asset) ? asset.canonicalUrl : null;
+  return { publishable: canonicalUrl !== null, canonicalUrl };
+}
+
 export type MediaProcessingOutcome = {
   status: MediaAssetStatus;
   scanStatus: MediaScanStatus;

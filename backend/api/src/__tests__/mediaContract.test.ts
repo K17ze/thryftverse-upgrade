@@ -290,6 +290,7 @@ describe('multipart recovery contract', () => {
       content_type: 'video/mp4', size_bytes: String(sizeBytes), public_url: publicUrl,
       scope: 'general', metadata: {}, media_asset_id: 'asset-1',
       asset_status: 'published', media_kind: 'video', canonical_url: 'https://cdn.example.test/master.m3u8',
+      scan_status: 'clean', moderation_status: 'approved', processing_status: 'completed',
     };
     let finalized = overrides.finalized ?? false;
     const writes: Array<{ sql: string; values?: unknown[] }> = [];
@@ -314,6 +315,8 @@ describe('multipart recovery contract', () => {
       }
       if (sql.startsWith('INSERT INTO media_assets')) return { rowCount: 1, rows: [{
         id: 'asset-1', status: 'published', media_kind: 'video', canonical_url: receipt.canonical_url,
+        scan_status: receipt.scan_status, moderation_status: receipt.moderation_status,
+        processing_status: receipt.processing_status,
       }] };
       if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK'
         || sql.startsWith('UPDATE upload_finalizations') || sql.startsWith('INSERT INTO media_processing_jobs')) {
@@ -340,6 +343,20 @@ describe('multipart recovery contract', () => {
       throw new Error('Unexpected storage operation');
     });
   }
+
+  it.each([{ scan_status: 'pending' }, { moderation_status: 'review' }, { processing_status: 'failed' }])(
+    'withholds a canonical URL from a multipart replay whose readiness changed %j', async changes => {
+      const send = mockStorage();
+      const { app, receipt } = harness({ finalized: true, status: 'completed' });
+      Object.assign(receipt, changes);
+      const response = await app.inject({ method: 'POST', url: '/uploads/multipart/session-1/complete', payload: { parts } });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ duplicate: true, mediaAsset: {
+        status: 'published', publishable: false, canonicalUrl: null,
+      } });
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['image/jpeg', 'audio/mp4'])('initiates allowed %s multipart with its real size', async (contentType) => {
     mockStorage();
@@ -504,5 +521,31 @@ describe('multipart recovery contract', () => {
       sizeBytes: config.s3MaxImageUploadBytes + 1,
     })).rejects.toThrow('UPLOAD_SIZE_NOT_ALLOWED');
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('upload finalization media readiness', () => {
+  it.each([
+    { status: 'published', scan_status: 'clean', moderation_status: 'approved', processing_status: 'completed', ready: true },
+    { status: 'published', scan_status: 'pending', moderation_status: 'approved', processing_status: 'completed', ready: false },
+    { status: 'published', scan_status: 'clean', moderation_status: 'review', processing_status: 'completed', ready: false },
+    { status: 'published', scan_status: 'clean', moderation_status: 'approved', processing_status: 'failed', ready: false },
+    { status: 'revoked', scan_status: 'clean', moderation_status: 'approved', processing_status: 'completed', ready: false },
+  ])('projects a finalized upload using actual processor states %j', async state => {
+    const app = Fastify();
+    const canonicalUrl = 'https://cdn.example.test/ready.jpg';
+    const query = vi.fn(async (sql: string) => ({ rowCount: 1, rows: [sql.includes('FROM upload_finalizations')
+      ? { id: 'finalization', owner_id: 'actor', media_asset_id: 'asset', status: 'finalized', size_bytes: '100' }
+      : { id: 'asset', media_kind: 'image', canonical_url: canonicalUrl, ...state }] }));
+    registerUploadRoutes({ app, db: { query } as unknown as Pool,
+      createApiError: (_code, message) => new Error(message), resolveAuthenticatedUserId: () => 'actor' });
+    try {
+      const response = await app.inject({ method: 'GET', url: '/uploads/finalizations/finalization' });
+      expect(response.statusCode).toBe(200);
+      const projected = { status: state.status, publishable: state.ready, canonicalUrl: state.ready ? canonicalUrl : null };
+      expect(response.json().mediaAsset).toMatchObject(projected);
+      expect(response.json().finalization.mediaAsset).toMatchObject(projected);
+      expect(query.mock.calls[1]).toEqual([expect.any(String), ['asset', 'actor']]);
+    } finally { await app.close(); }
   });
 });

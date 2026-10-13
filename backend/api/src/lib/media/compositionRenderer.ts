@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { renderAuthoredText } from './creatorTextRenderer.js';
+import { renderDrawingLayer } from './drawingRenderer.js';
 import { logger } from '../logger.js';
 import { fetchPinnedRemoteMedia } from '../safeRemoteMediaFetch.js';
 import { runFfmpeg, runFfmpegStreaming } from './ffmpeg.js';
@@ -1494,27 +1495,6 @@ function buildStickerLayerSvg(
       }
       break;
     }
-    case 'draw': {
-      const strokes = p['strokes'];
-      if (!Array.isArray(strokes)) return null;
-      const paths = strokes.map((raw) => {
-        const s = raw as Record<string, unknown>;
-        const pts = Array.isArray(s['points']) ? s['points'] : [];
-        const color = str(s['color'], '#ffffff');
-        const width = num(s['width'], 4);
-        const d = pts
-          .map((pt, i) => {
-            const point = pt as Record<string, unknown>;
-            const px = num(point['x'], 0) * layerW;
-            const py = num(point['y'], 0) * layerH;
-            return `${i === 0 ? 'M' : 'L'}${px.toFixed(1)},${py.toFixed(1)}`;
-          })
-          .join(' ');
-        return `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-      }).join('');
-      content = paths;
-      break;
-    }
     case 'product':
     case 'look': {
       const label = str(p['snapshotTitle'] ?? p['snapshotCaption'] ?? p['hotspotLabel'], layer.type === 'product' ? 'Product' : 'Look');
@@ -1527,6 +1507,16 @@ function buildStickerLayerSvg(
 
   const svg = `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg" opacity="${opacity}">${content}</svg>`;
   return Buffer.from(svg);
+}
+
+async function renderOverlayPng(layer: CompositionLayer, width: number, height: number): Promise<Buffer | null> {
+  if (layer.type === 'draw') return renderDrawingLayer(layer, width, height);
+  if (layer.type === 'text' && layer.payload['fontReferenceWidth'] !== undefined) {
+    if (!str(layer.payload['text'], '')) return null;
+    return renderAuthoredText(layer, width, height);
+  }
+  const svg = layer.type === 'text' ? buildTextLayerSvg(layer, width, height) : buildStickerLayerSvg(layer, width, height);
+  return svg ? sharp(svg).png().toBuffer() : null;
 }
 
 // ── Layer compositing ──────────────────────────────────────────────────
@@ -1909,9 +1899,8 @@ function buildDrawtextFilter(
  * size of the video frame, positioned at each layer's authored location.
  * Sticker SVGs are produced by {@link buildStickerLayerSvg} (reused from the
  * image path) and converted to PNG with sharp, then composited onto a
- * transparent canvas. Any individual sticker that fails to rasterise is
- * skipped so one bad layer cannot blank the whole overlay. Returns `null`
- * when no sticker could be rendered.
+ * transparent canvas. Required layers must all rasterise; a partial overlay
+ * cannot represent the authored composition. Returns `null` for no layers.
  */
 async function buildStickerOverlayPng(
   layers: CompositionLayer[],
@@ -1923,9 +1912,8 @@ async function buildStickerOverlayPng(
   const composites: Array<{ input: Buffer; left: number; top: number }> = [];
   for (const layer of layers) {
     try {
-      const svg = buildStickerLayerSvg(layer, videoWidth, videoHeight);
-      if (!svg) continue;
-      let png = await sharp(svg).png().toBuffer();
+      let png = await renderOverlayPng(layer, videoWidth, videoHeight);
+      if (!png) throw new Error(`Required ${layer.type} overlay could not be rendered`);
       let boundsW = layer.width * videoWidth * layer.scale;
       let boundsH = layer.height * videoHeight * layer.scale;
       if (layer.rotation % 360 !== 0) {
@@ -1948,8 +1936,9 @@ async function buildStickerOverlayPng(
     } catch (error) {
       logger.warn(
         { layerId: layer.id, layerType: layer.type, error: String(error) },
-        '[compositionRenderer] sticker overlay render failed — skipping layer',
+        '[compositionRenderer] required sticker overlay render failed',
       );
+      throw error;
     }
   }
   if (composites.length === 0) return null;
@@ -2276,6 +2265,10 @@ async function renderVideoComposition(
     ];
     const staticStickerLayers = stickerLayers.filter((l) => !layerHasKeyframes(l.keyframes));
 
+    if (overlayLayers.length > 0 && (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)) {
+      throw new Error('Video dimensions are required to render authored overlays');
+    }
+
     const drawtextFilters: string[] = [];
     for (const tl of drawtextLayers) {
       try {
@@ -2286,8 +2279,9 @@ async function renderVideoComposition(
       } catch (error) {
         logger.warn(
           { layerId: tl.id, error: String(error) },
-          '[compositionRenderer] text overlay build failed — skipping layer',
+          '[compositionRenderer] required text overlay build failed',
         );
+        throw error;
       }
     }
 
@@ -2301,7 +2295,6 @@ async function renderVideoComposition(
     }> = [];
     for (const al of animatedOverlayLayers) {
       try {
-        if (width <= 0 || height <= 0) break;
         const plan = planAnimatedOverlay(al, probeFrameRate, outputDurationMs);
         const rasterLayer: CompositionLayer = {
           ...al,
@@ -2309,12 +2302,11 @@ async function renderVideoComposition(
           opacity: plan.opacityExpr ? 1 : al.opacity,
           payload: plan.opacityExpr ? { ...al.payload, opacity: 1 } : al.payload,
         };
-        const svg = al.type === 'text'
-          ? buildTextLayerSvg(rasterLayer, width, height)
-          : buildStickerLayerSvg(rasterLayer, width, height);
-        if (!svg) continue;
-        const png = al.type === 'text' && al.payload['fontReferenceWidth'] !== undefined
-          ? await renderAuthoredText(rasterLayer, width, height) : await sharp(svg).png().toBuffer();
+        const png = await renderOverlayPng(rasterLayer, width, height);
+        if (!png) {
+          if (al.type === 'text' && !str(al.payload['text'], '')) continue;
+          throw new Error(`Required ${al.type} overlay could not be rendered`);
+        }
         const pngPath = path.join(tmpdir(), `comp-anov-${randomUUID()}.png`);
         await writeFile(pngPath, png);
         overlayPngPaths.push(pngPath);
@@ -2322,9 +2314,9 @@ async function renderVideoComposition(
       } catch (error) {
         logger.warn(
           { layerId: al.id, error: String(error) },
-          '[compositionRenderer] animated overlay rasterise failed — skipping layer',
+          '[compositionRenderer] required animated overlay rasterise failed',
         );
-        if (al.payload['fontReferenceWidth'] !== undefined) throw error;
+        throw error;
       }
     }
 
@@ -2342,7 +2334,7 @@ async function renderVideoComposition(
       for (const bucket of buckets.values()) {
         try {
           const png = await buildStickerOverlayPng(bucket.layers, width, height);
-          if (!png) continue;
+          if (!png) throw new Error('Required sticker overlay group could not be rendered');
           const pngPath = path.join(tmpdir(), `comp-overlay-${randomUUID()}.png`);
           await writeFile(pngPath, png);
           overlayPngPaths.push(pngPath);
@@ -2350,8 +2342,9 @@ async function renderVideoComposition(
         } catch (error) {
           logger.warn(
             { error: String(error) },
-            '[compositionRenderer] sticker overlay build failed — skipping sticker group',
+            '[compositionRenderer] required sticker overlay group failed',
           );
+          throw error;
         }
       }
     }
@@ -2711,7 +2704,7 @@ async function renderVideoComposition(
   } catch (error) {
     logger.warn(
       { sourceUrl, error: String(error) },
-      '[compositionRenderer] video render failed — falling back to source',
+      '[compositionRenderer] video render failed — returning no artifact',
     );
     return null;
   } finally {
@@ -2775,8 +2768,8 @@ export async function renderComposition(
 
   // Determine whether the primary media is a video — if so, burn authored
   // trim/speed edits AND text/sticker overlays into an MP4 via FFmpeg. Any
-  // failure inside the video renderer returns null so the caller falls
-  // back to the source URL.
+  // failure inside the video renderer returns null; publication must refuse
+  // a partial artifact for a non-trivial authored composition.
   const primaryMedia = page.layers.find((l) => l.type === 'media');
   if (primaryMedia && str(primaryMedia.payload['mediaType'], 'image') === 'video') {
     if (primaryMedia.maskRef || page.layers.some((layer) => layer !== primaryMedia
@@ -2784,7 +2777,8 @@ export async function renderComposition(
     // Non-media layers (text, stickers) on this page are burned into the
     // video as drawtext/overlay filters. Hidden layers are skipped.
     const overlayLayers = page.layers.filter(
-      (l) => l !== primaryMedia && !l.hidden && l.type !== 'media',
+      (l) => l !== primaryMedia && !l.hidden && l.opacity > 0
+        && num(l.payload['opacity'], 1) > 0 && l.type !== 'media',
     );
     const bg = doc.canvas.background;
     // This video path accepts only solid backgrounds. Refuse other authored
@@ -2852,10 +2846,8 @@ export async function renderComposition(
           if (!rendered) throw new Error('Required composition media could not be rendered');
           composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
         } else if (layer.type === 'text') {
-          const svg = buildTextLayerSvg(layer, canvasWidth, canvasHeight);
-          if (svg) {
-            const png = layer.payload['fontReferenceWidth'] !== undefined
-              ? await renderAuthoredText(layer, canvasWidth, canvasHeight) : await sharp(svg).png().toBuffer();
+          const png = await renderOverlayPng(layer, canvasWidth, canvasHeight);
+          if (png) {
             composites.push(await compositeEntryForLayer(png, layer, canvasWidth, canvasHeight));
           }
         } else if (layer.type === 'gif') {
@@ -2865,11 +2857,9 @@ export async function renderComposition(
           if (!rendered) throw new Error('Required GIF frame could not be rendered');
           composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
         } else {
-          const svg = buildStickerLayerSvg(layer, canvasWidth, canvasHeight);
-          if (svg) {
-            const png = await sharp(svg).png().toBuffer();
-            composites.push(await compositeEntryForLayer(png, layer, canvasWidth, canvasHeight));
-          }
+          const png = await renderOverlayPng(layer, canvasWidth, canvasHeight);
+          if (!png) throw new Error(`Required ${layer.type} layer could not be rendered`);
+          composites.push(await compositeEntryForLayer(png, layer, canvasWidth, canvasHeight));
         }
       } catch (error) {
         // A partial render is not the authored composition. Publication's

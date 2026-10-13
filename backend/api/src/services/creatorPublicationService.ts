@@ -9,6 +9,7 @@ import { generateRenderedVideoHls } from '../lib/media/pipeline.js';
 import { getObject, putBinaryObject } from '../lib/s3.js';
 import { logger } from '../lib/logger.js';
 import { requireDraftRole } from '../lib/creatorDocumentAccess.js';
+import { isMediaAssetPublishable } from '../lib/mediaLifecycle.js';
 
 /**
  * Creator publication orchestration service.
@@ -143,6 +144,7 @@ async function verifyMediaReceipt(
   layerId: string,
   field: string,
   suppliedAssetId?: string,
+  lockReceipt = true,
 ): Promise<VerifiedMedia> {
   const result = await client.query<{
     id: string;
@@ -154,6 +156,7 @@ async function verifyMediaReceipt(
     media_asset_id: string | null;
     media_asset_status: string | null;
     media_asset_processing_status: string | null;
+    media_asset_scan_status: string | null;
     media_asset_moderation_status: string | null;
     canonical_url: string | null;
     media_asset_poster_url: string | null;
@@ -164,6 +167,7 @@ async function verifyMediaReceipt(
             finalization.media_asset_id,
             asset.status AS media_asset_status,
             asset.processing_status AS media_asset_processing_status,
+            asset.scan_status AS media_asset_scan_status,
             asset.moderation_status AS media_asset_moderation_status,
             asset.canonical_url,
             asset.metadata->>'posterUrl' AS media_asset_poster_url
@@ -172,7 +176,7 @@ async function verifyMediaReceipt(
        ON asset.id = finalization.media_asset_id
      WHERE finalization.id = $1
      LIMIT 1
-     FOR UPDATE OF finalization`,
+     ${lockReceipt ? 'FOR UPDATE OF finalization' : ''}`,
     [finalizationId],
   );
 
@@ -235,6 +239,7 @@ async function verifyMediaReceipt(
     moderationStatus === 'rejected'
     || moderationStatus === 'review'
     || moderationStatus === 'flagged'
+    || receipt.media_asset_scan_status === 'infected'
   ) {
     throw new MediaVerificationError(
       `Layer ${layerId} (${field}): media asset ${receipt.media_asset_id} is quarantined (moderation_status: ${moderationStatus})`,
@@ -244,16 +249,10 @@ async function verifyMediaReceipt(
     );
   }
 
-  // Asset must be in a publishable lifecycle state or have completed
-  // processing. 'publishable' and 'published' are both acceptable;
-  // 'completed' processing_status is also acceptable regardless of
-  // lifecycle status (the asset may not have been transitioned to
-  // 'publishable' yet but processing is done).
-  const isPublishableLifecycle =
-    receipt.media_asset_status === 'publishable'
-    || receipt.media_asset_status === 'published';
-  const isProcessingComplete = receipt.media_asset_processing_status === 'completed';
-  if (!isPublishableLifecycle && !isProcessingComplete) {
+  // Completion alone cannot resurrect deleted, revoked or quarantined media.
+  if (!isMediaAssetPublishable({ status: receipt.media_asset_status,
+    scanStatus: receipt.media_asset_scan_status, moderationStatus,
+    processingStatus: receipt.media_asset_processing_status })) {
     throw new MediaVerificationError(
       `Layer ${layerId} (${field}): media asset ${receipt.media_asset_id} is not publishable (status: ${receipt.media_asset_status}, processing_status: ${receipt.media_asset_processing_status})`,
       'MEDIA_PROCESSING',
@@ -284,6 +283,59 @@ class MediaVerificationError extends Error {
     this.layerId = layerId;
     this.field = field;
   }
+}
+
+interface PublicationReplayRow {
+  id: string; target_id: string; revision_number: number; state: string; payload_hash: string;
+}
+
+async function findPublicationReplay(client: PoolClient, documentId: string, key: string) {
+  const result = await client.query<PublicationReplayRow>(
+    `SELECT id, target_id, revision_number, state, payload_hash
+     FROM creator_publications WHERE document_id = $1 AND idempotency_key = $2 LIMIT 1`,
+    [documentId, key],
+  );
+  return result.rows[0];
+}
+
+function publicationReplayResult(existing: PublicationReplayRow, payloadHash: string, documentId: string,
+  destination: string): PublishDocumentResult {
+  return existing.payload_hash === payloadHash ? { ok: true, status: 200, documentId,
+    publicationId: existing.id, targetId: existing.target_id, destination, revisionNumber: existing.revision_number,
+    state: existing.state, idempotentReplay: true } : { ok: false, status: 409,
+    error: 'This idempotency key was already used with different content', code: 'IDEMPOTENCY_CONFLICT' };
+}
+
+/** Authorize every source before rendering/fetch/storage I/O. Release this
+ * read connection before the expensive work; the write transaction still
+ * checks access, state, concurrency and receipts under its existing locks. */
+async function authorizePublicationRender(params: PublishDocumentParams, payloadHash: string): Promise<
+  { render: true; urls: ReadonlySet<string> } | { render: false; result: PublishDocumentResult }
+> {
+  const { db, documentId, actorUserId, command, idempotencyKey } = params;
+  const client = await db.connect();
+  try {
+    const access = await requireDraftRole(client, documentId, actorUserId, 'editor');
+    if (access.status !== 'ok') return { render: false, result: { ok: false,
+      status: access.status === 'not_found' ? 404 : 403,
+      error: access.status === 'not_found' ? 'Document not found' : 'Access denied — only the owner or editors can publish' } };
+    const replay = await findPublicationReplay(client, documentId, idempotencyKey);
+    if (replay) return { render: false, result: publicationReplayResult(replay, payloadHash, documentId, command.destination) };
+    const urls = new Set<string>();
+    for (const expected of command.expectedMedia) {
+      if (isLocalUri(expected.suppliedUrl)) return { render: false, result: { ok: false, status: 422,
+        error: 'Upload your media before publishing', code: 'LOCAL_URI_NOT_ALLOWED' } };
+      await verifyMediaReceipt(client, expected.finalizationId, actorUserId, documentId, expected.mediaType,
+        expected.suppliedUrl, expected.layerId, expected.role, expected.assetId, false);
+      urls.add(expected.suppliedUrl);
+    }
+    return { render: true, urls };
+  } catch (error) {
+    if (error instanceof MediaVerificationError) return { render: false, result: { ok: false, status: 422,
+      error: 'Media is not ready or does not match this publication', code: error.code,
+      layerId: error.layerId, field: error.field } };
+    throw error;
+  } finally { client.release(); }
 }
 
 // ── Stale-document detection (optimistic concurrency on publish) ───────
@@ -1384,6 +1436,9 @@ export async function publishCreatorDocumentTransaction(
     .update(JSON.stringify(command))
     .digest('hex');
 
+  const renderAuthorization = await authorizePublicationRender(params, payloadHash);
+  if (!renderAuthorization.render) return renderAuthorization.result;
+
   // P0-8: Server-side composition rendering. Burn the composition document
   // into a flattened image BEFORE the transaction so the I/O-heavy render +
   // S3 upload does not hold the database transaction open. The rendered URL
@@ -1403,7 +1458,7 @@ export async function publishCreatorDocumentTransaction(
   // The set of receipt-bound URLs the renderer may fetch. A document URL
   // outside this set is refused at fetch time — the render never fetches an
   // unreceipted URL, pinned or otherwise.
-  const receiptBoundUrls = new Set(command.expectedMedia.map((e) => e.suppliedUrl));
+  const receiptBoundUrls = renderAuthorization.urls;
   const compositionRender = command.destination === 'look' && primaryExpected
     ? await renderCompositionMedia(
         documentId,
@@ -1484,45 +1539,11 @@ export async function publishCreatorDocumentTransaction(
     // the document has since advanced — the retry is not a new publish, so
     // optimistic concurrency does not apply to it. Running the stale check
     // first turned every legitimate retry into a false 409.
-    const existingPub = await client.query<{
-      id: string;
-      target_id: string;
-      revision_number: number;
-      state: string;
-      payload_hash: string;
-    }>(
-      `SELECT id, target_id, revision_number, state, payload_hash
-       FROM creator_publications
-       WHERE document_id = $1 AND idempotency_key = $2
-       LIMIT 1`,
-      [documentId, idempotencyKey],
-    );
-
-    if (existingPub.rowCount) {
-      const existing = existingPub.rows[0];
-      if (existing.payload_hash === payloadHash) {
-        // Idempotent replay — return the original result.
-        await client.query('COMMIT');
-        return {
-          ok: true,
-          status: 200,
-          documentId,
-          publicationId: existing.id,
-          targetId: existing.target_id,
-          destination: command.destination,
-          revisionNumber: existing.revision_number,
-          state: existing.state,
-          idempotentReplay: true,
-        };
-      }
-      // Same key, different payload — conflict.
-      await client.query('ROLLBACK');
-      return {
-        ok: false,
-        status: 409,
-        error: 'This idempotency key was already used with different content',
-        code: 'IDEMPOTENCY_CONFLICT',
-      };
+    const existing = await findPublicationReplay(client, documentId, idempotencyKey);
+    if (existing) {
+      const result = publicationReplayResult(existing, payloadHash, documentId, command.destination);
+      await client.query(result.ok ? 'COMMIT' : 'ROLLBACK');
+      return result;
     }
 
     // 1c. Optimistic concurrency — reject stale publishes.
