@@ -21,7 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 
@@ -203,7 +203,8 @@ export function CoOwnRightsSheet({
             style={[styles.closeBtn, { borderColor: colors.border }]}
             accessibilityRole="button"
             accessibilityLabel="Close"
-          >
+          
+            hitSlop={Control.glyphHitSlop}>
             <Ionicons name="close" size={18} color={colors.textPrimary} />
           </Pressable>
         </View>

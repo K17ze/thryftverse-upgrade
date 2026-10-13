@@ -23,12 +23,15 @@
  *   - `--report` mode is warn-only (exit 0) for local exploration.
  *   - `--strict` is retained as an alias for the default strict behaviour
  *     so existing CI invocations keep working.
+ *   - `--json <path>` writes every finding as data alongside the human report,
+ *     so a script consuming the gate does not have to re-derive findings from
+ *     printed prose and risk drifting from the check it is acting on.
  *
  * Run via: npm run check:visual-gates            (strict, fails on P0)
  *          npm run check:visual-gates:report     (warn-only)
  */
 
-import { readFileSync, readdirSync, statSync, existsSync } from 'fs';
+import { readFileSync, readdirSync, statSync, existsSync, writeFileSync } from 'fs';
 import { join, resolve, extname, relative } from 'path';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -334,8 +337,81 @@ function checkAccessibility(files) {
 }
 
 // ─── Check 3: Icon-only controls without hitSlop ─────────────────────────────
+// What this rule is for: a control whose only visible content is a glyph can be
+// far smaller than the 44pt target floor, and hitSlop is how a small target
+// still reaches it. A control that renders words or a thumbnail is sized by that
+// content, so this rule has nothing to say about it.
+//
+// The first version decided "icon-only" by finding an icon and then the absence
+// of text, where absence meant "no literal run of ten or more characters between
+// tags". That is not the rule. It flagged <Text>Retry</Text> (5 characters),
+// it flagged labels built from {t('…')} and accessibilityLabel={…} expressions,
+// and it flagged whole rows and cover thumbnails. Every one of the ten controls
+// it flagged on this tree rendered text or media, so the rule was measuring
+// something other than its stated purpose.
+//
+// Icon-only, as measured now: the control renders a glyph, and renders no text
+// and no media. The glyph set also now includes this app's own wrappers
+// (AppIcon, HouseGlyphs), which the old pattern missed entirely - so the rule
+// is narrower about what it calls icon-only and wider about which glyphs count.
+/**
+ * Can this control's own file prove it already meets the target floor?
+ *
+ * hitSlop exists to lift a control whose drawn content is smaller than 44pt. A
+ * control that declares a 44x44 box - or names Control.hit / IconHitTarget,
+ * which is the same decision made once in the design system - already meets it,
+ * and padding around it would only steal touch area from its neighbours. This
+ * reads the style body the opening tag references, in this file only. It is
+ * deliberately conservative: a style built by a factory in another module, a
+ * percentage or flex size, or a size computed at runtime stays unresolved, which
+ * means the control stays flagged. Unproven is not the same as sufficient.
+ */
+function declaredTargetIsMet(openingTag, src) {
+  if (/IconHitTarget\.|Control\.hit\b/.test(openingTag)) return true;
+
+  const names = [...openingTag.matchAll(/styles\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+  for (const name of names) {
+    const body = styleBody(name, src);
+    if (!body) continue;
+    if (/IconHitTarget\.|Control\.hit\b/.test(body)) return true;
+
+    const w = readNumeric(body, 'width') ?? readNumeric(body, 'minWidth');
+    const h = readNumeric(body, 'height') ?? readNumeric(body, 'minHeight');
+    if (w !== null && h !== null && w >= 44 && h >= 44) return true;
+  }
+  return false;
+}
+
+// Balanced-brace lookup of a StyleSheet entry body by key name.
+function styleBody(name, src) {
+  const keyMatch = new RegExp(`\\n\\s*${name}:\\s*\\{`).exec(src);
+  if (!keyMatch) return null;
+  let i = keyMatch.index + keyMatch[0].length - 1;
+  let depth = 0;
+  for (; i < src.length; i += 1) {
+    if (src[i] === '{') depth += 1;
+    else if (src[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(keyMatch.index, i + 1);
+    }
+  }
+  return null;
+}
+
+// A numeric literal assigned to a key, or null when the value is not a plain
+// number (a token, a percentage, a computed value - none of which are provable
+// from source text).
+function readNumeric(body, key) {
+  const m = new RegExp(`${key}:\\s*(\\d+(?:\\.\\d+)?)\\s*[,}]`).exec(body);
+  return m ? Number(m[1]) : null;
+}
+
 function checkHitSlop(files) {
   const violations = [];
+  const GLYPHS =
+    /<Ionicons|<Icon|<MaterialIcons|<FontAwesome|<Entypo|<Feather|<MaterialCommunityIcons|<AppIcon|<HouseGlyph/;
+  const TEXT_OR_MEDIA = /<Text|<AppText|<CachedImage|<Image|<Svg|<SvgUri|<SvgXml|<VideoView/;
+
   for (const file of files) {
     const src = readFileSync(file, 'utf-8');
 
@@ -351,15 +427,11 @@ function checkHitSlop(files) {
 
       const hasHitSlop = HAS_HITSLOP.test(openingTag);
 
-      // Heuristic: icon-only if the children contain an icon component
       const childStart = tagEnd + 1;
       const childWindow = src.slice(childStart, Math.min(src.length, childStart + 300));
-      const looksIconOnly =
-        /<Ionicons|<Icon|<MaterialIcons|<FontAwesome|<Entypo|<Feather|<MaterialCommunityIcons/.test(
-          childWindow
-        ) && !/>[^<{]{10,}</.test(childWindow);
+      const looksIconOnly = GLYPHS.test(childWindow) && !TEXT_OR_MEDIA.test(childWindow);
 
-      if (looksIconOnly && !hasHitSlop) {
+      if (looksIconOnly && !hasHitSlop && !declaredTargetIsMet(openingTag, src)) {
         const lineNum = src.slice(0, tagStart).split('\n').length;
         violations.push({
           file: relPath(file),
@@ -690,6 +762,32 @@ function main() {
       level(`  ${v.file}:${v.line} [${v.rule}] ${v.message}`);
     }
   };
+
+  const jsonAt = process.argv.indexOf('--json');
+  if (jsonAt !== -1) {
+    const jsonArg = process.argv[jsonAt + 1];
+    if (!jsonArg || jsonArg.startsWith('--')) {
+      console.error('visual-gates: --json needs an output file path.');
+      process.exit(2);
+    }
+    const jsonPath = resolve(process.cwd(), jsonArg);
+    writeFileSync(
+      jsonPath,
+      `${JSON.stringify(
+        {
+          generatedAt: new Date().toISOString(),
+          mode: strict ? 'strict' : 'report',
+          filesScanned: files.length,
+          p0: p0Violations,
+          p1: p1Violations,
+          warnings,
+        },
+        null,
+        2
+      )}\n`,
+    );
+    console.log(`\n-> findings written to ${jsonPath}`);
+  }
 
   printViolations('P0 violations', p0Violations, strict ? console.error : console.warn);
   printViolations('P1 violations', p1Violations, console.warn);

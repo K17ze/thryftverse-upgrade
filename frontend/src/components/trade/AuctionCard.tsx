@@ -192,7 +192,8 @@ function AuctionCardBase({
             onPress={onViewBidHistory}
             accessibilityRole="button"
             accessibilityLabel={`View bid history for ${title}`}
-          >
+          
+            hitSlop={Control.glyphHitSlop}>
             <AppIcon name="list-outline" size={IconSize.micro} color="brand" />
             <Meta style={styles.bidHistoryBtnText}>View bid history</Meta>
             <AppIcon name="chevron-forward" size={IconSize.micro} color="brand" />

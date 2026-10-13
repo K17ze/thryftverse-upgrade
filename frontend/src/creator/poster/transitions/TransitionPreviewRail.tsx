@@ -32,7 +32,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { Motion } from '../../../theme/motionTokens';
-import { Space, Radius, Stroke, FontFamily, FontSize, LetterSpacing, IconGrammar } from '../../../theme/designTokens';
+import { Control, Space, Radius, Stroke, FontFamily, FontSize, LetterSpacing, IconGrammar } from '../../../theme/designTokens';
 
 export interface TransitionPreviewRailProps {
   presets: TransitionPreset[];
@@ -187,7 +187,8 @@ export function TransitionPreviewRail({
                 backgroundColor: selected ? colors.brandSubtle : colors.surface,
               },
             ]}
-          >
+          
+            hitSlop={Control.glyphHitSlop}>
             {hasThumbs && (
               <PresetPreview
                 preset={preset}

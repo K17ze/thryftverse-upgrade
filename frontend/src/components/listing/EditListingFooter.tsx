@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography, Radius, Stroke} from '../../theme/designTokens';
+import { Control, Space, Typography, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -132,7 +132,8 @@ export function EditListingFooter({
           accessibilityRole="button"
           accessibilityLabel={saveLabel}
           accessibilityState={{ disabled: saveDisabled }}
-        >
+        
+          hitSlop={Control.glyphHitSlop}>
           {saving ? (
             <ActivityIndicator size="small" color={colors.textInverse} />
           ) : (

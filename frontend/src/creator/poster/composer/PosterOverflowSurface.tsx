@@ -17,7 +17,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { IconGrammar, Radius } from '../../../theme/designTokens';
+import { Control, IconGrammar, Radius } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { OverflowItem } from '../../studio/OverflowMenu';
 import type { ToolDefinition } from '../../core/toolRegistry';
@@ -172,7 +172,8 @@ export function PosterOverflowSurface({
             accessibilityRole="button"
             accessibilityLabel="Close tools"
             accessibilityHint="Closes the tools overflow"
-          >
+          
+            hitSlop={Control.glyphHitSlop}>
             <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
           </Pressable>
         </View>

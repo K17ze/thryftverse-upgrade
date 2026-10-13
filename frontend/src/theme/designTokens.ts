@@ -419,7 +419,14 @@ export const Control = {
   /** Standard navigation/action glyph. */
   icon: 22,
   /** Compact inline glyph. */
-  iconCompact: 18 } as const;
+  iconCompact: 18,
+  /** Extra touch area for a control whose only content is a glyph, so that its
+   *  target reaches `hit` whichever glyph size it draws: (44 - 18) / 2 = 13
+   *  covers the compact glyph and covers `icon` too. This is for glyph-only
+   *  controls. A control that declares its own 44pt box, or that carries a text
+   *  label and is sized by it, does not need it - padding there overlaps a
+   *  neighbour's own target and makes the neighbouring control harder to hit. */
+  glyphHitSlop: 13 } as const;
 
 export const Stroke = {
   /** Subtle separators and grouped-list hairlines. */

@@ -567,7 +567,8 @@ function VideoPage({
               onPress={togglePlayPause}
               accessibilityLabel="Play video"
               accessibilityRole="button"
-            >
+            
+              hitSlop={Control.glyphHitSlop}>
               <AppIcon name="play" variant="filled" size={IconSize.hero} color="scrimTextPrimary" />
             </Pressable>
           )}
@@ -1210,7 +1211,8 @@ export function CommerceMediaStage({
                   accessibilityRole="button"
                   accessibilityState={{ selected: isActive }}
                   style={({ pressed }) => [styles.thumbnail, isActive && styles.thumbnailActive, pressed && styles.thumbnailPressed]}
-                >
+                
+                  hitSlop={Control.glyphHitSlop}>
                   {isVid ? (
                     <View style={[styles.thumbnailImage, styles.thumbnailVideoFallback]}>
                       <AppIcon name="play-circle" size={IconSize.md} color="scrimTextPrimary" />

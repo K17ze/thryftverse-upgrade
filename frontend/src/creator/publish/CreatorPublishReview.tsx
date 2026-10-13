@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Pressable, ScrollView, TextInput, Switch, useWindowDimensions, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, IconGrammar } from '../../theme/designTokens';
+import { Control, Space, IconGrammar } from '../../theme/designTokens';
 import { useCreator } from '../studio/CreatorContext';
 import { CreatorCanvas } from '../studio/CreatorCanvas';
 import { AppDatePicker } from '../../components/primitives/AppDatePicker';
@@ -108,7 +108,8 @@ export function PublishReview({
             accessibilityHint={onOpenPreview ? 'Opens the full-screen preview' : undefined}
             accessibilityRole={onOpenPreview ? 'button' : 'image'}
             accessibilityState={{ disabled: !onOpenPreview }}
-          >
+          
+            hitSlop={Control.glyphHitSlop}>
             {coverPage && <CreatorCanvas document={document} page={coverPage} canvasWidth={previewWidth} canvasHeight={previewHeight} mode="preview" />}
             {onOpenPreview && (
               <View style={styles.previewExpand}>
@@ -129,7 +130,8 @@ export function PublishReview({
                     accessibilityHint="Sets this page as the cover"
                     accessibilityRole="button"
                     accessibilityState={{ selected: coverPageIndex === index }}
-                  >
+                  
+                    hitSlop={Control.glyphHitSlop}>
                     <CreatorCanvas document={document} page={page} canvasWidth={thumbWidth} canvasHeight={thumbHeight} mode="preview" />
                     {coverPageIndex === index && <View style={styles.coverBadge}><Ionicons name="checkmark" size={IconGrammar.badge} color={colors.textInverse} aria-hidden /></View>}
                   </Pressable>

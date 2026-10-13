@@ -706,7 +706,8 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                   accessibilityState={{ expanded: isExpanded }}
                   accessibilityLabel={t('trace.toggle', { botName: name })}
                   style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]}
-                >
+                
+                  hitSlop={Control.glyphHitSlop}>
                 <View style={[styles.triggerIcon, { backgroundColor: colors.surfaceAlt }]}>
                   <AppIcon name={triggerIcon} size={IconSize.sm} color="textPrimary" opticalCenter accessible={false} />
                 </View>

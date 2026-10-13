@@ -7,6 +7,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { BrowseFilterState } from '../../store/useStore';
 import type { BrowseStyles } from './browseStyles';
+import { Control } from '../../theme/designTokens';
 
 interface BrowseActiveFilterBadgesProps {
   styles: BrowseStyles;
@@ -97,7 +98,8 @@ export function BrowseActiveFilterBadges({
               }}
               accessibilityRole="button"
               accessibilityLabel={badge.accessibilityLabel}
-            >
+            
+              hitSlop={Control.glyphHitSlop}>
               <Ionicons name="close" size={12} color={colors.textPrimary} aria-hidden={true} />
             </Pressable>
           </View>

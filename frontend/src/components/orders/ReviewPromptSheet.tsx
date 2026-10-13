@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
@@ -71,7 +71,8 @@ export function ReviewPromptSheet({
         onPress={onClose}
         accessibilityLabel="Close review prompt"
         accessibilityRole="button"
-      >
+      
+        hitSlop={Control.glyphHitSlop}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} accessibilityRole="button">
           <View style={styles.handle} />
 

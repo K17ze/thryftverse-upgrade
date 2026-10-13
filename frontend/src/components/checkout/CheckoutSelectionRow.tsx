@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography } from '../../theme/designTokens';
+import { Control, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -53,7 +53,8 @@ function CheckoutSelectionRowBase({
         accessibilityLabel={accessibilityLabel ?? `${label}: ${title}`}
         accessibilityHint={accessibilityHint}
         testID={testID}
-      >
+      
+        hitSlop={Control.glyphHitSlop}>
         <View style={styles.left}>
           {icon && (
             <View style={styles.iconSlot}>

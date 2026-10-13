@@ -6,7 +6,7 @@ import {
   Pressable,
   ActivityIndicator,
   ViewStyle } from 'react-native';
-import { Space, Radius, IconGrammar } from '../../theme/designTokens';
+import { Control, Space, Radius, IconGrammar } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -161,7 +161,8 @@ export function VoiceMessageRecorder({
           accessibilityRole="button"
           accessibilityLabel="Send voice message"
           accessibilityHint="Sends the recording. Cannot be undone."
-        >
+        
+          hitSlop={Control.glyphHitSlop}>
           <AppIcon name="arrow-up" size={18} color={colors.textInverse} />
         </Pressable>
       </View>
@@ -197,7 +198,8 @@ export function VoiceMessageRecorder({
           accessibilityRole="button"
           accessibilityLabel="Stop recording and review"
           accessibilityHint="Tap to finish recording. Review before sending."
-        >
+        
+          hitSlop={Control.glyphHitSlop}>
           <AppIcon name="stop" variant="filled" size={IconSize.sm} color={colors.textInverse} />
         </Pressable>
         <Pressable
@@ -205,7 +207,8 @@ export function VoiceMessageRecorder({
           style={styles.cancelBtn}
           accessibilityRole="button"
           accessibilityLabel="Cancel recording and delete it"
-        >
+        
+          hitSlop={Control.glyphHitSlop}>
           <AppIcon name="close" size={IconSize.md} color={colors.dangerText} />
         </Pressable>
       </View>

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Stroke, Elevation } from '../../theme/designTokens';
+import { Control, Space, FontFamily, Stroke, Elevation } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { PulsingDot } from './PulsingDot';
@@ -202,7 +202,8 @@ function CheckoutFooterBase({
             disabled: payDisabled,
             busy: isSubmitting,
           }}
-        >
+        
+          hitSlop={Control.glyphHitSlop}>
           {isSubmitting ? (
             <PulsingDot color={colors.textInverse} reducedMotion={reducedMotion} />
           ) : (

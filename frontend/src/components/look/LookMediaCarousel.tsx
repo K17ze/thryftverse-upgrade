@@ -567,7 +567,8 @@ const VideoPage = React.memo(function VideoPage({
               onPress={togglePlayPause}
               accessibilityLabel="Play video"
               accessibilityRole="button"
-            >
+            
+              hitSlop={Control.glyphHitSlop}>
               <Ionicons name="play" size={32} color={colors.scrimTextPrimary} />
             </Pressable>
           )}

@@ -19,7 +19,7 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { PressScale, Radius, Stroke } from '../../theme/designTokens';
+import { Control, PressScale, Radius, Stroke } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -370,7 +370,8 @@ export const CanvasItem = React.memo(function CanvasItem({
                   accessibilityRole="button"
                   accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
                   accessibilityHint={isPlaying ? 'Pauses playback and returns to the poster frame' : 'Plays the video muted on a loop'}
-                >
+                
+                  hitSlop={Control.glyphHitSlop}>
                   <Ionicons
                     name={isPlaying ? 'pause' : 'play'}
                     size={20}

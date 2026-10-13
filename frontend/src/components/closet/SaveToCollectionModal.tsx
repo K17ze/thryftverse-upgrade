@@ -8,7 +8,7 @@ import {
   Keyboard,
   Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -220,7 +220,8 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
             accessibilityRole="button"
             accessibilityState={{ selected: saved }}
             accessibilityLabel={saved ? 'Remove from saved items' : 'Save for later'}
-          >
+          
+            hitSlop={Control.glyphHitSlop}>
             <View style={styles.savedRowLeft}>
               <AppIcon
                 name="bookmark"

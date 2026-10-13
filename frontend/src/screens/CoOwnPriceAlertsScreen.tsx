@@ -197,7 +197,8 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
                           onPress={() => { haptic.light(); navigation.navigate('AssetDetail', { assetId: alert.assetId }); }}
                           accessibilityRole="button"
                           accessibilityLabel={`View asset, alert ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)}`}
-                        >
+                        
+                          hitSlop={Control.glyphHitSlop}>
                           <View style={[styles.conditionBadge, { backgroundColor: badgeColor + '18' }]}>
                             <Ionicons
                               name={isAbove ? 'arrow-up' : 'arrow-down'}
@@ -268,7 +269,8 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
                           onPress={() => { haptic.light(); navigation.navigate('AssetDetail', { assetId: alert.assetId }); }}
                           accessibilityRole="button"
                           accessibilityLabel={`View asset, paused alert ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)}`}
-                        >
+                        
+                          hitSlop={Control.glyphHitSlop}>
                           <View style={[styles.conditionBadge, { backgroundColor: colors.surfaceAlt }]}>
                             <Ionicons
                               name={isAbove ? 'arrow-up' : 'arrow-down'}
@@ -336,7 +338,8 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
                           onPress={() => { haptic.light(); navigation.navigate('AssetDetail', { assetId: alert.assetId }); }}
                           accessibilityRole="button"
                           accessibilityLabel={`View asset, triggered alert ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)}`}
-                        >
+                        
+                          hitSlop={Control.glyphHitSlop}>
                           <View style={[styles.conditionBadge, { backgroundColor: colors.warningSubtle }]}>
                             <Ionicons name="checkmark" size={16} color={colors.warningText} />
                           </View>

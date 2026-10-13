@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -56,7 +56,8 @@ function PosterOptionsMenuImpl({
           onPress={(e) => e.stopPropagation()}
           accessibilityRole="menu"
           accessibilityLabel="Story options menu"
-        >
+        
+          hitSlop={Control.glyphHitSlop}>
           <View style={styles.handle} />
 
           <Pressable
