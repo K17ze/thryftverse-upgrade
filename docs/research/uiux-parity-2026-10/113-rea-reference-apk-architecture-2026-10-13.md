@@ -67,14 +67,17 @@ Verified by `aapt2 dump xmltree` on `snapchat-base.apk` (7029 XML lines,
   `uses-feature` camera family (`camera.any`, `autofocus`, `flash`, `front`) and
   `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` / `READ_MEDIA_VISUAL_USER_SELECTED` /
   `ACCESS_MEDIA_LOCATION` / `DETECT_SCREEN_CAPTURE`.
-- Native-library boundary (arm64 split, 26 `.so`, REA graph root
-  `435f970bbbe576ac…`): `libsnap_egl_ext.so`, `libcamplat+.production.*.so`,
+- Native-library boundary (arm64 split): the REA graph root `435f970bbbe576ac…`
+  enumerates 27 nodes, of which **21 are `lib/arm64-v8a/*.so`** — re-counted
+  independently by opening the split APK as a ZIP; both methods agree on 21.
+  `libsnap_egl_ext.so`, `libcamplat+.production.*.so`,
   `libcpec.production.*.so`, `libclient.so`, `libnloader.so`,
   `libferrite-launcher-4fae2d0.so`, `libferrite-tracer-4fae2d0.so`, `libmesdk.so`,
   `libscplugin.so`, `libstatic-webp.so`, `libdav1dJNI.so`, FFmpeg
   (`libavcodec/libavformat/libavutil/libswresample/libswscale`), ARCore
   (`libarcore_sdk_c/_jni.so`), `libmimalloc.so`, `libGWP-ASan.so`,
-  `libandroidx.graphics.path.so`.
+  `libandroidx.graphics.path.so`. Their contents are analysed in
+  [114 — Snapchat native boundaries](114-snapchat-native-boundaries-2026-10-13.md).
 
 On-device behaviour (UIAutomator + screencap, `.flagship/oct13-snapchat/`,
 device `63b57c28` POCO M2 Pro 1080×2400 @440 dpi → 2.75 px/dp, 392 dp wide):
