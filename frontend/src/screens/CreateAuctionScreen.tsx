@@ -266,6 +266,7 @@ export default function CreateAuctionScreen() {
             else navigation.goBack();
           }}
           hitSlop={12}
+          accessibilityRole="button"
           accessibilityLabel="Go back"
         >
           <AppIcon name="arrow-back" size={IconSize.md} color="textPrimary" />
@@ -278,9 +279,11 @@ export default function CreateAuctionScreen() {
       </View>
 
       {/* Minimalist 2-Phase Progress Rail */}
-      <View style={styles.phaseRail}>
+      <View style={styles.phaseRail} accessibilityRole="radiogroup">
         <Pressable
           style={[styles.phaseTab, stage === 0 && styles.phaseTabActive]}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: stage === 0 }}
           onPress={() => {
             haptics.selection();
             setStage(0);
@@ -292,6 +295,8 @@ export default function CreateAuctionScreen() {
         <View style={styles.phaseDivider} />
         <Pressable
           style={[styles.phaseTab, stage === 1 && styles.phaseTabActive]}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: stage === 1 }}
           onPress={() => {
             if (!selectedListing) {
               show(t('auction.create.selectListingError'), 'error');
@@ -523,7 +528,8 @@ export default function CreateAuctionScreen() {
                       haptics.tap();
                       setStage(0);
                     }}
-                  >
+                  
+                    accessibilityRole="button">
                     <Text style={styles.recapEditText}>Edit Timing</Text>
                   </Pressable>
                 </View>
@@ -560,19 +566,22 @@ export default function CreateAuctionScreen() {
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.5)}
-                    >
+                    
+                      accessibilityRole="button">
                       <Text style={styles.presetChipText}>50% Floor</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.7)}
-                    >
+                    
+                      accessibilityRole="button">
                       <Text style={styles.presetChipText}>70% Value</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.9)}
-                    >
+                    
+                      accessibilityRole="button">
                       <Text style={styles.presetChipText}>90% Near Retail</Text>
                     </Pressable>
                   </View>
@@ -619,20 +628,23 @@ export default function CreateAuctionScreen() {
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyReservePreset('plus20')}
-                    >
+                    
+                      accessibilityRole="button">
                       <Text style={styles.presetChipText}>+20% Over Start</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyReservePreset('retail')}
-                    >
+                    
+                      accessibilityRole="button">
                       <Text style={styles.presetChipText}>Catalog Price</Text>
                     </Pressable>
                     {reservePriceInput ? (
                       <Pressable
                         style={styles.presetChipClear}
                         onPress={() => applyReservePreset('none')}
-                      >
+                      
+                        accessibilityRole="button">
                         <Text style={styles.presetChipClearText}>Clear</Text>
                       </Pressable>
                     ) : null}
@@ -750,7 +762,8 @@ export default function CreateAuctionScreen() {
                   haptics.tap();
                   setStage(0);
                 }}
-              >
+              
+                accessibilityRole="button">
                 <AppIcon name="arrow-back" size={18} color="textPrimary" />
                 <Text style={styles.dockBackText}>Timing</Text>
               </Pressable>

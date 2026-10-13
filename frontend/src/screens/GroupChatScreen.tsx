@@ -615,7 +615,15 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                 </View>
               );
               return canUnsaveTombstone ? (
-                <Pressable onLongPress={() => handleMessageLongPress(item)}>
+                // A deleted-message tombstone can be unsaved by tap as well as
+                // by long press. The role says this control does something, so
+                // the gesture the reader is told about has to be the one that
+                // actually does it.
+                <Pressable
+                  onPress={() => handleMessageLongPress(item)}
+                  onLongPress={() => handleMessageLongPress(item)}
+                  accessibilityRole="button"
+                >
                   {tombstoneBody}
                 </Pressable>
               ) : (

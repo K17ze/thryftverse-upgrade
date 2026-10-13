@@ -133,6 +133,20 @@ export function ListingQA({
     );
   }, [haptic, navigation]);
 
+  // Which questions this viewer may report, as an action rather than a
+  // condition repeated at the call site. Reporting is reachable by tap as well
+  // as by long press on purpose: a long-press-only affordance is the least
+  // discoverable gesture on a touch screen, and it is invisible to a screen
+  // reader that has been told the item is actionable. The confirmation dialog
+  // above is what makes an accidental tap safe.
+  const questionReportAction = useCallback(
+    (question: ListingQuestion) =>
+      currentUserId && question.askerId && question.askerId !== currentUserId
+        ? () => confirmReportQuestion(question)
+        : undefined,
+    [confirmReportQuestion, currentUserId],
+  );
+
   const cancelledRef = React.useRef(false);
 
   const load = useCallback(async () => {
@@ -301,12 +315,10 @@ export function ListingQA({
             <Pressable
               key={q.id}
               style={styles.qItem}
-              onLongPress={
-                currentUserId && q.askerId && q.askerId !== currentUserId
-                  ? () => confirmReportQuestion(q)
-                  : undefined
-              }
+              accessibilityRole="button"
               accessibilityLabel={`Question from ${q.askerName}`}
+              onPress={questionReportAction(q)}
+              onLongPress={questionReportAction(q)}
             >
               {/* Question */}
               <View style={styles.qHeader}>
