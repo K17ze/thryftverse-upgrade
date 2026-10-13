@@ -350,7 +350,7 @@ export function PosterCanvasStage({
               Couldn't load draft
             </Text>
             <Text style={[styles.canvasErrorSubtitle, { color: colors.textSecondary }]}>
-              Saved locally
+              {draftError}
             </Text>
             <Pressable
               onPress={() => {

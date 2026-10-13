@@ -43,6 +43,7 @@ import {
 } from '../capabilities/registry';
 import type { RenderProfile } from './renderProfiles';
 import { isCapabilityActive } from './renderProfiles';
+import { resolveAssetUri } from '../../../modules/thryft-media-export/src/imageResources';
 
 // ── Viewport ────────────────────────────────────────────────────────
 
@@ -237,8 +238,9 @@ function resolveEffectGraph(
   siblingLayers: CreatorLayer[],
   profile: RenderProfile,
   compareOriginal: boolean,
+  assetRegistry: CreatorDocument['assetRegistry'],
 ): ResolvedEffectGraph {
-  const maskUri = layer.maskRef;
+  const maskUri = layer.maskRef ? resolveAssetUri(layer.maskRef, assetRegistry) : undefined;
 
   // Video layers: gate the entire effect graph on the videoEffects
   // capability. When hidden, the renderer must use the native VideoView
@@ -423,6 +425,7 @@ export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
         allLayers,
         profile,
         compareOriginal,
+        document.assetRegistry,
       );
       useSkiaVideoFrames =
         layer.payload.mediaType === 'video' && profile.skiaVideoFrames;

@@ -50,7 +50,7 @@ export const MIGRATIONS: Migration[] = [
         version: 2,
         assets: (v1['assets'] as Record<string, unknown> | undefined) ?? {},
         folderId: v1['folderId'] ?? null,
-        coverFrameAssetId: v1['coverFrameAssetId'] ?? null,
+        coverFrameAssetId: v1['coverFrameAssetId'] ?? undefined,
       };
     },
   },

@@ -1,4 +1,5 @@
 import type { CreatorDocument } from './composition';
+import { backgroundImageUri, resolveAssetUri } from '../../../../modules/thryft-media-export/src/imageResources';
 
 /**
  * A media-bearing field discovered while walking a composition document.
@@ -6,7 +7,7 @@ import type { CreatorDocument } from './composition';
  * finalization/asset evidence from the document payload.
  *
  * This is the client-side mirror of the server's `extractMediaReferences`
- * walker (backend/api/src/routes/creatorPublications.ts). The two must
+ * walker (backend/api/src/services/creatorPublicationService.ts). The two must
  * stay in lockstep — any media-bearing field the server walks must also
  * be walked here, or `validateMediaCoverage` rejects with
  * MEDIA_COVERAGE_MISMATCH.
@@ -62,13 +63,13 @@ export function walkMediaReferences(doc: CreatorDocument): MediaReference[] {
   // '__canvas__' layer id. Mirrors the server walker's canvas entry.
   const bg = doc.canvas?.background;
   if (
-    bg?.type === 'image'
+    (bg?.type === 'image' || bg?.type === 'blur')
     && (typeof bg.value === 'string' || bg.mediaFinalizationId || bg.mediaAssetId)
   ) {
     refs.push({
       layerId: CANVAS_LAYER_ID,
       field: 'backgroundValue',
-      uri: typeof bg.value === 'string' ? bg.value : '',
+      uri: backgroundImageUri(doc) ?? '',
       finalizationId: bg.mediaFinalizationId,
       mediaAssetId: bg.mediaAssetId,
       mediaType: 'image',
@@ -85,7 +86,7 @@ export function walkMediaReferences(doc: CreatorDocument): MediaReference[] {
         refs.push({
           layerId: layer.id,
           field: 'maskRef',
-          uri: typeof layer.maskRef === 'string' ? layer.maskRef : '',
+          uri: layer.maskRef ? resolveAssetUri(layer.maskRef, doc.assetRegistry) : '',
           finalizationId: layer.maskFinalizationId,
           mediaAssetId: layer.maskMediaAssetId,
           mediaType: 'image',
@@ -116,6 +117,13 @@ export function walkMediaReferences(doc: CreatorDocument): MediaReference[] {
             mediaType: 'image',
             role: 'thumbnail',
           });
+        }
+      } else if (layer.type === 'gif') {
+        if (layer.payload.stillUrl || layer.payload.stillFinalizationId || layer.payload.stillMediaAssetId) {
+          refs.push({ layerId: layer.id, field: 'stillUrl', role: 'gif-still',
+            uri: layer.payload.stillUrl ?? '', mediaType: 'image',
+            finalizationId: layer.payload.stillFinalizationId,
+            mediaAssetId: layer.payload.stillMediaAssetId });
         }
       } else if (layer.type === 'product') {
         if (layer.payload.snapshotImageUrl || layer.payload.snapshotMediaFinalizationId || layer.payload.snapshotMediaAssetId) {

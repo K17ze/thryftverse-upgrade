@@ -6,14 +6,19 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
+import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
 
 // ── Crash recovery banner (presentational) ──────────────────────────
 // Extracted from LookComposerScreen — pure relocation, no changes.
 export function LookRecoveryBanner({
+  autosaveStatus,
+  retryAutosave,
   hasPendingRecovery,
   recoverCrashedProject,
   dismissRecovery,
   colors }: {
+  autosaveStatus: CreatorContextValue['autosaveStatus'];
+  retryAutosave: CreatorContextValue['retryAutosave'];
   hasPendingRecovery: boolean;
   recoverCrashedProject: CreatorContextValue['recoverCrashedProject'];
   dismissRecovery: CreatorContextValue['dismissRecovery'];
@@ -21,6 +26,9 @@ export function LookRecoveryBanner({
 }) {
   return (
     <>
+      {autosaveStatus === 'failed' && (
+        <DraftSaveFailure onRetry={retryAutosave} />
+      )}
       {/* ── Crash recovery banner ──────────────────────────────────── */}
       {/* When a pending crash journal entry is detected, show a recovery
           prompt at the top of the composer. The user can recover the

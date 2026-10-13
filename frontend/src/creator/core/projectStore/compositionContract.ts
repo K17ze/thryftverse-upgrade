@@ -16,12 +16,7 @@ export const COMPOSITION_SCHEMA_VERSION = LATEST_DOCUMENT_VERSION;
 export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 export const MAX_SUPPORTED_SCHEMA_VERSION = LATEST_DOCUMENT_VERSION;
 
-// ── Local URI detection ───────────────────────────────────────────
-const LOCAL_URI_PREFIXES = ['file://', 'ph://', 'asset://', 'data:', 'content://', 'assets-library://'];
-
-function isLocalUri(uri: string): boolean {
-  return LOCAL_URI_PREFIXES.some((prefix) => uri.startsWith(prefix));
-}
+import { walkMediaReferences, isLocalUri } from './mediaReferenceWalker';
 
 // ── Contract validation result ────────────────────────────────────
 export interface ContractValidationResult {
@@ -209,41 +204,11 @@ export function validateForPublish(doc: CreatorDocument): ContractValidationResu
   const validated = structureResult.sanitizedDoc!;
   const errors: string[] = [];
 
-  // Canvas background image — document-scoped media that must be remote.
-  const bg = validated.canvas?.background;
-  if (bg?.type === 'image' && typeof bg.value === 'string' && isLocalUri(bg.value)) {
-    errors.push('Canvas background image is a local URI — must be uploaded before publish');
-  }
-
-  // Local URI rejection — no local device URIs in published payload
-  for (const page of validated.pages) {
-    for (const layer of page.layers) {
-      if (layer.type === 'media') {
-        if (isLocalUri(layer.payload.mediaUri)) {
-          errors.push(
-            `Layer ${layer.id}: mediaUri is a local URI — must be uploaded before publish`,
-          );
-        }
-        if (layer.payload.thumbnailUri && isLocalUri(layer.payload.thumbnailUri)) {
-          errors.push(
-            `Layer ${layer.id}: thumbnailUri is a local URI — must be uploaded before publish`,
-          );
-        }
-      }
-      if (layer.type === 'product' && layer.payload.snapshotImageUrl) {
-        if (isLocalUri(layer.payload.snapshotImageUrl)) {
-          errors.push(
-            `Layer ${layer.id}: product snapshotImageUrl is a local URI`,
-          );
-        }
-      }
-      if (layer.type === 'look' && layer.payload.snapshotImageUrl) {
-        if (isLocalUri(layer.payload.snapshotImageUrl)) {
-          errors.push(
-            `Layer ${layer.id}: look snapshotImageUrl is a local URI`,
-          );
-        }
-      }
+  // Use the same reference owner as upload and receipt coverage, including
+  // registry-backed backgrounds, masks and GIF still frames.
+  for (const ref of walkMediaReferences(validated)) {
+    if (isLocalUri(ref.uri)) {
+      errors.push(`Layer ${ref.layerId}: ${ref.field} is a local URI — must be uploaded before publish`);
     }
   }
 
@@ -350,8 +315,20 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
   const hasComposableLayers = page.layers.some(
     (l) => !l.hidden && l.id !== mediaLayer.id,
   );
+  const hasAuthoredBackground = !isDefaultBackground(doc.canvas.background, doc.type)
+    && doc.canvas.background.value !== 'transparent';
   const primaryMediaHasAuthoredState = mediaLayer.type === 'media' && (
-    (mediaLayer.payload.effects?.length ?? 0) > 0
+    Boolean(mediaLayer.maskRef)
+    || mediaLayer.opacity < 1
+    || (mediaLayer.payload.opacity ?? 1) < 1
+    || mediaLayer.rotation % 360 !== 0
+    || mediaLayer.scale !== 1
+    || mediaLayer.x !== 0.5 || mediaLayer.y !== 0.5
+    || mediaLayer.width !== 1 || mediaLayer.height !== 1
+    || mediaLayer.payload.contentFit === 'contain'
+    || mediaLayer.payload.focalPoint !== undefined
+    || mediaLayer.payload.filterId != null
+    || (mediaLayer.payload.effects?.length ?? 0) > 0
     || mediaLayer.payload.speed !== undefined
     || mediaLayer.payload.trimStartMs !== undefined
     || mediaLayer.payload.trimEndMs !== undefined
@@ -383,7 +360,7 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
         : doc.metadata.visibility,
       tags,
       status: 'published',
-      ...((hasComposableLayers || primaryMediaHasAuthoredState)
+      ...((hasComposableLayers || primaryMediaHasAuthoredState || hasAuthoredBackground)
         ? { compositionDocument: withMediaAsCanvasBackground(doc) }
         : {}),
     },

@@ -1,4 +1,4 @@
-import type { CreatorDocument, CreatorLayer } from '../projectStore/composition';
+import type { CreatorDocument } from '../projectStore/composition';
 import {
   presignUpload,
   uploadToPresignedUrl,
@@ -12,107 +12,19 @@ import {
   type MediaUploadAsset,
   type MediaValidationOptions,
 } from '../../../utils/mediaUploadAsset';
+import { walkMediaReferences, isLocalUri } from '../projectStore/mediaReferenceWalker';
+import { replaceMediaReference } from '../projectStore/mediaReferenceReplacement';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-
-const LOCAL_URI_PREFIXES = [
-  'file://',
-  'ph://',
-  'asset://',
-  'data:',
-  'content://',
-  'assets-library://',
-];
-
-function isLocalUri(uri: string): boolean {
-  return LOCAL_URI_PREFIXES.some((prefix) => uri.startsWith(prefix));
-}
 
 interface MediaLayerRef {
   layerId: string;
   field: string;
   currentUri: string;
-  layerType: string;
 }
 
-function scanDocumentForLocalUris(doc: CreatorDocument): MediaLayerRef[] {
-  const refs: MediaLayerRef[] = [];
-  for (const page of doc.pages) {
-    for (const layer of page.layers) {
-      if (layer.type === 'media') {
-        if (layer.payload.mediaUri && isLocalUri(layer.payload.mediaUri)) {
-          refs.push({ layerId: layer.id, field: 'mediaUri', currentUri: layer.payload.mediaUri, layerType: 'media' });
-        }
-        if (layer.payload.thumbnailUri && isLocalUri(layer.payload.thumbnailUri)) {
-          refs.push({ layerId: layer.id, field: 'thumbnailUri', currentUri: layer.payload.thumbnailUri, layerType: 'media' });
-        }
-      }
-      if (layer.type === 'product' && layer.payload.snapshotImageUrl) {
-        if (isLocalUri(layer.payload.snapshotImageUrl)) {
-          refs.push({ layerId: layer.id, field: 'snapshotImageUrl', currentUri: layer.payload.snapshotImageUrl, layerType: 'product' });
-        }
-      }
-      if (layer.type === 'look' && layer.payload.snapshotImageUrl) {
-        if (isLocalUri(layer.payload.snapshotImageUrl)) {
-          refs.push({ layerId: layer.id, field: 'snapshotImageUrl', currentUri: layer.payload.snapshotImageUrl, layerType: 'look' });
-        }
-      }
-    }
-  }
-  return refs;
-}
-
-function replaceUriInDoc(
-  doc: CreatorDocument,
-  layerId: string,
-  field: string,
-  uploaded: UploadedMedia,
-): CreatorDocument {
-  const newUri = uploaded.publicUrl;
-  return {
-    ...doc,
-    pages: doc.pages.map((page) => ({
-      ...page,
-      layers: page.layers.map((layer): CreatorLayer => {
-        if (layer.id !== layerId) return layer;
-        if (layer.type === 'media' && (field === 'mediaUri' || field === 'thumbnailUri')) {
-          const evidence = field === 'mediaUri'
-            ? {
-                mediaFinalizationId: uploaded.finalizationId,
-                mediaAssetId: uploaded.mediaAssetId,
-              }
-            : {
-                thumbnailFinalizationId: uploaded.finalizationId,
-                thumbnailMediaAssetId: uploaded.mediaAssetId,
-              };
-          return { ...layer, payload: { ...layer.payload, [field]: newUri, ...evidence } };
-        }
-        if (layer.type === 'product' && field === 'snapshotImageUrl') {
-          return {
-            ...layer,
-            payload: {
-              ...layer.payload,
-              snapshotImageUrl: newUri,
-              snapshotMediaFinalizationId: uploaded.finalizationId,
-              snapshotMediaAssetId: uploaded.mediaAssetId,
-            },
-          };
-        }
-        if (layer.type === 'look' && field === 'snapshotImageUrl') {
-          return {
-            ...layer,
-            payload: {
-              ...layer.payload,
-              snapshotImageUrl: newUri,
-              snapshotMediaFinalizationId: uploaded.finalizationId,
-              snapshotMediaAssetId: uploaded.mediaAssetId,
-            },
-          };
-        }
-        return layer;
-      }),
-    })),
-    updatedAt: new Date().toISOString(),
-  };
+function scanDocumentForLocalUris(doc: CreatorDocument) {
+  return walkMediaReferences(doc).filter((ref) => ref.uri && isLocalUri(ref.uri))
+    .map((ref) => ({ layerId: ref.layerId, field: ref.field, currentUri: ref.uri }));
 }
 
 export interface UploadProgress {
@@ -361,7 +273,7 @@ export async function uploadAllLocalMedia(
       uploaded = cache.get(ref.currentUri)!;
     }
 
-    workingDoc = replaceUriInDoc(workingDoc, ref.layerId, ref.field, uploaded);
+    workingDoc = replaceMediaReference(workingDoc, ref.layerId, ref.field, uploaded.publicUrl, uploaded);
   }
 
   onProgress?.({ completed: refs.length, total: refs.length, currentLayerId: '' });

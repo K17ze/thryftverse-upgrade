@@ -178,7 +178,7 @@ export function MediaLayerContent({
   // using Skia's Mask component (alpha mode). The mask URI is resolved
   // from the layer's maskRef field (which stores the mask URI directly
   // in the current schema).
-  const maskUri = layer.maskRef ?? null;
+  const maskUri = resolvedEffectGraph?.maskUri ?? layer.maskRef ?? null;
   const skiaMaskImage = useSkiaImage(maskUri);
   const hasMask = !!skiaMaskImage;
 
@@ -359,6 +359,7 @@ export function MediaLayerContent({
                 width={width}
                 height={height}
                 fit={fit}
+                transform={focalTransform}
               />
             }
           >

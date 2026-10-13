@@ -98,6 +98,7 @@ export class AssetRegistry {
       sizeBytes,
       importedAt: now,
       source: options.source,
+      sourceUri,
     };
 
     // Persist the asset entry into the project package.
@@ -117,9 +118,12 @@ export class AssetRegistry {
     const saved = await this.projectStore.saveProject(project);
     if (!saved) {
       console.warn(`[AssetRegistry] Failed to persist asset entry for ${assetId}.`);
-      // The file is copied but not indexed — caller should retry or the
-      // file will be orphaned. We still return the assetId so the caller
-      // can track it.
+      try {
+        if (destFile.exists) destFile.delete();
+      } catch {
+        // An orphan can be cleaned later; it is never reported as imported.
+      }
+      return null;
     }
 
     return assetId;

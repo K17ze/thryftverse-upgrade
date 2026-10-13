@@ -77,7 +77,7 @@ export interface CreatorContextValue {
 
   undo: () => void;
   redo: () => void;
-  retryAutosave: () => void;
+  retryAutosave: () => Promise<void>;
 
   saveDraft: () => Promise<void>;
   loadDraft: (id: string) => Promise<boolean>;
@@ -241,6 +241,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     const doc = undoHistory();
     if (doc) {
       setDocumentState(doc);
+      setIsDirty(JSON.stringify(doc) !== lastSavedDocRef.current);
       setSelectedLayerId(null);
       setSelectedLayerIds([]);
       CreatorAnalytics.undo(document.type);
@@ -251,6 +252,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     const doc = redoHistory();
     if (doc) {
       setDocumentState(doc);
+      setIsDirty(JSON.stringify(doc) !== lastSavedDocRef.current);
       setSelectedLayerId(null);
       setSelectedLayerIds([]);
       CreatorAnalytics.redo(document.type);
@@ -269,8 +271,6 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
   const {
     projectStoreRef,
     assetRegistryRef,
-    crashJournalRef,
-    projectIdRef,
     hasPendingRecovery,
     recoverCrashedProject,
     dismissRecovery,
@@ -298,9 +298,6 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     isDirty,
     setIsDirty,
     lastSavedDocRef,
-    projectStoreRef,
-    crashJournalRef,
-    projectIdRef,
   });
 
   const {

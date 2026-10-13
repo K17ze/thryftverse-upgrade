@@ -1,0 +1,81 @@
+import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign, TextDecoration, type SkCanvas,
+  type SkTypeface, type SkTextStyle, type SkParagraph } from '@shopify/react-native-skia';
+import { resolveTextTypography, type TextTypographyPayload } from './textTypography';
+
+type Color = { r: number; g: number; b: number; a: number };
+export interface TextRenderLayer {
+  x: number; y: number; width: number; height: number; scale: number; rotation: number; opacity: number;
+  payload: TextTypographyPayload & {
+    text?: string; textColor?: string; fill?: Color; opacity?: number; alignment?: string; underline?: boolean;
+    stroke?: { color: Color; width: number }; shadow?: { color: Color; blur: number; offsetX: number; offsetY: number };
+    background?: { color: Color; radius: number; paddingX: number; paddingY: number }; backgroundColor?: string;
+  };
+}
+const rgba = (color: Color) => `rgba(${Math.round(color.r * 255)},${Math.round(color.g * 255)},${Math.round(color.b * 255)},${color.a})`;
+
+/** Paragraph shaping provides multiline wrapping, alignment, spacing and
+ * decorations; every glyph uses the exact bundled face loaded for the layer. */
+export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWidth: number, canvasHeight: number,
+  typefaces: Map<string, SkTypeface>): void {
+  const p = layer.payload;
+  if (!p.text || layer.opacity <= 0 || (p.opacity ?? 1) <= 0) return;
+  const typography = resolveTextTypography(p, canvasWidth, p.fontReferenceWidth !== undefined ? layer.scale : 1);
+  const typeface = typefaces.get(typography.fontId);
+  if (!typeface) throw new Error('The selected font is not ready for export.');
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(typeface, typography.fontId);
+  const width = layer.width * canvasWidth * layer.scale;
+  const height = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth, cy = layer.y * canvasHeight;
+  const x = cx - width / 2, y = cy - height / 2;
+  const unit = typography.unitScale;
+  const paddingX = (p.background?.paddingX ?? 10) * unit;
+  const paddingY = (p.background?.paddingY ?? 6) * unit;
+  const textWidth = Math.max(1, width - paddingX * 2);
+  const text = typography.uppercase ? p.text.toUpperCase() : p.text;
+  const align = p.alignment === 'left' ? TextAlign.Left : p.alignment === 'right' ? TextAlign.Right
+    : p.alignment === 'justify' ? TextAlign.Justify : TextAlign.Center;
+  const style: SkTextStyle = { fontFamilies: [typography.fontId], fontSize: typography.fontSize,
+    heightMultiplier: typography.lineHeight, letterSpacing: typography.letterSpacing,
+    color: Skia.Color(p.fill ? rgba(p.fill) : p.textColor ?? '#ffffff'),
+    decoration: p.fontReferenceWidth !== undefined && p.underline ? TextDecoration.Underline : TextDecoration.NoDecoration,
+    ...(p.shadow ? { shadows: [{ color: Skia.Color(rgba(p.shadow.color)), blurRadius: p.shadow.blur * unit,
+      offset: { x: p.shadow.offsetX * unit, y: p.shadow.offsetY * unit } }] } : {}) };
+  const paragraphs: SkParagraph[] = [];
+  const paint = Skia.Paint(); paint.setAlphaf(layer.opacity * (p.opacity ?? 1)); paint.setBlendMode(BlendMode.SrcOver);
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x, y, width, height }, ClipOp.Intersect, true);
+  canvas.saveLayer(paint);
+  try {
+    if (p.background || p.backgroundColor) {
+      const background = Skia.Paint(); background.setAntiAlias(true);
+      background.setColor(Skia.Color(p.background ? rgba(p.background.color) : p.backgroundColor!));
+      const radius = (p.background?.radius ?? 4) * unit;
+      canvas.drawRRect({ rect: { x, y, width, height }, rx: radius, ry: radius }, background);
+      background.dispose();
+    }
+    const build = (stroke = false) => {
+      const builder = Skia.ParagraphBuilder.Make({ textAlign: align }, provider);
+      let outline;
+      try {
+        if (stroke && p.stroke) {
+          outline = Skia.Paint(); outline.setAntiAlias(true); outline.setStyle(PaintStyle.Stroke);
+          outline.setStrokeWidth(p.stroke.width * unit * 2); outline.setColor(Skia.Color(rgba(p.stroke.color)));
+        }
+        builder.pushStyle({ ...style, ...(stroke ? { shadows: [], decoration: TextDecoration.NoDecoration } : {}) }, outline);
+        builder.addText(text); builder.pop();
+        const paragraph = builder.build(); paragraph.layout(textWidth); paragraphs.push(paragraph);
+        return paragraph;
+      } finally { builder.dispose(); outline?.dispose(); }
+    };
+    const paragraph = build();
+    const textY = y + Math.max(paddingY, (height - paragraph.getHeight()) / 2);
+    if (p.stroke && p.stroke.width > 0) build(true).paint(canvas, x + paddingX, textY);
+    paragraph.paint(canvas, x + paddingX, textY);
+  } finally {
+    canvas.restore(); canvas.restore(); paint.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+    provider.dispose();
+  }
+}

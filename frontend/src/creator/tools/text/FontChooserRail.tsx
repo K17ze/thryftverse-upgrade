@@ -13,11 +13,12 @@
  *   - Light haptic on select
  */
 import React, { useCallback } from 'react';
-import { Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { Text, View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Space, Radius, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useCreatorFont } from './useCreatorFont';
 import { resolveFontPreviewStyle, type FontArchetype } from './FontRegistry';
 
 export interface FontChooserRailProps {
@@ -59,49 +60,34 @@ export function FontChooserRail({
       accessibilityLabel="Font chooser"
       accessibilityHint="Swipe horizontally to browse fonts"
     >
-      {fonts.map((font) => {
-        const isSelected = selectedId === font.id;
-        const previewStyle = resolveFontPreviewStyle(font.id, TypographyV2.body.size);
-        // Clamp long text so the 64pt cell stays legible.
-        const cellText =
-          displayText.length > 6 ? `${displayText.slice(0, 6)}…` : displayText;
-        return (
-          <Pressable
-            key={font.id}
-            onPress={() => handleSelect(font.id)}
-            style={[
-              styles.item,
-              isSelected && styles.itemSelected,
-            ]}
-            accessibilityLabel={`Font ${font.name}`}
-            accessibilityHint="Applies this font"
-            accessibilityRole="button"
-            accessibilityState={{ selected: isSelected }}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-          >
-            <Text
-              style={[
-                styles.itemText,
-                { color: colors.textPrimary, fontFamily: previewStyle.fontFamily },
-                isSelected && { color: colors.brand },
-              ]}
-              numberOfLines={1}
-            >
-              {cellText}
-            </Text>
-            <Text
-              style={[
-                styles.itemLabel,
-                { color: isSelected ? colors.brand : colors.textMuted },
-              ]}
-              numberOfLines={1}
-            >
-              {font.name}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {fonts.map((font) => <FontChoice key={font.id} font={font} text={displayText}
+        selected={selectedId === font.id} onSelect={handleSelect} colors={colors} styles={styles} />)}
     </ScrollView>
+  );
+}
+
+function FontChoice({ font, text, selected, onSelect, colors, styles }: {
+  font: FontArchetype; text: string; selected: boolean; onSelect: (id: string) => void;
+  colors: ThemeColors; styles: ReturnType<typeof useRailStyles>;
+}) {
+  const previewStyle = resolveFontPreviewStyle(font.id, TypographyV2.body.size);
+  const readiness = useCreatorFont(previewStyle.fontFamily);
+  const label = readiness.failed ? `Retry ${font.name}` : font.name;
+  return (
+    <Pressable onPress={readiness.failed ? readiness.retry : () => onSelect(font.id)}
+      disabled={!readiness.ready && !readiness.failed}
+      style={({ pressed }) => [styles.item, selected && styles.itemSelected, { opacity: pressed ? 0.7 : 1 }]}
+      accessibilityLabel={readiness.failed ? `Retry loading font ${font.name}` : `Font ${font.name}`}
+      accessibilityHint={readiness.failed ? 'Loads this font again' : 'Applies this font'}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled: !readiness.ready && !readiness.failed, busy: !readiness.ready && !readiness.failed }}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+      {readiness.ready ? <Text style={[styles.itemText,
+        { color: selected ? colors.brand : colors.textPrimary, fontFamily: previewStyle.fontFamily }]}
+        allowFontScaling={false} numberOfLines={1}>{text.length > 6 ? `${text.slice(0, 6)}…` : text}</Text>
+        : <View style={{ width: 20, height: TypographyV2.body.size, backgroundColor: colors.borderSubtle }} />}
+      <Text style={[styles.itemLabel, { color: selected ? colors.brand : colors.textMuted }]} numberOfLines={1}>{label}</Text>
+    </Pressable>
   );
 }
 

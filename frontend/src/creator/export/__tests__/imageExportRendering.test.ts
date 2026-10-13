@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsExportImage, type ExportIntentRequest } from '../../../../modules/thryft-media-export/src';
+import { collectImageResources, loadImageResources } from '../../../../modules/thryft-media-export/src/imageResources';
+import { writeImageArtifact } from '../../../../modules/thryft-media-export/src/writeImageArtifact';
+import { gradientEndpoints } from '../../../../modules/thryft-media-export/src/backgroundGeometry';
+
+const state = vi.hoisted(() => ({
+  files: new Map<string, Uint8Array>(),
+  missing: new Set<string>(),
+  images: new Map<string, { uri: string; width: () => number; height: () => number; dispose: ReturnType<typeof vi.fn> }>(),
+  truncateWrite: false,
+  decode: vi.fn(),
+  drawImageRect: vi.fn(), drawPaint: vi.fn(), saveLayer: vi.fn(), restore: vi.fn(), clipRect: vi.fn(),
+  snapshotDispose: vi.fn(), surfaceDispose: vi.fn(), gradient: vi.fn(),
+  paragraphLayout: vi.fn(), paragraphPaint: vi.fn(), paragraphStyle: vi.fn(), fontRegister: vi.fn(),
+  paragraphDispose: vi.fn(), providerDispose: vi.fn(),
+}));
+
+vi.mock('react-native', () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) } }));
+vi.mock('../../../../modules/thryft-media-export/src/textFonts', () => ({ TEXT_FONT_MODULES: {
+  Inter_400Regular: () => 1, Inter_700Bold_Italic: () => 2,
+} }));
+vi.mock('react-native-nitro-modules', () => ({ getHybridObjectConstructor: () => { throw new Error('Not linked'); } }));
+vi.mock('@shopify/react-native-skia', () => {
+  const paint = () => ({
+    blend: 'srcOver',
+    setBlendMode(value: string) { this.blend = value; },
+    setAntiAlias: vi.fn(), setAlphaf: vi.fn(), setColor: vi.fn(), setShader: vi.fn(), setImageFilter: vi.fn(),
+    setStyle: vi.fn(), setStrokeWidth: vi.fn(), dispose: vi.fn(),
+  });
+  const canvas = { save: vi.fn(), rotate: vi.fn(), restore: state.restore, saveLayer: state.saveLayer,
+    clipRect: state.clipRect, drawImageRect: state.drawImageRect, drawPaint: state.drawPaint, drawRRect: vi.fn() };
+  return {
+    BlendMode: { Src: 'src', SrcOver: 'srcOver', DstIn: 'dstIn' }, TileMode: { Clamp: 'clamp' },
+    ImageFormat: { PNG: 'png' }, PaintStyle: {}, StrokeCap: {}, StrokeJoin: {}, ClipOp: { Intersect: 'intersect' },
+    TextAlign: { Left: 'left', Center: 'center', Right: 'right', Justify: 'justify' },
+    TextDecoration: { Underline: 'underline', NoDecoration: 'none' },
+    Skia: {
+      Paint: paint, Path: {}, Color: (color: string) => color,
+      Data: { fromURI: state.decode },
+      Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
+      TypefaceFontProvider: { Make: () => ({ registerFont: state.fontRegister, dispose: state.providerDispose }) },
+      ParagraphBuilder: { Make: () => ({ pushStyle: state.paragraphStyle, addText: vi.fn(), pop: vi.fn(), dispose: vi.fn(),
+        build: () => ({ layout: state.paragraphLayout, getHeight: () => 80, paint: state.paragraphPaint, dispose: state.paragraphDispose }) }) },
+      Image: { MakeImageFromEncoded: (uri: string) => {
+        const image = { uri, width: () => 400, height: () => 600, dispose: vi.fn() };
+        state.images.set(uri, image);
+        return image;
+      } },
+      ImageFilter: { MakeBlur: vi.fn(() => ({})) },
+      Shader: { MakeLinearGradient: state.gradient },
+      Surface: { MakeOffscreen: () => ({ getCanvas: () => canvas, flush: vi.fn(), dispose: state.surfaceDispose,
+        makeImageSnapshot: () => ({ encodeToBytes: () => new Uint8Array([1, 2, 3]), dispose: state.snapshotDispose }) }) },
+    },
+  };
+});
+
+vi.mock('expo-file-system', () => ({
+  Paths: { cache: { uri: 'file:///cache' } },
+  File: class {
+    uri: string;
+    constructor(directory: { uri: string }, filename: string) { this.uri = `${directory.uri}/${filename}`; }
+    create() { state.files.set(this.uri, new Uint8Array()); }
+    write(bytes: Uint8Array) { state.files.set(this.uri, state.truncateWrite ? bytes.slice(0, -1) : bytes); }
+    get exists() { return state.files.has(this.uri); }
+    get size() { return state.files.get(this.uri)?.length ?? 0; }
+    delete() { state.files.delete(this.uri); }
+  },
+}));
+
+const intent: ExportIntentRequest = {
+  surface: 'look_card', format: 'png', codec: 'jpeg', maxWidth: 1080, maxHeight: 1350, fps: null,
+  bitrateBps: null, hdrPolicy: 'tone_map_sdr', audioCodec: 'aac', audioBitrateBps: 0,
+  muteAudio: true, burnOverlays: true, optimizeForNetworkUse: false,
+};
+const layer = (id = 'photo') => ({ id, type: 'media', hidden: false, opacity: 1,
+  x: 0.5, y: 0.5, width: 0.5, height: 0.6, rotation: 0, scale: 1, zIndex: 1,
+  payload: { mediaUri: 'file:///photo.jpg', mediaType: 'image', contentFit: 'contain', opacity: 1 } });
+const document = () => ({ id: 'composition', type: 'look',
+  canvas: { aspectRatio: 0.8, background: { type: 'color', value: 'transparent' } },
+  pages: [{ id: 'page', layers: [layer()] }] });
+
+describe('offscreen image export contract', () => {
+  it('refuses unsupported visible stickers without writing a partial image', async () => {
+    const doc = document();
+    doc.pages[0].layers.push({ ...layer('vote'), type: 'vote' });
+    await expect(jsExportImage(JSON.stringify(doc), 'page', intent, 'job')).rejects.toThrow('full export renderer');
+    expect(state.files.size).toBe(0);
+    expect(state.drawImageRect).not.toHaveBeenCalled();
+  });
+  beforeEach(() => {
+    vi.clearAllMocks(); state.files.clear(); state.images.clear(); state.missing.clear(); state.truncateWrite = false;
+    state.decode.mockImplementation(async (uri: string) => {
+      if (state.missing.has(uri)) throw new Error('Media missing');
+      return uri;
+    });
+    state.gradient.mockReturnValue({});
+  });
+
+  it('renders an image background and an isolated alpha mask before returning persisted PNG bytes', async () => {
+    const doc = { ...document(), canvas: { aspectRatio: 0.8, background: { type: 'image', value: 'file:///background.jpg' } },
+      pages: [{ id: 'page', layers: [{ ...layer(), maskRef: 'file:///mask.png' }] }] };
+    const result = await jsExportImage(JSON.stringify(doc), 'page', intent, 'job');
+    expect(state.drawImageRect.mock.calls.map((call) => call[0].uri)).toEqual([
+      'file:///background.jpg', 'file:///photo.jpg', 'file:///mask.png',
+    ]);
+    expect(state.saveLayer).toHaveBeenCalledTimes(2);
+    expect(state.saveLayer.mock.calls[1][0].blend).toBe('dstIn');
+    expect(state.clipRect).toHaveBeenCalledWith({ x: 270, y: 270, width: 540, height: 810 }, 'intersect', true);
+    expect(state.files.get(result.uri)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(state.snapshotDispose).toHaveBeenCalledOnce();
+    expect(state.surfaceDispose).toHaveBeenCalledOnce();
+    for (const image of state.images.values()) expect(image.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('rejects missing source media without writing or announcing a completed export', async () => {
+    state.missing.add('file:///photo.jpg');
+    const progress = vi.fn();
+    await expect(jsExportImage(JSON.stringify(document()), 'page', intent, 'job', progress)).rejects.toThrow('media could not be loaded');
+    expect(state.files.size).toBe(0);
+    expect(progress).not.toHaveBeenCalledWith(1);
+    expect(state.drawImageRect).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing cutout mask and releases already decoded media', async () => {
+    const doc = { ...document(), pages: [{ id: 'page', layers: [{ ...layer(), maskRef: 'file:///missing-mask.png' }] }] };
+    state.missing.add('file:///missing-mask.png');
+    await expect(jsExportImage(JSON.stringify(doc), 'page', intent, 'job')).rejects.toThrow('mask could not be loaded');
+    expect(state.images.get('file:///photo.jpg')!.dispose).toHaveBeenCalledOnce();
+    expect(state.files.size).toBe(0);
+  });
+
+  it('resolves blur and mask asset IDs and decodes a shared URI once', async () => {
+    const doc = { ...document(), canvas: { aspectRatio: 0.8, background: { type: 'blur', value: '#000', blurAssetId: 'backdrop' } },
+      assetRegistry: { backdrop: { uri: 'file:///photo.jpg' }, cutout: { uri: 'file:///mask.png' } },
+      pages: [{ id: 'page', layers: [{ ...layer(), maskRef: 'cutout' }] }] };
+    await jsExportImage(JSON.stringify(doc), 'page', intent, 'job');
+    expect(state.decode.mock.calls.map((call) => call[0])).toEqual(['file:///photo.jpg', 'file:///mask.png']);
+    expect(state.images.get('file:///photo.jpg')!.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('uses the same gradient endpoints for preview and export', async () => {
+    const doc = { ...document(), canvas: { aspectRatio: 0.8, background: { type: 'gradient', value: '#000', secondaryValue: '#fff', gradientAngle: 0 } } };
+    await jsExportImage(JSON.stringify(doc), 'page', intent, 'job');
+    const points = gradientEndpoints(1080, 1350, 0);
+    expect(state.gradient).toHaveBeenCalledWith({ x: points.start.x * 1080, y: points.start.y * 1350 },
+      { x: points.end.x * 1080, y: points.end.y * 1350 }, ['#000', '#fff'], [0, 1], 'clamp');
+  });
+
+  it('cleans up a truncated filesystem write and retains an incomplete progress state', async () => {
+    state.truncateWrite = true;
+    const progress = vi.fn();
+    await expect(jsExportImage(JSON.stringify(document()), 'page', intent, 'job', progress)).rejects.toThrow('saved completely');
+    expect(state.files.size).toBe(0);
+    expect(progress).not.toHaveBeenCalledWith(1);
+    expect(state.snapshotDispose).toHaveBeenCalledOnce();
+    expect(state.surfaceDispose).toHaveBeenCalledOnce();
+  });
+
+  it('does not use an arbitrary default typeface for an unknown selected text style', async () => {
+    const doc = { ...document(), pages: [{ id: 'page', layers: [{ ...layer(), type: 'text',
+      payload: { text: 'Authored text', textStyle: 'missing-style' } }] }] };
+    await expect(jsExportImage(JSON.stringify(doc), 'page', intent, 'job')).rejects.toThrow('text style is unavailable');
+    expect(state.files.size).toBe(0);
+  });
+
+  it('lays out authored text at output scale with spacing, wrapping, underline and the selected face', async () => {
+    const doc = { ...document(), pages: [{ id: 'page', layers: [{ ...layer(), type: 'text',
+      payload: { text: 'First line\nSecond line', textStyle: 'clean', fontReferenceWidth: 360,
+        fontSize: 20, lineHeight: 1.4, letterSpacing: 1, underline: true, bold: true, italic: true,
+        alignment: 'right', opacity: 1 } }] }] };
+    await jsExportImage(JSON.stringify(doc), 'page', intent, 'text');
+    expect(state.fontRegister).toHaveBeenCalledWith(expect.objectContaining({ uri: 'font://2' }), 'Inter_700Bold_Italic');
+    expect(state.paragraphStyle).toHaveBeenCalledWith(expect.objectContaining({ fontSize: 60, heightMultiplier: 1.4,
+      letterSpacing: 3, decoration: 'underline', fontFamilies: ['Inter_700Bold_Italic'] }), undefined);
+    expect(state.paragraphLayout).toHaveBeenCalledWith(480);
+    expect(state.paragraphPaint).toHaveBeenCalledWith(expect.anything(), 300, 635);
+    expect(state.paragraphDispose).toHaveBeenCalledOnce();
+    expect(state.providerDispose).toHaveBeenCalledOnce();
+  });
+
+  it('renders an explicit GIF still frame with contain geometry and rejects a missing still', async () => {
+    const gif = { ...layer('gif'), type: 'gif', payload: { gifUrl: 'file:///animated.gif', stillUrl: 'file:///still.png', opacity: 1 } };
+    const doc = { ...document(), pages: [{ id: 'page', layers: [gif] }] };
+    await jsExportImage(JSON.stringify(doc), 'page', intent, 'gif');
+    expect(state.drawImageRect).toHaveBeenCalledWith(expect.objectContaining({ uri: 'file:///still.png' }),
+      { x: 0, y: 0, width: 400, height: 600 }, { x: 270, y: 270, width: 540, height: 810 }, expect.anything());
+    expect(state.decode).not.toHaveBeenCalledWith('file:///animated.gif');
+    expect(() => collectImageResources(doc, [{ ...gif, payload: { gifUrl: 'file:///animated.gif' } }])).toThrow('full export renderer');
+  });
+
+  it('ignores hidden video media but refuses to decode a visible video as a still', () => {
+    const video = { ...layer(), payload: { mediaUri: 'file:///clip.mp4', mediaType: 'video' } };
+    expect(collectImageResources(document(), [{ ...video, hidden: true }])).toEqual([]);
+    expect(() => collectImageResources(document(), [video])).toThrow('full export renderer');
+  });
+
+  it('reports the role of a decoder failure and releases partial results', async () => {
+    const resource = { dispose: vi.fn() };
+    const decode = vi.fn().mockResolvedValueOnce(resource).mockResolvedValueOnce(null);
+    await expect(loadImageResources([{ key: 'a', role: 'media', uri: 'a' }, { key: 'b', role: 'mask', uri: 'b' }], decode,
+      (image: typeof resource) => image.dispose())).rejects.toThrow('mask could not be loaded');
+    expect(resource.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('refuses empty encodings and filenames outside the cache artifact namespace', async () => {
+    await expect(writeImageArtifact(new Uint8Array(), 'image.png')).rejects.toThrow('empty image');
+    await expect(writeImageArtifact(new Uint8Array([1]), '../outside.png')).rejects.toThrow('filename');
+    expect(state.files.size).toBe(0);
+  });
+});

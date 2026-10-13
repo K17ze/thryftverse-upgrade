@@ -198,6 +198,7 @@ export function useLookComposerController() {
     haptic });
 
   return {
+    draftId: route.params?.draftId,
     navigation,
     colors,
     insets,

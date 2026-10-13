@@ -37,6 +37,7 @@ import {
 import type { CreatorDocument } from '../core/projectStore/composition';
 import { LOOK_DEFAULT_ASPECT_RATIO } from '../core/projectStore/composition';
 import { buildSingleClipVideoRequest } from './videoExportAdapter';
+import { canRenderStaticLayers } from '../../../modules/thryft-media-export/src/imageResources';
 
 // ── Intent presets ───────────────────────────────────────────────────
 
@@ -184,10 +185,11 @@ export function isImageExportAvailable(
     ? document.pages.find((p) => p.id === pageId)
     : document.pages[0];
   if (!page) return false;
+  if (!canRenderStaticLayers(page.layers)) return false;
 
   // A page with no media layers (text/decorative only) renders fine via
   // the JS path — there is no video source to fail to decode.
-  const mediaLayers = page.layers.filter((l) => l.type === 'media');
+  const mediaLayers = page.layers.filter((l) => l.type === 'media' && !l.hidden && l.opacity > 0 && (l.payload.opacity ?? 1) > 0);
   if (mediaLayers.length === 0) return true;
 
   // If ANY media layer on the page is video, the JS Skia path cannot
@@ -251,7 +253,7 @@ export async function exportDocumentImage(
   }
 
   // ── JS Skia fallback (image compositions only) ──
-  if (isJsExportAvailable()) {
+  if (isImageExportAvailable(document, pageId)) {
     const result = await jsExportImage(
       JSON.stringify(document),
       pageId,

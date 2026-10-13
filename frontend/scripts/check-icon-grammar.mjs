@@ -52,6 +52,7 @@ const EXCLUDE_DIRS = new Set(['__tests__', 'node_modules', '__mocks__']);
 // These files are the convention itself — everything else should consume them.
 const PRIMITIVE_FILES = new Set([
   'src/components/common/AppIcon.tsx', // the primitive — wraps Ionicons
+  'src/components/common/HouseGlyphs.tsx', // the nouns this product draws; AppIcon consults this first
   'src/components/agents/AgentIcon.tsx', // dynamic glyphMap resolver primitive
   'src/creator/controls/CreatorIconButton.tsx', // renders CreatorGlyph OR Ionicons
 ]);

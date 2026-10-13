@@ -77,6 +77,16 @@ describe('buildSingleClipVideoRequest', () => {
     expect(request!.sessionId).toBe('s1');
   });
 
+  it('routes unsupported stickers, masks and backgrounds to the full renderer', async () => {
+    const sticker = { ...textLayer(), type: 'vote' } as CreatorLayer;
+    expect(await buildSingleClipVideoRequest(doc([mediaLayer(), sticker]), 'page_1', { width: 1080, height: 1920 }, 'sticker')).toBeNull();
+    const masked = mediaLayer(); masked.maskRef = 'file:///mask.png';
+    expect(await buildSingleClipVideoRequest(doc([masked]), 'page_1', { width: 1080, height: 1920 }, 'mask')).toBeNull();
+    const gradient = doc([mediaLayer()]); gradient.canvas.background = { type: 'gradient', value: '#ffffff' };
+    expect(await buildSingleClipVideoRequest(gradient, 'page_1', { width: 1080, height: 1920 }, 'bg')).toBeNull();
+    expect(jsExportImageMock).not.toHaveBeenCalled();
+  });
+
   it('forwards trim/speed/reverse/freeze edits', async () => {
     const request = await buildSingleClipVideoRequest(
       doc([mediaLayer({

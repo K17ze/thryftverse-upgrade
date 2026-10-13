@@ -15,9 +15,9 @@
  * When the native module is not linked but `@shopify/react-native-skia`
  * IS available (it is a production dependency), `jsExportImage()` renders
  * a single image composition (poster/look frame) to PNG using an offscreen
- * Skia surface. This is the minimum viable export — it handles image
- * compositions with overlays (text, stickers, filters, adjustments)
- * burned in. Video export remains behind the native module gate.
+ * Skia surface. It handles media, text, decorative and drawing layers.
+ * Unsupported visible layers require the full renderer; they are never
+ * silently omitted. Video export uses the native pipeline.
  *
  * `isMediaExportAvailable()` returns true when EITHER the native module
  * OR the JS Skia path is available, so the publish workflow can gate on
@@ -25,13 +25,16 @@
  */
 import { Image as RNImage } from 'react-native';
 import { getHybridObjectConstructor } from 'react-native-nitro-modules';
-import type { HybridObject } from 'react-native-nitro-modules';
 import type { ThryftMediaExport } from './ThryftMediaExport.nitro';
+import { collectImageResources, loadImageResources, releaseImageResources } from './imageResources';
+import { gradientEndpoints } from './backgroundGeometry';
+import { drawTextLayer } from './textRenderer';
+import { TEXT_FONT_MODULES } from './textFonts';
+import { resolveTextTypography } from './textTypography';
+import { writeImageArtifact } from './writeImageArtifact';
 import type {
   ExportIntentRequest,
   ExportResult,
-  ExportCapabilities,
-  ThumbnailResult,
 } from './ThryftMediaExport.nitro';
 
 // ── Skia (static import — installed as a production dependency) ──
@@ -48,12 +51,11 @@ import {
   PaintStyle,
   StrokeCap,
   StrokeJoin,
+  ClipOp,
   type SkImage,
   type SkCanvas,
   type SkPaint,
   type SkSurface,
-  type SkFont,
-  type SkPath,
   type SkTypeface,
 } from '@shopify/react-native-skia';
 
@@ -68,7 +70,7 @@ function checkAvailability(): boolean {
   availabilityChecked = true;
   try {
     // getHybridObjectConstructor throws if the native class is not registered.
-    const Constructor = getHybridObjectConstructor<ThryftMediaExport & HybridObject<{}>>(MODULE_NAME);
+    const Constructor = getHybridObjectConstructor<ThryftMediaExport>(MODULE_NAME);
     cachedInstance = new Constructor();
     isAvailable = true;
   } catch {
@@ -247,6 +249,11 @@ interface JsLayerPayload {
   fill?: { r: number; g: number; b: number; a: number };
   textColor?: string;
   fontSize?: number;
+  fontReferenceWidth?: number;
+  fontFamilyId?: string;
+  letterSpacing?: number;
+  lineHeight?: number;
+  underline?: boolean;
   textStyle?: string;
   bold?: boolean;
   italic?: boolean;
@@ -297,6 +304,7 @@ interface JsLayer {
   hidden: boolean;
   opacity: number;
   payload: JsLayerPayload;
+  maskRef?: string;
 }
 
 interface JsPage {
@@ -311,6 +319,8 @@ interface JsBackground {
   gradientStops?: Array<{ position: number; color: string }>;
   gradientAngle?: number;
   imageBlur?: number;
+  blurAssetId?: string;
+  blurRadius?: number;
 }
 
 interface JsDocument {
@@ -321,6 +331,7 @@ interface JsDocument {
     background: JsBackground;
   };
   pages: JsPage[];
+  assetRegistry?: Record<string, { uri: string }>;
 }
 
 // ── Color matrix math ─────────────────────────────────────────────
@@ -531,18 +542,6 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function creatorColorToHex(c: { r: number; g: number; b: number; a: number }): string {
-  const r = Math.round(clamp(c.r, 0, 1) * 255);
-  const g = Math.round(clamp(c.g, 0, 1) * 255);
-  const b = Math.round(clamp(c.b, 0, 1) * 255);
-  const a = clamp(c.a, 0, 1);
-  if (a >= 1) {
-    const hex = (n: number) => n.toString(16).padStart(2, '0');
-    return `#${hex(r)}${hex(g)}${hex(b)}`;
-  }
-  return `rgba(${r},${g},${b},${a})`;
-}
-
 /**
  * Compute the source crop rect for cover-fitting an image into a target
  * rectangle (like CSS `object-fit: cover`), optionally shifted by a focal
@@ -605,43 +604,6 @@ function containDestRect(
   };
 }
 
-// ── File writing (expo-file-system, base64 — type-safe across versions) ──
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  const lookup =
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const len = bytes.length;
-  let output = '';
-  let i = 0;
-  while (i < len) {
-    const b1 = bytes[i++] ?? 0;
-    const b2 = bytes[i++] ?? 0;
-    const b3 = bytes[i++] ?? 0;
-    const e1 = b1 >> 2;
-    const e2 = ((b1 & 0x03) << 4) | (b2 >> 4);
-    const e3 = ((b2 & 0x0f) << 2) | (b3 >> 6);
-    const e4 = b3 & 0x3f;
-    output +=
-      lookup[e1] +
-      lookup[e2] +
-      (i > len + 1 ? '=' : lookup[e3]) +
-      (i > len ? '=' : lookup[e4]);
-  }
-  return output;
-}
-
-async function writePngToCache(bytes: Uint8Array, filename: string): Promise<string> {
-  const FileSystem = await import('expo-file-system');
-  const dir = FileSystem.Paths.cache.uri;
-  if (!dir) throw new Error('Cache directory is not available.');
-  const path = `${dir}${filename}`;
-  const base64 = uint8ToBase64(bytes);
-  await FileSystem.writeAsStringAsync(path, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  return path;
-}
-
 // ── Layer rendering ──
 
 function drawBackground(
@@ -649,23 +611,17 @@ function drawBackground(
   bg: JsBackground,
   width: number,
   height: number,
+  image?: SkImage,
 ): void {
   const paint = Skia.Paint();
   paint.setBlendMode(BlendMode.Src);
 
-  if (bg.type === 'color' || bg.type === 'blur') {
+  if (bg.type === 'color') {
     paint.setColor(Skia.Color(bg.value || '#1a1a1a'));
     canvas.drawPaint(paint);
   } else if (bg.type === 'gradient') {
     // Two-stop or multi-stop linear gradient.
-    const angle = ((bg.gradientAngle ?? 90) * Math.PI) / 180;
-    const cx = width / 2;
-    const cy = height / 2;
-    const half = Math.max(width, height) / 2;
-    const x0 = cx - Math.cos(angle) * half;
-    const y0 = cy - Math.sin(angle) * half;
-    const x1 = cx + Math.cos(angle) * half;
-    const y1 = cy + Math.sin(angle) * half;
+    const { start, end } = gradientEndpoints(width, height, bg.gradientAngle);
     const stops = bg.gradientStops && bg.gradientStops.length >= 2
       ? bg.gradientStops
       : [
@@ -675,8 +631,8 @@ function drawBackground(
     const colors = stops.map((s) => Skia.Color(s.color));
     const positions = stops.map((s) => s.position);
     const shader = Skia.Shader.MakeLinearGradient(
-      { x: x0, y: y0 },
-      { x: x1, y: y1 },
+      { x: start.x * width, y: start.y * height },
+      { x: end.x * width, y: end.y * height },
       colors,
       positions,
       TileMode.Clamp,
@@ -688,11 +644,11 @@ function drawBackground(
     }
     canvas.drawPaint(paint);
   } else {
-    // image background — fall back to solid color (image loading is async
-    // and handled in the media layer pass; background image is rare for
-    // poster/look frames).
-    paint.setColor(Skia.Color(bg.value || '#1a1a1a'));
-    canvas.drawPaint(paint);
+    if (!image) throw new Error('The background image is not ready for export.');
+    paint.setAntiAlias(true);
+    const blur = bg.type === 'blur' ? bg.blurRadius ?? 12 : bg.imageBlur ?? 0;
+    if (blur > 0) paint.setImageFilter(Skia.ImageFilter.MakeBlur(blur, blur, TileMode.Clamp, null));
+    drawFittedImage(canvas, image, paint, { x: 0, y: 0, width, height }, 'cover');
   }
 }
 
@@ -711,6 +667,7 @@ function drawMediaLayer(
   canvasW: number,
   canvasH: number,
   image: SkImage | null,
+  mask?: SkImage,
 ): void {
   if (!image) return;
   const p = layer.payload;
@@ -749,6 +706,11 @@ function drawMediaLayer(
   // Rotate around the layer center.
   if (layer.rotation !== 0) {
     canvas.rotate(layer.rotation, layer.x * canvasW, layer.y * canvasH);
+  }
+
+  if (mask) {
+    canvas.saveLayer();
+    canvas.clipRect({ x: dx, y: dy, width: dw, height: dh }, ClipOp.Intersect, true);
   }
 
   if (fit === 'fill') {
@@ -801,47 +763,40 @@ function drawMediaLayer(
     gp.setAlphaf(Math.min(1, evaluated.grainAmount) * 0.4 * layerOpacity);
     canvas.drawRect({ x: dx, y: dy, width: dw, height: dh }, gp);
   }
+  if (mask) {
+    const composite = Skia.Paint();
+    composite.setBlendMode(BlendMode.DstIn);
+    // Composite the whole mask buffer, including transparent letterboxing.
+    // This clears only this isolated layer, never media behind it.
+    canvas.saveLayer(composite);
+    const maskPaint = Skia.Paint();
+    maskPaint.setAntiAlias(true);
+    drawFittedImage(canvas, mask, maskPaint, { x: dx, y: dy, width: dw, height: dh }, fit, p.focalPoint);
+    canvas.restore();
+    canvas.restore();
+  }
   canvas.restore();
 }
 
-// ── Creator text-style fonts ──────────────────────────────────────────
-// The preview (TextLayerContent) maps `textStyle` to a bundled font +
-// token-derived size, and the layer container applies `layer.scale` as a
-// transform — so the effective size is baseSize × layer.scale. These maps
-// replicate that contract; they must stay in sync with the styleMap in
-// src/creator/studio/layers/TextLayerContent.tsx.
-const TEXT_STYLE_FONT_MODULES: Record<string, number> = {
-  headline: require('@expo-google-fonts/anton/400Regular/Anton_400Regular.ttf'),
-  deco: require('@expo-google-fonts/anton/400Regular/Anton_400Regular.ttf'),
-  editorial: require('@expo-google-fonts/playfair-display/700Bold/PlayfairDisplay_700Bold.ttf'),
-  clean: require('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
-  compact: require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
-  handwritten: require('@expo-google-fonts/caveat/400Regular/Caveat_400Regular.ttf'),
-  bubble: require('@expo-google-fonts/playfair-display/400Regular/PlayfairDisplay_400Regular.ttf'),
-  poster: require('@expo-google-fonts/bebas-neue/400Regular/BebasNeue_400Regular.ttf'),
-  squeeze: require('@expo-google-fonts/bebas-neue/400Regular/BebasNeue_400Regular.ttf'),
-  signature: require('@expo-google-fonts/playfair-display/400Regular_Italic/PlayfairDisplay_400Regular_Italic.ttf'),
-};
-
-const TEXT_STYLE_BASE_SIZES: Record<string, number> = {
-  headline: 28,
-  editorial: 25,
-  clean: 15,
-  compact: 11,
-  handwritten: 16,
-  bubble: 21,
-  deco: 17,
-  poster: 22,
-  squeeze: 14,
-  signature: 17,
-};
+function drawFittedImage(
+  canvas: SkCanvas, image: SkImage, paint: SkPaint,
+  destination: { x: number; y: number; width: number; height: number },
+  fit: string, focalPoint?: { x: number; y: number },
+): void {
+  const width = image.width();
+  const height = image.height();
+  const source = fit === 'cover' ? coverSrcRect(width, height, destination.width, destination.height, focalPoint)
+    : { x: 0, y: 0, width, height };
+  const target = fit === 'contain' ? containDestRect(width, height, destination.x, destination.y, destination.width, destination.height)
+    : destination;
+  canvas.drawImageRect(image, source, target, paint);
+}
 
 /**
  * Preload Skia typefaces for the text styles used by the given layers.
  * Fonts resolve from the bundled @expo-google-fonts assets via the Metro
- * asset pipeline (Image.resolveAssetSource → Skia.Data.fromURI). Any
- * failure falls back to the default typeface so export never hard-fails
- * on a font.
+ * asset pipeline (Image.resolveAssetSource → Skia.Data.fromURI). Required
+ * fonts must resolve; substituting a system font changes the authored image.
  */
 async function loadTextStyleTypefaces(
   layers: JsLayer[],
@@ -849,161 +804,26 @@ async function loadTextStyleTypefaces(
   const typefaces = new Map<string, SkTypeface>();
   const stylesNeeded = new Set(
     layers
-      .filter((l) => l.type === 'text' && !l.hidden)
-      .map((l) => l.payload.textStyle ?? 'clean'),
+      .filter((l) => l.type === 'text' && !l.hidden && l.opacity > 0 && (l.payload.opacity ?? 1) > 0)
+      .map((l) => resolveTextTypography(l.payload, 360).fontId),
   );
-  await Promise.all(
-    [...stylesNeeded].map(async (style) => {
-      const mod = TEXT_STYLE_FONT_MODULES[style];
-      if (!mod) return;
-      try {
-        const uri = RNImage.resolveAssetSource(mod)?.uri;
-        if (!uri) return;
-        const data = await Skia.Data.fromURI(uri);
-        const typeface = Skia.Typeface.MakeFreeTypeFaceFromData(data);
-        if (typeface) typefaces.set(style, typeface);
-      } catch {
-        // Fall back to the default typeface — export must not fail on fonts.
-      }
-    }),
-  );
-  return typefaces;
-}
-
-function drawTextLayer(
-  canvas: SkCanvas,
-  layer: JsLayer,
-  canvasW: number,
-  canvasH: number,
-  typefaces: Map<string, SkTypeface>,
-): void {
-  const p = layer.payload;
-  const textStyle = p.textStyle ?? 'clean';
-  // The compact style is uppercase by contract (TextLayerContent applies
-  // textTransform) — mirror it so export matches the authored preview.
-  const text = textStyle === 'compact' ? p.text?.toUpperCase() : p.text;
-  if (!text) return;
-  const layerOpacity = clamp(layer.opacity, 0, 1);
-  if (layerOpacity <= 0) return;
-
-  // Resolve fill color: structured `fill` > legacy `textColor` > white.
-  let fillColor = 'rgba(255,255,255,1)';
-  if (p.fill) {
-    fillColor = creatorColorToHex(p.fill);
-  } else if (p.textColor) {
-    fillColor = p.textColor;
-  }
-
-  // Effective size = style base size × layer scale (the preview applies
-  // scale as a container transform). p.fontSize is an explicit override.
-  const fontSize = (p.fontSize ?? TEXT_STYLE_BASE_SIZES[textStyle] ?? 32) * layer.scale;
-  const font = Skia.Font(typefaces.get(textStyle), fontSize);
-
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
-  paint.setBlendMode(BlendMode.SrcOver);
-  paint.setAlphaf(layerOpacity);
-  paint.setColor(Skia.Color(fillColor));
-
-  // Layer center in pixels.
-  const cx = layer.x * canvasW;
-  const cy = layer.y * canvasH;
-  const dw = layer.width * canvasW * layer.scale;
-  const dh = layer.height * canvasH * layer.scale;
-  const dx = cx - dw / 2;
-  const dy = cy - dh / 2;
-
-  canvas.save();
-  if (layer.rotation !== 0) {
-    canvas.rotate(layer.rotation, cx, cy);
-  }
-
-  // Measure text for alignment + background pill.
-  const measured = font.measureText(text);
-  const textW = measured.width;
-  const textH = measured.height;
-
-  const alignment = p.alignment ?? 'center';
-  let textX: number;
-  if (alignment === 'left') {
-    textX = dx;
-  } else if (alignment === 'right') {
-    textX = dx + dw - textW;
-  } else {
-    textX = dx + (dw - textW) / 2;
-  }
-  // Baseline: vertically center the text in the dest rect.
-  const textY = dy + (dh + textH) / 2;
-
-  // Background pill.
-  if (p.background) {
-    const bgPaint = Skia.Paint();
-    bgPaint.setAntiAlias(true);
-    bgPaint.setBlendMode(BlendMode.SrcOver);
-    bgPaint.setAlphaf(layerOpacity);
-    bgPaint.setColor(Skia.Color(creatorColorToHex(p.background.color)));
-    const padX = p.background.paddingX ?? 8;
-    const padY = p.background.paddingY ?? 4;
-    const radius = p.background.radius ?? 4;
-    const rx = textX - padX;
-    const ry = textY - textH - padY;
-    const rw = textW + padX * 2;
-    const rh = textH + padY * 2;
-    canvas.drawRRect(
-      { rect: { x: rx, y: ry, width: rw, height: rh }, rx: radius, ry: radius },
-      bgPaint,
-    );
-  } else if (p.backgroundColor) {
-    const bgPaint = Skia.Paint();
-    bgPaint.setAntiAlias(true);
-    bgPaint.setBlendMode(BlendMode.SrcOver);
-    bgPaint.setAlphaf(layerOpacity);
-    bgPaint.setColor(Skia.Color(p.backgroundColor));
-    const padX = 8;
-    const padY = 4;
-    canvas.drawRRect(
-      { rect: { x: textX - padX, y: textY - textH - padY, width: textW + padX * 2, height: textH + padY * 2 }, rx: 4, ry: 4 },
-      bgPaint,
-    );
-  }
-
-  // Shadow.
-  if (p.shadow) {
-    const shadowPaint = Skia.Paint();
-    shadowPaint.setAntiAlias(true);
-    shadowPaint.setBlendMode(BlendMode.SrcOver);
-    shadowPaint.setAlphaf(layerOpacity * (p.shadow.color.a ?? 1));
-    shadowPaint.setColor(Skia.Color(creatorColorToHex(p.shadow.color)));
-    const blur = p.shadow.blur ?? 4;
-    if (blur > 0) {
-      const blurFilter = Skia.ImageFilter.MakeBlur(blur, blur, TileMode.Clamp, null);
-      if (blurFilter) shadowPaint.setImageFilter(blurFilter);
+  try {
+    for (const style of stylesNeeded) {
+      const loadModule = TEXT_FONT_MODULES[style];
+      if (!loadModule) throw new Error('The selected text style is unavailable for export.');
+      const mod = loadModule();
+      const uri = RNImage.resolveAssetSource(mod)?.uri;
+      if (!uri) throw new Error('The selected font is not ready for export.');
+      const data = await Skia.Data.fromURI(uri);
+      const typeface = Skia.Typeface.MakeFreeTypeFaceFromData(data);
+      if (!typeface) throw new Error('The selected font could not be decoded for export.');
+      typefaces.set(style, typeface);
     }
-    canvas.drawText(
-      text,
-      textX + (p.shadow.offsetX ?? 0),
-      textY + (p.shadow.offsetY ?? 0),
-      shadowPaint,
-      font,
-    );
+    return typefaces;
+  } catch (error) {
+    for (const typeface of typefaces.values()) typeface.dispose();
+    throw error;
   }
-
-  // Stroke (outline).
-  if (p.stroke && p.stroke.width > 0) {
-    const strokePaint = Skia.Paint();
-    strokePaint.setAntiAlias(true);
-    strokePaint.setBlendMode(BlendMode.SrcOver);
-    strokePaint.setAlphaf(layerOpacity);
-    strokePaint.setColor(Skia.Color(creatorColorToHex(p.stroke.color)));
-    strokePaint.setStyle(PaintStyle.Stroke);
-    strokePaint.setStrokeWidth(p.stroke.width);
-    canvas.drawText(text, textX, textY, strokePaint, font);
-  }
-
-  // Main fill.
-  canvas.drawText(text, textX, textY, paint, font);
-
-  canvas.restore();
 }
 
 function drawDecorativeLayer(
@@ -1346,98 +1166,89 @@ export async function jsExportImage(
 
   onProgress?.(0.1);
 
-  const surface = Skia.Surface.MakeOffscreen(canvasW, canvasH) as SkSurface | null;
-  if (!surface) {
-    throw new Error('jsExportImage: Failed to create offscreen Skia surface.');
-  }
-  const canvas = surface.getCanvas();
-
-  // ── 1. Background ──
-  drawBackground(canvas, doc.canvas.background, canvasW, canvasH);
-
-  onProgress?.(0.15);
-
-  // ── 2. Layers (sorted by zIndex, hidden layers skipped) ──
-  const visibleLayers = page.layers
-    .filter((l) => !l.hidden)
-    .sort((a, b) => a.zIndex - b.zIndex);
-
-  // Preload all media images in parallel for efficiency.
-  const mediaLayers = visibleLayers.filter(
-    (l) => l.type === 'media' && l.payload.mediaUri,
-  );
-  const imageMap = new Map<string, SkImage | null>();
-  if (mediaLayers.length > 0) {
-    const images = await Promise.all(
-      mediaLayers.map(async (l) => {
-        const img = await loadSkImage(l.payload.mediaUri!);
-        return [l.id, img] as [string, SkImage | null];
-      }),
-    );
-    for (const [id, img] of images) {
-      imageMap.set(id, img);
+  const visibleLayers = page.layers.filter((layer) => !layer.hidden).sort((a, b) => a.zIndex - b.zIndex);
+  const images = await loadImageResources(collectImageResources(doc, visibleLayers), loadSkImage, (image) => image.dispose());
+  let surface: SkSurface | null = null;
+  let snapshot: SkImage | null = null;
+  let typefaces = new Map<string, SkTypeface>();
+  try {
+    typefaces = await loadTextStyleTypefaces(visibleLayers);
+    surface = Skia.Surface.MakeOffscreen(canvasW, canvasH) as SkSurface | null;
+    if (!surface) {
+      throw new Error('jsExportImage: Failed to create offscreen Skia surface.');
     }
-  }
+    const canvas = surface.getCanvas();
 
-  // Preload the bundled text-style typefaces so exported text uses the
-  // authored font (previously every style rendered in the default face).
-  const typefaces = await loadTextStyleTypefaces(visibleLayers);
+    // ── 1. Background ──
+    drawBackground(canvas, doc.canvas.background, canvasW, canvasH, images.get('background'));
 
-  onProgress?.(0.3);
+    onProgress?.(0.15);
 
-  const totalLayers = visibleLayers.length;
-  for (let i = 0; i < totalLayers; i++) {
-    const layer = visibleLayers[i]!;
-    const progress = 0.3 + (i / Math.max(totalLayers, 1)) * 0.6;
+    // ── 2. Layers (sorted by zIndex, hidden layers skipped) ──
+    onProgress?.(0.3);
 
-    switch (layer.type) {
-      case 'media': {
-        const image = imageMap.get(layer.id) ?? null;
-        drawMediaLayer(canvas, layer, canvasW, canvasH, image);
-        break;
+    const totalLayers = visibleLayers.length;
+    for (let i = 0; i < totalLayers; i++) {
+      const layer = visibleLayers[i]!;
+      const progress = 0.3 + (i / Math.max(totalLayers, 1)) * 0.6;
+
+      switch (layer.type) {
+        case 'media': {
+          const image = images.get(`media:${layer.id}`) ?? null;
+          drawMediaLayer(canvas, layer, canvasW, canvasH, image, images.get(`mask:${layer.id}`));
+          break;
+        }
+        case 'gif': {
+          // An image export uses the sticker's explicit still frame, never
+          // a decoder-dependent frame from the animated source.
+          drawMediaLayer(canvas, { ...layer, payload: { ...layer.payload, contentFit: 'contain' } },
+            canvasW, canvasH, images.get(`media:${layer.id}`) ?? null, images.get(`mask:${layer.id}`));
+          break;
+        }
+        case 'text':
+          drawTextLayer(canvas, layer, canvasW, canvasH, typefaces);
+          break;
+        case 'decorative':
+          drawDecorativeLayer(canvas, layer, canvasW, canvasH);
+          break;
+        case 'draw':
+          drawDrawLayer(canvas, layer, canvasW, canvasH);
+          break;
+        // Unsupported visible objects are rejected before rendering starts.
+        default:
+          break;
       }
-      case 'text':
-        drawTextLayer(canvas, layer, canvasW, canvasH, typefaces);
-        break;
-      case 'decorative':
-        drawDecorativeLayer(canvas, layer, canvasW, canvasH);
-        break;
-      case 'draw':
-        drawDrawLayer(canvas, layer, canvasW, canvasH);
-        break;
-      // Interactive sticker layers (vote, quiz, question, mention, link,
-      // location, hashtag, time, weather, emojiSlider, countdown, music,
-      // gif, product, look, adjustment) are not rendered in the static
-      // poster fallback — they are interactive elements that don't belong
-      // in a burned-in image. The native module handles the full pipeline.
-      default:
-        break;
+
+      onProgress?.(progress);
     }
 
-    onProgress?.(progress);
+    onProgress?.(0.9);
+
+    // ── 3. Snapshot + encode + write ──
+    surface.flush();
+    snapshot = surface.makeImageSnapshot();
+    if (!snapshot) {
+      throw new Error('jsExportImage: Failed to snapshot offscreen surface.');
+    }
+    const bytes = snapshot.encodeToBytes(ImageFormat.PNG, 100);
+
+    const filename = `export_${doc.id}_${pageId}_${Date.now()}`.replace(/[^A-Za-z0-9_-]/g, '_') + '.png';
+    const uri = await writeImageArtifact(bytes, filename);
+
+    onProgress?.(1);
+
+    return {
+      uri,
+      width: canvasW,
+      height: canvasH,
+      sizeBytes: bytes.length,
+      colorMode: 'sdr',
+      codec: 'png',
+    };
+  } finally {
+    snapshot?.dispose();
+    surface?.dispose();
+    for (const typeface of typefaces.values()) typeface.dispose();
+    releaseImageResources(images, (image) => image.dispose());
   }
-
-  onProgress?.(0.9);
-
-  // ── 3. Snapshot + encode + write ──
-  surface.flush();
-  const snapshot = surface.makeImageSnapshot();
-  if (!snapshot) {
-    throw new Error('jsExportImage: Failed to snapshot offscreen surface.');
-  }
-  const bytes = snapshot.encodeToBytes(ImageFormat.PNG, 100);
-
-  const filename = `export_${doc.id}_${pageId}_${Date.now()}.png`;
-  const uri = await writePngToCache(bytes, filename);
-
-  onProgress?.(1);
-
-  return {
-    uri,
-    width: canvasW,
-    height: canvasH,
-    sizeBytes: bytes.length,
-    colorMode: 'sdr',
-    codec: 'png',
-  };
 }

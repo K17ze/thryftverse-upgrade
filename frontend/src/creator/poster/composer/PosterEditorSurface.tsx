@@ -31,6 +31,7 @@ import type { UsePosterTopBarActionsResult } from '../usePosterTopBarActions';
 import type { UsePosterPlaybackResult } from '../usePosterPlayback';
 import type { UsePosterTimelineResult } from '../usePosterTimeline';
 import { PosterRecoveryBanner } from './PosterRecoveryBanner';
+import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
 import { PosterCanvasStage } from './PosterCanvasStage';
 import { PosterPageSegments } from './PosterPageSegments';
 import { PosterTimelineDock, PosterTimelineEmptyDock } from './PosterTimelineDock';
@@ -174,6 +175,7 @@ export function PosterEditorSurface({
 
   return (
     <View style={styles.container}>
+      {creator.autosaveStatus === 'failed' && <DraftSaveFailure onRetry={creator.retryAutosave} />}
       {/* ── Crash recovery banner ── */}
       {hasPendingRecovery && (
         <PosterRecoveryBanner

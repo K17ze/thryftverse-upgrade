@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import type { CreatorDocument } from '../../core/projectStore/composition';
+import { safeValidateDocument, type CreatorDocument } from '../../core/projectStore/composition';
 import { ProjectStore, AssetRegistry, CrashJournal } from '../../core/projectStore';
 
 export interface UseProjectStoreOptions {
@@ -42,17 +42,16 @@ export function useProjectStore({
     let mounted = true;
     (async () => {
       try {
-        const baseDir = 'creator_projects';
-        const store = new ProjectStore(baseDir);
+        const store = new ProjectStore();
         await store.init();
         const registry = new AssetRegistry(store);
-        const journal = new CrashJournal(baseDir);
+        const journal = new CrashJournal(store.getBaseDir());
         if (!mounted) return;
         projectStoreRef.current = store;
         assetRegistryRef.current = registry;
         crashJournalRef.current = journal;
         const pending = await journal.hasPending();
-        if (pending) {
+        if (mounted && pending) {
           setHasPendingRecovery(true);
         }
       } catch {
@@ -76,23 +75,24 @@ export function useProjectStore({
       return;
     }
     try {
-      const projects = await store.listProjects();
-      if (projects.length === 0) {
-        await journal.checkpoint();
+      const pending = await journal.read();
+      if (!pending) {
         setHasPendingRecovery(false);
         return;
       }
-      // Load the most recently updated project
-      const latest = projects.sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      const pkg = await store.loadProject(latest.projectId);
-      if (pkg?.composition) {
-        setDocument(pkg.composition);
-        setIsDirty(true);
-      }
-      await journal.checkpoint();
+      // Recover the interrupted document, never an unrelated recent project.
+      // The journal revision may be newer than the last disk checkpoint.
+      const snapshot = safeValidateDocument(pending.data);
+      const pkg = snapshot.success ? null : await store.loadProject(pending.projectId);
+      const recovered = snapshot.data ?? pkg?.composition;
+      if (!recovered) return;
+      setDocument(recovered);
+      setIsDirty(true);
+      // The next confirmed save checkpoints the journal, preserving retry
+      // evidence if the device still cannot persist the recovered revision.
       setHasPendingRecovery(false);
     } catch {
-      setHasPendingRecovery(false);
+      // Keep recovery available. Only explicit dismissal discards its offer.
     }
   }, [setDocument, setIsDirty]);
 

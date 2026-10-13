@@ -48,6 +48,8 @@ export type ProjectAssetEntry = {
   durationMs?: number;
   importedAt: number;
   source: AssetSource;
+  /** Original local URI, used to reuse a project-owned copy on later saves. */
+  sourceUri?: string;
 };
 
 /** Map of assetId → asset entry. */

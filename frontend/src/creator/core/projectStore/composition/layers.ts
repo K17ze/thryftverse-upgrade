@@ -162,6 +162,9 @@ const TextLayerPayloadSchema = z.object({
   textEffect: z.enum(['none', 'shadow', 'neon', 'outline', 'glow']).optional(),
   // Typography
   fontFamilyId: z.string().optional(),
+  // Explicit authoring width opts into proportional typography. Absent
+  // on historical layers, whose original canvas appearance is retained.
+  fontReferenceWidth: z.number().positive().max(10000).optional(),
   fontWeight: z.union([z.string(), z.number()]).optional(),
   fontSize: z.number().min(8).max(200).optional(),
   bold: z.boolean().optional(),
@@ -382,6 +385,8 @@ const DrawLayerPayloadSchema = z.object({
 const GifLayerPayloadSchema = z.object({
   gifUrl: z.string(),
   stillUrl: z.string().optional(),
+  stillFinalizationId: z.string().optional(),
+  stillMediaAssetId: z.string().optional(),
   altText: z.string().max(100).default(''),
   source: z.string().optional(),
   opacity: z.number().min(0).max(1).default(1),

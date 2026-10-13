@@ -5,16 +5,16 @@
  * JSON conforms to the expected shape. Invalid projects trigger recovery from
  * the `.bak` checkpoint (see ProjectStore).
  *
- * The `composition` field is validated as `z.unknown()` here because it has
- * its own dedicated schema in `composition.ts` (CreatorDocumentSchema).
- * Callers that need full composition validation should run
- * `safeValidateDocument()` separately after project validation succeeds.
+ * The envelope initially treats `composition` as unknown. `validateProject`
+ * then validates and migrates it with the dedicated document schema before
+ * returning an editable project or accepting a checkpoint.
  */
 
 import { z } from 'zod';
 
 import { PROJECT_SCHEMA_VERSION } from './projectTypes';
 import type { ProjectPackage } from './projectTypes';
+import { migrateDocument, safeValidateDocument } from './composition';
 
 // ── Asset index schema ──────────────────────────────────────────────
 
@@ -29,6 +29,7 @@ export const ProjectAssetEntrySchema = z.object({
   durationMs: z.number().optional(),
   importedAt: z.number(),
   source: z.enum(['camera', 'gallery', 'replace', 'look', 'generated']),
+  sourceUri: z.string().optional(),
 });
 
 // Zod 4 requires z.record(keySchema, valueSchema) — two arguments.
@@ -74,7 +75,12 @@ export function validateProject(raw: unknown): ProjectPackage | null {
     );
     return null;
   }
-  return result.data as ProjectPackage;
+  const composition = safeValidateDocument(result.data.composition);
+  if (!composition.success || !composition.data) {
+    console.warn('[ProjectStore] Invalid editable composition:', composition.error);
+    return null;
+  }
+  return { ...result.data, composition: migrateDocument(composition.data) } as ProjectPackage;
 }
 
 /**

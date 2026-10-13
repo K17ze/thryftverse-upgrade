@@ -54,6 +54,11 @@ export function LookComposerWorkspace({
     updateCanvas,
     setDocument,
     isLoadingDraft,
+    draftId,
+    draftError,
+    retryDraftLoad,
+    autosaveStatus,
+    retryAutosave,
     isDirty,
     canUndo,
     canRedo,
@@ -195,6 +200,8 @@ export function LookComposerWorkspace({
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* ── Crash recovery banner ──────────────────────────────────── */}
       <LookRecoveryBanner
+        autosaveStatus={autosaveStatus}
+        retryAutosave={retryAutosave}
         hasPendingRecovery={hasPendingRecovery}
         recoverCrashedProject={recoverCrashedProject}
         dismissRecovery={dismissRecovery}
@@ -237,6 +244,8 @@ export function LookComposerWorkspace({
         screenHeight={screenHeight}
         isLoadingSourceLook={isLoadingSourceLook}
         isLoadingDraft={isLoadingDraft}
+        draftError={draftError}
+        onRetryDraft={draftId ? () => retryDraftLoad(draftId) : undefined}
         sourceLookError={sourceLookError}
         handleRetrySourceLook={handleRetrySourceLook}
         colors={colors}

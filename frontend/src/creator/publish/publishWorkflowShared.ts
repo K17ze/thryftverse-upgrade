@@ -6,13 +6,13 @@
 // here so the workflow hook and its sub-hooks share one source of truth.
 import type { PublishCommand, ExpectedMediaEntry } from '../../services/creatorPublicationsApi';
 import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
-import type { UploadJob } from '../core/upload';
-import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composition';
+import type { CreatorDocument } from '../core/projectStore/composition';
 import {
   serialiseToLookPayload,
   serialiseToPosterPayload } from '../core/projectStore/compositionContract';
-import { walkMediaReferences, isLocalUri as isLocalUriWalker, CANVAS_LAYER_ID } from '../core/projectStore/mediaReferenceWalker';
+import { walkMediaReferences, isLocalUri as isLocalUriWalker } from '../core/projectStore/mediaReferenceWalker';
 import { queryClient, queryKeys } from '../../platform/server';
+export { replaceMediaReference as replaceUriInDoc } from '../core/projectStore/mediaReferenceReplacement';
 import { CreatorDraftService } from '../core/projectStore/drafts';
 
 /**
@@ -96,74 +96,6 @@ export function documentMayRequireRender(doc: CreatorDocument): boolean {
     }
   }
   return false;
-}
-
-export function replaceUriInDoc(
-  doc: CreatorDocument,
-  layerId: string,
-  field: string,
-  newUri: string,
-  receipt?: Pick<UploadJob, 'finalizationId' | 'mediaAssetId'>,
-): CreatorDocument {
-  if (layerId === CANVAS_LAYER_ID && field === 'backgroundValue') {
-    return {
-      ...doc,
-      canvas: {
-        ...doc.canvas,
-        background: {
-          ...doc.canvas.background,
-          value: newUri,
-          mediaFinalizationId: receipt?.finalizationId,
-          mediaAssetId: receipt?.mediaAssetId,
-        },
-      },
-      updatedAt: new Date().toISOString(),
-    };
-  }
-  return {
-    ...doc,
-    pages: doc.pages.map((page) => ({
-      ...page,
-      layers: page.layers.map((layer): CreatorLayer => {
-        if (layer.id !== layerId) return layer;
-        if (field === 'maskRef') {
-          return {
-            ...layer,
-            maskRef: newUri,
-            maskFinalizationId: receipt?.finalizationId,
-            maskMediaAssetId: receipt?.mediaAssetId };
-        }
-        if (layer.type === 'media' && (field === 'mediaUri' || field === 'thumbnailUri')) {
-          const evidence = field === 'mediaUri'
-            ? {
-                mediaFinalizationId: receipt?.finalizationId,
-                mediaAssetId: receipt?.mediaAssetId }
-            : {
-                thumbnailFinalizationId: receipt?.finalizationId,
-                thumbnailMediaAssetId: receipt?.mediaAssetId };
-          return { ...layer, payload: { ...layer.payload, [field]: newUri, ...evidence } };
-        }
-        if (layer.type === 'product' && field === 'snapshotImageUrl') {
-          return {
-            ...layer,
-            payload: {
-              ...layer.payload,
-              snapshotImageUrl: newUri,
-              snapshotMediaFinalizationId: receipt?.finalizationId,
-              snapshotMediaAssetId: receipt?.mediaAssetId } };
-        }
-        if (layer.type === 'look' && field === 'snapshotImageUrl') {
-          return {
-            ...layer,
-            payload: {
-              ...layer.payload,
-              snapshotImageUrl: newUri,
-              snapshotMediaFinalizationId: receipt?.finalizationId,
-              snapshotMediaAssetId: receipt?.mediaAssetId } };
-        }
-        return layer;
-      }) })),
-    updatedAt: new Date().toISOString() };
 }
 
 export function isNetworkError(error: string | undefined): boolean {

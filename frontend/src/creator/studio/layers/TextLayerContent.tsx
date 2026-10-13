@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, type TextStyle } from 'react-native';
+import { View, Text, Pressable, StyleSheet, type TextStyle } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -8,33 +8,18 @@ import Reanimated, {
   withTiming,
   withSpring,
   Easing } from 'react-native-reanimated';
-import { Space, Radius, FontFamily, FontFamilySerif } from '../../../theme/designTokens';
+import { Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { resolveTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
 import { toRgbaString } from '../../color/ColorMath';
+import { useCreatorFont } from '../../tools/text/useCreatorFont';
 
-// ── Creator text-style font families ───────────────────────────────
-// Single source of truth for the 10 display fonts used by the creator
-// text layer. Inter and Playfair Display come from the design-token
-// FontFamily / FontFamilySerif objects; Anton, Caveat and Bebas Neue are
-// creator-only display faces loaded globally in App.tsx. Centralising
-// them here means a typo (e.g. 'Anton_400Reglar') is a compile error
-// against a `const` reference, not a silent platform fallback.
-const CreatorTextFont = {
-  anton: 'Anton_400Regular',
-  bebasNeue: 'BebasNeue_400Regular',
-  caveat: 'Caveat_400Regular',
-  interRegular: FontFamily.regular,
-  interSemibold: FontFamily.semibold,
-  playfairBold: FontFamilySerif.bold,
-  playfairRegular: FontFamilySerif.regular,
-} as const;
-
-export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'text' }> }) {
+export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<CreatorLayer, { type: 'text' }>; canvasWidth: number }) {
   const { payload } = layer;
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
@@ -94,90 +79,24 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
     opacity: animOpacity.value,
     transform: [{ translateY: animTranslateY.value }] }));
 
-  // Per-style typography — real visual distinction, not just font size
-  type TextStyleId = 'headline' | 'editorial' | 'clean' | 'compact' | 'handwritten' | 'bubble' | 'deco' | 'poster' | 'squeeze' | 'signature';
-  const styleMap: Record<TextStyleId, TextStyle> = {
-    headline: {
-      // Anton — display/impact for cover statements
-      fontFamily: CreatorTextFont.anton,
-      fontSize: TypographyV2.screenTitle.size + 4,
-      lineHeight: (TypographyV2.screenTitle.size + 4) * 1.15,
-      textShadowColor: colors.mediaOverlayScrim,
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 4 },
-    editorial: {
-      // Playfair Display Bold — editorial serif for issue/collection titles
-      fontFamily: CreatorTextFont.playfairBold,
-      fontSize: TypographyV2.screenTitle.size + 1,
-      lineHeight: (TypographyV2.screenTitle.size + 1) * 1.2,
-      textShadowColor: colors.mediaOverlayScrim,
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3 },
-    clean: {
-      // Inter Regular — clean modern sans (lighter weight)
-      fontFamily: CreatorTextFont.interRegular,
-      fontSize: TypographyV2.body.size + 1,
-      lineHeight: (TypographyV2.body.size + 1) * 1.35,
-      textShadowColor: colors.mediaOverlayScrim,
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 2 },
-    compact: {
-      // Inter SemiBold — uppercase labels (kept as-is)
-      fontFamily: CreatorTextFont.interSemibold,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.size * 1.3,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase' },
-    handwritten: {
-      // Caveat — genuine handwriting font
-      fontFamily: CreatorTextFont.caveat,
-      fontSize: TypographyV2.body.size + 2,
-      lineHeight: (TypographyV2.body.size + 2) * 1.3 },
-    bubble: {
-      // Playfair Display Regular — editorial serif for a restrained,
-      // non-template feel (replaces round script Pacifico)
-      fontFamily: CreatorTextFont.playfairRegular,
-      fontSize: TypographyV2.bodyStrong.size + 6,
-      lineHeight: (TypographyV2.bodyStrong.size + 6) * 1.2,
-      letterSpacing: 0.5 },
-    deco: {
-      // Anton — strong display (replaces retro Lobster for a more
-      // cohesive, less template-like feel)
-      fontFamily: CreatorTextFont.anton,
-      fontSize: TypographyV2.bodyStrong.size + 2,
-      lineHeight: (TypographyV2.bodyStrong.size + 2) * 1.3,
-      letterSpacing: 1.5 },
-    poster: {
-      // Bebas Neue — condensed display for poster titles
-      fontFamily: CreatorTextFont.bebasNeue,
-      fontSize: TypographyV2.screenTitle.size - 2,
-      lineHeight: (TypographyV2.screenTitle.size - 2) * 1.1,
-      letterSpacing: -0.5 },
-    squeeze: {
-      // Bebas Neue — condensed display (tighter feel)
-      fontFamily: CreatorTextFont.bebasNeue,
-      fontSize: TypographyV2.body.size,
-      lineHeight: TypographyV2.body.size * 1.1,
-      letterSpacing: -0.3 },
-    signature: {
-      // Playfair Display Regular italic — refined serif signature
-      // (replaces generic Dancing Script for a more editorial feel)
-      fontFamily: CreatorTextFont.playfairRegular,
-      fontStyle: 'italic',
-      fontSize: TypographyV2.bodyStrong.size + 2,
-      lineHeight: (TypographyV2.bodyStrong.size + 2) * 1.4 } };
-
+  const typography = resolveTextTypography(payload, canvasWidth);
+  const unitScale = typography.unitScale;
+  const authored = payload.fontReferenceWidth !== undefined;
+  const font = useCreatorFont(typography.fontId);
   // Text effect styles — prefer the canonical structured fields (fill /
   // stroke / shadow / background) and fall back to the legacy
   // textColor / backgroundColor / textEffect mirrors so older documents
   // still render.
   const textColor = payload.fill ? toRgbaString(payload.fill) : payload.textColor;
 
-  const effectStyle: TextStyle = {};
+  const legacyShadow = !authored && !payload.textEffect
+    ? ({ headline: 4, editorial: 3, clean: 2 } as Record<string, number>)[payload.textStyle] : undefined;
+  const effectStyle: TextStyle = legacyShadow ? { textShadowColor: colors.mediaOverlayScrim,
+    textShadowOffset: { width: 0, height: 1 }, textShadowRadius: legacyShadow } : {};
   if (payload.shadow) {
     effectStyle.textShadowColor = toRgbaString(payload.shadow.color);
-    effectStyle.textShadowOffset = { width: payload.shadow.offsetX, height: payload.shadow.offsetY };
-    effectStyle.textShadowRadius = payload.shadow.blur;
+    effectStyle.textShadowOffset = { width: payload.shadow.offsetX * unitScale, height: payload.shadow.offsetY * unitScale };
+    effectStyle.textShadowRadius = payload.shadow.blur * unitScale;
   } else if (payload.textEffect === 'shadow') {
     effectStyle.textShadowColor = colors.mediaOverlayScrim;
     effectStyle.textShadowOffset = { width: 2, height: 2 };
@@ -195,7 +114,7 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
   // Stroke: RN has no text stroke — approximate with 8-directional shadow
   // copies behind the fill text (same technique as TextEditorSheet's
   // preview and the export renderer's paint-order stroke).
-  const strokeWidth = payload.stroke?.width ?? 0;
+  const strokeWidth = (payload.stroke?.width ?? 0) * unitScale;
   const strokeOffsets = useMemo(() => {
     if (!payload.stroke || strokeWidth <= 0) return null;
     const w = strokeWidth;
@@ -214,7 +133,10 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
   const textBase: TextStyle[] = [
     textStyles.text,
     { color: textColor },
-    styleMap[payload.textStyle] ?? styleMap.clean,
+    { fontFamily: typography.fontId, fontSize: typography.fontSize,
+      lineHeight: typography.fontSize * typography.lineHeight, letterSpacing: typography.letterSpacing,
+      textTransform: typography.uppercase ? 'uppercase' : 'none',
+      textDecorationLine: authored && payload.underline ? 'underline' : 'none', includeFontPadding: false },
     payload.alignment ? { textAlign: payload.alignment } : null,
   ].filter(Boolean) as TextStyle[];
 
@@ -222,6 +144,7 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
     <View>
       {strokeOffsets.map((offset, i) => (
         <Text
+          allowFontScaling={false}
           key={`stroke-${i}`}
           style={[
             ...textBase,
@@ -237,12 +160,12 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
           {typewriterText}
         </Text>
       ))}
-      <Text style={[...textBase, effectStyle]}>
+      <Text allowFontScaling={false} style={[...textBase, effectStyle]}>
         {typewriterText}
       </Text>
     </View>
   ) : (
-    <Text style={[...textBase, effectStyle, legacyOutline]}>
+    <Text allowFontScaling={false} style={[...textBase, effectStyle, legacyOutline]}>
       {typewriterText}
     </Text>
   );
@@ -250,13 +173,14 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
   return (
     <View
       style={[
-        textStyles.container,
+        textStyles.container, { paddingHorizontal: 10 * unitScale, paddingVertical: 6 * unitScale },
+        { opacity: payload.opacity ?? 1 },
         payload.background
           ? {
               backgroundColor: toRgbaString(payload.background.color),
-              borderRadius: payload.background.radius,
-              paddingHorizontal: payload.background.paddingX,
-              paddingVertical: payload.background.paddingY }
+              borderRadius: payload.background.radius * unitScale,
+              paddingHorizontal: payload.background.paddingX * unitScale,
+              paddingVertical: payload.background.paddingY * unitScale }
           : payload.backgroundColor
             ? { backgroundColor: payload.backgroundColor }
             : null,
@@ -266,10 +190,17 @@ export function TextLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
       accessibilityLabel={`Text, ${payload.text}`}
       accessibilityHint="Displays this text on the canvas"
       accessibilityRole="text"
+      accessibilityState={{ busy: !font.ready && !font.failed }}
     >
-      <Reanimated.View style={animStyle}>
-        {textBody}
-      </Reanimated.View>
+      {font.failed ? (
+        <Pressable onPress={font.retry} style={({ pressed }) => ({ minWidth: 44, minHeight: 44,
+          justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+          accessibilityRole="button" accessibilityLabel="Retry loading this text font"
+          accessibilityHint="Loads the selected font without changing your text">
+          <Text style={{ color: colors.scrimTextPrimary }}>Retry font</Text>
+        </Pressable>
+      ) : font.ready ? <Reanimated.View style={animStyle}>{textBody}</Reanimated.View>
+        : <View style={{ width: '50%', height: typography.fontSize, backgroundColor: colors.mediaOverlayScrim }} />}
     </View>
   );
 }

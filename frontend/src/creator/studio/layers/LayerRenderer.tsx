@@ -277,8 +277,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const animatedStyle = useAnimatedStyle(() => {
     const baseWidth = layer.width * canvasWidth;
     const baseHeight = layer.height * canvasHeight;
-    const w = baseWidth * scaleSV.value;
-    const h = baseHeight * scaleSV.value;
+    const scalesText = layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined;
+    const w = baseWidth * (scalesText ? 1 : scaleSV.value);
+    const h = baseHeight * (scalesText ? 1 : scaleSV.value);
     const lift = liftSV.value;
     // Selected peers follow the multi-drag delta on the UI thread. The
     // gesture owner already includes the translation in its own SVs.
@@ -295,7 +296,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
       height: h,
       transform: [
         { rotate: `${rotationSV.value}deg` },
-        { scale: 1 + lift * 0.02 },
+        { scale: (scalesText ? scaleSV.value : 1) * (1 + lift * 0.02) },
       ],
       opacity: effectiveOpacity,
       shadowColor: colors.shadow,
@@ -305,7 +306,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
       elevation: lift * 4 };
   });
 
-  const content = renderLayerContent(layer, layer.width * canvasWidth, layer.height * canvasHeight, playbackClock, currentTimeMs, activeClip, videoPlayerRef, siblingLayers, compareOriginal, resolvedLayer, documentType);
+  const content = renderLayerContent(layer, layer.width * canvasWidth, layer.height * canvasHeight, playbackClock, currentTimeMs, activeClip, videoPlayerRef, siblingLayers, compareOriginal, resolvedLayer, documentType, canvasWidth);
 
   // Smart alignment guides: while dragging, detect when this layer's
   // left/right/centre aligns with a sibling's left/right/centre (vertical
@@ -401,8 +402,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const previewRotation = keyframeValues?.rotation ?? layer.rotation;
   const previewLeft = (keyframeValues?.position !== undefined ? keyframeValues.position : layer.x) * canvasWidth;
   const previewTop = layer.y * canvasHeight;
-  const width = layer.width * canvasWidth * previewScale;
-  const height = layer.height * canvasHeight * previewScale;
+  const scalesText = layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined;
+  const width = layer.width * canvasWidth * (scalesText ? 1 : previewScale);
+  const height = layer.height * canvasHeight * (scalesText ? 1 : previewScale);
 
   return (
     <View
@@ -412,7 +414,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
         top: previewTop - height / 2,
         width,
         height,
-        transform: [{ rotate: `${previewRotation}deg` }],
+        transform: [{ rotate: `${previewRotation}deg` }, { scale: scalesText ? previewScale : 1 }],
         opacity: effectiveOpacity,
         zIndex: layer.zIndex }}
       pointerEvents="none"

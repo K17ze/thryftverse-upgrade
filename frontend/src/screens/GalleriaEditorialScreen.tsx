@@ -21,7 +21,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, FontFamily } from '../theme/designTokens';
+import { Space, FontFamily, Radius } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { CachedImage } from '../components/CachedImage';
 import {
@@ -196,7 +196,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   skeletonHero: {
     height: 220,
-    borderRadius: 12,
+    borderRadius: Radius.lg,
     backgroundColor: colors.surfaceAlt,
     marginBottom: Space.lg,
   },
@@ -218,7 +218,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hero: {
     width: '100%',
     aspectRatio: 16 / 10,
-    borderRadius: 12,
+    borderRadius: Radius.lg,
     marginBottom: Space.md,
   },
   eyebrow: {
@@ -253,7 +253,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bylineAvatar: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: Radius.xl,
     backgroundColor: colors.surfaceAlt,
   },
   bylineTextCol: {

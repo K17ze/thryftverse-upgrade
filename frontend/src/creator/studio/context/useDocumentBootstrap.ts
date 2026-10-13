@@ -48,7 +48,11 @@ export function useDocumentBootstrap({
     setIsLoadingDraft(true);
     setDraftError(null);
     CreatorDraftService.loadDraft(draftId).then((doc) => {
-      if (cancelled || !doc) return;
+      if (cancelled) return;
+      if (!doc) {
+        setDraftError('This draft could not be opened. Try again.');
+        return;
+      }
       setDocument(doc);
       CreatorAnalytics.draftLoad(doc.type);
     }).catch(() => {
@@ -77,6 +81,8 @@ export function useDocumentBootstrap({
     setIsLoadingDraft(true);
     setDraftError(null);
     CreatorDraftService.loadDraft(sourceDocumentId).then((sourceDoc) => {
+      // Published sources are loaded by the Look API owner. A missing local
+      // source is not evidence that the published look is unavailable.
       if (cancelled || !sourceDoc) return;
       if (!sourceDoc.metadata.allowRemix) return;
       const remixedDoc: CreatorDocument = {
@@ -109,6 +115,8 @@ export function useDocumentBootstrap({
       if (doc) {
         setDocument(doc);
         CreatorAnalytics.draftLoad(doc.type);
+      } else {
+        setDraftError('This draft could not be opened. Try again.');
       }
     }).catch(() => {
       setDraftError('Failed to load draft');

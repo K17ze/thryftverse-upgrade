@@ -60,6 +60,8 @@ export function LookCanvasStage({
   screenHeight,
   isLoadingSourceLook,
   isLoadingDraft,
+  draftError,
+  onRetryDraft,
   sourceLookError,
   handleRetrySourceLook,
   colors }: {
@@ -98,6 +100,8 @@ export function LookCanvasStage({
   screenHeight: number;
   isLoadingSourceLook: boolean;
   isLoadingDraft: boolean;
+  draftError: string | null;
+  onRetryDraft?: () => void;
   sourceLookError: boolean;
   handleRetrySourceLook: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
@@ -203,6 +207,21 @@ export function LookCanvasStage({
         {(isLoadingSourceLook || isLoadingDraft) && (
           <View style={styles.canvasLoadingOverlay} pointerEvents="none">
             <ActivityIndicator size="small" color={colors.textSecondary} />
+          </View>
+        )}
+
+        {draftError && !isLoadingDraft && (
+          <View style={[styles.sourceLookErrorBanner, { backgroundColor: colors.surfaceAlt }]}
+            accessibilityLiveRegion="polite">
+            <Text style={[styles.sourceLookErrorText, { color: colors.dangerText }]}>{draftError}</Text>
+            {onRetryDraft && (
+              <Pressable onPress={onRetryDraft}
+                style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+                accessibilityRole="button" accessibilityLabel="Retry loading draft"
+                accessibilityHint="Attempts to reopen the saved draft">
+                <Text style={[styles.sourceLookErrorRetry, { color: colors.dangerText }]}>Retry</Text>
+              </Pressable>
+            )}
           </View>
         )}
 

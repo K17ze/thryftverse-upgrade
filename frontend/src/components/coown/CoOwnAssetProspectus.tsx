@@ -17,7 +17,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, PressScale } from '../../theme/designTokens';
+import { Space, PressScale, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import type { MarketCoOwnAsset } from '../../services/marketApi';
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     minHeight: 32,
-    borderRadius: 999,
+    borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent',
   },

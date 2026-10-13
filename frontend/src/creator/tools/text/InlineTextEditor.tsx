@@ -1,3 +1,4 @@
+import { authorTextTypography, resolveTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
 /**
  * InlineTextEditor — in-place text content editing on the canvas
  * (Snapchat/Instagram flagship story pattern).
@@ -37,6 +38,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { TEXT_STYLE_PRESETS, getPresetById } from './textStylePresets';
 import { toHexString } from '../../color/ColorMath';
+import { hexToColor } from './textEditorShared';
 
 import type { CreatorLayer } from '../../core/projectStore/composition';
 
@@ -59,39 +61,15 @@ export interface InlineTextEditorProps {
       alignment?: 'left' | 'center' | 'right';
       background?: TextLayer['payload']['background'];
       textColor?: string;
+      fontReferenceWidth?: number;
+      fontFamilyId?: string;
+      fontSize?: number;
+      lineHeight?: number;
+      letterSpacing?: number;
     }
   ) => void;
   onDismiss: () => void;
 }
-
-const STYLE_METRICS: Record<
-  string,
-  { fontSize: number; lineHeight: number; letterSpacing?: number; textTransform?: 'uppercase' }
-> = {
-  headline: { fontSize: TypographyV2.screenTitle.size + 4, lineHeight: (TypographyV2.screenTitle.size + 4) * 1.15 },
-  editorial: { fontSize: TypographyV2.screenTitle.size + 1, lineHeight: (TypographyV2.screenTitle.size + 1) * 1.2 },
-  clean: { fontSize: TypographyV2.body.size + 1, lineHeight: (TypographyV2.body.size + 1) * 1.35 },
-  compact: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.size * 1.3,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  handwritten: { fontSize: TypographyV2.body.size + 2, lineHeight: (TypographyV2.body.size + 2) * 1.3 },
-  bubble: {
-    fontSize: TypographyV2.bodyStrong.size + 6,
-    lineHeight: (TypographyV2.bodyStrong.size + 6) * 1.2,
-    letterSpacing: 0.5,
-  },
-  deco: {
-    fontSize: TypographyV2.bodyStrong.size + 2,
-    lineHeight: (TypographyV2.bodyStrong.size + 2) * 1.3,
-    letterSpacing: 1.5,
-  },
-  poster: { fontSize: TypographyV2.screenTitle.size - 2, lineHeight: (TypographyV2.screenTitle.size - 2) * 1.1, letterSpacing: -0.5 },
-  squeeze: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.size * 1.1, letterSpacing: -0.3 },
-  signature: { fontSize: TypographyV2.bodyStrong.size + 2, lineHeight: (TypographyV2.bodyStrong.size + 2) * 1.4 },
-};
 
 function resolveColor(layer: TextLayer, fallback: string): string {
   const { payload } = layer;
@@ -173,17 +151,19 @@ export function InlineTextEditor({
       finalTextColor = '#121212';
     }
 
-    onCommit(finalContent, {
+    onCommit(finalContent, authorTextTypography({ ...payload,
+      text: finalContent,
       textStyle: activePresetId,
       alignment,
       background: backgroundPayload,
       textColor: finalTextColor,
-    });
+      fill: hexToColor(finalTextColor),
+    }));
     haptic.light();
     onDismiss();
   }, [
     value,
-    payload.text,
+    payload,
     layer,
     colors.scrimTextPrimary,
     highlightMode,
@@ -226,7 +206,7 @@ export function InlineTextEditor({
   const top = canvasTopOffset + layer.y * canvasHeight - h / 2;
 
   const preset = getPresetById(activePresetId);
-  const metrics = STYLE_METRICS[activePresetId] ?? STYLE_METRICS.clean;
+  const metrics = resolveTextTypography({ ...payload, textStyle: activePresetId, fontFamilyId: preset?.fontFamily }, canvasWidth);
 
   // Active color calculation with highlight awareness
   const calculatedColor = useMemo(() => {
@@ -372,6 +352,7 @@ export function InlineTextEditor({
               onChangeText={setValue}
               onBlur={commit}
               onSubmitEditing={commit}
+              allowFontScaling={false}
               multiline
               autoFocus
               returnKeyType="done"
@@ -382,14 +363,12 @@ export function InlineTextEditor({
                 styles.input,
                 {
                   color: calculatedColor,
-                  fontFamily: preset?.fontFamily ?? Typography.family.medium,
-                  fontSize: payload.fontSize ?? metrics.fontSize,
-                  lineHeight: metrics.lineHeight,
+                  fontFamily: metrics.fontId,
+                  fontSize: metrics.fontSize,
+                  lineHeight: metrics.fontSize * metrics.lineHeight,
                   letterSpacing: metrics.letterSpacing,
-                  textTransform: metrics.textTransform,
-                  fontWeight: payload.bold ? 'bold' : 'normal',
-                  fontStyle: payload.italic ? 'italic' : 'normal',
-                  textDecorationLine: payload.underline ? 'underline' : 'none',
+                  textTransform: metrics.uppercase ? 'uppercase' : 'none',
+                                    textDecorationLine: payload.underline ? 'underline' : 'none',
                   textAlign,
                 },
               ]}

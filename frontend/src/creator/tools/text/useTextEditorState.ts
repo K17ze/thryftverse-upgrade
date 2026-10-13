@@ -11,11 +11,10 @@
  */
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { Animated, TextInput, type TextStyle } from 'react-native';
-import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { resolveFontPreviewStyle } from './FontRegistry';
+import { authorTextTypography, resolveTextTypography, textStyleDefinition, TEXT_REFERENCE_WIDTH } from '../../../../modules/thryft-media-export/src/textTypography';
 import {
   DEFAULT_TEXT_STYLE,
   type TextStyleConfig } from './textStylePresets';
@@ -263,6 +262,7 @@ export function useTextEditorState({
     if (!trimmed) return;
 
     const style: TextStyleConfig = {
+      ...initialStyle,
       text: trimmed,
       textStyle: fontId,
       // Legacy fields (backward compat)
@@ -283,18 +283,19 @@ export function useTextEditorState({
         : undefined };
 
     haptic.light();
-    onConfirm(trimmed, style);
+    onConfirm(trimmed, authorTextTypography(style));
   }, [
     text, fontId, fillColor, alignment, strokeEnabled, strokeWidth, strokeColor,
     shadowEnabled, shadowBlur, shadowOffsetX, shadowOffsetY, shadowColor,
     bgEnabled, bgColor, bgRadius, bgPaddingX, bgPaddingY, animation,
-    haptic, onConfirm,
+    haptic, onConfirm, initialStyle,
   ]);
 
   // ── Preview style ──
   const previewFontStyle = useMemo(
-    () => resolveFontPreviewStyle(fontId, TypographyV2.bodyStrong.size + 2),
-    [fontId],
+    () => resolveTextTypography({ ...initialStyle, textStyle: fontId,
+      fontFamilyId: textStyleDefinition(fontId).fontId }, TEXT_REFERENCE_WIDTH),
+    [fontId, initialStyle],
   );
 
   const canConfirm = text.trim().length > 0;
@@ -302,8 +303,9 @@ export function useTextEditorState({
   // ── Preview text style with effects ──
   const previewTextBase: TextStyle = {
     fontSize: previewFontStyle.fontSize,
-    fontFamily: previewFontStyle.fontFamily,
-    lineHeight: previewFontStyle.lineHeight,
+    fontFamily: previewFontStyle.fontId,
+    lineHeight: previewFontStyle.fontSize * previewFontStyle.lineHeight,
+    letterSpacing: previewFontStyle.letterSpacing,
     textAlign: alignment,
     color: colorToRgba(fillColor) };
 

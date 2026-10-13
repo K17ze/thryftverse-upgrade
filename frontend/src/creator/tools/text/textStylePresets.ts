@@ -1,3 +1,4 @@
+import { textStyleDefinition } from '../../../../modules/thryft-media-export/src/textTypography';
 /**
  * textStylePresets — curated text style families for the creator text editor.
  *
@@ -47,88 +48,22 @@ export interface TextStylePreset {
 // @expo-google-fonts packages (see package.json) and the Inter set from
 // design tokens. The `fontWeight` string is kept for documentation and for
 // any platform that resolves weight via the family name fallback.
-export const TEXT_STYLE_PRESETS: TextStylePreset[] = [
-  {
-    id: 'clean',
-    name: 'Clean',
-    fontFamily: Typography.family.medium,
-    fontWeight: '500',
-    sample: 'Aa',
-    category: 'neutral-sans',
-    lineHeightMultiplier: 1.3 },
-  {
-    id: 'headline',
-    name: 'Headline',
-    fontFamily: Typography.family.bold,
-    fontWeight: '700',
-    sample: 'Aa',
-    category: 'high-impact',
-    lineHeightMultiplier: 1.15 },
-  {
-    id: 'editorial',
-    name: 'Editorial',
-    fontFamily: 'PlayfairDisplay_700Bold',
-    fontWeight: '700',
-    sample: 'Aa',
-    category: 'elegant-serif',
-    lineHeightMultiplier: 1.2 },
-  {
-    id: 'compact',
-    name: 'Compact',
-    fontFamily: Typography.family.medium,
-    fontWeight: '500',
-    sample: 'Aa',
-    category: 'neutral-sans',
-    lineHeightMultiplier: 1.3 },
-  {
-    id: 'handwritten',
-    name: 'Handwritten',
-    fontFamily: 'Caveat_400Regular',
-    fontWeight: '400',
-    sample: 'Aa',
-    category: 'handwritten',
-    lineHeightMultiplier: 1.35 },
-  {
-    id: 'signature',
-    name: 'Signature',
-    fontFamily: 'DancingScript_600SemiBold',
-    fontWeight: '600',
-    sample: 'Aa',
-    category: 'handwritten',
-    lineHeightMultiplier: 1.4 },
-  {
-    id: 'bubble',
-    name: 'Bubble',
-    fontFamily: 'Pacifico_400Regular',
-    fontWeight: '400',
-    sample: 'Aa',
-    category: 'rounded-bubble',
-    lineHeightMultiplier: 1.2 },
-  {
-    id: 'deco',
-    name: 'Deco',
-    fontFamily: 'Lobster_400Regular',
-    fontWeight: '400',
-    sample: 'Aa',
-    category: 'geometric',
-    lineHeightMultiplier: 1.3 },
-  {
-    id: 'poster',
-    name: 'Poster',
-    fontFamily: 'Anton_400Regular',
-    fontWeight: '400',
-    sample: 'Aa',
-    category: 'condensed-display',
-    lineHeightMultiplier: 1.1 },
-  {
-    id: 'squeeze',
-    name: 'Squeeze',
-    fontFamily: 'BebasNeue_400Regular',
-    fontWeight: '400',
-    sample: 'Aa',
-    category: 'condensed-display',
-    lineHeightMultiplier: 1.1 },
-];
+export const TEXT_STYLE_PRESETS: TextStylePreset[] = ([
+  { id: 'clean', name: 'Clean', sample: 'Aa', category: 'neutral-sans' },
+  { id: 'headline', name: 'Headline', sample: 'Aa', category: 'high-impact' },
+  { id: 'editorial', name: 'Editorial', sample: 'Aa', category: 'elegant-serif' },
+  { id: 'compact', name: 'Compact', sample: 'Aa', category: 'neutral-sans' },
+  { id: 'handwritten', name: 'Handwritten', sample: 'Aa', category: 'handwritten' },
+  { id: 'signature', name: 'Signature', sample: 'Aa', category: 'elegant-serif' },
+  { id: 'bubble', name: 'Bubble', sample: 'Aa', category: 'elegant-serif' },
+  { id: 'deco', name: 'Deco', sample: 'Aa', category: 'high-impact' },
+  { id: 'poster', name: 'Poster', sample: 'Aa', category: 'condensed-display' },
+  { id: 'squeeze', name: 'Squeeze', sample: 'Aa', category: 'condensed-display' },
+] satisfies Omit<TextStylePreset, 'fontFamily' | 'fontWeight' | 'lineHeightMultiplier'>[]).map((font) => ({
+  ...font, fontFamily: textStyleDefinition(font.id).fontId,
+  fontWeight: textStyleDefinition(font.id).fontId.match(/_(\d+)/)?.[1] ?? '400',
+  lineHeightMultiplier: textStyleDefinition(font.id).lineHeight,
+}));
 
 // ── TextStyleConfig ───────────────────────────────────────────────────
 /**
@@ -172,6 +107,10 @@ export interface TextStyleConfig {
   opacity: number;
   // Typography controls (Instagram Stories parity)
   fontSize?: number;
+  fontReferenceWidth?: number;
+  fontFamilyId?: string;
+  lineHeight?: number;
+  letterSpacing?: number;
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;

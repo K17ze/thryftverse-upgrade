@@ -1,3 +1,4 @@
+import { authorTextTypography } from '../../../../../modules/thryft-media-export/src/textTypography';
 import { makeStableId } from '../../../../utils/createStableId';
 import type { CreatorDocument } from './document';
 import type { CreatorLayer } from './layers';
@@ -120,7 +121,8 @@ export function addLayerToPage(doc: CreatorDocument, pageIndex: number, layer: C
   const pages = [...doc.pages];
   const page = { ...pages[pageIndex] };
   const maxZ = page.layers.reduce((max, l) => Math.max(max, l.zIndex), 0);
-  page.layers = [...page.layers, { ...layer, zIndex: maxZ + 1 }];
+  const authored = layer.type === 'text' ? { ...layer, payload: authorTextTypography(layer.payload) } : layer;
+  page.layers = [...page.layers, { ...authored, zIndex: maxZ + 1 }];
   pages[pageIndex] = page;
   return { ...doc, pages, updatedAt: new Date().toISOString() };
 }
@@ -133,9 +135,12 @@ export function updateLayerInPage(
 ): CreatorDocument {
   const pages = [...doc.pages];
   const page = { ...pages[pageIndex] };
-  page.layers = page.layers.map((l) =>
-    l.id === layerId ? { ...l, ...updates } as CreatorLayer : l
-  );
+  page.layers = page.layers.map((layer) => {
+    if (layer.id !== layerId) return layer;
+    const updated = { ...layer, ...updates } as CreatorLayer;
+    return updated.type === 'text' && updates.payload
+      ? { ...updated, payload: authorTextTypography(updated.payload) } : updated;
+  });
   pages[pageIndex] = page;
   return { ...doc, pages, updatedAt: new Date().toISOString() };
 }

@@ -17,6 +17,10 @@ import {
 } from '../creator/core/projectStore/compositionContract';
 import { CreatorDraftService } from '../creator/core/projectStore/drafts';
 
+// Legacy/browser draft compatibility; the native filesystem path has its own
+// draftPersistence integration suite with project/media recovery coverage.
+vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
+
 // ── Helpers ───────────────────────────────────────────────────────
 
 function makeMediaLayer(id: string, uri: string = 'https://cdn.example.com/photo.jpg'): CreatorLayer {

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control, Stroke } from '../../theme/designTokens';
+import { Space, Control, Stroke, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
@@ -423,7 +423,7 @@ const createStyles = () => StyleSheet.create({
   },
   remedyChip: {
     borderWidth: Stroke.standard,
-    borderRadius: 999,
+    borderRadius: Radius.full,
     paddingVertical: Space.xs,
     paddingHorizontal: Space.sm + 2,
   },

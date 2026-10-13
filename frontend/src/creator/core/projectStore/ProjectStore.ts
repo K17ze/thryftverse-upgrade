@@ -21,7 +21,7 @@
  *   2. Verify the temp file by reading it back and schema-validating.
  *   3. If `project.json` exists, rename it → `project.json.bak`.
  *   4. Rename `project.json.tmp` → `project.json`.
- *   5. Delete `project.json.bak` only after the rename succeeds.
+ *   5. Retain `project.json.bak` as the previous known-good checkpoint.
  *   6. On load, if `project.json` is missing/corrupt, recover from `.bak`.
  */
 
@@ -189,7 +189,7 @@ export class ProjectStore {
     }
 
     // Step 3: Rename current primary → backup (if it exists).
-    if (finalFile.exists) {
+    if (finalFile.exists && this.verifyTempFile(finalFile)) {
       try {
         finalFile.moveSync(bakFile, { overwrite: true });
       } catch (err) {
@@ -210,7 +210,9 @@ export class ProjectStore {
 
     // Step 4: Rename temp → primary.
     try {
-      tmpFile.moveSync(finalFile, { overwrite: true });
+      // File.moveSync updates the source File's URI. `finalFile` now points
+      // at .bak after step 3, so construct a fresh primary destination.
+      tmpFile.moveSync(new File(projectDir, 'project.json'), { overwrite: true });
     } catch (err) {
       // Critical: temp→primary failed. Try to restore from backup.
       console.error(
@@ -219,7 +221,7 @@ export class ProjectStore {
       );
       if (bakFile.exists) {
         try {
-          bakFile.moveSync(finalFile, { overwrite: true });
+          bakFile.moveSync(new File(projectDir, 'project.json'), { overwrite: true });
           console.warn(
             `[ProjectStore] Restored primary from .bak after failed rename for ${project.projectId}.`,
           );
@@ -233,15 +235,8 @@ export class ProjectStore {
       return false;
     }
 
-    // Step 5: Delete the backup (only after successful rename).
-    if (bakFile.exists) {
-      try {
-        bakFile.delete();
-      } catch {
-        // Non-fatal — a stale .bak is harmless and will be cleaned on
-        // the next save.
-      }
-    }
+    // Keep the previous checkpoint: corruption discovered on the next launch
+    // must still have a recoverable .bak. The next successful save replaces it.
 
     // Step 6: Update the AsyncStorage index.
     await this.updateIndex({ ...project, updatedAt: now });
@@ -319,6 +314,9 @@ export class ProjectStore {
 
   /** Get the project directory path for a projectId. */
   getProjectDir(projectId: string): string {
+    if (!/^[A-Za-z0-9_-]+$/.test(projectId)) {
+      throw new Error('Invalid project ID');
+    }
     return `${this.baseDir}${projectId}/`;
   }
 

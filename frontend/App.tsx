@@ -11,6 +11,9 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
   Inter_800ExtraBold,
+  Inter_400Regular_Italic,
+  Inter_600SemiBold_Italic,
+  Inter_700Bold_Italic,
 } from '@expo-google-fonts/inter';
 import { Anton_400Regular } from '@expo-google-fonts/anton';
 import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
@@ -18,7 +21,7 @@ import { Caveat_400Regular } from '@expo-google-fonts/caveat';
 import { DancingScript_400Regular } from '@expo-google-fonts/dancing-script';
 import { Lobster_400Regular } from '@expo-google-fonts/lobster';
 import { Pacifico_400Regular } from '@expo-google-fonts/pacifico';
-import { PlayfairDisplay_400Regular, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
+import { PlayfairDisplay_400Regular, PlayfairDisplay_700Bold, PlayfairDisplay_400Regular_Italic, PlayfairDisplay_700Bold_Italic } from '@expo-google-fonts/playfair-display';
 import { PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
 import { loadAsync as fontLoadAsync } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -551,6 +554,11 @@ export default function App() {
       Pacifico_400Regular,
       PlayfairDisplay_400Regular,
       PlayfairDisplay_700Bold,
+      PlayfairDisplay_400Regular_Italic,
+      PlayfairDisplay_700Bold_Italic,
+      Inter_400Regular_Italic,
+      Inter_600SemiBold_Italic,
+      Inter_700Bold_Italic,
       PressStart2P_400Regular,
     });
   }, [appReady]);

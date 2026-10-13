@@ -4,10 +4,10 @@
  * (AVFoundation / Media3 Transformer).
  *
  * Parity strategy for overlays: rather than shipping an SVG rasteriser
- * natively, the adapter rasterises ALL non-media overlay layers into one
+ * natively, the adapter rasterises supported overlay layers into one
  * transparent PNG at output resolution via the existing Skia export
- * renderer (`jsExportImage`) — the same renderer the preview uses, so the
- * burned-in pixels are identical to what the creator authored. The PNG is
+ * renderer (`jsExportImage`). Unsupported visible layers use the full
+ * renderer instead. The PNG is
  * passed as a single full-frame `sticker` overlay.
  *
  * Scope guardrails (returns null → caller falls back to the backend
@@ -23,6 +23,7 @@ import type {
   VideoExportRequest,
   VideoOverlay,
 } from '../../../modules/thryft-video-export/src';
+import { canRenderStaticLayers } from '../../../modules/thryft-media-export/src/imageResources';
 import {
   isJsExportAvailable,
   jsExportImage,
@@ -54,9 +55,8 @@ function isLocalFileUri(uri: string): boolean {
 }
 
 /**
- * Every visible non-media layer is an overlay. The Skia rasteriser draws
- * exactly what the preview draws — including music/visual chips — so the
- * PNG burn-in matches the authored frame. Music's *audio* is out of scope
+ * Every visible non-media layer is an overlay. The Skia rasteriser accepts
+ * only layer types it can burn into an image. Music's *audio* is out of scope
  * for the single-clip path (audio mixdown stays with the backend render).
  */
 
@@ -78,6 +78,9 @@ export async function buildSingleClipVideoRequest(
 ): Promise<VideoExportRequest | null> {
   const page = document.pages.find((p) => p.id === pageId);
   if (!page) return null;
+  if (document.pages.length !== 1) return null;
+  const background = document.canvas.background;
+  if (background.type !== 'color' || !['transparent', '#1a1a1a'].includes(background.value)) return null;
 
   const visibleLayers = page.layers.filter((l) => !l.hidden);
   const mediaLayers = visibleLayers.filter((l) => l.type === 'media');
@@ -85,6 +88,7 @@ export async function buildSingleClipVideoRequest(
 
   const mediaLayer = mediaLayers[0];
   if (mediaLayer.type !== 'media') return null;
+  if (mediaLayer.maskRef) return null;
   const media = mediaLayer.payload;
   if (media.mediaType !== 'video') return null;
   if (!isLocalFileUri(media.mediaUri)) return null;
@@ -110,8 +114,12 @@ export async function buildSingleClipVideoRequest(
   );
 
   const overlays: VideoOverlay[] = [];
+  // Still-image sticker rendering is not an animated video overlay.
+  if (overlayLayers.some((layer) => layer.type === 'gif')) return null;
+  if (!canRenderStaticLayers(overlayLayers)) return null;
   if (overlayLayers.length > 0) {
     if (!isJsExportAvailable()) {
+      if (overlayLayers.some((layer) => layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined)) return null;
       // Without Skia the only native overlay path is text — and even that
       // only covers plain text layers. Anything else can't be represented;
       // return null so the backend render handles full fidelity.
@@ -145,8 +153,8 @@ export async function buildSingleClipVideoRequest(
       }
     } else {
       // Rasterise the overlay stack to a transparent PNG via the Skia
-      // export renderer — same code path as the preview, so the burn-in
-      // matches pixel-for-pixel.
+      // export renderer. Native preview/export pixel parity still needs
+      // device validation for each supported layer type.
       const overlayDocument: CreatorDocument = {
         ...document,
         canvas: {
@@ -180,7 +188,7 @@ export async function buildSingleClipVideoRequest(
           opacity: 1,
           stickerImageUri: result.uri,
         });
-      }
+      } else return null;
     }
   }
 

@@ -78,6 +78,7 @@ export function renderLayerContent(
   compareOriginal?: boolean,
   resolvedLayer?: ResolvedLayer,
   documentType?: CreatorDocument['type'],
+  canvasWidth = 360,
 ): React.ReactNode {
   // Look documents support a reduced layer set: media, text, product,
   // draw, and decorative only. Every other layer type is gated out so
@@ -88,7 +89,7 @@ export function renderLayerContent(
     case 'media':
       return <MediaLayerContent layer={layer} width={width} height={height} playbackClock={playbackClock} currentTimeMs={currentTimeMs} activeClip={activeClip} videoPlayerRef={videoPlayerRef} siblingLayers={siblingLayers} compareOriginal={compareOriginal} resolvedLayer={resolvedLayer} />;
     case 'text':
-      return <TextLayerContent layer={layer} />;
+      return <TextLayerContent layer={layer} canvasWidth={canvasWidth} />;
     case 'product':
       return <ProductLayerContent layer={layer} />;
     case 'draw':

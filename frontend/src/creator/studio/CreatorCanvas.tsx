@@ -4,6 +4,8 @@ import { Image as ExpoImage } from 'expo-image';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { gradientEndpoints } from '../../../modules/thryft-media-export/src/backgroundGeometry';
+import { backgroundImageUri } from '../../../modules/thryft-media-export/src/imageResources';
 import { Space, Radius, FontFamily} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -291,23 +293,30 @@ export function CreatorCanvas({
       // media in 'contain' mode).
       return <View style={[StyleSheet.absoluteFill, { backgroundColor: canvas.background.value }]} />;
     }
-    if (canvas.background.type === 'gradient' && canvas.background.secondaryValue) {
+    if (canvas.background.type === 'gradient') {
+      const stops = canvas.background.gradientStops && canvas.background.gradientStops.length >= 2
+        ? canvas.background.gradientStops
+        : [{ position: 0, color: canvas.background.value }, { position: 1, color: canvas.background.secondaryValue ?? '#000000' }];
+      const [first, second, ...rest] = stops;
+      const { start, end } = gradientEndpoints(canvasWidth, canvasHeight, canvas.background.gradientAngle);
       return (
         <LinearGradient
-          colors={[canvas.background.value, canvas.background.secondaryValue]}
+          colors={[first.color, second.color, ...rest.map((stop) => stop.color)]}
+          locations={[first.position, second.position, ...rest.map((stop) => stop.position)]}
           style={StyleSheet.absoluteFill}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
+          start={start}
+          end={end}
         />
       );
     }
-    if (canvas.background.type === 'image' && canvas.background.value) {
+    const backgroundUri = backgroundImageUri(document);
+    if (backgroundUri) {
       return (
         <ExpoImage
-          source={{ uri: canvas.background.value }}
+          source={{ uri: backgroundUri }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          blurRadius={canvas.background.imageBlur ?? 0}
+          blurRadius={canvas.background.type === 'blur' ? canvas.background.blurRadius ?? 12 : canvas.background.imageBlur ?? 0}
           cachePolicy="memory-disk"
         />
       );

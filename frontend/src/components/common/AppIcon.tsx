@@ -19,6 +19,7 @@ import {
   IconSize,
   IconOpticalOffset,
   SemanticIconMap,
+  ConceptAliasMap,
   getIconName,
   type IconSizeKey,
   type IoniconsGlyphName,
@@ -27,6 +28,7 @@ import {
   type IconConcept,
 } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { HOUSE_GLYPHS, isHouseGlyphName } from './HouseGlyphs';
 
 export interface AppIconProps {
   /**
@@ -117,6 +119,29 @@ export const AppIcon = memo(function AppIcon({
 
   // 3. Resolve glyph name
   const effectiveVariant = focused ? 'filled' : variant;
+
+  // 3a. A noun this product drew is answered by the house layer before the
+  // borrowed family is consulted. Whichever way a surface asked — by concept or
+  // by name — the same noun gets the same drawing, and its selected state is the
+  // same drawing at a different weight rather than a different picture.
+  // `opticalCenter` does not apply here: these were composed on the grid, so
+  // their mass is already where it was placed.
+  const askedFor = concept
+    ? ConceptAliasMap[concept]
+    : isHouseGlyphName(name)
+      ? (name as string)
+      : undefined;
+  if (askedFor && isHouseGlyphName(askedFor)) {
+    return HOUSE_GLYPHS[askedFor][effectiveVariant]({
+      size: resolvedSize,
+      color: resolvedColor,
+      knockout: colors.textInverse,
+      style,
+      accessibilityLabel,
+      testID,
+    });
+  }
+
   let resolvedGlyph: string;
 
   if (concept) {
