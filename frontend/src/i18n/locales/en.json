@@ -181,6 +181,12 @@
     }
   },
   "settings": {
+    "artwork": {
+      "credits": "Artwork credits",
+      "license": "Creative Commons Attribution 4.0",
+      "sourceHint": "Opens the original artwork and contributor credits",
+      "licenseHint": "Opens the emoji artwork license"
+    },
     "header": {
       "title": "Settings"
     },

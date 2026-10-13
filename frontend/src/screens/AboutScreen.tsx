@@ -4,9 +4,7 @@ import {
   Text,
   StyleSheet,
   Linking,
-  Share,
-  Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+  Share } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -24,6 +22,8 @@ import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
+import { DRAWING_EMOJI_ATTRIBUTION, DRAWING_EMOJI_CREDIT_TITLE, DRAWING_EMOJI_LICENSE_URL, DRAWING_EMOJI_SOURCE_URL } from '../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 type Props = NativeStackScreenProps<RootStackParamList, 'About'>;
 
 // Number of taps on the version row required to toggle developer mode.
@@ -32,6 +32,7 @@ const DEVELOPER_MODE_TAP_THRESHOLD = 7;
 const DEVELOPER_MODE_TAP_RESET_MS = 1500;
 
 export default function AboutScreen({ navigation }: Props) {
+  const { t } = useAppTranslation('settings');
   const { show } = useToast();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
@@ -147,6 +148,16 @@ export default function AboutScreen({ navigation }: Props) {
           <SettingsRow icon="help" title="Help Centre" onPress={() => navigation.navigate('HelpSupport')} />
           <SettingsRow icon="star" title="Rate Thryftverse" onPress={handleRateApp} />
           <SettingsRow icon="share" title="Share with friends" onPress={() => void handleShareApp()} isLast />
+        </SettingsSection>
+
+        <SettingsSection title={t('artwork.credits')}>
+          <SettingsRow icon="document" title={DRAWING_EMOJI_CREDIT_TITLE} subtitle={DRAWING_EMOJI_ATTRIBUTION}
+            accessibilityLabel={DRAWING_EMOJI_ATTRIBUTION}
+            accessibilityHint={t('artwork.sourceHint')}
+            onPress={() => void handleOpenExternal(DRAWING_EMOJI_SOURCE_URL)} />
+          <SettingsRow icon="document" title={t('artwork.license')}
+            accessibilityHint={t('artwork.licenseHint')}
+            onPress={() => void handleOpenExternal(DRAWING_EMOJI_LICENSE_URL)} isLast />
         </SettingsSection>
 
         <View style={{ height: Space.xl }} />
