@@ -912,7 +912,7 @@ describe('renderComposition — timed overlays', () => {
     vi.restoreAllMocks();
   });
 
-  it('gates drawtext on the authored timeRange via enable=between(t,…)', async () => {
+  it('gates drawtext on the half-open authored timeRange', async () => {
     const doc = videoDocWithLayers(
       [{
         id: 'text_1', type: 'text', x: 0.5, y: 0.2, width: 0.8, height: 0.12,
@@ -927,7 +927,7 @@ describe('renderComposition — timed overlays', () => {
 
     const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
     const vf = args[args.indexOf('-vf') + 1] as string;
-    expect(vf).toContain("enable='between(t,1.500,4.500)'");
+    expect(vf).toContain("enable='gte(t,1.500)*lt(t,4.500)'");
   });
 
   it('gates sticker overlays on the authored timeRange via overlay enable', async () => {
@@ -945,7 +945,7 @@ describe('renderComposition — timed overlays', () => {
 
     const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
     const fc = args[args.indexOf('-filter_complex') + 1] as string;
-    expect(fc).toContain("overlay=0:0:enable='between(t,2.000,6.000)'");
+    expect(fc).toContain("overlay=0:0:enable='gte(t,2.000)*lt(t,6.000)'");
   });
 });
 

@@ -143,7 +143,7 @@ interface CompositionLayer {
    * Timed overlay window (page-clip-relative ms) from BaseLayerSchema.
    * When present, the overlay is only visible while the output clock is
    * inside [startMs, endMs). Burned into video renders via FFmpeg
-   * `enable='between(t,…)'` gating on drawtext/overlay filters.
+   * `enable='gte(t,start)*lt(t,end)'` gating on drawtext/overlay filters.
    */
   timeRange?: { startMs: number; endMs: number };
   /**
@@ -1771,6 +1771,14 @@ function msToSec(ms: number): string {
   return (ms / 1000).toFixed(3);
 }
 
+/** Match evaluateScene's [startMs, endMs) visibility. FFmpeg between()
+ * includes its upper bound and can leak one frame at the authored end. */
+function overlayTimeEnable(range?: { startMs: number; endMs: number } | null): string {
+  if (!range) return '';
+  if (range.endMs <= range.startMs) return ":enable='0'";
+  return `:enable='gte(t,${msToSec(range.startMs)})*lt(t,${msToSec(range.endMs)})'`;
+}
+
 // ── Video overlay burn-in helpers ──────────────────────────────────────
 
 /**
@@ -1886,9 +1894,7 @@ function buildDrawtextFilter(
   // Timed overlay window: gate the drawtext on output time so the text is
   // only burned in during its authored [startMs, endMs) window. `t` is the
   // output timestamp in seconds; the clip's page timeline starts at 0.
-  const enable = layer.timeRange && layer.timeRange.endMs > layer.timeRange.startMs
-    ? `:enable='between(t,${msToSec(layer.timeRange.startMs)},${msToSec(layer.timeRange.endMs)})'`
-    : '';
+  const enable = overlayTimeEnable(layer.timeRange);
 
   return (
     `drawtext=fontfile='${DRAWTEXT_FONT_PATH}'` +
@@ -2251,7 +2257,7 @@ async function renderVideoComposition(
     // Build overlay burn-in: text layers → drawtext filters, sticker layers
     // → composited PNGs overlaid via the `overlay` filter. Sticker layers
     // are grouped by their authored timeRange so each PNG input can be
-    // gated independently via `enable='between(t,…)'` — a single composite
+    // gated independently via a half-open enable expression — a single composite
     // PNG could not express per-layer timing.
     //
     // Keyframed layers split off into per-layer animated inputs: drawtext
@@ -2330,7 +2336,7 @@ async function renderVideoComposition(
     if (staticStickerLayers.length > 0 && width > 0 && height > 0) {
       const buckets = new Map<string, { layers: CompositionLayer[]; timeRange: { startMs: number; endMs: number } | null }>();
       for (const sl of staticStickerLayers) {
-        const tr = sl.timeRange && sl.timeRange.endMs > sl.timeRange.startMs ? sl.timeRange : null;
+        const tr = sl.timeRange ?? null;
         const key = tr ? `${tr.startMs}:${tr.endMs}` : '';
         const bucket = buckets.get(key) ?? { layers: [], timeRange: tr };
         bucket.layers.push(sl);
@@ -2510,9 +2516,7 @@ async function renderVideoComposition(
           vCur = `v${vSeq - 1}`;
         }
         activeStickerGroups.forEach((g, i) => {
-          const enable = g.timeRange
-            ? `:enable='between(t,${msToSec(g.timeRange.startMs)},${msToSec(g.timeRange.endMs)})'`
-            : '';
+          const enable = overlayTimeEnable(g.timeRange);
           parts.push(`[${vCur}][${i + 1}:v]overlay=0:0${enable}[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         });
@@ -2531,12 +2535,8 @@ async function renderVideoComposition(
             );
           parts.push(`[${idx}:v]${prep}[anov${j}]`);
           const { x, y } = animatedOverlayXY(ap.layer, ap.plan);
-          const tr = ap.layer.timeRange && ap.layer.timeRange.endMs > ap.layer.timeRange.startMs
-            ? ap.layer.timeRange
-            : null;
-          const enable = tr
-            ? `:enable='between(t,${msToSec(tr.startMs)},${msToSec(tr.endMs)})'`
-            : '';
+          const tr = ap.layer.timeRange ?? null;
+          const enable = overlayTimeEnable(tr);
           parts.push(`[${vCur}][anov${j}]overlay=x='${x}':y='${y}'${enable}[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         });
