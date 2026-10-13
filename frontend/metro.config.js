@@ -5,6 +5,21 @@ const config = getDefaultConfig(__dirname);
 
 // Ensure transitive CJS helpers are resolvable from all packages.
 config.resolver = config.resolver || {};
+// File-map exclusions must match absolute paths and every descendant. Expo's
+// relative native-directory patterns do not match this Windows checkout.
+// Native builds remain available to Gradle/Xcode; Metro only needs their JS bridges.
+const generatedDirectories = ['android', 'ios', '.expo/types', '.expo/web/cache', '.expo/dev/logs', 'dist', 'coverage'];
+const generatedBlockList = generatedDirectories.map((directory) => {
+  const escaped = path.resolve(__dirname, directory).split(path.sep)
+    .map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[/\\\\]');
+  // Expo combines the patterns and requires matching flags with its defaults.
+  return new RegExp(`^${escaped}(?:[/\\\\]|$)`);
+});
+const existingBlockList = config.resolver.blockList;
+config.resolver.blockList = [
+  ...(Array.isArray(existingBlockList) ? existingBlockList : existingBlockList ? [existingBlockList] : []),
+  ...generatedBlockList,
+];
 config.resolver.extraNodeModules = {
   ...(config.resolver.extraNodeModules || {}),
   tslib: path.resolve(__dirname, 'node_modules/tslib'),
