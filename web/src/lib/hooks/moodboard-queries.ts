@@ -37,8 +37,9 @@ import {
 } from '@/lib/store/moodboards';
 import { boardsForOwner, type ProfileBoard } from '@/components/profile/fixtures';
 import { useBoardPrefs } from '@/components/profile/boardPrefs';
+import { useSessionIdentity } from '@/lib/session/SessionProvider';
 
-const MY_MOODBOARDS_KEY = ['moodboards', 'mine'] as const;
+const MOODBOARDS_KEY = ['moodboards'] as const;
 const MOODBOARD_DETAIL_KEY = ['moodboard'] as const;
 
 // ── List reads — offset pagination ────────────────────────────────────
@@ -54,21 +55,24 @@ const MOODBOARD_DETAIL_KEY = ['moodboard'] as const;
 export const MOODBOARD_PAGE_SIZE = 24;
 const FIXTURE_BOARD_PAGE_SIZE = 6;
 
-/** One page of the public discovery list — Moodboard rows in both modes
- *  (fixture rows are normalised so the hub's search predicate reads the
- *  same title/description/curator fields the wire carries). */
-export function usePublicMoodboards(enabled = true, creatorId?: string) {
+/** Public discovery searches the complete pool before pagination in both
+ *  modes, using the wire's title/description/curator fields. */
+export function usePublicMoodboards(enabled = true, creatorId?: string, searchQuery?: string) {
+  const q = searchQuery?.trim().toLowerCase() ?? '';
   return useInfiniteQuery({
-    queryKey: ['moodboards', 'public', DATA_MODE, creatorId ?? 'all'],
+    queryKey: ['moodboards', 'public', DATA_MODE, creatorId ?? 'all', q],
     enabled,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }): Promise<socialService.MoodboardsPage> =>
       DATA_MODE === 'live'
         ? socialService.fetchMoodboards(
-            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam, creatorId },
+            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam, creatorId, q },
             signal,
           )
-        : Promise.resolve(sliceFixturePage(fixturePublicBoards().filter((b) => !creatorId || b.ownerId === creatorId), pageParam)),
+        : Promise.resolve(sliceFixturePage(fixturePublicBoards().filter((b) =>
+            (!creatorId || b.ownerId === creatorId) &&
+            (!q || [b.title, b.description, b.curator].some((value) => value?.toLowerCase().includes(q))),
+          ), pageParam)),
     getNextPageParam: (last) => last.nextOffset ?? undefined,
     staleTime: 60_000,
   });
@@ -87,19 +91,23 @@ export interface MyBoardsPage {
  *  hub rail and the profile board grids share (one cache, one page
  *  grammar). `ownerId` only scopes the fixture pool; live mode resolves
  *  the owner from auth server-side. */
-export function useMyMoodboards(opts?: { enabled?: boolean; ownerId?: string }) {
+export function useMyMoodboards(opts?: { enabled?: boolean; ownerId?: string; q?: string }) {
   const ownerId = opts?.ownerId ?? 'me';
+  const q = opts?.q?.trim().toLowerCase() ?? '';
   return useInfiniteQuery({
-    queryKey: ['moodboards', 'mine', DATA_MODE, ownerId],
+    queryKey: ['moodboards', 'mine', DATA_MODE, ownerId, q],
     enabled: opts?.enabled ?? true,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }): Promise<MyBoardsPage> =>
       DATA_MODE === 'live'
         ? socialService.fetchMyMoodboards(
-            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam },
+            { limit: MOODBOARD_PAGE_SIZE, offset: pageParam, q },
             signal,
           )
-        : Promise.resolve(sliceFixturePage(fixtureOwnedBoards(ownerId), pageParam)),
+        : Promise.resolve(sliceFixturePage(fixtureOwnedBoards(ownerId).filter((b) =>
+            !q || b.title.toLowerCase().includes(q) ||
+            ('description' in b && typeof b.description === 'string' && b.description.toLowerCase().includes(q)),
+          ), pageParam)),
     getNextPageParam: (last) => last.nextOffset ?? undefined,
     staleTime: 60_000,
   });
@@ -117,7 +125,7 @@ function sliceFixturePage<T>(
 
 /** Fixture discovery rows, normalised to the Moodboard shape — newest
  *  update first (the wire's orderBy) and the curator resolved so the
- *  page-level filter sees the same fields live rows carry. */
+ *  full-pool search sees the same fields live rows carry. */
 function fixturePublicBoards(): Moodboard[] {
   return [...PUBLIC_MOODBOARDS]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -152,6 +160,7 @@ function fixtureOwnedBoards(ownerId: string): ProfileBoard[] {
   );
   return [...base, ...useBoardPrefs.getState().createdMoodboards]
     .filter((b, i, arr) => arr.findIndex((x) => x.id === b.id) === i)
+    .map((b) => ({ ...b, title: useMoodboardEdits.getState().boards[b.id]?.title ?? b.title }))
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
 
@@ -164,6 +173,7 @@ interface LiveBoardCache {
 
 export function useMoodboardActions() {
   const queryClient = useQueryClient();
+  const { user } = useSessionIdentity();
 
   /** The pre-write membership base for an optimistic overlay write. An
    *  absent overlay must seed from the live board's current itemIds — an
@@ -174,7 +184,7 @@ export function useMoodboardActions() {
     if (overlaid) return overlaid;
     if (DATA_MODE === 'live') {
       return (
-        queryClient.getQueryData<LiveBoardCache>(['moodboard', boardId, 'live'])?.board
+        queryClient.getQueryData<LiveBoardCache>(['moodboard', boardId, 'live', user?.id ?? 'guest'])?.board
           ?.itemIds ?? []
       );
     }
@@ -182,9 +192,13 @@ export function useMoodboardActions() {
   };
 
   const invalidateBoards = () => {
-    void queryClient.invalidateQueries({ queryKey: MY_MOODBOARDS_KEY });
+    void queryClient.invalidateQueries({ queryKey: MOODBOARDS_KEY });
     void queryClient.invalidateQueries({ queryKey: MOODBOARD_DETAIL_KEY });
     void queryClient.invalidateQueries({ queryKey: ['moodboard-membership'] });
+    void queryClient.invalidateQueries({ queryKey: ['moodboard-versions'] });
+    void queryClient.invalidateQueries({ queryKey: ['home', 'member-edits'] });
+    void queryClient.invalidateQueries({ queryKey: ['explore', 'moodboards', 'band'] });
+    void queryClient.invalidateQueries({ queryKey: ['related-moodboards'] });
   };
 
   /** Restore the pre-write overlay — an absent overlay is removed entirely
@@ -208,7 +222,10 @@ export function useMoodboardActions() {
     const edits = useMoodboardEdits.getState();
     const before = edits.boards[boardId];
     optimistic();
-    if (DATA_MODE !== 'live') return;
+    if (DATA_MODE !== 'live') {
+      invalidateBoards();
+      return;
+    }
     try {
       await live();
       edits.setSyncIssue(boardId, null);
@@ -221,6 +238,14 @@ export function useMoodboardActions() {
   };
 
   return {
+    restoreItems: async (boardId: string, rowIds: string[]): Promise<void> => {
+      try {
+        for (const rowId of rowIds) await socialService.restoreMoodboardItem(boardId, rowId);
+      } finally {
+        invalidateBoards();
+        void queryClient.invalidateQueries({ queryKey: ['moodboard-versions', boardId] });
+      }
+    },
     /** Rename — PATCH /moodboards/:id {title}. */
     renameBoard: (boardId: string, title: string): Promise<void> =>
       writeThrough(

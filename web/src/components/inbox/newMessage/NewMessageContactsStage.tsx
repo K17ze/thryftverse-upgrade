@@ -1,9 +1,9 @@
 'use client';
 
-import type { RefObject } from 'react';
 import type { User } from '@/lib/contracts/domain';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { PeopleSearchField } from '../PeopleSearchField';
 import { UserResultList } from './NewMessagePrimitives';
 import type { RecentContact } from './useNewMessageWorkflow';
 
@@ -11,7 +11,6 @@ interface NewMessageContactsStageProps {
   query: string;
   searchQuery: string;
   onSearchChange: (val: string) => void;
-  searchRef: RefObject<HTMLInputElement | null>;
   onStartGroup: () => void;
   recentContacts: RecentContact[];
   existingDmIds: ReadonlySet<string>;
@@ -27,7 +26,6 @@ export function NewMessageContactsStage({
   query,
   searchQuery,
   onSearchChange,
-  searchRef,
   onStartGroup,
   recentContacts,
   existingDmIds,
@@ -42,23 +40,11 @@ export function NewMessageContactsStage({
     <>
       {/* Search Input */}
       <div className="shrink-0 px-4 pb-2 pt-1">
-        <label className="relative block">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-            <Icon name="search" size={16} />
-          </span>
-          <input
-            ref={searchRef}
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by name or username"
-            aria-label="Search people"
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect="off"
-            className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
-          />
-        </label>
+        <PeopleSearchField
+          value={searchQuery}
+          onChange={onSearchChange}
+          placeholder="Search by name or username"
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

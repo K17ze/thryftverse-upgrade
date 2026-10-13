@@ -7,6 +7,7 @@
  */
 
 import dynamic from 'next/dynamic';
+import type { MoodboardCanvasObject } from '../moodboardCanvasModel';
 import type {
   DiscoveryListingSummary,
   Listing,
@@ -69,6 +70,7 @@ interface MoodboardSheetsGroupProps {
   anchorRowId: string | null;
   listingIdByRowId: Record<string, string>;
   boardItems: Listing[];
+  canvasItems?: MoodboardCanvasObject[];
   canModerateComments: boolean;
   canComment?: boolean;
 
@@ -101,6 +103,7 @@ export function MoodboardSheetsGroup({
   anchorRowId,
   listingIdByRowId,
   boardItems,
+  canvasItems,
   canModerateComments,
   canComment,
   collabOpen,
@@ -136,6 +139,7 @@ export function MoodboardSheetsGroup({
           anchorRowId={anchorRowId}
           listingIdByRowId={listingIdByRowId}
           boardItems={boardItems}
+          canvasItems={canvasItems}
           canModerate={canModerateComments}
           canComment={canComment}
         />

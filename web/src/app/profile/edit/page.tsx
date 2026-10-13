@@ -2,28 +2,36 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
-import { INPUT_CLASS, SellField } from '@/components/sell/SellField';
-import { Switch } from '@/components/settings/Switch';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated } from '@/lib/store/useStore';
 import { useProfileEdit } from '@/lib/store/profileEdit';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import { updateMyProfile, type UpdateMyProfileInput } from '@/lib/api/services/users';
-import { GENDER_OPTIONS, GenderPicker } from '@/components/profile/edit/GenderPicker';
+import { GENDER_OPTIONS } from '@/components/profile/edit/GenderPicker';
+import { CreatorDisclosureSection } from '@/components/profile/edit/CreatorDisclosureSection';
+import { EditProfileSkeleton } from '@/components/profile/edit/EditProfileSkeleton';
 import { MediaSection } from '@/components/profile/edit/MediaSection';
+import { PrivateDetailsSection } from '@/components/profile/edit/PrivateDetailsSection';
+import {
+  ProfileFieldsSection,
+  websiteUrlError,
+  type ProfileFieldValues,
+} from '@/components/profile/edit/ProfileFieldsSection';
+import { SaveFooter } from '@/components/profile/edit/SaveFooter';
 import { ShopSection } from '@/components/profile/edit/ShopSection';
 import { UnsavedChangesSheet } from '@/components/profile/edit/UnsavedChangesSheet';
 import { useEditProfileMedia } from '@/components/profile/edit/useEditProfileMedia';
 import { useStorefrontFields } from '@/components/profile/edit/useStorefrontFields';
+import { useUnsavedChangesGuard } from '@/components/profile/edit/useUnsavedChangesGuard';
 import { useUsernameAvailability } from '@/components/profile/edit/useUsernameAvailability';
 
 /**
- * /profile/edit — the web port of the native EditProfileScreen.
+ * /profile/edit — the web port of the native EditProfileScreen. The page
+ * is the orchestrator: it owns the field state, the unsaved-changes
+ * guard and the save pipeline; rendering lives in the edit/ sections.
  *
  * Save order (mobile parity): media uploads → PATCH /users/me →
  * storefront PUT (only when the shop block is dirty) → session refresh.
@@ -31,18 +39,6 @@ import { useUsernameAvailability } from '@/components/profile/edit/useUsernameAv
  * coverAssetId); fixture mode persists an overlay the session merges
  * onto the demo user, so edits land on /profile and the header avatar.
  */
-
-/** Field maximums — the backend's PATCH schema is the contract
- *  (users.ts:160-178); the inputs enforce them at the boundary. */
-const LIMITS = {
-  name: 120,
-  username: 32,
-  pronouns: 60,
-  bio: 500,
-  location: 120,
-  website: 255,
-  customGender: 80,
-} as const;
 
 /** Fixture mode has no PATCH-null channel: a removed photo persists as
  *  a 1px transparent image — the honest local equivalent of a cleared
@@ -68,29 +64,6 @@ interface ProfileFormSeed {
  *  mirrors the settings surface's FIXTURE_CONTACT demo row. */
 const FIXTURE_EMAIL = 'member@thryftverse.app';
 
-function EditorSkeleton() {
-  return (
-    <div role="status" className="mx-auto w-full max-w-compact lg:max-w-narrow" aria-busy aria-label="Loading profile editor">
-      <div className="flex items-center justify-between px-2 pt-1 sm:px-4">
-        <Skeleton className="size-11 rounded-full" />
-      </div>
-      <div className="px-4 pb-24 pt-4 sm:px-6">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="mt-5 h-28 w-full rounded-xl" />
-        <div className="mt-5 flex items-center gap-4">
-          <Skeleton className="size-20 rounded-full" />
-          <Skeleton className="h-4 w-28" />
-        </div>
-        <div className="mt-8 space-y-5 border-t border-border-subtle pt-6">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-md" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function EditProfileView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -103,12 +76,14 @@ function EditProfileView() {
   const shop = useStorefrontFields(!isGuest);
 
   const [seed, setSeed] = useState<ProfileFormSeed | null>(null);
-  const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
-  const [pronouns, setPronouns] = useState('');
-  const [bio, setBio] = useState('');
-  const [location, setLocation] = useState('');
-  const [website, setWebsite] = useState('');
+  const [fields, setFields] = useState<ProfileFieldValues>({
+    name: '',
+    username: '',
+    pronouns: '',
+    location: '',
+    bio: '',
+    website: '',
+  });
   const [genderOption, setGenderOption] = useState<string>('Prefer not to say');
   const [customGender, setCustomGender] = useState('');
   const [isAiCreator, setIsAiCreator] = useState(false);
@@ -118,8 +93,6 @@ function EditProfileView() {
   const [usernameError, setUsernameError] = useState('');
   const [websiteError, setWebsiteError] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [discardOpen, setDiscardOpen] = useState(false);
-  const pendingNavRef = useRef<(() => void) | null>(null);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
@@ -128,7 +101,7 @@ function EditProfileView() {
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   const { status: availability, forceTaken } = useUsernameAvailability(
-    username,
+    fields.username,
     seed?.username ?? '',
   );
 
@@ -151,12 +124,14 @@ function EditProfileView() {
       avatar: user.avatar ?? '',
       coverPhoto: user.coverPhoto ?? '',
     });
-    setName(user.displayName ?? user.username ?? '');
-    setUsername(user.username ?? '');
-    setPronouns(user.pronouns ?? '');
-    setBio(user.bio ?? '');
-    setLocation(user.location ?? '');
-    setWebsite(user.website ?? '');
+    setFields({
+      name: user.displayName ?? user.username ?? '',
+      username: user.username ?? '',
+      pronouns: user.pronouns ?? '',
+      location: user.location ?? '',
+      bio: user.bio ?? '',
+      website: user.website ?? '',
+    });
     setGenderOption(isPreset ? storedGender : 'Custom');
     setCustomGender(isPreset ? '' : storedGender);
     setIsAiCreator(user.isAiCreator === true);
@@ -180,79 +155,43 @@ function EditProfileView() {
   const effectiveGender = genderOption === 'Custom' ? customGender.trim() : genderOption;
   const hasChanges =
     seed !== null &&
-    (name !== seed.name ||
-      username !== seed.username ||
-      pronouns !== seed.pronouns ||
-      bio !== seed.bio ||
-      location !== seed.location ||
-      website !== seed.website ||
+    (fields.name !== seed.name ||
+      fields.username !== seed.username ||
+      fields.pronouns !== seed.pronouns ||
+      fields.bio !== seed.bio ||
+      fields.location !== seed.location ||
+      fields.website !== seed.website ||
       effectiveGender !== seed.gender ||
       isAiCreator !== seed.isAiCreator ||
       shop.dirty ||
       media.hasUnsavedMedia);
-  const dirty = hasChanges || saving;
+
+  /** Field edit — the sections emit (key, value); typing clears the
+   *  field's own error and save() re-runs every check. */
+  const setField = (key: keyof ProfileFieldValues, value: string) => {
+    setFields((f) => ({ ...f, [key]: value }));
+    if (key === 'name') setNameError('');
+    if (key === 'username') setUsernameError('');
+    if (key === 'website') setWebsiteError('');
+  };
 
   const validateWebsite = useCallback((value: string): boolean => {
-    if (!value.trim()) {
-      setWebsiteError('');
-      return true;
-    }
-    try {
-      const parsed = new URL(
-        /^https?:\/\//i.test(value.trim()) ? value.trim() : `https://${value.trim()}`,
-      );
-      if (
-        !['https:', 'http:'].includes(parsed.protocol) ||
-        !parsed.hostname.includes('.') ||
-        /\s/.test(value.trim())
-      ) {
-        throw new Error('Invalid URL');
-      }
-    } catch {
-      setWebsiteError('Enter a valid URL (e.g. https://example.com)');
-      return false;
-    }
-    setWebsiteError('');
-    return true;
+    const error = websiteUrlError(value);
+    setWebsiteError(error);
+    return !error;
   }, []);
 
-  /** The unsaved-changes guard — intercepts every in-page exit. A save
-   *  or in-flight upload warns instead of confirming (mobile parity). */
-  const attemptLeave = useCallback(
-    (go: () => void) => {
-      if (saving || media.isUploading) {
-        toast.show('Wait for your profile to finish saving.', 'info');
-        return;
-      }
-      if (hasChanges) {
-        pendingNavRef.current = go;
-        setDiscardOpen(true);
-        return;
-      }
-      go();
-    },
-    [saving, media.isUploading, hasChanges, toast],
-  );
-
-  // Hard navigation (tab close / reload) — the browser's own confirm.
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
-
-  const confirmDiscard = () => {
-    setDiscardOpen(false);
-    media.discard('avatar');
-    media.discard('cover');
-    const go = pendingNavRef.current;
-    pendingNavRef.current = null;
-    go?.();
-  };
+  // The unsaved-changes guard — discarding rolls back the staged media.
+  const { attemptLeave, sheetProps: discardSheetProps } =
+    useUnsavedChangesGuard({
+      saving,
+      uploading: media.isUploading,
+      hasChanges,
+      onDiscard: () => {
+        media.discard('avatar');
+        media.discard('cover');
+      },
+    });
 
   /**
    * Save — uploads first, then the profile patch, then the storefront
@@ -262,16 +201,16 @@ function EditProfileView() {
    */
   const save = async () => {
     if (!seed || !hasChanges || saving || media.isUploading) return;
-    const nextNameError = !name.trim() ? 'Enter your name.' : '';
+    const nextNameError = !fields.name.trim() ? 'Enter your name.' : '';
     const nextUsernameError =
-      username.trim().length < 3
+      fields.username.trim().length < 3
         ? 'Use at least 3 characters.'
         : availability === 'taken'
           ? 'That username is taken.'
           : '';
     setNameError(nextNameError);
     setUsernameError(nextUsernameError);
-    const validWebsite = validateWebsite(website);
+    const validWebsite = validateWebsite(fields.website);
     if (nextNameError || nextUsernameError || !validWebsite) {
       (nextNameError ? nameRef : nextUsernameError ? usernameRef : websiteRef).current?.focus();
       return;
@@ -287,12 +226,12 @@ function EditProfileView() {
       const mediaUpdate = await media.commitMedia();
 
       const patch: UpdateMyProfileInput = {};
-      if (name !== seed.name) patch.displayName = name.trim();
-      if (username !== seed.username) patch.username = username.trim();
-      if (pronouns !== seed.pronouns) patch.pronouns = pronouns.trim();
-      if (bio !== seed.bio) patch.bio = bio;
-      if (location !== seed.location) patch.location = location;
-      if (website !== seed.website) patch.website = website;
+      if (fields.name !== seed.name) patch.displayName = fields.name.trim();
+      if (fields.username !== seed.username) patch.username = fields.username.trim();
+      if (fields.pronouns !== seed.pronouns) patch.pronouns = fields.pronouns.trim();
+      if (fields.bio !== seed.bio) patch.bio = fields.bio;
+      if (fields.location !== seed.location) patch.location = fields.location;
+      if (fields.website !== seed.website) patch.website = fields.website;
       if (effectiveGender !== seed.gender) patch.gender = effectiveGender;
       if (isAiCreator !== seed.isAiCreator) patch.isAiCreator = isAiCreator;
       if (mediaUpdate.avatarAssetId) patch.avatarAssetId = mediaUpdate.avatarAssetId;
@@ -316,18 +255,18 @@ function EditProfileView() {
         await refreshSession();
       } else {
         saveOverlay({
-          username: username.trim(),
-          displayName: name.trim(),
+          username: fields.username.trim(),
+          displayName: fields.name.trim(),
           avatar:
             media.avatar.preview ??
             (media.avatar.removed ? BLANK_MEDIA : seed.avatar || undefined),
           coverPhoto:
             media.cover.preview ??
             (media.cover.removed ? BLANK_MEDIA : seed.coverPhoto || undefined),
-          bio: bio || undefined,
-          location: location || undefined,
-          website: website || undefined,
-          pronouns: pronouns.trim() || undefined,
+          bio: fields.bio || undefined,
+          location: fields.location || undefined,
+          website: fields.website || undefined,
+          pronouns: fields.pronouns.trim() || undefined,
           gender: effectiveGender,
           isAiCreator,
         });
@@ -338,7 +277,7 @@ function EditProfileView() {
       const parsed = parseApiError(err, 'Could not save your profile. Try again.');
       if (
         parsed.code === 'USERNAME_TAKEN' ||
-        (parsed.status === 409 && username.trim() !== seed.username)
+        (parsed.status === 409 && fields.username.trim() !== seed.username)
       ) {
         forceTaken();
         setUsernameError('That username is taken.');
@@ -356,7 +295,7 @@ function EditProfileView() {
   };
 
   if (isGuest) return null;
-  if (!hydrated || !seed) return <EditorSkeleton />;
+  if (!hydrated || !seed) return <EditProfileSkeleton />;
 
   const email = isLive ? (accountIdentity?.email ?? null) : FIXTURE_EMAIL;
   // Demo email is never verified — the badge only renders a real field.
@@ -370,7 +309,6 @@ function EditProfileView() {
       : availability === 'available'
         ? 'Username is available.'
         : undefined;
-  const bioNearLimit = bio.length >= LIMITS.bio * 0.9;
 
   return (
     // One focused editing column — flat canvas, hairline sections, the
@@ -421,122 +359,23 @@ function EditProfileView() {
 
         {/* Public profile */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <h2 className="text-label tracking-label text-text-muted">Public profile</h2>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
-            <SellField
-              label="Name"
-              id="pf-name"
-              required
-              done={Boolean(name.trim())}
-              error={nameError || undefined}
-            >
-              <input
-                id="pf-name"
-                ref={nameRef}
-                className={INPUT_CLASS}
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setNameError('');
-                }}
-                maxLength={LIMITS.name}
-                disabled={saving}
-                placeholder="Your name"
-                autoComplete="name"
-              />
-            </SellField>
-            <SellField
-              label="Username"
-              id="pf-username"
-              error={usernameFieldError}
-              hint={usernameFieldError ? undefined : usernameHint}
-            >
-              <input
-                id="pf-username"
-                ref={usernameRef}
-                className={INPUT_CLASS}
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value);
-                  setUsernameError('');
-                }}
-                maxLength={LIMITS.username}
-                disabled={saving}
-                placeholder="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                inputMode="text"
-              />
-            </SellField>
-            <SellField label="Pronouns" id="pf-pronouns">
-              <input
-                id="pf-pronouns"
-                className={INPUT_CLASS}
-                value={pronouns}
-                onChange={(e) => setPronouns(e.target.value)}
-                maxLength={LIMITS.pronouns}
-                disabled={saving}
-                placeholder="they/them, she/her, he/him"
-                autoCapitalize="none"
-              />
-            </SellField>
-            <SellField label="Location" id="pf-location">
-              <input
-                id="pf-location"
-                className={INPUT_CLASS}
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                maxLength={LIMITS.location}
-                disabled={saving}
-                placeholder="City, Country"
-              />
-            </SellField>
-            <div className="sm:col-span-2">
-              <SellField label="Bio" id="pf-bio">
-                <div className="relative">
-                  <textarea
-                    id="pf-bio"
-                    className={`${INPUT_CLASS} h-auto resize-none py-2.5 pb-7`}
-                    rows={4}
-                    maxLength={LIMITS.bio}
-                    value={bio}
-                    disabled={saving}
-                    onChange={(e) => setBio(e.target.value)}
-                    placeholder="Tell people about yourself…"
-                  />
-                  {/* The mobile counter sits inside the field surface —
-                      tabular-nums, danger past 90% of the cap. */}
-                  <span
-                    className={`pointer-events-none absolute bottom-2 right-3.5 text-meta tabular-nums ${
-                      bioNearLimit ? 'text-danger-text' : 'text-text-muted'
-                    }`}
-                  >
-                    {bio.length}/{LIMITS.bio}
-                  </span>
-                </div>
-              </SellField>
-            </div>
-            <div className="sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-5">
-              <SellField label="Website" id="pf-website" error={websiteError || undefined}>
-                <input
-                  id="pf-website"
-                  ref={websiteRef}
-                  className={INPUT_CLASS}
-                  value={website}
-                  onChange={(e) => {
-                    setWebsite(e.target.value);
-                    setWebsiteError('');
-                  }}
-                  onBlur={() => void validateWebsite(website)}
-                  maxLength={LIMITS.website}
-                  disabled={saving}
-                  placeholder="https://"
-                  inputMode="url"
-                  autoCapitalize="none"
-                />
-              </SellField>
-            </div>
-          </div>
+          <ProfileFieldsSection
+            values={fields}
+            errors={{
+              name: nameError || undefined,
+              username: usernameFieldError,
+              website: websiteError || undefined,
+            }}
+            usernameHint={usernameHint}
+            disabled={saving}
+            inputRefs={{
+              name: nameRef,
+              username: usernameRef,
+              website: websiteRef,
+            }}
+            onChange={setField}
+            onWebsiteBlur={() => void validateWebsite(fields.website)}
+          />
         </div>
 
         {/* Shop — live mode only; fixture mode has no storefront
@@ -555,103 +394,40 @@ function EditProfileView() {
 
         {/* Creator disclosure */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <h2 className="text-label tracking-label text-text-muted">
-            Creator disclosure
-          </h2>
-          <div className="flex min-h-11 items-center justify-between gap-4 py-2">
-            <div className="min-w-0">
-              <p className="text-body font-medium text-text-primary">AI-generated content</p>
-              <p className="mt-0.5 text-caption text-text-muted">AI-generated content label</p>
-            </div>
-            <Switch
-              checked={isAiCreator}
-              onChange={setIsAiCreator}
-              disabled={saving}
-              aria-label={`AI-generated content, ${isAiCreator ? 'enabled' : 'disabled'}`}
-            />
-          </div>
+          <CreatorDisclosureSection
+            checked={isAiCreator}
+            disabled={saving}
+            onChange={setIsAiCreator}
+          />
         </div>
 
         {/* Private details */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <h2 className="text-label tracking-label text-text-muted">Private details</h2>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
-            <GenderPicker
-              id="pf-gender"
-              displayValue={genderOption === 'Custom' ? customGender || 'Custom' : genderOption}
-              selectedOption={
-                (GENDER_OPTIONS as readonly string[]).includes(genderOption)
-                  ? genderOption
-                  : 'Custom'
-              }
-              disabled={saving}
-              onSelect={(option) => setGenderOption(option)}
-            />
-            {genderOption === 'Custom' ? (
-              <SellField label="Your gender" id="pf-gender-custom">
-                <input
-                  id="pf-gender-custom"
-                  className={INPUT_CLASS}
-                  value={customGender}
-                  onChange={(e) => setCustomGender(e.target.value)}
-                  maxLength={LIMITS.customGender}
-                  disabled={saving}
-                />
-              </SellField>
-            ) : null}
-          </div>
-          {/* Account rows — read-only like mobile; contact edits live
-              under settings → Personal info. */}
-          <dl className="mt-5 space-y-4">
-            <div>
-              <dt className="text-caption font-medium text-text-secondary">Email</dt>
-              <dd className="mt-1 py-1 text-body text-text-muted">{email ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-caption font-medium text-text-secondary">Email verification</dt>
-              <dd className="mt-1 py-1 text-body text-text-muted">
-                {emailVerified === true
-                  ? 'Verified'
-                  : emailVerified === false
-                    ? 'Not verified'
-                    : 'Not available'}
-              </dd>
-            </div>
-          </dl>
+          <PrivateDetailsSection
+            genderOption={genderOption}
+            customGender={customGender}
+            email={email}
+            emailVerified={emailVerified}
+            disabled={saving}
+            onGenderSelect={setGenderOption}
+            onCustomGenderChange={setCustomGender}
+          />
         </div>
 
         {/* Commit — hairline footer; Save is the only accent and greys
             until there's something to save (mobile header-save parity). */}
         <div className="mt-8 border-t border-border-subtle pt-6">
-          <div className="flex gap-2 sm:flex-row-reverse sm:justify-end">
-            <Button
-              variant="primary"
-              className="flex-1 sm:flex-none sm:px-8"
-              disabled={!hasChanges || saving || media.isUploading}
-              onClick={() => void save()}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </Button>
-            <Button variant="secondary" onClick={() => attemptLeave(() => router.back())}>
-              Cancel
-            </Button>
-          </div>
-          <p className="mt-3 text-meta text-text-muted sm:text-right">
-            {isLive
-              ? 'Changes save to your account and update your profile everywhere.'
-              : 'Changes save to this device and update your profile everywhere in this build.'}
-          </p>
+          <SaveFooter
+            disabled={!hasChanges || saving || media.isUploading}
+            saving={saving}
+            isLive={isLive}
+            onSave={() => void save()}
+            onCancel={() => attemptLeave(() => router.back())}
+          />
         </div>
       </div>
 
-      <UnsavedChangesSheet
-        open={discardOpen}
-        onStay={() => {
-          setDiscardOpen(false);
-          pendingNavRef.current = null;
-        }}
-        onDiscard={confirmDiscard}
-      />
+      <UnsavedChangesSheet {...discardSheetProps} />
     </div>
   );
 }
@@ -660,7 +436,7 @@ export default function EditProfilePage() {
   return (
     // useSearchParams (?focus=) requires a Suspense boundary under the
     // app router's static rendering.
-    <Suspense fallback={<EditorSkeleton />}>
+    <Suspense fallback={<EditProfileSkeleton />}>
       <EditProfileView />
     </Suspense>
   );

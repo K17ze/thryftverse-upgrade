@@ -3,7 +3,7 @@
 /**
  * StorefrontPreviewAside — the lg live-preview rail for the storefront
  * editor (the SellFeedPreviewAside grammar): shop head, announcement,
- * pinned items and policy lines as buyers will see them, updating with
+ * pinned items and policy lines in the working draft, updating with
  * every edit. Flat hairline sections, no fake-device chrome.
  */
 
@@ -14,7 +14,7 @@ import { Icon } from '@/components/ui/Icon';
 import type { Listing } from '@/lib/contracts/domain';
 import { formatPrice } from '@/lib/utils/format';
 import { getListingCoverUri } from '@/lib/utils/media';
-import { STATUS_COPY } from './StorefrontPrimitives';
+import { getStorefrontStatusCopy } from './StorefrontPrimitives';
 
 interface StorefrontPreviewAsideProps {
   username: string | null;
@@ -26,6 +26,8 @@ interface StorefrontPreviewAsideProps {
   additional: string;
   /** Picked listings in pin order — the rail's own display order. */
   featured: Listing[];
+  missingFeaturedCount: number;
+  pinsKnown: boolean;
 }
 
 export function StorefrontPreviewAside({
@@ -37,8 +39,10 @@ export function StorefrontPreviewAside({
   returnsPolicy,
   additional,
   featured,
+  missingFeaturedCount,
+  pinsKnown,
 }: StorefrontPreviewAsideProps) {
-  const statusCopy = STATUS_COPY[status];
+  const statusCopy = getStorefrontStatusCopy(status);
   const policies = [
     { label: 'Shipping', text: shipping.trim() },
     { label: 'Returns', text: returnsPolicy.trim() },
@@ -46,8 +50,8 @@ export function StorefrontPreviewAside({
   ].filter((p) => p.text);
 
   return (
-    <aside className="sticky top-26 hidden lg:block" aria-label="Shop preview">
-      <p className="text-label text-text-muted">Shop preview</p>
+    <aside className="sticky top-26 hidden lg:block" aria-label="Draft preview">
+      <p className="text-label text-text-muted">Draft preview</p>
       <div className="mt-3 border-y border-border-subtle">
         {/* Shop head — the identity buyers land on. */}
         <div className="flex items-center gap-2.5 border-b border-border-subtle py-3">
@@ -64,7 +68,7 @@ export function StorefrontPreviewAside({
           <Badge variant={statusCopy.variant}>{statusCopy.label}</Badge>
         </div>
 
-        {/* Announcement — the pinned note, exactly the saved copy. */}
+        {/* Announcement — working copy, including unsaved edits. */}
         <div className="border-b border-border-subtle py-3">
           {announcement.trim() ? (
             <p className="clamp-2 whitespace-pre-line text-body text-text-secondary">
@@ -99,10 +103,13 @@ export function StorefrontPreviewAside({
             </ul>
           ) : (
             <p className="mt-1.5 text-meta text-text-muted">
-              Nothing pinned — featured items lead the shop.
+              {pinsKnown ? 'No featured items selected.' : 'Saved featured items are unavailable.'}
             </p>
           )}
         </div>
+        {missingFeaturedCount > 0 ? <p className="pb-3 text-caption text-warning-text">
+          {missingFeaturedCount} selected {missingFeaturedCount === 1 ? 'item is' : 'items are'} unavailable in your inventory.
+        </p> : null}
 
         {/* Policy lines — first line of each is what the shop shows. */}
         {policies.length > 0 ? (
@@ -122,14 +129,14 @@ export function StorefrontPreviewAside({
         ) : null}
       </div>
       <p className="mt-3 text-caption leading-relaxed text-text-muted">
-        Updates as you edit — this is what buyers see on your shop.
+        Preview includes unsaved edits.
       </p>
       {username ? (
         <Link
           href={`/u/${username}`}
           className="pressable mt-3 inline-flex items-center gap-1.5 text-caption font-semibold text-text-primary hover:text-text-secondary"
         >
-          View live shop
+          View profile
           <Icon name="forward" size={12} className="text-text-muted" />
         </Link>
       ) : null}

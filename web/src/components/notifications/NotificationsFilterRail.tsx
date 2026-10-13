@@ -22,7 +22,7 @@
  * at every viewport.
  */
 
-import { useRef } from 'react';
+import { onTablistKeyDown } from '@/components/ui/rovingTabindex';
 import { tabId } from '@/components/ui/Tabs';
 import type { NotificationFilter } from './viewModel';
 
@@ -48,7 +48,6 @@ export function NotificationsFilterRail({
   idBase,
   panelId,
 }: NotificationsFilterRailProps) {
-  const railRef = useRef<HTMLDivElement | null>(null);
   const activeIndex = Math.max(
     filters.findIndex((f) => f.key === active),
     0,
@@ -57,28 +56,8 @@ export function NotificationsFilterRail({
   // Roving tabindex, vertical orientation: all four arrows navigate
   // (APG lets either axis drive a single-orientation list), Home/End
   // jump to the edges. Activation is automatic — moving IS selecting.
-  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const current = filters.findIndex((f) => f.key === active);
-    let next = -1;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-      next = (current + 1) % filters.length;
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-      next = current <= 0 ? filters.length - 1 : current - 1;
-    } else if (e.key === 'Home') {
-      next = 0;
-    } else if (e.key === 'End') {
-      next = filters.length - 1;
-    } else {
-      return;
-    }
-    e.preventDefault();
-    const filter = filters[next];
-    if (!filter) return;
-    onSelect(filter.key);
-    railRef.current
-      ?.querySelectorAll<HTMLElement>('[role="tab"]')
-      [next]?.focus();
-  };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) =>
+    onTablistKeyDown(e, filters, active, onSelect, 'vertical');
 
   return (
     <div
@@ -87,7 +66,6 @@ export function NotificationsFilterRail({
       aria-orientation="vertical"
       className="hidden lg:sticky lg:top-24 lg:block lg:self-start"
       onKeyDown={onKeyDown}
-      ref={railRef}
     >
       {filters.map((f, i) => {
         const isActive = f.key === active;

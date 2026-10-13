@@ -49,7 +49,7 @@ export function MoodboardEditToolbar({
         <div className="mt-4 flex items-center justify-between gap-2 px-4 sm:px-6">
           <div className="flex items-center gap-2">
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon="plus"
               onClick={onOpenImport}
@@ -76,7 +76,7 @@ export function MoodboardEditToolbar({
            mobile editor's bottom panel. */
         <div className="mt-3 flex flex-wrap items-center gap-2 px-4 sm:px-6">
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             icon="plus"
             onClick={onOpenImport}

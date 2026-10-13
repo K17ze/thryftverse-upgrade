@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { User } from '@/lib/contracts/domain';
 import {
@@ -37,7 +37,6 @@ export function useNewMessageWorkflow(open: boolean, onClose: () => void) {
   const [selected, setSelected] = useState<User[]>([]);
   const [groupTitle, setGroupTitle] = useState('');
   const [description, setDescription] = useState('');
-  const searchRef = useRef<HTMLInputElement>(null);
 
   const {
     data: directory,
@@ -142,7 +141,6 @@ export function useNewMessageWorkflow(open: boolean, onClose: () => void) {
     setGroupTitle,
     description,
     setDescription,
-    searchRef,
     recentContacts,
     existingDmIds,
     directoryUsers,

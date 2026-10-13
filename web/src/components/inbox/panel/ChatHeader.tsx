@@ -7,6 +7,7 @@
  */
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
@@ -17,7 +18,9 @@ import type { Conversation } from '@/lib/contracts/domain';
 interface ChatHeaderProps {
   conversationId: string;
   title: string;
-  subtitle: string | null;
+  /** computeChatSubtitle emits a ReactNode — last-seen lines are a
+   *  <ClientTime> element, not a plain string. */
+  subtitle: ReactNode;
   isGroup: boolean;
   conversation: Conversation;
   viewerId: string;

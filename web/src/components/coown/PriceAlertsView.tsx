@@ -89,7 +89,7 @@ export function PriceAlertsView() {
       </header>
 
       {requiresAuth ? (
-        <div className="mt-8 border-t border-border-subtle">
+        <div className="mt-10">
           <EmptyState
             icon="notifications"
             title="Sign in for alerts"
@@ -99,7 +99,7 @@ export function PriceAlertsView() {
           />
         </div>
       ) : alerts.length === 0 ? (
-        <div className="mt-8 border-t border-border-subtle">
+        <div className="mt-10">
           <EmptyState
             icon="notifications"
             title="No price alerts yet"
@@ -110,7 +110,7 @@ export function PriceAlertsView() {
         </div>
       ) : (
         <>
-          <p className="mt-6 flex items-start gap-2 border-b border-border-subtle pb-5 text-meta text-text-secondary">
+          <p className="mt-6 flex items-start gap-2 text-meta text-text-secondary">
             <Icon
               name="info"
               size={14}
@@ -130,7 +130,10 @@ export function PriceAlertsView() {
                 Active
               </h2>
               <AlertsTableHead />
-              <ul className="divide-y divide-border-subtle lg:border-b lg:border-border-subtle">
+              {/* Row rules stay: this list has a column-header rail, so the
+                  rules carry the columns. The cap under the table is decoration
+                  — a table does not need to be closed off. */}
+              <ul className="divide-y divide-border-subtle">
                 {active.map((a) => (
                   <AlertRow
                     key={a.id}
@@ -155,7 +158,10 @@ export function PriceAlertsView() {
                 Triggered
               </h2>
               <AlertsTableHead />
-              <ul className="divide-y divide-border-subtle lg:border-b lg:border-border-subtle">
+              {/* Row rules stay: this list has a column-header rail, so the
+                  rules carry the columns. The cap under the table is decoration
+                  — a table does not need to be closed off. */}
+              <ul className="divide-y divide-border-subtle">
                 {fired.map((a) => (
                   <AlertRow
                     key={a.id}
@@ -180,7 +186,10 @@ export function PriceAlertsView() {
                 Paused
               </h2>
               <AlertsTableHead />
-              <ul className="divide-y divide-border-subtle lg:border-b lg:border-border-subtle">
+              {/* Row rules stay: this list has a column-header rail, so the
+                  rules carry the columns. The cap under the table is decoration
+                  — a table does not need to be closed off. */}
+              <ul className="divide-y divide-border-subtle">
                 {paused.map((a) => (
                   <AlertRow
                     key={a.id}

@@ -26,11 +26,11 @@ import {
 function onlyPriceChanged(a: ListingFilters, b: ListingFilters): boolean {
   return (
     (a.priceMin !== b.priceMin || a.priceMax !== b.priceMax) &&
-    a.conditions.join() === b.conditions.join() &&
-    a.categories.join() === b.categories.join() &&
-    a.brands.join() === b.brands.join() &&
-    a.sizes.join() === b.sizes.join() &&
-    a.colours.join() === b.colours.join() &&
+    JSON.stringify(a.conditions) === JSON.stringify(b.conditions) &&
+    JSON.stringify(a.categories) === JSON.stringify(b.categories) &&
+    JSON.stringify(a.brands) === JSON.stringify(b.brands) &&
+    JSON.stringify(a.sizes) === JSON.stringify(b.sizes) &&
+    JSON.stringify(a.colours) === JSON.stringify(b.colours) &&
     a.includeSold === b.includeSold &&
     a.onSale === b.onSale &&
     a.openToOffers === b.openToOffers &&

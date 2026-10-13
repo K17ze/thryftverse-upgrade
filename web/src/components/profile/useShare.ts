@@ -33,8 +33,9 @@ export function useShare() {
         try {
           await navigator.share(title ? { title, url: href } : { url: href });
           return;
-        } catch {
-          // Dismissed or unsupported — fall through to clipboard.
+        } catch (error: unknown) {
+          if (error instanceof Error && error.name === 'AbortError') return;
+          // An unavailable share target can still use clipboard fallback.
         }
       }
       try {

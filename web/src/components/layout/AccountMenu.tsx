@@ -15,15 +15,15 @@ import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useLocale } from '@/lib/i18n';
 
-/** labelKey resolves under chrome.* via useLocale().t at render. */
+/** labelKey resolves under chrome.* via useLocale().t at render.
+ *  /profile is absent — the identity header above already links it. */
 const DESTINATIONS: { href: string; labelKey: string; icon: AppIconName }[] = [
-  { href: '/profile', labelKey: 'tabs.profile', icon: 'profile' },
-  { href: '/create', labelKey: 'links.listAnItem', icon: 'create' },
+  { href: '/create', labelKey: 'links.listAnItem', icon: 'inventory' },
   { href: '/inbox', labelKey: 'tabs.inbox', icon: 'inbox' },
-  { href: '/orders', labelKey: 'links.orders', icon: 'receipt' },
+  { href: '/orders', labelKey: 'links.orders', icon: 'box' },
   { href: '/saved', labelKey: 'account.saved', icon: 'heart' },
   { href: '/outfits', labelKey: 'links.outfits', icon: 'layers' },
-  { href: '/offers', labelKey: 'account.offers', icon: 'tag' },
+  { href: '/offers', labelKey: 'account.offers', icon: 'offer' },
   { href: '/wallet', labelKey: 'links.wallet', icon: 'wallet' },
   { href: '/seller-hub', labelKey: 'links.sellerHub', icon: 'store' },
   { href: '/agents', labelKey: 'account.aiAgents', icon: 'chip' },

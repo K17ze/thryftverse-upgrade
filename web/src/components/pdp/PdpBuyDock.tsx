@@ -221,7 +221,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
         </div>
         {isSold ? (
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             onClick={() => router.push(similarHref)}
           >
@@ -229,7 +229,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           </Button>
         ) : sellerTrustPending ? (
           /* Availability unresolved — inert control, not a live CTA. */
-          <Button variant="secondary" size="md" disabled aria-busy>
+          <Button variant="outline" size="md" disabled aria-busy>
             Checking availability…
           </Button>
         ) : dockCopy ? (
@@ -240,7 +240,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
               {dockCopy.label}
             </span>
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               onClick={() => router.push(similarHref)}
             >
@@ -256,7 +256,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
                 standing-amount read + route into Offers. */}
             {activeOffer ? (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="lg"
                 icon="offer"
                 onClick={() => router.push('/offers')}
@@ -267,7 +267,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
               </Button>
             ) : (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="lg"
                 icon="offer"
                 onClick={() => {

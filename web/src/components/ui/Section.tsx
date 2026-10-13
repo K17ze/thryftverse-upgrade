@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useId, type ReactNode } from 'react';
 import { SectionHeader } from './SectionHeader';
 
 /**
@@ -39,10 +41,13 @@ export function Section({
   className = '',
   children,
 }: SectionProps) {
+  // The heading already says the name — the landmark references it
+  // instead of restating it as an aria-label string.
+  const headingId = useId();
   return (
     <section
       id={id}
-      aria-label={title}
+      aria-labelledby={headingId}
       className={`${bordered ? 'border-t border-border-subtle' : ''} py-5 sm:py-6 ${className}`}
     >
       <header className="mb-3 flex items-baseline">
@@ -50,6 +55,7 @@ export function Section({
           title={title}
           href={href}
           actionLabel={linkLabel}
+          id={headingId}
           className="min-w-0 flex-1"
         />
         {action ? (

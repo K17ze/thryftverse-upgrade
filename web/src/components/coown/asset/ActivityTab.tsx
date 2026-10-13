@@ -105,7 +105,7 @@ export function ActivityTab({
           ) : distributions.items.length === 0 ? (
             // Anonymous read — the wire gives public per-asset aggregates
             // in place of per-recipient rows; show exactly that.
-            <ul className="mt-1 divide-y divide-border-subtle border-y border-border-subtle">
+            <ul className="mt-1 divide-y divide-border-subtle">
               {distributions.aggregates.map((a) => (
                 <li key={a.assetId} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -130,7 +130,7 @@ export function ActivityTab({
               ))}
             </ul>
           ) : (
-            <ul className="mt-1 divide-y divide-border-subtle border-y border-border-subtle">
+            <ul className="mt-1 divide-y divide-border-subtle">
               {distributions.items.map((d) => (
                 <li key={d.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -167,7 +167,7 @@ export function ActivityTab({
           ) : actions.length === 0 ? (
             <p className="mt-3 text-body text-text-secondary">No corporate actions.</p>
           ) : (
-            <ul className="mt-1 divide-y divide-border-subtle border-y border-border-subtle">
+            <ul className="mt-1 divide-y divide-border-subtle">
               {actions.map((a) => (
                 <CorporateActionRow key={a.id} action={a} />
               ))}

@@ -1030,6 +1030,9 @@ export interface Look {
   title?: string | null;
   itemIds: string[];
   likeCount?: number | null;
+  /** Viewer edges from the authenticated look read; absent means unknown. */
+  likedByViewer?: boolean | null;
+  savedByViewer?: boolean | null;
   createdAt?: string;
   /** Creator identity — joined on the feed read so discovery tiles can
    *  carry "shop this person" without a per-row profile fetch. */

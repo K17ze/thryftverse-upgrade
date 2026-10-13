@@ -189,7 +189,7 @@ export function StatusView({
           <Button variant="primary" size="md" fullWidth onClick={onRetry}>
             Try again
           </Button>
-          <Button variant="secondary" size="md" fullWidth onClick={() => router.push('/support')}>
+          <Button variant="outline" size="md" fullWidth onClick={() => router.push('/support')}>
             Contact support
           </Button>
         </div>
@@ -220,7 +220,7 @@ export function StatusView({
         >
           View your profile
         </Button>
-        <Button variant="secondary" size="md" fullWidth onClick={() => router.push('/settings')}>
+        <Button variant="outline" size="md" fullWidth onClick={() => router.push('/settings')}>
           Back to settings
         </Button>
       </div>

@@ -50,7 +50,7 @@ export function ConvertReviewSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Confirm Conversion"
+      title="Confirm conversion"
     >
       <div className="px-5 pb-6">
         <div className="mt-2">
@@ -106,7 +106,7 @@ export function ConvertReviewSheet({
           onClick={onExecute}
           disabled={step === 'executing'}
         >
-          {step === 'executing' ? 'Converting…' : 'Confirm & Execute'}
+          {step === 'executing' ? 'Converting…' : 'Confirm'}
         </Button>
       </div>
     </Sheet>

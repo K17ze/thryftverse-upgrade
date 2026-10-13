@@ -129,18 +129,6 @@ export const LIGHT_COLORS = {
   shadow: '#000000',
 } as const;
 
-/** Spacing scale — 4px base grid (Space in designTokens.ts). */
-export const Space = {
-  xxs: 2,
-  xs: 4,
-  sm: 8,
-  smMd: 12,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
-} as const;
-
 /** Container grammar — the max-w-* column caps by role (globals.css
  *  `--container-*`). Values were measured from the live web surfaces;
  *  names describe the role the cap plays, not a t-shirt size. */
@@ -161,88 +149,6 @@ export const Container = {
   shell: 1440,
 } as const;
 
-/** Border radius grammar — Radius in designTokens.ts. */
-export const Radius = {
-  none: 0,
-  sm: 4,
-  md: 8,
-  lg: 12,
-  xl: 16,
-  chat: 20,
-  xxl: 24,
-  sheet: 20,
-  rail: 18,
-  full: 999,
-} as const;
-
-/** Editorial type scale — TypographyV2/Type in designTokens.ts.
- *  [fontSize px, lineHeight px, weight, letterSpacing px] */
-export const Type = {
-  display: { size: 32, lineHeight: 38, weight: 700, letterSpacing: -0.5 },
-  hero: { size: 28, lineHeight: 34, weight: 700, letterSpacing: -0.5 },
-  screenTitle: { size: 24, lineHeight: 32, weight: 700, letterSpacing: -0.6 },
-  sectionTitle: { size: 17, lineHeight: 24, weight: 600, letterSpacing: -0.4 },
-  itemTitle: { size: 18, lineHeight: 24, weight: 600, letterSpacing: -0.3 },
-  body: { size: 14, lineHeight: 20, weight: 400, letterSpacing: -0.2 },
-  bodyEmphasis: { size: 15, lineHeight: 21, weight: 600, letterSpacing: 0 },
-  priceList: { size: 20, lineHeight: 24, weight: 700, letterSpacing: -0.3 },
-  priceHero: { size: 28, lineHeight: 32, weight: 700, letterSpacing: -0.5 },
-  caption: { size: 12, lineHeight: 16, weight: 400, letterSpacing: 0.1 },
-  captionElevated: { size: 13, lineHeight: 18, weight: 500, letterSpacing: 0 },
-  meta: { size: 11, lineHeight: 14, weight: 500, letterSpacing: 0.15 },
-  label: { size: 11, lineHeight: 14, weight: 600, letterSpacing: 0.5 },
-  numericMeta: { size: 13, lineHeight: 18, weight: 600, letterSpacing: 0 },
-  /** Brand wordmark — chrome size (header Logo, gate fallback). */
-  wordmark: { size: 22, lineHeight: 28, weight: 800, letterSpacing: -0.8 },
-  /** Brand wordmark — hero size (auth collage). */
-  wordmarkLg: { size: 26, lineHeight: 32, weight: 800, letterSpacing: -0.8 },
-} as const;
-
-/** Elevation — Elevation in designTokens.ts (as CSS box-shadows). */
-export const Elevation = {
-  none: 'none',
-  subtle: '0 1px 6px rgba(0,0,0,0.04)',
-  card: '0 2px 10px rgba(0,0,0,0.06)',
-  floating: '0 4px 14px rgba(0,0,0,0.10)',
-  modal: '0 8px 22px rgba(0,0,0,0.16)',
-} as const;
-
-/** Stroke grammar — Stroke in designTokens.ts. */
-export const Stroke = {
-  hairline: 0.5,
-  standard: 1,
-  emphasis: 2,
-} as const;
-
-/** Control geometry — Control in designTokens.ts. */
-export const Control = {
-  hit: 44,
-  chromeCompact: 32,
-  chrome: 36,
-  icon: 22,
-  iconCompact: 18,
-} as const;
-
-/** Icon grammar — IconGrammar in designTokens.ts. */
-export const IconGrammar = {
-  standard: 22,
-  metadata: 16,
-  badge: 12,
-  hero: 28,
-} as const;
-
-/** Avatar sizes — AvatarSize in designTokens.ts. */
-export const AvatarSize = {
-  inline: 24,
-  sm: 32,
-  md: 40,
-  lg: 56,
-  edit: 76,
-  identity: 84,
-  hero: 88,
-  xl: 104,
-} as const;
-
 /** Avatar palette — AVATAR_PALETTE in designTokens.ts, ported verbatim.
  *  Curated 8-fill hue ramp (~45° spread) for deterministic avatar/group
  *  placeholder fills; every fill carries ≥3:1 against white initials.
@@ -259,32 +165,3 @@ export const AVATAR_PALETTE = [
   '#EC4899', // pink
   '#14B8A6', // teal
 ] as const;
-
-/** Motion presets — duration/easing pairs matching motionTokens.ts intent. */
-export const Motion = {
-  duration: {
-    instant: 80,
-    fast: 150,
-    normal: 220,
-    slow: 320,
-    slower: 480,
-  },
-  easing: {
-    standard: 'cubic-bezier(0.2, 0, 0, 1)',
-    emphasized: 'cubic-bezier(0.05, 0.7, 0.1, 1)',
-    decelerate: 'cubic-bezier(0, 0, 0.2, 1)',
-    accelerate: 'cubic-bezier(0.3, 0, 1, 1)',
-  },
-  /** Press feedback scale — charter range 0.97–0.985. */
-  pressScale: 0.975,
-} as const;
-
-export const ZIndex = {
-  base: 0,
-  elevated: 10,
-  sticky: 100,
-  dropdown: 200,
-  modal: 300,
-  toast: 400,
-  overlay: 500,
-} as const;

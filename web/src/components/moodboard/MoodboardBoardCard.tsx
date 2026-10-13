@@ -13,6 +13,7 @@
 
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
+import { CoverCollage } from '@/components/ui/CoverCollage';
 import { PRODUCT_TILE_SIZES } from '@/components/cards/ProductTile';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
@@ -41,62 +42,6 @@ export interface PublicBoardCardData {
   itemCount: number;
 }
 
-/** One collage cell — the AppImage must carry h-full (its absolute media
- *  can't size the frame) or the cell collapses to a dead dark box. */
-function CollageCell({ src, lead }: { src: string; lead?: boolean }) {
-  return (
-    <div className={`relative overflow-hidden ${lead ? 'row-span-2' : ''}`}>
-      <AppImage
-        src={src}
-        alt=""
-        fill
-        sizes="110px"
-        className="h-full w-full media-zoom"
-        fallbackIcon="image"
-      />
-    </div>
-  );
-}
-
-/** Adaptive cover collage — the same grammar as the collections card:
- *  ≥4 tiles a 2×2, 3 gives the lead item the left column, 2 splits the
- *  cover, 1 goes full-bleed. A short board never leaves a bare dark
- *  quadrant; an empty board gets a designed quiet state, not a void. */
-function CollageCells({ images }: { images: string[] }) {
-  const cells = images.slice(0, 4);
-  if (cells.length === 0) {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-surface-alt text-text-muted">
-        <Icon name="images" size={22} />
-        <span className="text-meta">Empty board</span>
-      </div>
-    );
-  }
-  if (cells.length === 1) {
-    return (
-      <AppImage
-        src={cells[0]}
-        alt=""
-        fill
-        sizes="192px"
-        className="h-full w-full media-zoom"
-        fallbackIcon="images"
-      />
-    );
-  }
-  return (
-    <div
-      className={`grid h-full w-full gap-0.5 ${
-        cells.length === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-2 grid-rows-2'
-      }`}
-    >
-      {cells.map((src, i) => (
-        <CollageCell key={i} src={src} lead={cells.length === 3 && i === 0} />
-      ))}
-    </div>
-  );
-}
-
 export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
   // Label-below grammar, same as UserCollectionCard: bare collage media,
   // title + meta underneath; privacy is a lock glyph leading the meta
@@ -104,13 +49,26 @@ export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
   return (
     <Link
       href={`/moodboard/${board.id}`}
-      className="pressable group block w-40 shrink-0 self-start sm:w-44 lg:w-48"
-      aria-label={`Open moodboard ${board.title}`}
+      className="pressable group block w-40 shrink-0 self-start sm:w-44 lg:flex lg:w-64 lg:items-center lg:gap-3"
     >
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-alt">
-        <CollageCells images={board.images} />
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-alt lg:w-24 lg:shrink-0">
+        {/* Adaptive collage via the shared CoverCollage grammar — an
+            empty board gets the designed quiet state, never a void. */}
+        <CoverCollage
+          images={board.images}
+          cellSizes="110px"
+          sizes="192px"
+          fallbackIcon="images"
+          emptyState={
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-surface-alt text-text-muted">
+              <Icon name="images" size={22} />
+              <span className="text-meta">Empty board</span>
+            </div>
+          }
+        />
       </div>
-      <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">
+      <div className="min-w-0">
+      <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary lg:mt-0 lg:clamp-2">
         {board.title}
       </h3>
       <p className="mt-0.5 flex items-center gap-1 text-meta text-text-muted">
@@ -122,21 +80,22 @@ export function OwnedBoardCard({ board }: { board: OwnedBoardCardData }) {
         </span>
         {board.createdAt ? ` · ${timeAgo(board.createdAt)}` : ''}
       </p>
+      </div>
     </Link>
   );
 }
 
-export function PublicBoardCard({ board }: { board: PublicBoardCardData }) {
+export function PublicBoardCard({ board, priority = false }: { board: PublicBoardCardData; priority?: boolean }) {
   return (
     <Link
       href={`/moodboard/${board.id}`}
       className="pressable group block"
-      aria-label={`Open moodboard ${board.title} by @${board.curator ?? 'member'}`}
     >
       <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={board.coverUri}
-          alt={board.title}
+          priority={priority}
+          alt=""
           aspectRatio={board.aspectRatio}
           sizes={PRODUCT_TILE_SIZES}
           className="media-zoom"
@@ -144,14 +103,14 @@ export function PublicBoardCard({ board }: { board: PublicBoardCardData }) {
         />
       </div>
       <div className="flex items-start gap-2 pt-2">
-        <Avatar src={board.curatorAvatar} name={board.curator ?? 'member'} size={28} />
+        <Avatar src={board.curatorAvatar} name={board.curator} size={28} decorative />
         <div className="min-w-0">
           <h3 className="clamp-1 text-body font-semibold text-text-primary">
             {board.title}
           </h3>
           <p className="clamp-1 text-meta text-text-muted">
-            @{board.curator ?? 'member'}
-            <span className="tnum"> · {board.itemCount} items</span>
+            {board.curator ? `${board.curator} · ` : ''}
+            <span className="tnum">{board.itemCount} {board.itemCount === 1 ? 'item' : 'items'}</span>
           </p>
         </div>
       </div>

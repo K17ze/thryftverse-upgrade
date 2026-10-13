@@ -90,7 +90,7 @@ export function SummaryStep({ outcome, onReviewDrafts, onRestart }: SummaryStepP
           </Button>
         ) : null}
         <Button
-          variant={outcome.importedCount > 0 ? 'secondary' : 'primary'}
+          variant={outcome.importedCount > 0 ? 'outline' : 'primary'}
           size="lg"
           fullWidth
           onClick={onRestart}

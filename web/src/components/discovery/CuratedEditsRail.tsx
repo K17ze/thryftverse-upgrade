@@ -20,7 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { ModuleSection } from '@/components/home/modules/ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from '@/components/home/modules/ModuleSection';
 import { Rail } from '@/components/ui/Rail';
 import {
   CURATED_COLLECTIONS,
@@ -112,7 +112,7 @@ export function CuratedEditCard({ collection }: { collection: CuratedEditCardDat
   );
 }
 
-export function CuratedEditsRail() {
+export function CuratedEditsRail({ enabled = true, renderSection }: ModuleCompositionProps = {}) {
   const { isGuest } = useSession();
   const hydrated = useHydrated();
 
@@ -121,12 +121,9 @@ export function CuratedEditsRail() {
   const liveQuery = useQuery({
     queryKey: ['explore', 'curated-live'],
     queryFn: ({ signal }) => fetchGalleriaCollections(signal),
-    enabled: LIVE && hydrated && !isGuest,
+    enabled: enabled && LIVE && hydrated && !isGuest,
     staleTime: 10 * 60_000,
   });
-
-  if (!LIVE && CURATED_COLLECTIONS.length === 0) return null;
-  if (LIVE && (!hydrated || isGuest)) return null;
 
   const cards: CuratedEditCardData[] = LIVE
     ? (liveQuery.data ?? [])
@@ -145,12 +142,12 @@ export function CuratedEditsRail() {
 
   // Live empty or failed serve — hide the rail rather than render
   // fixture stand-ins that would link to unresolvable ids.
-  if (LIVE && (liveQuery.isError || (!liveQuery.isLoading && cards.length === 0))) {
-    return null;
-  }
+  const available = enabled && (LIVE
+    ? hydrated && !isGuest && !liveQuery.isError && (liveQuery.isLoading || cards.length > 0)
+    : cards.length > 0);
 
   return (
-    <ModuleSection title="Curated edits" href="/collections">
+    <ModuleSection available={available} renderSection={renderSection} title="Curated edits" href="/collections">
       <Rail
         label="Curated collections by members"
         /* Hidden skeletons must not mint a fake item count — while the

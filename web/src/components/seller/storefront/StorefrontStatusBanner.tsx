@@ -16,6 +16,8 @@ interface StorefrontStatusBannerProps {
   busy: boolean;
   canPublish: boolean;
   isPublishing: boolean;
+  dirty: boolean;
+  pinsKnown: boolean;
   onStatusAction: (action: StorefrontStatusAction) => void;
   onRequestRollback: () => void;
 }
@@ -27,6 +29,8 @@ export function StorefrontStatusBanner({
   busy,
   canPublish,
   isPublishing,
+  dirty,
+  pinsKnown,
   onStatusAction,
   onRequestRollback,
 }: StorefrontStatusBannerProps) {
@@ -81,7 +85,9 @@ export function StorefrontStatusBanner({
       {status !== 'published' && !canPublish ? (
         <p className="mt-2 flex items-start gap-1.5 text-meta text-text-muted">
           <Icon name="info" size={14} className="mt-px shrink-0" />
-          Pin at least one item below to publish — an empty shop can&apos;t go live.
+          {dirty ? 'Save your changes before publishing.' : !pinsKnown
+            ? 'Saved featured items could not be checked. Publishing is unavailable until the saved content is confirmed.'
+            : 'Save at least one available featured item before publishing.'}
         </p>
       ) : null}
     </>

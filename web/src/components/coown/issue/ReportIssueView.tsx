@@ -183,7 +183,7 @@ export function ReportIssueView({ id }: { id: string }) {
           </p>
           <div className="mt-8 flex flex-col items-center gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
               size="lg"
               onClick={() => router.push(`/co-own/${asset.id}`)}
             >

@@ -4,9 +4,8 @@
  * ProfileAbout — the About tab shared by the self and public profile
  * surfaces, ported from mobile StorefrontAboutTab / UserProfileAboutTab:
  * flat editorial rows — bio, website, then the shop-policies block.
- * Seller-authored storefront policies (the profile aggregate's
- * storefront.policies) replace the platform defaults row-for-row when
- * present; rows the seller never wrote keep the mobile fallback copy.
+ * Seller-authored policies render only when supplied; platform guidance
+ * stays linked separately instead of becoming a promise from this seller.
  */
 
 import Link from 'next/link';
@@ -14,8 +13,7 @@ import type { User } from '@/lib/contracts/domain';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 
-/** Seller-authored policy copy from the storefront aggregate — null
- *  fields fall back to the platform defaults. */
+/** Seller-authored policy copy from the storefront aggregate. */
 export interface StorefrontPolicies {
   shipping: string | null;
   returns: string | null;
@@ -105,20 +103,21 @@ export function ProfileAbout({ user, variant, policies }: ProfileAboutProps) {
         </a>
       ) : null}
 
-      {/* Shop policies — canonical home for the platform buyer terms,
-          mirroring the mobile fallback copy. */}
-      <div className="pt-5">
+      {shipping || returns || additional ? <div className="pt-5">
         <h3 className="pb-1 text-label text-text-muted">
           Shop policies
         </h3>
-        <AboutRow label="Payments" value="Secure checkout with buyer protection" />
-        <AboutRow label="Shipping" value={shipping || 'Tracking provided on dispatch.'} />
-        <AboutRow
-          label="Returns"
-          value={returns || 'Returns accepted for items not as described.'}
-        />
-        {additional ? <AboutRow label="Additional" value={additional} /> : null}
-        <AboutRow label="Response" value="Seller aims to respond promptly." last />
+        {shipping ? <AboutRow label="Shipping" value={shipping} last={!returns && !additional} /> : null}
+        {returns ? <AboutRow label="Returns" value={returns} last={!additional} /> : null}
+        {additional ? <AboutRow label="Additional" value={additional} last /> : null}
+      </div> : null}
+      <div className="mt-5 flex flex-wrap gap-x-6 border-t border-border-subtle pt-2">
+        <Link href="/buyer-protection" className="pressable flex min-h-11 items-center gap-1.5 text-caption text-text-secondary">
+          Buying safely <Icon name="forward" size={14} />
+        </Link>
+        <Link href="/terms" className="pressable flex min-h-11 items-center gap-1.5 text-caption text-text-secondary">
+          Marketplace terms <Icon name="forward" size={14} />
+        </Link>
       </div>
 
       {variant === 'self' && !hasDetails ? (

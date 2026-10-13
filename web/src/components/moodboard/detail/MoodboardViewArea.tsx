@@ -17,6 +17,8 @@ import {
 } from '@/lib/store/moodboards';
 import type { DiscoveryFeedUnit, DiscoveryListingSummary, Listing } from '@/lib/contracts/domain';
 import type { MoodboardItemPosition } from '@/lib/data/fixtures-content';
+import type { MoodboardCanvasObject } from '../moodboardCanvasModel';
+import { MoodboardMediaGrid } from '../MoodboardMediaGrid';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -64,6 +66,13 @@ export function MoodboardViewArea({
   boardId,
   items,
   itemIds,
+  canvasObjects,
+  canvasDisabled = false,
+  canvasStatus = '',
+  canvasUnconfirmed = false,
+  onCheckCanvasResult,
+  onRetryCanvasEdit,
+  hasUnavailableItems = false,
   theme,
   themeId,
   canvasPositions,
@@ -93,6 +102,13 @@ export function MoodboardViewArea({
   boardId: string;
   items: Listing[];
   itemIds: string[];
+  canvasObjects?: MoodboardCanvasObject[];
+  canvasDisabled?: boolean;
+  canvasStatus?: string;
+  canvasUnconfirmed?: boolean;
+  onCheckCanvasResult?: () => void;
+  onRetryCanvasEdit?: () => void;
+  hasUnavailableItems?: boolean;
   theme: ReturnType<typeof import('@/lib/data/fixtures-content').moodboardThemeById>;
   themeId: string;
   canvasPositions: Record<string, MoodboardItemPosition>;
@@ -141,7 +157,7 @@ export function MoodboardViewArea({
         <SegmentedControl
           options={[
             { value: 'canvas', label: 'Canvas' },
-            { value: 'items', label: 'Items', count: items.length },
+            { value: 'items', label: 'Items', count: canvasObjects?.length ?? items.length },
           ]}
           value={view}
           onChange={(v) => {
@@ -159,7 +175,7 @@ export function MoodboardViewArea({
               type="button"
               aria-label="Start a new outfit from this board's items"
               onClick={() => {
-                useMoodboardEdits.getState().queueOutfitSeed(itemIds);
+                useMoodboardEdits.getState().queueOutfitSeed(items.map((item) => item.id));
                 router.push('/outfits/builder');
               }}
               className="pressable text-body font-medium text-text-secondary hover:text-text-primary"
@@ -201,6 +217,17 @@ export function MoodboardViewArea({
         </div>
       </div>
 
+      {canvasStatus ? (
+        <div role="status" className="flex items-center gap-3 px-4 pt-3 text-meta text-warning-text sm:px-6">
+          <p>{canvasStatus}</p>
+          {canvasUnconfirmed ? <button type="button" className="pressable min-h-11 px-2 font-semibold"
+            onClick={onCheckCanvasResult}>Check result</button> : null}
+          {onRetryCanvasEdit ? <button type="button" className="pressable min-h-11 px-2 font-semibold"
+            disabled={canvasDisabled} onClick={onRetryCanvasEdit}>Retry restoration</button> : null}
+        </div>
+      ) : null}
+      <fieldset disabled={canvasDisabled} className="min-w-0 border-0 p-0">
+      <legend className="sr-only">Board editor</legend>
       <MoodboardEditToolbar
         isEditing={isEditing}
         view={view}
@@ -214,11 +241,12 @@ export function MoodboardViewArea({
         onRemoveSelected={onRemoveSelected}
         onCancelSelection={onCancelSelection}
       />
+      </fieldset>
 
       <div className="mt-4">
-        {view === 'canvas' ? (
+        {hasUnavailableItems && items.length === 0 && !canvasObjects?.length ? null : view === 'canvas' ? (
           <div className="px-4 sm:px-6">
-            {items.length === 0 && !isEditing ? (
+            {items.length === 0 && !canvasObjects?.length && !isEditing ? (
               <EmptyState
                 icon="layers"
                 title="This board is empty"
@@ -230,6 +258,8 @@ export function MoodboardViewArea({
                 boardId={boardId}
                 itemIds={itemIds}
                 items={items}
+                objects={canvasObjects}
+                disabled={canvasDisabled}
                 theme={theme}
                 positions={canvasPositions}
                 editing={isEditing}
@@ -242,6 +272,13 @@ export function MoodboardViewArea({
               />
             )}
           </div>
+        ) : canvasObjects ? (
+          canvasObjects.length ? <MoodboardMediaGrid
+            objects={canvasObjects} columns={itemColumns} editing={isEditing} disabled={canvasDisabled}
+            selectMode={selectMode} selectedIds={selectedIds} onToggleSelect={onToggleSelect}
+            onRemove={onRemoveItem} onComment={onCommentItem}
+          /> : <EmptyState icon="layers" title="This board is empty" compact
+            subtitle="Save items to this board and they'll appear here." />
         ) : isEditing ? (
           items.length === 0 ? (
             <EmptyState
@@ -253,7 +290,9 @@ export function MoodboardViewArea({
               compact
             />
           ) : (
-            <EditableMoodboardGrid
+            <fieldset disabled={canvasDisabled} className="min-w-0 border-0 p-0">
+            <legend className="sr-only">Saved listings</legend>
+            {items.length ? <EditableMoodboardGrid
               items={summaries}
               columns={itemColumns}
               selectMode={selectMode}
@@ -271,7 +310,8 @@ export function MoodboardViewArea({
                   : (draggedId, targetId) =>
                       setBoardItems(boardId, itemMovedBefore(itemIds, draggedId, targetId))
               }
-            />
+            /> : null}
+            </fieldset>
           )
         ) : (
           <MasonryGrid

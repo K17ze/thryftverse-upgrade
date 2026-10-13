@@ -38,7 +38,7 @@ export function CollectionEditToolbar({
       <div className="mb-4 flex items-center justify-between gap-2 px-4 sm:px-6">
         <div className="flex items-center gap-2">
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             icon="plus"
             onClick={onOpenImport}

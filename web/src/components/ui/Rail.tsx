@@ -167,8 +167,7 @@ export function Rail({
             name={side === 'left' ? 'back' : 'forward'}
             aria-label={side === 'left' ? `Scroll ${label} back` : `Scroll ${label} forward`}
             aria-controls={listId}
-            aria-disabled={side === 'left' ? !edges.left : !edges.right}
-            className={(side === 'left' ? !edges.left : !edges.right) ? 'opacity-40' : undefined}
+            disabled={side === 'left' ? !edges.left : !edges.right}
             onClick={() => page(side === 'left' ? -1 : 1)}
           />
         </div>

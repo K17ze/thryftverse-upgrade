@@ -166,7 +166,7 @@ export function AuctionBidDock({ auction }: { auction: AuctionViewModel }) {
         </div>
         {upcoming ? (
           <Button
-            variant={isWatched ? 'secondary' : 'primary'}
+            variant={isWatched ? 'outline' : 'primary'}
             size="lg"
             className="min-w-32.5"
             aria-pressed={isWatched}

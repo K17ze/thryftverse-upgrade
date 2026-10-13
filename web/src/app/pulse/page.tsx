@@ -32,28 +32,35 @@ function usePulseFeed() {
 
 export default function PulsePage() {
   const router = useRouter();
-  const { data: cards, isLoading, isError, refetch } = usePulseFeed();
+  const { data: cards, isLoading, isError, isFetching, refetch } = usePulseFeed();
   const feed = cards ?? [];
 
   // Last-good wins over the error panel: a failed refetch keeps the
   // populated feed on screen (FRESH-02) — the gate's error state is only
   // entered on a no-content failure.
   return (
+    <>
+    <h1 className="sr-only">Pulse</h1>
     <StateGate
       domain="listings"
       isLoading={isLoading}
       isError={isError && feed.length === 0}
       isEmpty={feed.length === 0}
+      stale={isError && feed.length > 0}
       skeleton={<PulseFeedSkeleton />}
       onRetry={() => void refetch()}
+      retryPending={isFetching}
       copy={{
         error: "Couldn't load Pulse",
         errorRecovery: 'Check your connection and try again.',
-        empty: 'Live auctions, fresh drops and creator posts land here as they happen.',
+        empty: 'Live auctions and new listings appear here.',
+        stale: "Couldn't refresh Pulse. Showing the last loaded feed.",
+        offline: 'Reconnect to load the latest posts.',
       }}
       emptyAction={{ label: 'Browse all', onClick: () => router.push('/explore') }}
     >
       <PulseFeed cards={feed} />
     </StateGate>
+    </>
   );
 }

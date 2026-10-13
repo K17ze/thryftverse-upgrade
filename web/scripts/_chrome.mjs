@@ -19,7 +19,7 @@ export const FROZEN_NOW_ISO = '2026-10-05T12:00:00.000Z';
 
 const VIEWPORT_DEFAULTS = { width: 1440, height: 900 };
 
-function seedFixtureSession(frozenIso) {
+export function seedFixtureSession(frozenIso) {
   const fixed = Date.parse(frozenIso);
   try {
     const key = 'thryftverse.web.store';

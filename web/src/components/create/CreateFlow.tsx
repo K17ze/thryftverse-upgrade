@@ -25,6 +25,7 @@ import { timeAgo } from '@/lib/utils/format';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { isCameraCaptureSupported } from '@/lib/media/cameraSupport';
 import { CreateCameraSheet } from './CreateCameraSheet';
@@ -114,10 +115,10 @@ export function CreateFlow() {
   if (sessionLoading) {
     return (
       <div role="status" className="mx-auto w-full max-w-compact px-4 pb-24 pt-6 sm:px-6" aria-busy aria-label="Loading create">
-        <div className="skeleton h-8 w-32 rounded-md" />
+        <Skeleton className="h-8 w-32" />
         <div className="mt-8 space-y-px">
-          <div className="skeleton h-20 w-full rounded-md" />
-          <div className="skeleton h-20 w-full rounded-md" />
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
         </div>
       </div>
     );
@@ -243,10 +244,10 @@ export function CreateFlow() {
           <div role="status" className="mt-3 space-y-3" aria-busy aria-label="Loading drafts">
             {[0, 1].map((i) => (
               <div key={i} className="flex items-center gap-3">
-                <div className="skeleton h-14 w-11 rounded-md" />
+                <Skeleton className="h-14 w-11" />
                 <div className="flex-1">
-                  <div className="skeleton h-3.5 w-24 rounded-sm" />
-                  <div className="skeleton mt-1.5 h-3 w-40 rounded-sm" />
+                  <Skeleton className="h-3.5 w-24 rounded-sm" />
+                  <Skeleton className="mt-1.5 h-3 w-40 rounded-sm" />
                 </div>
               </div>
             ))}

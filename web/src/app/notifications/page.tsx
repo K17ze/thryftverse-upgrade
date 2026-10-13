@@ -17,11 +17,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationFeed } from '@/components/notifications/useNotificationFeed';
+import { useNotificationFeedActions } from '@/components/notifications/useNotificationFeedActions';
 import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
-import { focusAdjacentGroupControl } from '@/lib/a11y/focus';
 import { useNotificationCursor } from '@/lib/store/notificationCursor';
 import { useHydrated } from '@/lib/store/useStore';
 import { isQuietHoursActive, useSettingsPrefs } from '@/lib/store/settingsPrefs';
@@ -47,12 +46,10 @@ import {
   NOTIFICATION_FILTERS,
   NOTIFICATION_OVERFLOW_FILTERS,
   type NotificationFilter,
-  type NotificationRowModel,
 } from '@/components/notifications/viewModel';
 import type { NotificationEntry } from '@/lib/contracts/domain';
 
 export default function NotificationsPage() {
-  const qc = useQueryClient();
   const router = useRouter();
   const { user, isGuest, sessionLoading } = useSession();
   const hydrated = useHydrated();
@@ -103,9 +100,6 @@ export default function NotificationsPage() {
   // dismissed overlay removes rows entirely (the swipe-to-clear grammar).
   const clearedIds = useNotificationCursor((s) => s.clearedIds);
   const dismissedIds = useNotificationCursor((s) => s.dismissedIds);
-  const markRead = useNotificationCursor((s) => s.markRead);
-  const markAllRead = useNotificationCursor((s) => s.markAllRead);
-  const dismissNotification = useNotificationCursor((s) => s.dismissNotification);
   const syncUnreadSource = useNotificationCursor((s) => s.syncUnreadSource);
   const clearedSet = useMemo(() => new Set(clearedIds), [clearedIds]);
   const dismissedSet = useMemo(() => new Set(dismissedIds), [dismissedIds]);
@@ -162,42 +156,10 @@ export default function NotificationsPage() {
     return notificationFilterCounts(items);
   }, [feed, items]);
 
-  const handleMarkAll = () => {
-    markAllRead();
-    // Live mode re-reads the server flags so the cursor stays a mirror,
-    // not the only truth. The feed re-fetches and the header badge
-    // re-reads the count endpoint — unfetched unread rows can't hide
-    // behind the local overlay.
-    if (DATA_MODE === 'live') {
-      void qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
-      void qc.invalidateQueries({ queryKey: ['notification-feed'] });
-    }
-  };
-
-  /** Mark-read — aggregated cards carry a synthetic `agg:` id, so the
-   *  write fans out to the group's UNREAD member event ids (native
-   *  unreadMemberIds): already-read members would 404 the live edge and
-   *  churn the write set for nothing. */
-  const openRow = (n: NotificationRowModel) => {
-    for (const id of n.aggregatedUnreadIds ?? [n.id]) markRead(id);
-  };
-
-  /** Dismiss unmounts the row while its button may hold focus — park
-   *  focus on the adjacent row's primary control first (the swipe-left
-   *  Clear's keyboard grammar), falling back to the page landmark when
-   *  the dismissed row was the only one left. Aggregated cards fan the
-   *  delete out to every member id (native memberIds). */
-  const dismissRow = (n: NotificationRowModel) => {
-    const parked = focusAdjacentGroupControl(
-      document.activeElement,
-      '[data-notification-row]',
-      '[data-notification-open]',
-    );
-    if (!parked) {
-      document.getElementById('main-content')?.focus({ preventScroll: true });
-    }
-    for (const id of n.aggregatedIds ?? [n.id]) dismissNotification(id);
-  };
+  // Row actions — open/dismiss/mark-all live in the feed-actions hook:
+  // the same cursor-store writes, live invalidations and focus parking
+  // the handlers used to run inline.
+  const { handleMarkAll, openRow, dismissRow } = useNotificationFeedActions();
 
   return (
     // Two-pane at lg: a sticky filter rail (the complete vocabulary the

@@ -13,6 +13,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useMyListings, useReviews, useReviewSummary } from '@/lib/hooks/queries';
+import { useMyStorefront } from '@/lib/hooks/seller-queries';
+import { ProfileReadGate } from '@/components/profile/ProfileTabPanels';
 import { useStore } from '@/lib/store/useStore';
 import { LOOKS } from '@/lib/data/fixtures';
 import { DATA_MODE } from '@/lib/api/client';
@@ -32,7 +34,7 @@ import { tabId, tabPanelId } from '@/components/ui/Tabs';
 import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
 import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
 import { ClosetListingsSection } from '@/components/closet';
-import { LooksGrid } from '@/components/profile/LooksGrid';
+import { LooksGrid, LooksGridSkeleton } from '@/components/profile/LooksGrid';
 import { ReviewList, ReviewListSkeleton, ReviewSummary } from '@/components/profile/ReviewList';
 import { ProfileAbout } from '@/components/profile/ProfileAbout';
 import { Button } from '@/components/ui/Button';
@@ -63,9 +65,13 @@ export default function ProfilePage() {
   const saved = useStore((s) => s.saved);
   const savedSyncError = useStore((s) => s.savedSyncError);
   const savedListsStale = useStore((s) => s.savedListsStale);
-  const { data: myListings, isLoading: listingsLoading } = useMyListings();
-  const { data: reviews, isLoading: reviewsLoading } = useReviews(user?.id ?? '');
+  const listingsQuery = useMyListings();
+  const { data: myListings, isPending: listingsLoading } = listingsQuery;
+  const reviewsQuery = useReviews(user?.id ?? '');
+  const { data: reviews, isPending: reviewsLoading } = reviewsQuery;
   const { data: reviewSummary } = useReviewSummary(user?.id ?? '');
+  const storefrontQuery = useMyStorefront();
+  const publishedStorefront = storefrontQuery.data?.status === 'published' ? storefrontQuery.data : null;
 
   const listings = myListings ?? [];
   // Live mode reads the server's creator-scoped look list; fixture mode
@@ -82,6 +88,8 @@ export default function ProfilePage() {
         : LOOKS.filter((l) => l.creatorId === user?.id),
     [looksQuery.data, user?.id],
   );
+  const looksLoading = DATA_MODE === 'live' && looksQuery.isPending;
+  const looksError = DATA_MODE === 'live' && looksQuery.isError;
   // One board derivation shared with /saved — fixture truth plus the
   // owner's persisted title/item edits. No 'me' fallback: a null user is
   // a guest (walled above), never the demo account.
@@ -112,14 +120,14 @@ export default function ProfilePage() {
   // Mobile tab grammar — Shop | Looks | About | Reviews, plus the web's
   // Boards/Saved owner surfaces in the same rail.
   const tabs: { key: TabKey; label: string; count?: number }[] = [
-    { key: 'listings', label: 'Shop', count: listingsLoading ? undefined : listings.length },
-    { key: 'looks', label: 'Looks', count: looks.length },
+    { key: 'listings', label: 'Shop', count: myListings === undefined ? undefined : listings.length },
+    { key: 'looks', label: 'Looks', count: looksLoading || looksError ? undefined : looks.length },
     { key: 'boards', label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boards.length },
     { key: 'saved', label: 'Saved', count: mounted ? saved.length : undefined },
     { key: 'about', label: 'About' },
     // Mobile parity — the rail only carries Reviews once reviews exist;
     // a designed empty state can't justify a tab that never fills.
-    ...(user.reviewCount > 0
+    ...(user.reviewCount > 0 || (reviews?.length ?? 0) > 0 || reviewsQuery.isError || tab === 'reviews'
       ? [{ key: 'reviews' as const, label: 'Reviews', count: user.reviewCount }]
       : []),
   ];
@@ -132,7 +140,7 @@ export default function ProfilePage() {
           MyProfileScreen order — no mobile regression. */}
       <ProfileHero
         user={user}
-        listingCount={listingsLoading ? user.listingCount : listings.length}
+        listingCount={myListings === undefined ? user.listingCount : listings.length}
         variant="self"
         onStatPress={onStatPress}
         identityRef={heroRef}
@@ -145,6 +153,15 @@ export default function ProfilePage() {
             quick links — at lg the same destinations render as the
             identity rail's nav list (railNav above). */}
         <OwnerAwayBanner />
+        {publishedStorefront?.announcement?.trim() ? (
+          <p className="mx-4 mt-4 whitespace-pre-line text-body text-text-primary sm:mx-6">{publishedStorefront.announcement.trim()}</p>
+        ) : null}
+        {storefrontQuery.isError ? (
+          <div role="status" className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3 sm:mx-6">
+            <p className="text-meta text-warning-text">Couldn&apos;t refresh your shop details.{publishedStorefront ? ' Showing previously saved details.' : ''}</p>
+            <Button variant="quiet" size="sm" disabled={storefrontQuery.isFetching} onClick={() => void storefrontQuery.refetch()}>{storefrontQuery.isFetching ? 'Retrying…' : 'Try again'}</Button>
+          </div>
+        ) : null}
         <div className="lg:hidden">
           <ProfileUtilityRail />
         </div>
@@ -183,6 +200,9 @@ export default function ProfilePage() {
           aria-labelledby={tabId(tabsId, tab)}
         >
         {tab === 'listings' ? (
+          <ProfileReadGate label="listings" isLoading={listingsLoading} isError={listingsQuery.isError}
+            isFetching={listingsQuery.isFetching} hasData={listings.length > 0}
+            onRetry={() => void listingsQuery.refetch()} skeleton={<ClosetGridSkeleton />}>
           <ClosetListingsSection
             items={listings}
             isLoading={listingsLoading}
@@ -193,19 +213,22 @@ export default function ProfilePage() {
             onAction={() => router.push('/sell')}
             editable
             stickyToolbar
-            footer={<ListEnd />}
+            footer={listingsQuery.isError ? undefined : <ListEnd />}
           />
+          </ProfileReadGate>
         ) : null}
 
         {tab === 'looks' ? (
-          <>
+          <ProfileReadGate label="looks" isLoading={looksLoading} isError={looksError}
+            isFetching={looksQuery.isFetching} hasData={looks.length > 0}
+            onRetry={() => void looksQuery.refetch()} skeleton={<LooksGridSkeleton />}>
             <LooksGrid
               looks={looks}
               emptyTitle="No looks yet"
               emptySubtitle="Looks you create will appear here."
             />
             {looks.length > 0 ? <ListEnd /> : null}
-          </>
+          </ProfileReadGate>
         ) : null}
 
         {tab === 'boards' ? (
@@ -246,12 +269,12 @@ export default function ProfilePage() {
           )
         ) : null}
 
-        {tab === 'about' ? <ProfileAbout user={user} variant="self" /> : null}
+        {tab === 'about' ? <ProfileAbout user={user} variant="self" policies={publishedStorefront?.policies} /> : null}
 
         {tab === 'reviews' ? (
-          reviewsLoading ? (
-            <ReviewListSkeleton />
-          ) : (
+          <ProfileReadGate label="reviews" isLoading={reviewsLoading} isError={reviewsQuery.isError}
+            isFetching={reviewsQuery.isFetching} hasData={(reviews?.length ?? 0) > 0}
+            onRetry={() => void reviewsQuery.refetch()} skeleton={<ReviewListSkeleton />}>
             <div className="px-4 sm:px-6 lg:max-w-page">
               {(reviews ?? []).length > 0 ? (
                 <>
@@ -270,18 +293,18 @@ export default function ProfilePage() {
                 />
               )}
             </div>
-          )
+          </ProfileReadGate>
         ) : null}
         </div>
       </ProfileHero>
 
       {/* Completion nudge sits below the tabbed content — the mobile
           CompletionGrowthPanel's position, flattened to one quiet row. */}
-      <ProfileCompletionNudge
+      {!listingsQuery.isError ? <ProfileCompletionNudge
         user={user}
         listingCount={listings.length}
         listingsLoading={listingsLoading}
-      />
+      /> : null}
 
       <SaveToBoardSheet
         open={filing !== null}

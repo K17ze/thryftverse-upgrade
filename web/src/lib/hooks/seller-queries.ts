@@ -55,7 +55,7 @@ import {
   type SellerTodo,
 } from '@/lib/data/fixtures-seller';
 import { DATA_MODE } from '@/lib/api/client';
-import { ApiRequestError, isRecord } from '@/lib/api/http';
+import { ApiRequestError, isRecord, parseApiError } from '@/lib/api/http';
 import * as sellerHubService from '@/lib/api/services/sellerHub';
 import * as commerceService from '@/lib/api/services/commerce';
 import * as sellersService from '@/lib/api/services/sellers';
@@ -64,6 +64,7 @@ import { MY_LISTINGS } from '@/lib/data/fixtures';
 import { MY_LISTING_STATS, OFFERS, setListingStatus } from '@/lib/data/fixtures-commerce';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { useSession } from '@/lib/session/SessionProvider';
+import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
 import * as storefrontService from '@/lib/api/services/storefront';
 import { PROFILE_AGGREGATE_ROOT } from '@/lib/hooks/profile-queries';
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
@@ -72,7 +73,6 @@ import {
   featuredIdsFor,
   useShopRailPins,
 } from '@/components/profile/shopRailData';
-import { useHydrated } from '@/lib/store/useStore';
 import {
   applyFixtureListingEdit,
   fixtureSeriesBounds,
@@ -1788,6 +1788,7 @@ export function useSellerAnalytics(range: SellerAnalyticsRange | null) {
 /** The editor's working copy — the /storefronts/me fields the surface
  *  manages, flattened to the form's vocabulary. */
 export interface StorefrontEditorState {
+  featuredIds: string[] | null;
   status: storefrontService.StorefrontStatus;
   /** Optimistic-locking token — update and publish send it as If-Match. */
   revision: number;
@@ -1802,8 +1803,10 @@ export interface StorefrontEditorState {
 
 function editorStateFromApi(
   sf: storefrontService.StorefrontResponse,
+  featuredIds: string[] | null = null,
 ): StorefrontEditorState {
   return {
+    featuredIds,
     status: sf.status,
     revision: sf.revision,
     announcement: sf.announcement,
@@ -1820,6 +1823,7 @@ function editorStateFromFixture(s: {
   publishedAt: string | null;
 }): StorefrontEditorState {
   return {
+    featuredIds: null,
     status: s.status,
     revision: 0,
     announcement: s.announcement,
@@ -1846,9 +1850,14 @@ export function useMyStorefront() {
   const { user } = useSession();
   return useQuery({
     queryKey: storefrontKey(user?.id),
-    queryFn: async (): Promise<StorefrontEditorState> => {
+    queryFn: async ({ signal }): Promise<StorefrontEditorState> => {
       if (DATA_MODE === 'live' && user?.id) {
-        return editorStateFromApi(await storefrontService.fetchMyStorefront());
+        const epoch = sessionEpoch();
+        const sf = await storefrontService.fetchMyStorefront(signal);
+        if (sf.sellerId !== user.id || !sessionIdentityIsCurrent(user.id, epoch)) {
+          throw new Error('Your account changed. Reload the storefront for your current account.');
+        }
+        return editorStateFromApi(sf, sf.featuredListingIds);
       }
       await tick(180);
       return editorStateFromFixture(loadSellerStorefront());
@@ -1860,32 +1869,19 @@ export function useMyStorefront() {
 }
 
 /**
- * The owner's effective featured-pin order. Live mode reads the published
- * rail (GET /storefronts/:id is the only contract that returns ids); the
- * owner's local pin overlay wins when present — the same edit-over-
- * published semantics useShopRail established. Draft/paused storefronts
- * 404 the public route, so the overlay (or empty) is the draft truth.
+ * The authenticated owner projection supplies persisted pins for all states.
+ * Missing or failed data never becomes an empty replacement.
  */
 export function useStorefrontFeatured(ownerId: string | null | undefined) {
-  const override = useShopRailPins((s) => s.pinnedIds);
-  const hydrated = useHydrated();
+  const storefront = useMyStorefront();
+  const override = useShopRailPins((s) => s.pinsByOwner[ownerId ?? ''] ?? null);
   return useQuery({
-    queryKey: [
-      'seller',
-      'storefront',
-      'featured',
-      DATA_MODE,
-      ownerId,
-      hydrated ? (override?.join(',') ?? '') : 'pending',
-    ],
-    enabled: Boolean(ownerId),
-    queryFn: async (): Promise<string[]> => {
+    queryKey: [...storefrontFeaturedKey(ownerId), storefront.data?.revision,
+      DATA_MODE === 'live' ? storefront.data?.featuredIds?.join(',') : override?.join(',')],
+    enabled: Boolean(ownerId) && storefront.isSuccess,
+    queryFn: async (): Promise<string[] | null> => {
       if (DATA_MODE === 'live' && ownerId) {
-        const published = await storefrontService
-          .fetchPublicStorefront(ownerId)
-          .then((r) => r.featuredListings.map((f) => f.id))
-          .catch(() => [] as string[]);
-        return override ?? published;
+        return storefront.data?.featuredIds ?? null;
       }
       await tick(160);
       return featuredIdsFor(ownerId ?? 'me', override);
@@ -1893,11 +1889,40 @@ export function useStorefrontFeatured(ownerId: string | null | undefined) {
   });
 }
 
+const storefrontFeaturedKey = (ownerId: string | null | undefined) =>
+  ['seller', 'storefront', 'featured', DATA_MODE, ownerId] as const;
+
+export class StorefrontSaveError extends Error {
+  constructor(
+    public stage: 'copy' | 'pins',
+    public copySaved: boolean,
+    public outcomeUnknown: boolean,
+    public originalError: unknown,
+  ) {
+    super(outcomeUnknown
+      ? copySaved
+        ? 'Announcement and policies saved. We could not confirm the featured items. Check the result before retrying.'
+        : 'We could not confirm the save. Check the result before retrying.'
+      : copySaved
+        ? 'Announcement and policies saved. Featured items were not saved. Retry the featured items.'
+        : parseApiError(originalError, 'Could not save your storefront').message);
+    this.name = 'StorefrontSaveError';
+  }
+}
+
+export function isStorefrontOutcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof ApiRequestError)) return false;
+  const parsed = parseApiError(error);
+  return parsed.code !== 'OFFLINE_WRITE_NOT_SUBMITTED' &&
+    (parsed.isNetworkError || (parsed.status !== undefined && parsed.status >= 500));
+}
+
 export interface SaveStorefrontInput {
   announcement: string | null;
   policies: storefrontService.StorefrontPolicies;
   /** The full pinned order — the write replaces the rail wholesale. */
-  featuredIds: string[];
+  featuredIds: string[] | null;
+  saveCopy: boolean;
 }
 
 /** Save announcement + policies + featured pins. Live mode issues the two
@@ -1910,23 +1935,46 @@ export function useSaveStorefront() {
   const setPinnedIds = useShopRailPins((s) => s.setPinnedIds);
   return useMutation({
     mutationFn: async (input: SaveStorefrontInput): Promise<StorefrontEditorState> => {
-      const featured = input.featuredIds.slice(0, MAX_FEATURED);
+      if (!user?.id) throw new Error('Sign in before saving your storefront.');
+      const featured = input.featuredIds?.slice(0, MAX_FEATURED) ?? null;
       if (DATA_MODE === 'live' && user?.id) {
+        const epoch = sessionEpoch();
         const current = qc.getQueryData<StorefrontEditorState>(storefrontKey(user.id));
-        const sf = await storefrontService.updateMyStorefront(
-          { announcement: input.announcement, policies: input.policies },
-          { ifMatchRevision: current?.revision },
-        );
-        const next = editorStateFromApi(sf);
-        try {
-          await storefrontService.setFeaturedListings(featured);
-        } catch (err) {
-          // The copy write already landed — park it so the error toast can
-          // say exactly which half failed instead of implying a full loss.
-          qc.setQueryData(storefrontKey(user.id), next);
-          throw err;
+        if (!current) throw new Error('Reload your storefront before saving.');
+        let next = current;
+        if (input.saveCopy) {
+          try {
+            next = editorStateFromApi(await storefrontService.updateMyStorefront(
+              { announcement: input.announcement, policies: input.policies },
+              { ifMatchRevision: current.revision },
+            ), current.featuredIds);
+            if (!sessionIdentityIsCurrent(user.id, epoch)) {
+              throw new Error('Your account changed during the save. Review the previous account’s saved copy before retrying.');
+            }
+            qc.setQueryData(storefrontKey(user.id), next);
+          } catch (err) {
+            throw new StorefrontSaveError('copy', false, isStorefrontOutcomeUnknown(err), err);
+          }
         }
-        setPinnedIds(featured);
+        try {
+          if (featured) {
+            const result = await storefrontService.setFeaturedListings(featured);
+            if (!sessionIdentityIsCurrent(user.id, epoch)) {
+              return next;
+            }
+            setPinnedIds(user.id, result.featuredListingIds);
+            next = { ...next, featuredIds: result.featuredListingIds };
+          }
+        } catch (err) {
+          if (isStorefrontOutcomeUnknown(err)) {
+            useShopRailPins.setState((state) => {
+              const pinsByOwner = { ...state.pinsByOwner };
+              delete pinsByOwner[user.id];
+              return { pinsByOwner };
+            });
+          }
+          throw new StorefrontSaveError('pins', input.saveCopy, isStorefrontOutcomeUnknown(err), err);
+        }
         return next;
       }
       await tick(260);
@@ -1936,14 +1984,24 @@ export function useSaveStorefront() {
         announcement: input.announcement,
         policies: input.policies,
       };
-      saveSellerStorefront(next);
-      setPinnedIds(featured);
+      if (input.saveCopy) {
+        saveSellerStorefront(next);
+        const saved = loadSellerStorefront();
+        if (saved.announcement !== next.announcement || JSON.stringify(saved.policies) !== JSON.stringify(next.policies)) {
+          throw new Error('Demo changes could not be saved on this device. Check browser storage and try again.');
+        }
+      }
+      if (featured && user?.id) {
+        setPinnedIds(user.id, featured);
+        qc.setQueryData(storefrontFeaturedKey(user.id), featured);
+      }
       return editorStateFromFixture(next);
     },
     onSuccess: (next) => {
       qc.setQueryData(storefrontKey(user?.id), next);
       invalidateStorefrontReads(qc, user?.id);
     },
+    onError: () => invalidateStorefrontReads(qc, user?.id),
   });
 }
 
@@ -1960,21 +2018,27 @@ export function useStorefrontStatusAction() {
   const { user } = useSession();
   return useMutation({
     mutationFn: async (action: StorefrontStatusAction): Promise<StorefrontEditorState> => {
+      if (!user?.id) throw new Error('Sign in before changing your storefront.');
       if (DATA_MODE === 'live' && user?.id) {
-        const revision =
-          qc.getQueryData<StorefrontEditorState>(storefrontKey(user.id))?.revision ?? 0;
+        const current = qc.getQueryData<StorefrontEditorState>(storefrontKey(user.id));
+        if (!current) throw new Error('Reload your storefront before changing publication.');
+        if (action === 'publish') {
+          const pins = current.featuredIds;
+          if (current.sectionCount === 0 && !pins?.length) throw new Error('EMPTY_STOREFRONT');
+        }
+        const revision = current.revision;
         const sf =
           action === 'publish'
             ? await storefrontService.publishMyStorefront(revision)
             : action === 'pause'
               ? await storefrontService.pauseMyStorefront()
               : await storefrontService.rollbackMyStorefront();
-        return editorStateFromApi(sf);
+        return editorStateFromApi(sf, current.featuredIds);
       }
       await tick(240);
       const s = loadSellerStorefront();
       if (action === 'publish') {
-        const featured = featuredIdsFor('me', useShopRailPins.getState().pinnedIds);
+        const featured = featuredIdsFor(user?.id ?? 'me', useShopRailPins.getState().pinsByOwner[user?.id ?? 'me'] ?? null);
         if (featured.length === 0) {
           throw new Error('EMPTY_STOREFRONT');
         }
@@ -1989,12 +2053,16 @@ export function useStorefrontStatusAction() {
         s.publishedAt = null;
       }
       saveSellerStorefront(s);
+      if (loadSellerStorefront().status !== s.status) {
+        throw new Error('Demo publication could not be saved on this device. Check browser storage and try again.');
+      }
       return editorStateFromFixture(s);
     },
     onSuccess: (next) => {
       qc.setQueryData(storefrontKey(user?.id), next);
       invalidateStorefrontReads(qc, user?.id);
     },
+    onError: () => invalidateStorefrontReads(qc, user?.id),
   });
 }
 

@@ -174,7 +174,7 @@ export function RelatedLooks({ look }: { look: Look }) {
           {total > shown ? (
             <div className="mt-4 flex justify-center">
               <Button
-                variant="secondary"
+                variant="outline"
                 size="md"
                 onClick={() => setShown((n) => n + PAGE)}
               >

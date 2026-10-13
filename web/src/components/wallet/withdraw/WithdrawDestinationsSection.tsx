@@ -57,7 +57,7 @@ export function WithdrawDestinationsSection({
           <button
             type="button"
             onClick={onRefetchPayouts}
-            className="pressable mt-2 text-body font-medium text-brand"
+            className="pressable mt-2 text-body font-medium text-text-secondary hover:text-text-primary"
           >
             Try again
           </button>
@@ -118,7 +118,7 @@ export function WithdrawDestinationsSection({
                   }`}
                 >
                   <span className="flex h-11 w-9 shrink-0 items-center text-text-secondary">
-                    <Icon name="store" size={18} />
+                    <Icon name="card" size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="clamp-1 block text-body text-text-primary">

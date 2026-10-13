@@ -192,6 +192,7 @@ export default function CollectionsPage() {
       </div>
 
       <section aria-label="Your collections" className="mt-6">
+        <h2 className="sr-only">Your collections</h2>
         <div className="flex items-center justify-end gap-3 border-b border-border-subtle px-4 pb-3 sm:px-6">
           <span className="tnum text-meta text-text-muted">
             {boards.length + 1} {boards.length + 1 === 1 ? 'board' : 'boards'}

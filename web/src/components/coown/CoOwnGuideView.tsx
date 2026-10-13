@@ -1,41 +1,39 @@
 'use client';
 
 /**
- * /co-own/guide — the replayable explainer. Same content as the first-visit
- * CoOwnOnboardingGate (mobile SyndicateOnboardingScreen), rendered as a
- * persistent page so holders can revisit it — the modal is the gate, this
- * is the shelf copy. Ends on the three real entry points: markets, the
- * leaderboard, and the market tape.
+ * /co-own/guide — the department's explainer, as a page you can come back to
+ * rather than a gate you have to sit through once. Five things, numbered,
+ * ending on the three real entry points: markets, the leaderboard, and the
+ * market tape.
+ *
+ * The list is numbered, not illustrated. A pictogram next to "Sell when you
+ * are ready" says nothing the sentence does not already say, and five generic
+ * glyphs in a row is the surest tell of a generated page.
  */
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Icon, type AppIconName } from '@/components/ui/Icon';
+import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 
-const SECTIONS: { icon: AppIconName; title: string; body: string }[] = [
+const SECTIONS: { title: string; body: string }[] = [
   {
-    icon: 'layers',
     title: 'Own a piece of something desirable',
     body: 'Co-Own lets you buy units of fashion, luxury, and collectable items. You own a real fraction of the item, not the item itself.',
   },
   {
-    icon: 'cart',
     title: 'Buy units at your own pace',
     body: 'Browse available items, see the unit price, and buy as many units as you want. Settlement is in 1ZE — a 1% fee applies.',
   },
   {
-    icon: 'repeat',
     title: 'Sell when you are ready',
     body: 'List your units for sale at market price or set a limit. Buyers must match your offer for the trade to fill. Liquidity is not guaranteed.',
   },
   {
-    icon: 'shieldCheck',
     title: 'Trust and protection',
     body: 'Issuers are verified sellers. Authenticity, buyer protection, and storage information are shown on each item. Risks are clearly disclosed.',
   },
   {
-    icon: 'document',
     title: 'Holders vote on the big decisions',
     body: 'Sale offers, insurance renewals and exits go to a ballot. Your voting power is your units — you can change your vote until the deadline.',
   },
@@ -62,16 +60,13 @@ export function CoOwnGuideView() {
         </p>
       </header>
 
-      <ol className="mt-10 space-y-10 lg:mt-14 lg:grid lg:grid-cols-2 lg:gap-x-14 lg:gap-y-0 lg:space-y-0">
+      <ol className="mt-10 lg:mt-14 lg:grid lg:grid-cols-2 lg:gap-x-14">
         {SECTIONS.map((s, i) => (
-          <li key={s.title} className="flex gap-4 lg:border-t lg:border-border-subtle lg:py-7">
-            <div className="flex flex-col items-center">
-              <Icon name={s.icon} size={20} className="mt-0.5 shrink-0 self-start text-text-secondary" />
-              {i < SECTIONS.length - 1 ? (
-                <span className="mt-3 w-px flex-1 bg-border-subtle lg:hidden" aria-hidden="true" />
-              ) : null}
-            </div>
-            <div className="pb-2 lg:pb-0">
+          <li key={s.title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-5 lg:py-7">
+            <span aria-hidden="true" className="text-meta font-semibold text-text-muted tnum">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <div>
               <h2 className="text-body font-semibold text-text-primary">{s.title}</h2>
               <p className="mt-1.5 text-body leading-relaxed text-text-secondary">{s.body}</p>
             </div>
@@ -81,7 +76,7 @@ export function CoOwnGuideView() {
 
       <nav
         aria-label="Start exploring"
-        className="mt-12 divide-y divide-border-subtle border-y border-border-subtle lg:mt-16 lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0"
+        className="mt-12 lg:mt-16 lg:grid lg:grid-cols-3"
       >
         <Link
           href="/co-own"

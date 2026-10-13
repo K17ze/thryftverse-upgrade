@@ -21,11 +21,25 @@ interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   href?: string;
 }
 
+/** Attrs meaningful only on a real <button> — stripped when the chip
+ *  renders its inert removable-token span shell. */
+const BUTTON_ONLY_ATTRS = [
+  'type',
+  'name',
+  'value',
+  'autoFocus',
+  'form',
+  'formAction',
+  'formEncType',
+  'formMethod',
+  'formNoValidate',
+  'formTarget',
+  'aria-pressed',
+] as const;
+
 /** Shared chip styling — exported for neighbouring controls that must
  *  match the chip grammar exactly (the sort-dropdown triggers in
- *  profile/BoardSortControl and closet/ClosetSortControl). This is the
- *  single source: `search/OutlineChip` re-exports it as the deprecated
- *  `outlineChipClass` alias. */
+ *  profile/BoardSortControl and closet/ClosetSortControl). */
 export const chipClass = (selected: boolean | undefined, className = '') =>
   [
     'pressable relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-body font-medium after:absolute after:-inset-y-1 after:content-[""]',
@@ -42,10 +56,7 @@ export const chipClass = (selected: boolean | undefined, className = '') =>
  *  chip keeps its silhouette so an applied scope reads as the same control
  *  at higher emphasis, not a different object.
  *
- *  This is THE chip primitive — `components/search/OutlineChip.tsx` is a
- *  one-line deprecated re-export of this file's exports (`Chip` +
- *  `chipClass`), kept only so legacy import paths stay valid. New code
- *  imports from here.
+ *  This is THE chip primitive — new code imports from here.
  *
  *  The visible pill stays compact (h-9); the ::after pad-out stretches the
  *  hit area to 44px tall so taps land on the control, not the gap beside
@@ -94,11 +105,16 @@ export const Chip = forwardRef<
   }
 
   if (onRemove) {
+    // The shell is inert chrome — the nested remove button is the only
+    // control, so `pressable` and the button-only attrs don't apply to
+    // the span.
+    const spanRest = { ...rest };
+    for (const attr of BUTTON_ONLY_ATTRS) delete spanRest[attr];
     return (
       <span
         ref={ref as Ref<HTMLSpanElement>}
-        className={resolvedClass}
-        {...rest}
+        className={resolvedClass.replace(/^pressable /, '')}
+        {...spanRest}
       >
         {iconNode}
         {/* The remove button's aria-describedby reads this node, so AT

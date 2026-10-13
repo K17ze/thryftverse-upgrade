@@ -285,7 +285,7 @@ export default function OrderDetailPage() {
               </Button>
             ) : null}
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               fullWidth
               icon="more"

@@ -13,20 +13,20 @@ import { useRecentlyViewedListings } from '@/lib/hooks/home-modules';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useRecentlyViewed } from '@/lib/store/recentlyViewed';
 import { useToast } from '@/components/ui/Toast';
-import { ModuleSection } from './ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 import { ListingRail } from './ListingRail';
 
-export function RecentlyViewedRail() {
+export function RecentlyViewedRail({ renderSection, enabled = true }: ModuleCompositionProps = {}) {
   const { isGuest } = useSession();
   const { show } = useToast();
   const clear = useRecentlyViewed((s) => s.clear);
-  const { items } = useRecentlyViewedListings();
+  const { items } = useRecentlyViewedListings(undefined, enabled && !isGuest);
   const summaries = items.map(mapListingToDiscoverySummary);
-
-  if (isGuest || summaries.length === 0) return null;
 
   return (
     <ModuleSection
+      available={enabled && !isGuest && summaries.length > 0}
+      renderSection={renderSection}
       title="Recently viewed"
       bordered={false}
       moduleId="recently-viewed"

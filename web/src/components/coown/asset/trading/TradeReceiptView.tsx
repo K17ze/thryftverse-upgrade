@@ -120,7 +120,7 @@ export function TradeReceiptView({ result, onDone }: TradeReceiptViewProps) {
         </p>
       ) : null}
       <div className="mt-5 flex flex-col items-center gap-3">
-        <Button variant="secondary" fullWidth onClick={onDone}>
+        <Button variant="outline" fullWidth onClick={onDone}>
           Done
         </Button>
         {order.status !== 'filled' ? (

@@ -1,8 +1,9 @@
 'use client';
 
 import { AllocationBar } from '@/components/charts';
+import { FigureRow } from '@/components/ui/FigureRow';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { gbp, signedGbp, signedPct, ALLOCATION_COLORS } from './format';
+import { gbp, signedGbp, signedPct, allocationRampColor } from './format';
 
 export interface AllocationSlice {
   id: string;
@@ -50,10 +51,16 @@ export function PortfolioSummary({
 }: PortfolioSummaryProps) {
   const up = returnGbp != null && returnGbp >= 0;
   const todayUp = todayMove != null && todayMove >= 0;
-  const segments = positions.map((p, i) => ({
+  const ranked = [...positions].sort((a, b) => b.pct - a.pct);
+  // One hue, ordered by size: the deepest tone is the biggest holding, so the
+  // colour carries the same information as the bar. Cycling four brand colours
+  // made the reader match a dot to a slice to learn nothing new.
+  const segments = ranked.map((p, i) => ({
+    id: p.id,
     label: p.title,
     pct: p.pct,
-    color: ALLOCATION_COLORS[i % ALLOCATION_COLORS.length]!,
+    valueGbp: p.value,
+    color: allocationRampColor(i, ranked.length),
   }));
 
   return (
@@ -73,54 +80,58 @@ export function PortfolioSummary({
         {incomplete ? 'Totals await a complete holdings read.' : 'Some holdings have no reported value.'}
       </p> : null}
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-border-subtle pt-5 sm:grid-cols-4 xl:grid-cols-2">
-        <div>
-          <dt className="text-caption text-text-muted">Cost basis</dt>
-          <dd className="mt-1 text-body text-text-primary tnum">{gbp(cost)}</dd>
-        </div>
-        <div>
-          <dt className="text-caption text-text-muted">24h move</dt>
-          <dd className={`mt-1 text-body tnum ${todayMove == null ? 'text-text-primary' : todayUp ? 'text-coown-up' : 'text-coown-down'}`}>
-            {todayMove == null ? '—' : signedGbp(todayMove)}{' '}
-            {todayMove != null && marketValue != null ? <span className="text-text-secondary">
-              ({signedPct((todayMove / Math.max(marketValue - todayMove, 1)) * 100)})
-            </span> : null}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-text-muted">Realized profit</dt>
-          <dd className={`mt-1 text-body tnum ${realized != null && realized > 0 ? 'text-coown-up' : 'text-text-primary'}`}>
-            {realized == null ? '—' : signedGbp(realized)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-caption text-text-muted">
-            Income {incomeYear} YTD
-          </dt>
-          <dd className="mt-1 text-body text-text-primary tnum">
-            {incomeLoading ? <div role="status" aria-label="Loading income"><Skeleton className="h-5 w-16" /></div> : gbp(incomeYtd)}
-          {incomeError && onRetryIncome ? <button type="button" onClick={onRetryIncome}
-            className="pressable min-h-11 text-caption text-text-secondary underline underline-offset-4"
-            aria-label="Retry portfolio income">Retry income</button> : null}
-          </dd>
-        </div>
-      </dl>
+      <FigureRow
+        className="mt-6"
+        columns={2}
+        ariaLabel="Portfolio figures"
+        figures={[
+          {
+            label: 'Cost basis',
+            note: '· what you paid',
+            value: gbp(cost),
+          },
+          {
+            label: '24h move',
+            value: todayMove == null ? '—' : signedGbp(todayMove),
+            // The amount and the ratio are separate lines because they answer
+            // different questions: how much changed, and how much that is.
+            detail: todayMove != null && marketValue != null ? (
+              <span className={`text-meta tnum ${todayUp ? 'text-coown-up' : 'text-coown-down'}`}>
+                {signedPct((todayMove / Math.max(marketValue - todayMove, 1)) * 100)}
+                <span className="ml-1 text-text-muted">vs last valuation</span>
+              </span>
+            ) : null,
+          },
+          {
+            label: 'Realized profit',
+            note: '· from settled sales',
+            value: realized == null ? '—' : signedGbp(realized),
+          },
+          {
+            label: `Income ${incomeYear} YTD`,
+            note: '· paid to you',
+            value: incomeLoading ? (
+              <span role="status" aria-label="Loading income"><Skeleton className="h-5 w-16" /></span>
+            ) : gbp(incomeYtd),
+            detail: incomeError && onRetryIncome ? (
+              <button type="button" onClick={onRetryIncome}
+                className="pressable min-h-11 text-caption text-text-secondary underline underline-offset-4"
+                aria-label="Retry portfolio income">Retry income</button>
+            ) : null,
+          },
+        ]}
+      />
 
-      {positions.length > 0 ? <div className="mt-6">
-        <AllocationBar segments={segments} />
-        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
-          {positions.map((p, i) => (
-            <li key={p.id} className="flex items-center gap-1.5 text-caption text-text-secondary">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: ALLOCATION_COLORS[i % ALLOCATION_COLORS.length] }}
-                aria-hidden="true"
-              />
-              <span className="clamp-1 max-w-40">{p.title}</span>
-              <span className="text-text-muted tnum">{Math.round(p.pct)}%</span>
-            </li>
-          ))}
-        </ul>
+      {positions.length > 0 ? <div className="mt-8">
+        <AllocationBar
+          segments={segments}
+          basisLabel={
+            marketValue != null
+              ? `Share of ${gbp(marketValue)} across ${positions.length} holdings`
+              : `Share of your reported holdings, across ${positions.length} holdings`
+          }
+          formatValue={gbp}
+        />
       </div> : null}
     </section>
   );

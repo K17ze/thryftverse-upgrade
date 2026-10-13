@@ -3,7 +3,7 @@
 /**
  * FeedCategoryPills — department filters for the "More to explore"
  * masonry (UnifiedDiscoveryScreen parity: pills filter the feed, they
- * don't navigate). One OutlineChip grammar — selection is a stronger
+ * don't navigate). One Chip grammar — selection is a stronger
  * stroke, never a fill — aria-pressed on the active department, Rail
  * edge fades while the row clips.
  *
@@ -17,7 +17,7 @@
  * listings shows the name alone rather than a fabricated number.
  */
 
-import { OutlineChip } from '@/components/search/OutlineChip';
+import { Chip } from '@/components/ui/Chip';
 import { Rail } from '@/components/ui/Rail';
 import {
   onRovingKeyDown,
@@ -43,7 +43,7 @@ export function FeedCategoryPills({ active, onChange }: FeedCategoryPillsProps) 
     <div onKeyDown={onRovingKeyDown}>
       <Rail label="Filter by department" className="pb-1">
         <div role="listitem" className="flex shrink-0 snap-start">
-          <OutlineChip
+          <Chip
             selected={active === 'all'}
             data-roving-item
             tabIndex={rovingTabIndex(0, focusIndex)}
@@ -51,31 +51,37 @@ export function FeedCategoryPills({ active, onChange }: FeedCategoryPillsProps) 
             aria-label="All departments — show the full feed"
           >
             All
-          </OutlineChip>
+          </Chip>
         </div>
         {categories.map((cat, i) => {
           const selected = active === cat.slug;
           const count = cat.count > 0 ? cat.count : null;
           return (
             <div key={cat.slug} role="listitem" className="flex shrink-0 snap-start">
-              <OutlineChip
+              {/* The label must contain the visible text verbatim —
+                  "Women — 9 items" failed label-content-name-mismatch
+                  because the em-dash joins what the rendered text
+                  doesn't. The real space keeps "Women 9" inside
+                  "Women 9 items". */}
+              <Chip
                 selected={selected}
                 data-roving-item
                 tabIndex={rovingTabIndex(i + 1, focusIndex)}
                 onClick={() => onChange(cat.slug)}
                 aria-label={
                   count !== null
-                    ? `${cat.name} — ${count} item${count === 1 ? '' : 's'}`
+                    ? `${cat.name} ${count} item${count === 1 ? '' : 's'}`
                     : cat.name
                 }
               >
                 {cat.name}
+                {count !== null ? ' ' : null}
                 {count !== null ? (
                   <span aria-hidden className="tnum text-meta text-text-muted">
                     {count}
                   </span>
                 ) : null}
-              </OutlineChip>
+              </Chip>
             </div>
           );
         })}

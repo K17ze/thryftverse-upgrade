@@ -19,7 +19,7 @@ const isLive = DATA_MODE === 'live';
 /** The current cover story — null in fixture mode (callers use the
  *  bundled hero), and in live mode null for guests, errors and empty
  *  issues. */
-export function useGalleriaCover(): {
+export function useGalleriaCover(enabled = true): {
   cover: GalleriaEditorial | null;
   /** True while the live cover is still resolving — fixture mode and
    *  guests report false (nothing is in flight). Lets a hero hold its
@@ -31,7 +31,7 @@ export function useGalleriaCover(): {
   const query = useQuery({
     queryKey: ['galleria', 'cover'],
     queryFn: ({ signal }) => fetchGalleriaEditorials(signal).then((list) => list[0] ?? null),
-    enabled: isLive && !isGuest,
+    enabled: enabled && isLive && !isGuest,
     staleTime: 5 * 60_000,
     retry: 1,
   });

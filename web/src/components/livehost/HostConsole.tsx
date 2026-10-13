@@ -19,6 +19,7 @@ import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { Icon } from '@/components/ui/Icon';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   endHostStream,
   getHostStream,
@@ -37,13 +38,13 @@ interface HostConsoleProps {
 function ConsoleSkeleton() {
   return (
     <div role="status" className="mx-auto w-full max-w-shell px-4 pt-4 sm:px-6" aria-busy aria-label="Loading host console">
-      <div className="skeleton h-7 w-64 rounded-md" />
+      <Skeleton className="h-7 w-64" />
       <div className="mt-4 flex flex-col gap-6 lg:flex-row">
         <div className="min-w-0 flex-1">
-          <div className="skeleton aspect-video w-full rounded-xl" />
-          <div className="skeleton mt-6 h-20 w-full rounded-lg" />
+          <Skeleton className="aspect-video w-full rounded-xl" />
+          <Skeleton className="mt-6 h-20 w-full rounded-lg" />
         </div>
-        <div className="skeleton h-64 w-full rounded-lg lg:w-85" />
+        <Skeleton className="h-64 w-full rounded-lg lg:w-85" />
       </div>
     </div>
   );

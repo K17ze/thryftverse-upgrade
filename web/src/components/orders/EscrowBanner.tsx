@@ -8,7 +8,7 @@
  */
 
 import { useMemo } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { normaliseOrderStatus } from './orderCapabilities';
 
 interface Props {
@@ -30,19 +30,15 @@ export function EscrowBanner({ status, estimatedReleaseAt }: Props) {
   }, [estimatedReleaseAt]);
 
   return (
-    <div className="flex items-start gap-2.5 rounded-md border border-success-border bg-success-subtle px-4 py-3">
-      <Icon name="lock" size={16} className="mt-0.5 shrink-0 text-success-text" />
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-medium text-text-primary">Money held safely</p>
-        <p className="mt-0.5 text-caption text-text-secondary">
-          {key === 'paid'
-            ? 'Payment confirmed. The money is held safely until you confirm receipt.'
-            : 'Your payment is held safely until you confirm receipt.'}
-        </p>
-        {releaseLine ? (
-          <p className="tnum mt-1 text-caption text-text-muted">{releaseLine}</p>
-        ) : null}
-      </div>
-    </div>
+    <Notice tone="success" icon="lock" title="Money held safely">
+      <p className="mt-0.5 text-caption text-text-secondary">
+        {key === 'paid'
+          ? 'Payment confirmed. The money is held safely until you confirm receipt.'
+          : 'Your payment is held safely until you confirm receipt.'}
+      </p>
+      {releaseLine ? (
+        <p className="tnum mt-1 text-caption text-text-muted">{releaseLine}</p>
+      ) : null}
+    </Notice>
   );
 }

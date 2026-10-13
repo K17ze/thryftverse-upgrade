@@ -1,5 +1,6 @@
 'use client';
 
+import { FigureRow } from '@/components/ui/FigureRow';
 import { MetricDelta } from '@/components/seller/MetricDelta';
 import type { SellerOverview } from '@/lib/hooks/seller-queries';
 import type { SellerPeriod, SellerMetric } from '@/lib/data/fixtures-seller';
@@ -20,29 +21,23 @@ const METRIC_CONTEXT: Partial<Record<SellerMetric['key'], string>> = {
 export function SellerMetricsGrid({ overview, period }: SellerMetricsGridProps) {
   return (
     <section aria-label="Performance metrics" className="mt-10">
-      <div className="grid grid-cols-2 gap-px bg-border-subtle sm:grid-cols-5">
-        {overview.metrics.map((m: SellerMetric) => (
-          <div key={m.key} className="bg-background p-4">
-            <p className="text-caption text-text-muted">
-              {m.label}
-              {m.estimated ? (
-                <span className="ml-1 normal-case tracking-normal">· est.</span>
-              ) : null}
-              {METRIC_CONTEXT[m.key] ? (
-                <span className="ml-1 normal-case tracking-normal">
-                  · {METRIC_CONTEXT[m.key]}
-                </span>
-              ) : null}
-            </p>
-            <p className="tnum mt-1.5 text-price-list font-semibold text-text-primary">
-              {m.value}
-            </p>
-            <div className="mt-1">
-              <MetricDelta delta={m.delta} />
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* Figures, not tiles. This grid used to be `grid gap-px bg-border-subtle`
+          — a hairline drawn out of the gutter, which is what made five
+          measurements look like one widget. */}
+      <FigureRow
+        ariaLabel="Performance metrics"
+        columns={5}
+        figures={overview.metrics.map((m: SellerMetric) => ({
+          label: m.label,
+          value: m.value,
+          note: m.estimated
+            ? '· est.'
+            : METRIC_CONTEXT[m.key]
+              ? `· ${METRIC_CONTEXT[m.key]}`
+              : undefined,
+          detail: <MetricDelta delta={m.delta} />,
+        }))}
+      />
 
       {/* The funnel the metrics report — same numbers, in order.
           Offers are real offer records; a failed live fetch is an

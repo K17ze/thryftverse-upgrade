@@ -1,5 +1,6 @@
 import React from 'react';
 import type { SellerAnalyticsView } from '@/lib/hooks/seller-queries';
+import { FigureRow } from '@/components/ui/FigureRow';
 import { BarChart } from '@/components/charts/BarChart';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatCount, formatPrice } from '@/lib/utils/format';
@@ -46,8 +47,10 @@ export function SellerAnalyticsBreakdownSection({ data }: { data: SellerAnalytic
                 : 'No orders yet — the repeat-buyer read fills in after your first sales.'}
             </p>
           ) : (
-            <dl className="grid grid-cols-3 divide-x divide-border-subtle border-y border-border-subtle">
-              {[
+            <FigureRow
+              ariaLabel="Repeat buyers"
+              columns={3}
+              figures={[
                 { label: 'Buyers', value: formatCount(data.repeatBuyers.buyers) },
                 {
                   label: 'Came back',
@@ -63,15 +66,8 @@ export function SellerAnalyticsBreakdownSection({ data }: { data: SellerAnalytic
                       ? `${data.repeatBuyers.repeatOrderSharePct}%`
                       : '—',
                 },
-              ].map((c) => (
-                <div key={c.label} className="px-3 py-2.5 first:pl-0">
-                  <dt className="text-meta text-text-muted">{c.label}</dt>
-                  <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">
-                    {c.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+              ]}
+            />
           )}
         </div>
       </section>

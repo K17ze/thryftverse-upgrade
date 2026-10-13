@@ -30,13 +30,11 @@ export function CategoryShelf() {
           /* listitem wraps the link — the role on the anchor itself
              would strip its implicit link role (see EntryBand). */
           <div key={cat.slug} role="listitem" className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
+          {/* No aria-label — the name derives from the rendered text
+              (name + "N items" count), which is already complete. An
+              em-dash joiner failed label-content-name-mismatch. */}
           <Link
             href={`/category/${cat.slug}`}
-            aria-label={
-              cat.count > 0
-                ? `${cat.name} — ${cat.count} item${cat.count === 1 ? '' : 's'}`
-                : `${cat.name} — browse the category`
-            }
             className="pressable group block"
           >
             {/* Bare media + label below — no scrim-label card. A tile

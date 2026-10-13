@@ -368,7 +368,7 @@ export function TradeReviewCard({
         {requireHold && !submitting ? (
           <p className="text-center text-meta text-text-muted">{holdReason}</p>
         ) : null}
-        <Button variant="secondary" size="md" fullWidth onClick={onBack} disabled={submitting}>
+        <Button variant="outline" size="md" fullWidth onClick={onBack} disabled={submitting}>
           Back to edit
         </Button>
       </div>

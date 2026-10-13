@@ -346,7 +346,7 @@ export function AuctionEndedState({
               {resolving === 'accept' ? 'Accepting…' : 'Accept offer'}
             </Button>
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               className="flex-1"
               disabled={resolving != null}

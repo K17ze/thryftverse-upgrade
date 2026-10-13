@@ -79,6 +79,7 @@ interface CenteredStateProps {
   assertive?: boolean;
   /** Reduced vertical padding — panes narrower than a full screen. */
   compact?: boolean;
+  pending?: boolean;
 }
 
 function CenteredState({
@@ -90,6 +91,7 @@ function CenteredState({
   onAction,
   assertive,
   compact,
+  pending = false,
 }: CenteredStateProps) {
   const toneClass =
     tone === 'danger'
@@ -107,7 +109,7 @@ function CenteredState({
       <h2 className="text-section-title font-semibold text-text-primary">{title}</h2>
       {body ? <p className="mt-1.5 max-w-copy text-body text-text-secondary">{body}</p> : null}
       {actionLabel && onAction ? (
-        <Button variant="secondary" size="md" className="mt-5" onClick={onAction}>
+        <Button variant="outline" size="md" className="mt-5" onClick={onAction} disabled={pending} aria-busy={pending || undefined}>
           {actionLabel}
         </Button>
       ) : null}
@@ -128,6 +130,8 @@ export interface StateGateProps {
   /** Layout-matched loading surface. Falls back to generic skeleton rows. */
   skeleton?: ReactNode;
   onRetry?: () => void;
+  /** Recovery request is running; preserve its label and prevent duplicate presses. */
+  retryPending?: boolean;
   /** Empty-state CTA — label defaults to stateCopy.actions.* when omitted. */
   emptyAction?: { label?: string; onClick: () => void };
   /** Per-field copy overrides — prefer a domain entry over bespoke copy. */
@@ -148,6 +152,7 @@ export function StateGate({
   stale = false,
   skeleton,
   onRetry,
+  retryPending = false,
   emptyAction,
   copy: overrides,
   compact = false,
@@ -178,6 +183,7 @@ export function StateGate({
           body={copy.offline}
           actionLabel={actions.tryAgain}
           onAction={onRetry}
+          pending={retryPending}
           assertive
           compact={compact}
         />
@@ -191,6 +197,7 @@ export function StateGate({
         body={copy.errorRecovery}
         actionLabel={onRetry ? actions.tryAgain : undefined}
         onAction={onRetry}
+        pending={retryPending}
         assertive
         compact={compact}
       />
@@ -207,6 +214,7 @@ export function StateGate({
           body={copy.offline}
           actionLabel={onRetry ? actions.tryAgain : undefined}
           onAction={onRetry}
+          pending={retryPending}
           compact={compact}
         />
       );
@@ -218,6 +226,7 @@ export function StateGate({
           icon={DOMAIN_ICONS[domain]}
           title={body}
           compact={compact}
+          announce
           actionLabel={emptyAction ? (emptyAction.label ?? actions.browseListings) : undefined}
           onAction={emptyAction?.onClick}
         />
@@ -232,6 +241,7 @@ export function StateGate({
         // rounded box. Offline is the warning tone (honest severity);
         // a merely-stale read stays neutral.
         <Notice
+          role="status"
           tone={isOffline ? 'warning' : 'neutral'}
           icon={isOffline ? 'warning' : 'refresh'}
           className="mb-3"
@@ -240,7 +250,9 @@ export function StateGate({
               <button
                 type="button"
                 onClick={onRetry}
-                className="pressable text-meta font-semibold text-text-primary"
+                disabled={retryPending}
+                aria-busy={retryPending || undefined}
+                className="pressable min-h-11 text-meta font-semibold text-text-primary disabled:opacity-50"
               >
                 {actions.refresh}
               </button>

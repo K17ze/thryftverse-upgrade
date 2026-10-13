@@ -16,7 +16,7 @@ import { useLooksRail } from '@/lib/hooks/home-modules';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { ModuleSection } from './ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
@@ -30,8 +30,8 @@ interface LookRailRow {
   taggedCount: number;
 }
 
-export function LooksRail() {
-  const live = useLooksRail();
+export function LooksRail({ renderSection, enabled = true }: ModuleCompositionProps = {}) {
+  const live = useLooksRail(12, enabled);
   // Live rows carry the creator object; fixtures resolve the id.
   const looks: LookRailRow[] = LIVE
     ? live.looks.map((look) => ({
@@ -54,9 +54,8 @@ export function LooksRail() {
         };
       });
   // Live mode: no published looks (or still loading) → the band omits.
-  if (looks.length === 0) return null;
   return (
-    <ModuleSection title="Looks to shop" moduleId="looks">
+    <ModuleSection available={enabled && looks.length > 0} renderSection={renderSection} title="Looks to shop" moduleId="looks">
       <Rail label="Looks to shop">
         {looks.map((look) => {
           const { username, avatar, taggedCount } = look;

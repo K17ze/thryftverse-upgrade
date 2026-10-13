@@ -85,7 +85,7 @@ export const KIND_ACCENT: Record<NotificationKind, { icon: AppIconName; classNam
   follow: { icon: 'follow', className: 'text-text-primary' },
   order: { icon: 'box', className: 'text-commerce-trust' },
   review: { icon: 'star', className: 'text-warning-text', filled: true },
-  new_item: { icon: 'pricetag', className: 'text-text-secondary' },
+  new_item: { icon: 'inventory', className: 'text-text-secondary' },
   saved_search_match: { icon: 'search', className: 'text-commerce-trust' },
   auction: { icon: 'auction', className: 'text-warning-text' },
   system: { icon: 'info', className: 'text-text-secondary' },

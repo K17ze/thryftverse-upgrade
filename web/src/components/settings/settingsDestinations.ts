@@ -72,7 +72,7 @@ export const SETTINGS_DESTINATIONS: SettingsDestination[] = [
   { id: 'addresses', label: 'Addresses', section: 'Buying & selling', icon: 'location', keywords: 'delivery saved address', target: { kind: 'route', href: '/settings/addresses' } },
   { id: 'payments', label: 'Payments', section: 'Buying & selling', icon: 'card', keywords: 'card bank payment methods', target: { kind: 'route', href: '/settings/payments' } },
   { id: 'postage', label: 'Shipping preferences', section: 'Buying & selling', icon: 'box', keywords: 'postage carrier dispatch parcel', target: { kind: 'route', href: '/settings/postage' } },
-  { id: 'seller-hub', label: 'Seller hub', section: 'Buying & selling', icon: 'dashboard', keywords: 'listings orders payouts selling', target: { kind: 'route', href: '/seller-hub' } },
+  { id: 'seller-hub', label: 'Seller hub', section: 'Buying & selling', icon: 'store', keywords: 'listings orders payouts selling', target: { kind: 'route', href: '/seller-hub' } },
   { id: 'holiday-mode', label: 'Holiday mode', section: 'Buying & selling', icon: 'bag', keywords: 'away pause shop vacation sellers hide listings shop activity', target: { kind: 'route', href: '/seller-hub/settings' } },
   { id: 'creator-analytics', label: 'Creator analytics', section: 'Buying & selling', icon: 'analytics', keywords: 'views engagement earnings creator insights stats performance looks posters', target: { kind: 'route', href: '/creator-analytics' } },
   // ── Notifications ──
@@ -88,7 +88,7 @@ export const SETTINGS_DESTINATIONS: SettingsDestination[] = [
   { id: 'feed', label: 'Your feed', section: 'Experience', icon: 'feed', keywords: 'algorithm recommendations topics signals', target: { kind: 'route', href: '/agents/algorithm' } },
   { id: 'sustainability', label: 'Sustainability', section: 'Experience', icon: 'leaf', keywords: 'impact carbon environment circular', target: { kind: 'route', href: '/settings/sustainability' } },
   // ── Connected services ──
-  { id: 'agents', label: 'AI agents', section: 'Connected services', icon: 'sparkles', keywords: 'assistants automation bots helpers', target: { kind: 'route', href: '/agents' } },
+  { id: 'agents', label: 'AI agents', section: 'Connected services', icon: 'chip', keywords: 'assistants automation bots helpers', target: { kind: 'route', href: '/agents' } },
   // ── Help & legal ──
   { id: 'help', label: 'Help centre', section: 'Help & legal', icon: 'help', keywords: 'faq support contact questions', target: { kind: 'route', href: '/help' } },
   { id: 'support', label: 'Support centre', section: 'Help & legal', icon: 'chat', keywords: 'cases resolution disputes claims', target: { kind: 'route', href: '/support' } },

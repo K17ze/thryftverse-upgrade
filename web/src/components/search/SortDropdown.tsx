@@ -141,7 +141,7 @@ export function SortDropdown({ value, onChange }: SortDropdownProps) {
         aria-label={`Sort results, currently ${current.label}`}
         // Vinted "Sort by ⌄" parity — the trigger wears the same
         // thin-outline chip grammar as the rest of the results chrome
-        // (OutlineChip); the chevron carries the dropdown meaning.
+        // (ui/Chip); the chevron carries the dropdown meaning.
         className="pressable inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-body font-medium text-text-primary hover:border-text-muted"
       >
         <Icon name="sort" size={16} />

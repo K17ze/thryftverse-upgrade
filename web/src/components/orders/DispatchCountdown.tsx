@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 
 type Urgency = 'normal' | 'warning' | 'urgent' | 'overdue';
 
@@ -29,11 +29,12 @@ function formatCountdown(ms: number): string {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 }
 
-const TONE: Record<Urgency, { box: string; ink: string }> = {
-  normal: { box: 'bg-surface-alt border-border', ink: 'text-text-primary' },
-  warning: { box: 'bg-warning-subtle border-warning-border', ink: 'text-warning-text' },
-  urgent: { box: 'bg-danger-subtle border-danger-border', ink: 'text-danger-text' },
-  overdue: { box: 'bg-danger-subtle border-danger-border', ink: 'text-danger-text' },
+// Notice carries the tone ink; 'normal' keeps primary ink like before.
+const TONE: Record<Urgency, { tone: 'neutral' | 'warning' | 'danger'; ink: string }> = {
+  normal: { tone: 'neutral', ink: 'text-text-primary' },
+  warning: { tone: 'warning', ink: 'text-warning-text' },
+  urgent: { tone: 'danger', ink: 'text-danger-text' },
+  overdue: { tone: 'danger', ink: 'text-danger-text' },
 };
 
 export function DispatchCountdown({
@@ -58,10 +59,9 @@ export function DispatchCountdown({
 
   if (!Number.isFinite(deadlineMs)) {
     return (
-      <div className="flex items-center gap-2 rounded-md border border-border bg-surface-alt px-4 py-2.5">
-        <Icon name="clock" size={14} className="text-text-muted" />
+      <Notice tone="neutral" icon="clock">
         <p className="text-caption text-text-muted">Dispatch deadline unavailable</p>
-      </div>
+      </Notice>
     );
   }
 
@@ -70,20 +70,23 @@ export function DispatchCountdown({
   const tone = TONE[urgency];
 
   return (
-    <div className={`flex items-center gap-2 rounded-md border px-4 py-2.5 ${tone.box}`}>
-      <Icon
-        name={urgency === 'overdue' ? 'alert' : 'clock'}
-        size={14}
-        className={tone.ink}
-      />
-      <p className={`flex-1 text-caption font-medium ${tone.ink}`}>
-        {urgency === 'overdue' ? 'Dispatch overdue' : 'Dispatch within'}
-      </p>
-      {urgency !== 'overdue' ? (
-        <p className={`tnum text-body font-semibold ${tone.ink}`}>
-          {formatCountdown(msRemaining)}
+    <Notice tone={tone.tone} icon={urgency === 'overdue' ? 'alert' : 'clock'}>
+      <div className="flex items-center gap-2">
+        <p className={`flex-1 text-caption font-medium ${tone.ink}`}>
+          {urgency === 'overdue' ? 'Dispatch overdue' : 'Dispatch within'}
         </p>
-      ) : null}
-    </div>
+        {urgency !== 'overdue' ? (
+          // role="timer" + aria-live="off" — the ticking label never
+          // announces itself every second (the ClientTime contract).
+          <p
+            role="timer"
+            aria-live="off"
+            className={`tnum text-body font-semibold ${tone.ink}`}
+          >
+            {formatCountdown(msRemaining)}
+          </p>
+        ) : null}
+      </div>
+    </Notice>
   );
 }

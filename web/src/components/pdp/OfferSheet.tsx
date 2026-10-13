@@ -221,7 +221,7 @@ export function OfferSheet({
             />
           ) : (
             <div className="flex gap-2">
-              <Button variant="secondary" size="lg" onClick={() => setReviewing(false)} disabled={busy}>
+              <Button variant="outline" size="lg" onClick={() => setReviewing(false)} disabled={busy}>
                 Back
               </Button>
               <Button

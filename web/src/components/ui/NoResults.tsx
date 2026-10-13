@@ -38,6 +38,10 @@ export interface NoResultsProps {
   alternatives?: ReadonlyArray<{ label: string; href: string }>;
   /** Reduced padding for panes narrower than a full screen. */
   compact?: boolean;
+  /** Opt the root into role="status" — for zero-result states that mount
+   *  as a live update (a settled query/filter). A first-paint static
+   *  empty isn't an update, so it stays off by default. */
+  announce?: boolean;
 }
 
 export function NoResults({
@@ -49,10 +53,11 @@ export function NoResults({
   onReset,
   alternatives = [],
   compact,
+  announce = false,
 }: NoResultsProps) {
   return (
     <div
-      role="status"
+      role={announce ? 'status' : undefined}
       className={`flex flex-col items-center px-6 text-center ${compact ? 'py-12' : 'py-24'}`}
     >
       <Icon name={icon} size={32} className="mb-4 text-text-muted" />
@@ -63,7 +68,7 @@ export function NoResults({
         <p className="mt-1.5 max-w-copy text-body text-text-secondary">{hint}</p>
       ) : null}
       {resetLabel && onReset ? (
-        <Button variant="secondary" size="md" className="mt-5" onClick={onReset}>
+        <Button variant="outline" size="md" className="mt-5" onClick={onReset}>
           {resetLabel}
         </Button>
       ) : null}

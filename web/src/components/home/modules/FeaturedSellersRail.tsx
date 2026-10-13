@@ -23,7 +23,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/profile/FollowButton';
 import { formatCount } from '@/lib/utils/format';
-import { ModuleSection } from './ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
@@ -76,8 +76,8 @@ function SellerCell({ seller }: { seller: SellerCardData }) {
   );
 }
 
-export function FeaturedSellersRail() {
-  const live = useFeaturedSellers();
+export function FeaturedSellersRail({ renderSection, enabled = true }: ModuleCompositionProps = {}) {
+  const live = useFeaturedSellers(6, enabled);
 
   const sellers: SellerCardData[] = LIVE
     ? (live.data ?? []).map((s) => ({
@@ -99,9 +99,8 @@ export function FeaturedSellersRail() {
         listingCount: u.listingCount,
       }));
 
-  if (sellers.length === 0) return null;
   return (
-    <ModuleSection title="Featured sellers" moduleId="featured-sellers">
+    <ModuleSection available={enabled && sellers.length > 0} renderSection={renderSection} title="Featured sellers" moduleId="featured-sellers">
       <Rail label="Featured sellers">
         {sellers.map((seller) => (
           <SellerCell key={seller.username} seller={seller} />

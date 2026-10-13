@@ -46,15 +46,18 @@ function ReplayCard({
   const seller = liveSellerOf(s);
   return (
     <article className={`group relative ${className}`}>
+      {/* No aria-label — the name derives from the rendered title +
+          seller handle, so it always contains the visible text (the old
+          "Replay {title} by @{user}" label failed label-content-name-
+          mismatch: "by" and "@" reorder what the card prints). */}
       <Link
         href={`/live/${encodeURIComponent(s.id)}/replay`}
-        aria-label={`Replay ${s.title}${seller?.username ? ` by @${seller.username}` : ''}`}
         className="pressable block w-full text-left"
       >
         <div className="relative aspect-product w-full overflow-hidden rounded-lg bg-surface-alt">
           <AppImage
             src={s.coverUri}
-            alt={s.title}
+            alt=""
             fill
             className="h-full w-full"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"

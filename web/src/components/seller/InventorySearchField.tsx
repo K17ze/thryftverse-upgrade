@@ -2,10 +2,14 @@
 
 /**
  * InventorySearchField — title/brand search over the management shelf,
- * mobile InventorySearchBar parity. One quiet input; the × clears.
+ * mobile InventorySearchBar parity. One ScopedSearchField — the shared
+ * scoped-search grammar (leading icon, clear affordance while the
+ * value is non-empty). The canonical h-9 rung: the field owns its own
+ * row under the management toolbar, so nothing aligns against the old
+ * h-11.
  */
 
-import { Icon } from '@/components/ui/Icon';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 
 interface InventorySearchFieldProps {
   value: string;
@@ -19,30 +23,11 @@ export function InventorySearchField({
   placeholder = 'Search title or brand',
 }: InventorySearchFieldProps) {
   return (
-    <div className="relative">
-      <Icon
-        name="search"
-        size={16}
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-      />
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label="Search your listings"
-        className="h-11 w-full rounded-md border border-border bg-surface pl-9 pr-9 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
-      />
-      {value ? (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          aria-label="Clear search"
-          className="pressable absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted hover:text-text-primary"
-        >
-          <Icon name="close" size={14} />
-        </button>
-      ) : null}
-    </div>
+    <ScopedSearchField
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      aria-label="Search your listings"
+    />
   );
 }

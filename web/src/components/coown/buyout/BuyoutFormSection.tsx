@@ -149,7 +149,7 @@ export function BuyoutFormSection({
           </p>
           <div className="mt-6 flex justify-end gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               disabled={submitting}
               onClick={onCloseConfirm}

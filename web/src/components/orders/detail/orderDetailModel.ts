@@ -162,7 +162,7 @@ export function buildOrderSheetActions({
     {
       key: 'view_listing',
       label: 'View listing',
-      icon: 'tag',
+      icon: 'inventory',
       variant: 'default',
       onPress: () => {
         if (order?.listingId) {

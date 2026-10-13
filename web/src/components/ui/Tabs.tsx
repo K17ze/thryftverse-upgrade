@@ -29,7 +29,7 @@
  */
 
 import Link from 'next/link';
-import { useRef } from 'react';
+import { onTablistKeyDown } from './rovingTabindex';
 
 export interface TabItem<T extends string> {
   key: T;
@@ -75,7 +75,6 @@ export function Tabs<T extends string>({
   idBase,
 }: TabsProps<T>) {
   const linkMode = tabs.length > 0 && tabs.every((t) => typeof t.href === 'string');
-  const railRef = useRef<HTMLDivElement | null>(null);
   // When no tab matches `active` (e.g. a secondary selection owns the
   // view), the first tab keeps the rail keyboard-reachable.
   const activeIndex = Math.max(
@@ -86,29 +85,8 @@ export function Tabs<T extends string>({
   // Roving-tabindex tablist: arrows move selection AND focus (automatic
   // activation), Home/End jump to the edges.
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (linkMode || tabs.length === 0) return;
-    const current = tabs.findIndex((t) => t.key === active);
-    let next = -1;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      next = (current + 1) % tabs.length;
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      // current is -1 when a non-tab selection owns the view — left
-      // should land on the last tab, not skip to length-2.
-      next = current <= 0 ? tabs.length - 1 : current - 1;
-    } else if (e.key === 'Home') {
-      next = 0;
-    } else if (e.key === 'End') {
-      next = tabs.length - 1;
-    } else {
-      return;
-    }
-    e.preventDefault();
-    const tab = tabs[next];
-    if (!tab) return;
-    onChange?.(tab.key);
-    railRef.current
-      ?.querySelectorAll<HTMLElement>('[role="tab"]')
-      [next]?.focus();
+    if (linkMode) return;
+    onTablistKeyDown(e, tabs, active, (key) => onChange?.(key));
   };
 
   const items = tabs.map((t, i) => {
@@ -177,7 +155,6 @@ export function Tabs<T extends string>({
           aria-label={ariaLabel}
           className={railClass}
           onKeyDown={onKeyDown}
-          ref={railRef}
         >
           {items}
         </div>

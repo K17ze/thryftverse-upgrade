@@ -1,8 +1,9 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { IconButton } from '@/components/ui/IconButton';
 import {
   onRovingKeyDown,
+  onTablistKeyDown,
   rovingTabIndex,
 } from '@/components/ui/rovingTabindex';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
@@ -75,32 +76,11 @@ export function HomeControlBar({
     MODE_TABS.findIndex((t) => t.key === mode),
     0,
   );
-  const modeRailRef = useRef<HTMLDivElement | null>(null);
 
   // Automatic activation — arrows move selection AND focus, Home/End
   // jump to the edges. Identical keymap to ui/Tabs' state mode.
-  const onModeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const current = MODE_TABS.findIndex((t) => t.key === mode);
-    let next = -1;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      next = (current + 1) % MODE_TABS.length;
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      next = current <= 0 ? MODE_TABS.length - 1 : current - 1;
-    } else if (e.key === 'Home') {
-      next = 0;
-    } else if (e.key === 'End') {
-      next = MODE_TABS.length - 1;
-    } else {
-      return;
-    }
-    e.preventDefault();
-    const tab = MODE_TABS[next];
-    if (!tab) return;
-    onSelectMode(tab.key);
-    modeRailRef.current
-      ?.querySelectorAll<HTMLElement>('[role="tab"]')
-      [next]?.focus();
-  };
+  const onModeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) =>
+    onTablistKeyDown(e, MODE_TABS, mode, onSelectMode);
 
   return (
     // Pinned under the masthead; retreats on committed scroll-down and
@@ -112,7 +92,6 @@ export function HomeControlBar({
         role="tablist"
         aria-label="Feed mode"
         onKeyDown={onModeKeyDown}
-        ref={modeRailRef}
         className="no-scrollbar flex shrink-0 overflow-x-auto lg:overflow-visible"
       >
         {MODE_TABS.map((t, i) => {

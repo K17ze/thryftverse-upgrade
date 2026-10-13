@@ -17,8 +17,8 @@
 import { useMemo } from 'react';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import { DATA_MODE } from '@/lib/api/client';
-import { OutlineChip } from '@/components/search/OutlineChip';
-import { ModuleSection } from './ModuleSection';
+import { Chip } from '@/components/ui/Chip';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 import { Rail } from '@/components/ui/Rail';
 
 const isLive = DATA_MODE === 'live';
@@ -54,11 +54,12 @@ function topBrands(units: DiscoveryFeedUnit[]): BrandChip[] {
     .slice(0, MAX_BRANDS);
 }
 
-export function TrendingBrandsRail({ units }: { units: DiscoveryFeedUnit[] }) {
+export function TrendingBrandsRail({ units, renderSection, enabled = true }: { units: DiscoveryFeedUnit[] } & ModuleCompositionProps) {
   const brands = useMemo(() => topBrands(units), [units]);
-  if (brands.length === 0) return null;
   return (
     <ModuleSection
+      available={enabled && brands.length > 0}
+      renderSection={renderSection}
       title="Trending brands"
       href="/browse"
       moduleId="trending-brands"
@@ -73,7 +74,7 @@ export function TrendingBrandsRail({ units }: { units: DiscoveryFeedUnit[] }) {
               an overriding label that restates the same words in a
               different order trips label-content-name-mismatch
               (EntryBand's lesson). */}
-          <OutlineChip
+          <Chip
             href={`/browse?${new URLSearchParams({ brand: brand.name }).toString()}`}
           >
             {brand.name}
@@ -84,7 +85,7 @@ export function TrendingBrandsRail({ units }: { units: DiscoveryFeedUnit[] }) {
                 {brand.count}
               </span>
             ) : null}
-          </OutlineChip>
+          </Chip>
           </div>
         ))}
       </Rail>

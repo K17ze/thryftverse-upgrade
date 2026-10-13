@@ -205,7 +205,7 @@ export function AuctionsContentArea({
             </button>
           ) : (
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               onClick={onLoadMore}
               disabled={isFetchingNextPage}

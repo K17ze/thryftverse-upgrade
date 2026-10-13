@@ -28,7 +28,7 @@ export function DemandTerminalState({ demand }: { demand: SellerVerificationDema
         <p className="mt-1.5 max-w-copy text-body text-text-secondary">{copy}</p>
         <div className="mt-8 flex w-full max-w-copy flex-col gap-2.5">
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             fullWidth
             onClick={() => router.push(`/co-own/${demand.assetId}`)}

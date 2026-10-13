@@ -72,7 +72,7 @@ export function PdpActions({
         <Badge variant="neutral" icon="pricetag" className="self-start">
           This is your listing
         </Badge>
-        <Button variant="secondary" size="lg" fullWidth icon="edit" onClick={() => router.push('/sell')}>
+        <Button variant="outline" size="lg" fullWidth icon="edit" onClick={() => router.push('/sell')}>
           Manage listing
         </Button>
         <OfferToLikers listing={listing} />
@@ -92,7 +92,7 @@ export function PdpActions({
         <p className="text-caption text-text-secondary">
           This item has sold — similar pieces are below.
         </p>
-        <Button variant="secondary" size="lg" fullWidth onClick={() => router.push(similarHref)}>
+        <Button variant="outline" size="lg" fullWidth onClick={() => router.push(similarHref)}>
           Browse similar items
         </Button>
         {/* The second way out of a dead end, and the one the taxonomy can't
@@ -133,7 +133,7 @@ export function PdpActions({
           {effectiveStateCopy.label}
         </Badge>
         <p className="text-caption text-text-secondary">{effectiveStateCopy.subtitle}</p>
-        <Button variant="secondary" size="lg" fullWidth onClick={() => router.push(similarHref)}>
+        <Button variant="outline" size="lg" fullWidth onClick={() => router.push(similarHref)}>
           Browse similar items
         </Button>
         {canMessage && !sellerBlocked ? (
@@ -213,7 +213,7 @@ export function PdpActions({
 
         {!activeOffer ? (
           <Button
-            variant="secondary"
+            variant="outline"
             size="lg"
             className="min-w-0 flex-1"
             icon="offer"

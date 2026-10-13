@@ -45,6 +45,20 @@ export function timeAgo(iso: string | undefined): string {
   });
 }
 
+/** Offer-expiry countdown grammar — minute/hour/day rungs landing on
+ *  "Expired". The single formatter every offer deadline reads through
+ *  (offers list rows, inbox offer cards, the confirm sheet) so they all
+ *  print the same deadline the same way. */
+export function formatOfferTimeLeft(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return 'Expired';
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${Math.max(1, minutes)}m left`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}h ${minutes % 60}m left`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h left`;
+}
+
 export function formatDate(iso: string | undefined): string {
   if (!iso) return '';
   // UTC-pinned — see timeAgo's absolute branch for the hydration contract.

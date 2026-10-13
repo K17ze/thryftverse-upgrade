@@ -38,11 +38,13 @@
  * a nextCursor; the honest end marker only shows when it doesn't.
  */
 
-import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
 import { MasonrySkeleton } from '@/components/feed/masonry/MasonrySkeleton';
+import { useDiscoveryFeedLayout } from '@/components/feed/useDiscoveryFeedLayout';
+import { DiscoveryFeedBranch, type DiscoveryFeedBand } from '@/components/feed/DiscoveryFeedBranch';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { ListEnd } from '@/components/ui/ListEnd';
@@ -98,10 +100,7 @@ interface HomeFeedProps {
 /** Module bands keyed by the feed position (unit count) they follow.
  *  Bands that read the units (FreshDrops) take them as a prop; the rest
  *  own their data and ignore it. */
-const MODULE_BANDS: {
-  after: number;
-  Module: React.ComponentType<{ units: DiscoveryFeedUnit[] }>;
-}[] = [
+const MODULE_BANDS: DiscoveryFeedBand[] = [
   { after: 8, Module: RecentlyViewedRail },
   { after: 16, Module: EndingSoonRail },
   { after: 24, Module: FreshDropsRail },
@@ -179,6 +178,7 @@ export function HomeFeed({
   storyRail,
 }: HomeFeedProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const { ref: feedRef, bands } = useDiscoveryFeedLayout(units, columns, MODULE_BANDS, { preserveShortTailBreak: true });
 
   // Infinite scroll — the sentinel sits ahead of the end marker so the
   // next page starts arriving before the marker reaches the viewport.
@@ -198,34 +198,9 @@ export function HomeFeed({
     return () => io.disconnect();
   }, [hasMore, onLoadMore, loadMoreError]);
 
-  // Every module boundary lands on a whole column row at desktop — a
-  // mid-row breakpoint leaves empty cells beside the rail while the feed
-  // still has stock. Mobile keeps the authored 8-unit cadence; equal
-  // boundaries (wider-than-band columns) dedupe to one slot.
-  const bands = useMemo(() => {
-    if (columns < 4) return MODULE_BANDS;
-    const rounded = MODULE_BANDS.map((band) => ({
-      ...band,
-      after: Math.ceil(band.after / columns) * columns,
-    }));
-    return rounded.filter(
-      (band, index) => index === 0 || band.after !== rounded[index - 1].after,
-    );
-  }, [columns]);
-
-  // Split the feed at the module breakpoints → chunks interleaved with bands.
-  const chunks = useMemo(() => {
-    const bounds = [0, ...bands.map((m) => m.after), units.length];
-    const out: DiscoveryFeedUnit[][] = [];
-    for (let i = 0; i < bounds.length - 1; i++) {
-      out.push(units.slice(bounds[i], bounds[i + 1]));
-    }
-    return out;
-  }, [units, bands]);
-
   if (isLoading) {
     return (
-      <div className="flex flex-col">
+      <div ref={feedRef} className="flex flex-col">
         <HomeFeedSkeleton hasLead={lead != null} columns={columns} />
         {discoveryBreak}
         {storyRail}
@@ -237,7 +212,7 @@ export function HomeFeed({
     // Honest state leads — the error owns the opening viewport; the lead
     // (independently sourced) and session memory stay reachable below.
     return (
-      <div className="flex flex-col">
+      <div ref={feedRef} className="flex flex-col">
         <EmptyState
           icon="warning"
           title="Couldn’t load the feed"
@@ -258,7 +233,7 @@ export function HomeFeed({
     // Honest empty leads; session memory and the lead stay reachable
     // below it when they have entries.
     return (
-      <div className="flex flex-col">
+      <div ref={feedRef} className="flex flex-col">
         {refreshError ? (
           <RefreshErrorBanner onRetry={onRefreshRetry} />
         ) : null}
@@ -281,46 +256,11 @@ export function HomeFeed({
   }
 
   return (
-    <div className="flex flex-col">
+    <div ref={feedRef} className="flex flex-col">
       {refreshError ? (
         <RefreshErrorBanner onRetry={onRefreshRetry} />
       ) : null}
-      {chunks.map((chunk, i) => {
-        const band = i < bands.length ? bands[i] : null;
-        const showBand = band !== null && units.length > band.after;
-        if (chunk.length === 0 && !showBand) return null;
-        return (
-          <Fragment key={i}>
-            {chunk.length > 0 ? (
-              // Priority budget: exactly one preloaded image per page —
-              // the first cell of the first chunk's grid. Later chunks
-              // (and every module rail) leave the budget untouched.
-              <div className="px-2.5 sm:px-4 lg:px-2">
-                <MasonryGrid units={chunk} columns={columns} prioritizeFirst={i === 0} showSeller />
-              </div>
-            ) : null}
-            {/* Lead zone lands after the first chunk — the wall opens
-                the surface; spotlight + entry facets are the editorial
-                break ahead of the supplementary bands. */}
-            {i === 0 && chunk.length > 0 ? lead : null}
-            {i === 0 && chunk.length > 0 ? discoveryBreak : null}
-            {/* Short selections still retain access to stories. */}
-            {(i === 1 || (i === 0 && units.length <= bands[0].after)) && chunk.length > 0 ? storyRail : null}
-            {showBand ? (
-              // Offscreen module bands skip layout/paint; `auto` swaps
-              // the estimate for the real height after first render.
-              <div
-                style={{
-                  contentVisibility: 'auto',
-                  containIntrinsicSize: 'auto 360px',
-                }}
-              >
-                <band.Module units={units} />
-              </div>
-            ) : null}
-          </Fragment>
-        );
-      })}
+      <DiscoveryFeedBranch units={units} columns={columns} bands={bands} lead={lead} discoveryBreak={discoveryBreak} storyRail={storyRail} />
 
       {/* Tail: sentinel while more pages exist, honest end marker at the
           terminus, inline retry if a page-append failed. */}

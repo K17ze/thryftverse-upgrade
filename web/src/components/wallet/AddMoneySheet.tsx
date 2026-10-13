@@ -17,16 +17,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Sheet } from '@/components/ui/Sheet';
 import { useTimeoutRef } from '@/lib/hooks/useTimeoutRef';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Spinner } from '@/components/ui/Spinner';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { formatPrice } from '@/lib/utils/format';
+import { CURRENCIES } from '@/lib/constants/currencies';
 import type { WalletLedgerEntry } from './ledgerViewModel';
 import type { WalletData } from './useWalletData';
 import { walletKeys } from './walletKeys';
-import { round2 } from './convertViewModel';
+import { round2, sanitizeAmount } from './convertViewModel';
 
 interface AddMoneySheetProps {
   open: boolean;
@@ -49,7 +51,7 @@ const DEPOSIT_METHODS: {
     id: 'bank_transfer',
     name: 'Instant Bank Transfer (Open Banking)',
     subtitle: 'Direct from Barclays, Monzo, HSBC, Revolut',
-    icon: 'store',
+    icon: 'send',
     feeText: 'Free',
     speed: 'Instant',
     recommended: true,
@@ -95,11 +97,16 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
   const { scheduleTimeout } = useTimeoutRef();
 
   // No top-up endpoint exists — this sheet is a fixture-mode demo surface
-  // and must never mount against the live wallet (same guard as
-  // WalletSheets.TopUpSheet).
+  // and must never mount against the live wallet.
   if (DATA_MODE === 'live') return null;
 
   const numericAmount = Number(amountStr) || 0;
+  // The deposit field prefixes the wallet's own currency symbol — never a
+  // hardcoded £; unknown codes fall back to the ISO code itself.
+  const currencySymbol =
+    (CURRENCIES as Record<string, { symbol?: string }>)[
+      currency.trim().toUpperCase()
+    ]?.symbol ?? currency;
   const selectedMethod = DEPOSIT_METHODS.find((m) => m.id === method)!;
   const feeAmount = method === 'card' ? round2(numericAmount * 0.015) : 0;
   const totalCharge = round2(numericAmount + feeAmount);
@@ -142,7 +149,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
   };
 
   return (
-    <Sheet open={open} onClose={resetAndClose} title="Add Money to Wallet" maxWidth={520}>
+    <Sheet open={open} onClose={resetAndClose} title="Add money to wallet" maxWidth={520}>
       <div className="px-5 py-5">
         {step === 'input' && (
           <div>
@@ -153,36 +160,29 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
               </label>
               <div className="relative mt-2 flex items-center">
                 <span className="pointer-events-none absolute left-4 text-screen-title font-semibold text-text-secondary">
-                  £
+                  {currencySymbol}
                 </span>
                 <input
                   id="deposit-amount"
-                  type="number"
-                  min="5"
-                  max="10000"
-                  step="any"
                   value={amountStr}
-                  onChange={(e) => setAmountStr(e.target.value)}
+                  onChange={(e) => setAmountStr(sanitizeAmount(e.target.value))}
+                  inputMode="decimal"
                   className="tnum h-16 w-full rounded-md border border-border bg-input pl-10 pr-4 text-screen-title font-bold text-text-primary focus:border-brand"
                   placeholder="0.00"
                 />
               </div>
 
               {/* Preset chips */}
-              <div className="mt-3 grid grid-cols-4 gap-2">
+              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick amounts">
                 {PRESETS.map((p) => (
-                  <button
+                  <Chip
                     key={p}
-                    type="button"
+                    selected={numericAmount === p}
                     onClick={() => setAmountStr(String(p))}
-                    className={`pressable tnum h-10 rounded-md border text-caption font-semibold transition-colors ${
-                      numericAmount === p
-                        ? 'border-text-primary text-text-primary'
-                        : 'border-border text-text-secondary hover:text-text-primary'
-                    }`}
+                    aria-label={`Deposit ${formatPrice(p, currency)}`}
                   >
-                    +{formatPrice(p, currency)}
-                  </button>
+                    <span className="tnum">+{formatPrice(p, currency)}</span>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -266,9 +266,8 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
               </div>
             </div>
 
-            {/* Demo disclosure — the same honesty bar WalletSheets sets:
-                no payment rail exists, so nothing here can be mistaken for
-                a real deposit. */}
+            {/* Demo disclosure — no payment rail exists, so nothing here
+                can be mistaken for a real deposit. */}
             <p className="mt-4 flex items-start gap-1.5 text-caption text-text-muted">
               <Icon name="info" size={14} className="mt-0.5 shrink-0" />
               Demo balance — no money moves. Top-ups need a payment connection this

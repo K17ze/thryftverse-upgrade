@@ -123,15 +123,16 @@ export function LiveProductRail({ session }: LiveProductRailProps) {
             role="listitem"
             className="flex w-60 shrink-0 items-center gap-2.5 rounded-lg bg-overlay/90 p-2 sm:w-63"
           >
+            {/* Name from content — title + price are the visible text;
+                an em-dash-joined label fails label-content-name-mismatch. */}
             <Link
               href={`/item/${l.id}`}
-              aria-label={`${l.title} — ${formatPrice(l.price)}`}
               className="pressable flex min-w-0 flex-1 items-center gap-2.5"
             >
               <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
                 <AppImage
                   src={l.image}
-                  alt={l.title}
+                  alt=""
                   fill
                   sizes="48px"
                   className="h-full w-full"

@@ -34,7 +34,7 @@ const KIND_DISPLAY: Record<
   WalletLedgerEntry['kind'],
   { label: string; icon: AppIconName }
 > = {
-  sale: { label: 'Sale proceed', icon: 'arrowUp' },
+  sale: { label: 'Sale proceeds', icon: 'arrowUp' },
   purchase: { label: 'Order purchase', icon: 'bag' },
   topup: { label: 'Wallet deposit', icon: 'card' },
   withdrawal: { label: 'Bank withdrawal', icon: 'payout' },
@@ -90,7 +90,7 @@ export function TransactionDetailDrawer({
   const link = sourceLink(entry);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Transaction Details" maxWidth={480}>
+    <Sheet open={open} onClose={onClose} title="Transaction details" maxWidth={480}>
       <div className="px-5 py-6">
         {/* Amount display header */}
         <div className="border-b border-border-subtle pb-6 text-center">
@@ -139,12 +139,6 @@ export function TransactionDetailDrawer({
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between py-3">
-              <dt className="text-body text-text-secondary">Status</dt>
-              <dd className="text-body text-text-primary">
-                {isPending ? 'Pending' : 'Posted'}
               </dd>
             </div>
             <div className="flex items-baseline justify-between py-3">

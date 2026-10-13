@@ -44,7 +44,7 @@
 // boundaries and exist so a slow surface cannot hide inside a favourable delta.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { BASE_URL, launchBrowser, openSurface, settle } from './_chrome.mjs';
+import { BASE_URL, launchBrowser, openSurface } from './_chrome.mjs';
 import { parseSurfaceArg } from './_visual-surfaces.mjs';
 
 const HARNESS_VERSION = '2';
@@ -224,10 +224,6 @@ writeFileSync(path.join(outDir, 'perf-report.json'), `${JSON.stringify(doc, null
 console.log(`\n${rows.length} surfaces measured · ${growths} growth breaches (>${(GROWTH_LIMIT * 100).toFixed(0)}%) · ${breaches} absolute breaches`);
 console.log('report: research/audit-views/perf-current/perf-report.json');
 process.exit(growths || breaches ? 1 : 0);
-
-function round2(value) {
-  return Math.round(Number(value) * 100) / 100;
-}
 
 /**
  * Everything the gate knows about one surface, read inside the page. Asset cost

@@ -128,7 +128,7 @@ export default function SellerPromotionsPage() {
 
           {rows.length > 0 ? (
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               icon="plus"
               className="mt-6"

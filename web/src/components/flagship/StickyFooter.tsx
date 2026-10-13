@@ -9,7 +9,7 @@
  *
  *   <StickyFooter
  *     actions={[
- *       { label: t('common.buttons.cancel'), onClick: onClose, variant: 'secondary' },
+ *       { label: t('common.buttons.cancel'), onClick: onClose, variant: 'outline' },
  *       { label: 'Publish', onClick: onPublish, loading: publishing },
  *     ]}
  *     layout="row"
@@ -24,7 +24,7 @@ import type { AppIconName } from '@/components/ui/Icon';
 export interface FooterAction {
   label: string;
   onClick: () => void;
-  variant?: 'primary' | 'secondary' | 'quiet' | 'outline' | 'danger';
+  variant?: 'primary' | 'quiet' | 'outline' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   disabled?: boolean;
   loading?: boolean;

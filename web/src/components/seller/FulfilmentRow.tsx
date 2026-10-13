@@ -5,6 +5,10 @@
  * service + deadline, then the stage action. Overdue takes the danger
  * accent. Posted/delivered rows keep the tracking number visible at every
  * width (it's the job's proof) with a copy affordance for the carrier app.
+ * The two recovery affordances ("Need more time?", "Already dropped
+ * off?") sit behind a quiet kebab — a labelled-but-unposted job can
+ * offer them alongside the primary actions and the cell must not stack
+ * five controls.
  */
 
 import Link from 'next/link';
@@ -12,6 +16,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { FulfilmentRowMenu } from './FulfilmentRowMenu';
 import { useToast } from '@/components/ui/Toast';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
 import type { FulfilmentJob } from '@/lib/data/fixtures-seller';
@@ -124,7 +129,7 @@ export function FulfilmentRow({
         ) : null}
       </span>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 lg:w-60">
+      <div className="flex shrink-0 items-center justify-end gap-2 lg:w-64">
         {job.stage === 'to-post' ? (
           <span className="flex flex-col items-end gap-1.5">
             <span className="flex items-center gap-2">
@@ -139,6 +144,15 @@ export function FulfilmentRow({
               >
                 Mark posted
               </Button>
+              {/* Recovery affordances behind a quiet kebab — offered only
+                  while the row hasn't already settled them (pending
+                  proposal / asserted handoff state below instead). */}
+              <FulfilmentRowMenu
+                job={job}
+                onExtendDeadline={pending ? undefined : onExtendDeadline}
+                onAssertHandoff={job.handoffAssertedAt ? undefined : onAssertHandoff}
+                assertDisabled={isMarking}
+              />
             </span>
             {/* Drop-off code — a label already minted this job's tracking
                 reference, so there's a scannable code to show. */}
@@ -152,41 +166,23 @@ export function FulfilmentRow({
                 Drop-off code
               </button>
             ) : null}
-            {/* Extension affordance mirrors the native quiet toggle — while
-                a proposal awaits the buyer the row states it instead of
-                offering a second one. */}
+            {/* Extension state — while a proposal awaits the buyer the
+                row states it instead of offering a second one (the
+                affordance itself lives in the kebab above). */}
             {pending ? (
               <span className="text-right text-meta text-text-muted">
                 {pendingDeadline
                   ? `Extension requested · dispatch by ${pendingDeadline} · awaiting buyer`
                   : 'Extension requested · awaiting buyer'}
               </span>
-            ) : onExtendDeadline ? (
-              <button
-                type="button"
-                onClick={() => onExtendDeadline(job)}
-                className="pressable -mb-0.5 rounded-md px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:text-text-primary"
-              >
-                Need more time?
-              </button>
             ) : null}
-            {/* Handoff claim — recorded? the row states the waiting-on-
-                scan truth; not recorded? the recovery affordance opens
-                the dispatch sheet's quiet path (the claim never moves
-                the order to dispatched). */}
+            {/* Handoff state — once the claim is recorded the row states
+                the waiting-on-scan truth; the claim never moves the order
+                to dispatched. */}
             {job.handoffAssertedAt ? (
               <span className="text-right text-meta text-text-muted">
                 Dropped off — waiting for the carrier scan
               </span>
-            ) : onAssertHandoff ? (
-              <button
-                type="button"
-                onClick={() => onAssertHandoff(job)}
-                disabled={isMarking}
-                className="pressable -mb-0.5 rounded-md px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:text-text-primary disabled:opacity-50"
-              >
-                Already dropped off?
-              </button>
             ) : null}
           </span>
         ) : (

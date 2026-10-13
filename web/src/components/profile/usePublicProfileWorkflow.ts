@@ -45,14 +45,17 @@ export function usePublicProfileWorkflow() {
 
   const {
     data: listings,
-    isLoading: listingsLoading,
+    isPending: listingsLoading,
+    isError: listingsError,
+    isFetching: listingsFetching,
+    refetch: retryListings,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
     fetchNextPage,
   } = useSellerListingsPaged(user?.id ?? '');
 
-  const { data: reviews, isLoading: reviewsLoading } = useReviews(user?.id ?? '');
+  const { data: reviews, isPending: reviewsLoading, isError: reviewsError, isFetching: reviewsFetching, refetch: retryReviews } = useReviews(user?.id ?? '');
   const { data: reviewSummary } = useReviewSummary(user?.id ?? '');
 
   // Seller trust evidence (native UserProfileScreen parity) — GET /sellers/:id
@@ -83,6 +86,8 @@ export function usePublicProfileWorkflow() {
         : LOOKS.filter((l) => l.creatorId === user?.id),
     [looksQuery.data, user?.id],
   );
+  const looksLoading = DATA_MODE === 'live' && looksQuery.isPending;
+  const looksError = DATA_MODE === 'live' && looksQuery.isError;
 
   const boardsQuery = useOwnerBoards(user?.id ?? '', false, aggregate?.canViewSocialContent !== false);
   const boards = boardsQuery.boards;
@@ -128,22 +133,22 @@ export function usePublicProfileWorkflow() {
           },
         ]
       : []),
-    ...(canViewSocial && looks.length > 0
-      ? [{ key: 'looks' as const, label: 'Looks', count: looks.length }]
+    ...(canViewSocial && (looks.length > 0 || looksLoading || looksError || tab === 'looks')
+      ? [{ key: 'looks' as const, label: 'Looks', count: looksLoading || looksError ? undefined : looks.length }]
       : []),
-    ...(canViewSocial && (boards.length > 0 || boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore)
+    ...(canViewSocial && (boards.length > 0 || boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore || tab === 'boards')
       ? [{ key: 'boards' as const, label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boards.length }]
       : []),
     { key: 'about' as const, label: 'About' },
     // Reviews earns a tab only once reviews exist — mobile's tab grammar
     // (`reviewCount > 0` gates the rail); a member with none keeps Items /
     // Sold / About, and the tab counts themselves stay hidden at 0.
-    ...(canViewSocial && ((user?.reviewCount ?? 0) > 0 || reviewRows.length > 0)
+    ...(canViewSocial && ((user?.reviewCount ?? 0) > 0 || reviewRows.length > 0 || reviewsLoading || reviewsError || tab === 'reviews')
       ? [
           {
             key: 'reviews' as const,
             label: 'Reviews',
-            count: reviewsLoading ? undefined : reviewRows.length,
+            count: user?.reviewCount,
           },
         ]
       : []),
@@ -184,6 +189,9 @@ export function usePublicProfileWorkflow() {
     isError,
     refetch,
     listingsLoading,
+    listingsError,
+    listingsFetching,
+    retryListings,
     closetListings,
     forSale,
     soldListings,
@@ -194,11 +202,18 @@ export function usePublicProfileWorkflow() {
     closetMediaPool,
     showMosaic,
     looks,
+    looksLoading,
+    looksError,
+    looksFetching: looksQuery.isFetching,
+    retryLooks: looksQuery.refetch,
     boards,
     boardsQuery,
     reviewRows,
     reviewSummary,
     reviewsLoading,
+    reviewsError,
+    reviewsFetching,
+    retryReviews,
     sellerTrust,
     hasNextPage,
     isFetchingNextPage,

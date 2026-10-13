@@ -16,7 +16,7 @@ import { fetchLooks, fetchMoodboards, type LookWithCounts } from '@/lib/api/serv
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Rail } from '@/components/ui/Rail';
-import { ModuleSection } from '@/components/home/modules/ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from '@/components/home/modules/ModuleSection';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -44,13 +44,12 @@ function LookCard({ look }: { look: Look | LookWithCounts }) {
     <div role="listitem" aria-roledescription="slide" className={itemClass}>
     <Link
       href={`/look/${look.id}`}
-      aria-label={`${title} — look by ${creator?.name ?? 'member'}`}
       className={cardClass}
     >
       <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={look.coverImageUri}
-          alt={title}
+          alt=""
           aspectRatio={look.coverAspectRatio ?? 0.8}
           sizes="(max-width: 640px) 220px, 30vw"
           className="w-full media-zoom"
@@ -80,13 +79,12 @@ function MoodboardCard({ board }: { board: Moodboard }) {
     <div role="listitem" aria-roledescription="slide" className={itemClass}>
     <Link
       href={`/moodboard/${board.id}`}
-      aria-label={`${board.title} — moodboard${pieces > 0 ? `, ${pieces} pieces` : ''}`}
       className={cardClass}
     >
       <div className="relative overflow-hidden rounded-xl bg-surface-alt">
         <AppImage
           src={board.coverUri}
-          alt={board.title}
+          alt=""
           aspectRatio={board.aspectRatio ?? 0.8}
           sizes="(max-width: 640px) 220px, 30vw"
           className="w-full media-zoom"
@@ -107,7 +105,7 @@ function MoodboardCard({ board }: { board: Moodboard }) {
   );
 }
 
-export function LooksMoodboards() {
+export function LooksMoodboards({ enabled = true, renderSection }: ModuleCompositionProps = {}) {
   // Live: authored band composed of real looks + real public boards —
   // the same feeds mobile's editorial band consumes. Public endpoints,
   // so guests see them too; on failure the band hides rather than
@@ -115,7 +113,7 @@ export function LooksMoodboards() {
   const looksQuery = useQuery({
     queryKey: ['explore', 'looks', 'band'],
     queryFn: ({ signal }) => fetchLooks({ sort: 'foryou', limit: 2 }, signal),
-    enabled: LIVE,
+    enabled: enabled && LIVE,
     staleTime: 5 * 60_000,
   });
   const boardsQuery = useQuery({
@@ -123,7 +121,7 @@ export function LooksMoodboards() {
     // The band renders one board — a small page leaves room for the
     // coverless-board drop rule without pulling the default 24.
     queryFn: ({ signal }) => fetchMoodboards({ limit: 6 }, signal),
-    enabled: LIVE,
+    enabled: enabled && LIVE,
     staleTime: 5 * 60_000,
   });
 
@@ -135,11 +133,11 @@ export function LooksMoodboards() {
   // Authored alternation: look → moodboard → look.
   const [firstLook, secondLook] = looks;
   const board = boards[0];
-  if (LIVE && (looksQuery.isLoading || boardsQuery.isLoading)) return null;
-  if (!firstLook && !board) return null;
+  const available = enabled && Boolean(firstLook || board) &&
+    !(LIVE && (looksQuery.isLoading || boardsQuery.isLoading));
 
   return (
-    <ModuleSection title="Looks & moodboards">
+    <ModuleSection available={available} renderSection={renderSection} title="Looks & moodboards">
       {/* Snap-scroll rail below sm, three-up grid from sm — the Rail's
           edge fades/chevrons only ever engage while it actually clips. */}
       <Rail

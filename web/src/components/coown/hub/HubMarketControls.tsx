@@ -1,7 +1,7 @@
 'use client';
 
 import { Chip } from '@/components/ui/Chip';
-import { Icon } from '@/components/ui/Icon';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import {
   HUB_SORTS,
   type HubSortKey,
@@ -33,21 +33,13 @@ export function HubMarketControls({
 }: HubMarketControlsProps) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
-      <div className="relative min-w-44 flex-1">
-        <Icon
-          name="search"
-          size={14}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-        />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={view === 'offerings' ? 'Search offerings' : 'Search markets'}
-          aria-label="Search markets"
-          className="h-9 w-full rounded-md border border-border bg-transparent pl-8 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-text-muted"
-        />
-      </div>
+      <ScopedSearchField
+        value={query}
+        onChange={onQueryChange}
+        placeholder={view === 'offerings' ? 'Search offerings' : 'Search markets'}
+        aria-label="Search markets"
+        className="min-w-44 flex-1"
+      />
       <div
         className="no-scrollbar -mx-1 flex flex-1 gap-2 overflow-x-auto px-1"
         role="group"

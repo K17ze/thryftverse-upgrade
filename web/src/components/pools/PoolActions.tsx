@@ -75,7 +75,7 @@ export function PoolActions({
             pool. You can rejoin while it stays open.
           </p>
           <div className="mt-5 flex gap-2">
-            <Button variant="secondary" fullWidth onClick={() => setConfirming(false)}>
+            <Button variant="outline" fullWidth onClick={() => setConfirming(false)}>
               Keep pool
             </Button>
             <Button variant="primary" fullWidth onClick={doWithdraw}>

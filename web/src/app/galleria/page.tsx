@@ -2,13 +2,20 @@
 
 /**
  * Galleria — the editorial surface, orchestrator only.
- * Cover story hero → featured collections rail → issue table of contents →
- * featured pieces → back-issue archive. Serif + hairlines + space carry the
- * page; all surfaces live in components/galleria.
+ * Cover story hero → the edit (collections) → issue table of contents →
+ * the member's own desk → featured pieces → back-issue archive → colophon.
+ *
+ * Structure is carried by space and by the type roles, not by rules drawn
+ * between sections: a hairline under every heading is the tell of a layout that
+ * was generated rather than set. What a section says about itself is derived
+ * from the payload it is rendering, so no band can claim a cadence, a count or
+ * a contributor the page does not actually hold. All surfaces live in
+ * components/galleria.
  */
 
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   GALLERIA_EDITORIALS,
   GALLERIA_FEATURED_COLLECTIONS,
@@ -25,7 +32,6 @@ import * as listingsService from '@/lib/api/services/listings';
 import { useSession } from '@/lib/session/SessionProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
-import { Icon } from '@/components/ui/Icon';
 import { GalleriaHero } from '@/components/galleria/GalleriaHero';
 import { GalleriaSectionHeader } from '@/components/galleria/GalleriaSectionHeader';
 import { GalleriaCollectionRail } from '@/components/galleria/GalleriaCollectionRail';
@@ -36,6 +42,7 @@ import {
 } from '@/components/galleria/GalleriaFeaturedAssets';
 import { GalleriaArchive } from '@/components/galleria/GalleriaArchive';
 import { GalleriaSkeleton } from '@/components/galleria/GalleriaSkeleton';
+import { GalleriaDeskBand } from '@/components/galleria/desk/GalleriaDeskBand';
 
 const tick = (ms = 320) => new Promise((r) => setTimeout(r, ms));
 
@@ -142,6 +149,22 @@ export default function GalleriaPage() {
   const openCollection = (collection: GalleriaFeaturedCollection) =>
     router.push(`/galleria/collection/${collection.id}`);
 
+  // What the hub is allowed to say about itself, read back off the payload it
+  // is actually holding. A count computed here cannot drift from the bands
+  // beside it, and a contributor named here is a contributor whose work is on
+  // the page — which is the only kind of masthead claim worth printing.
+  const pieceCount = data.collections.reduce(
+    (total, collection) => total + collection.listingIds.length,
+    0,
+  );
+  const deskContributors = new Map<string, string>();
+  for (const story of data.editorials) {
+    const name = (story.author.name || '').trim();
+    if (name && !deskContributors.has(name)) {
+      deskContributors.set(name, (story.author.role || 'Editorial desk').trim());
+    }
+  }
+
   return (
     <div className="pb-20">
       {data.cover ? (
@@ -157,10 +180,11 @@ export default function GalleriaPage() {
               eyebrow="The edit"
               title="Collections"
               aside={
-                <span className="flex items-center gap-1.5">
-                  <Icon name="layers" size={14} />
-                  Curated weekly
-                </span>
+                // A cadence claim ("Curated weekly") is a promise the app does
+                // not keep in data, so it is not a fact this page may print.
+                // What it can print is what it is holding: the count of edits,
+                // and the count of pieces inside them.
+                `${data.collections.length} ${data.collections.length === 1 ? 'edit' : 'edits'} · ${pieceCount} ${pieceCount === 1 ? 'piece' : 'pieces'}`
               }
             />
             <GalleriaCollectionRail collections={data.collections} onOpen={openCollection} />
@@ -186,6 +210,11 @@ export default function GalleriaPage() {
           )}
         </section>
 
+        {/* The member's own desk, after the issue's contents — read the desk's
+            stories first, then see what you have started. Self-omitting for
+            guests, who get the entry point in the colophon instead. */}
+        <GalleriaDeskBand />
+
         {/* Featured pieces — only listing-backed pieces resolve live;
             an empty rail drops the section rather than headlining nothing. */}
         {data.assets.length > 0 ? (
@@ -193,7 +222,9 @@ export default function GalleriaPage() {
             <GalleriaSectionHeader
               eyebrow="The objects"
               title="Featured pieces"
-              aside="Live listings"
+              // Every asset here resolved to a real listing row in both modes,
+              // so the count is a fact about the grid, not a marketing line.
+              aside={`${data.assets.length} ${data.assets.length === 1 ? 'piece' : 'pieces'} you can buy`}
             />
             <GalleriaFeaturedAssets assets={data.assets} />
           </section>
@@ -209,13 +240,35 @@ export default function GalleriaPage() {
           </section>
         ) : null}
 
-        {!isLive ? (
-          <p className="mt-14 flex items-center gap-1.5 text-caption text-text-muted md:mt-20">
-            <Icon name="info" size={14} className="shrink-0" />
-            Preview issue — stories and collections ship as bundled editorial
-            content in this build.
+        {/* Colophon. A printed issue states who wrote it and where its copy
+            came from; a generated page apologises for what it is. This is the
+            former. The contributors named here are the ones whose stories are on
+            the page, and the provenance line says plainly what this build ships
+            instead of framing it as an excuse. It is the guest's entry point to
+            the desk, too — the band above only renders for a signed-in member. */}
+        <footer className="mt-14 md:mt-20">
+          <p className="text-label text-text-muted">The desk</p>
+          {deskContributors.size > 0 ? (
+            <p className="mt-2 max-w-compact text-caption text-text-secondary">
+              Written for this page by{' '}
+              {[...deskContributors.entries()]
+                .map(([name, role]) => `${name} (${role})`)
+                .join(', ')}
+              .
+            </p>
+          ) : null}
+          <p className="mt-2 max-w-compact text-caption text-text-secondary">
+            {isLive
+              ? 'Every story above was published through the editorial desk. Members hold their own drafts at the desk.'
+              : 'The stories, collections and pieces above ship bundled with this build — each one names listings that exist in it.'}
           </p>
-        ) : null}
+          <Link
+            href="/galleria/desk"
+            className="pressable mt-4 inline-block text-caption font-semibold text-text-primary underline-offset-4 hover:underline"
+          >
+            Write for the desk
+          </Link>
+        </footer>
       </div>
     </div>
   );

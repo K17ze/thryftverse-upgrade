@@ -346,7 +346,7 @@ export function OutfitBuilder() {
           </p>
           <div className="mt-5 flex gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
               fullWidth
               onClick={() => setConfirmClear(false)}
             >

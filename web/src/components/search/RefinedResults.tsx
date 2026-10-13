@@ -45,7 +45,7 @@ import { CollapsibleChrome } from '@/components/layout/CollapsibleChrome';
 import { relatedSearches } from './searchMatch';
 import { ResultsPagination } from './ResultsPagination';
 import { RefinementRail, type RailNavigation } from './RefinementRail';
-import { OutlineChip } from './OutlineChip';
+import { Chip } from '@/components/ui/Chip';
 import { SortDropdown } from './SortDropdown';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { useResultsChips } from './useResultsChips';
@@ -370,7 +370,7 @@ export function RefinedResults({
                   density toggle's `hidden` gates on a wrapper: inside the
                   chip, the base `inline-flex` would outrank it. */}
               <div className="hidden shrink-0 sm:block">
-                <OutlineChip
+                <Chip
                   selected={dense}
                   icon="dashboard"
                   onClick={() => setDense((d) => !d)}
@@ -378,9 +378,9 @@ export function RefinedResults({
                   // mode name is the accessible name, aria-pressed is the state.
                 >
                   <span>{dense ? 'Compact' : 'Standard'}</span>
-                </OutlineChip>
+                </Chip>
               </div>
-              <OutlineChip
+              <Chip
                 icon="filter"
                 aria-haspopup="dialog"
                 aria-expanded={sheetOpen}
@@ -388,7 +388,7 @@ export function RefinedResults({
                 className="lg:hidden"
               >
                 Filters{activeCount > 0 ? ` · ${activeCount}` : ''}
-              </OutlineChip>
+              </Chip>
             </div>
           </div>
 
@@ -440,6 +440,7 @@ export function RefinedResults({
                 resetLabel="Clear filters"
                 onReset={() => onFiltersChange(EMPTY_FILTERS)}
                 alternatives={[{ label: 'Browse all', href: '/explore' }]}
+                announce
               />
             ) : (
               <NoResults
@@ -450,6 +451,7 @@ export function RefinedResults({
                 resetLabel={emptyActionLabel}
                 onReset={onEmptyAction}
                 alternatives={[{ label: 'Browse all', href: '/explore' }]}
+                announce
               />
             )}
           </StateGate>
@@ -520,12 +522,12 @@ export function RefinedResults({
               </h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {related.map((term) => (
-                  <OutlineChip
+                  <Chip
                     key={term.toLowerCase()}
                     href={`/search?q=${encodeURIComponent(term)}`}
                   >
                     {term}
-                  </OutlineChip>
+                  </Chip>
                 ))}
               </div>
             </nav>

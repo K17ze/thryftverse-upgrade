@@ -12,7 +12,7 @@
  * the client-side net for paths the server deferred.
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +25,8 @@ import { BackBar } from '@/components/profile/BackBar';
 import { useShare } from '@/components/profile/useShare';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { EditorialBody } from '@/components/galleria/EditorialBody';
+import { StateGate } from '@/components/flagship/StateGate';
 import { mapListingToDiscoverySummary, type Listing } from '@/lib/contracts/domain';
 import { listingById } from '@/lib/data/fixtures';
 import {
@@ -33,6 +35,7 @@ import {
 } from '@/lib/data/fixtures-media';
 import { DATA_MODE } from '@/lib/api/client';
 import * as galleriaService from '@/lib/api/services/galleria';
+import { deskPostAsEditorial, useGalleriaDesk } from '@/lib/store/galleriaDesk';
 import { formatDate } from '@/lib/utils/format';
 
 const isLive = DATA_MODE === 'live';
@@ -69,12 +72,30 @@ export function GalleriaEditorialClient({
     retry: false,
   });
 
+  // A member's own story was written into this browser's desk store, which the
+  // server has no copy of — the route resolver deliberately defers that verdict
+  // (see resolveGalleriaEditorialForRoute). The store rehydrates after mount,
+  // so until it has been read the article shows its skeleton rather than
+  // declaring a story missing before its own storage has been opened.
+  const isDeskStory = !isLive && id.startsWith(galleriaService.DESK_POST_ID_PREFIX);
+  const [deskStoreReady, setDeskStoreReady] = useState(false);
+  useEffect(() => setDeskStoreReady(true), []);
+  const deskStorePosts = useGalleriaDesk((state) => state.posts);
+
   // The seed only stands in while the query is in flight — a resolved
   // null (unpublished/moved piece) must win over it, so the fallback
   // applies solely until data exists.
-  const editorial = isLive
-    ? (live.data === undefined ? initialEditorial : live.data.editorial)
-    : GALLERIA_EDITORIALS.find((e) => e.id === id);
+  const editorial = useMemo<GalleriaEditorial | undefined>(() => {
+    if (isLive) return live.data === undefined ? initialEditorial : live.data.editorial ?? undefined;
+    const own =
+      isDeskStory && deskStoreReady
+        ? deskStorePosts.find((post) => post.id === id)
+        : undefined;
+    // One article model, one renderer: a member's post is expressed in the
+    // same shape the desk's stories use, so it reads identically.
+    if (own) return deskPostAsEditorial(own);
+    return GALLERIA_EDITORIALS.find((e) => e.id === id);
+  }, [isDeskStory, deskStoreReady, deskStorePosts, id, live.data, initialEditorial]);
 
   const items = useMemo(
     () =>
@@ -95,14 +116,27 @@ export function GalleriaEditorialClient({
   );
 
   // A seeded story skips the skeleton — the server already resolved it;
-  // only the sibling rail is still in flight.
-  if (isLive && live.isLoading && !editorial) {
+  // only the sibling rail is still in flight. A desk story waits for its own
+  // store instead, which is the same shape of wait seen from the reader's side.
+  if ((isLive && live.isLoading && !editorial) || (isDeskStory && !deskStoreReady && !editorial)) {
     return (
       <div role="status" className="mx-auto w-full max-w-215 px-4 sm:px-6" aria-busy aria-label="Loading story">
         <Skeleton className="mt-4 h-4 w-40" />
         <Skeleton className="mt-4 h-10 w-3/4" />
         <Skeleton className="mt-3 h-5 w-1/2" />
         <Skeleton className="mt-8 aspect-hero w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  if (isLive && live.isError && !editorial) {
+    return (
+      <div className="mx-auto max-w-shell">
+        <BackBar />
+        <StateGate domain="listings" isLoading={false} isError retryPending={live.isFetching}
+          onRetry={() => void live.refetch()}
+          copy={{ error: "Couldn't load this story", errorRecovery: 'Try again when your connection is available.' }}
+        >{null}</StateGate>
       </div>
     );
   }
@@ -149,12 +183,13 @@ export function GalleriaEditorialClient({
         <h1 className="mt-3 max-w-column whitespace-pre-line text-editorial-display text-text-primary">
           {editorial.title}
         </h1>
-        <p className="mt-3 max-w-compact text-body leading-relaxed text-text-secondary">
+        <p className="mt-4 max-w-compact text-prose text-text-secondary">
           {editorial.dek}
         </p>
 
-        {/* Byline block */}
-        <div className="mt-5 flex items-center gap-2.5 border-b border-border-subtle pb-5">
+        {/* Byline block — separated by space, not by a rule. A hairline under
+            a byline is a table row; a masthead is a statement. */}
+        <div className="mt-6 flex items-center gap-2.5">
           <Avatar src={editorial.author.avatarUri} name={editorial.author.name} size={30} />
           <div className="min-w-0">
             <p className="text-body font-medium text-text-primary">
@@ -184,23 +219,20 @@ export function GalleriaEditorialClient({
 
       <article className="mx-auto w-full max-w-215 px-4 sm:px-6">
         {/* Body copy */}
-        <div className="mt-7 max-w-column space-y-5">
-          {editorial.body.map((paragraph, i) => (
-            <p key={i} className="text-body leading-relaxed text-text-secondary">
-              {paragraph}
-            </p>
-          ))}
-        </div>
+        <EditorialBody blocks={editorial.body} />
 
-        {/* Shop the story — shoppable embed */}
-        <section aria-label="Shop the story" className="mt-10">
-          <div className="flex items-baseline justify-between border-b border-border-subtle pb-3">
+        {/* Shop the story — shoppable embed. The change of register here is
+            deliberate: the article ends in Playfair, the commerce block starts
+            in the product's own sans, and the gap between them is what marks
+            the boundary. No rule needed, and none used. */}
+        <section aria-label="Shop the story" className="mt-14">
+          <div className="flex items-baseline justify-between">
             <h2 className="text-section-title font-semibold text-text-primary">
               Shop the story
             </h2>
             {items.length > 0 ? (
               <span className="tnum text-meta text-text-muted">
-                {items.length} {items.length === 1 ? 'piece' : 'pieces'}
+                {items.length} {items.length === 1 ? 'piece' : 'pieces'} in this issue
               </span>
             ) : null}
           </div>
@@ -212,37 +244,40 @@ export function GalleriaEditorialClient({
             </div>
           ) : (
             <p className="py-8 text-center text-body text-text-secondary">
-              Every piece in this story has found a home — check the rail for
-              the next edit.
+              No pieces are linked to this story.
             </p>
           )}
         </section>
 
-        {/* More from the issue */}
+        {/* More from the issue — a contents block, not a divided table. The
+            rows are separated by the same rhythm the article body uses, and
+            the thumbnail carries the row instead of a rule under it. */}
         {siblings.length > 0 ? (
-          <nav aria-label={`More from ${editorial.issueLabel}`} className="mt-12 border-t border-border-subtle pt-5">
-            <h2 className="text-body font-semibold text-text-primary">
+          <nav aria-label={`More from ${editorial.issueLabel}`} className="mt-14">
+            <h2 className="text-section-title font-semibold text-text-primary">
               More from {editorial.issueLabel}
             </h2>
-            <ul className="mt-3 divide-y divide-border-subtle">
+            <ul className="mt-5">
               {siblings.map((e) => (
                 <li key={e.id}>
                   <Link
                     href={`/galleria/editorial/${e.id}`}
                     className="pressable group flex items-center gap-4 py-3"
                   >
-                    <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-surface-alt">
+                    <span className="relative h-18 w-18 shrink-0 overflow-hidden rounded-md bg-surface-alt">
                       <AppImage
                         src={e.heroUri}
                         alt=""
                         fill
-                        sizes="56px"
+                        sizes="72px"
                         focalPoint={e.focalPoint}
                       />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-meta text-text-muted">{e.kicker}</span>
-                      <span className="clamp-1 block text-body font-medium text-text-primary group-hover:underline">
+                      <span className="block text-meta text-text-muted">
+                        {e.kicker} · {e.readMinutes} min
+                      </span>
+                      <span className="clamp-2 mt-0.5 block text-item-title text-text-primary group-hover:underline">
                         {e.title.replace('\n', ' ')}
                       </span>
                     </span>

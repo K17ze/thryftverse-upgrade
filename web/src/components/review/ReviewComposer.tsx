@@ -13,6 +13,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import { DATA_MODE } from '@/lib/api/client';
 import {
   MAX_REVIEW_CHARS,
   MAX_REVIEW_PHOTOS,
@@ -102,23 +103,30 @@ export function ReviewComposer({
         </div>
       </section>
 
-      {/* Tags — optional qualifiers buyers scan on seller reviews */}
-      <section>
-        <p className="mb-2.5 text-caption font-semibold text-text-primary">
-          What stood out? <span className="font-normal text-text-muted">(optional)</span>
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {REVIEW_TAGS.map((tag) => (
-            <Chip
-              key={tag.key}
-              selected={tags.includes(tag.key)}
-              onClick={() => toggleTag(tag.key)}
-            >
-              {tag.label}
-            </Chip>
-          ))}
-        </div>
-      </section>
+      {/* Tags — optional qualifiers buyers scan on seller reviews.
+          Fixture-only for now: the live review schema
+          (orderReviewBodySchema → POST /orders/:id/review) accepts only
+          rating/comment/photoUrls, so collecting tags in live mode would
+          silently discard the buyer's input. Hidden until the contract
+          carries them. */}
+      {DATA_MODE === 'live' ? null : (
+        <section>
+          <p className="mb-2.5 text-caption font-semibold text-text-primary">
+            What stood out? <span className="font-normal text-text-muted">(optional)</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {REVIEW_TAGS.map((tag) => (
+              <Chip
+                key={tag.key}
+                selected={tags.includes(tag.key)}
+                onClick={() => toggleTag(tag.key)}
+              >
+                {tag.label}
+              </Chip>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Text — flat input, hairline border, placeholder is the prompt */}
       <section>

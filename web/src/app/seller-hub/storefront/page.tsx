@@ -27,6 +27,8 @@ import { StorefrontFeaturedRail } from '@/components/seller/storefront/Storefron
 import { StorefrontPreviewAside } from '@/components/seller/storefront/StorefrontPreviewAside';
 import { StorefrontRollbackSheet } from '@/components/seller/storefront/StorefrontRollbackSheet';
 import { useStorefrontWorkflow } from '@/components/seller/storefront/useStorefrontWorkflow';
+import { StorefrontSaveError } from '@/lib/hooks/seller-queries';
+import { parseApiError } from '@/lib/api/http';
 
 export default function StorefrontEditorPage() {
   const workflow = useStorefrontWorkflow();
@@ -39,6 +41,7 @@ export default function StorefrontEditorPage() {
     counts,
     storefront,
     listings,
+    featured,
     save,
     statusAction,
     sf,
@@ -55,6 +58,11 @@ export default function StorefrontEditorPage() {
     dirty,
     busy,
     canPublish,
+    canSave,
+    pinsKnown,
+    outcomeUnknown,
+    checkingResult,
+    checkResult,
     togglePick,
     onSave,
     runStatus,
@@ -111,9 +119,11 @@ export default function StorefrontEditorPage() {
             sf={sf}
             status={status}
             statusCopy={statusCopy}
-            busy={busy}
+            busy={busy || outcomeUnknown}
             canPublish={canPublish}
             isPublishing={statusAction.isPending}
+            dirty={dirty}
+            pinsKnown={pinsKnown}
             onStatusAction={runStatus}
             onRequestRollback={() => setConfirmRollback(true)}
           />
@@ -133,8 +143,11 @@ export default function StorefrontEditorPage() {
           <StorefrontFeaturedRail
             picked={picked}
             featureable={featureable}
-            isLoadingListings={listings.isLoading}
-            busy={busy}
+            isLoadingListings={listings.isLoading || featured.isLoading}
+            isError={listings.isError || featured.isError}
+            pinsKnown={pinsKnown}
+            onRetry={() => { void listings.refetch(); void featured.refetch(); }}
+            busy={busy || outcomeUnknown}
             onTogglePick={togglePick}
           />
 
@@ -142,7 +155,7 @@ export default function StorefrontEditorPage() {
             <p className="flex items-start gap-1.5 text-meta text-text-muted">
               <Icon name="info" size={14} className="mt-px shrink-0" />
               {DATA_MODE === 'live'
-                ? 'Saved to your account — your shop updates the moment you save.'
+                ? status === 'published' ? 'Saving updates your published announcement, policies and featured items.' : 'Save your changes to your account, then publish when ready.'
                 : 'Demo mode — saved on this device; nothing is published to a live shop.'}
             </p>
             <div className="flex items-center gap-2">
@@ -159,7 +172,7 @@ export default function StorefrontEditorPage() {
               <Button
                 variant="primary"
                 size="sm"
-                disabled={!dirty || busy}
+                disabled={!canSave || busy}
                 onClick={onSave}
               >
                 {save.isPending ? 'Saving…' : 'Save changes'}
@@ -167,10 +180,16 @@ export default function StorefrontEditorPage() {
             </div>
           </div>
           {save.isError ? (
-            <p role="alert" className="mt-2 text-caption text-danger-text">
-              We couldn&apos;t save that change — check the highlighted items and try again.
+            <p role="alert" className={`mt-2 text-caption ${outcomeUnknown ? 'text-warning-text' : 'text-danger-text'}`}>
+              {save.error instanceof StorefrontSaveError ? save.error.message : parseApiError(save.error, 'Could not save your storefront').message}
             </p>
           ) : null}
+          {statusAction.isError ? <p role="alert" className={`mt-2 text-caption ${outcomeUnknown ? 'text-warning-text' : 'text-danger-text'}`}>
+            {outcomeUnknown ? 'Publication result is unconfirmed. Check the saved result before trying again.' : parseApiError(statusAction.error, 'Could not update publication').message}
+          </p> : null}
+          {outcomeUnknown ? <Button variant="outline" size="sm" className="mt-3" disabled={busy} onClick={() => void checkResult()}>
+            {checkingResult ? 'Checking…' : 'Check saved result'}
+          </Button> : null}
         </div>
         <StorefrontPreviewAside
           username={user?.username ?? null}
@@ -181,6 +200,8 @@ export default function StorefrontEditorPage() {
           returnsPolicy={returnsPolicy}
           additional={additional}
           featured={previewFeatured}
+          missingFeaturedCount={picked.length - previewFeatured.length}
+          pinsKnown={pinsKnown}
         />
         </div>
         </>

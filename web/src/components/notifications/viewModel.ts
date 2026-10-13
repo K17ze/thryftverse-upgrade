@@ -1,10 +1,11 @@
 /**
  * Notifications view-model — pure derivations for the /notifications feed.
- * Normalises the NotificationEntry feed into one row model and
- * buckets entries into the mobile section grammar: day sections
- * (Today / Yesterday / Earlier) for small sets, Instagram-style type
- * sections (Follows / Orders / Offers / Activity) past six rows.
- * No React, no theme — safe to unit-test.
+ * Normalises the NotificationEntry feed into one row model, aggregates
+ * same-subject events into group cards, and buckets rows into the mobile
+ * section grammar: a "Needs attention" bucket of action-required events
+ * ahead of the day sections (Today / Yesterday / Earlier), newest-first
+ * inside each. Kind filtering lives in the filter chips and overflow
+ * sheet, not in the sectioning. No React, no theme — safe to unit-test.
  *
  * Decomposed into modular domain units:
  * - model/notificationTypes.ts: Row model, filters, accents, event types

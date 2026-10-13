@@ -106,7 +106,7 @@ export default function OutfitsPage() {
           </p>
           <div className="mt-5 flex gap-3">
             <Button
-              variant="secondary"
+              variant="outline"
               fullWidth
               onClick={() => setPendingDelete(null)}
             >

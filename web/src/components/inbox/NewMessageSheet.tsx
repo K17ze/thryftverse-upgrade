@@ -48,7 +48,6 @@ export function NewMessageSheet({ open, onClose }: NewMessageSheetProps) {
             query={w.query}
             searchQuery={w.q}
             onSearchChange={w.setQ}
-            searchRef={w.searchRef}
             onStartGroup={() => w.setStage('members')}
             recentContacts={w.recentContacts}
             existingDmIds={w.existingDmIds}
@@ -64,7 +63,6 @@ export function NewMessageSheet({ open, onClose }: NewMessageSheetProps) {
             query={w.query}
             searchQuery={w.q}
             onSearchChange={w.setQ}
-            searchRef={w.searchRef}
             selected={w.selected}
             selectedIds={w.selectedIds}
             onToggleMember={w.toggleMember}

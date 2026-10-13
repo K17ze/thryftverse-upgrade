@@ -86,7 +86,7 @@ export function BuyoutView({ id }: { id: string }) {
                 You already hold all units in this Co-Own. No buyout is needed.
               </p>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="md"
                 icon="back"
                 className="mt-6"

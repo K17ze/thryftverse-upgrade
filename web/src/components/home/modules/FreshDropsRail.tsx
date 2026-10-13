@@ -11,7 +11,7 @@
  */
 
 import type { DiscoveryFeedUnit, DiscoveryListingSummary } from '@/lib/contracts/domain';
-import { ModuleSection } from './ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 import { ListingRail } from './ListingRail';
 
 const MAX_ITEMS = 8;
@@ -25,11 +25,10 @@ function freshItems(units: DiscoveryFeedUnit[]): DiscoveryListingSummary[] {
     .slice(0, MAX_ITEMS);
 }
 
-export function FreshDropsRail({ units }: { units: DiscoveryFeedUnit[] }) {
+export function FreshDropsRail({ units, renderSection, enabled = true }: { units: DiscoveryFeedUnit[] } & ModuleCompositionProps) {
   const items = freshItems(units);
-  if (items.length === 0) return null;
   return (
-    <ModuleSection title="Fresh drops" href="/browse?sort=newest" moduleId="fresh-drops">
+    <ModuleSection available={enabled && items.length > 0} renderSection={renderSection} title="Fresh drops" href="/browse?sort=newest" moduleId="fresh-drops">
       <ListingRail items={items} label="Fresh drops" showSeller />
     </ModuleSection>
   );

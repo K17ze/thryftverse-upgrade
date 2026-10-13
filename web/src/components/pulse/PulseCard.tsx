@@ -64,9 +64,11 @@ interface PulseCardProps {
   followed: boolean;
   onToggleFollow: (creatorId: string) => void;
   requireAuth: (action: SignupAction) => boolean;
+  desktopDetails?: boolean;
+  canFollow?: boolean;
 }
 
-export function PulseCard({ card, priority, position, total, active = true, followed, onToggleFollow, requireAuth }: PulseCardProps) {
+export function PulseCard({ card, priority, position, total, active = true, followed, onToggleFollow, requireAuth, desktopDetails = false, canFollow = true }: PulseCardProps) {
   const { show } = useToast();
   const creator = card.creator;
 
@@ -90,7 +92,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
   // Absent count stays absent — a card whose source carries no like
   // metric (live auction rows) shows the heart without a number rather
   // than a fabricated "0".
-  const likeCount = card.likeCount != null ? card.likeCount + (liked ? 1 : 0) : null;
+  const likeCount = card.likeCount ?? null;
 
   const items = card.items ?? [];
 
@@ -145,20 +147,33 @@ export function PulseCard({ card, priority, position, total, active = true, foll
   };
   // Creator identity — shared between the profile link (creator resolved)
   // and the inert row below; the fields stay optional-chained either way.
+  // The link's accessible name carries the row's own visible text before it
+  // names the destination: a name that replaces what is on screen ("View
+  // @you's profile" over a row reading "@you · 5h ago") is a label/name
+  // mismatch, and it drops the timestamp for the reader who cannot see it.
+  const identityText = creator?.username
+    ? `@${creator.username}`
+    : card.kind === 'creator'
+      ? 'Creator'
+      : 'Seller';
+  const identityStamp = card.createdAt ? timeAgo(card.createdAt) : null;
   const creatorIdentity = (
     <>
-      <Avatar src={creator?.avatar} name={creator?.username} size={36} ring />
+      {/* Beside the handle the picture is decoration: `decorative` keeps it out
+          of the link's accessible name. */}
+      <Avatar src={creator?.avatar} name={creator?.username} size={36} ring decorative />
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-body font-semibold text-scrim-text-primary">
-          <span className="clamp-1">@{creator?.username ?? 'creator'}</span>
+          <span className="clamp-1">{identityText}</span>
           {creator?.isVerified ? (
             <Icon name="verified" size={14} className="shrink-0 text-scrim-text-primary" filled />
           ) : null}
         </span>
-        {card.createdAt ? (
-          <span className="block text-meta text-scrim-text-secondary">
-            {timeAgo(card.createdAt)}
-          </span>
+        {/* Real separators in the name: the flat string would otherwise read
+            "@you5h ago", fusing a handle with a timestamp. */}
+        {' '}
+        {identityStamp ? (
+          <span className="block text-meta text-scrim-text-secondary">{identityStamp}</span>
         ) : null}
       </span>
     </>
@@ -170,8 +185,9 @@ export function PulseCard({ card, priority, position, total, active = true, foll
       try {
         await navigator.share({ title: card.caption, url });
         return;
-      } catch {
-        // Dismissed or unsupported — fall through to clipboard.
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // Unsupported sharing can still offer a real clipboard fallback.
       }
     }
     try {
@@ -184,31 +200,39 @@ export function PulseCard({ card, priority, position, total, active = true, foll
 
   return (
     <article
-      className="relative h-full w-full overflow-hidden bg-surface-alt md:rounded-xl"
+      className="relative h-full w-full overflow-hidden bg-surface-alt md:rounded-xl lg:bg-transparent lg:overflow-visible"
       aria-label={card.caption}
+      tabIndex={-1}
       aria-posinset={position}
       aria-setsize={total}
     >
+      {/* The source hint describes the frame the media actually occupies: the
+          stage sizes the subject between 420 and 624 CSS px at `lg` because it
+          follows the canvas, so a 480px hint asks the CDN for a source that is
+          soft at 1440 and above. */}
       <AppImage
         src={card.mediaUri}
         alt={card.caption}
         fill
         priority={priority}
         focalPoint={{ x: 0.5, y: 0.35 }}
-        className="h-full w-full"
-        sizes="(max-width: 768px) 100vw, 430px"
+        fit={desktopDetails ? 'contain' : 'cover'}
+        className="h-full w-full lg:rounded-xl"
+        sizes="(min-width: 1536px) 640px, (min-width: 1024px) 580px, (max-width: 768px) 100vw, 430px"
       />
 
       {/* Top scrim — creator row + kind chip */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-media-overlay-scrim to-transparent px-4 pb-14 pt-4">
+      <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-media-overlay-scrim to-transparent px-4 pb-14 pt-4 lg:hidden">
         <div className="pointer-events-auto flex items-center gap-2.5">
           {creator?.username ? (
-            <Link
-              href={`/u/${creator.username}`}
-              className="pressable flex min-w-0 flex-1 items-center gap-2.5"
-              aria-label={`View @${creator.username}'s profile`}
-            >
+            /* Named by its own content plus a screen-reader-only purpose — the
+               same resolution as the details rail; an `aria-label` override
+               over a row that carries its own text is what the accessibility
+               gate reports as a name/label mismatch. */
+            <Link href={`/u/${creator.username}`} className="pressable flex min-w-0 flex-1 items-center gap-2.5">
               {creatorIdentity}
+              {' '}
+              <span className="sr-only">view profile</span>
             </Link>
           ) : (
             // Source rows can resolve without a creator record — the row
@@ -220,17 +244,20 @@ export function PulseCard({ card, priority, position, total, active = true, foll
           {/* Follow — a text-weight cue riding the creator row, not a
               white pill stamped on media (the short-form grammar is a
               quiet follow, like TikTok's +follow beside the handle).
-              Transparent 44px target; legibility via drop-scrim. */}
-          <button
-            type="button"
-            onClick={() => onToggleFollow(card.creatorId)}
-            aria-pressed={followed}
-            className={`pressable -mr-1 flex h-11 shrink-0 items-center px-1 text-caption font-semibold drop-scrim ${
-              followed ? 'text-scrim-text-secondary' : 'text-scrim-text-primary'
-            }`}
-          >
-            {followed ? 'Following' : 'Follow'}
-          </button>
+              Transparent 44px target; legibility via drop-scrim.
+              Omitted when the action does not exist for this card. */}
+          {canFollow ? (
+            <button
+              type="button"
+              onClick={() => onToggleFollow(card.creatorId)}
+              aria-pressed={followed}
+              className={`pressable -mr-1 flex h-11 shrink-0 items-center px-1 text-caption font-semibold drop-scrim ${
+                followed ? 'text-scrim-text-secondary' : 'text-scrim-text-primary'
+              }`}
+            >
+              {followed ? 'Following' : 'Follow'}
+            </button>
+          ) : null}
         </div>
 
         {/* Live-auction status rides ONE compact chip beside the product
@@ -255,7 +282,7 @@ export function PulseCard({ card, priority, position, total, active = true, foll
       </div>
 
       {/* Right rail — like, save, share. 44px targets, glyph scrims. */}
-      <div className="absolute bottom-6 right-1.5 flex flex-col items-center gap-0.5">
+      <div className="absolute bottom-6 right-1.5 flex flex-col items-center gap-0.5 lg:bottom-auto lg:right-[var(--pulse-action-inset)] lg:top-1/2 lg:-translate-y-1/2">
         {likeItemId !== null ? (
           <span className="flex flex-col items-center">
             <button
@@ -265,15 +292,22 @@ export function PulseCard({ card, priority, position, total, active = true, foll
               aria-label={liked ? 'Remove this item from your wishlist' : 'Add this item to your wishlist'}
               className="pressable flex h-11 w-11 items-center justify-center"
             >
+              {/* The rail's colour is decided by the surface it sits on, so the
+                  two tones are written as two decisions rather than one blended
+                  class list: below `lg` the rail is on media and takes the scrim
+                  family with its drop-scrim; at `lg` it sits on the page canvas,
+                  drops the scrim shadow and takes the canvas tokens. */}
               <Icon
                 name="heart"
                 filled={liked}
                 size={24}
-                className={`drop-scrim ${liked ? 'text-scrim-danger' : 'text-scrim-text-primary'}`}
+                className={desktopDetails
+                  ? liked ? 'text-danger-text' : 'text-text-primary'
+                  : `drop-scrim ${liked ? 'text-scrim-danger' : 'text-scrim-text-primary'}`}
               />
             </button>
             {likeCount != null ? (
-              <span className="tnum -mt-1 text-meta text-scrim-text-primary drop-scrim">
+              <span className={`tnum -mt-1 text-meta ${desktopDetails ? 'text-text-secondary' : 'text-scrim-text-primary drop-scrim'}`}>
                 {formatCount(likeCount)}
               </span>
             ) : null}
@@ -285,8 +319,8 @@ export function PulseCard({ card, priority, position, total, active = true, foll
             className="flex items-center gap-1 px-1.5 pb-1.5"
             aria-label={`${formatCount(card.likeCount)} likes`}
           >
-            <Icon name="heart" filled size={14} className="text-scrim-text-primary drop-scrim" />
-            <span className="tnum text-meta text-scrim-text-primary drop-scrim">
+            <Icon name="heart" filled size={14} className={desktopDetails ? 'text-text-secondary' : 'text-scrim-text-primary drop-scrim'} />
+            <span className={`tnum text-meta ${desktopDetails ? 'text-text-secondary' : 'text-scrim-text-primary drop-scrim'}`}>
               {formatCount(card.likeCount)}
             </span>
           </span>
@@ -296,14 +330,22 @@ export function PulseCard({ card, priority, position, total, active = true, foll
             type="button"
             onClick={handleSave}
             aria-pressed={saved}
-            aria-label={saved ? 'Remove this post from saved' : 'Save this post'}
+            aria-label={
+              items[0]?.title
+                ? `${saved ? 'Remove' : 'Save'} ${items[0].title} ${saved ? 'from' : 'to'} saved items`
+                : saved
+                  ? 'Remove this item from saved items'
+                  : 'Save this item to saved items'
+            }
             className="pressable flex h-11 w-11 items-center justify-center"
           >
             <Icon
               name="bookmark"
               filled={saved}
               size={24}
-              className={`drop-scrim ${saved ? 'text-scrim-warning' : 'text-scrim-text-primary'}`}
+              className={desktopDetails
+                ? saved ? 'text-warning-text' : 'text-text-primary'
+                : `drop-scrim ${saved ? 'text-scrim-warning' : 'text-scrim-text-primary'}`}
             />
           </button>
         ) : null}
@@ -313,14 +355,14 @@ export function PulseCard({ card, priority, position, total, active = true, foll
           aria-label="Share this post"
           className="pressable flex h-11 w-11 items-center justify-center"
         >
-          <Icon name="share" size={24} className="text-scrim-text-primary drop-scrim" />
+          <Icon name="share" size={24} className={desktopDetails ? 'text-text-primary' : 'text-scrim-text-primary drop-scrim'} />
         </button>
       </div>
 
       {/* Bottom scrim — caption + shoppable chips. Commerce captions are
           the event title, so they deep-link to the canonical surface;
           creator captions stay text (the row above links the profile). */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent pb-5 pl-4 pr-16 pt-16">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent pb-5 pl-4 pr-16 pt-16 lg:hidden">
         {card.kind === 'creator' ? (
           <p className="pointer-events-auto clamp-2 text-body font-medium text-scrim-text-primary">
             {card.caption}

@@ -146,7 +146,7 @@ export function PayoutsView() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="pressable mt-2 text-body font-medium text-brand"
+              className="pressable mt-2 text-body font-medium text-text-secondary hover:text-text-primary"
             >
               Try again
             </button>
@@ -178,7 +178,7 @@ export function PayoutsView() {
                 <li key={d.id} className="border-b border-border-subtle py-3.5">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-9 shrink-0 items-center text-text-secondary">
-                      <Icon name="store" size={18} />
+                      <Icon name="card" size={18} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="clamp-1 text-body text-text-primary">{d.title}</p>
@@ -259,7 +259,7 @@ export function PayoutsView() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="pressable font-medium text-brand"
+              className="pressable font-medium text-text-secondary underline underline-offset-2 hover:text-text-primary"
             >
               Try again
             </button>

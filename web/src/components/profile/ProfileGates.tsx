@@ -3,8 +3,7 @@ import { notFound } from 'next/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ProfileHeroSkeleton } from '@/components/profile/ProfileSkeleton';
-import { ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
+import { ProfilePageSkeleton } from '@/components/profile/ProfileSkeleton';
 import type { User } from '@/lib/contracts/domain';
 import type { PublicProfile } from '@/lib/api/services/users';
 
@@ -33,13 +32,7 @@ export function ProfileGates({
 }) {
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-content">
-        <ProfileHeroSkeleton />
-        <div className="mt-5 border-b border-border-subtle" />
-        <div className="py-4">
-          <ClosetGridSkeleton />
-        </div>
-      </div>
+      <ProfilePageSkeleton />
     );
   }
 
@@ -63,13 +56,7 @@ export function ProfileGates({
 
   if (!user || user.id === me?.id) {
     return (
-      <div className="mx-auto max-w-content">
-        <ProfileHeroSkeleton />
-        <div className="mt-5 border-b border-border-subtle" />
-        <div className="py-4">
-          <ClosetGridSkeleton />
-        </div>
-      </div>
+      <ProfilePageSkeleton />
     );
   }
 

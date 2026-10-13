@@ -1,7 +1,8 @@
 import React from 'react';
 import type { SellerAnalyticsView } from '@/lib/hooks/seller-queries';
+import { FigureRow } from '@/components/ui/FigureRow';
 import { MetricDelta } from '@/components/seller/MetricDelta';
-import { LineChart } from '@/components/charts/LineChart';
+import { ColumnChart } from '@/components/charts/ColumnChart';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatCount, formatPrice } from '@/lib/utils/format';
 import { SectionTitle, shortDate } from './SellerAnalyticsPrimitives';
@@ -20,13 +21,23 @@ export function SellerAnalyticsRevenueSection({ data }: { data: SellerAnalyticsV
       </div>
       <div className="mt-4">
         {data.series.length ? (
-          <LineChart
+          /* Daily revenue is the seller hub's own surface: the same column
+           * grammar, not a smoothed curve through it. A line invents a sale
+           * between two days, hides the days that earned nothing, and — with no
+           * amount axis — gives the reader a shape they cannot read a number
+           * off. Both surfaces are now drawn by ColumnChart, so the same data
+           * cannot look two different ways in one product. */
+          <ColumnChart
             points={data.series.map((p) => ({
               label: shortDate(p.date),
               value: p.revenue,
-              hint: `${p.orders} order${p.orders === 1 ? '' : 's'}`,
+              hint: `${p.orders} ${p.orders === 1 ? 'order' : 'orders'}`,
             }))}
             formatValue={(v) => formatPrice(v)}
+            axisPrefix="£"
+            unitLabel="day"
+            absenceLabel="no sales"
+            emptyLabel="No revenue in this range"
             ariaLabel={`Daily revenue, ${shortDate(data.range.from)} to ${shortDate(data.range.to)}`}
           />
         ) : (
@@ -38,23 +49,19 @@ export function SellerAnalyticsRevenueSection({ data }: { data: SellerAnalyticsV
           />
         )}
       </div>
-      <dl className="mt-4 grid grid-cols-3 divide-x divide-border-subtle border-y border-border-subtle">
-        {[
+      <FigureRow
+        ariaLabel="Revenue breakdown"
+        columns={3}
+        className="mt-5"
+        figures={[
           { label: 'Orders', value: formatCount(data.ordersTotal) },
           { label: 'Avg sale', value: data.aov != null ? formatPrice(data.aov) : '—' },
           {
             label: 'View-to-sale',
             value: data.conversionPct != null ? `${data.conversionPct}%` : '—',
           },
-        ].map((c) => (
-          <div key={c.label} className="px-3 py-2.5 first:pl-0">
-            <dt className="text-caption text-text-muted">{c.label}</dt>
-            <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">
-              {c.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+        ]}
+      />
     </section>
   );
 }

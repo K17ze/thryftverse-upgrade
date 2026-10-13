@@ -18,7 +18,7 @@ import * as socialService from '@/lib/api/services/social';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
-import { Icon } from '@/components/ui/Icon';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { BackBar } from '@/components/profile/BackBar';
@@ -240,13 +240,10 @@ export default function PosterArchivePage() {
         }
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-3 px-4 pt-2 sm:px-6">
+      <div className="px-4 pt-2 sm:px-6">
         <h1 className="text-screen-title text-text-primary">
           Poster archive
         </h1>
-        <p className="text-meta text-text-muted">
-          Signed in as @{user?.username ?? 'you'} · your stories only
-        </p>
       </div>
 
       <div className="mt-4 px-4 sm:px-6">
@@ -266,26 +263,13 @@ export default function PosterArchivePage() {
       {filter !== 'highlights' ? (
         <div className="mt-3 px-4 sm:px-6">
           {/* Search stays a field, not a stretched sheet edge-to-edge. */}
-          <div className="flex h-11 items-center gap-2 rounded-lg border border-border bg-input px-3 lg:max-w-dialog">
-            <Icon name="search" size={18} className="shrink-0 text-text-muted" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search stories"
-              aria-label="Search stories"
-              className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-text-muted"
-            />
-            {query.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="Clear search"
-                className="pressable -mr-2 flex h-11 w-11 items-center justify-center text-text-muted"
-              >
-                <Icon name="closeCircle" filled size={18} />
-              </button>
-            ) : null}
-          </div>
+          <ScopedSearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Search stories"
+            aria-label="Search stories"
+            className="lg:max-w-dialog"
+          />
         </div>
       ) : null}
 

@@ -28,7 +28,8 @@ export const SURFACES = [
   // Discovery and media surfaces — public to guests, populated in fixture mode.
   { id: 'explore-1440', route: '/explore', width: 1440, height: 900, why: 'desktop discovery: rail + masonry canvas, merchandising interleave' },
   { id: 'explore-390', route: '/explore', width: 390, height: 844, why: 'mobile discovery: search header, department pills, continuous masonry' },
-  { id: 'pulse-1440', route: '/pulse', width: 1440, height: 900, why: 'short-form commerce feed: full-bleed media card grammar' },
+  { id: 'pulse-1440', route: '/pulse', width: 1440, height: 900, why: 'story stage: bounded media + details rail, subject uncropped' },
+  { id: 'pulse-1920', route: '/pulse', width: 1920, height: 1080, why: 'story stage on a large canvas: the subject and composition must scale with the viewport, not stay a fixed box in the margin' },
   { id: 'live-1440', route: '/live', width: 1440, height: 900, why: 'live shopping hub: show tiles and scheduled rail' },
   { id: 'categories-1440', route: '/categories', width: 1440, height: 900, why: 'department directory: media-first tiles + subcategory index' },
   { id: 'help-1440', route: '/help', width: 1440, height: 900, why: 'help centre: search-first FAQ rows and guide index' },
@@ -43,6 +44,22 @@ export const SURFACES = [
   { id: 'offers-1440', route: '/offers', width: 1440, height: 900, why: 'offer lifecycle: received/sent tabs, actionable rows' },
   { id: 'notifications-1440', route: '/notifications', width: 1440, height: 900, why: 'notification stream: filter rail + grouped feed' },
   { id: 'seller-hub-1440', route: '/seller-hub', width: 1440, height: 900, why: 'seller command surface: earnings header, ops radar, revenue section' },
+  // The two departments the owner named as the weakest-looking surfaces in the
+  // product (2026-10-12: "the Galleria still looks AI-made", "co-own needs an
+  // in-depth upgrade, unnecessary hairline dividers") — plus the analytics
+  // surface whose charts and iconography were named alongside them. None of
+  // these were in the harness: 43 waves of visual coverage never captured the
+  // editorial hub or the co-own department at all, which is how both drifted
+  // while every gate stayed green. Heights are content depth + headroom
+  // because shoot() pins fullPage:false.
+  { id: 'galleria-1440', route: '/galleria', width: 1440, height: 1400, why: 'editorial hub: cover story, the edit band, issue contents, archive' },
+  { id: 'galleria-story-1440', route: '/galleria/editorial/ed-04-archive-rail', width: 1440, height: 1400, why: 'a story at reading depth: headline, byline, prose measure, shoppable pieces' },
+  { id: 'galleria-collection-1440', route: '/galleria/collection/gc-1', width: 1440, height: 1200, why: 'the destination of a hub edit card: collection header and its pieces (the ids the hub actually links to are gc-*)' },
+  { id: 'galleria-desk-1440', route: '/galleria/desk', width: 1440, height: 1400, why: 'the authoring surface: composer at the reading measure, a member’s own contents rows, derived read time' },
+  { id: 'co-own-1440', route: '/co-own', width: 1440, height: 1200, why: 'co-own department index as the member first sees it: positions rail, featured market, the tabular market list (2026-10-12: the four-slide tour used to cover this entire surface)' },
+  { id: 'co-own-asset-1440', route: '/co-own/co1', width: 1440, height: 1600, why: 'fractional ownership detail: price block, order book, position, actions' },
+  { id: 'co-own-guide-1440', route: '/co-own/guide', width: 1440, height: 1400, why: 'the explainer as a page rather than a modal: numbered mechanism list and the three entry points' },
+  { id: 'creator-analytics-1440', route: '/creator-analytics', width: 1440, height: 1400, why: 'analytics surface: KPI tiles, charts, icon grammar' },
   // /onboarding is deliberately absent: the harness seeds
   // hasSeenOnboarding + ageConfirmedAt (_chrome.mjs), and OnboardingView
   // answers both-flags-set with router.replace('/') — it renders null in

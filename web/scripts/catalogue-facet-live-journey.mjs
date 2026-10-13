@@ -100,6 +100,12 @@ async function run(width) {
       await scope.getByRole('button', { name: 'Retry options', exact: true }).click();
       await nike.waitFor();
       assert.equal(await nike.getAttribute('aria-checked'), 'true');
+      await page.getByRole('list', { name: 'Active filters' }).getByRole('listitem').filter({ hasText: /^Nike\s*— brand filter$/ }).getByRole('button', { name: 'Remove', exact: true }).click();
+      await page.waitForURL((url) => url.searchParams.get('brand') === 'Adidas,nike');
+      await page.getByRole('heading', { level: 1 }).getByText('(2 results)', { exact: true }).waitFor();
+      assert.equal(await scope.getByRole('checkbox', { name: /^nike 1$/ }).getAttribute('aria-checked'), 'true');
+      await nike.click();
+      await page.getByRole('heading', { level: 1 }).getByText('(33 results)', { exact: true }).waitFor();
       await context.setOffline(true);
       await scope.getByRole('checkbox', { name: /^S 32$/ }).click();
       await scope.getByText('You’re offline. Options update when you reconnect.', { exact: true }).waitFor();

@@ -144,7 +144,6 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
       <button
         type="button"
         onClick={() => onWatch(session)}
-        aria-label={`Watch ${seller?.username ?? 'seller'} live — ${session.title}`}
         className="pressable group block w-full text-left"
       >
         <div
@@ -162,7 +161,7 @@ export function LiveNowCard({ session, onWatch, variant = 'card' }: LiveNowCardP
           >
             <AppImage
               src={session.coverUri}
-              alt={session.title}
+              alt=""
               fill
               priority={hero}
               className="h-full w-full"

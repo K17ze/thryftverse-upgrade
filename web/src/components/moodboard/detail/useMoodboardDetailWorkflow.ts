@@ -32,11 +32,19 @@ import {
   useMoodboardEdits,
   useMoodboardOverlay,
   type MoodboardOverlay,
+  itemToLayer,
 } from '@/lib/store/moodboards';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { useMoodboardLiveQuery } from './useMoodboardLiveQuery';
 import { useMoodboardInvite } from './useMoodboardInvite';
 import { useMoodboardItemActions } from './useMoodboardItemActions';
+import { useMoodboardCanvasActions } from './useMoodboardCanvasActions';
+
+interface VisibilityChange {
+  boardId: string;
+  targetPrivate: boolean;
+  status: 'pending' | 'unconfirmed' | 'retry';
+}
 
 export function useMoodboardDetailWorkflow() {
   const params = useParams();
@@ -96,10 +104,16 @@ export function useMoodboardDetailWorkflow() {
   };
 
   const title = edits?.title ?? board?.title ?? '';
-  const isPrivate =
-    (hydrated ? privacyPref : undefined) ??
-    (board && 'isPrivate' in board ? board.isPrivate : undefined) ??
-    false;
+  const isPrivate = DATA_MODE === 'live'
+    ? liveBoard?.board.isPrivate ?? true
+    : (hydrated ? privacyPref : undefined) ??
+      (board && 'isPrivate' in board ? board.isPrivate : undefined) ?? false;
+  const [visibilityChange, setVisibilityChange] = useState<VisibilityChange | null>(null);
+  const visibilityRequest = useRef(false);
+  const visibility = visibilityChange?.boardId === id ? visibilityChange : null;
+  const visibilityPending = visibility?.status === 'pending';
+  const visibilityUnconfirmed = visibility?.status === 'unconfirmed';
+  const canShareBoard = !isPrivate && !visibilityPending && !visibilityUnconfirmed;
 
   const itemIds = useMemo(
     () =>
@@ -197,6 +211,23 @@ export function useMoodboardDetailWorkflow() {
   const canEditItems = isOwner || viewerRole === 'editor';
   const canComment = isOwner || viewerRole === 'editor' || viewerRole === 'commenter';
   const isEditing = canEditItems && editing;
+  const canvasObjects = liveBoard?.canvasObjects;
+  const canvasActions = useMoodboardCanvasActions({
+    boardId: id, viewerId: me?.id, objects: canvasObjects ?? [], show,
+  });
+  const canvasItemById = useMemo(() => Object.fromEntries(
+    (canvasObjects ?? []).map((object) => [object.id, object]),
+  ), [canvasObjects]);
+  const positionCanvasItem = (itemId: string, pos: import('@/lib/data/fixtures-content').MoodboardItemPosition) => {
+    if (!canEditItems) return;
+    if (DATA_MODE === 'live') canvasActions.position(itemId, pos);
+    else setItemPosition(id, itemId, pos);
+  };
+  const layerCanvasItem = (itemId: string, layer: 'front' | 'back') => {
+    if (!canEditItems) return;
+    if (DATA_MODE === 'live') canvasActions.layer(itemId, layer);
+    else setBoardItems(id, itemToLayer(itemIds, itemId, layer));
+  };
 
   const {
     selectMode,
@@ -213,6 +244,7 @@ export function useMoodboardDetailWorkflow() {
     board,
     itemIds,
     rowIdByListing,
+    onRemoveLive: (ids) => { if (canEditItems) canvasActions.remove(ids); },
     trackLive,
     boardActions,
     setBoardItems,
@@ -220,7 +252,7 @@ export function useMoodboardDetailWorkflow() {
   });
 
   const shareBoard = () => {
-    if (!board) return;
+    if (!board || !canShareBoard || visibilityRequest.current) return;
     return share({
       url: `${window.location.origin}/moodboard/${board.id}`,
       title,
@@ -256,20 +288,80 @@ export function useMoodboardDetailWorkflow() {
     }
   };
 
+  const invalidateVisibilitySurfaces = () => {
+    for (const queryKey of [
+      ['moodboards'],
+      ['home', 'member-edits'],
+      ['explore', 'moodboards', 'band'],
+      ['related-moodboards'],
+      ['home-feed'],
+      ['explore-feed'],
+      ['feed'],
+    ]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+
+  const confirmVisibility = async (change: VisibilityChange) => {
+    try {
+      const result = await liveBoardQuery.refetch();
+      if (
+        result.isError || !result.data || result.data.board.id !== change.boardId ||
+        typeof result.data.board.isPrivate !== 'boolean'
+      ) {
+        setVisibilityChange({ ...change, status: 'unconfirmed' });
+        return;
+      }
+      invalidateVisibilitySurfaces();
+      if (result.data.board.isPrivate === change.targetPrivate) {
+        setVisibilityChange(null);
+        show(change.targetPrivate ? 'Board is now private' : 'Board is now public', 'info');
+      } else {
+        setVisibilityChange({ ...change, status: 'retry' });
+      }
+    } catch {
+      setVisibilityChange({ ...change, status: 'unconfirmed' });
+    }
+  };
+
+  const changeVisibility = async (targetPrivate: boolean) => {
+    if (!board || !isOwner || visibilityRequest.current || visibilityUnconfirmed) return;
+    const change: VisibilityChange = { boardId: board.id, targetPrivate, status: 'pending' };
+    visibilityRequest.current = true;
+    setVisibilityChange(change);
+    try {
+      await socialService.updateMoodboard(board.id, {
+        visibility: targetPrivate ? 'private' : 'public',
+      });
+      invalidateVisibilitySurfaces();
+      await confirmVisibility(change);
+    } catch {
+      // A lost response can follow a committed write. Read back before retrying.
+      setVisibilityChange({ ...change, status: 'unconfirmed' });
+    } finally {
+      visibilityRequest.current = false;
+    }
+  };
+
+  const checkVisibility = async () => {
+    if (!visibility || visibilityRequest.current) return;
+    visibilityRequest.current = true;
+    setVisibilityChange({ ...visibility, status: 'pending' });
+    try {
+      await confirmVisibility(visibility);
+    } finally {
+      visibilityRequest.current = false;
+    }
+  };
+
   const togglePrivacy = () => {
-    if (!board) return;
-    const next = !isPrivate;
+    if (!board || !isOwner || visibilityRequest.current || visibilityUnconfirmed) return;
     setOptionsOpen(false);
     if (DATA_MODE === 'live') {
-      void socialService
-        .updateMoodboard(board.id, { visibility: next ? 'private' : 'public' })
-        .then(() => {
-          setBoardPrivate(board.id, next);
-          show(next ? 'Board is now private' : 'Board is now public', 'info');
-        })
-        .catch(() => show('Could not update visibility', 'error'));
+      void changeVisibility(visibility?.targetPrivate ?? !isPrivate);
       return;
     }
+    const next = !isPrivate;
     setBoardPrivate(board.id, next);
     show(next ? 'Board is now private' : 'Board is now public', 'info');
   };
@@ -285,6 +377,11 @@ export function useMoodboardDetailWorkflow() {
     owner,
     title,
     isPrivate,
+    canShareBoard,
+    visibilityPending,
+    visibilityUnconfirmed,
+    visibilityRetry: visibility?.status === 'retry',
+    checkVisibility,
     itemIds,
     items,
     summaries,
@@ -292,6 +389,11 @@ export function useMoodboardDetailWorkflow() {
     themeId,
     theme,
     canvasPositions,
+    canvasObjects,
+    canvasActions,
+    canvasItemById,
+    positionCanvasItem,
+    layerCanvasItem,
     editing,
     isEditing,
     selectMode,

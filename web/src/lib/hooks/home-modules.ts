@@ -39,7 +39,7 @@ const LIVE = DATA_MODE === 'live';
  * `useListing` then mounts warm instead of re-fetching a listing this
  * rail just resolved. Ids are deduped so a repeated id costs one fetch.
  */
-export function useResolvedListings(ids: readonly string[]) {
+export function useResolvedListings(ids: readonly string[], enabled = true) {
   const hydrated = useHydrated();
   const qc = useQueryClient();
   const key = ids.join('|');
@@ -56,7 +56,7 @@ export function useResolvedListings(ids: readonly string[]) {
       );
       return resolved.filter((l): l is Listing => l !== null);
     },
-    enabled: LIVE && wanted.length > 0,
+    enabled: enabled && LIVE && wanted.length > 0,
     staleTime: 60_000,
   });
 
@@ -114,31 +114,31 @@ export function useResolvedUsers(ids: readonly string[]) {
  * Capped at 12 — the persisted trail can hold more, the rail never
  * needs more.
  */
-export function useRecentlyViewedListings(excludeId?: string) {
+export function useRecentlyViewedListings(excludeId?: string, enabled = true) {
   const ids = useRecentlyViewed((s) => s.listingIds);
   const wanted = ids
     .filter((id) => id !== excludeId)
     .slice(0, 12);
-  return useResolvedListings(wanted);
+  return useResolvedListings(wanted, enabled);
 }
 
 /** /looks — public published looks for the "Looks to shop" band. */
-export function useLooksRail(limit = 12) {
+export function useLooksRail(limit = 12, enabled = true) {
   const query = useQuery({
     queryKey: ['home', 'looks-rail', limit],
     queryFn: ({ signal }) => fetchLooks({ limit }, signal),
-    enabled: LIVE,
+    enabled: enabled && LIVE,
     staleTime: 5 * 60_000,
   });
   return { ...query, looks: query.data ?? [] };
 }
 
 /** /moodboards — public boards for the "Member edits" band. */
-export function useMemberEdits(limit = 12) {
+export function useMemberEdits(limit = 12, enabled = true) {
   const query = useQuery({
     queryKey: ['home', 'member-edits', limit],
     queryFn: ({ signal }) => fetchMoodboards({ limit }, signal),
-    enabled: LIVE,
+    enabled: enabled && LIVE,
     staleTime: 5 * 60_000,
   });
   const boards = (query.data?.items ?? [])
@@ -160,7 +160,7 @@ export function useMemberEdits(limit = 12) {
  * real ratings, real listing counts. Cards for sellers the enrich call
  * can't resolve are dropped, not rendered with fabricated stats.
  */
-export function useFeaturedSellers(limit = 6) {
+export function useFeaturedSellers(limit = 6, enabled = true) {
   const { user } = useSessionIdentity();
   const myId = LIVE ? (user?.id ?? null) : null;
   return useQuery({
@@ -179,7 +179,7 @@ export function useFeaturedSellers(limit = 6) {
       );
       return resolved.filter((s): s is SellerSummary => s !== null);
     },
-    enabled: LIVE,
+    enabled: enabled && LIVE,
     staleTime: 5 * 60_000,
   });
 }

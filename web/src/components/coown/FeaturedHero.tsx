@@ -80,7 +80,7 @@ export function FeaturedHero({ asset }: { asset: CoOwnAsset }) {
           ) : null}
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border-subtle pt-4 sm:grid-cols-4">
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           {stats.map((s) => (
             <div key={s.label}>
               <dt className="text-label tracking-label text-text-muted">{s.label}</dt>

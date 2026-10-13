@@ -53,7 +53,7 @@ function queueMeta(q: PulseCardModel): string {
   if (q.kind === 'auction_live') {
     const bid = q.currentBid != null ? ` · ${formatPrice(q.currentBid)}` : '';
     const count = q.bidCount ? ` · ${q.bidCount} ${q.bidCount === 1 ? 'bid' : 'bids'}` : '';
-    return `${PULSE_KIND_LABEL.auction_live}${bid}${count}`;
+    return `Auction${bid}${count}`;
   }
   return `${PULSE_KIND_LABEL[q.kind]}${q.meta ? ` · ${q.meta}` : ''}`;
 }
@@ -71,6 +71,7 @@ interface PulseContextPanelProps {
   onToggleFollow: (creatorId: string) => void;
   /** Jump the snap feed to a queue slot. */
   onSelect: (index: number) => void;
+  canFollow?: boolean;
 }
 
 export function PulseContextPanel({
@@ -81,6 +82,7 @@ export function PulseContextPanel({
   followed,
   onToggleFollow,
   onSelect,
+  canFollow = true,
 }: PulseContextPanelProps) {
   const router = useRouter();
 
@@ -104,7 +106,7 @@ export function PulseContextPanel({
     return (
       <div className="flex h-full items-center justify-center px-6">
         <p className="text-center text-meta text-text-muted">
-          You&apos;re all caught up
+          End of this feed
         </p>
       </div>
     );
@@ -115,19 +117,38 @@ export function PulseContextPanel({
   const kicker =
     card.kind !== 'creator' && card.kind !== 'auction_live' ? KIND_META[card.kind] : null;
 
+  // The identity row is one link: a real target and the whole identity, the
+  // same grammar the rest of the app uses for card links. Its accessible name
+  // is built from the strings the row actually shows and then names the
+  // destination — a name that *replaces* its visible text ("View @you's
+  // profile" over a row reading "@you · 5h ago") is a label/name mismatch and
+  // leaves the timestamp unspoken to the very reader it is there for.
+  const identityText = creator?.username
+    ? `@${creator.username}`
+    : card.kind === 'creator'
+      ? 'Creator'
+      : 'Seller';
+  const identityStamp = card.createdAt ? timeAgo(card.createdAt) : PULSE_KIND_LABEL[card.kind];
+
   const creatorIdentity = (
     <>
-      <Avatar src={creator?.avatar} name={creator?.username} size={40} />
+      {/* Beside the handle the picture is decoration: `decorative` keeps it out
+          of the link's accessible name. */}
+      <Avatar src={creator?.avatar} name={creator?.username} size={40} decorative />
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-body font-semibold text-text-primary">
-          <span className="clamp-1">@{creator?.username ?? 'creator'}</span>
+          <span className="clamp-1">{identityText}</span>
           {creator?.isVerified ? (
             <Icon name="verified" size={14} filled className="shrink-0 text-text-primary" />
           ) : null}
         </span>
-        <span className="block text-meta text-text-muted">
-          {card.createdAt ? timeAgo(card.createdAt) : PULSE_KIND_LABEL[card.kind]}
-        </span>
+        {/* An accessible name is a flat string: adjacent text runs concatenate
+            with nothing between them. Measured on the rendered row the link name
+            read "@you5h agoview profile" — a handle fused with a timestamp and
+            an action. These separators are real text, so the name reads in the
+            order the row looks: handle, then age, then purpose. */}
+        {' '}
+        <span className="block text-meta text-text-muted">{identityStamp}</span>
       </span>
     </>
   );
@@ -138,38 +159,48 @@ export function PulseContextPanel({
       <div className="px-5 pb-5 pt-5">
         <div className="flex items-center gap-3">
           {creator?.username ? (
+            /* The link names itself from its own content plus a purpose only
+               screen readers hear. An `aria-label` override was measured here
+               and axe rejects every shape of it — including one identical to the
+               row's text — because the rule compares the name against the text
+               actually on screen; naming through the content cannot drift from
+               it, and the destination is still announced. */
             <Link
               href={`/u/${creator.username}`}
               className="pressable flex min-w-0 flex-1 items-center gap-3"
-              aria-label={`View @${creator.username}'s profile`}
             >
               {creatorIdentity}
+              {' '}
+              <span className="sr-only">view profile</span>
             </Link>
           ) : (
             <span className="flex min-w-0 flex-1 items-center gap-3">
               {creatorIdentity}
             </span>
           )}
-          <Button
-            variant={followed ? 'outline' : 'primary'}
-            size="sm"
-            aria-pressed={followed}
-            onClick={() => onToggleFollow(card.creatorId)}
-          >
-            {followed ? 'Following' : 'Follow'}
-          </Button>
+          {/* Absence, not a disabled control. Your own post has no follow to
+              offer; a greyed pill would claim the action exists and is only
+              momentarily unavailable, which is a different fact. The measured
+              frame showed that pill. */}
+          {canFollow ? (
+            <Button
+              variant={followed ? 'outline' : 'primary'}
+              size="sm"
+              aria-pressed={followed}
+              onClick={() => onToggleFollow(card.creatorId)}
+            >
+              {followed ? 'Following' : 'Follow'}
+            </Button>
+          ) : null}
         </div>
 
         <div className="mt-4">
           {card.kind === 'creator' ? (
             <p className="text-body font-medium text-text-primary">{card.caption}</p>
           ) : (
-            <Link
-              href={card.href}
-              className="pressable block text-body font-medium text-text-primary"
-            >
-              {card.caption}
-            </Link>
+            <h2 className="text-section-title font-semibold text-text-primary">
+              <Link href={card.href} className="pressable block">{card.caption}</Link>
+            </h2>
           )}
           {card.context ? (
             <p className="clamp-1 mt-1 text-meta text-text-secondary">{card.context}</p>
@@ -279,9 +310,6 @@ export function PulseContextPanel({
                       {q.caption}
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
-                      {q.kind === 'auction_live' ? (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger" aria-hidden />
-                      ) : null}
                       <span className="clamp-1">{queueMeta(q)}</span>
                     </span>
                   </span>

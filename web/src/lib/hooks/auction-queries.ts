@@ -315,12 +315,14 @@ export function recordFixtureBuyNow(
 // string is a best-effort fallback hydration patches in place.
 // ============================================================================
 
-export function useNowTick(intervalMs = 1000): number {
+export function useNowTick(intervalMs = 1000, enabled = true): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!enabled) return;
+    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), intervalMs);
     return () => window.clearInterval(id);
-  }, [intervalMs]);
+  }, [intervalMs, enabled]);
   return now;
 }
 
@@ -533,8 +535,8 @@ export function useAuctionBoard(
     enabled?: boolean;
   } = {},
 ) {
-  const now = useNowTick(1000);
   const enabled = options.enabled ?? true;
+  const now = useNowTick(1000, enabled);
   const categories = options.categories?.trim() || undefined;
   const searchQuery = options.query?.trim() || undefined;
   const priceMin = options.priceMin;

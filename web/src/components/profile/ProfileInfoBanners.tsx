@@ -1,14 +1,10 @@
 import React from 'react';
-import Link from 'next/link';
-import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { ShopRail } from '@/components/profile/ShopRail';
-import { BUNDLE_MIN_ITEMS } from '@/components/bundle/bundleRules';
+import { ProfileShopLinks } from './ProfileShopLinks';
 import { formatDate } from '@/lib/utils/format';
 import type { User } from '@/lib/contracts/domain';
 import type { PublicProfile } from '@/lib/api/services/users';
-
-const CLOSET_BANNER_MIN = 10;
 
 export function ProfileInfoBanners({
   user,
@@ -34,9 +30,6 @@ export function ProfileInfoBanners({
   const away = aggregate?.away ?? null;
   const trader = aggregate?.trader ?? null;
   const storefront = aggregate?.storefront ?? null;
-  const bundleVisible = (forSaleCount ?? 0) >= BUNDLE_MIN_ITEMS;
-  const closetBannerVisible =
-    closetVisible && closetItemCount >= CLOSET_BANNER_MIN && !showMosaic;
 
   return (
     <>
@@ -105,57 +98,11 @@ export function ProfileInfoBanners({
 
       {closetVisible ? <ShopRail ownerId={user.id} /> : null}
 
-      {/* Shop link rows — one hairline column, no card-boxing. The bundle
-          row only appears when the member's for-sale count can fill a
-          parcel; the closet row only when the closet is deep enough to
-          browse and the mosaic hero isn't already serving that route. */}
-      {closetVisible && (bundleVisible || closetBannerVisible) ? (
-        <div className="mx-4 mt-4 divide-y divide-border-subtle border-y border-border-subtle sm:mx-6">
-          {bundleVisible ? (
-            <Link
-              href={`/u/${user.username}/bundle`}
-              className="pressable flex items-center justify-between gap-3 py-3"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <Icon name="layers" size={18} className="shrink-0 text-text-muted" />
-                <span className="clamp-1 text-body text-text-secondary">
-                  Build a bundle —{' '}
-                  <span className="text-text-muted">
-                    {BUNDLE_MIN_ITEMS}+ items ship as one parcel
-                  </span>
-                </span>
-              </span>
-              <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
-            </Link>
-          ) : null}
-          {closetBannerVisible ? (
-            <Link
-              href={`/collection/closet-${user.id}`}
-              className="pressable flex items-center justify-between gap-3 py-3"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <span className="flex shrink-0 -space-x-2">
-                  {closetThumbs.map((src, i) => (
-                    <span
-                      key={i}
-                      className="relative h-7 w-7 overflow-hidden rounded-md ring-2 ring-background"
-                    >
-                      <AppImage src={src} alt="" fill sizes="28px" className="h-full w-full" />
-                    </span>
-                  ))}
-                </span>
-                <span className="clamp-1 text-body text-text-secondary">
-                  Browse the full closet —{' '}
-                  <span className="tnum font-semibold text-text-primary">
-                    {closetItemCount} items
-                  </span>
-                </span>
-              </span>
-              <Icon name="forward" size={16} className="shrink-0 text-text-muted" />
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="lg:hidden">
+        <ProfileShopLinks user={user} closetVisible={closetVisible}
+          closetItemCount={closetItemCount} forSaleCount={forSaleCount}
+          closetThumbs={closetThumbs} showMosaic={showMosaic} />
+      </div>
     </>
   );
 }

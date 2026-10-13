@@ -14,7 +14,7 @@
  * the client is about to hide.
  */
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useId, useRef } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
@@ -60,9 +60,11 @@ export function useModuleFatigue(moduleId: string | undefined): ModuleFatigue {
   // reaches the viewport — a module the user never scrolled to is not a
   // view. No observer (very old engine) counts on mount as the fallback.
   const counted = useRef(false);
+  const sectionElement = useRef<HTMLElement | null>(null);
   const observer = useRef<IntersectionObserver | null>(null);
   const sectionRef = useCallback(
     (el: HTMLElement | null) => {
+      sectionElement.current = el;
       observer.current?.disconnect();
       observer.current = null;
       if (!el || moduleId == null || counted.current) return;
@@ -90,10 +92,42 @@ export function useModuleFatigue(moduleId: string | undefined): ModuleFatigue {
   const dismiss = useCallback(
     (label: string) => {
       if (moduleId == null) return;
+      const active = document.activeElement;
+      const restoreFocus = active instanceof HTMLElement && active.hasAttribute('data-module-dismiss');
+      const section = restoreFocus ? active.closest('section') : null;
+      const contentLinks = section
+        ? Array.from(document.querySelectorAll<HTMLAnchorElement>('main a[href]'))
+          .filter(link => !section.contains(link) && link.tabIndex >= 0 &&
+            !link.closest('[hidden], [aria-hidden="true"]'))
+        : [];
+      // Editorial and catalogue destinations are valid continuations too.
+      // At the feed tail, return to the preceding content instead of body.
+      const nextLink = section
+        ? contentLinks.find(link => Boolean(section.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING)) ??
+          contentLinks.at(-1)
+        : null;
+      const nextHref = nextLink?.getAttribute('href');
+      const focusY = section?.getBoundingClientRect().top ?? 0;
       dismissModule(moduleId);
       show(`Hidden \u2014 ${label} won\u2019t show again`, 'info', {
         label: 'Undo',
-        onPress: () => undismissModule(moduleId),
+        onPress: () => {
+          const undoControl = document.activeElement;
+          undismissModule(moduleId);
+          if (undoControl instanceof HTMLButtonElement) requestAnimationFrame(() => {
+            if (document.activeElement !== document.body && document.activeElement !== undoControl) return;
+            sectionElement.current?.querySelector<HTMLButtonElement>('[data-module-dismiss]')?.focus();
+          });
+        },
+      });
+      if (restoreFocus && nextHref) requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        const candidates = Array.from(document.querySelectorAll<HTMLAnchorElement>('main a[href]'))
+          .filter(link => link.getAttribute('href') === nextHref);
+        const target = nextLink?.isConnected ? nextLink : candidates.sort((a, b) =>
+          Math.abs(a.getBoundingClientRect().top - focusY) - Math.abs(b.getBoundingClientRect().top - focusY),
+        )[0];
+        target?.focus();
       });
     },
     [moduleId, dismissModule, undismissModule, show],
@@ -106,7 +140,14 @@ export function useModuleFatigue(moduleId: string | undefined): ModuleFatigue {
   return { sectionRef, suppressed, dismiss, noteEngagement };
 }
 
-interface ModuleSectionProps {
+export interface ModuleCompositionProps {
+  /** Dormant pagination slots retain identity without fetching or rendering. */
+  enabled?: boolean;
+  /** Composition consumes the owner's actual presence, including absence. */
+  renderSection?: (section: React.ReactNode | null) => React.ReactNode;
+}
+
+interface ModuleSectionProps extends ModuleCompositionProps {
   title: string;
   href?: string;
   linkLabel?: string;
@@ -117,6 +158,7 @@ interface ModuleSectionProps {
   bordered?: boolean;
   /** Stable feed-module id — opts the band into dismiss + fatigue. */
   moduleId?: string;
+  available?: boolean;
   children: React.ReactNode;
 }
 
@@ -127,16 +169,17 @@ export function ModuleSection({
   action,
   bordered = true,
   moduleId,
+  available = true,
+  renderSection,
   children,
 }: ModuleSectionProps) {
   const fatigue = useModuleFatigue(moduleId);
+  const titleId = useId();
 
-  if (fatigue.suppressed) return null;
-
-  return (
+  const section = !available || fatigue.suppressed ? null : (
     <section
       ref={fatigue.sectionRef}
-      aria-label={title}
+      aria-labelledby={titleId}
       className={`group/module ${bordered ? 'border-t border-border-subtle' : ''} py-5 sm:py-6`}
       onClickCapture={(e) => {
         // Content engagement keeps the band alive — any real activation
@@ -153,7 +196,7 @@ export function ModuleSection({
             section-title label used on utility screens. The "See all"
             affordance intentionally mirrors SectionHeader's chrome. */}
         <div className="flex min-w-0 flex-1 items-baseline justify-between gap-4 px-4 sm:px-6">
-          <h2 className="text-section-title font-semibold text-text-primary">
+          <h2 id={titleId} className="text-section-title font-semibold text-text-primary">
             {title}
           </h2>
           {href ? (
@@ -201,4 +244,5 @@ export function ModuleSection({
       {children}
     </section>
   );
+  return renderSection ? renderSection(section) : section;
 }

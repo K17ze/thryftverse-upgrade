@@ -15,12 +15,12 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { DATA_MODE } from '@/lib/api/client';
 import { useGalleriaCover } from '@/lib/hooks/galleria-queries';
-import { useModuleFatigue } from './ModuleSection';
+import { useModuleFatigue, type ModuleCompositionProps } from './ModuleSection';
 
 const isLive = DATA_MODE === 'live';
 
-export function GalleriaBanner() {
-  const { cover } = useGalleriaCover();
+export function GalleriaBanner({ renderSection, enabled = true }: ModuleCompositionProps = {}) {
+  const { cover } = useGalleriaCover(enabled);
   // Same module-fatigue channel as the rail bands — the banner has no
   // ModuleSection chrome, so the dismiss control sits on the media.
   const fatigue = useModuleFatigue('galleria');
@@ -31,9 +31,7 @@ export function GalleriaBanner() {
   const headline = isLive ? (cover?.title ?? '') : GALLERIA_HERO.headline;
   const mediaUri = isLive ? (cover?.heroUri ?? '') : GALLERIA_HERO.mediaUri;
   const focalPoint = isLive ? cover?.focalPoint : GALLERIA_HERO.focalPoint;
-  if (!mediaUri || fatigue.suppressed) return null;
-
-  return (
+  const section = !enabled || !mediaUri || fatigue.suppressed ? null : (
     <section
       ref={fatigue.sectionRef}
       aria-label="The Galleria"
@@ -88,4 +86,5 @@ export function GalleriaBanner() {
       </div>
     </section>
   );
+  return renderSection ? renderSection(section) : section;
 }

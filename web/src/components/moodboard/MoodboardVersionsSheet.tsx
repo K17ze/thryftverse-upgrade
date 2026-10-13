@@ -233,7 +233,7 @@ export function MoodboardVersionsSheet({
             className="h-10 min-w-0 flex-1 rounded-md bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
           />
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             icon="plus"
             disabled={busy}

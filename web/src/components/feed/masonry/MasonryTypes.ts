@@ -24,6 +24,9 @@ export interface MasonryGridProps {
   /** Discovery walls opt into the seller attribution line on listing
    *  tiles; compact/seller-owned contexts leave it off. */
   showSeller?: boolean;
+  rememberPhoto?: boolean;
+  /** Desktop canvases beside a rail may have fewer than four columns. */
+  dense?: boolean;
 }
 
 /** The media-box aspect for one unit — single source shared by the
@@ -60,11 +63,9 @@ export const MASONRY_ROW_PX = 4;
  *  commits layout once per 300ms, not once per observer tick. */
 export const RESIZE_DEBOUNCE_MS = 300;
 
-/** Virtualization buffer — Gestalt's virtualBufferFactor 0.7: units stay
- *  mounted within viewport ± 0.7 × viewport height of the scroll
- *  container. Expressed as an IntersectionObserver root margin; root
- *  margin percentages resolve against the root (viewport) height. */
-export const VIRTUAL_BUFFER_ROOT_MARGIN = '70% 0% 70% 0%';
+/** Explicit height-based overscan; percentage root margins have differed
+ *  between the published observer specification and browser behaviour. */
+export const VIRTUAL_BUFFER_FACTOR = 0.7;
 /** Pre-measure metadata reservation for non-deterministic units. The real
  *  TileMetadata budget lands ≈88px (pt-2 + identity 2-line + price +
  *  facts); under-reserving deflates the row span, so the correction after

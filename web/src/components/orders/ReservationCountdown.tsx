@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -41,32 +41,25 @@ export function ReservationCountdown({
   const expired = deadlineMs <= nowMs;
 
   return (
-    <div
-      className={`flex items-center gap-2 rounded-md border px-4 py-2.5 ${
-        expired
-          ? 'border-danger-border bg-danger-subtle'
-          : 'border-warning-border bg-warning-subtle'
-      }`}
-    >
-      <Icon
-        name="clock"
-        size={14}
-        className={expired ? 'text-danger-text' : 'text-warning-text'}
-      />
-      <p
-        className={`flex-1 text-caption font-medium ${
-          expired ? 'text-danger-text' : 'text-warning-text'
-        }`}
-      >
-        {expired
-          ? 'This reservation has expired — the listing returns to sale.'
-          : 'Held for you — pay before the reservation lapses or the order is cancelled.'}
-      </p>
-      {!expired ? (
-        <p className="tnum text-body font-semibold text-warning-text">
-          {formatCountdown(deadlineMs - nowMs)}
+    <Notice tone={expired ? 'danger' : 'warning'} icon="clock">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 text-caption font-medium">
+          {expired
+            ? 'This reservation has expired — the listing returns to sale.'
+            : 'Held for you — pay before the reservation lapses or the order is cancelled.'}
         </p>
-      ) : null}
-    </div>
+        {!expired ? (
+          // role="timer" + aria-live="off" — the ticking label never
+          // announces itself every second (the ClientTime contract).
+          <p
+            role="timer"
+            aria-live="off"
+            className="tnum text-body font-semibold text-warning-text"
+          >
+            {formatCountdown(deadlineMs - nowMs)}
+          </p>
+        ) : null}
+      </div>
+    </Notice>
   );
 }

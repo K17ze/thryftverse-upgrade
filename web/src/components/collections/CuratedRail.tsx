@@ -97,7 +97,7 @@ function CuratedCard({
         <h3 className="clamp-1 text-item-title font-semibold text-text-primary">
           {collection.title}
         </h3>
-        <p className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
+        <div className="mt-0.5 flex items-center gap-1.5 text-meta text-text-muted">
           {collection.curatorName ? (
             <>
               <Avatar src={collection.curatorAvatar} name={collection.curatorName} size={16} />
@@ -114,7 +114,7 @@ function CuratedCard({
             {collection.pieceCount}{' '}
             {collection.pieceCount === 1 ? 'piece' : 'pieces'}
           </span>
-        </p>
+        </div>
       </div>
     </button>
   );

@@ -23,7 +23,7 @@ export function FollowButton({
   /** Emphasis while not following — the profile hero recedes Follow to
    *  outline so Message carries the conversion weight (mobile grammar);
    *  list rows keep the primary fill. */
-  idleVariant?: 'primary' | 'secondary' | 'outline';
+  idleVariant?: 'primary' | 'outline';
   className?: string;
 }) {
   const hydrated = useHydrated();

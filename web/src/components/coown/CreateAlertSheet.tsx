@@ -150,7 +150,7 @@ export function CreateAlertSheet({
       </div>
 
       <div className="mt-6 flex gap-2">
-        <Button type="button" variant="secondary" fullWidth onClick={onClose}>
+        <Button type="button" variant="outline" fullWidth onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" fullWidth disabled={!valid || submitting}>

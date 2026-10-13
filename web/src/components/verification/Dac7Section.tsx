@@ -205,7 +205,7 @@ export function Dac7Section() {
           </button>
 
           <div className="mt-4 flex items-center gap-2.5">
-            <Button variant="secondary" size="md" onClick={cancel} className="flex-1">
+            <Button variant="outline" size="md" onClick={cancel} className="flex-1">
               Cancel
             </Button>
             <Button

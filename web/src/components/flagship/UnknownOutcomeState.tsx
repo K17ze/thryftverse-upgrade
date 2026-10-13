@@ -96,7 +96,7 @@ export function UnknownOutcomeState({
       <div className={`mt-5 flex items-center gap-2 ${compact ? 'flex-col' : ''}`}>
         {onCheckStatus ? (
           <Button
-            variant="secondary"
+            variant="outline"
             size={compact ? 'sm' : 'md'}
             fullWidth={compact}
             onClick={onCheckStatus}

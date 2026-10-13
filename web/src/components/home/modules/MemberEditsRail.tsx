@@ -18,7 +18,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { useMemberEdits } from '@/lib/hooks/home-modules';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { BoardCard } from '@/components/profile/BoardGrid';
-import { ModuleSection } from './ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 import { Rail } from '@/components/ui/Rail';
 
 const LIVE = DATA_MODE === 'live';
@@ -38,13 +38,12 @@ function boardThumbs(itemIds: string[]): string[] {
     .slice(0, 4);
 }
 
-export function MemberEditsRail() {
-  const live = useMemberEdits();
+export function MemberEditsRail({ renderSection, enabled = true }: ModuleCompositionProps = {}) {
+  const live = useMemberEdits(12, enabled);
   if (LIVE) {
     // Still loading or nothing public → omit the band (no grey slots).
-    if (live.boards.length === 0) return null;
     return (
-      <ModuleSection title="Member edits" href="/moodboards" moduleId="member-edits">
+      <ModuleSection available={enabled && live.boards.length > 0} renderSection={renderSection} title="Member edits" href="/moodboards" moduleId="member-edits">
         <Rail label="Member edits">
           {live.boards.map((board) => (
             <div
@@ -72,9 +71,8 @@ export function MemberEditsRail() {
     );
   }
 
-  if (MEMBER_EDITS.length === 0) return null;
   return (
-    <ModuleSection title="Member edits" href="/collections" moduleId="member-edits">
+    <ModuleSection available={enabled && MEMBER_EDITS.length > 0} renderSection={renderSection} title="Member edits" href="/collections" moduleId="member-edits">
       <Rail label="Member edits">
         {MEMBER_EDITS.map((board) => {
           const owner = userById(board.ownerId);

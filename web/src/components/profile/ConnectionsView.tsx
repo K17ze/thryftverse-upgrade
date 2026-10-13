@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { Icon } from '@/components/ui/Icon';
+import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { BackBar } from '@/components/profile/BackBar';
 import { FollowButton } from '@/components/profile/FollowButton';
@@ -208,31 +209,12 @@ export function ConnectionsView({ user, kind }: { user: User; kind: ConnectionKi
 
       {rows.length > 0 ? (
         <div className="px-4 pb-1 pt-4 sm:px-0">
-          <div className="relative">
-            <Icon
-              name="search"
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-            />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Search ${kind}`}
-              aria-label={`Search ${kind}`}
-              autoComplete="off"
-              className="h-9 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-9 text-body text-input-text placeholder:text-text-muted focus:border-border"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="Clear search"
-                className="pressable absolute right-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-text-muted hover:text-text-primary"
-              >
-                <Icon name="close" size={16} />
-              </button>
-            ) : null}
-          </div>
+          <ScopedSearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={`Search ${kind}`}
+            aria-label={`Search ${kind}`}
+          />
         </div>
       ) : null}
 

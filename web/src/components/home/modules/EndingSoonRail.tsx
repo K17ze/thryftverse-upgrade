@@ -22,18 +22,19 @@ import type { AuctionViewModel } from '@/lib/contracts/auction';
 import { useAuctionBoard } from '@/lib/hooks/auction-queries';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO } from '@/lib/utils/media';
 import { formatPrice } from '@/lib/utils/format';
-import { ModuleSection } from './ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from './ModuleSection';
 
 const MAX_ITEMS = 8;
 /** Compact rail slot — the hub tile's 3:4 media rung at rail width;
  *  `sizes` tells the fetch the real rendered pixels. */
 const CARD_SIZES = '(max-width: 640px) 144px, 176px';
 
-export function EndingSoonRail() {
+export function EndingSoonRail({ renderSection, enabled = true }: ModuleCompositionProps = {}) {
   // The board's scoped live read keeps the wire's endingSoon order and
   // ticks its view models every second — the shelf's digits are real.
   const { auctions, isLoading } = useAuctionBoard('live', {
     sort: 'endingSoon',
+    enabled,
   });
   // Live rows only — the board can still carry a just-ended lot while
   // the page catches up, and it can never sit on an urgency shelf.
@@ -47,10 +48,8 @@ export function EndingSoonRail() {
   // Loading and empty resolve the way every async band resolves: the
   // module omits — a mid-feed shelf that can't vouch for stock renders
   // nothing rather than grey slots or an empty rail.
-  if (isLoading || lots.length === 0) return null;
-
   return (
-    <ModuleSection title="Ending soon" href="/auctions" moduleId="ending-soon">
+    <ModuleSection available={enabled && !isLoading && lots.length > 0} renderSection={renderSection} title="Ending soon" href="/auctions" moduleId="ending-soon">
       <Rail label="Ending soon">
         {lots.map((auction) => (
           <div

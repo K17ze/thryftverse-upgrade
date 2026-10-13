@@ -7,6 +7,7 @@
  */
 
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
 import {
@@ -102,18 +103,21 @@ export function ConvertFormSection({
           </span>
         </div>
 
-        {/* Quick percentage selectors (25%, 50%, 75%, Max) */}
-        <div className="mt-3 flex gap-2 border-t border-border-subtle pt-3">
+        {/* Quick percentage selectors (25%, 50%, 75%, Max) — the shared
+            Chip grammar, same as the withdraw amount quick-selects. */}
+        <div
+          className="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3"
+          role="group"
+          aria-label="Quick amounts"
+        >
           {[0.25, 0.5, 0.75, 1.0].map((pct) => (
-            <button
+            <Chip
               key={pct}
-              type="button"
               onClick={() => onSetPercentage(pct)}
               disabled={maxAmount <= 0}
-              className="pressable h-8 flex-1 rounded-md border border-border text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
             >
               {pct === 1.0 ? 'Max' : `${pct * 100}%`}
-            </button>
+            </Chip>
           ))}
         </div>
       </div>
@@ -158,7 +162,7 @@ export function ConvertFormSection({
                     ? onRetryPockets()
                     : setDirection('ize_to_gbp')
                 }
-                className="pressable mt-2 text-caption font-semibold text-brand underline underline-offset-2"
+                className="pressable mt-2 text-caption font-semibold text-text-secondary underline underline-offset-2 hover:text-text-primary"
               >
                 {pocketsQueryError ? 'Try again' : 'Switch back: 1ZE to Fiat'}
               </button>

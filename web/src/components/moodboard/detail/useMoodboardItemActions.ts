@@ -7,6 +7,7 @@ export interface UseMoodboardItemActionsParams {
   board?: { id: string } | null;
   itemIds: string[];
   rowIdByListing: Record<string, string>;
+  onRemoveLive?: (ids: string[]) => void;
   trackLive: (promise: Promise<void>) => Promise<void>;
   boardActions: ReturnType<typeof useMoodboardActions>;
   setBoardItems: (boardId: string, items: string[]) => void;
@@ -21,6 +22,7 @@ export function useMoodboardItemActions({
   board,
   itemIds,
   rowIdByListing,
+  onRemoveLive,
   trackLive,
   boardActions,
   setBoardItems,
@@ -41,6 +43,10 @@ export function useMoodboardItemActions({
 
   const removeWithUndo = (ids: string[]) => {
     if (!board || ids.length === 0) return;
+    if (DATA_MODE === 'live' && onRemoveLive) {
+      onRemoveLive(ids);
+      return;
+    }
     const orderBefore = itemIds;
     const rowIds = ids
       .map((listingId) => rowIdByListing[listingId])
@@ -54,7 +60,7 @@ export function useMoodboardItemActions({
             {
               label: 'Undo',
               onPress: () => {
-                void trackLive(boardActions.addItems(board.id, ids)).catch(() =>
+                void trackLive(boardActions.restoreItems(board.id, rowIds)).catch(() =>
                   show("Couldn't restore them — try again", 'error'),
                 );
               },

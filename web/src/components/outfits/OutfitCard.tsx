@@ -2,14 +2,15 @@
 
 /**
  * OutfitCard — saved-outfit tile for the /outfits grid.
- * 2×2 item-cover collage (mirrors BoardCard grammar) with a quiet count
- * chip; name + item count + created date below. Optional delete control
- * sits above the stretched link, per the ProductTile pattern.
+ * Adaptive item-cover collage (the shared CoverCollage grammar) with a
+ * quiet count chip; name + item count + created date below. Optional
+ * delete control sits above the stretched link, per the ProductTile
+ * pattern.
  */
 
 import Link from 'next/link';
 import type { SavedOutfit } from '@/lib/store/outfits';
-import { AppImage } from '@/components/ui/AppImage';
+import { CoverCollage } from '@/components/ui/CoverCollage';
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { timeAgo } from '@/lib/utils/format';
@@ -35,34 +36,15 @@ export function OutfitCard({ outfit, onDelete }: OutfitCardProps) {
         <div
           className="aspect-product relative overflow-hidden rounded-xl bg-surface-alt"
         >
-          {cells.length > 1 ? (
-            <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="relative overflow-hidden">
-                  {cells[i] ? (
-                    <AppImage
-                      src={cells[i]}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 25vw, (max-width: 1280px) 15vw, 118px"
-                      className="h-full w-full media-zoom"
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-surface-raised" />
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <AppImage
-              src={cells[0]}
-              alt={outfit.name}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 236px"
-              className="h-full w-full media-zoom"
-              fallbackIcon="layers"
-            />
-          )}
+          {/* Adaptive collage — short outfits never leave a bare dark
+              quadrant; zero covers keeps the AppImage fallback glyph. */}
+          <CoverCollage
+            images={cells}
+            cellSizes="(max-width: 640px) 25vw, (max-width: 1280px) 15vw, 118px"
+            sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 236px"
+            alt={outfit.name}
+            fallbackIcon="layers"
+          />
           <MediaBadge className="tnum absolute right-2 top-2">{count}</MediaBadge>
         </div>
         <h3 className="clamp-1 mt-2 text-body font-semibold text-text-primary">

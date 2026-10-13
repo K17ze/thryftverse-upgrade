@@ -1659,20 +1659,13 @@ export interface WalletLedgerBalances {
 }
 
 interface WalletBalancesApi {
-  ok?: boolean;
-  balances?: {
-    availableGbp?: number;
-    pendingGbp?: number;
-    heldInReserveGbp?: number;
+  ok: true;
+  balances: {
+    availableGbp: number;
+    pendingGbp: number;
+    heldInReserveGbp: number;
   };
-  pendingBreakdown?: Array<{
-    orderId?: string;
-    listingTitle?: string | null;
-    amountGbp?: number;
-    orderStatus?: string;
-    deliveredAt?: string | null;
-    releaseScheduledAt?: string | null;
-  }>;
+  pendingBreakdown: WalletPendingBalanceItem[];
 }
 
 /** Ledger-backed seller balances — throws on failure; callers must carry a
@@ -1686,18 +1679,46 @@ export async function fetchWalletBalances(
     undefined,
     { signal },
   );
-  return {
-    availableGbp: payload.balances?.availableGbp ?? 0,
-    pendingGbp: payload.balances?.pendingGbp ?? 0,
-    heldInReserveGbp: payload.balances?.heldInReserveGbp ?? 0,
-    pendingBreakdown: (payload.pendingBreakdown ?? []).map((row) => ({
-      orderId: row.orderId ?? '',
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value);
+  const invalidResponse = (): never => {
+    throw new ApiRequestError('Wallet balances are unavailable: invalid response', undefined, {
+      code: 'INVALID_WALLET_BALANCES_RESPONSE',
+    });
+  };
+  if (
+    !isRecord(payload) || payload.ok !== true || !isRecord(payload.balances) ||
+    !(['availableGbp', 'pendingGbp', 'heldInReserveGbp'] as const).every((field) =>
+      typeof payload.balances[field] === 'number' && Number.isFinite(payload.balances[field]),
+    ) || !Array.isArray(payload.pendingBreakdown)
+  ) {
+    invalidResponse();
+  }
+  const pendingBreakdown = payload.pendingBreakdown.map((row) => {
+    if (
+      !isRecord(row) || typeof row.orderId !== 'string' || !row.orderId.trim() ||
+      typeof row.orderStatus !== 'string' || !row.orderStatus.trim() ||
+      typeof row.amountGbp !== 'number' || !Number.isFinite(row.amountGbp) ||
+      !['listingTitle', 'deliveredAt', 'releaseScheduledAt'].every((field) =>
+        row[field] == null || typeof row[field] === 'string',
+      )
+    ) {
+      invalidResponse();
+    }
+    return {
+      orderId: row.orderId,
       listingTitle: row.listingTitle ?? null,
-      amountGbp: row.amountGbp ?? 0,
-      orderStatus: row.orderStatus ?? '',
+      amountGbp: row.amountGbp,
+      orderStatus: row.orderStatus,
       deliveredAt: row.deliveredAt ?? null,
       releaseScheduledAt: row.releaseScheduledAt ?? null,
-    })),
+    };
+  });
+  return {
+    availableGbp: payload.balances.availableGbp,
+    pendingGbp: payload.balances.pendingGbp,
+    heldInReserveGbp: payload.balances.heldInReserveGbp,
+    pendingBreakdown,
   };
 }
 

@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { PeopleSearchField } from './PeopleSearchField';
 
 const MAX_ADD = 24;
 
@@ -73,22 +74,7 @@ export function AddMembersSheet({
     <Sheet open={open} onClose={onClose} title="Add members" maxWidth={480}>
       <div className="flex h-[min(70dvh,520px)] flex-col">
         <div className="shrink-0 px-4 pb-2 pt-1">
-          <label className="relative block">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-              <Icon name="search" size={16} />
-            </span>
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search people"
-              aria-label="Search people"
-              autoFocus
-              autoCapitalize="none"
-              autoCorrect="off"
-              className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
-            />
-          </label>
+          <PeopleSearchField value={q} onChange={setQ} />
         </div>
 
         {/* Selected token rail — the shared removable-token Chip grammar

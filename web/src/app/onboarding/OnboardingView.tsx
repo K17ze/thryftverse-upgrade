@@ -232,7 +232,7 @@ export function OnboardingView() {
               <Button variant="primary" className="w-full" onClick={checkAgain}>
                 I&rsquo;ve enabled them — check again
               </Button>
-              <Button variant="secondary" className="w-full" onClick={finish}>
+              <Button variant="outline" className="w-full" onClick={finish}>
                 Continue without
               </Button>
             </div>
@@ -250,7 +250,7 @@ export function OnboardingView() {
                 Continue without
               </Button>
               <Button
-                variant="secondary"
+                variant="outline"
                 className="w-full"
                 disabled={requesting}
                 onClick={handleContinue}

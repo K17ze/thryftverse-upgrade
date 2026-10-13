@@ -71,7 +71,7 @@ export function resetAccountSlices(): void {
   useMoodboardEdits.setState({ boards: {}, syncIssues: {} });
   useMoodboardCollab.setState({ boards: {} });
   useBoardPrefs.setState({ boards: {}, recents: [], createdMoodboards: [] });
-  useShopRailPins.setState({ pinnedIds: null });
+  useShopRailPins.setState({ pinsByOwner: {} });
   usePosterArchive.setState({
     removedStoryIds: [],
     archivedStoryIds: [],

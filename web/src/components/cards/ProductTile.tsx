@@ -8,8 +8,15 @@
  * on touch), and a ≤4-frame photo pager on hover-capable pointers
  * (dots + edge chevrons + swipe — TilePhotoPager). Single-image tiles
  * keep the 3% media-zoom; touch keeps the single-image tile. Metadata budget:
- * disclosure → brand → title → size·condition → price + was/free
- * delivery. Media stays bare (Vinted/Grailed grammar) — seller lives on
+ * identity on a reserved two-line budget → price (+ struck original) →
+ * size·condition · free delivery · offerability → auction state → seller/demand
+ * footer. Media stays bare (Vinted/Grailed grammar) — the single exception is
+ * the paid-placement disclosure, which is a property of the placement and not
+ * of the item, so it rides the media as a MediaBadge bottom-left rather than
+ * occupying a line in the caption: keeping it out of the caption is what makes
+ * a row's price baseline constant (measured in
+ * docs/research/uiux-parity-2026-10/97-root-cause-diagnosis-2026-10-12.md §RC3).
+ * Seller lives on
  * the PDP by default; discovery walls opt into seller presence via
  * `showSeller`, rendered as a quiet attribution line inside TileMetadata
  * (avatar + @handle + verified tick, never an on-media chip, never
@@ -50,6 +57,15 @@ import { TilePhotoPager, TILE_PAGER_MAX_FRAMES } from './TilePhotoPager';
  *  Fixed-width rails override with their own slot size. */
 export const PRODUCT_TILE_SIZES = '(max-width: 624px) 50vw, 250px';
 
+// A regrouped wall may remount a tile. Keep its local photo choice tied
+// to the actual served object and media sequence; no storage/persistence
+// claim, cross-item reuse, or retained objects after the query releases them.
+const photoChoices = new WeakMap<DiscoveryListingSummary, {
+  mediaKey: string;
+  index: number;
+  seen: readonly number[];
+}>();
+
 export interface ProductTileProps {
   item: DiscoveryListingSummary;
   /** Reserve the frame — from server media metadata or measured fallback. */
@@ -69,6 +85,8 @@ export interface ProductTileProps {
    *  tell). Only discovery walls pass this; the line self-omits whenever
    *  the row carries no seller handle. */
   showSeller?: boolean;
+  /** Regroupable discovery walls; independent rails keep their own state. */
+  rememberPhoto?: boolean;
 }
 
 /**
@@ -87,6 +105,7 @@ function ProductTileImpl({
   sizes = PRODUCT_TILE_SIZES,
   moduleOrigin,
   showSeller = false,
+  rememberPhoto = false,
 }: ProductTileProps) {
   const transitionLink = useTransitionLink();
   const usableImages = item.images.filter(isUsableUri);
@@ -129,16 +148,21 @@ function ProductTileImpl({
   // The tile owns the pager index so the chevrons/dots, the swipe
   // surface and the keyboard path all drive one frame. `seen` bounds
   // lazy overlay mounts to frames actually paged to.
-  const [photo, setPhoto] = useState(0);
-  const [seen, setSeen] = useState<readonly number[]>([0]);
+  const mediaKey = JSON.stringify(pagerFrames);
+  const remembered = rememberPhoto ? photoChoices.get(item) : undefined;
+  const initialChoice = remembered?.mediaKey === mediaKey ? remembered : null;
+  const [photo, setPhoto] = useState(() => initialChoice?.index ?? 0);
+  const [seen, setSeen] = useState<readonly number[]>(() => initialChoice?.seen ?? [0]);
   const frameCount = pagerFrames?.length ?? 0;
   const selectPhoto = useCallback(
     (next: number) => {
       const clamped = Math.max(0, Math.min(frameCount - 1, next));
+      const nextSeen = seen.includes(clamped) ? seen : [...seen, clamped];
+      if (rememberPhoto) photoChoices.set(item, { mediaKey, index: clamped, seen: nextSeen });
       setPhoto(clamped);
-      setSeen((s) => (s.includes(clamped) ? s : [...s, clamped]));
+      setSeen(nextSeen);
     },
-    [frameCount],
+    [frameCount, seen, item, mediaKey, rememberPhoto],
   );
 
   /** Horizontal swipe on the stretched link — hover-capable pointers
@@ -244,11 +268,24 @@ function ProductTileImpl({
           <MediaBadge icon="play" className="absolute left-2 top-2" aria-label="Has video" />
         ) : null}
 
+        {/* Paid-placement disclosure (RC3 closure). This line used to sit at
+            the head of the caption block, where its 15px pushed a promoted
+            tile's price down against its neighbours — half of the 36px price
+            baseline spread measured across one row of /browse in
+            docs/research/uiux-parity-2026-10/97-root-cause-diagnosis-2026-10-12.md.
+            It qualifies the placement, not the item, so it belongs on the
+            media with the other status labels (the badge grammar), and the
+            caption block stays identical for every tile in a row. Bottom-left:
+            top-left is Paused/video's and top-right is the heart's. */}
+        {!item.isSold && item.disclosure ? (
+          <MediaBadge className="absolute bottom-2 left-2">{item.disclosure}</MediaBadge>
+        ) : null}
+
         {/* Quick actions — 44px hit areas, glyph scrim, no chrome circles. */}
         <TileQuickActions item={item} />
       </div>
 
-      {/* Info — metadata budget: disclosure → brand → title → size·condition → price + was/free delivery → seller/likes footer */}
+      {/* Info — metadata budget: identity (two-line budget) → price → size·condition · free delivery · offerability → auction state → seller/likes footer. The paid-placement disclosure is on the media above, not in this block. */}
       {!visualOnly ? (
         <TileMetadata item={item} seller={showSellerMeta ? seller : null} />
       ) : null}

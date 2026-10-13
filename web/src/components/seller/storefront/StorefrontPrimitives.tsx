@@ -2,6 +2,7 @@
 
 import { Skeleton } from '@/components/ui/Skeleton';
 import { INPUT_CLASS } from '@/components/sell/SellField';
+import { DATA_MODE } from '@/lib/api/client';
 
 export const TEXTAREA_CLASS = `${INPUT_CLASS} h-auto resize-y py-2.5`;
 
@@ -25,6 +26,14 @@ export const STATUS_COPY: Record<
     line: 'Hidden from buyers — publish again to bring it back.',
   },
 };
+
+export function getStorefrontStatusCopy(status: keyof typeof STATUS_COPY) {
+  return DATA_MODE === 'live' ? STATUS_COPY[status] : {
+    ...STATUS_COPY[status],
+    label: status === 'published' ? 'Demo published' : status === 'paused' ? 'Demo paused' : 'Demo draft',
+    line: 'Device preview only. Nothing is published to a live shop.',
+  };
+}
 
 export function StorefrontSkeleton() {
   return (

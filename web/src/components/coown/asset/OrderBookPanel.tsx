@@ -112,7 +112,13 @@ export function OrderBookPanel({
       <div className="flex items-baseline justify-end gap-4">
         {book ? (
           <p className="text-meta text-text-muted tnum">
-            {book.bids.length + book.asks.length} levels · {book.source}
+            {/* A live, reconciled book needs no badge — that is the state a
+                member expects. Only the exceptions are worth words, and they
+                are worth them in member terms rather than as the wire's enum. */}
+            {book.bids.length + book.asks.length} price levels
+            {book.source === 'fallback' ? (
+              <span> · from the last recorded book</span>
+            ) : null}
             {book.depthLimits &&
             (book.bids.length >= book.depthLimits.bid ||
               book.asks.length >= book.depthLimits.ask) ? (
@@ -231,23 +237,31 @@ export function OrderBookPanel({
           />
 
           {bidShare != null ? (
-            <div
-              className="mt-3 flex items-center gap-2.5"
-              role="img"
-              aria-label={`Visible depth: ${Math.round(bidShare * 100)}% bids, ${Math.round((1 - bidShare) * 100)}% asks`}
-            >
-              <span className="w-9 text-meta font-semibold text-coown-up tnum">
-                {Math.round(bidShare * 100)}%
-              </span>
-              <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-coown-down">
-                <span
-                  className="absolute inset-y-0 left-0 bg-coown-up"
-                  style={{ width: `${bidShare * 100}%` }}
-                />
-              </span>
-              <span className="w-9 text-right text-meta font-semibold text-coown-down tnum">
-                {Math.round((1 - bidShare) * 100)}%
-              </span>
+            <div className="mt-4">
+              {/* The ratio is the point of the bar, so the bar carries its own
+                  words: a green-to-red bar with two percentages and no label
+                  is a chart the reader has to guess at. */}
+              <p className="text-label tracking-label text-text-muted">
+                Resting depth on the visible book
+              </p>
+              <div
+                className="mt-1.5 flex items-center gap-2.5"
+                role="img"
+                aria-label={`Visible depth: ${Math.round(bidShare * 100)}% bids, ${Math.round((1 - bidShare) * 100)}% asks`}
+              >
+                <span className="w-16 shrink-0 text-meta font-semibold text-coown-up tnum">
+                  {Math.round(bidShare * 100)}% bids
+                </span>
+                <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-coown-down">
+                  <span
+                    className="absolute inset-y-0 left-0 bg-coown-up"
+                    style={{ width: `${bidShare * 100}%` }}
+                  />
+                </span>
+                <span className="w-16 shrink-0 text-right text-meta font-semibold text-coown-down tnum">
+                  {Math.round((1 - bidShare) * 100)}% asks
+                </span>
+              </div>
             </div>
           ) : null}
         </div>

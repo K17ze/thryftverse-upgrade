@@ -36,7 +36,7 @@ export function DeleteAlertSheet({
             : ''}
         </p>
         <div className="mt-5 flex gap-2">
-          <Button variant="secondary" fullWidth onClick={onClose}>
+          <Button variant="outline" fullWidth onClick={onClose}>
             Cancel
           </Button>
           <Button

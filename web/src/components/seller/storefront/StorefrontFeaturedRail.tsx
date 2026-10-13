@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Button } from '@/components/ui/Button';
 import { MAX_FEATURED } from '@/components/profile/shopRailData';
 import type { Listing } from '@/lib/contracts/domain';
 import { formatPrice } from '@/lib/utils/format';
@@ -12,6 +13,9 @@ interface StorefrontFeaturedRailProps {
   picked: string[];
   featureable: Listing[];
   isLoadingListings: boolean;
+  isError: boolean;
+  pinsKnown: boolean;
+  onRetry: () => void;
   busy: boolean;
   onTogglePick: (id: string) => void;
 }
@@ -20,6 +24,9 @@ export function StorefrontFeaturedRail({
   picked,
   featureable,
   isLoadingListings,
+  isError,
+  pinsKnown,
+  onRetry,
   busy,
   onTogglePick,
 }: StorefrontFeaturedRailProps) {
@@ -37,7 +44,15 @@ export function StorefrontFeaturedRail({
         Pinned to the top of your shop in the order you pick them.
       </p>
 
-      {isLoadingListings ? (
+      {isError || (!isLoadingListings && !pinsKnown) ? (
+        <div role="alert" className="mt-4 border-l-2 border-warning pl-3">
+          <p className="text-body text-text-secondary">
+            {isError ? 'Could not load featured items.' : 'Saved featured items could not be confirmed.'}
+          </p>
+          <p className="mt-1 text-meta text-text-muted">Your existing pins are kept. Announcement and policy changes can still be saved.</p>
+          <Button variant="quiet" size="sm" onClick={onRetry} disabled={busy} className="mt-2">Check featured items</Button>
+        </div>
+      ) : isLoadingListings ? (
         <div role="status" aria-label="Loading featured items" className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4" aria-busy>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="aspect-square w-full rounded-lg" />
@@ -103,6 +118,12 @@ export function StorefrontFeaturedRail({
           })}
         </ul>
       )}
+      {pinsKnown && !isLoadingListings && !isError ? picked.filter((id) => !featureable.some((listing) => listing.id === id)).map((id) => (
+        <div key={id} className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle py-2">
+          <p className="text-meta text-text-muted">Unavailable featured item · position {picked.indexOf(id) + 1}</p>
+          <Button variant="quiet" size="sm" disabled={busy} onClick={() => onTogglePick(id)}>Unpin</Button>
+        </div>
+      )) : null}
     </section>
   );
 }

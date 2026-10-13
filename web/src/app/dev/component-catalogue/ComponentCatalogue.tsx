@@ -55,7 +55,7 @@ function Sheet({ title, children }: { title: string; children: ReactNode }) {
 
 /* ── Button ──────────────────────────────────────────────────────────── */
 
-const BUTTON_VARIANTS = ['primary', 'secondary', 'quiet', 'outline', 'danger'] as const;
+const BUTTON_VARIANTS = ['primary', 'quiet', 'outline', 'danger'] as const;
 const BUTTON_SIZES = ['sm', 'md', 'lg'] as const;
 
 function ButtonSheet() {
@@ -75,7 +75,7 @@ function ButtonSheet() {
       ))}
       <Row label="icon + iconFilled · fullWidth">
         <Button icon="heart">Save</Button>
-        <Button variant="secondary" icon="heart" iconFilled>
+        <Button variant="outline" icon="heart" iconFilled>
           Saved
         </Button>
         <Button variant="outline" icon="share" size="sm">

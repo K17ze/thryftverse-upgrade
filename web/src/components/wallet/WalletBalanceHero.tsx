@@ -136,7 +136,7 @@ export function WalletBalanceHero({
         <button
           type="button"
           onClick={onWithdraw}
-          className="pressable flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
+          className="pressable flex h-11 items-center justify-center gap-2 rounded-lg bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
         >
           <Icon name="payout" size={20} />
           <span className="text-body font-medium">Withdraw</span>
@@ -145,7 +145,7 @@ export function WalletBalanceHero({
           <button
             type="button"
             onClick={onConvert}
-            className="pressable flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
+            className="pressable flex h-11 items-center justify-center gap-2 rounded-lg bg-surface-alt font-semibold text-text-primary transition-transform hover:bg-surface-raised active:scale-[0.98]"
           >
             <Icon name="sort" size={20} />
             <span className="text-body font-medium">Convert</span>

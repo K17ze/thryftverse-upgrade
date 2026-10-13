@@ -204,7 +204,7 @@ export function VisualSearchCamera({
               <span className="h-12 w-12 rounded-full bg-text-primary" />
             </button>
           ) : status === 'starting' ? null : (
-            <Button variant="secondary" size="md" icon="refresh" onClick={() => void start()}>
+            <Button variant="outline" size="md" icon="refresh" onClick={() => void start()}>
               Try again
             </Button>
           )}

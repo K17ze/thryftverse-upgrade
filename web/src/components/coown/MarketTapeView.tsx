@@ -44,7 +44,7 @@ function TapeSkeleton() {
     >
       <Skeleton className="h-9 w-40" />
       <Skeleton className="mt-3 h-4 w-64" />
-      <div className="mt-8 flex gap-2 border-b border-border-subtle pb-4" aria-hidden="true">
+      <div className="mt-8 flex gap-2 pb-4" aria-hidden="true">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-9 w-20 rounded-full" />
         ))}
@@ -124,7 +124,7 @@ export function MarketTapeView() {
         <CoOwnNav />
       </header>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pb-4">
         <div
           className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
           role="group"
@@ -203,7 +203,9 @@ export function MarketTapeView() {
               Units
             </span>
           </div>
-        <ul className="divide-y divide-border-subtle border-b border-border-subtle">
+        {/* Row rules carry the columns the header rail above declares; a cap
+            under the final row adds a line and says nothing. */}
+        <ul className="divide-y divide-border-subtle">
           {filtered.map((t, i) => {
             const asset = assetById.get(t.assetId);
             // Side-less wire prints show the tick vs the previous print —

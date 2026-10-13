@@ -208,10 +208,29 @@ export function corporateActionStatusVariant(
   }
 }
 
-/** AllocationBar palette — quiet, editorial; cycles if there are many positions. */
+/** AllocationBar palette — quiet, editorial; cycles if there are many positions.
+ *  Kept for call sites that still want distinct hues per category. */
 export const ALLOCATION_COLORS = [
   'var(--coown-up)',
   'var(--antique-gold)',
   'var(--text-muted)',
   'var(--commerce-trust, var(--coown-up))',
 ];
+
+/**
+ * The allocation ramp (2026-10-13).
+ *
+ * A part-to-whole needs one hue, ordered by share. Cycling four semantic colours
+ * makes a bar mean something it does not: `--coown-up` is a direction, not a
+ * holding, and `--commerce-trust` is a provenance mark. Here the question is
+ * only "how much of my money is in this", so the ramp is the product's own ink
+ * stepped down from the largest holding to the smallest — colour carrying the
+ * same ordering the bar already carries, which is what makes a stack of rows
+ * read as drawn rather than generated.
+ */
+export function allocationRampColor(index: number, total: number): string {
+  const steps = Math.max(total, 1);
+  const step = steps <= 1 ? 0 : Math.min(1, index / (steps - 1));
+  const strength = Math.round(100 - step * 62);
+  return `color-mix(in oklab, var(--brand) ${strength}%, var(--surface-alt))`;
+}

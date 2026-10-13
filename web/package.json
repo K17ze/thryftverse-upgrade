@@ -26,6 +26,9 @@
     "visual:components:capture": "node scripts/visual-capture.mjs --set=components --theme=both",
     "visual:components:approve": "node scripts/visual-gate.mjs --set=components --theme=both --approve",
     "perf:gate": "node scripts/perf-gate.mjs",
+    "parity:probe": "node scripts/_ux-parity-probe.mjs",
+    "parity:assert": "node scripts/_ux-parity-probe.mjs --assert",
+    "depth:census": "node scripts/_depth-census.mjs",
     "vitals:report": "node scripts/vitals-report.mjs",
     "vitals:gate": "node scripts/vitals-gate.mjs"
   },

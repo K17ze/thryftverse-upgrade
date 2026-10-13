@@ -10,7 +10,7 @@
  */
 
 import { Fragment } from 'react';
-import { OutlineChip } from './OutlineChip';
+import { Chip } from '@/components/ui/Chip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import type { TrendingTerm } from '@/lib/api/services/listings';
 
@@ -58,14 +58,14 @@ export function TrendingShortcuts({
             const frequency =
               typeof entry === 'string' ? undefined : entry.frequency;
             return (
-              <OutlineChip key={term} onClick={() => onSelect(term)}>
+              <Chip key={term} onClick={() => onSelect(term)}>
                 {term}
                 {frequency !== undefined ? (
                   <span className="ml-1 text-text-muted">
                     +{formatFrequency(frequency)} searches
                   </span>
                 ) : null}
-              </OutlineChip>
+              </Chip>
             );
           })}
         </div>

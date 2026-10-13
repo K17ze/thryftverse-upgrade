@@ -2,7 +2,7 @@
 
 /**
  * Moodboard detail — port of MoodboardEditor's read surface:
- * cover-media header with scrim title, owner row, quiet edit affordances
+ * compact board identity, owner row, quiet edit affordances
  * for the owner, masonry of board items.
  * Supports inline rename, per-tile remove with Undo, drag reorder,
  * multi-select batch remove, canvas layout, versions history, and import sheet.
@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
-import { itemToLayer } from '@/lib/store/moodboards';
 import {
   MoodboardSkeleton,
   MoodboardErrorState,
@@ -22,10 +21,14 @@ import {
   MoodboardAuthWallState,
 } from '@/components/moodboard/detail/MoodboardStatusStates';
 import { MoodboardCoverHeader } from '@/components/moodboard/detail/MoodboardCoverHeader';
-import { MoodboardOptionsSheet } from '@/components/moodboard/detail/MoodboardOptionsSheet';
+import {
+  MoodboardOptionsSheet,
+  MoodboardVisibilityStatus,
+} from '@/components/moodboard/detail/MoodboardOptionsSheet';
 import { MoodboardSheetsGroup } from '@/components/moodboard/detail/MoodboardSheetsGroup';
 import { MoodboardViewArea } from '@/components/moodboard/detail/MoodboardViewArea';
 import { RelatedMoodboards } from '@/components/moodboard/detail/RelatedMoodboards';
+import { MoodboardPartialState } from '@/components/moodboard/detail/MoodboardPartialState';
 import { useMoodboardDetailWorkflow } from '@/components/moodboard/detail/useMoodboardDetailWorkflow';
 
 const LIVE = DATA_MODE === 'live';
@@ -41,6 +44,11 @@ export function MoodboardClient() {
     owner,
     title,
     isPrivate,
+    canShareBoard,
+    visibilityPending,
+    visibilityUnconfirmed,
+    visibilityRetry,
+    checkVisibility,
     itemIds,
     items,
     summaries,
@@ -48,6 +56,11 @@ export function MoodboardClient() {
     themeId,
     theme,
     canvasPositions,
+    canvasObjects,
+    canvasActions,
+    canvasItemById,
+    positionCanvasItem,
+    layerCanvasItem,
     isEditing,
     selectMode,
     setSelectMode,
@@ -91,7 +104,6 @@ export function MoodboardClient() {
     removeSelected,
     addItems,
     setBoardTheme,
-    setItemPosition,
     setBoardItems,
     restoreBoardSnapshot,
     boardActions,
@@ -158,12 +170,17 @@ export function MoodboardClient() {
               }}
             />
             {!isPrivate ? (
-              <IconButton name="share" aria-label="Share board" onClick={shareBoard} />
+              <IconButton
+                name="share"
+                aria-label={canShareBoard ? 'Share board' : 'Share unavailable until visibility is confirmed'}
+                onClick={shareBoard}
+                disabled={!canShareBoard}
+              />
             ) : null}
             {canEditItems ? (
               isEditing ? (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={stopEditing}
                   className="ml-1"
@@ -205,6 +222,15 @@ export function MoodboardClient() {
         }
       />
 
+      <MoodboardVisibilityStatus
+        isPrivate={isPrivate}
+        pending={visibilityPending}
+        unconfirmed={visibilityUnconfirmed}
+        retry={visibilityRetry}
+        onCheck={() => void checkVisibility()}
+        onRetry={togglePrivacy}
+      />
+
       {syncIssue ? (
         <p className="px-4 pt-2 text-meta text-warning-text sm:px-6">
           Some edits couldn’t sync — check your connection and try again.
@@ -223,14 +249,29 @@ export function MoodboardClient() {
         onCommitTitle={commitTitle}
         onResetTitle={() => setTitleDraft(title)}
         owner={owner}
-        itemCount={items.length}
+        itemCount={liveBoardQuery.data?.board.itemCount ?? items.length}
         createdAt={board.createdAt}
+      />
+
+      <MoodboardPartialState
+        unavailableListingCount={liveBoardQuery.data?.unavailableListingCount ?? 0}
+        unsupportedMediaCount={liveBoardQuery.data?.unsupportedMediaCount ?? 0}
+        pending={liveBoardQuery.isFetching}
+        refreshFailed={liveBoardQuery.isError}
+        onRetry={() => void liveBoardQuery.refetch()}
       />
 
       <MoodboardViewArea
         boardId={board.id}
         items={items}
         itemIds={itemIds}
+        canvasObjects={canvasObjects}
+        canvasDisabled={canvasActions.disabled}
+        canvasStatus={canvasActions.status}
+        canvasUnconfirmed={canvasActions.unconfirmed}
+        onCheckCanvasResult={() => void canvasActions.checkResult()}
+        onRetryCanvasEdit={canvasActions.retryFailure}
+        hasUnavailableItems={Boolean(liveBoardQuery.data?.unavailableListingCount || liveBoardQuery.data?.unsupportedMediaCount)}
         theme={theme}
         themeId={themeId}
         canvasPositions={canvasPositions}
@@ -240,28 +281,8 @@ export function MoodboardClient() {
         onSelectView={setView}
         canvasSelectedId={canvasSelectedId}
         onSelectCanvasItem={setCanvasSelectedId}
-        onPositionCanvasItem={(itemId, pos) => {
-          if (DATA_MODE === 'live') {
-            const rowId = rowIdByListing[itemId];
-            if (!rowId) return;
-            void trackLive(
-              boardActions.setItemPosition(board.id, itemId, rowId, pos),
-            ).catch(() => show("Couldn't save the position — try again", 'error'));
-            return;
-          }
-          setItemPosition(board.id, itemId, pos);
-        }}
-        onLayerCanvasItem={(itemId, layer) => {
-          if (DATA_MODE === 'live') {
-            const rowId = rowIdByListing[itemId];
-            if (!rowId) return;
-            void trackLive(
-              boardActions.reorderItem(board.id, itemId, rowId, layer),
-            ).catch(() => show("Couldn't move it — try again", 'error'));
-            return;
-          }
-          setBoardItems(board.id, itemToLayer(itemIds, itemId, layer));
-        }}
+        onPositionCanvasItem={positionCanvasItem}
+        onLayerCanvasItem={layerCanvasItem}
         onRemoveItem={(itemId) => removeWithUndo([itemId])}
         onCommentItem={(itemId) => {
           setCommentAnchor(itemId);
@@ -315,7 +336,8 @@ export function MoodboardClient() {
           setCommentAnchor(null);
         }}
         commentAnchor={commentAnchor}
-        anchorRowId={commentAnchor ? rowIdByListing[commentAnchor] ?? null : null}
+        anchorRowId={commentAnchor ? canvasItemById[commentAnchor]?.id ?? rowIdByListing[commentAnchor] ?? null : null}
+        canvasItems={canvasObjects}
         listingIdByRowId={listingIdByRowId}
         boardItems={items}
         canModerateComments={isOwner || viewerRole === 'editor'}
@@ -348,6 +370,9 @@ export function MoodboardClient() {
         open={optionsOpen}
         onClose={() => setOptionsOpen(false)}
         isPrivate={isPrivate}
+        visibilityPending={visibilityPending}
+        visibilityUnconfirmed={visibilityUnconfirmed}
+        canShareBoard={canShareBoard}
         onStartRename={startRename}
         onStartEditing={startEditing}
         onTogglePrivacy={togglePrivacy}

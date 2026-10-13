@@ -21,6 +21,7 @@ import { tabId, tabPanelId } from '@/components/ui/Tabs';
 import { usePublicProfileWorkflow } from '@/components/profile/usePublicProfileWorkflow';
 import { ProfileGates } from '@/components/profile/ProfileGates';
 import { ProfileInfoBanners } from '@/components/profile/ProfileInfoBanners';
+import { ProfileShopLinks } from '@/components/profile/ProfileShopLinks';
 import { ProfileTabPanels } from '@/components/profile/ProfileTabPanels';
 
 export function ProfileClient() {
@@ -33,6 +34,9 @@ export function ProfileClient() {
     isError,
     refetch,
     listingsLoading,
+    listingsError,
+    listingsFetching,
+    retryListings,
     forSale,
     soldListings,
     forSaleTotal,
@@ -42,11 +46,18 @@ export function ProfileClient() {
     closetMediaPool,
     showMosaic,
     looks,
+    looksLoading,
+    looksError,
+    looksFetching,
+    retryLooks,
     boards,
     boardsQuery,
     reviewRows,
     reviewSummary,
     reviewsLoading,
+    reviewsError,
+    reviewsFetching,
+    retryReviews,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
@@ -96,6 +107,8 @@ export function ProfileClient() {
             viewer={aggregate ?? undefined}
             sellerTrust={sellerTrust}
             identityRef={heroRef}
+            shopNavigation={<ProfileShopLinks user={user} closetVisible={closetVisible} closetItemCount={closetTotal}
+              forSaleCount={forSaleTotal} closetThumbs={closetThumbs} showMosaic={showMosaic} />}
           >
             <ProfileInfoBanners
               user={user}
@@ -136,16 +149,27 @@ export function ProfileClient() {
                 forSale={forSale}
                 soldListings={soldListings}
                 listingsLoading={listingsLoading}
+                listingsError={listingsError}
+                listingsFetching={listingsFetching}
+                onRetryListings={() => void retryListings()}
+                shopTotal={activeTab === 'sold' ? soldTotal : forSaleTotal}
                 hasNextPage={hasNextPage}
                 isFetchingNextPage={isFetchingNextPage}
                 isFetchNextPageError={isFetchNextPageError}
                 onFetchNextPage={() => void fetchNextPage()}
                 looks={looks}
+                looksLoading={looksLoading}
+                looksError={looksError}
+                looksFetching={looksFetching}
+                onRetryLooks={() => void retryLooks()}
                 boards={boards}
                 boardsQuery={boardsQuery}
                 reviewRows={reviewRows}
                 reviewSummary={reviewSummary}
                 reviewsLoading={reviewsLoading}
+                reviewsError={reviewsError}
+                reviewsFetching={reviewsFetching}
+                onRetryReviews={() => void retryReviews()}
                 storefrontPolicies={storefront?.policies}
               />
             </div>

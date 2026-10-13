@@ -104,10 +104,10 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
   // the wire's engagement rollup; absent fields pick the next signal.
   const demand: { icon: 'heart' } | { icon?: never; label: string } | null =
     typeof item.activeOfferCount === 'number' && item.activeOfferCount >= 2
-      ? { label: `${item.activeOfferCount} offers on the table` }
+      ? { label: `${item.activeOfferCount} active offers` }
       : typeof item.collectionSaveCount === 'number' &&
           item.collectionSaveCount >= 2
-        ? { label: `saved to ${item.collectionSaveCount} boards` }
+        ? { label: `${item.collectionSaveCount} board saves` }
         : item.likes != null && item.likes >= 2
           ? { icon: 'heart' }
           : null;
@@ -120,21 +120,52 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
   // proven flow to advertise.
   const showBestOffer = item.openToOffers === true && auction === null;
 
+  /* The qualification line is ONE line, composed in order of decision value:
+     size · condition · who pays postage · whether it can be negotiated. It is
+     composed here rather than rendered as wrapping flex because a row of tiles
+     is read as a field, and a row whose secondary line is one line on three
+     tiles and two on the fourth reads as broken furniture — measured: the same
+     instrument that showed the price baseline drift (97-root-cause-diagnosis
+     §RC3) showed this line adding 40px of caption variance on /browse at 390px
+     once postage joined it. One line with an ellipsis cuts the LEAST
+     decision-bearing phrase first, and the full text stays in the DOM (the
+     ellipsis is visual only) and in the title, so nothing is lost to a
+     reader who asks. */
+  const factsLine = [
+    facts,
+    isFreePostage ? 'Free delivery' : null,
+    showBestOffer ? 'Offers welcome' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const factsTooltip = isFreePostage
+    ? `${factsLine} — ${SELLER_COVERED_POSTAGE_LABEL}`
+    : factsLine || undefined;
+
   return (
     <div className="flex flex-col px-0.5 pt-2">
-      {item.disclosure ? (
-        <span className="text-meta text-text-muted">{item.disclosure}</span>
-      ) : null}
       {/* C2 (audit §8.11): the tile is media + identity + price, so the
-          identity is the dominant text object — one line, brand merged
-          in only when it adds information, on `item-title` (16px/600),
-          the role the type scale in app/globals.css authors for exactly
-          this pairing, with a two-line clamp carrying the full wording.
+          identity is the dominant text object — brand merged only where it
+          adds information, on `item-title` (16px/600), the role the type
+          scale in app/globals.css authors for exactly this pairing, carrying
+          the full wording in a two-line budget.
+          BUDGET, not a limit: `.identity-budget` reserves two lines whether
+          the copy fills one or both. The reason is measured
+          (docs/research/uiux-parity-2026-10/97-root-cause-diagnosis-2026-10-12.md
+          §RC3): a 1-line title reserved 21px and a 2-line title reserved 42px,
+          so the price — the one value a shopper compares across a row — sat
+          36px apart inside one row of /browse, while the same instrument on
+          eBay measured 0px and on Depop 2px. The benchmarks get their baseline
+          from a fixed content budget, not from measurement; this makes ours
+          fixed the same way. The paid-placement disclosure left this block for
+          the same reason: its 15px line pushed every promoted tile's price
+          down against its neighbours (the other half of that 36px), and it
+          qualifies the placement rather than the item — it now sits on the
+          media as a MediaBadge.
           Price holds the price-list role (16px/700) — same size, higher
           weight, which is how Depop (16/16 bold) and Vinted (15/15 bold)
-          render the same two objects — with its struck original,
-          free-postage and offerability labels at caption size (13px) on
-          the same line, and the size · condition facts under it.
+          render the same two objects — with its struck original, and the
+          size · condition facts under it.
           MANDATORY, at every column count — no width tier here, and
           the reason is a ratio, not a breakpoint. The metadata block's
           width is a fixed fraction of its slot at every rung, so the
@@ -142,11 +173,11 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
           proportionally QUIETER, not louder. A tier here would also
           contradict the app's own tokens, which hold the tile identity
           at one size across column counts. */}
-      <p className="clamp-2 text-item-title text-text-primary" title={identity}>
+      <p className="identity-budget text-item-title text-text-primary" title={identity}>
         {identity}
       </p>
       {item.price != null ? (
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+        <p className="mt-1 flex items-baseline gap-x-1.5">
           <span className="tnum text-price-list text-text-primary">
             {formatPrice(item.price)}
           </span>
@@ -156,38 +187,25 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
               {formatPrice(item.originalPrice!)}
             </s>
           ) : null}
-          {isFreePostage ? (
-            <span className="text-caption text-commerce-trust">{SELLER_COVERED_POSTAGE_LABEL}</span>
-          ) : null}
-          {/* Offerability is not on the cost line: the price and its
-              struck original are the two things a scanner is looking for,
-              and a phrase repeated across half the wall sitting beside
-              them dilutes the one object that has to dominate. It rides
-              the facts line below, where size and condition already are
-              — all three are qualifications of the same offer. Resolved
-              offerability only (`listingOpenToOffers`), suppressed on
-              auction tiles where the market-state row owns the slot. */}
+          {/* Only the price and its struck original live here — the line is
+              also no longer allowed to wrap. The code has always said the
+              price line carries only the price; `flex-wrap` is what made it
+              carry postage too, and a wrapped cost line is a second way a row
+              loses its baseline. */}
         </p>
       ) : null}
-      {facts || isVerifiedAuthentic || showBestOffer ? (
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-caption text-text-secondary">
+      {factsLine || isVerifiedAuthentic ? (
+        <p
+          className="mt-0.5 flex items-center gap-x-1 overflow-hidden text-caption text-text-secondary"
+          title={factsTooltip}
+        >
           {isVerifiedAuthentic ? (
             <>
               <Icon name="verified" size={12} className="shrink-0 text-commerce-trust" />
               <span className="sr-only">Authenticity verified</span>
             </>
           ) : null}
-          {facts ? <span className="clamp-1">{facts}</span> : null}
-          {showBestOffer && (facts || isVerifiedAuthentic) ? (
-            <span aria-hidden>·</span>
-          ) : null}
-          {/* Offerability joins the facts line rather than the price line
-              or a line of its own: size, condition and "can this be
-              negotiated" are three qualifications of one offer, and the
-              price line has to carry only the price. `flex-wrap` is the
-              narrow-tile path — where the joined line would clamp, the
-              phrase moves down instead of truncating the facts it joins. */}
-          {showBestOffer ? <span className="shrink-0">or Best Offer</span> : null}
+          {factsLine ? <span className="min-w-0 truncate">{factsLine}</span> : null}
         </p>
       ) : null}
       {/* Auction market state (F5) — eBay's attribute-row grammar; each

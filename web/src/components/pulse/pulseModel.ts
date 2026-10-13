@@ -23,6 +23,7 @@ import { fetchListings } from '@/lib/api/services/listings';
 import type { AuctionMarketItem } from '@/lib/contracts/auction';
 import type { Listing } from '@/lib/contracts/domain';
 import { formatPrice } from '@/lib/utils/format';
+import { getMediaRecordForUri, resolveListingMediaAspectRatio } from '@/lib/utils/media';
 
 export type PulseKind = 'creator' | 'auction_live' | 'fresh_drop' | 'price_drop';
 
@@ -51,6 +52,17 @@ export interface PulseCardModel {
   /** Resolved creator — fixture or live, always populated when known. */
   creator: PulseCreator | null;
   mediaUri: string;
+  /** Aspect ratio (w/h) the source declares for that media, or null when it
+   *  declares none. The web already has one contract for media geometry —
+   *  `Listing.mediaAspectRatio`/`mediaWidth`+`mediaHeight`, read through
+   *  `resolveListingMediaAspectRatio` by the masonry feed, the PDP and the
+   *  Co-Own header — and the story stage is not exempt: a stage that sizes a
+   *  subject from a ratio it chose itself invents geometry the model never
+   *  claimed, and every card gets the same frame whether its photo is square,
+   *  portrait or 4/5. `null` is a real answer (creator posts carry authored
+   *  media with no declared ratio in either mode) and the renderer falls back
+   *  to the feed's documented default frame. */
+  mediaAspect: number | null;
   caption: string;
   /** Canonical deep link — the auction room, the listing, or the member
    *  profile. Every card lands somewhere real (mobile routes event taps
@@ -92,6 +104,22 @@ function listingContext(l: Listing | null | undefined): string | undefined {
     (p): p is string => typeof p === 'string' && p.length > 0,
   );
   return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+/** The subject's declared media ratio, or null when the source declares none.
+ *  An auction card shows its subject listing's photograph — the auction row
+ *  carries an image path and no geometry of its own — so the listing is asked. */
+function declaredMediaAspect(l: Listing | null | undefined, uri?: string): number | null {
+  if (!l) return null;
+  const source = uri ?? l.images[0];
+  const record = getMediaRecordForUri(l.media, source);
+  if (record?.kind === 'image' && record.width && record.height && record.width > 0 && record.height > 0) {
+    return record.width / record.height;
+  }
+  // Row geometry describes the cover; another auction image cannot borrow it.
+  return source === l.images[0]
+    ? resolveListingMediaAspectRatio({ ...l, media: record ? [record] : [] })
+    : null;
 }
 
 /** Feed order — live auctions first, ending soonest (Whatnot urgency
@@ -143,7 +171,10 @@ export function resolvePulseStatus(
   if (card.kind !== 'auction_live') {
     return { running: false, meta: card.meta, tone: 'default' };
   }
-  if (card.endsAt == null || now === null) {
+  if (card.endsAt == null || !Number.isFinite(card.endsAt)) {
+    return { running: false, meta: undefined, tone: 'default' };
+  }
+  if (now === null) {
     return { running: true, meta: card.meta, tone: 'default' };
   }
   const msLeft = card.endsAt - now;
@@ -155,7 +186,7 @@ export function resolvePulseStatus(
   // field; it only appears when the auction actually has bids.
   return {
     running: true,
-    meta: `${formatDuration(msLeft)} · ${formatPrice(card.currentBid ?? 0)}${
+    meta: `${formatDuration(msLeft)}${card.currentBid != null ? ` · ${formatPrice(card.currentBid)}` : ''}${
       card.bidCount ? ` · ${card.bidCount} ${card.bidCount === 1 ? 'bid' : 'bids'}` : ''
     }`,
     // Mobile metaAccent parity — the countdown warms as the lot closes.
@@ -221,6 +252,7 @@ export function buildPulseFeed(now = Date.now()): PulseCardModel[] {
       creatorId: a.sellerId,
       creator: fixtureCreator(a.sellerId),
       mediaUri: a.image,
+      mediaAspect: declaredMediaAspect(listingById(a.listingId), a.image),
       caption: a.title,
       href: `/auctions/${a.id}`,
       // Compact chip meta — the card's LIVE badge carries the signal,
@@ -259,6 +291,7 @@ export function buildPulseFeed(now = Date.now()): PulseCardModel[] {
         creatorId: l.sellerId,
         creator: sellerToCreator(l) ?? fixtureCreator(l.sellerId),
         mediaUri: l.images[0],
+        mediaAspect: declaredMediaAspect(l),
         caption: l.title,
         href: `/item/${l.id}`,
         meta: formatPrice(l.price),
@@ -289,6 +322,7 @@ export function buildPulseFeed(now = Date.now()): PulseCardModel[] {
         creatorId: l.sellerId,
         creator: sellerToCreator(l) ?? fixtureCreator(l.sellerId),
         mediaUri: l.images[0],
+        mediaAspect: declaredMediaAspect(l),
         caption: l.title,
         href: `/item/${l.id}`,
         meta: `Down ${pct}% · Now ${formatPrice(l.price)}`,
@@ -310,6 +344,10 @@ export function buildPulseFeed(now = Date.now()): PulseCardModel[] {
       creatorId: p.authorId,
       creator: fixtureCreator(p.authorId),
       mediaUri: p.mediaUri,
+      // Authored post media carries no declared ratio in either mode. The
+      // stage keeps its documented default frame for these, which is the
+      // honest fallback the contract asks for rather than an invented one.
+      mediaAspect: null,
       caption: p.caption,
       href: `/u/${userById(p.authorId)?.username ?? p.authorId}`,
       items: fixtureItems(p.itemIds),
@@ -365,6 +403,7 @@ export async function buildPulseFeedLive(
       creatorId: a.sellerId,
       creator: auctionSellerToCreator(a),
       mediaUri: a.image,
+      mediaAspect: declaredMediaAspect(subject, a.image),
       caption: a.title,
       href: `/auctions/${a.id}`,
       meta: `${formatDuration(endsAt - now)} · ${formatPrice(a.currentBid)}${
@@ -396,6 +435,7 @@ export async function buildPulseFeedLive(
       creatorId: l.sellerId,
       creator: sellerToCreator(l),
       mediaUri: l.images[0],
+      mediaAspect: declaredMediaAspect(l),
       caption: l.title,
       href: `/item/${l.id}`,
       meta: formatPrice(l.price),
@@ -425,6 +465,7 @@ export async function buildPulseFeedLive(
         creatorId: l.sellerId,
         creator: sellerToCreator(l),
         mediaUri: l.images[0],
+        mediaAspect: declaredMediaAspect(l),
         caption: l.title,
         href: `/item/${l.id}`,
         meta: `Down ${pct}% · Now ${formatPrice(l.price)}`,

@@ -33,11 +33,10 @@ import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { WalletSkeleton } from './hub/WalletSkeleton';
 import { WalletLiquidityAccounts } from './hub/WalletLiquidityAccounts';
-import { WalletActivityHub } from './hub/WalletActivityHub';
+import { WalletActivityHub, WALLET_ACTIVITY_DESKTOP_ROWS } from './hub/WalletActivityHub';
 
 const TOP_UP_AVAILABLE = DATA_MODE !== 'live';
 const CONVERT_AVAILABLE = DATA_MODE !== 'live';
-const PREVIEW_ROWS_LG = 10;
 
 export function WalletView() {
   const router = useRouter();
@@ -105,7 +104,7 @@ export function WalletView() {
   }, [rawLedger, activityFilter, searchQuery]);
 
   const previewEntries = useMemo(() => {
-    return filteredLedger.slice(0, PREVIEW_ROWS_LG);
+    return filteredLedger.slice(0, WALLET_ACTIVITY_DESKTOP_ROWS);
   }, [filteredLedger]);
 
   const handleSelectEntry = (entry: WalletLedgerEntry) => {

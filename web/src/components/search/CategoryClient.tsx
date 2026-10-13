@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { OutlineChip } from './OutlineChip';
+import { Chip } from '@/components/ui/Chip';
 import { RefinedResults } from './RefinedResults';
 import { useFacetParams } from './useFacetParams';
 import { BROWSE_PAGE_SIZE, useResultPage } from './useResultPage';
@@ -200,17 +200,17 @@ export function CategoryClient({ slug }: { slug: string }) {
           className="no-scrollbar -mx-0 flex gap-1.5 overflow-x-auto px-4 py-3 sm:px-6 lg:hidden"
           aria-label={`${category.name} subcategories`}
         >
-          <OutlineChip selected={activeSub === null} onClick={() => selectSub(null)}>
+          <Chip selected={activeSub === null} onClick={() => selectSub(null)}>
             All
-          </OutlineChip>
+          </Chip>
           {subs.map((s) => (
-            <OutlineChip
+            <Chip
               key={s.id}
               selected={activeSub?.id === s.id}
               onClick={() => selectSub(s.id)}
             >
               {s.name}
-            </OutlineChip>
+            </Chip>
           ))}
         </nav>
       ) : (

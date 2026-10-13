@@ -150,7 +150,7 @@ export function Sheet({
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : ariaLabel}
         tabIndex={-1}
-        className="flex max-h-[88dvh] flex-col rounded-t-sheet bg-surface shadow-modal sm:max-h-[85dvh] sm:rounded-lg sm:border sm:border-border"
+        className="flex max-h-[88dvh] flex-col rounded-t-chat bg-surface shadow-modal sm:max-h-[85dvh] sm:rounded-lg sm:border sm:border-border"
         style={{
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
           // Snap-back animates on release (frame-locked short-3, UPX-1);

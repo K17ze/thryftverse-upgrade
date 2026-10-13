@@ -146,18 +146,17 @@ export function ExchangeFormSection({
       <div className="mt-4 rounded-lg border border-border bg-input p-4">
         <div className="flex items-center justify-between text-meta text-text-muted">
           <span>Amount</span>
-          {/* Quick percentage shortcuts */}
-          <div className="flex items-center gap-1.5">
+          {/* Quick percentage shortcuts — the shared Chip grammar, same
+              as the withdraw amount quick-selects. */}
+          <div className="flex flex-wrap items-center justify-end gap-1.5" role="group" aria-label="Quick amounts">
             {[0.25, 0.5, 0.75, 1].map((frac) => (
-              <button
+              <Chip
                 key={frac}
-                type="button"
                 onClick={() => handleQuickPercent(frac)}
                 disabled={sourceBalanceMinor <= 0}
-                className="pressable rounded-md border border-border px-1.5 py-0.5 text-meta font-semibold text-text-secondary hover:border-text-muted hover:text-text-primary disabled:opacity-40"
               >
                 {frac === 1 ? 'Max' : `${frac * 100}%`}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>

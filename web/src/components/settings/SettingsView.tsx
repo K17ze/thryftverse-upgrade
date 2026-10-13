@@ -18,8 +18,8 @@
  *  - SettingsModals
  */
 
-import { useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { DeleteAccountRow } from './DataView';
@@ -27,6 +27,7 @@ import { SettingsSearch } from './SettingsSearch';
 import { SettingsIdentityRow } from './SettingsIdentityRow';
 import { SettingsExperienceSection } from './SettingsExperienceSection';
 import { SettingsModals } from './SettingsModals';
+import { SettingsRouteSync } from './SettingsRouteSync';
 import type { SettingsDestination, SettingsSheetId } from './settingsDestinations';
 import { isSettingsSheetId, settingsSectionId } from './settingsDestinations';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -46,7 +47,6 @@ type SheetId = SettingsSheetId | null;
 
 export function SettingsView() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { user, signOut, isGuest } = useSession();
   const { show } = useToast();
   const [sheet, setSheet] = useState<SheetId>(null);
@@ -61,7 +61,7 @@ export function SettingsView() {
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   // The wallet row reads the same hook /wallet uses — live snapshot in
   // live mode, the shared fixture in fixture mode; no value while loading.
-  const { data: wallet } = useWalletData();
+  const { data: wallet, isError: walletError, isFetching: walletPending } = useWalletData();
   // Persisted display prefs — hydration-gated so SSR and the first client
   // render agree before the stored choice lands.
   const hydrated = useHydrated();
@@ -91,10 +91,17 @@ export function SettingsView() {
   // Desktop-rail deep links — sheet-backed destinations (language, accent,
   // density, …) arrive as /settings?sheet=… and open the matching index
   // sheet. The param is validated against the known sheet ids.
-  const sheetParam = searchParams.get('sheet');
-  useEffect(() => {
-    if (isSettingsSheetId(sheetParam)) setSheet(sheetParam);
-  }, [sheetParam]);
+  const [sheetParam, setSheetParam] = useState<string | null>(null);
+  const previousRouteSheet = useRef<string | null>(null);
+  const syncRouteSheet = useCallback((candidate: string | null) => {
+    const previous = previousRouteSheet.current;
+    previousRouteSheet.current = candidate;
+    setSheetParam(candidate);
+    if (isSettingsSheetId(candidate)) setSheet(candidate);
+    else if (isSettingsSheetId(previous)) {
+      setSheet((current) => current === previous ? null : current);
+    }
+  }, []);
 
   /** Closing a sheet that was opened via ?sheet= also drops the param so
    *  the same rail link (or another sheet link) can open it again. */
@@ -155,6 +162,9 @@ export function SettingsView() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <SettingsRouteSync onChange={syncRouteSheet} />
+      </Suspense>
       <SettingsSearch
         query={settingsQuery}
         onQueryChange={setSettingsQuery}
@@ -167,6 +177,8 @@ export function SettingsView() {
             user={user}
             isGuest={isGuest}
             wallet={wallet}
+            walletError={walletError}
+            walletPending={walletPending}
             onSignIn={() => router.push('/auth')}
           />
 

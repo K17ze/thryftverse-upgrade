@@ -12,6 +12,8 @@ interface SettingsIdentityRowProps {
   user: User | null;
   isGuest: boolean;
   wallet?: WalletData;
+  walletError?: boolean;
+  walletPending?: boolean;
   onSignIn: () => void;
 }
 
@@ -24,6 +26,8 @@ export function SettingsIdentityRow({
   user,
   isGuest,
   wallet,
+  walletError = false,
+  walletPending = false,
   onSignIn,
 }: SettingsIdentityRowProps) {
   if (isGuest || !user) {
@@ -38,6 +42,11 @@ export function SettingsIdentityRow({
       </div>
     );
   }
+  const balanceUnavailable = walletError || Boolean(wallet?.balanceError) ||
+    Boolean(wallet && !Number.isFinite(wallet.available)) || (!wallet && !walletPending);
+  const balanceValue = balanceUnavailable ? 'Unavailable'
+    : wallet ? formatPrice(wallet.available, wallet.currency)
+      : walletPending ? 'Checking…' : 'Unavailable';
 
   return (
     <div className="mb-8">
@@ -59,10 +68,11 @@ export function SettingsIdentityRow({
       <SettingsRow
         icon="wallet"
         label="Thryft balance"
-        subtitle="Available to spend"
-        value={wallet ? formatPrice(wallet.available, wallet.currency) : undefined}
+        subtitle={balanceUnavailable ? 'Open wallet to retry' : 'Available to spend'}
+        value={balanceValue}
         href="/wallet"
       />
+      <p className="sr-only" role="status">Thryft balance: {balanceValue}.</p>
     </div>
   );
 }

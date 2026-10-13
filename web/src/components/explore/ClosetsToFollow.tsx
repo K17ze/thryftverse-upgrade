@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/profile/FollowButton';
-import { ModuleSection } from '@/components/home/modules/ModuleSection';
+import { ModuleSection, type ModuleCompositionProps } from '@/components/home/modules/ModuleSection';
 import { DATA_MODE } from '@/lib/api/client';
 import { CURRENT_USER, USERS } from '@/lib/data/fixtures';
 import { useFeaturedSellers } from '@/lib/hooks/home-modules';
@@ -45,7 +45,6 @@ function ClosetRow({ member }: { member: ClosetRowData }) {
       <div className="flex items-center gap-3">
         <Link
           href={`/u/${member.username}`}
-          aria-label={`@${member.username}'s closet — ${member.itemCount} item${member.itemCount === 1 ? '' : 's'}`}
           className="pressable -mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-row"
         >
           <Avatar src={member.avatar} name={member.username} size={40} />
@@ -74,8 +73,8 @@ function ClosetRow({ member }: { member: ClosetRowData }) {
   );
 }
 
-export function ClosetsToFollow() {
-  const live = useFeaturedSellers();
+export function ClosetsToFollow({ enabled = true, renderSection }: ModuleCompositionProps = {}) {
+  const live = useFeaturedSellers(6, enabled);
 
   const members: ClosetRowData[] = LIVE
     ? (live.data ?? []).map((s) => ({
@@ -95,10 +94,10 @@ export function ClosetsToFollow() {
 
   // Editorial density, not critical path — an unsettled or empty live
   // read hides the band rather than flashing skeleton rows.
-  if (members.length === 0 || (LIVE && live.isLoading)) return null;
+  const available = enabled && members.length > 0 && !(LIVE && live.isLoading);
 
   return (
-    <ModuleSection title="Closets to follow">
+    <ModuleSection available={available} renderSection={renderSection} title="Closets to follow">
       {/* Same member-row grammar as MemberResults — hairline-separated,
           composed into columns once the viewport has the room. */}
       <ul className="divide-y divide-border-subtle px-4 sm:px-6 lg:grid lg:grid-cols-2 lg:gap-x-10 lg:divide-y-0 xl:grid-cols-3">

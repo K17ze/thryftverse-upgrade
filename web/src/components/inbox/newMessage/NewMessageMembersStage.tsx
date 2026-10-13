@@ -1,6 +1,5 @@
 'use client';
 
-import type { RefObject } from 'react';
 import type { User } from '@/lib/contracts/domain';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +7,7 @@ import { CheckMark } from '@/components/ui/CheckMark';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { PeopleSearchField } from '../PeopleSearchField';
 import { MemberListSkeleton } from './NewMessagePrimitives';
 import { MIN_GROUP_MEMBERS } from './useNewMessageWorkflow';
 
@@ -15,7 +15,6 @@ interface NewMessageMembersStageProps {
   query: string;
   searchQuery: string;
   onSearchChange: (val: string) => void;
-  searchRef: RefObject<HTMLInputElement | null>;
   selected: User[];
   selectedIds: ReadonlySet<string>;
   onToggleMember: (user: User) => void;
@@ -30,7 +29,6 @@ export function NewMessageMembersStage({
   query,
   searchQuery,
   onSearchChange,
-  searchRef,
   selected,
   selectedIds,
   onToggleMember,
@@ -44,23 +42,7 @@ export function NewMessageMembersStage({
     <>
       {/* Search Input */}
       <div className="shrink-0 px-4 pb-2 pt-1">
-        <label className="relative block">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
-            <Icon name="search" size={16} />
-          </span>
-          <input
-            ref={searchRef}
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search people"
-            aria-label="Search people"
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect="off"
-            className="h-10 w-full rounded-md border border-transparent bg-surface-alt pl-9 pr-3 text-body text-input-text placeholder:text-text-muted focus:border-border"
-          />
-        </label>
+        <PeopleSearchField value={searchQuery} onChange={onSearchChange} />
       </div>
 
       {/* Selected token rail — the shared removable-token Chip grammar:

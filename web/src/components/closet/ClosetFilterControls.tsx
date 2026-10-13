@@ -125,9 +125,12 @@ export function ClosetFilterControls({
           it travels the extra clearance to fully clear the masthead.
           Unpinned callers get an inert wrapper. */}
       <CollapsibleChrome
-        className={`flex items-center gap-2 ${gutter} pb-2.5 ${stickyClass}`}
+        className={`flex items-center gap-2 ${gutter} pb-2.5 ${stickyClass} flex-wrap sm:flex-nowrap`}
       >
-        <div className="relative min-w-0 flex-1">
+        {/* On a 390px viewport the sort + filter controls leave ~90px —
+            the field wraps to its own full-width row rather than clip its
+            placeholder mid-word; sm+ restores the single-row grammar. */}
+        <div className="relative min-w-0 basis-full order-last flex-1 sm:order-none sm:basis-auto">
           <Icon
             name="search"
             size={16}

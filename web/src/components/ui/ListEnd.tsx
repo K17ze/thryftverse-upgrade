@@ -3,16 +3,16 @@ import { Icon } from './Icon';
 
 /**
  * ListEnd — the quiet closing affordance for a finite board or feed.
- * A centred hairline + meta line (the feeds' "You've reached the end"
- * grammar) signs the list off so a short result set reads as complete
- * rather than abandoned mid-page.
+ * A centred hairline + meta line (the feeds' "End of list" grammar)
+ * signs the list off so a short result set reads as complete rather
+ * than abandoned mid-page.
  *
  * An optional `action` carries a genuine forward step where one exists
  * (my-bids → live auctions, offers → explore). It renders only for a
  * real destination — the marker never fabricates filler.
  */
 export function ListEnd({
-  label = "You've reached the end",
+  label = 'End of list',
   action,
   className = '',
 }: {

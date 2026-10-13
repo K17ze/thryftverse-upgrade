@@ -168,14 +168,14 @@ export function ItemStep({
         aria-label="Item decision"
       >
         <Button
-          variant={row.excluded ? 'secondary' : 'primary'}
+          variant={row.excluded ? 'outline' : 'primary'}
           size="sm"
           onClick={() => patch({ excluded: false })}
         >
           Keep in import
         </Button>
         <Button
-          variant={row.excluded ? 'danger' : 'secondary'}
+          variant={row.excluded ? 'danger' : 'outline'}
           size="sm"
           onClick={() => patch({ excluded: true })}
         >

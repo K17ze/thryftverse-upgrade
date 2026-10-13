@@ -158,7 +158,7 @@ export default function EarningsPage() {
               </p>
             )}
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon="download"
               className="mt-4"

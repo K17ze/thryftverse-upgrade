@@ -27,8 +27,8 @@ export function Switch({ checked, onChange, disabled, 'aria-label': ariaLabel }:
         e.stopPropagation();
         onChange(!checked);
       }}
-      className={`pressable relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-150 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50 ${
-        checked ? 'border-brand bg-brand' : 'border-border bg-surface-alt'
+      className={`pressable relative h-7 w-12 shrink-0 rounded-full transition-colors duration-150 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50 ${
+        checked ? 'bg-brand' : 'bg-surface-alt'
       }`}
     >
       <span

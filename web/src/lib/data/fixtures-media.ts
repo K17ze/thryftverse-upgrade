@@ -185,10 +185,10 @@ export interface GalleriaHero {
 }
 
 export const GALLERIA_HERO: GalleriaHero = {
-  kicker: 'The Galleria · Issue 04',
-  headline: 'Worn well,\nworn again',
+  kicker: 'Issue 04 · From the desk',
+  headline: 'Two prices,\none blazer',
   subline:
-    'A seasonal edit of the pieces our community keeps coming back to — archive tailoring, quiet knitwear and the bags that outlast trends.',
+    'Every struck-through price in this issue was typed by a seller into one field of the sell form. What that gap is made of, and what a price means when nobody has to account for it.',
   mediaUri: img('photo-1490481651871-ab68de25d43d', 1800),
   focalPoint: { x: 0.5, y: 0.32 },
 };
@@ -210,28 +210,28 @@ export const GALLERIA_COLLECTIONS: GalleriaCollection[] = [
   {
     id: 'gc-1',
     title: 'The Archive Rail',
-    dek: 'Margiela-era minimalism and the tailoring that built it.',
+    dek: 'Six pieces whose listings describe construction before mood — a canvas front, a single-stitch hem, a button fly.',
     coverUri: img('photo-1469334031218-e382a71b716b'),
     aspectRatio: 4 / 5,
     listingIds: ['l15', 'l20', 'l16', 'l5', 'l26', 'l7'],
   },
   {
     id: 'gc-2',
-    title: 'Quiet Luxury',
-    dek: 'Cashmere, silk and wool in the tones that whisper.',
+    title: 'Fibre First',
+    dek: 'Cashmere, mohair and bias-cut silk: the pieces here that name their cloth, and what naming it does to a price.',
     coverUri: img('photo-1539533018447-63fcce2678e3'),
     aspectRatio: 4 / 5,
     focalPoint: { x: 0.5, y: 0.3 },
-    listingIds: ['l9', 'l14', 'l6', 'l21', 'l23', 'l12'],
+    listingIds: ['l14', 'l23', 'l9', 'l21', 'l6', 'l12'],
   },
   {
     id: 'gc-3',
     title: 'The Sneaker Shelf',
-    dek: 'Grails and daily beaters, legit-checked and laced up.',
+    dek: 'Three pairs from one seller, each stating the wear it actually has and what its box is missing.',
     coverUri: img('photo-1552346154-21d32810aba3'),
     aspectRatio: 4 / 5,
     focalPoint: { x: 0.5, y: 0.6 },
-    listingIds: ['l4', 'l13', 'l24'],
+    listingIds: ['l4', 'l24', 'l13'],
   },
 ];
 
@@ -270,6 +270,35 @@ export const GALLERIA_BYLINES: Record<string, GalleriaByline> = {
   },
 };
 
+/**
+ * A story body is a sequence of blocks, not a string[].
+ *
+ * Subheads, a pull quote and a short list are how a reader actually scans an
+ * article; a flat run of three equal paragraphs is how a language model writes
+ * one, and it is the shape that makes a page read as generated. The wire
+ * contract is untouched — `galleria_editorials.body_content` stays a JSON array
+ * of strings, the web mapper wraps each string as a `p` block, and the Expo
+ * reader keeps reading the same rows it always has.
+ */
+export type EditorialBlock =
+  | { kind: 'p'; text: string }
+  | { kind: 'h2'; text: string }
+  | { kind: 'list'; items: string[] }
+  /** A quote lifted from the story's own evidence — a listing line, credited. */
+  | { kind: 'quote'; text: string; credit: string };
+
+/** Reading time derived from the words that are actually on the page, so the
+ *  number shown beside a headline cannot drift from the article under it.
+ *  Capped where the API caps it (read_time_minutes 1..120). */
+export function readMinutesFor(blocks: EditorialBlock[]): number {
+  const words = blocks
+    .flatMap((block) => (block.kind === 'list' ? block.items : [block.text]))
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.min(120, Math.round(words / 200)));
+}
+
 export interface GalleriaEditorial {
   id: string;
   issueLabel: string;
@@ -282,99 +311,255 @@ export interface GalleriaEditorial {
   /** ISO date */
   publishedAt: string;
   readMinutes: number;
-  body: string[];
+  body: EditorialBlock[];
   /** Shoppable pieces referenced in the story. */
   listingIds: string[];
 }
+
+/**
+ * Issue 04 — the copy the desk actually wrote, and the rule it was written
+ * under. Every claim names a listing that is in this build and linked from the
+ * story; every quotation is a seller's own line copied from their listing and
+ * credited to them; every number is a figure the seller typed into the sell
+ * form or a count the app already keeps. Nothing here is a mood.
+ */
+const bodyIssueLetter: EditorialBlock[] = [
+  {
+    kind: 'p',
+    text: 'A charcoal half-canvas blazer is on the rail for £140. The person selling it typed £425 into the field beside the price, so the listing reads “was £425”. A camel-and-cashmere coat is £320 with £890 struck through and a lining described as immaculate. Both listings are real, both are in this issue, and the number a buyer reacts to first is the number neither seller had to prove.',
+  },
+  { kind: 'h2', text: 'What a discount is made of' },
+  {
+    kind: 'p',
+    text: 'A struck-through price is a claim about how a garment was built. Half-canvas means the front of a jacket is layered with canvas and haircloth rather than fused to a sheet of interlining, which is why a lapel rolls instead of lying flat. A coat is priced by its cloth and its lining, not by the label sewn inside it. Where a listing says those things, the distance between two numbers becomes legible: it is the gap between a made object and what its first buyer paid. Where a listing says nothing, that gap is the whole message.',
+  },
+  {
+    kind: 'quote',
+    text: 'Charcoal half-canvas blazer. Worn for a handful of meetings.',
+    credit: 'From the listing — scott_art, London, 32 reviews at 4.5',
+  },
+  { kind: 'h2', text: 'The half of the rail that is not performing' },
+  {
+    kind: 'p',
+    text: 'Not everything in this issue carries a second price. A Chicago-colourway Jordan 1 in UK 9 is £145 with 1,100 views and 128 saves. A flap bag in black caviar leather is £2,450 and arrives with its authentication card and its dust bag. A solar chronograph with a sapphire crystal is £260 with the full kit of papers. None of them is pretending to be a bargain. What stands behind those prices instead is a record: the five sellers whose pieces make up this issue hold ratings between 4.5 and 4.9 across 466 reviews between them.',
+  },
+  { kind: 'h2', text: 'What the form asks for, and what it refuses' },
+  {
+    kind: 'p',
+    text: 'Beside a price this app asks a seller for two things: a condition word, chosen from a fixed list — New with tags, Very good, Good, Satisfactory — and, optionally, the price the item cost new. Before publishing, the form tells the seller what their number will do: “Shows as ‘was £425’ — a 67% saving buyers can see.” The helper that drafts a condition from a seller’s own words moves one way only. “Like new” is offered as Very good and never as New with tags, because an overstated condition is the one error a buyer cannot undo after the parcel arrives.',
+  },
+  {
+    kind: 'quote',
+    text: 'Button fly, no repairs needed.',
+    credit: 'From the listing — archive.thread, Leeds, 211 reviews at 4.9',
+  },
+  { kind: 'h2', text: 'How to read the rest of the issue' },
+  {
+    kind: 'p',
+    text: 'The four pieces below come from the same desk and every claim in them is checkable against a listing that is linked, priced and in stock. Where a sentence is quoted it is the seller’s own line, copied from their listing. Where a number appears it was read out of the fields on those pages. The prices under each story are live; if a piece has gone, the story says so rather than quietly swapping the object out.',
+  },
+];
+
+const bodyLeedsRail: EditorialBlock[] = [
+  {
+    kind: 'p',
+    text: 'Start with the jeans: “90s 501s, perfect wash and fade. Button fly, no repairs needed.” It is a sentence of fourteen words and one of them is the entire argument. The fly is how you tell a 1990s 501 from a later pair made to look like one, and “no repairs” answers the question a photograph cannot answer.',
+  },
+  { kind: 'h2', text: 'Measurements before adjectives' },
+  {
+    kind: 'p',
+    text: 'The same habit runs the length of this rail. A band tee is identified by its print and its hem, because a single-stitch seam is the marker collectors use to date a tee to the decade it was made in. A denim trucker is £150 against a stated £330, with the fade stated as a fact and the damage stated as none. A leather biker is £110 against a stated £298 and its claim is mechanical — zips and hardware all work — because on a worn jacket the hardware is what fails first and what a repair charges most. A pair of wide-leg jeans is £280 against a stated £790, and the two words doing the work there, “fluid” and “immaculate”, are the only words on this rail that are not a measurement.',
+  },
+  {
+    kind: 'quote',
+    text: 'Unknown Pleasures print, single stitch. Faded black, fits boxy.',
+    credit: 'From the listing — archive.thread, Leeds',
+  },
+  { kind: 'h2', text: 'What to take from it' },
+  {
+    kind: 'list',
+    items: [
+      'Name the era marker a buyer cannot photograph: a button fly, a single-stitch hem, a stamp under a heel.',
+      'Keep the mechanical parts in their own sentence — zips, hardware, soles, movement.',
+      'Say whether anything has been repaired. If nothing has, say that instead.',
+      'Describe the fit in the buyer’s body. “Fits boxy” is information; “true to size” is not.',
+    ],
+  },
+  {
+    kind: 'p',
+    text: 'Five pieces from this rail are linked below with their prices, their condition words and, where the seller entered one, the retail they paid. The sixth — the mohair crew — is under the knitwear piece. Every sentence quoted on this page was copied from a listing and credited to the person who wrote it.',
+  },
+];
+
+const bodyKnitCost: EditorialBlock[] = [
+  {
+    kind: 'p',
+    text: 'A crew neck in oatmeal is £120. Its first line is “Scottish cashmere, no pilling”, and the seller entered £275 as the price it cost new — 56% below it. A ribbed knit in cream is £165 against a stated £390 and says it was worn twice. A brushed mohair-blend crew is £210 against a stated £520. A camel coat is £320 against a stated £890. Four of these five carry two prices, and the gap between them is the least useful thing about all four.',
+  },
+  { kind: 'h2', text: 'Read the fibre line before the discount' },
+  {
+    kind: 'p',
+    text: 'A knit is priced by what it is made of and by how that fibre behaves once it has been worn. A named mill is the first signal: Johnstons of Elgin spins cashmere in the Scottish borders, and a listing that names a mill is making a claim a buyer can go and check. A fibre named in the title — mohair blend, wool-cashmere — is a claim about hand, and about pilling, because those two things are the same claim. “No pilling” is a statement about a garment that has already been worn enough for its owner to know. A mill and a wear answer together are what a second-hand knit price is describing; the struck-through number is only the shadow they cast.',
+  },
+  {
+    kind: 'quote',
+    text: 'Scottish cashmere, no pilling. Soft oatmeal tone.',
+    credit: 'From the listing — mariefullery, South Elmsall, 54 reviews at 4.8',
+  },
+  { kind: 'h2', text: 'Cost per wear is arithmetic, not a slogan' },
+  {
+    kind: 'p',
+    text: 'Divide what you pay by the wears you expect, and let the answer be rude if it is rude. A £120 cashmere crew worn twenty times a year for three years is £2 a wear. A £320 coat worn across forty days of each of five winters is £1.60 a wear, which makes the expensive object the cheap one — a conclusion most buyers resist and the reason coats are the hardest things on this app to have priced correctly. Neither figure is a number this app supplies. Both are estimates a buyer is allowed to make out loud before they buy, and writing them down is the difference between cost-per-wear as an argument and cost-per-wear as an excuse.',
+  },
+  { kind: 'h2', text: 'What the desk would buy on those numbers' },
+  {
+    kind: 'list',
+    items: [
+      'The oatmeal cashmere crew at £120 — the mill is named and the pilling question has been answered.',
+      'The ribbed knit at £165 — “worn twice” is a wear count rather than a mood.',
+      'The mohair-blend crew at £210 — the listing states the cloth and the fit, not the feeling.',
+      'The camel coat at £320 — a coat you reach for forty days a season is the cheapest thing here per wear.',
+    ],
+  },
+  {
+    kind: 'p',
+    text: 'Treat the struck-through prices below as what their sellers say they paid. This app records the RRP a seller enters and shows it; it does not verify it. The cloth lines are quoted from the listings themselves.',
+  },
+];
+
+const bodySneakerDesk: EditorialBlock[] = [
+  {
+    kind: 'p',
+    text: 'The most-watched object in this issue is a UK 9 Air Jordan 1 in the Chicago colourway at £145: 1,100 views, 128 saves. About the box, its listing says four words — “Box included, no lid.”',
+  },
+  { kind: 'h2', text: 'A missing lid is information' },
+  {
+    kind: 'p',
+    text: 'Resale prices move on packaging as much as on the shoe, and a seller who states what their box is missing is pricing the object they actually have rather than the one the photograph implies. The same seller’s low-top at £70 is “Cloud white/gum. Worn indoors mostly.” Indoor wear is the specific kind of wear that never reaches an outsole, and an outsole is what ends a pair’s second life. A third pair, white and orange at £55, says “Light wear, plenty of life left” and files itself under Good — a word this app defines in advance rather than one a seller is allowed to improvise.',
+  },
+  {
+    kind: 'quote',
+    text: 'Chicago colourway. Worn a handful of times, minimal creasing. Box included, no lid.',
+    credit: 'From the listing — dankdunksuk, Manchester, 128 reviews at 4.9',
+  },
+  { kind: 'h2', text: 'What is checked here, and what is not' },
+  {
+    kind: 'p',
+    text: 'A verified mark beside a name means the person was verified. This app runs a staged identity flow — identity, then a document, then review — and keeps a seller’s verification inbox where evidence is asked for and answered. It is not a statement about the shoe. Nothing in this build inspects a pair for you, and the mechanism that does exist is the one worth using: under every set of photographs there is a public question-and-answer thread, the seller’s reply stays on the listing, and the next buyer reads both.',
+  },
+  { kind: 'h2', text: 'The three pairs, read as listings' },
+  {
+    kind: 'list',
+    items: [
+      '£145, UK 9 — creasing stated, lid absent, 128 saves against 1,100 views.',
+      '£70, UK 7 — the wear is located: indoors, which means the gum sole is unworn.',
+      '£55, UK 8 — Good, and the sentence that justifies it.',
+    ],
+  },
+];
+
+const bodyConditionWords: EditorialBlock[] = [
+  {
+    kind: 'p',
+    text: 'Every listing here declares its condition with one of four words chosen from a list rather than typed by hand: New with tags, Very good, Good, Satisfactory. The list is fixed because the words people reach for — “like new”, “gently used”, “pristine” — mean something different in every head they come from.',
+  },
+  { kind: 'h2', text: 'Where “like new” goes' },
+  {
+    kind: 'p',
+    text: 'The helper that drafts a condition from a seller’s own writing only moves downwards. “Like new” and “very good” are both offered as Very good; nothing is ever promoted to New with tags, because the cost of an overstatement lands on a buyer who has already paid. There is a fifth word, New without tags, that the sell form no longer offers and that still sits on older listings; when a PDP meets it it says what it means rather than pretending it is one of the four. Fixing the words is what turns them into filters: a search can promise a definition where a keyword can only promise a vibe.',
+  },
+  { kind: 'h2', text: 'The four words, with the pieces that are carrying them' },
+  {
+    kind: 'list',
+    items: [
+      'New with tags — nothing in this issue uses it. It is the only condition a photograph can prove: a tag still on the garment.',
+      'Very good — the mohair-blend crew at £210, the camel coat at £320, the blazer at £140. Wear is present and is not the point of the object.',
+      'Good — the suede boots at £175 and a 1990s pair of 501s at £38. In this issue the word is always chosen by a seller who has already named the worn part out loud.',
+      'Satisfactory — unused here, filterable in search, and the honest version of it is a fault stated before the price rather than after the purchase.',
+    ],
+  },
+  {
+    kind: 'quote',
+    text: 'Some wear on the soles, uppers great.',
+    credit: 'From the listing — ellawears, Brighton, 41 reviews at 4.6',
+  },
+  { kind: 'h2', text: 'The question worth asking' },
+  {
+    kind: 'p',
+    text: 'A condition word is one sentence, and the question a buyer actually has is never that sentence. Under the photographs on every listing there is a public thread where a buyer asks and the seller answers, and both stay up for whoever comes next. Ask the thing your size and your weather require: the inseam, the pilling under an arm, whether a sole has been re-heeled, whether a coat was re-lined. A seller with 211 reviews at 4.9 is a seller who has been asked before.',
+  },
+];
 
 export const GALLERIA_EDITORIALS: GalleriaEditorial[] = [
   {
     id: 'ed-04-cover',
     issueLabel: 'Issue 04',
-    kicker: 'Cover story',
+    kicker: 'From the desk',
     title: GALLERIA_HERO.headline,
     dek: GALLERIA_HERO.subline,
     heroUri: GALLERIA_HERO.mediaUri,
     focalPoint: GALLERIA_HERO.focalPoint,
     author: GALLERIA_BYLINES.style,
     publishedAt: '2026-10-02T09:00:00Z',
-    readMinutes: 6,
-    body: [
-      'The best wardrobes are not bought twice — they are bought once, worn hard, and passed on intact. This issue is about the pieces that survive the cycle: tailoring cut before the trend, knitwear in fibres that outlast the season, and hardware that earns its patina.',
-      'We asked our sellers what never stays listed for long. The answer was never the loudest piece on the rail. It was the Margiela-era blazer with the exact shoulder, the cashmere crew that has already survived three owners, the quilted flap that appreciates while it ages.',
-      'Everything in this edit is second-hand, authenticated, and priced below what the same quality costs new. That is the point: buying well once is still the cheapest way to dress well forever.',
-    ],
-    listingIds: ['l15', 'l9', 'l8', 'l26', 'l14', 'l4'],
+    readMinutes: readMinutesFor(bodyIssueLetter),
+    body: bodyIssueLetter,
+    listingIds: ['l15', 'l9', 'l8', 'l4', 'l10'],
   },
   {
     id: 'ed-04-archive-rail',
     issueLabel: 'Issue 04',
     kicker: 'Seller profile',
-    title: 'Inside the archive rail',
-    dek: 'archive.thread has moved 200-plus pieces of Margiela, Helmut Lang and early Raf. We asked what makes a piece archive — and what never will be.',
+    title: 'Five listings,\none rail in Leeds',
+    dek: 'archive.thread carries 211 reviews at 4.9 and six pieces in this build. Five are here. None of them uses a marketing sentence.',
     heroUri: img('photo-1441986300917-64674bd600d8', 1400),
     focalPoint: { x: 0.5, y: 0.4 },
     author: GALLERIA_BYLINES.features,
     publishedAt: '2026-09-28T09:00:00Z',
-    readMinutes: 5,
-    body: [
-      'Archive is a word that gets spent carelessly. For the sellers who deal in it, the bar is simpler than the hype suggests: a piece that changed how clothes were cut, in a condition that still lets you wear the idea.',
-      '"People think archive means museum," the seller behind the rail told us. "It means the opposite. These are the pieces that were worn the hardest because they were the best. A Helmut Lang denim jacket with the right fade tells you more than a deadstock tag."',
-      'His rule for buyers: buy the era, not the logo. The listings below are the four he would keep if the rail ever closed.',
-    ],
-    listingIds: ['l15', 'l20', 'l16', 'l5'],
+    readMinutes: readMinutesFor(bodyLeedsRail),
+    body: bodyLeedsRail,
+    listingIds: ['l5', 'l16', 'l20', 'l7', 'l26'],
   },
   {
     id: 'ed-04-quiet-luxury',
     issueLabel: 'Issue 04',
-    kicker: 'Style notes',
-    title: 'The quiet-luxury formula',
-    dek: 'Cashmere, silk and wool in tones that whisper. Why the most expensive-looking rail is also the most reworn.',
+    kicker: 'The market desk',
+    title: 'Cashmere at £120,\nand what that number describes',
+    dek: 'Four knits and a camel coat, every one marked against the retail its seller typed into the sell form. The discount is the least useful thing about them.',
     heroUri: img('photo-1539533018447-63fcce2678e3', 1400),
     focalPoint: { x: 0.5, y: 0.3 },
     author: GALLERIA_BYLINES.market,
     publishedAt: '2026-09-24T09:00:00Z',
-    readMinutes: 4,
-    body: [
-      'Quiet luxury is not a palette, it is a cost-per-wear argument. A £120 cashmere crew worn eighty times beats a £40 acrylic one worn four — and the resale market knows it, which is why the good neutrals move first.',
-      'The formula our buyers use: natural fibre, no visible logo, a colour you can name a season for. Camel, charcoal, cream, navy. If it photographs boring, it probably wears beautifully.',
-    ],
-    listingIds: ['l9', 'l14', 'l21', 'l23'],
+    readMinutes: readMinutesFor(bodyKnitCost),
+    body: bodyKnitCost,
+    listingIds: ['l14', 'l21', 'l23', 'l9'],
   },
   {
     id: 'ed-04-legit-check',
     issueLabel: 'Issue 04',
-    kicker: 'Legit check',
-    title: 'How to spot a grail',
-    dek: 'The five-minute check our sneaker desk runs on every Jordan 1 before it reaches the shelf — stitching, shape and the smell test.',
+    kicker: 'The sneaker desk',
+    title: 'A box with no lid,\nand what a listing gives away',
+    dek: 'Three pairs from one seller in Manchester with 128 reviews at 4.9 — and a clear answer to what this app does and does not check for you.',
     heroUri: img('photo-1549298916-b41d501d3772', 1400),
     focalPoint: { x: 0.5, y: 0.55 },
     author: GALLERIA_BYLINES.sneakers,
     publishedAt: '2026-09-19T09:00:00Z',
-    readMinutes: 7,
-    body: [
-      'Every pair on the shelf gets the same five minutes. Shape first: the hourglass pinch at the heel that replicas never quite nail. Then the stitching — one clean line, no double tracks, no fraying at the swoosh root.',
-      'The box matters less than people think; the insole print matters more. Wear on the tread is honest. Wear on the logo is suspicious. And yes, there is a smell test — factory glue reads different from leather that has lived.',
-      'The three pairs below passed this week. Two will not be here next week.',
-    ],
-    listingIds: ['l4', 'l13', 'l24'],
+    readMinutes: readMinutesFor(bodySneakerDesk),
+    body: bodySneakerDesk,
+    listingIds: ['l4', 'l24', 'l13'],
   },
   {
     id: 'ed-04-care-manual',
     issueLabel: 'Issue 04',
-    kicker: 'Keep it longer',
-    title: 'The care manual',
-    dek: 'Depilling cashmere, conditioning leather, washing denim less. The maintenance habits that make second-hand feel first-rate.',
+    kicker: 'How to buy here',
+    title: 'Four words for wear,\nand what each one promises',
+    dek: 'New with tags, Very good, Good, Satisfactory: the only condition scale a seller may choose from, read against the pieces in this issue that are carrying those words.',
     heroUri: img('photo-1523381210434-271e8be1f52b', 1400),
     focalPoint: { x: 0.5, y: 0.4 },
     author: GALLERIA_BYLINES.style,
     publishedAt: '2026-09-12T09:00:00Z',
-    readMinutes: 4,
-    body: [
-      'The difference between pre-loved and worn out is usually about twenty minutes of maintenance. Cashmere depills once and then behaves. Leather drinks conditioner twice a year and repays you in decades.',
-      'Wash denim cold, inside out, rarely. Spot-clean suede instead of soaking it. Store knitwear folded — always. The sellers with the best feedback scores are not selling better stock; they are selling better-maintained stock.',
-    ],
-    listingIds: ['l7', 'l18', 'l19'],
+    readMinutes: readMinutesFor(bodyConditionWords),
+    body: bodyConditionWords,
+    listingIds: ['l23', 'l9', 'l15', 'l19', 'l5'],
   },
 ];
 
@@ -388,16 +573,16 @@ export interface GalleriaFeaturedCollection extends GalleriaCollection {
 
 export const GALLERIA_FEATURED_COLLECTIONS: GalleriaFeaturedCollection[] = [
   { ...GALLERIA_COLLECTIONS[0], theme: 'Archive', curator: GALLERIA_BYLINES.features },
-  { ...GALLERIA_COLLECTIONS[1], theme: 'Quiet luxury', curator: GALLERIA_BYLINES.style },
+  { ...GALLERIA_COLLECTIONS[1], theme: 'Fibre', curator: GALLERIA_BYLINES.style },
   { ...GALLERIA_COLLECTIONS[2], theme: 'Sneakers', curator: GALLERIA_BYLINES.sneakers },
   {
     id: 'gc-4',
     title: 'Carry Over',
-    dek: 'The bags and totes that hold their value — and your whole life.',
+    dek: 'A flap bag that arrives documented, and two totes whose listings name the exact part they have worn.',
     coverUri: img('photo-1584917865442-de89df76afd3'),
     aspectRatio: 4 / 5,
     focalPoint: { x: 0.5, y: 0.4 },
-    listingIds: ['l8', 'l22', 'l28'],
+    listingIds: ['l28', 'l8', 'l22'],
     theme: 'Bags',
     curator: GALLERIA_BYLINES.market,
   },
@@ -406,42 +591,48 @@ export const GALLERIA_FEATURED_COLLECTIONS: GalleriaFeaturedCollection[] = [
 export interface GalleriaFeaturedAsset {
   /** Resolves against fixtures.ts listings; links to /item/[id]. */
   listingId: string;
-  /** Provenance — the edit this piece was pulled from. */
+  /** Provenance — the edit or story this piece was pulled from. */
   fromCollection: string;
   /** One-line editor's note under the title. */
   note: string;
 }
 
+/**
+ * The notes are the desk's, and each one says something the listing itself
+ * establishes — what the seller stated, or a number the app keeps — rather than
+ * an impression of the object. "Reads expensive from across the room" is the
+ * kind of line a generator writes and a buyer cannot check.
+ */
 export const GALLERIA_FEATURED_ASSETS: GalleriaFeaturedAsset[] = [
   {
     listingId: 'l8',
     fromCollection: 'Carry Over',
-    note: 'The quilted shoulder bag collectors quietly fight over.',
+    note: 'Caviar leather and gold hardware, with its card and dust bag. The only piece here whose authentication is documented.',
   },
   {
     listingId: 'l15',
     fromCollection: 'The Archive Rail',
-    note: "Tailoring with the kind of shoulder you can't fake.",
+    note: 'Half-canvas front. Its seller paid £425 and entered it, so the £140 reads as a claim about cloth.',
   },
   {
     listingId: 'l4',
     fromCollection: 'The Sneaker Shelf',
-    note: 'OG colourway, legit-checked twice this month.',
+    note: '1,100 views, 128 saves, and four honest words about the box.',
   },
   {
     listingId: 'l23',
-    fromCollection: 'Quiet Luxury',
-    note: 'Mohair that reads expensive from across the room.',
+    fromCollection: 'Fibre First',
+    note: 'Brushed mohair blend, oversized cut, stated retail £520. The listing describes the fit rather than the feeling.',
   },
   {
     listingId: 'l10',
-    fromCollection: 'Accessories',
-    note: 'A 40mm chronograph with a full service history.',
+    fromCollection: 'Two prices, one blazer',
+    note: 'Solar movement, sapphire crystal, papers included. No struck-through price, and none needed.',
   },
   {
     listingId: 'l25',
-    fromCollection: 'Quiet Luxury',
-    note: 'Frame it, knot it, or wear it — silk forgives all three.',
+    fromCollection: 'Fibre First',
+    note: 'Carré 90 with hand-rolled edges and its box — a silk the seller can describe in four words.',
   },
 ];
 

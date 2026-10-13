@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { ClosetListingsSection } from '@/components/closet';
-import { LooksGrid } from '@/components/profile/LooksGrid';
+import { LooksGrid, LooksGridSkeleton } from '@/components/profile/LooksGrid';
+import { ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
 import { BoardResults } from '@/components/profile/BoardResults';
 import { ProfileAbout, type StorefrontPolicies } from '@/components/profile/ProfileAbout';
@@ -13,6 +14,54 @@ import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
 import type { OwnerBoard, OwnerBoardsResult } from '@/components/profile/useOwnerBoards';
 import type { ProfileTabKey } from './usePublicProfileWorkflow';
 import type { Listing, Look, Review, User } from '@/lib/contracts/domain';
+
+/** A failed refresh retains known rows; a failed first read cannot imply empty. */
+export function ProfileReadGate({
+  label,
+  isLoading,
+  isError,
+  isFetching,
+  hasData,
+  onRetry,
+  skeleton,
+  children,
+}: {
+  label: string;
+  isLoading: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  hasData: boolean;
+  onRetry: () => void;
+  skeleton: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  if (isLoading && !hasData) return skeleton;
+  if (isError && !hasData) {
+    return (
+      <div role="status">
+        <EmptyState icon="warning" title={`Couldn't load ${label}`} subtitle="Check your connection and try again." compact />
+        <div className="-mt-7 mb-12 flex justify-center">
+          <Button variant="outline" disabled={isFetching} onClick={onRetry}>
+            {isFetching ? 'Retrying…' : 'Try again'}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      {isError ? (
+        <div role="status" className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3 sm:mx-6">
+          <p className="text-meta text-warning-text">Couldn&apos;t refresh {label}. Showing previously loaded items.</p>
+          <Button variant="quiet" size="sm" disabled={isFetching} onClick={onRetry}>
+            {isFetching ? 'Retrying…' : 'Try again'}
+          </Button>
+        </div>
+      ) : null}
+      {children}
+    </>
+  );
+}
 
 /** Board card — the collage resolves through the live-aware hook so a
  *  live board never renders catalogue ghosts (fixture keeps the same
@@ -38,16 +87,27 @@ export function ProfileTabPanels({
   forSale,
   soldListings,
   listingsLoading,
+  listingsError,
+  listingsFetching,
+  onRetryListings,
+  shopTotal,
   hasNextPage,
   isFetchingNextPage,
   isFetchNextPageError,
   onFetchNextPage,
   looks,
+  looksLoading,
+  looksError,
+  looksFetching,
+  onRetryLooks,
   boards,
   boardsQuery,
   reviewRows,
   reviewSummary,
   reviewsLoading,
+  reviewsError,
+  reviewsFetching,
+  onRetryReviews,
   storefrontPolicies,
 }: {
   activeTab: ProfileTabKey;
@@ -55,35 +115,51 @@ export function ProfileTabPanels({
   forSale: Listing[];
   soldListings: Listing[];
   listingsLoading: boolean;
+  listingsError: boolean;
+  listingsFetching: boolean;
+  onRetryListings: () => void;
+  shopTotal?: number;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   isFetchNextPageError?: boolean;
   onFetchNextPage: () => void;
   looks: Look[];
+  looksLoading: boolean;
+  looksError: boolean;
+  looksFetching: boolean;
+  onRetryLooks: () => void;
   boards: OwnerBoard[];
   boardsQuery: OwnerBoardsResult;
   reviewRows: Review[];
   reviewSummary?: Parameters<typeof ReviewSummary>[0]['summary'];
   reviewsLoading: boolean;
+  reviewsError: boolean;
+  reviewsFetching: boolean;
+  onRetryReviews: () => void;
   storefrontPolicies?: StorefrontPolicies | null;
 }) {
   const shopTab: 'items' | 'sold' = activeTab === 'sold' ? 'sold' : 'items';
+  const shopItems = shopTab === 'sold' ? soldListings : forSale;
   // The marker rides inside ClosetListingsSection's footer so a
   // closet-filter-empty result never carries a sign-off under it.
   const closetExhausted = !(
     hasNextPage ||
     isFetchingNextPage ||
-    isFetchNextPageError
+    isFetchNextPageError || listingsError
   );
 
   return (
     <>
       {activeTab === 'items' || activeTab === 'sold' ? (
-        <>
-          {/* key resets closet filters when the shop tab changes */}
+        <ProfileReadGate label="listings" isLoading={listingsLoading} isError={listingsError && !isFetchNextPageError}
+          isFetching={listingsFetching} hasData={shopItems.length > 0}
+          onRetry={onRetryListings} skeleton={<ClosetGridSkeleton />}>
+          {shopItems.length === 0 && (shopTotal ?? 0) > 0 && (hasNextPage || isFetchNextPageError) ? (
+            <p role="status" className="px-4 py-6 text-body text-text-muted sm:px-6">These items haven&apos;t loaded yet. Load the next page to continue.</p>
+          ) : (
           <ClosetListingsSection
             key={shopTab}
-            items={shopTab === 'items' ? forSale : soldListings}
+            items={shopItems}
             isLoading={listingsLoading}
             emptyIcon={shopTab === 'sold' ? 'pricetag' : 'bag'}
             emptyTitle={shopTab === 'sold' ? 'Nothing sold yet' : 'Nothing for sale'}
@@ -95,12 +171,14 @@ export function ProfileTabPanels({
             stickyToolbar
             footer={closetExhausted ? <ListEnd /> : undefined}
           />
+          )}
 
           {/* Closet pagination — the service's nextCursor drives Load
               more; a failed page gets an honest retry, an exhausted
               closet ends with the section's footer marker. */}
           {hasNextPage || isFetchingNextPage || isFetchNextPageError ? (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-6 flex flex-col items-center gap-2">
+              {isFetchNextPageError ? <p role="status" className="text-meta text-warning-text">Couldn&apos;t load the next page. Loaded items remain available.</p> : null}
               <Button
                 variant="outline"
                 size="sm"
@@ -115,18 +193,19 @@ export function ProfileTabPanels({
               </Button>
             </div>
           ) : null}
-        </>
+        </ProfileReadGate>
       ) : null}
 
       {activeTab === 'looks' ? (
-        <>
+        <ProfileReadGate label="looks" isLoading={looksLoading} isError={looksError} isFetching={looksFetching}
+          hasData={looks.length > 0} onRetry={onRetryLooks} skeleton={<LooksGridSkeleton />}>
           <LooksGrid
             looks={looks}
             emptyTitle="No looks yet"
             emptySubtitle={`@${user.username} hasn't published any looks.`}
           />
           {looks.length > 0 ? <ListEnd /> : null}
-        </>
+        </ProfileReadGate>
       ) : null}
 
       {activeTab === 'boards' ? (
@@ -155,9 +234,8 @@ export function ProfileTabPanels({
       ) : null}
 
       {activeTab === 'reviews' ? (
-        reviewsLoading ? (
-          <ReviewListSkeleton />
-        ) : (
+        <ProfileReadGate label="reviews" isLoading={reviewsLoading} isError={reviewsError} isFetching={reviewsFetching}
+          hasData={reviewRows.length > 0} onRetry={onRetryReviews} skeleton={<ReviewListSkeleton />}>
           <div className="px-4 sm:px-6 lg:max-w-page">
             {reviewRows.length > 0 ? (
               <>
@@ -174,7 +252,7 @@ export function ProfileTabPanels({
               />
             )}
           </div>
-        )
+        </ProfileReadGate>
       ) : null}
     </>
   );

@@ -106,7 +106,7 @@ function LeaderboardSkeleton() {
     <div role="status" className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell" aria-busy="true" aria-label="Loading leaderboard">
       <Skeleton className="h-9 w-48" />
       <Skeleton className="mt-3 h-4 w-72" />
-      <div className="mt-8 flex items-center justify-between border-b border-border-subtle pb-4">
+      <div className="mt-8 flex items-center justify-between pb-4">
         <Skeleton className="h-9 w-52 rounded-full" />
         <Skeleton className="h-4 w-24" />
       </div>
@@ -241,7 +241,9 @@ export function LeaderboardView() {
         <CoOwnNav />
       </header>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
+      {/* The controls bar keeps its space; the rule under it was a second
+          stacked line above the table's own header rail. */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pb-4">
         <SegmentedControl<Period>
           options={[
             { value: '24h', label: '24h' },

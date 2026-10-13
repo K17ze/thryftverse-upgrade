@@ -7,7 +7,7 @@
  * All routes verified against backend/api/src/routes/storefronts.ts.
  */
 
-import { fetchJson } from '../http';
+import { ApiRequestError, fetchJson, isRecord } from '../http';
 
 // ── Contract types — mirror the backend response shapes exactly ───────
 
@@ -66,6 +66,11 @@ export interface StorefrontResponse {
   updatedAt: string | null;
 }
 
+export interface StorefrontOwnerResponse extends StorefrontResponse {
+  /** Owner-only persisted order, including draft and paused storefronts. */
+  featuredListingIds: string[];
+}
+
 export interface StorefrontFeaturedListing {
   id: string;
   title: string;
@@ -90,13 +95,18 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 /** GET /storefronts/me — the owner's own storefront, any status. */
 export async function fetchMyStorefront(
   signal?: AbortSignal,
-): Promise<StorefrontResponse> {
-  const res = await fetchJson<{ ok: true; storefront: StorefrontResponse }>(
+): Promise<StorefrontOwnerResponse> {
+  const res = await fetchJson<{ ok: true; storefront: StorefrontResponse; featuredListingIds: unknown }>(
     '/storefronts/me',
     undefined,
     { signal },
   );
-  return res.storefront;
+  if (!Array.isArray(res.featuredListingIds) ||
+    !res.featuredListingIds.every((id) => typeof id === 'string' && id.trim()) ||
+    new Set(res.featuredListingIds).size !== res.featuredListingIds.length) {
+    throw new Error('Saved featured items could not be read. Refresh after the storefront API is updated.');
+  }
+  return { ...res.storefront, featuredListingIds: res.featuredListingIds };
 }
 
 /** GET /storefronts/:sellerId — the published storefront (404s on
@@ -108,20 +118,24 @@ export async function fetchPublicStorefront(
   const res = await fetchJson<{
     ok: true;
     storefront: StorefrontResponse;
-    featuredListings?: Array<Record<string, unknown>>;
+    featuredListings: unknown;
   }>(`/storefronts/${encodeURIComponent(sellerId)}`, undefined, { signal });
+  if (!Array.isArray(res.featuredListings)) {
+    throw new Error('The shop returned an invalid featured-items response. Try again.');
+  }
   return {
     storefront: res.storefront,
-    featuredListings: (res.featuredListings ?? []).map((row) => ({
-      id: String(row.id),
-      title: String(row.title ?? ''),
-      priceGbpMinor:
-        typeof row.priceGbpMinor === 'number'
-          ? row.priceGbpMinor
-          : Number(row.priceGbpMinor ?? row.price ?? 0),
-      imageUrl: (row.imageUrl ?? row.image_url ?? null) as string | null,
-      status: String(row.status ?? 'active'),
-    })),
+    featuredListings: res.featuredListings.map((row) => {
+      if (!isRecord(row) || typeof row.id !== 'string' || !row.id.trim() ||
+        typeof row.title !== 'string' || !row.title.trim() ||
+        typeof row.priceGbpMinor !== 'number' || !Number.isSafeInteger(row.priceGbpMinor) || row.priceGbpMinor < 0 ||
+        typeof row.status !== 'string' || !row.status.trim() ||
+        !(row.imageUrl === null || typeof row.imageUrl === 'string')) {
+        throw new Error('A featured item returned incomplete details. Try again.');
+      }
+      return { id: row.id, title: row.title, priceGbpMinor: row.priceGbpMinor,
+        imageUrl: row.imageUrl, status: row.status };
+    }),
   };
 }
 
@@ -196,5 +210,12 @@ export async function setFeaturedListings(
       body: JSON.stringify({ listingIds }),
     },
   );
+  const expected = [...new Set(listingIds)];
+  if (!Array.isArray(res.featuredListingIds) ||
+    res.featuredListingIds.length !== expected.length ||
+    res.featuredListingIds.some((id, index) => id !== expected[index])) {
+    throw new ApiRequestError('The featured-items save result could not be confirmed. Check the saved result before retrying.',
+      undefined, { code: 'WRITE_RESULT_UNKNOWN' });
+  }
   return { featuredListingIds: res.featuredListingIds };
 }

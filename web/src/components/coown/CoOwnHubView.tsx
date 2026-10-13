@@ -1,10 +1,14 @@
 'use client';
 
 /**
- * Co-Own hub — orchestrator. Market status strip, featured hero, then a
- * Markets/Watchlist switch over a Polymarket-style list, education band.
- * All market data via the shared coown query hooks; watch state is the
- * persisted session watchlist the asset detail stars into.
+ * Co-Own hub — orchestrator. Market status strip, positions rail, featured
+ * hero, then a Markets/Watchlist switch over a Polymarket-style list,
+ * education band. All market data via the shared coown query hooks; watch
+ * state is the persisted session watchlist the asset detail stars into.
+ *
+ * There is no first-visit tour here on purpose. The department's job is a
+ * market, so the market is the first thing you see; the explainer lives at
+ * /co-own/guide (in the department nav) and as the closing band on this page.
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -24,7 +28,6 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { useCoOwnWatchlist } from '@/lib/store/coownWatchlist';
 import { useHydrated } from '@/lib/store/useStore';
 import { HubSkeleton } from './HubSkeleton';
-import { CoOwnOnboardingGate } from './CoOwnOnboardingGate';
 import { EducationBand } from './EducationBand';
 import { FeaturedHero } from './FeaturedHero';
 import { useEvaluateCoOwnAlerts } from './alertStore';
@@ -214,13 +217,13 @@ export function CoOwnHubView() {
       ) : null}
 
       {heroAsset ? (
-        <section className="mt-8 border-b border-border-subtle pb-10">
+        <section className="mt-10">
           <FeaturedHero asset={heroAsset} />
         </section>
       ) : null}
 
       <Tabs<HubView>
-        className="-mx-4 mt-6 sm:-mx-6"
+        className="-mx-4 mt-12 sm:-mx-6"
         railClassName="px-1 sm:px-3"
         tabs={[
           { key: 'offerings', label: 'Offerings', count: offeringCount },
@@ -286,7 +289,6 @@ export function CoOwnHubView() {
       </div>
 
       <EducationBand />
-      <CoOwnOnboardingGate />
     </div>
   );
 }

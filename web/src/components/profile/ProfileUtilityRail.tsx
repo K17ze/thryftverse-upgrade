@@ -35,6 +35,11 @@ export function ProfileUtilityRail({ layout = 'tiles' }: ProfileUtilityRailProps
   const holdings = positions.data?.length ?? 0;
 
   const tiles: UtilityTile[] = [
+    // Buying surfaces first: what the member saved is the surface they come
+    // back for most often, and until now nothing in the app linked to either
+    // of these two departments — a rendered page nobody can navigate to.
+    { icon: 'heart', label: 'Saved', href: '/saved' },
+    { icon: 'bookmark', label: 'Boards', href: '/moodboards' },
     { icon: 'store', label: 'Seller Hub', href: '/seller-hub' },
     { icon: 'auction', label: 'My auctions', href: '/auctions/my-bids' },
     {

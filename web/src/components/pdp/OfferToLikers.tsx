@@ -147,7 +147,7 @@ export function OfferToLikers({ listing }: OfferToLikersProps) {
   return (
     <>
       <Button
-        variant="secondary"
+        variant="outline"
         size="lg"
         fullWidth
         icon="heart"

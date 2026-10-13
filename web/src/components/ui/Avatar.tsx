@@ -10,10 +10,19 @@ interface AvatarProps {
   size?: number;
   className?: string;
   ring?: boolean;
+  /**
+   * The identity is already written out beside the circle — a handle, a name,
+   * a row. The picture is then decoration, not information: it carries no alt
+   * text and no initials, so it adds nothing to the accessible name of the
+   * link or row that contains it. Without this, a link that reads "@you · 5h
+   * ago" also announces "you" from the avatar, which is the duplicate axe
+   * reports as a name/label mismatch and a screen reader hears as noise.
+   */
+  decorative?: boolean;
 }
 
 /** Avatar — circular identity image with initials/person fallback. */
-export function Avatar({ src, name, size = 40, className = '', ring }: AvatarProps) {
+export function Avatar({ src, name, size = 40, className = '', ring, decorative }: AvatarProps) {
   const initials = (name ?? '')
     .split(' ')
     .map((w) => w[0])
@@ -26,11 +35,12 @@ export function Avatar({ src, name, size = 40, className = '', ring }: AvatarPro
     <div
       className={`relative shrink-0 overflow-hidden rounded-full ${ring ? 'ring-2 ring-text-primary' : ''} ${className}`}
       style={{ width: size, height: size }}
+      aria-hidden={decorative || undefined}
     >
       {isUsableUri(src) ? (
         <AppImage
           src={src}
-          alt={name ?? 'Avatar'}
+          alt={decorative ? '' : (name ?? 'Avatar')}
           fill
           focalPoint={FACE_FOCAL_POINT}
           sizes={`${size}px`}

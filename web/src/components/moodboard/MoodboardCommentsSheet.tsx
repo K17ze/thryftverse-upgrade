@@ -14,8 +14,8 @@
  * requires owner/editor/commenter membership. Guests read but can't post.
  */
 
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
@@ -37,10 +37,12 @@ import {
   type BoardComment,
 } from '@/lib/api/services/social';
 import type { Listing } from '@/lib/contracts/domain';
+import type { MoodboardCanvasObject } from './moodboardCanvasModel';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useMoodboardCollab } from '@/lib/store/moodboardCollab';
 import { useHydrated } from '@/lib/store/useStore';
 import { timeAgo } from '@/lib/utils/format';
+import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -70,6 +72,7 @@ interface MoodboardCommentsSheetProps {
   /** The board's resolved listings — live threads resolve anchored item
    *  titles against them (fixture mode reads the bundled catalogue). */
   boardItems?: Listing[];
+  canvasItems?: MoodboardCanvasObject[];
 }
 
 /** Normalized render row — fixture rows resolve authors through USERS,
@@ -95,9 +98,14 @@ export function MoodboardCommentsSheet({
   canModerate = false,
   canComment,
   boardItems,
+  canvasItems,
 }: MoodboardCommentsSheetProps) {
   const { show } = useToast();
   const { user } = useSession();
+  const currentBoardId = useRef(boardId);
+  currentBoardId.current = boardId;
+  const queryClient = useQueryClient();
+  const commentsKey = ['moodboard-comments', boardId, user?.id ?? 'guest'];
   const hydrated = useHydrated();
   const collab = useMoodboardCollab((s) => s.boards[boardId]);
   const addComment = useMoodboardCollab((s) => s.addComment);
@@ -106,10 +114,15 @@ export function MoodboardCommentsSheet({
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  useEffect(() => {
+    setDraft('');
+    setPosting(false);
+    setBusyId(null);
+  }, [boardId, user?.id]);
 
   // Live thread fetch — gated on open so a closed sheet never fetches.
   const commentsQuery = useQuery({
-    queryKey: ['moodboard-comments', boardId],
+    queryKey: commentsKey,
     queryFn: ({ signal }) => fetchBoardComments(boardId, signal),
     enabled: LIVE && open,
     staleTime: 30_000,
@@ -171,22 +184,39 @@ export function MoodboardCommentsSheet({
     () => anchorItemId ? boardItems?.find((l) => l.id === anchorItemId) ?? (!LIVE ? listingById(anchorItemId) : null) : null,
     [anchorItemId, boardItems],
   );
+  const anchorObject = anchorRowId ? canvasItems?.find((item) => item.id === anchorRowId) : undefined;
+  const anchorTitle = anchorObject?.title ?? anchorListing?.title;
+  const anchorImage = anchorObject?.imageUri ?? anchorListing?.images[0];
 
   const post = async () => {
     const body = draft.trim();
     if (!body || posting) return;
     if (LIVE) {
+      if (!user) return;
+      const authorId = user.id;
+      const epoch = sessionEpoch();
+      const isCurrent = () => currentBoardId.current === boardId && sessionIdentityIsCurrent(authorId, epoch);
       setPosting(true);
       try {
         // Wire anchor = board-item row id (not the listing id). An item
         // not yet persisted posts board-level — never a wrong anchor.
-        await createBoardComment(boardId, { body, itemId: anchorRowId ?? null });
+        const created = await createBoardComment(boardId, { body, itemId: anchorRowId ?? null });
+        if (!isCurrent()) return;
+        if (!created?.id) throw new Error('Comment acknowledgement missing');
+        queryClient.setQueryData<BoardComment[]>(commentsKey, (previous) =>
+          [...(previous ?? []).filter((comment) => comment.id !== created.id), created],
+        );
         setDraft('');
         show('Comment added', 'success');
       } catch (err) {
-        show(parseApiError(err).message ?? "Couldn't post — try again", 'error');
+        if (!isCurrent()) return;
+        const status = parseApiError(err).status;
+        show(status && status >= 400 && status < 500 ? "Couldn't post this comment — check it and try again"
+          : "Couldn't confirm this comment — check the thread before trying again", 'error', {
+            label: 'Check thread', onPress: () => { void commentsQuery.refetch(); },
+          });
       } finally {
-        setPosting(false);
+        if (isCurrent()) setPosting(false);
       }
       return;
     }
@@ -239,18 +269,18 @@ export function MoodboardCommentsSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={anchorListing ? 'Item comments' : 'Comments'}
+      title={anchorTitle ? 'Item comments' : 'Comments'}
       maxWidth={480}
     >
       <div className="flex max-h-[60dvh] flex-col">
-        {anchorListing ? (
+        {anchorTitle ? (
           <div className="mx-5 mb-2 flex items-center gap-2.5 rounded-lg bg-surface-alt p-2.5">
             <span className="h-9 w-9 overflow-hidden rounded-md">
               {/* Anchor context — the tile the thread hangs on. */}
-              <AnchorThumb image={anchorListing.images[0]} label={anchorListing.title} />
+              <AnchorThumb image={anchorImage ?? ''} label={anchorTitle} />
             </span>
             <p className="clamp-1 text-meta text-text-secondary">
-              {anchorListing.title}
+              {anchorTitle}
             </p>
           </div>
         ) : null}
@@ -275,7 +305,7 @@ export function MoodboardCommentsSheet({
             </div>
           ) : rows.length === 0 ? (
             <p className="py-8 text-center text-body text-text-muted">
-              {anchorListing
+              {anchorTitle
                 ? 'No notes on this piece yet.'
                 : 'No comments yet — start the conversation.'}
             </p>
@@ -289,10 +319,9 @@ export function MoodboardCommentsSheet({
                 const itemListingId =
                   LIVE && c.itemId ? listingIdByRowId?.[c.itemId] : c.itemId;
                 const itemTitle =
-                  !anchorListing && itemListingId
-                    ? boardItems?.find((l) => l.id === itemListingId)?.title ??
-                      (!LIVE ? listingById(itemListingId)?.title ?? null : null)
-                    : null;
+                  !anchorTitle ? (canvasItems?.find((item) => item.id === c.itemId)?.title ??
+                    (itemListingId ? boardItems?.find((l) => l.id === itemListingId)?.title ??
+                      (!LIVE ? listingById(itemListingId)?.title ?? null : null) : null)) : null;
                 return (
                   <li key={c.id} className="flex gap-3 py-3">
                     <Avatar
@@ -362,6 +391,7 @@ export function MoodboardCommentsSheet({
               <Avatar src={user.avatar} name={user.username} size={30} />
               <input
                 value={draft}
+                disabled={posting}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -369,8 +399,8 @@ export function MoodboardCommentsSheet({
                     void post();
                   }
                 }}
-                placeholder={anchorListing ? 'Note on this piece…' : 'Add a comment…'}
-                aria-label={anchorListing ? 'Add a comment about this item' : 'Add a comment'}
+                placeholder={anchorTitle ? 'Note on this piece…' : 'Add a comment…'}
+                aria-label={anchorTitle ? 'Add a comment about this item' : 'Add a comment'}
                 maxLength={500}
                 className="h-10 min-w-0 flex-1 rounded-md bg-surface-alt px-4 text-body text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
               />

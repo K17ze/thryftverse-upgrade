@@ -3,14 +3,16 @@
 import { useEffect, useState } from 'react';
 import { useNowTick } from '@/lib/hooks/auction-queries';
 import { Icon } from '@/components/ui/Icon';
+import { formatOfferTimeLeft } from '@/lib/utils/format';
 
 /**
  * Shared offer-expiry countdown — quiet meta text that ticks while the
  * offer is live and lands on "Expired" at the deadline.
  *
- * Text grammar mirrors `orders/OfferRow`'s time-left formatter so the
- * inbox card, the offers list, and the confirmation sheet all read the
- * same. The accessibility contract mirrors `AuctionCountdownClock`: the
+ * Text grammar is the shared `formatOfferTimeLeft` (lib/utils/format) so
+ * the inbox card, the offers list, and the confirmation sheet all read
+ * the same deadline the same way. The accessibility contract mirrors
+ * `AuctionCountdownClock`: the
  * visible countdown is `aria-hidden` and a polite live region announces
  * the remaining time at minute granularity — the region's text only
  * re-renders when the announced value changes, so the idle tick never
@@ -78,18 +80,7 @@ export function OfferExpiryText({
   );
 }
 
-/** Same grammar as `orders/OfferRow.formatTimeLeft` (minute/hour/day
- *  rungs) — kept identical so the inbox card, confirm sheet and offers
- *  list all read the same deadline the same way. */
-export function formatOfferTimeLeft(ms: number): string {
-  if (ms <= 0) return 'Expired';
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 60) return `${Math.max(1, minutes)}m left`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ${minutes % 60}m left`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h left`;
-}
+export { formatOfferTimeLeft };
 
 function announcementFor(expiresAt: string | null, nowMs: number | null): string {
   if (!expiresAt || nowMs == null) return '';

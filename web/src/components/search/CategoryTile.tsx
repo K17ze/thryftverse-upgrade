@@ -42,14 +42,14 @@ export function CategoryTile({
      strip its implicit link role (see EntryBand). */
   return (
     <div role="listitem" className={className}>
+    {/* No aria-label — the name derives from the rendered text (name +
+        count), so it contains the visible text by construction. The old
+        "{name} — {count} items" label failed label-content-name-mismatch:
+        the em-dash isn't in the visible text. Image alt stays empty — the
+        adjacent name text already carries it. */}
     <Link
       href={`/category/${slug}`}
       className="group flex h-full w-full flex-col pressable"
-      aria-label={
-        count
-          ? `${name} — ${count} item${count === 1 ? '' : 's'}`
-          : `Browse ${name}`
-      }
     >
       {image ? (
         <>
@@ -58,7 +58,7 @@ export function CategoryTile({
           <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl bg-surface-alt">
             <AppImage
               src={image}
-              alt={name}
+              alt=""
               fill
               sizes={sizes}
               priority={priority}

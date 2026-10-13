@@ -241,7 +241,7 @@ function LabelSheet() {
         <div className="flex items-center gap-2">
           {stillToPost ? (
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               onClick={markThisPosted}
               disabled={markPosted.isPending}

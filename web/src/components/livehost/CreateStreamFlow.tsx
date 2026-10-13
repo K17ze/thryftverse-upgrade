@@ -6,6 +6,12 @@
  * start time (now or a scheduled slot). Fixture mode: nothing is broadcast
  * — the show is simulated locally and dissolves on reload, and the page
  * says so next to the action that creates it.
+ *
+ * The commit's red "Go live" reuses Button's danger variant deliberately:
+ * in this domain red is the broadcast grammar, not the destructive one —
+ * HostScheduledRoom, HostBroadcastBackstage and HostBroadcastRoom paint
+ * the same "Go live now" affordance in it. "Schedule show" is the
+ * non-broadcast commit, so it stays primary.
  */
 
 import Link from 'next/link';

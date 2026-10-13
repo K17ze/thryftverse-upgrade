@@ -27,7 +27,9 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProductTile } from '@/components/cards/ProductTile';
-import { useStore, useHydrated } from '@/lib/store/useStore';
+import { useHydrated } from '@/lib/store/useStore';
+import { useSession } from '@/lib/session/SessionProvider';
+import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
 import { useFollows } from '@/lib/store/follows';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
@@ -36,6 +38,8 @@ import { resolveCoverAspectRatio } from '@/lib/utils/media';
 import { useShare } from '@/components/profile/useShare';
 import { LookCommentsSheet } from '@/components/look/LookCommentsSheet';
 import { RelatedLooks } from '@/components/look/RelatedLooks';
+import { lookQueryKey, useLookEngagement } from '@/components/look/useLookEngagement';
+import { LookEngagementStatus } from '@/components/look/LookEngagementStatus';
 import { lookCommentCount } from '@/lib/fixtures-social';
 import type { LookWithCounts } from '@/lib/api/services/social';
 
@@ -45,18 +49,23 @@ const tick = (ms = 280) => new Promise((r) => setTimeout(r, ms));
  *  identity stable while the look itself is still loading. */
 const EMPTY_ITEM_IDS: string[] = [];
 
-function useLook(id: string, initialData?: LookWithCounts) {
+function useLook(id: string, viewerId: string | null, sessionLoading: boolean, initialData?: LookWithCounts) {
   return useQuery<LookWithCounts | null>({
-    queryKey: ['look', id, DATA_MODE],
-    queryFn: async () => {
-      if (DATA_MODE === 'live') return socialService.fetchLook(id);
+    queryKey: lookQueryKey(id, viewerId),
+    enabled: DATA_MODE !== 'live' || !sessionLoading,
+    queryFn: async ({ signal }) => {
+      if (DATA_MODE === 'live') {
+        const epoch = sessionEpoch();
+        const row = await socialService.fetchLook(id, signal);
+        if (viewerId && !sessionIdentityIsCurrent(viewerId, epoch)) throw new Error('Session changed');
+        return row;
+      }
       await tick();
       return lookById(id) ?? null;
     },
-    // Server-shell seed — the same read the queryFn makes, so the first
-    // paint skips the duplicate fetch. Stamped stale (epoch 0) so the
-    // mount refetch still revalidates it in the background.
-    initialData,
+    // The public server seed belongs to guests; members need their own
+    // authenticated row. Every seed still revalidates on mount.
+    initialData: DATA_MODE === 'live' && viewerId ? undefined : initialData,
     initialDataUpdatedAt: initialData ? 0 : undefined,
   });
 }
@@ -96,7 +105,9 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
   const { show } = useToast();
   const share = useShare();
   const { requireAuth, wall } = useSignupWall();
-  const { data: look, isLoading, isError, refetch } = useLook(id, initialLook);
+  const { user, sessionLoading } = useSession();
+  const viewerId = user?.id ?? null;
+  const { data: look, isLoading, isError, refetch } = useLook(id, viewerId, sessionLoading, initialLook);
   // Creator identity — live resolves GET /sellers/:id (the wire row is the
   // identity; a failed read renders the placeholder, never a fixture
   // ghost); fixture keeps the catalogue user.
@@ -112,14 +123,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
   );
 
   const hydrated = useHydrated();
-  const likedLook = useStore((s) => s.likedLooks.includes(id));
-  const toggleLikedLook = useStore((s) => s.toggleLikedLook);
-  // Saved looks are their own domain — /looks/:id/save in live mode, never
-  // the saved-listings endpoint (the old `saved` slice was the wrong wire).
-  const savedLook = useStore((s) => s.savedLooks.includes(id));
-  const toggleSavedLook = useStore((s) => s.toggleSavedLook);
-  const liked = hydrated && likedLook;
-  const saved = hydrated && savedLook;
+  const { liked, saved, liking, saving, handleLike, handleSave, engagementBlocked, unconfirmedKind, checking, checkResult } = useLookEngagement(id, look, viewerId, requireAuth);
   // Persisted follow state — same store PulseFeed/profiles write to, so
   // the creator stays followed across surfaces and reloads.
   const followingIds = useFollows((s) => s.followingIds);
@@ -158,9 +162,9 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
   // actually carries (followers vs rating/reviews) — nothing invented.
   const fixtureCreator = DATA_MODE === 'live' ? null : userById(look.creatorId);
   const seller = DATA_MODE === 'live' ? (sellerQuery.data ?? null) : null;
-  const creatorName = fixtureCreator?.username ?? seller?.username ?? null;
-  const creatorAvatar = fixtureCreator?.avatar ?? seller?.avatar ?? null;
-  const creatorVerified = fixtureCreator?.isVerified ?? seller?.verified ?? false;
+  const creatorName = (fixtureCreator?.username ?? look.creator?.username ?? look.creatorUsername ?? seller?.username)?.trim() || null;
+  const creatorAvatar = fixtureCreator?.avatar ?? look.creator?.avatar ?? look.creatorAvatar ?? seller?.avatar ?? null;
+  const creatorVerified = fixtureCreator?.isVerified ?? look.creator?.verified ?? seller?.verified ?? false;
   const creatorMeta = fixtureCreator ? (
     `${formatCount(fixtureCreator.followers)} followers`
   ) : seller?.rating != null ? (
@@ -178,10 +182,10 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
   // and the inert row below; the fields are null-safe either way.
   const creatorIdentity = (
     <>
-      <Avatar src={creatorAvatar} name={creatorName} size={42} />
+      <Avatar src={creatorAvatar} name={creatorName} size={42} decorative />
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-body font-semibold text-text-primary">
-          <span className="clamp-1">@{creatorName ?? 'creator'}</span>
+          <span className="clamp-1">{creatorName ? `@${creatorName}` : 'Creator'}</span>
           {creatorVerified ? (
             <Icon name="verified" size={16} className="shrink-0 text-commerce-trust" filled />
           ) : null}
@@ -197,28 +201,14 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
     </>
   );
 
-  const likeCount = (look.likeCount ?? 0) + (liked ? 1 : 0);
+  const likeCount = typeof look.likeCount === 'number' && Number.isFinite(look.likeCount) && look.likeCount >= 0
+    ? look.likeCount
+    : null;
   // Comment count — live rows carry comment_count; fixtures resolve the
   // seeded + session comments through fixtures-social.
   const commentCount =
     DATA_MODE === 'live' ? look.commentCount ?? 0 : lookCommentCount(id);
 
-  const handleLike = () => {
-    if (!requireAuth('save_item')) return;
-    // The store writes through to /looks/:id/like itself (optimistic with
-    // revert) — no fire-and-forget service call beside it. A rolled-back
-    // write surfaces honestly.
-    void toggleLikedLook(id).then((ok) => {
-      if (!ok) show("Couldn't update the like — try again", 'error');
-    });
-  };
-  const handleSave = () => {
-    if (!requireAuth('save_item')) return;
-    void toggleSavedLook(id).then((ok) => {
-      if (!ok) show("Couldn't update the save — try again", 'error');
-    });
-    show(saved ? 'Removed from saved' : 'Look saved', 'info');
-  };
   // One share grammar across surfaces — native sheet → clipboard (useShare).
   const handleShare = () =>
     share({ title: look.title ?? 'Look on ThryftVerse' });
@@ -233,7 +223,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
         <div className="relative mx-auto w-full max-w-compact overflow-hidden rounded-xl bg-surface-alt lg:mx-0">
           <AppImage
             src={look.coverImageUri}
-            alt={look.title ?? `Look by @${creatorName ?? 'creator'}`}
+            alt={look.title ?? (creatorName ? `Look by @${creatorName}` : 'Look')}
             aspectRatio={
               resolveCoverAspectRatio(look.coverAspectRatio, look.coverWidth, look.coverHeight) ?? 0.75
             }
@@ -254,7 +244,6 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
               <Link
                 href={`/u/${creatorName}`}
                 className="pressable flex min-w-0 items-center gap-3"
-                aria-label={`View @${creatorName}'s profile`}
               >
                 {creatorIdentity}
               </Link>
@@ -266,7 +255,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
               </span>
             )}
             <Button
-              variant={following ? 'secondary' : 'primary'}
+              variant={following ? 'outline' : 'primary'}
               size="sm"
               className="ml-auto"
               onClick={() => {
@@ -281,33 +270,37 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
           </div>
 
           {/* Caption */}
-          {look.title ? (
-            <p className="mt-4 text-body text-text-primary">{look.title}</p>
-          ) : null}
+          <h1 className={look.title ? 'mt-4 text-body text-text-primary' : 'sr-only'}>
+            {look.title || 'Look'}
+          </h1>
 
           {/* Engagement — like, save, share. 44px targets, no chrome. */}
           <div className="mt-3 flex items-center gap-1 border-b border-border-subtle pb-4">
             <button
               type="button"
               onClick={handleLike}
-              aria-pressed={liked}
-              aria-label={liked ? 'Unlike this look' : 'Like this look'}
+              disabled={engagementBlocked || (DATA_MODE === 'live' && (sessionLoading || liked == null))}
+              aria-busy={liking || undefined}
+              aria-pressed={liked ?? undefined}
+              aria-label={`${liked == null ? 'Like status unavailable' : liked ? 'Unlike this look' : 'Like this look'}${likeCount != null ? `, ${formatCount(likeCount)} likes` : ''}`}
               className="pressable flex h-11 items-center gap-1.5 pr-3"
             >
               <Icon
                 name="heart"
-                filled={liked}
+                filled={liked === true}
                 size={24}
                 className={liked ? 'text-danger-text' : 'text-text-primary'}
               />
-              <span className="tnum text-body font-medium text-text-primary">
-                {formatCount(likeCount)}
-              </span>
+              {likeCount != null ? (
+                <span className="tnum text-body font-medium text-text-primary">
+                  {formatCount(likeCount)}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
               onClick={() => setCommentsOpen(true)}
-              aria-label={`View comments${commentCount ? ` (${commentCount})` : ''}`}
+              aria-label={commentCount > 0 ? `View ${formatCount(commentCount)} comments` : 'View comments'}
               className="pressable flex h-11 items-center gap-1.5 px-3"
             >
               <Icon name="comment" size={22} className="text-text-primary" />
@@ -320,11 +313,13 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
             <button
               type="button"
               onClick={handleSave}
-              aria-pressed={saved}
-              aria-label={saved ? 'Remove look from saved' : 'Save this look'}
+              disabled={engagementBlocked || (DATA_MODE === 'live' && (sessionLoading || saved == null))}
+              aria-busy={saving || undefined}
+              aria-pressed={saved ?? undefined}
+              aria-label={saved == null ? 'Save status unavailable' : saved ? 'Remove look from saved' : 'Save this look'}
               className="pressable flex h-11 w-11 items-center justify-center"
             >
-              <Icon name="bookmark" filled={saved} size={22} className={saved ? 'text-brand' : 'text-text-primary'} />
+              <Icon name="bookmark" filled={saved === true} size={22} className={saved ? 'text-brand' : 'text-text-primary'} />
             </button>
             <button
               type="button"
@@ -335,6 +330,8 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
               <Icon name="share" size={22} className="text-text-primary" />
             </button>
           </div>
+
+          <LookEngagementStatus kind={unconfirmedKind} checking={checking} onCheck={checkResult} />
 
           {/* Shop the look — two-up inside the desktop rail. While the
               live id fetches are in flight the rail shows its skeleton;

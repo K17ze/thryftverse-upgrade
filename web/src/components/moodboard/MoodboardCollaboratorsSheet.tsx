@@ -133,7 +133,7 @@ export function MoodboardCollaboratorsSheet({
                 ))}
               </div>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 icon="link"
                 disabled={busy}

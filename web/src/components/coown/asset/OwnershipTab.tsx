@@ -84,19 +84,25 @@ export function OwnershipTab({
   // honest "not published" line, never a fabricated grant list.
   const rights = asset.rights ?? null;
 
-  const segments = [
+  type OwnershipSegment = { id: string; label: string; pct: number; color: string; note?: string };
+  const candidates: (OwnershipSegment | null)[] = [
     yourUnits > 0
-      ? { label: 'Your units', pct: (yourUnits / asset.totalUnits) * 100, color: ALLOCATION_COLORS[0]! }
+      ? { id: 'you', label: 'Your units', pct: (yourUnits / asset.totalUnits) * 100, color: ALLOCATION_COLORS[0]! }
       : null,
     otherHolders > 0
-      ? { label: 'Other holders', pct: (otherHolders / asset.totalUnits) * 100, color: ALLOCATION_COLORS[1]! }
+      ? { id: 'other-holders', label: 'Other holders', pct: (otherHolders / asset.totalUnits) * 100, color: ALLOCATION_COLORS[1]!, note: `${otherHolders} units` }
       : null,
     {
-      label: 'Available',
+      id: 'available',
+      label: 'Still available',
       pct: (asset.availableUnits / asset.totalUnits) * 100,
       color: ALLOCATION_COLORS[2]!,
+      note: `${asset.availableUnits} units`,
     },
-  ].filter((s): s is { label: string; pct: number; color: string } => s != null && s.pct > 0);
+  ];
+  const segments = candidates.filter(
+    (s): s is OwnershipSegment => s != null && s.pct > 0,
+  );
 
   const tierLabel = verificationLabel(asset.issuer.verificationTier);
 
@@ -107,20 +113,15 @@ export function OwnershipTab({
           Allocation
         </h3>
         <div className="mt-3">
-          <AllocationBar segments={segments} />
+          {/* Each bar is measured against the whole issue, and the whole is
+              named: a percentage whose base is not on the page is half a fact.
+              The dot legend this replaces asked the reader to match a colour to
+              a slice to re-read a number the row already prints. */}
+          <AllocationBar
+            segments={segments}
+            basisLabel={`${asset.totalUnits.toLocaleString('en-GB')} units in issue across ${asset.holders} ${asset.holders === 1 ? 'holder' : 'holders'}`}
+          />
         </div>
-        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-meta text-text-secondary">
-          {segments.map((s) => (
-            <li key={s.label} className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: s.color }}
-              />
-              <span className="tnum">{Math.round(s.pct)}%</span> {s.label}
-            </li>
-          ))}
-        </ul>
         <p className="mt-4 text-meta text-text-secondary tnum">
           {asset.holders} {asset.holders === 1 ? 'holder' : 'holders'} ·{' '}
           {position && position.units > 0

@@ -4,6 +4,7 @@ import {
   AMOUNT_ERROR_COPY,
   PAYOUT_GATE_COPY,
   WITHDRAWAL_ETA_LABEL,
+  WITHDRAWAL_REVIEW_LABEL,
   type PayoutAvailability,
   type WithdrawAmountError,
 } from './withdrawViewModel';
@@ -38,9 +39,11 @@ export function WithdrawStickyFooter({
           {WITHDRAWAL_ETA_LABEL}
         </span>
       </div>
+      {/* The ETA lives in the row above — the caption adds the review
+          step, never a restated estimate. */}
       <p className="mt-3 text-center text-caption text-text-muted">
         {isLive
-          ? `Transfers typically arrive in ${WITHDRAWAL_ETA_LABEL} once reviewed.`
+          ? WITHDRAWAL_REVIEW_LABEL
           : `Demo — requests are recorded on this device and stay pending locally.`}
       </p>
       <Button

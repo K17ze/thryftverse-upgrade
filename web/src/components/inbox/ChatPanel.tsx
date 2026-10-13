@@ -66,7 +66,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
       <ChatHeader
         conversationId={conversationId}
         title={title}
-        subtitle={workflow.subtitle as string | null}
+        subtitle={workflow.subtitle}
         isGroup={workflow.isGroup}
         conversation={conversation}
         viewerId={workflow.viewerId}

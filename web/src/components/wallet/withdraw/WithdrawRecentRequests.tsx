@@ -35,7 +35,7 @@ export function WithdrawRecentRequests({
           <button
             type="button"
             onClick={onRefetchPayouts}
-            className="pressable font-medium text-brand"
+            className="pressable font-medium text-text-secondary underline underline-offset-2 hover:text-text-primary"
           >
             Try again
           </button>

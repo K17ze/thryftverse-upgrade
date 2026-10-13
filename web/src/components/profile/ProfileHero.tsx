@@ -63,6 +63,7 @@ interface ProfileHeroProps {
    *  it per breakpoint — the owner keeps its in-flow tile row below
    *  lg and shows the nav list only where the rail exists. */
   railNav?: React.ReactNode;
+  shopNavigation?: React.ReactNode;
   /** Scroll-out measure for the condensed tab identity — applied to the
    *  identity block, whose bottom edge is the same scroll point the
    *  whole hero used to mark (cover + identity are contiguous). At lg
@@ -82,6 +83,7 @@ export function ProfileHero({
   sellerTrust,
   children,
   railNav,
+  shopNavigation,
   identityRef,
 }: ProfileHeroProps) {
   const router = useRouter();
@@ -161,6 +163,7 @@ export function ProfileHero({
               onShareProfile={shareProfile}
             />
           </ProfileHeroIdentity>
+          {shopNavigation ? <div className="hidden lg:block">{shopNavigation}</div> : null}
           {railNav}
         </ViewportSticky>
 

@@ -490,7 +490,7 @@ export function BundleUpsellRow({ listing }: { listing: Listing }) {
             )}
           </p>
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             fullWidth
             icon="bag"

@@ -141,7 +141,7 @@ export function ReplayClient({
           {session.title}
         </h1>
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           icon="share"
           onClick={() => void share()}

@@ -12,7 +12,7 @@ import { useMemo } from 'react';
 import { ProductTile } from '@/components/cards/ProductTile';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
-import { OutlineChip } from './OutlineChip';
+import { Chip } from '@/components/ui/Chip';
 import { Rail } from '@/components/ui/Rail';
 import {
   mapListingToDiscoverySummary,
@@ -256,9 +256,9 @@ export function SearchLanding({
                   <span key={term} className="group relative inline-flex">
                     {/* Clock glyph carries meaning — the row is history,
                         not suggestions; chips otherwise stay icon-free. */}
-                    <OutlineChip icon="clock" onClick={() => onSelect(term)}>
+                    <Chip icon="clock" onClick={() => onSelect(term)}>
                       {term}
-                    </OutlineChip>
+                    </Chip>
                     {/* 44px target, small glyph — reveals on hover AND on
                         focus/focus-within so keyboard users can reach it. */}
                     <button

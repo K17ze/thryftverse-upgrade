@@ -25,27 +25,30 @@ import {
   unitRatio,
   MASONRY_ROW_PX,
   TILE_INFO_ESTIMATE_PX,
-  VIRTUAL_BUFFER_ROOT_MARGIN,
+  VIRTUAL_BUFFER_FACTOR,
   type BandSegment,
 } from './MasonryTypes';
 import { readMeasuredHeight, writeMeasuredHeight } from './measurementCache';
 import { useContainerWidth } from './useContainerWidth';
+import { packMasonryCells } from './packing';
 
 export const RenderUnit = memo(function RenderUnit({
   unit,
   priority,
   mediaSizes,
   showSeller,
+  rememberPhoto,
 }: {
   unit: DiscoveryFeedUnit;
   priority?: boolean;
   mediaSizes?: string;
   /** Caller-opted seller attribution line — discovery walls only. */
   showSeller?: boolean;
+  rememberPhoto?: boolean;
 }) {
   switch (unit.type) {
     case 'listing':
-      return <ProductTile item={unit.listing} priority={priority} sizes={mediaSizes} showSeller={showSeller} />;
+      return <ProductTile item={unit.listing} priority={priority} sizes={mediaSizes} showSeller={showSeller} rememberPhoto={rememberPhoto} />;
     case 'look':
       return <LookTile unit={unit} priority={priority} />;
     case 'poster':
@@ -81,19 +84,25 @@ export const MasonryCell = memo(function MasonryCell({
   unit,
   span,
   columnSpan = 1,
+  columnStart,
   mediaSizes,
   intrinsicHeight,
   priority,
   showSeller,
+  rememberPhoto,
+  keepMounted = false,
   registerMeasureTarget,
 }: {
   unit: DiscoveryFeedUnit;
   span: number;
   columnSpan?: number;
+  columnStart?: number;
   mediaSizes?: string;
   intrinsicHeight: number;
   priority?: boolean;
   showSeller?: boolean;
+  rememberPhoto?: boolean;
+  keepMounted?: boolean;
   registerMeasureTarget: ((id: string, el: HTMLElement | null) => void) | null;
 }) {
   const [inWindow, setInWindow] = useState(true);
@@ -101,15 +110,28 @@ export const MasonryCell = memo(function MasonryCell({
   useEffect(() => {
     const el = cellRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[entries.length - 1];
-        if (entry) setInWindow(entry.isIntersecting);
-      },
-      { rootMargin: VIRTUAL_BUFFER_ROOT_MARGIN },
-    );
-    io.observe(el);
-    return () => io.disconnect();
+    let io: IntersectionObserver;
+    let margin = -1;
+    const observe = () => {
+      const nextMargin = Math.ceil(document.documentElement.clientHeight * VIRTUAL_BUFFER_FACTOR);
+      if (nextMargin === margin) return;
+      margin = nextMargin;
+      io?.disconnect();
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (entry) setInWindow(entry.isIntersecting);
+        },
+        { rootMargin: `${margin}px 0px ${margin}px 0px` },
+      );
+      io.observe(el);
+    };
+    observe();
+    window.addEventListener('resize', observe);
+    return () => {
+      io.disconnect();
+      window.removeEventListener('resize', observe);
+    };
   }, []);
 
   const measureRef = useCallback(
@@ -126,12 +148,12 @@ export const MasonryCell = memo(function MasonryCell({
       role="listitem"
       style={{
         gridRow: `span ${span}`,
-        gridColumn: `span ${columnSpan}`,
+        gridColumn: columnStart != null ? `${columnStart + 1} / span ${columnSpan}` : `span ${columnSpan}`,
         paddingBottom: 'max(4px, var(--density-row-gap))',
         minWidth: 0,
       }}
     >
-      {inWindow ? (
+      {inWindow || keepMounted ? (
         <div
           ref={registerMeasureTarget != null ? measureRef : undefined}
           style={{
@@ -139,7 +161,7 @@ export const MasonryCell = memo(function MasonryCell({
             containIntrinsicSize: `auto ${Math.round(intrinsicHeight)}px`,
           }}
         >
-          <RenderUnit unit={unit} priority={priority} mediaSizes={mediaSizes} showSeller={showSeller} />
+          <RenderUnit unit={unit} priority={priority} mediaSizes={mediaSizes} showSeller={showSeller} rememberPhoto={rememberPhoto} />
         </div>
       ) : null}
     </div>
@@ -185,29 +207,45 @@ export function Band({
   columns,
   firstPriority,
   showSeller,
+  rememberPhoto,
+  dense,
 }: {
   units: DiscoveryFeedUnit[];
   columns: number;
   firstPriority?: boolean;
   showSeller?: boolean;
+  rememberPhoto?: boolean;
+  dense?: boolean;
 }) {
+  const continuous = dense ?? columns >= 4;
   const segments = useMemo(() => segmentBand(units, columns), [units, columns]);
-  const [bandRef, bandWidth, rowGapPx, bandHeight] = useContainerWidth();
+  // Keep the focused band's neighbours in DOM so Tab follows served order
+  // even when the user wheels away from the focused object.
+  const [focusWithin, setFocusWithin] = useState(false);
+  const onBandBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
+  };
+  const [bandRef, bandWidth, rowGapPx] = useContainerWidth();
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const registerGrid = useCallback((el: HTMLDivElement | null) => {
+    gridRef.current = el;
+    bandRef(el);
+  }, [bandRef]);
   const [, bumpHeights] = useReducer((c: number) => c + 1, 0);
   const flushRef = useRef(0);
   // Measurements land in the module-level store (identity-keyed, shared by
   // every band and grid, survived across route changes) — the reducer bump
   // only tells this band to re-read it.
   const onMeasure = useCallback(
-    (id: string, height: number) => {
-      if (height <= 0) return;
-      const prev = readMeasuredHeight(id, columns);
+    (id: string, height: number, width: number) => {
+      if (height <= 0 || width <= 0) return;
+      const prev = readMeasuredHeight(id, width);
       if (prev != null && Math.abs(prev - height) < 0.5) return;
-      writeMeasuredHeight(id, height, columns);
+      writeMeasuredHeight(id, height, width);
       cancelAnimationFrame(flushRef.current);
       flushRef.current = requestAnimationFrame(bumpHeights);
     },
-    [columns, bumpHeights],
+    [bumpHeights],
   );
 
   const cellIdsRef = useRef(new Map<HTMLElement, string>());
@@ -235,7 +273,7 @@ export function Band({
         cellObserverRef.current = new ResizeObserver((entries) => {
           for (const entry of entries) {
             const unitId = cellIdsRef.current.get(entry.target as HTMLElement);
-            if (unitId != null) onMeasure(unitId, entry.contentRect.height);
+            if (unitId != null) onMeasure(unitId, entry.contentRect.height, entry.contentRect.width);
           }
         });
       }
@@ -246,40 +284,86 @@ export function Band({
     [onMeasure],
   );
 
-  // Scrollbar ratchet (Gestalt: the container height ratchets via
-  // maxHeight). While measurements land after a layout change the band's
-  // height can wobble; the ratchet holds the high-water mark so the
-  // document height never shrinks mid-scroll and the scrollbar never
-  // thrashes. It re-bases when the layout it describes changes — a
-  // container width commit or a column-count change (the same epoch that
-  // invalidates the measurement store) — so a deliberate resize doesn't
-  // strand dead space. Applied to the continuous grid only: the compact
-  // branch is a plain flex column with no span corrections to wobble.
-  // Lives above the empty-band early return — hooks can't be conditional.
-  const ratchetRef = useRef<{ key: string; height: number }>({ key: '', height: 0 });
-  const ratchetKey = `${columns}:${Math.round(bandWidth)}`;
-  const ratchetedHeight =
-    ratchetRef.current.key === ratchetKey
-      ? Math.max(ratchetRef.current.height, bandHeight)
-      : bandHeight;
+  // Only an append retains the previous content's height as a floor.
+  // Initial estimates and later measurements must be free to settle;
+  // ratcheting the parent's own height preserves its minHeight forever.
+  // Cells retain fixed row spans when windowed out, so their track extents
+  // remain the source of truth even without mounted tile content.
+  const unitKeys = useMemo(() => units.map((unit) =>
+    JSON.stringify([unit.id, unit.type, unit.span ?? 1, unitRatio(unit)]),
+  ), [units]);
+  const extentRef = useRef<{
+    layout: string;
+    units: string[];
+    tracks: string[];
+    height: number;
+    floor: number;
+  } | null>(null);
   useLayoutEffect(() => {
-    ratchetRef.current = { key: ratchetKey, height: ratchetedHeight };
+    const el = gridRef.current;
+    if (!el) {
+      extentRef.current = null;
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    // Before the width hook catches up, spans still describe the fallback
+    // or previous width. Never save that geometry as an append floor.
+    if (bandWidth <= 0 || Math.round(rect.width) !== Math.round(bandWidth)) {
+      el.style.minHeight = '';
+      extentRef.current = null;
+      return;
+    }
+    let height = 0;
+    const tracks: string[] = [];
+    for (const child of el.children) {
+      const cell = child as HTMLElement;
+      const cellRect = cell.getBoundingClientRect();
+      height = Math.max(height, cellRect.bottom - rect.top);
+      tracks.push(JSON.stringify([
+        cell.style.gridRow,
+        cell.style.gridColumn,
+        Math.round(cellRect.width * 100),
+        Math.round(cellRect.height * 100),
+      ]));
+    }
+    height = Math.ceil(height);
+    const layout = `${columns}:${Math.round(bandWidth)}:${rowGapPx}:${showSeller === true}:${continuous}`;
+    const previous = extentRef.current;
+    const preservesPrefix = previous != null && previous.layout === layout &&
+      tracks.length === unitKeys.length &&
+      previous.units.length <= unitKeys.length &&
+      previous.units.every((key, index) =>
+        key === unitKeys[index] && previous.tracks[index] === tracks[index],
+      );
+    // An append floor expires when an existing cell's estimated tracks
+    // correct, even if its identity and media ratio have not changed.
+    const floor = preservesPrefix
+      ? unitKeys.length > previous.units.length
+        ? Math.max(previous.floor, previous.height)
+        : previous.floor
+      : 0;
+    el.style.minHeight = floor > 0 ? `${floor}px` : '';
+    extentRef.current = { layout, units: unitKeys, tracks, height, floor };
   });
 
   if (units.length === 0) return null;
 
   const effectiveWidth = bandWidth > 0 ? bandWidth : 1280;
   const colWidth = (effectiveWidth - (columns - 1) * rowGapPx) / columns;
-  const continuous = columns >= 4;
   const columnsFor = (unit: DiscoveryFeedUnit) =>
     continuous ? Math.max(1, Math.min(unit.span ?? 1, columns)) : 1;
+  const widthFor = (unit: DiscoveryFeedUnit) =>
+    colWidth * columnsFor(unit) + rowGapPx * (columnsFor(unit) - 1);
   const estimateFor = (unit: DiscoveryFeedUnit) =>
-    (colWidth * columnsFor(unit) + rowGapPx * (columnsFor(unit) - 1)) / unitRatio(unit) +
+    widthFor(unit) / unitRatio(unit) +
     (heightIsDeterministic(unit) ? metaReservePx(unit) : TILE_INFO_ESTIMATE_PX);
   const heightFor = (unit: DiscoveryFeedUnit) =>
-    readMeasuredHeight(unit.id, columns) ?? estimateFor(unit);
+    readMeasuredHeight(unit.id, widthFor(unit)) ?? estimateFor(unit);
   const spanFor = (unit: DiscoveryFeedUnit) =>
     Math.max(1, Math.ceil((heightFor(unit) + rowGapPx) / MASONRY_ROW_PX));
+  const placements = continuous ? packMasonryCells(
+    units.map(unit => ({ span: columnsFor(unit), rows: spanFor(unit) })), columns,
+  ).placements : [];
 
   const gridTemplate = `repeat(${columns}, minmax(0,1fr))`;
   // Priority budget — the first ~4 units in band order get `priority`.
@@ -326,7 +410,9 @@ export function Band({
     return (
       <div className="px-1.5 sm:px-2 lg:px-4">
         <div
-          ref={bandRef}
+          ref={registerGrid}
+          onFocusCapture={() => setFocusWithin(true)}
+          onBlurCapture={onBandBlur}
           // The continuous grid is the list too — MasonryCell renders
           // role="listitem" in-window, and axe requires that ownership
           // (aria-required-parent). The segmented branch keeps it on the
@@ -338,22 +424,23 @@ export function Band({
             gridAutoRows: `${MASONRY_ROW_PX}px`,
             gridAutoFlow: 'dense',
             columnGap: 'max(4px, var(--density-row-gap))',
-            minHeight:
-              ratchetedHeight > 0 ? `${Math.ceil(ratchetedHeight)}px` : undefined,
           }}
         >
-          {units.map((unit) => (
+          {units.map((unit, index) => (
             <MasonryCell
               key={unit.id}
               unit={unit}
               span={spanFor(unit)}
               columnSpan={columnsFor(unit)}
+              columnStart={columnsFor(unit) > 1 ? placements[index].column : undefined}
               mediaSizes={columnsFor(unit) > 1
                 ? `${Math.ceil(colWidth * columnsFor(unit) + rowGapPx * (columnsFor(unit) - 1))}px`
                 : undefined}
               intrinsicHeight={heightFor(unit)}
               priority={isPriority(unit)}
               showSeller={showSeller}
+              rememberPhoto={rememberPhoto}
+              keepMounted={focusWithin}
               registerMeasureTarget={heightIsDeterministic(unit) ? null : registerMeasuredCell}
             />
           ))}
@@ -365,6 +452,8 @@ export function Band({
   return (
     <div
       ref={bandRef}
+      onFocusCapture={() => setFocusWithin(true)}
+      onBlurCapture={onBandBlur}
       role="list"
       className="flex flex-col gap-[max(4px,var(--density-row-gap))]"
       style={{
@@ -376,12 +465,12 @@ export function Band({
         if (seg.kind === 'feature') {
           const lead = (
             <div key={seg.lead.id} role="listitem" style={{ gridColumn: `span ${seg.span}` }}>
-              <RenderUnit unit={seg.lead} priority={isPriority(seg.lead)} showSeller={showSeller} />
+              <RenderUnit unit={seg.lead} priority={isPriority(seg.lead)} showSeller={showSeller} rememberPhoto={rememberPhoto} />
             </div>
           );
           const rest = seg.companions.map((unit) => (
             <div key={unit.id} role="listitem" className="min-w-0">
-              <RenderUnit unit={unit} priority={isPriority(unit)} showSeller={showSeller} />
+              <RenderUnit unit={unit} priority={isPriority(unit)} showSeller={showSeller} rememberPhoto={rememberPhoto} />
             </div>
           ));
           return (
@@ -415,6 +504,8 @@ export function Band({
                 intrinsicHeight={heightFor(unit)}
                 priority={isPriority(unit)}
                 showSeller={showSeller}
+                rememberPhoto={rememberPhoto}
+                keepMounted={focusWithin}
                 registerMeasureTarget={
                   heightIsDeterministic(unit) ? null : registerMeasuredCell
                 }

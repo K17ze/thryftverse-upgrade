@@ -196,7 +196,7 @@ export function CorporateActionVoteView({
           >
             Back to the action
           </Button>
-          <Button variant="secondary" size="md" fullWidth onClick={() => router.push(`/co-own/${assetId}`)}>
+          <Button variant="outline" size="md" fullWidth onClick={() => router.push(`/co-own/${assetId}`)}>
             Back to {asset?.title ?? 'market'}
           </Button>
         </div>

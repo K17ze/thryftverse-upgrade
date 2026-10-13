@@ -9,8 +9,11 @@
  * Usage: onKeyDown={onRovingKeyDown} on the group container, mark each
  * item [data-roving-item] with tabIndex={rovingTabIndex(i, focusIndex)}
  * where focusIndex is the selected item's index (or 0 when none is).
- * The Tabs primitive keeps its own handler — it needs automatic
- * activation (arrows select), which this helper deliberately doesn't.
+ *
+ * Tablists (role="tablist") run the other APG mode — automatic
+ * activation, where an arrow press selects AND focuses — through
+ * onTablistKeyDown below, which ui/Tabs, HomeControlBar's mode pair
+ * and NotificationsFilterRail all share.
  */
 
 import type { KeyboardEvent } from 'react';
@@ -55,4 +58,47 @@ export function onRovingKeyDown(e: KeyboardEvent<HTMLElement>): void {
   }
   e.preventDefault();
   items[next]?.focus();
+}
+
+/** Automatic-activation tablist keymap (WAI-APG tabs pattern): arrows
+ *  move selection AND focus — ArrowRight/Down forward, ArrowLeft/Up
+ *  back — Home/End jump to the edges, wrapping. Direction-aware in
+ *  RTL for horizontal tablists; 'vertical' maps Left/Right to Up/Down
+ *  (APG lets either axis drive a single-orientation list). onSelect
+ *  receives the key of the tab that just took focus. */
+export function onTablistKeyDown<T extends string>(
+  e: KeyboardEvent<HTMLElement>,
+  tabs: readonly { key: T }[],
+  active: T,
+  onSelect: (key: T) => void,
+  orientation: 'horizontal' | 'vertical' = 'horizontal',
+): void {
+  if (tabs.length === 0) return;
+  const current = tabs.findIndex((t) => t.key === active);
+  const rtl =
+    orientation === 'horizontal' &&
+    getComputedStyle(e.currentTarget).direction === 'rtl';
+  const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+  const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
+  let next = -1;
+  if (e.key === forward || e.key === 'ArrowDown') {
+    next = (current + 1) % tabs.length;
+  } else if (e.key === backward || e.key === 'ArrowUp') {
+    // current is -1 when a non-tab selection owns the view — back
+    // should land on the last tab, not skip to length-2.
+    next = current <= 0 ? tabs.length - 1 : current - 1;
+  } else if (e.key === 'Home') {
+    next = 0;
+  } else if (e.key === 'End') {
+    next = tabs.length - 1;
+  } else {
+    return;
+  }
+  e.preventDefault();
+  const tab = tabs[next];
+  if (!tab) return;
+  onSelect(tab.key);
+  e.currentTarget
+    .querySelectorAll<HTMLElement>('[role="tab"]')
+    [next]?.focus();
 }

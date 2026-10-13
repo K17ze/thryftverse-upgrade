@@ -9,16 +9,23 @@ import { useRouter } from 'next/navigation';
 import { BackBar } from '@/components/profile/BackBar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { MOODBOARD_HEADER_LAYOUT, MOODBOARD_COVER_LAYOUT, MOODBOARD_IDENTITY_LAYOUT } from './MoodboardCoverHeader';
 
 export function MoodboardSkeleton() {
   return (
     <div className="mx-auto max-w-content">
       <BackBar />
-      <div role="status" aria-label="Loading board" className="mx-4 mt-1 sm:mx-6" aria-busy>
-        <Skeleton className="h-60 w-full rounded-xl sm:h-80" />
-        <div className="mt-4 space-y-2 px-1">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-4 w-24" />
+      <div role="status" aria-label="Loading board" aria-busy>
+        <div className={MOODBOARD_HEADER_LAYOUT}>
+          <Skeleton className={MOODBOARD_COVER_LAYOUT} />
+          <div className={MOODBOARD_IDENTITY_LAYOUT}>
+            <Skeleton className="h-7 w-56" />
+            <Skeleton className="mt-3 h-4 w-40" />
+          </div>
+        </div>
+        <div className="mx-4 mt-4 sm:mx-6">
+          <Skeleton className="h-11 w-44 rounded-full" />
+          <Skeleton className="mt-4 aspect-landscape w-full rounded-xl" />
         </div>
       </div>
     </div>

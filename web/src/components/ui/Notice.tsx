@@ -4,7 +4,7 @@ import { Icon, type AppIconName } from './Icon';
 type NoticeTone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 type NoticeEdge = 'card' | 'band';
 
-interface NoticeProps extends HTMLAttributes<HTMLDivElement> {
+interface NoticeProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   tone?: NoticeTone;
   /** 'card' (default) — rounded-md + 1px tone border + subtle fill, sits in
    *  the flow. 'band' — edge-to-edge border-y hairline strip for full-bleed
@@ -12,6 +12,9 @@ interface NoticeProps extends HTMLAttributes<HTMLDivElement> {
   edge?: NoticeEdge;
   /** Meta-grade leading glyph, 16px, tinted by the tone. */
   icon?: AppIconName;
+  /** Optional lead line — body-weight primary-ink title above the caption
+   *  body (the icon + title + caption banner grammar). */
+  title?: ReactNode;
   /** Trailing slot for a text-weight action (quiet button or link) — never
    *  a filled button; a primary recovery path lives in the flow below. */
   action?: ReactNode;
@@ -30,7 +33,7 @@ const TONES: Record<NoticeTone, string> = {
  *  icon inherit the tone, caption body. Pass `role="alert"` for failures,
  *  `role="status"` for ambient state; decorative otherwise. */
 export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
-  { tone = 'neutral', edge = 'card', icon, action, className = '', children, ...rest },
+  { tone = 'neutral', edge = 'card', icon, title, action, className = '', children, ...rest },
   ref,
 ) {
   return (
@@ -47,7 +50,12 @@ export const Notice = forwardRef<HTMLDivElement, NoticeProps>(function Notice(
       {...rest}
     >
       {icon ? <Icon name={icon} size={16} className="mt-0.5 shrink-0" /> : null}
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1">
+        {title ? (
+          <p className="text-body font-medium text-text-primary">{title}</p>
+        ) : null}
+        {children}
+      </div>
       {action ? <div className="shrink-0 self-center">{action}</div> : null}
     </div>
   );

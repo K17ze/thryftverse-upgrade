@@ -47,14 +47,24 @@ export function HubPositionsRail({ positions, assets }: HubPositionsRailProps) {
         <h2 className="text-section-title font-semibold text-text-primary">
           Your positions
         </h2>
-        <Link
-          href="/co-own/portfolio"
-          className="text-meta text-text-secondary hover:text-text-primary"
-        >
-          Portfolio · <span className="tnum">{gbp(totalValue)}</span>
-        </Link>
+        {/* The figure is a labelled number and the link is an action.
+            "Portfolio · £3,867.00" made the total part of a link label, so it
+            could not be read as a measurement and could not be pressed. */}
+        <div className="flex items-baseline gap-4">
+          <p className="text-meta text-text-muted">
+            Portfolio value{' '}
+            <span className="text-body font-semibold text-text-primary tnum">{gbp(totalValue)}</span>
+          </p>
+          <Link
+            href="/co-own/portfolio"
+            className="text-meta text-text-secondary underline decoration-border-strong underline-offset-4 hover:text-text-primary"
+          >
+            Open portfolio
+          </Link>
+        </div>
       </div>
-      <ul className="mt-3 divide-y divide-border-subtle border-y border-border-subtle">
+      {/* Row rules carry the two columns; the cap under the list is decoration. */}
+      <ul className="mt-3 divide-y divide-border-subtle">
         {rows.slice(0, 4).map(({ position, asset }) => {
           const value = position.marketValueGbp ?? position.units * (position.markPriceGbp ?? coOwnMarkGbp(asset));
           const cost = position.costBasisGbp ?? position.units * position.avgEntryPriceGbp;

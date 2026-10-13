@@ -150,7 +150,7 @@ export default function QuickRepliesPage() {
                 {deleteBusy ? 'Deleting…' : 'Delete'}
               </Button>
               <Button
-                variant="secondary"
+                variant="outline"
                 disabled={deleteBusy}
                 onClick={() => setConfirmDelete(null)}
               >

@@ -84,6 +84,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
       createdAt: new Date().toISOString(),
     });
     setBoardTheme(id, themeId);
+    void queryClient.invalidateQueries({ queryKey: ['moodboards'] });
     setName('');
     setThemeId(DEFAULT_MOODBOARD_THEME.id);
     onClose();

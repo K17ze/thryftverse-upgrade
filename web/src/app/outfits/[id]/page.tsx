@@ -158,7 +158,7 @@ function OutfitDetailBody({ outfit }: { outfit: SavedOutfit }) {
             className={`${INPUT_CLASS} mt-1.5`}
           />
           <div className="mt-5 flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setRenaming(false)}>
+            <Button variant="outline" fullWidth onClick={() => setRenaming(false)}>
               Cancel
             </Button>
             <Button
@@ -184,7 +184,7 @@ function OutfitDetailBody({ outfit }: { outfit: SavedOutfit }) {
             Delete “{outfit.name}”? This can’t be undone.
           </p>
           <div className="mt-5 flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setConfirming(false)}>
+            <Button variant="outline" fullWidth onClick={() => setConfirming(false)}>
               Cancel
             </Button>
             <Button variant="danger" fullWidth onClick={deleteOutfit}>

@@ -47,6 +47,7 @@ import { lookById, publicMoodboardById } from '@/lib/data/fixtures-content';
 import {
   GALLERIA_EDITORIALS,
   GALLERIA_FEATURED_COLLECTIONS,
+  type GalleriaEditorial,
 } from '@/lib/data/fixtures-media';
 import { archiveStoryById } from '@/lib/data/fixtures-posters';
 import { curatedById, type CuratedCollection } from '@/lib/data/fixtures-collections';
@@ -167,6 +168,10 @@ export const resolveGalleriaEditorialForRoute = cache(async (id: string) => {
   if (DATA_MODE === 'live') {
     return fromLive(() => galleriaService.fetchGalleriaEditorial(id));
   }
+  // A member's own post lives in this browser's desk store — the server has
+  // no copy of it, so a miss here is not a verdict the route may act on. The
+  // client resolves it from the store and renders not-found if it is absent.
+  if (id.startsWith(galleriaService.DESK_POST_ID_PREFIX)) return unresolvable<GalleriaEditorial>();
   const editorial = GALLERIA_EDITORIALS.find((e) => e.id === id);
   return editorial ? resolved(editorial) : missing();
 });

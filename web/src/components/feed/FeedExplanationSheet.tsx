@@ -354,7 +354,7 @@ export function FeedExplanationSheet({
             </Button>
           ) : null}
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             icon="remove"
             fullWidth

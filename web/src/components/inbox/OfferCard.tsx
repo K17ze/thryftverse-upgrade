@@ -198,12 +198,12 @@ export function OfferCard({
             {live && !ownMove && (canRespond || exit) ? (
               <div className="mt-3 flex gap-2">
                 {exit ? (
-                  <Button variant="outline" size="sm" fullWidth onClick={() => onAction(exit)}>
+                  <Button variant="subtle" size="sm" fullWidth onClick={() => onAction(exit)}>
                     {exitLabel(exit, false)}
                   </Button>
                 ) : null}
                 {actions.includes('counter') ? (
-                  <Button variant="outline" size="sm" fullWidth onClick={() => onAction('counter')}>
+                  <Button variant="subtle" size="sm" fullWidth onClick={() => onAction('counter')}>
                     Counter
                   </Button>
                 ) : null}

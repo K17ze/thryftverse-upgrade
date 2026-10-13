@@ -73,12 +73,16 @@ export function RadioMark({ checked, className = '' }: MarkProps) {
 }
 
 export function SwitchMark({ checked, className = '' }: MarkProps) {
+  // The track is a fill with a knob on it. The 1px stroke this used to carry in
+  // the same colour family read as an outline drawn around the filled box, and
+  // made the off state look like an empty container rather than an inactive
+  // control; the knob's own shadow already carries the depth.
   return (
     <span
       aria-hidden
       className={[
-        'relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-150',
-        checked ? 'border-brand bg-brand' : 'border-border bg-surface-alt',
+        'relative h-7 w-12 shrink-0 rounded-full transition-colors duration-150',
+        checked ? 'bg-brand' : 'bg-surface-alt',
         className,
       ].join(' ')}
     >

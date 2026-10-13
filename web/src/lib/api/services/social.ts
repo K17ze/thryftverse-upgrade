@@ -63,6 +63,8 @@ function mapLookRow(row: Record<string, unknown>): LookWithCounts {
     title: typeof row.title === 'string' ? row.title : null,
     itemIds,
     likeCount: typeof row.likeCount === 'number' ? row.likeCount : null,
+    likedByViewer: typeof row.likedByViewer === 'boolean' ? row.likedByViewer : null,
+    savedByViewer: typeof row.savedByViewer === 'boolean' ? row.savedByViewer : null,
     commentCount:
       typeof row.commentCount === 'number'
         ? row.commentCount
@@ -355,6 +357,8 @@ function mapMoodboardRow(row: Record<string, unknown>): Moodboard {
 export interface MoodboardListParams {
   limit?: number;
   offset?: number;
+  /** Search the complete library before pagination. */
+  q?: string;
   /** Public profile scope — the backend still applies public visibility. */
   creatorId?: string;
 }
@@ -378,6 +382,8 @@ async function fetchMoodboardList(
   signal?: AbortSignal,
 ): Promise<MoodboardsPage> {
   const usp = new URLSearchParams();
+  const q = params?.q?.trim().toLowerCase();
+  if (q) usp.set('q', q);
   if (params?.limit != null) usp.set('limit', String(params.limit));
   if (params?.offset != null && params.offset > 0) {
     usp.set('offset', String(params.offset));
@@ -462,7 +468,7 @@ export interface MoodboardDetailApi {
   id: string;
   title: string;
   description: string | null;
-  curator: string;
+  curator: string | null;
   curatorAvatar: string;
   creatorId: string;
   viewerRole: string | null;
@@ -534,6 +540,19 @@ export async function removeMoodboardItem(
   await fetchJson(
     `/moodboards/${encodeURIComponent(moodboardId)}/items/${encodeURIComponent(itemId)}`,
     { method: 'DELETE' },
+    { maxRetries: 0 },
+  );
+}
+
+/** Restore the existing soft-deleted row, retaining its source and placement. */
+export function restoreMoodboardItem(
+  moodboardId: string,
+  itemId: string,
+): Promise<MoodboardItemApi> {
+  return fetchJson<MoodboardItemApi>(
+    `/moodboards/${encodeURIComponent(moodboardId)}/items/${encodeURIComponent(itemId)}/restore`,
+    { method: 'POST' },
+    { maxRetries: 0 },
   );
 }
 
@@ -551,6 +570,7 @@ export async function setMoodboardItemPosition(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(position),
     },
+    { maxRetries: 0 },
   );
 }
 
@@ -568,6 +588,7 @@ export async function reorderMoodboardItem(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ direction }),
     },
+    { maxRetries: 0 },
   );
 }
 
@@ -937,6 +958,7 @@ export async function createBoardComment(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ body: input.body, ...(input.itemId ? { itemId: input.itemId } : {}) }),
     },
+    { maxRetries: 0 },
   );
   const row = 'comment' in res && res.comment ? res.comment : (res as BoardCommentRow);
   return row?.id ? mapBoardComment(row, moodboardId) : null;

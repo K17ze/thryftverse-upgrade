@@ -1,36 +1,8 @@
 'use client';
 
-import Link from 'next/link';
+import { FigureRow } from '@/components/ui/FigureRow';
 import { formatCount } from '@/lib/utils/format';
 import type { Listing } from '@/lib/contracts/domain';
-
-function MetricCell({
-  label,
-  value,
-  href,
-}: {
-  label: string;
-  value: string;
-  href?: string;
-}) {
-  return (
-    <div
-      className={`relative px-3 py-2.5 first:pl-0 ${
-        href ? 'transition-colors hover:bg-surface-alt' : ''
-      }`}
-    >
-      <dt className="text-meta text-text-muted">{label}</dt>
-      <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">{value}</dd>
-      {href ? (
-        <Link
-          href={href}
-          aria-label={`View ${label.toLowerCase()} for this listing`}
-          className="absolute inset-0"
-        />
-      ) : null}
-    </div>
-  );
-}
 
 interface ListingManageActivityMetricsProps {
   listing: Listing;
@@ -47,24 +19,21 @@ export function ListingManageActivityMetrics({
   stats,
 }: ListingManageActivityMetricsProps) {
   return (
-    <dl
-      aria-label="Buyer activity"
-      className="mt-5 grid grid-cols-4 divide-x divide-border-subtle border-y border-border-subtle"
-    >
-      <MetricCell
-        label="Views"
-        value={stats ? formatCount(stats.views) : '—'}
-      />
-      <MetricCell label="Likes" value={formatCount(listing.likes)} />
-      <MetricCell
-        label="Watching"
-        value={stats ? formatCount(stats.watchers) : '—'}
-      />
-      <MetricCell
-        label="Offers"
-        value={stats ? formatCount(stats.offers) : '—'}
-        href={`/offers?listing=${listing.id}`}
-      />
-    </dl>
+    <FigureRow
+      ariaLabel="Buyer activity"
+      columns={4}
+      className="mt-5"
+      figures={[
+        { label: 'Views', value: stats ? formatCount(stats.views) : '—' },
+        { label: 'Likes', value: formatCount(listing.likes) },
+        { label: 'Watching', value: stats ? formatCount(stats.watchers) : '—' },
+        {
+          label: 'Offers',
+          value: stats ? formatCount(stats.offers) : '—',
+          href: `/offers?listing=${listing.id}`,
+          hrefLabel: `Open the offers on this listing`,
+        },
+      ]}
+    />
   );
 }

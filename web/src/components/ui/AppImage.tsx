@@ -87,10 +87,23 @@ export function AppImage({
   const useFill = fill ?? !width;
 
   const objectPosition = fit === 'contain' ? '50% 50%' : focalPointToObjectPosition(focalPoint);
+  // The surface-alt mat holds a placeholder: it is the surface the loading
+  // shimmer and the failed-media fallback sit on. A contain-fit image does not
+  // cover the box once it has loaded, so keeping the mat prints an unintended
+  // frame around the subject — a border no design drew, and one that reads
+  // differently in each theme because the mat is a theme token. The mat stays
+  // until the image is actually there.
+  // The media hairline (.appimg::after) is the same claim as the mat — "this
+  // box is a media surface" — so it follows the same condition. Once a
+  // contain-fit subject is smaller than its box, the hairline would outline
+  // the empty canvas beside it instead of the image.
+  const matVisible = fit !== 'contain' || !loaded;
 
   return (
     <div
-      className={`appimg relative overflow-hidden bg-surface-alt ${className}`}
+      className={`appimg relative overflow-hidden ${
+        matVisible ? 'bg-surface-alt' : 'bg-transparent appimg-unframed'
+      } ${className}`}
       style={boxRatio ? { aspectRatio: String(boxRatio) } : undefined}
     >
       {/* Shimmer under the fading img while a real source loads — the

@@ -211,7 +211,7 @@ export default function FulfilmentPage() {
           <>
           {/* Column header — desktop table grammar; mirrors the row
               geometry (56px thumb, flex item, w-36 service, w-24 status,
-              fixed action/tracking cell). Visual signpost only. */}
+              w-64 action/tracking cell). Visual signpost only. */}
           <div
             aria-hidden="true"
             className="hidden items-center gap-3.5 border-b border-border-subtle pb-2 lg:flex"
@@ -226,7 +226,7 @@ export default function FulfilmentPage() {
             <span className="w-24 shrink-0 text-label text-text-muted">
               Status
             </span>
-            <span className="w-60 shrink-0 text-right text-label text-text-muted">
+            <span className="w-64 shrink-0 text-right text-label text-text-muted">
               {tab === 'to-post' ? 'Actions' : 'Tracking'}
             </span>
           </div>

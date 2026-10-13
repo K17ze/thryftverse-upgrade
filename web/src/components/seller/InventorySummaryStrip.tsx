@@ -6,6 +6,7 @@
  * value); the counts are the filters' truth, so the strip is read-only.
  */
 
+import { FigureRow } from '@/components/ui/FigureRow';
 import { formatPrice } from '@/lib/utils/format';
 import type { ManagedListingRow } from './listingManagementModel';
 
@@ -31,18 +32,10 @@ export function InventorySummaryStrip({ rows }: InventorySummaryStripProps) {
   ];
 
   return (
-    <dl
-      aria-label="Inventory summary"
-      className="grid grid-cols-5 divide-x divide-border-subtle border-y border-border-subtle"
-    >
-      {cells.map((c) => (
-        <div key={c.label} className="px-3 py-2.5 first:pl-0">
-          <dt className="text-meta text-text-muted">{c.label}</dt>
-          <dd className="tnum mt-0.5 text-body font-semibold text-text-primary">
-            {c.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <FigureRow
+      ariaLabel="Inventory summary"
+      columns={5}
+      figures={cells}
+    />
   );
 }

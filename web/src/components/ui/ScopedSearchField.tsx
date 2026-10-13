@@ -19,6 +19,7 @@ interface ScopedSearchFieldProps {
   'aria-describedby'?: string;
   clearLabel?: string;
   placeholder?: string;
+  maxLength?: number;
   className?: string;
   /** Forwarded to the input — scoped lists use it for Escape-to-clear
       and Enter-to-activate-the-top-result idioms. */
@@ -33,6 +34,7 @@ export function ScopedSearchField({
   'aria-describedby': ariaDescribedBy,
   clearLabel = 'Clear search',
   placeholder,
+  maxLength,
   className = '',
   onKeyDown,
   onFocus,
@@ -51,6 +53,7 @@ export function ScopedSearchField({
         onKeyDown={onKeyDown}
         onFocus={onFocus}
         placeholder={placeholder}
+        maxLength={maxLength}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
         autoComplete="off"

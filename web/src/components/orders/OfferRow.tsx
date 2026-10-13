@@ -27,7 +27,7 @@ import { useListingIds, useSellerSummary } from '@/lib/hooks/listing-resolution'
 import { listingById, userById } from '@/lib/data/fixtures';
 import { offerOrderId } from '@/lib/commerce/offerAcceptance';
 import { OFFER_STATUS_LABEL } from '@/lib/commerce/offerLabels';
-import { formatPrice, timeAgo } from '@/lib/utils/format';
+import { formatOfferTimeLeft, formatPrice, timeAgo } from '@/lib/utils/format';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
 export type OfferRowAction = 'accept' | 'counter' | 'decline' | 'cancel';
@@ -121,17 +121,6 @@ export function effectiveOfferStatus(offer: CommerceOffer, nowMs: number): Offer
   return offer.status;
 }
 
-function formatTimeLeft(expiresAt: string, nowMs: number): string {
-  const ms = Date.parse(expiresAt) - nowMs;
-  if (!Number.isFinite(ms) || ms <= 0) return 'Expired';
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 60) return `${Math.max(1, minutes)}m left`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ${minutes % 60}m left`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h left`;
-}
-
 function expiryToneClass(expiresAt: string, nowMs: number): string {
   const ms = Date.parse(expiresAt) - nowMs;
   if (!Number.isFinite(ms) || ms <= 0) return 'text-text-muted';
@@ -171,7 +160,7 @@ function CounterLadder({
       >
         <span>
           {ownMove ? 'Your counter' : 'Their counter'}
-          <span className="tnum ml-1.5 text-text-muted">· R{offer.counterRound}</span>
+          <span className="tnum ml-1.5 text-text-muted">· Counter {offer.counterRound}</span>
         </span>
         <span className="tnum font-semibold text-text-primary">{formatPrice(offer.amount)}</span>
       </p>
@@ -217,7 +206,12 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
   const awaitingMe = live && !ownMove;
   const waitingOnThem = live && ownMove;
 
-  const timeLeft = live && offer.expiresAt ? formatTimeLeft(offer.expiresAt, nowMs) : null;
+  // The shared offer-expiry grammar (lib/utils/format) — one formatter
+  // for the list row, the inbox card and the confirm sheet.
+  const timeLeft =
+    live && offer.expiresAt
+      ? formatOfferTimeLeft(Date.parse(offer.expiresAt) - nowMs)
+      : null;
 
   /* The right-aligned trailing cluster — the resolved role/state action set,
      or the accepted-deal receipt line when the negotiation is done. It renders

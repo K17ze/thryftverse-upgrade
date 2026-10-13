@@ -202,7 +202,7 @@ export function MoodboardCompareSheet({
               Keep current
             </Button>
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon="refresh"
               onClick={() => onRestore(version)}

@@ -107,14 +107,16 @@ export function CoOwnOrdersView() {
                 ))}
               </div>
             ) : ordersQ.isError ? (
-              <div className="mt-3 flex items-center justify-between border-y border-border-subtle py-4">
-                <p className="text-body text-text-secondary">Couldn&apos;t load your orders.</p>
-                <Button size="sm" variant="secondary" onClick={() => ordersQ.refetch()}>
+              <div className="mt-3 flex items-center justify-between py-4">
+                {/* A failure is named by its sentence and its colour, not
+                    framed by two hairlines. */}
+                <p className="text-body text-danger-text">Couldn&apos;t load your orders.</p>
+                <Button size="sm" variant="outline" onClick={() => ordersQ.refetch()}>
                   Retry
                 </Button>
               </div>
             ) : (
-              <p className="mt-3 border-y border-border-subtle py-4 text-body text-text-secondary">
+              <p className="mt-3 py-4 text-body text-text-secondary">
                 {side === 'all'
                   ? 'Nothing resting — a limit or protected order that hasn\u2019t filled sits here.'
                   : `No open ${side} orders.`}
@@ -145,9 +147,9 @@ export function CoOwnOrdersView() {
             </div>
           ) : historyItems.length === 0 && terminalOrders.length === 0 ? (
             historyQ.isError ? (
-              <div className="mt-3 flex items-center justify-between border-y border-border-subtle py-4">
-                <p className="text-body text-text-secondary">Couldn&apos;t load your order history.</p>
-                <Button size="sm" variant="secondary" onClick={() => historyQ.refetch()}>
+              <div className="mt-3 flex items-center justify-between py-4">
+                <p className="text-body text-danger-text">Couldn&apos;t load your order history.</p>
+                <Button size="sm" variant="outline" onClick={() => historyQ.refetch()}>
                   Retry
                 </Button>
               </div>
@@ -165,7 +167,7 @@ export function CoOwnOrdersView() {
             <>
               <div
                 aria-hidden="true"
-                className={`mt-3 hidden lg:grid ${HISTORY_GRID} lg:gap-x-5 border-y border-border-subtle px-1 py-2`}
+                className={`mt-3 hidden lg:grid ${HISTORY_GRID} lg:gap-x-5 border-b border-border-subtle px-1 py-2`}
               >
                 <span className={HEAD_CELL}>Asset</span>
                 <span className={HEAD_CELL}>Side</span>
@@ -177,7 +179,17 @@ export function CoOwnOrdersView() {
               </div>
 
               {terminalOrders.length > 0 ? (
-                <ul className="mt-3 divide-y divide-border-subtle border-y border-border-subtle lg:mt-0 lg:border-t-0">
+                <>
+                  {/* The two lists below share these columns but are not the
+                      same data. One is your own orders that have stopped
+                      resting; the other is the activity recorded against your
+                      markets. A hairline between them said nothing — the two
+                      names say what is actually different. */}
+                  <div className="mt-3 flex items-baseline justify-between">
+                    <h3 className="text-section-title font-semibold text-text-primary">Closed orders</h3>
+                    <p className="text-meta text-text-muted tnum">{terminalOrders.length} no longer resting</p>
+                  </div>
+                  <ul className="mt-3 divide-y divide-border-subtle">
                   {terminalOrders
                     .slice()
                     .sort((a, b) => b.placedAt.localeCompare(a.placedAt))
@@ -205,16 +217,22 @@ export function CoOwnOrdersView() {
                       />
                     ))}
                 </ul>
+                  </>
               ) : null}
 
               {historyItems.length > 0 ? (
-                <ul
-                  className={`divide-y divide-border-subtle border-b border-border-subtle ${
-                    terminalOrders.length === 0
-                      ? 'mt-3 border-t border-border-subtle lg:mt-0 lg:border-t-0'
-                      : ''
-                  }`}
-                >
+                <>
+                  <div className="mt-8 flex items-baseline justify-between">
+                    <h3 className="text-section-title font-semibold text-text-primary">Market activity</h3>
+                    <p className="text-meta text-text-muted tnum">
+                      {historyItems.length}
+                      {historyQ.hasNextPage ? '+' : ''} recorded
+                    </p>
+                  </div>
+                  <p className="mt-1 text-meta text-text-muted">
+                    Activity recorded against your Co-Own markets.
+                  </p>
+                  <ul className="mt-3 divide-y divide-border-subtle">
                   {historyItems.map((item) => (
                     <HistoryRow
                       key={item.id}
@@ -224,21 +242,22 @@ export function CoOwnOrdersView() {
                       }
                     />
                   ))}
-                </ul>
+                  </ul>
+                  </>
               ) : null}
 
               {historyQ.hasNextPage || historyQ.isFetchingNextPage || historyQ.isError ? (
                 <div className="mt-4">
                   {historyQ.isError && historyItems.length > 0 ? (
-                    <div className="flex items-center justify-between border-b border-border-subtle pb-4">
-                      <p className="text-body text-text-secondary">Couldn&apos;t load more history.</p>
-                      <Button size="sm" variant="secondary" onClick={() => historyQ.fetchNextPage()}>
+                    <div className="flex items-center justify-between">
+                      <p className="text-body text-danger-text">Couldn&apos;t load more history.</p>
+                      <Button size="sm" variant="outline" onClick={() => historyQ.fetchNextPage()}>
                         Retry
                       </Button>
                     </div>
                   ) : historyQ.hasNextPage ? (
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       onClick={() => historyQ.fetchNextPage()}
                       disabled={historyQ.isFetchingNextPage}
                     >

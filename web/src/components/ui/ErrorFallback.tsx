@@ -21,7 +21,7 @@ export function RouteErrorView({ onRetry }: { onRetry?: () => void }) {
         Try again — if it keeps happening, let us know.
       </p>
       {onRetry ? (
-        <Button variant="secondary" className="mt-5" onClick={onRetry}>
+        <Button variant="outline" className="mt-5" onClick={onRetry}>
           Try again
         </Button>
       ) : null}
