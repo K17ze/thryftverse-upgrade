@@ -100,6 +100,15 @@ export const UNAVAILABLE_REGION_POSTAGE_OPTION: CheckoutPostageOption = {
 /** Exact buyer-facing copy for a seller-covered postage line. */
 export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
 
+/**
+ * The same fact in the form that fits a label/value row ("Shipping cost"
+ * → this). Two shapes exist so one sentence is never squeezed into a table
+ * cell or a table cell's phrasing leaked into a summary line; the fact is
+ * still stated once, from here. Never write "free shipping" beside this —
+ * the term the product uses for the fact is seller-covered postage.
+ */
+export const SELLER_COVERED_POSTAGE_VALUE = 'Covered by seller';
+
 export function toEtaLabelFromRange(etaMinDays: number, etaMaxDays: number): string {
   if (etaMinDays === etaMaxDays) {
     return `${etaMinDays} working day${etaMinDays === 1 ? '' : 's'}`;

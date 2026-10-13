@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
+import { SELLER_COVERED_POSTAGE_LABEL } from '../utils/checkoutFlow';
 
 // Mock ThemeContext before importing components
 vi.mock('../theme/ThemeContext', () => {
@@ -161,14 +162,15 @@ const baseCommerce: ListingCommerceContext = {
 
 describe('purchase-information ownership (audit finding 04)', () => {
   describe('collapsed shipping disclosure — the at-a-glance truth', () => {
-    it('states free shipping and no returns before expansion', () => {
+    it('states the seller-covered postage and no returns before expansion', () => {
       const { renderer } = renderSection({
         ...baseCommerce,
         shippingPayer: 'seller',
         returnPolicy: { accepted: false },
       });
       const shipping = shippingRow(renderer)!;
-      expect(shipping.props.accessibilityLabel).toBe('Shipping and returns. Free shipping · No returns');
+      expect(shipping.props.accessibilityLabel).toBe(
+        `Shipping and returns. ${SELLER_COVERED_POSTAGE_LABEL} · No returns`);
       expect(shipping.props.accessibilityState.expanded).toBe(false);
       act(() => renderer.unmount());
     });

@@ -120,8 +120,17 @@ describe('VQ-10A2: No overlapping sheets and terminal action removal', () => {
       terminalReason: null,
     };
 
-    it('returns true for live non-seller with buy now price', () => {
-      expect(isBuyNowAvailable(baseAuction, 'live')).toBe(true);
+    it('returns true for live non-seller with a buy now price and no bidding yet', () => {
+      // The offer is only live while it is unwithdrawn: bidding has not
+      // started, and no bid row has ever existed.
+      expect(isBuyNowAvailable({ ...baseAuction, bidCount: 0, currentBidGbp: 10 }, 'live')).toBe(true);
+    });
+
+    it('withdraws the buy now offer once bidding has started', () => {
+      // isBuyNowAvailable treats any existing bid row as withdrawing the
+      // offer (auctionDetailLogic.ts:905-914); baseAuction has 5 bids, so
+      // the correct answer here is false, not true.
+      expect(isBuyNowAvailable(baseAuction, 'live')).toBe(false);
     });
 
     it('returns false for seller', () => {

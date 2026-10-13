@@ -164,11 +164,28 @@ describe('Media pipeline URI schemes', () => {
 // ── Collage Look export tests ──────────────────────────────────────
 
 describe('Collage Look export', () => {
-  it('serialises single-media look with mediaUrl', () => {
-    const doc = makeLookDoc([makeMediaLayer('m1', 'https://cdn.example.com/photo.jpg')]);
+  it('serialises a bare full-bleed single-media look as mediaUrl only', () => {
+    // The layer is exactly what createMediaLayer builds (centre, 1×1, cover,
+    // no filter/trim/opacity/mask) on the factory background, so the canvas
+    // is the photo. A composition document would describe nothing the user
+    // authored, so it is not shipped.
+    const doc = makeLookDoc([
+      { ...makeMediaLayer('m1', 'https://cdn.example.com/photo.jpg'), width: 1, height: 1 },
+    ]);
     const { payload } = serialiseToLookPayload(doc);
     expect(payload.mediaUrl).toBe('https://cdn.example.com/photo.jpg');
     expect(payload.compositionDocument).toBeUndefined();
+  });
+
+  it('ships the composition document when the single media layer is authored', () => {
+    // 0.8 × 0.8 centred on the default canvas is a placement, and the
+    // surrounding canvas is part of what was made. Dropping the document
+    // here would publish the photo full-bleed and quietly discard the
+    // composition (compositionContract.ts:310-337).
+    const doc = makeLookDoc([makeMediaLayer('m1', 'https://cdn.example.com/photo.jpg')]);
+    const { payload } = serialiseToLookPayload(doc);
+    expect(payload.mediaUrl).toBe('https://cdn.example.com/photo.jpg');
+    expect(payload.compositionDocument).toBeDefined();
   });
 
   it('includes compositionDocument for collage looks with multiple media layers', () => {

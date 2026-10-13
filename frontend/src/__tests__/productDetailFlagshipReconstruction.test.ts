@@ -293,15 +293,24 @@ describe('product-detail-flagship-reconstruction: Auction terminal dock', () => 
 // Spec 03_COOWN: Order book typography consistency
 // ───────────────────────────────────────────────────────────────────────────
 // adjustsFontSizeToFit was removed to maintain stable design-token
-// typography. Values wrap to at most two lines inside the fixed rails —
-// financial figures must stay exact at large text sizes, never clipped
-// (F12 accessibility fix supersedes the earlier numberOfLines={1} rule).
+// typography. Financial figures must stay exact at large text sizes and
+// must never be clipped (F12). The guard that used to demand
+// `numberOfLines={2}` protected a clamp — a two-line limit is still a
+// limit, and in a money surface a price truncated at 200 % font scale is a
+// missing number. CoOwnOrderBook now renders the price with no line limit
+// and repeats the exact figure in the row's accessibility label
+// (coown/CoOwnOrderBook.tsx:384-395), so the invariant asserted here is
+// "no clamping of any kind, and the number is spoken".
 describe('product-detail-flagship-reconstruction: Co-Own order book typography', () => {
   const src = readComponent('coown/CoOwnOrderBook.tsx');
 
-  it('price column wraps to at most two lines (F12 — no silent clipping)', () => {
-    expect(src).toContain('numberOfLines={2}');
-    expect(src).not.toContain('numberOfLines={1}');
+  it('price column does not clamp — no line limit, no ellipsis anywhere in the book', () => {
+    expect(src).not.toMatch(/numberOfLines=\{[^}]*\}/);
+    expect(src).not.toContain('ellipsizeMode');
+  });
+
+  it('the exact price is carried in the row accessibility label', () => {
+    expect(src).toContain("level.price.toFixed(2)} 1ZE");
   });
 
   it('does not use adjustsFontSizeToFit (stable typography)', () => {

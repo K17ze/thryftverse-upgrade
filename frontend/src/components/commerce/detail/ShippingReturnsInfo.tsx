@@ -21,7 +21,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import { CommerceDetailMetricRow } from './CommerceDetailMetricRow';
-import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
+import { SELLER_COVERED_POSTAGE_LABEL, SELLER_COVERED_POSTAGE_VALUE } from '../../../utils/checkoutFlow';
 import type { ListingCommerceContext } from '../../../platform/product';
 import type { SupportedCurrencyCode } from '../../../constants/currencies';
 
@@ -111,7 +111,7 @@ export function ShippingReturnsInfo({
           </Text>
           <CommerceDetailMetricRow
             label="Shipping cost"
-            value={isFreeShipping ? 'Free shipping' : hasKnownShippingCost && commerce.shippingPrice != null
+            value={isFreeShipping ? SELLER_COVERED_POSTAGE_VALUE : hasKnownShippingCost && commerce.shippingPrice != null
               ? formatFromFiat(commerce.shippingPrice, (commerce.currency || currencyCode) as SupportedCurrencyCode, { displayMode: 'fiat' })
               : 'Calculated at checkout'}
             muted={!isFreeShipping && commerce.shippingPrice == null}
