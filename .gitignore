@@ -135,7 +135,14 @@ research/
 .shots-*/
 
 # Wave capture/probe scripts — throwaway Playwright drivers written per wave
-# (web/_w<N>*-*.mjs). The screenshots they produce land in the ignored
+# (web/_w<N>*-*, web/scripts/{oct1*,_*,probe-*,expo-web-probe,icon-*}.mjs).
+# The screenshots they produce land in the ignored
 # research/audit-views/ tree; the scripts themselves are not product code.
 web/_w*.mjs
+web/scripts/oct1[0-9]-*.mjs
+web/scripts/_*-*.mjs
+web/scripts/probe-*.mjs
+web/scripts/expo-web-probe.mjs
+web/scripts/icon-parity.mjs
+web/scripts/icon-surface-census.mjs
 web/scripts/department-crawl.mjs
