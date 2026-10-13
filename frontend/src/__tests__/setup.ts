@@ -127,75 +127,13 @@ vi.mock('react-native-mmkv', () => {
   };
 });
 
-// Minimal react-native mock for node test environment
-vi.mock('react-native', async () => {
-  const React = await import('react');
-  const createMock = (name: string) =>
-    React.forwardRef((props: any, ref: any) =>
-      React.createElement(name, { ref, ...props })
-    );
-  return {
-    View: createMock('View'),
-    Text: createMock('Text'),
-    TextInput: createMock('TextInput'),
-    ScrollView: createMock('ScrollView'),
-    FlatList: createMock('FlatList'),
-    Pressable: createMock('Pressable'),
-    TouchableOpacity: createMock('TouchableOpacity'),
-    KeyboardAvoidingView: createMock('KeyboardAvoidingView'),
-    SafeAreaView: createMock('SafeAreaView'),
-    StatusBar: createMock('StatusBar'),
-    ActivityIndicator: createMock('ActivityIndicator'),
-    RefreshControl: createMock('RefreshControl'),
-    Modal: createMock('Modal'),
-    StyleSheet: {
-      create: (s: any) => s,
-    },
-    Platform: { OS: 'ios', select: (obj: any) => obj.ios },
-    Dimensions: {
-      get: () => ({ width: 375, height: 812, scale: 3, fontScale: 1 }),
-    },
-    useWindowDimensions: () => ({ width: 375, height: 812, scale: 3, fontScale: 1 }),
-    I18nManager: {
-      isRTL: false,
-      forceRTL: vi.fn(),
-      allowRTL: vi.fn(),
-      swapLeftAndRightInRTL: vi.fn(),
-    },
-    Appearance: {
-      getColorScheme: () => 'light',
-      addChangeListener: () => ({ remove: () => {} }),
-    },
-    // PanResponder.create returns the config as panHandlers so tests can
-    // inspect or invoke the responder callbacks directly if needed.
-    PanResponder: {
-      create: (config: any) => ({ panHandlers: { ...config } }),
-    },
-    AccessibilityInfo: {
-      announceForAccessibility: vi.fn(() => Promise.resolve()),
-      isReduceMotionEnabled: vi.fn(() => Promise.resolve(false)),
-      isReduceTransparencyEnabled: vi.fn(() => Promise.resolve(false)),
-      isScreenReaderEnabled: vi.fn(() => Promise.resolve(false)),
-      isBoldTextEnabled: vi.fn(() => Promise.resolve(false)),
-      isGrayscaleEnabled: vi.fn(() => Promise.resolve(false)),
-      isInvertColorsEnabled: vi.fn(() => Promise.resolve(false)),
-      addEventListener: vi.fn(() => ({ remove: () => {} })),
-      removeEventListener: vi.fn(),
-      setAccessibilityFocus: vi.fn(),
-      sendAccessibilityEvent: vi.fn(),
-    },
-    UIManager: {
-      setLayoutAnimationEnabledExperimental: vi.fn(),
-    },
-    LayoutAnimation: {
-      configureNext: vi.fn(),
-      create: vi.fn(),
-      Types: { easeInEaseOut: 'easeInEaseOut', linear: 'linear', spring: 'spring' },
-      Properties: { opacity: 'opacity', scaleX: 'scaleX', scaleY: 'scaleY', scaleXY: 'scaleXY' },
-      Presets: { easeInEaseOut: {}, linear: {}, spring: {} },
-    },
-  };
-});
+// The React Native surface every app module is tested against lives in
+// reactNativeTestSurface.ts as a real module, so the module runner and any
+// dependency it processes reach one and the same object rather than two
+// objects that look alike. Returning the module namespace also carries a
+// `default` export, which compiled CommonJS interop expects from a bare
+// require('react-native').
+vi.mock('react-native', () => import('./reactNativeTestSurface'));
 
 vi.mock('react-native-safe-area-context', () => {
   const React = require('react');
