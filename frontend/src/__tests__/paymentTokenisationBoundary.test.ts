@@ -5,12 +5,11 @@ import { describe, expect, it } from 'vitest';
 const SOURCE_ROOT = path.resolve(__dirname, '..');
 const SKIPPED_DIRECTORIES = new Set(['__tests__']);
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx']);
-const FORBIDDEN_CARD_DATA_IDENTIFIERS = [
-  /\bcardNumber\b/i,
-  /\bcvv\b/i,
-  /\bcvc\b/i,
-  /\bsecurityCode\b/i,
-];
+// One alternation, not four separate scans of every file. The rule is the same
+// set of identifiers; what changes is the cost, because this test walks all
+// 2,502 .ts/.tsx files under src. Four patterns meant four full passes over
+// each file's text.
+const FORBIDDEN_CARD_DATA = /\b(?:cardNumber|cvv|cvc|securityCode)\b/i;
 
 function sourceFiles(directory: string): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -22,16 +21,19 @@ function sourceFiles(directory: string): string[] {
 }
 
 describe('tokenised card-data boundary', () => {
+  // The budget is stated instead of inherited. This is a synchronous walk of
+  // every source file in src; measured at 2.4s of test time on an idle machine
+  // and 15.7s while a device build shared it, against a 5,000ms default that
+  // says nothing about the rule and everything about the machine.
   it('does not introduce raw card-number or security-code state outside the Stripe SDK', () => {
     const violations = sourceFiles(SOURCE_ROOT).flatMap((file) => {
       const source = fs.readFileSync(file, 'utf8');
-      return FORBIDDEN_CARD_DATA_IDENTIFIERS
-        .filter((pattern) => pattern.test(source))
-        .map((pattern) => `${path.relative(SOURCE_ROOT, file)} matched ${pattern.source}`);
+      const matched = FORBIDDEN_CARD_DATA.exec(source);
+      return matched ? [`${path.relative(SOURCE_ROOT, file)} matched ${matched[0]}`] : [];
     });
 
     expect(violations).toEqual([]);
-  });
+  }, 60_000);
 
   it('keeps the Thryftverse add-card surface free of owned card fields', () => {
     const addCardSource = fs.readFileSync(
@@ -55,8 +57,6 @@ describe('tokenised card-data boundary', () => {
     );
 
     expect(setupFunction).toContain('idempotencyKey');
-    expect(
-      FORBIDDEN_CARD_DATA_IDENTIFIERS.some((pattern) => pattern.test(setupFunction))
-    ).toBe(false);
+    expect(FORBIDDEN_CARD_DATA.test(setupFunction)).toBe(false);
   });
 });
