@@ -1,12 +1,15 @@
-import { useState, useCallback, type Dispatch, type SetStateAction } from 'react';
+import { useState, useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { deleteLookOnApi, repostLookOnApi, type LookApiItem } from '../../services/looksApi';
+import { savePublishedFileToDevice } from '../../services/publishedMediaSave';
+import { planPublishedVideoSave } from './publishedVideoSave';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
 import { useAnalyticsEvent } from '../useAnalyticsEvent';
+import { Sentry } from '../../platform/monitoring';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -33,7 +36,14 @@ export interface UseLookDetailActionsResult {
   confirmSheet: ConfirmSheetState;
   setConfirmSheet: Dispatch<SetStateAction<ConfirmSheetState>>;
   repostBusy: boolean;
+  /** Whether this Look's own video can be brought onto this device. Decided by
+   *  the same plan the save runs, so the row is never a promise that cannot be
+   *  kept. */
+  canSaveVideo: boolean;
+  /** A save is in flight. The row shows it rather than pretending otherwise. */
+  saveVideoBusy: boolean;
   handleShare: () => Promise<void>;
+  handleSaveVideo: () => Promise<void>;
   handleEdit: () => void;
   handleRecreate: () => void;
   handleRepost: () => Promise<void>;
@@ -43,9 +53,10 @@ export interface UseLookDetailActionsResult {
 }
 
 /**
- * Owns the look action domain: share, edit (owner), recreate/remix, repost
- * with attribution, report, delete-with-confirmation, creator-profile
- * navigation, and the overflow-menu + confirmation-sheet state they drive.
+ * Owns the look action domain: share, save-your-own-video-to-the-device, edit
+ * (owner), recreate/remix, repost with attribution, report,
+ * delete-with-confirmation, creator-profile navigation, and the overflow-menu +
+ * confirmation-sheet state they drive.
  */
 export function useLookDetailActions({
   look,
@@ -59,6 +70,7 @@ export function useLookDetailActions({
 
   const [overflowVisible, setOverflowVisible] = useState(false);
   const [repostBusy, setRepostBusy] = useState(false);
+  const repostRunning = useRef(false);
   const [confirmSheet, setConfirmSheet] = useState<ConfirmSheetState>({
     visible: false, title: '', message: '', onConfirm: () => {} });
 
@@ -84,6 +96,63 @@ export function useLookDetailActions({
       // Share failed or was dismissed — no feedback needed unless it's a real error
     }
   }, [haptic, look, analyticsEvent]);
+
+  // Getting the creator's own video back onto their device. The row is offered
+  // only when the plan right here accepts the Look, and the outcome is whatever
+  // the pipeline reports — never what the button implied.
+  //
+  // The sheet stays open while the file is fetched, so the row's "Saving…" is
+  // something the person can actually see; it closes when the work settles,
+  // because the toast lives in the app tree (components/Toast.tsx) and a
+  // native Modal presents above it — an outcome announced behind the sheet is
+  // an outcome nobody reads.
+  const [saveVideoBusy, setSaveVideoBusy] = useState(false);
+  // A ref, not the busy state: two presses in the same batch read the same
+  // stale state, and a state-only guard let a second download start. That was
+  // measured here, not assumed. The state is for the row; the ref is the gate.
+  const saveVideoRunning = useRef(false);
+  const canSaveVideo = planPublishedVideoSave(look, isOwner).ok;
+
+  const handleSaveVideo = useCallback(async () => {
+    const plan = planPublishedVideoSave(look, isOwner);
+    if (!look || !plan.ok) return; // a guard, not a message: the row is not there
+    if (saveVideoRunning.current) return; // one save at a time
+
+    saveVideoRunning.current = true;
+    haptic.light();
+    setSaveVideoBusy(true);
+    try {
+      const extension = /\.(mp4|mov|m4v)(\?|#|$)/i.exec(plan.uri)?.[1]?.toLowerCase() ?? 'mp4';
+      const result = await savePublishedFileToDevice({
+        uri: plan.uri,
+        fileName: `thryft-look-${look.id}.${extension}`,
+      });
+      if (result.ok) {
+        haptic.medium();
+        show('Saved to camera roll', 'success');
+        return;
+      }
+      if (result.cause === 'permission_denied') {
+        show('Allow photo access to save', 'info');
+        return;
+      }
+      if (result.cause === 'playlist_only') {
+        // Reachable only if the row and the plan ever disagree; they read the
+        // same rules, so this is a backstop and it still says what happened.
+        show('Save unavailable for this video', 'info');
+        return;
+      }
+      Sentry.captureException?.(new Error(`look video save ${result.cause}: ${result.detail ?? 'no detail'}`));
+      show('Could not save this video', 'error');
+    } catch (error) {
+      Sentry.captureException?.(error);
+      show('Could not save this video', 'error');
+    } finally {
+      saveVideoRunning.current = false;
+      setSaveVideoBusy(false);
+      setOverflowVisible(false);
+    }
+  }, [look, isOwner, haptic, show]);
 
   const handleEdit = useCallback(() => {
     if (!look || !isOwner) return;
@@ -125,13 +194,13 @@ export function useLookDetailActions({
       navigation.navigate('Login');
       return;
     }
-    if (repostBusy) return;
+    if (repostRunning.current) return; // the ref is the gate; the state is the row
     if (isOwner) {
       show('You can\'t repost your own look', 'info');
       return;
     }
+    repostRunning.current = true;
     haptic.medium();
-    setOverflowVisible(false);
     setRepostBusy(true);
     try {
       const res = await repostLookOnApi(look.id);
@@ -141,9 +210,13 @@ export function useLookDetailActions({
     } catch {
       show('Unable to repost this look', 'error');
     } finally {
+      // The sheet carries the in-flight row, so it stays open until the result
+      // is known and closes when the toast is what the person needs to read.
+      repostRunning.current = false;
       setRepostBusy(false);
+      setOverflowVisible(false);
     }
-  }, [look, currentUserId, isOwner, repostBusy, haptic, show, navigation]);
+  }, [look, currentUserId, isOwner, haptic, show, navigation]);
 
   const handleReport = useCallback(() => {
     if (!look?.id) return;
@@ -188,7 +261,10 @@ export function useLookDetailActions({
     confirmSheet,
     setConfirmSheet,
     repostBusy,
+    canSaveVideo,
+    saveVideoBusy,
     handleShare,
+    handleSaveVideo,
     handleEdit,
     handleRecreate,
     handleRepost,

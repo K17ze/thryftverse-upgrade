@@ -110,7 +110,10 @@ export default function LookDetailScreen() {
     confirmSheet,
     setConfirmSheet,
     repostBusy,
+    canSaveVideo,
+    saveVideoBusy,
     handleShare,
+    handleSaveVideo,
     handleEdit,
     handleRecreate,
     handleRepost,
@@ -389,7 +392,10 @@ export default function LookDetailScreen() {
         visible={overflowVisible}
         isOwner={!!isOwner}
         repostBusy={repostBusy}
+        canSaveVideo={canSaveVideo}
+        saveVideoBusy={saveVideoBusy}
         onClose={closeOverflow}
+        onSaveVideo={() => void handleSaveVideo()}
         onEdit={handleEdit}
         onDelete={handleDelete}
         onRecreate={handleRecreate}

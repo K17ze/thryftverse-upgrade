@@ -10,7 +10,13 @@ export interface LookOverflowMenuProps {
   visible: boolean;
   isOwner: boolean;
   repostBusy: boolean;
+  /** Offered only when the video of this Look can actually be brought onto the
+   *  device — the caller decides it with `planPublishedVideoSave`, the same
+   *  plan the save itself runs. */
+  canSaveVideo: boolean;
+  saveVideoBusy: boolean;
   onClose: () => void;
+  onSaveVideo: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onRecreate: () => void;
@@ -20,17 +26,22 @@ export interface LookOverflowMenuProps {
 
 /**
  * Overflow Menu — context-aware bottom sheet shown to ALL users.
- * Owner sees: Edit → Delete (destructive, red, separated).
+ * Owner sees: Save to camera roll (video Looks whose published file is
+ * available) → Edit → Delete (destructive, red, separated).
  * Non-owner sees: Recreate → Repost → Report (destructive, red, separated).
  * Anatomy: drag handle, icon+label rows, 48pt targets, hairline dividers
  * between groups, destructive actions last in red. Matches the
- * Instagram/Pinterest/TikTok bottom-sheet overflow pattern.
+ * Instagram/Pinterest/TikTok bottom-sheet overflow pattern. The wording matches
+ * the Poster's "Save to camera roll" row so one action has one name.
  */
 function LookOverflowMenuImpl({
   visible,
   isOwner,
   repostBusy,
+  canSaveVideo,
+  saveVideoBusy,
   onClose,
+  onSaveVideo,
   onEdit,
   onDelete,
   onRecreate,
@@ -39,6 +50,15 @@ function LookOverflowMenuImpl({
 }: LookOverflowMenuProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  // What the save row shows while it works. Built here rather than inside the
+  // row so the row reads as one labelled control: the words are what size it,
+  // and the glyph only reports which half of the action is happening.
+  const saveRowGlyph = saveVideoBusy ? (
+    <ActivityIndicator size="small" color={colors.textPrimary} />
+  ) : (
+    <AppIcon name="download-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+  );
 
   return (
     <Modal
@@ -58,12 +78,29 @@ function LookOverflowMenuImpl({
 
           {isOwner ? (
             <>
+              {/* ── Owner: take your own work off the platform ── */}
+              {canSaveVideo ? (
+                <Pressable
+                  style={styles.overflowItem}
+                  onPress={onSaveVideo}
+                  accessibilityRole="menuitem"
+                  accessibilityLabel={saveVideoBusy ? 'Saving this video' : 'Save to camera roll'}
+                  accessibilityHint="Saves the published video file of this Look to your device"
+                  disabled={saveVideoBusy}
+                >
+                  {saveRowGlyph}
+                  <Text style={[styles.overflowItemText, saveVideoBusy && { color: colors.textMuted }]}>
+                    {saveVideoBusy ? 'Saving…' : 'Save to camera roll'}
+                  </Text>
+                </Pressable>
+              ) : null}
               {/* ── Owner: management actions ── */}
               <Pressable
                 style={styles.overflowItem}
                 onPress={onEdit}
                 accessibilityRole="menuitem"
                 accessibilityLabel="Edit look"
+                accessibilityHint="Opens this Look in the creator studio so you can change it"
               >
                 <AppIcon name="edit" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
                 <Text style={styles.overflowItemText}>Edit look</Text>
@@ -75,6 +112,7 @@ function LookOverflowMenuImpl({
                 onPress={onDelete}
                 accessibilityRole="menuitem"
                 accessibilityLabel="Delete look"
+                accessibilityHint="Permanently removes this Look and is asked for first"
               >
                 <AppIcon name="trash" size={IconSize.md} color="dangerText" opticalCenter accessible={false} />
                 <Text style={[styles.overflowItemText, { color: colors.dangerText }]}>Delete look</Text>
