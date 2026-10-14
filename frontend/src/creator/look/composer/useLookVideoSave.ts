@@ -125,11 +125,18 @@ export function useLookVideoSave({
   page,
   haptic,
   show,
+  onSettled,
 }: {
   document: CreatorDocument;
   page: CreatorPage | undefined;
   haptic: VideoSaveHaptics;
   show: ReturnType<typeof useToast>['show'];
+  /** Called once when a save reaches its end — saved, refused, stopped or
+   *  failed. The surface that hosts the progress uses it to get out of the
+   *  way: a toast lives in the app tree (components/Toast.tsx) and a native
+   *  Modal presents above it, so an outcome announced behind the sheet is an
+   *  outcome nobody reads. */
+  onSettled?: () => void;
 }): LookVideoSaveResult {
   const [state, setState] = useState<VideoSaveState>({ status: 'idle', progress: 0 });
 
@@ -160,6 +167,7 @@ export function useLookVideoSave({
       cancelRef.current = null;
       setState({ status: 'idle', progress: 0 });
       show('Allow photo access to save', 'info');
+      onSettled?.();
       return;
     }
 
@@ -176,7 +184,7 @@ export function useLookVideoSave({
       const result = await started.promise;
       await MediaLibrary.saveToLibraryAsync(result.uri);
       haptic.medium();
-      show('Saved the video to your device', 'success');
+      show('Saved to camera roll', 'success');
     } catch (error) {
       const copy = videoSaveFailureCopy(error as VideoSaveError);
       if (copy.tone === 'error') {
@@ -187,8 +195,10 @@ export function useLookVideoSave({
       runningRef.current = false;
       cancelRef.current = null;
       setState({ status: 'idle', progress: 0 });
+      // Every path that ends a save ends the surface that was showing it.
+      onSettled?.();
     }
-  }, [document, page, haptic, show]);
+  }, [document, page, haptic, show, onSettled]);
 
   // Leaving the composer leaves the save with it. An encode that outlives the
   // screen would finish into a file no one asked for any more.

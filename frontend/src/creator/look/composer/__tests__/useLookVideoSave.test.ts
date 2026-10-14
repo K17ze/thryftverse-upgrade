@@ -84,13 +84,14 @@ function setup(overrides: Partial<Props> = {}, supported = true) {
   const haptic = { light: vi.fn(), medium: vi.fn(), heavy: vi.fn() };
   const showMock = vi.fn();
   const show = showMock as unknown as Props['show'];
-  const props: Props = { document, page, haptic, show, ...overrides };
+  const settled = vi.fn();
+  const props: Props = { document, page, haptic, show, onSettled: settled, ...overrides };
   describeSupportMock.mockReturnValue(supported
     ? { supported: true }
     : { supported: false, block: { kind: 'composition', cause: 'video_edit_unsupported' } });
   const view = renderSaveHook(props);
   // The mock, not the adapted prop, so assertions see the calls the hook made.
-  return { view, haptic, show: showMock };
+  return { view, haptic, show: showMock, settled };
 }
 
 beforeEach(() => {
@@ -183,7 +184,7 @@ describe('a save that finishes', () => {
     });
 
     expect(saveToLibraryMock).toHaveBeenCalledWith('file:///out.mp4');
-    expect(show).toHaveBeenCalledWith('Saved the video to your device', 'success');
+    expect(show).toHaveBeenCalledWith('Saved to camera roll', 'success');
     expect(haptic.light).toHaveBeenCalled();
     expect(haptic.medium).toHaveBeenCalled();
     expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
@@ -350,5 +351,102 @@ describe('what each refusal says', () => {
       videoSaveFailureCopy({ type: 'not_supported', cause: 'video_edit_unsupported' }).message,
     ]);
     expect(messages.size).toBe(4);
+  });
+});
+
+/**
+ * `onSettled` is how the surface carrying the progress gets out of the way.
+ * The row inside the overflow sheet is where progress is visible, so the sheet
+ * has to stay open while the encode runs — and a toast lives in the app tree
+ * while a native Modal presents above it, so the sheet must close once the
+ * work has an outcome or nobody reads that outcome. Both halves are the hook's
+ * to guarantee, because it is the only thing that knows when a save ended.
+ */
+describe('the surface showing the save is told when it ends', () => {
+  it('settles a save that produced a file', async () => {
+    const file = { uri: 'file:///out.mp4' };
+    startSaveMock.mockImplementation(() => ({
+      promise: Promise.resolve(file), cancel: vi.fn(), jobId: 'job',
+    }));
+    const { view, settled } = setup();
+    await act(async () => { await view.result.current.start(); });
+
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles a save that was stopped', async () => {
+    let rejectEncode: (e: unknown) => void = () => {};
+    startSaveMock.mockImplementation(() => ({
+      promise: new Promise((_resolve, reject) => { rejectEncode = reject; }),
+      cancel: vi.fn(() => rejectEncode({ type: 'cancelled' })),
+      jobId: 'job',
+    }));
+    const { view, settled } = setup();
+
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    expect(settled).not.toHaveBeenCalled(); // still running: the sheet still shows it
+
+    await act(async () => {
+      view.result.current.stop();
+      await inFlight;
+    });
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles a save the device refused', async () => {
+    startSaveMock.mockImplementation(() => ({
+      promise: Promise.reject({ type: 'unsupported', reason: 'encoder_unavailable' }),
+      cancel: vi.fn(),
+      jobId: 'job',
+    }));
+    const { view, settled } = setup();
+    await act(async () => { await view.result.current.start(); });
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles a save that never got photo access', async () => {
+    requestPermissionMock.mockResolvedValue({ granted: false });
+    const { view, settled } = setup();
+    await act(async () => { await view.result.current.start(); });
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles a save the person left the screen for', async () => {
+    let rejectEncode: (e: unknown) => void = () => {};
+    startSaveMock.mockImplementation(() => ({
+      promise: new Promise((_resolve, reject) => { rejectEncode = reject; }),
+      cancel: vi.fn(() => rejectEncode({ type: 'cancelled' })),
+      jobId: 'job',
+    }));
+    const { view, settled } = setup();
+
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    act(() => { view.unmount(); });
+    await act(async () => { await inFlight; });
+
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles exactly once per save', async () => {
+    startSaveMock.mockImplementation(() => ({
+      promise: Promise.resolve({ uri: 'file:///out.mp4' }), cancel: vi.fn(), jobId: 'job',
+    }));
+    const { view, settled } = setup();
+    await act(async () => { await view.result.current.start(); });
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing when no save happened', async () => {
+    const { view, settled } = setup({}, false);
+    await act(async () => { await view.result.current.start(); });
+    expect(settled).not.toHaveBeenCalled();
   });
 });

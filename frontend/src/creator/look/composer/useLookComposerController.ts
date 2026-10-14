@@ -8,7 +8,7 @@
  * a flat bag consumed by LookComposerWorkspace.
  */
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -176,11 +176,21 @@ export function useLookComposerController() {
   // Saving the edited video to the device. `canSaveVideo` is the same plan
   // the exporter itself runs, so the overflow item below is an offer the
   // pipeline has already accepted, not a guess about the frame.
+  //
+  // The sheet stays open while the encode runs — the row in it carries the
+  // progress — and closes when the save settles so the outcome toast, which
+  // lives below a native Modal, is actually readable.
+  const { setShowOverflow } = cs;
+  const closeOverflowWhenSaveSettles = useCallback(
+    () => { setShowOverflow(false); },
+    [setShowOverflow]);
+
   const videoSave = useLookVideoSave({
     document: creator.document,
     page,
     haptic,
-    show });
+    show,
+    onSettled: closeOverflowWhenSaveSettles });
 
   const overflow = buildLookGlobalOverflow({
     cs,
