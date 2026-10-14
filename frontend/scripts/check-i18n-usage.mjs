@@ -32,6 +32,26 @@
  *               as a prefix. Reported.
  *   dynamic     built at runtime, which no static audit can resolve.
  *               Counted, never failed.
+ *   a11y-copy   a screen-reader label or hint written as a literal, in a file
+ *               that already localises other copy. The lint rule that looks for
+ *               untranslated strings (eslint.config.mjs) is configured to
+ *               *exclude* accessibilityLabel / accessibilityHint /
+ *               accessibilityValue, so this class is invisible to it while being
+ *               exactly the copy a screen-reader user hears and no locale can
+ *               change. Where the same wording already exists in a catalogue,
+ *               the finding names that key: the fix is to call copy the app
+ *               already has, not to write more of it. Reported, not failed - a
+ *               gate that fails on a few thousand unjudged findings is a gate
+ *               people switch off.
+ *   a11y-text   the same positions where the label is assembled at runtime
+ *               ("Look media, " + n + " images"). Screen readers hear English
+ *               whatever the locale is, and the plural decision lives in code.
+ *               Counted, with examples.
+ *
+ * The two a11y classes are deliberately complementary to the lint rule rather
+ * than a second copy of it: the lint rule covers JSX text and non-excluded
+ * attributes across every file; this covers the positions the lint rule ignores,
+ * in the files that have already shown they know how to translate.
  *
  * Method: only files the app itself runs are read (no __tests__, no test
  * files). A file's reachable namespaces are the union of the translation hooks
@@ -44,8 +64,11 @@
  * never the two inside it. Keys assembled from template literals stay unclassified,
  * because no static reading can know which of them exist.
  *
- * Run:  node scripts/check-i18n-usage.mjs [--json]
- * Exit codes: 0 no dead keys; 1 at least one dead key.
+ * Run:  node scripts/check-i18n-usage.mjs [--json] [--src <dir>]
+ * --src replaces only the code side, so the a11y-copy rule can be tested against
+ * small fixtures while the catalogues stay the app's real ones. Same convention
+ * as check-visual-release-gates.mjs.
+ * Exit codes: 0 no dead keys; 1 at least one dead key; 2 a bad --src.
  */
 
 import { readFileSync, readdirSync, statSync } from 'fs';
@@ -113,7 +136,59 @@ const namespaceNames = new Set(Object.keys(namespaces));
 let totalKeys = 0;
 for (const ns of namespaceNames) totalKeys += Object.keys(namespaces[ns]).length;
 
+/**
+ * Copy the app already has, indexed by its wording, so a finding can say "call
+ * the key you already have" instead of "write more copy". The legacy namespace
+ * is not searched: this tool reads its keys, not its values.
+ */
+const copyByWording = new Map();
+for (const [ns, keys] of Object.entries(namespaces)) {
+  if (ns === DEFAULT_NS) continue;
+  for (const [key, value] of Object.entries(keys)) {
+    if (typeof value !== 'string' || value.length === 0) continue;
+    const at = copyByWording.get(value) ?? [];
+    at.push({ ns, key });
+    copyByWording.set(value, at);
+  }
+}
+
+/** The key a file could write to use wording it currently hard-codes. */
+function keyForWording(text, reachable) {
+  const found = copyByWording.get(text);
+  if (!found) return null;
+  const scopes = reachable.size > 0 ? [...reachable] : [...namespaceNames];
+  const reachableMatch = found.find((entry) => scopes.includes(entry.ns));
+  if (reachableMatch) {
+    return {
+      key: reachableMatch.ns === 'common' ? `common:${reachableMatch.key}` : reachableMatch.key,
+      ns: reachableMatch.ns,
+    };
+  }
+  return { key: `${found[0].ns}:${found[0].key}`, ns: found[0].ns, unreachable: true };
+}
+
 /* ---- Code side ----------------------------------------------------- */
+
+/**
+ * Which tree the code side reads. --src points it at another directory while the
+ * catalogues stay the app's real ones, which is how the copy rules get fixture
+ * tests instead of being trusted from a single run over the whole app.
+ */
+function scanRoot(argv) {
+  const at = argv.indexOf('--src');
+  if (at === -1) return SRC;
+  const value = argv[at + 1];
+  if (!value) {
+    console.error('i18n-usage: --src needs a directory path.');
+    process.exit(2);
+  }
+  const dir = resolve(value);
+  if (!statSync(dir).isDirectory()) {
+    console.error('i18n-usage: --src is not a directory: ' + dir);
+    process.exit(2);
+  }
+  return dir;
+}
 
 function sourceFiles(dir) {
   const found = [];
@@ -159,6 +234,101 @@ function hasDefaultValue(callTail) {
   return shorthand.test(callTail) || options.test(callTail);
 }
 
+/**
+ * Screen-reader copy written as a literal.
+ *
+ * The lint rule that looks for untranslated strings is configured to exclude
+ * accessibilityLabel / accessibilityHint / accessibilityValue (eslint.config.mjs:
+ * jsx-attributes.exclude), so the one piece of copy that a screen-reader user
+ * definitely hears is the piece the app's own tooling never checks. This reads
+ * both shapes this app uses - accessibilityLabel="…" and accessibilityLabel={ … }
+ * - and inside a brace value it reads every string literal that is not the
+ * argument of a translate call, including both branches of a value chosen by a
+ * condition, which is the same rule the key audit follows.
+ *
+ * A balanced-brace scan is a heuristic about text, not a parser: a value that
+ * contains a brace inside a string can end the region early. That can understate
+ * a file and never invents a finding.
+ */
+const A11Y_PROPS = ['accessibilityLabel', 'accessibilityHint', 'accessibilityValue'];
+const A11Y_ATTR = new RegExp(`\\b(?:${A11Y_PROPS.join('|')})\\s*=\\s*(["'{])`, 'g');
+
+/**
+ * Copy, or something that only looks like a string. The exclusions are the
+ * house's own - the same word list the lint rule is configured with - plus
+ * colours and bare dotted identifiers, which are values and not wording.
+ */
+function isCopyWording(raw) {
+  const text = raw.trim();
+  if (text.length === 0) return false;
+  if (/^[0-9!-/:-@[-`{-~]+$/.test(text)) return false;
+  if (/^[A-Z_-]+$/.test(text)) return false;
+  if (/^[a-z0-9_]+$/.test(text)) return false;
+  if (/^[a-z0-9_]+(?:\.[a-z0-9_]+)+$/.test(text)) return false;
+  if (/^&[a-zA-Z]+;$/.test(text)) return false;
+  if (/^\p{Emoji}+$/u.test(text)) return false;
+  if (/^https?:\/\/\S+$/.test(text)) return false;
+  if (/^\S+\.(png|jpe?g|gif|svg|webp|mp4|mov|pdf|json|ts|tsx|js|jsx|mjs|css|html)$/.test(text)) return false;
+  if (/^#([0-9a-f]{3,8})$/i.test(text)) return false;
+  return true;
+}
+
+function braceRegion(src, openIndex) {
+  let depth = 0;
+  for (let i = openIndex; i < src.length; i += 1) {
+    if (src[i] === '{') depth += 1;
+    else if (src[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(openIndex, i + 1);
+    }
+  }
+  return null;
+}
+
+/** Values already produced by a translate call are not a finding. */
+function stripTranslatedCalls(region) {
+  return region.replace(/\bt\(\s*(['"])((?:(?!\1)[\s\S])*?)\1/g, ' ');
+}
+
+function accessibilityCopy(src) {
+  const copy = [];
+  const assembled = [];
+  const lineOf = (index) => src.slice(0, index).split('\n').length;
+
+  for (const match of src.matchAll(A11Y_ATTR)) {
+    const attrStart = match.index;
+    const prop = match[0].trim().split(/[=\s]/)[0];
+    const opener = match[1];
+
+    if (opener === '{') {
+      const region = braceRegion(src, match.index + match[0].length - 1);
+      if (!region) continue;
+      const inner = stripTranslatedCalls(region.slice(1, -1));
+      for (const literal of inner.matchAll(/(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
+        if (isCopyWording(literal[2])) {
+          copy.push({ prop, text: literal[2], line: lineOf(attrStart) });
+        }
+      }
+      for (const template of inner.matchAll(/`([^`]*)`/g)) {
+        if (template[1].includes('${')) {
+          assembled.push({ prop, text: template[1], line: lineOf(attrStart) });
+        } else if (isCopyWording(template[1])) {
+          copy.push({ prop, text: template[1], line: lineOf(attrStart) });
+        }
+      }
+      continue;
+    }
+
+    const valueStart = match.index + match[0].length;
+    const closing = new RegExp(`((?:(?!${opener})[\\s\\S])*?)${opener}`).exec(src.slice(valueStart));
+    if (closing && isCopyWording(closing[1])) {
+      copy.push({ prop, text: closing[1], line: lineOf(attrStart) });
+    }
+  }
+
+  return { copy, assembled };
+}
+
 const audit = {
   filesRead: 0,
   staticReferences: 0,
@@ -167,10 +337,12 @@ const audit = {
   dead: [],
   defaulted: [],
   wrongNamespace: [],
+  hardcodedA11y: [],
+  assembledA11y: [],
 };
 
-for (const file of sourceFiles(SRC)) {
-  const rel = file.slice(ROOT.length + 1).replace(/\\/g, '/');
+for (const file of sourceFiles(scanRoot(process.argv))) {
+  const rel = (file.startsWith(ROOT) ? file.slice(ROOT.length + 1) : file).replace(/\\/g, '/');
   const src = readFileSync(file, 'utf8');
   const callsTranslate = /\bt\(\s*(?:['"`]|[A-Za-z_$][\w$.]*\s*\?)/.test(src);
   if (!callsTranslate) continue;
@@ -244,14 +416,45 @@ for (const file of sourceFiles(SRC)) {
   for (const match of src.matchAll(/\bt\(\s*`([^`]*)`/g)) {
     audit.dynamic.push({ key: match[1], file: rel });
   }
+
+  /**
+   * The actionable subset of hardcoded strings: not every file that contains an
+   * English literal, but the ones that already translate some of their copy and
+   * stop halfway. A screen that localises a button and hardcodes the label a
+   * screen reader announces is a screen that knows how to do it.
+   */
+  const a11y = accessibilityCopy(src);
+  for (const item of a11y.copy) {
+    const suggestion = keyForWording(item.text, reachable);
+    audit.hardcodedA11y.push({
+      file: rel,
+      line: item.line,
+      prop: item.prop,
+      text: item.text,
+      key: suggestion ? suggestion.key : null,
+      existsIn: suggestion ? suggestion.ns : null,
+      unreachable: suggestion ? suggestion.unreachable === true : false,
+    });
+  }
+  for (const item of a11y.assembled) {
+    audit.assembledA11y.push({ file: rel, line: item.line, prop: item.prop, text: item.text });
+  }
 }
 
 /* ---- Report -------------------------------------------------------- */
 
 const unique = (list) => [...new Map(list.map((r) => [r.key + '|' + r.file, r])).values()];
+const uniqueBy = (list, at) => [...new Map(list.map((r) => [at(r), r])).values()];
+const clip = (text) => (text.length > 68 ? text.slice(0, 68) + '…' : text);
 const dead = unique(audit.dead);
 const defaulted = unique(audit.defaulted);
 const wrongNs = unique(audit.wrongNamespace);
+const a11yCopy = uniqueBy(audit.hardcodedA11y, (r) => `${r.file}:${r.line}:${r.prop}:${r.text}`);
+const a11yAssembled = uniqueBy(audit.assembledA11y, (r) => `${r.file}:${r.line}:${r.text}`);
+const a11yFiles = new Set(a11yCopy.map((r) => r.file));
+const a11yCallable = a11yCopy.filter((r) => r.key && !r.unreachable);
+const a11yMisplaced = a11yCopy.filter((r) => r.key && r.unreachable);
+const a11yUnwritten = a11yCopy.filter((r) => !r.key);
 const legacyCount = Object.keys(namespaces[DEFAULT_NS]).length;
 
 if (process.argv.includes('--json')) {
@@ -263,6 +466,8 @@ if (process.argv.includes('--json')) {
     defaulted,
     wrongNamespace: wrongNs,
     dynamic: audit.dynamic,
+    hardcodedAccessibilityCopy: a11yCopy,
+    assembledAccessibilityCopy: a11yAssembled,
     filesWithNoNamespaceInScope: audit.noNamespaceInScope,
   }, null, 2));
   process.exit(dead.length > 0 ? 1 : 0);
@@ -284,6 +489,31 @@ for (const r of wrongNs.slice(0, 20)) {
   console.log('  - ' + r.key + '  ' + r.file + '  reachable [' + r.reachableIn.join(',') + '] exists in [' + r.existsIn.join(',') + ']');
 }
 if (wrongNs.length > 20) console.log('  ... ' + (wrongNs.length - 20) + ' more');
+console.log('');
+console.log('hardcoded-copy - a screen-reader label or hint written as a literal, in a file that already translates other copy: ' + a11yCopy.length + ' across ' + a11yFiles.size + ' files');
+console.log('  ' + a11yCallable.length + ' already exist as wording this file can reach - call that key instead of writing it again');
+console.log('  ' + a11yMisplaced.length + ' exist, but only in a namespace this file cannot reach');
+console.log('  ' + a11yUnwritten.length + ' are wording no catalogue has - it has to be written');
+for (const r of a11yCallable.slice(0, 12)) {
+  console.log(`  - ${r.file}:${r.line} ${r.prop} "${clip(r.text)}" -> t('${r.key}')`);
+}
+if (a11yCallable.length > 12) console.log('  ... ' + (a11yCallable.length - 12) + ' more');
+for (const r of a11yMisplaced.slice(0, 8)) {
+  console.log(`  - ${r.file}:${r.line} ${r.prop} "${clip(r.text)}" exists only in [${r.existsIn}]`);
+}
+if (a11yMisplaced.length > 8) console.log('  ... ' + (a11yMisplaced.length - 8) + ' more');
+for (const r of a11yUnwritten.slice(0, 12)) {
+  console.log(`  - ${r.file}:${r.line} ${r.prop} "${clip(r.text)}" no catalogue has this wording`);
+}
+if (a11yUnwritten.length > 12) console.log('  ... ' + (a11yUnwritten.length - 12) + ' more');
+console.log('  reported, not failed: these need a copy decision, and a gate that fails on a few');
+console.log('  thousand unjudged findings is a gate people switch off. The count is the trend line.');
+console.log('');
+console.log('assembled-copy - a screen-reader label built at runtime, which no locale can translate: ' + a11yAssembled.length);
+for (const r of a11yAssembled.slice(0, 10)) {
+  console.log(`  - ${r.file}:${r.line} ${r.prop} \`${clip(r.text)}\``);
+}
+if (a11yAssembled.length > 10) console.log('  ... ' + (a11yAssembled.length - 10) + ' more');
 console.log('');
 if (audit.noNamespaceInScope.length > 0) {
   console.log(audit.noNamespaceInScope.length + ' file(s) call t() with no hook in scope; they were audited against every namespace.');
