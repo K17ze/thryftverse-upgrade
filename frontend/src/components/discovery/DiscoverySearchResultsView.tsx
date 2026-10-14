@@ -8,6 +8,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { DiscoveryPeopleResultRow } from './DiscoveryPeopleResultRow';
+import { DiscoveryPeopleSkeleton } from './DiscoveryPeopleSkeleton';
 import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
 import { FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
@@ -318,7 +319,7 @@ export function DiscoverySearchResultsView({
 
       {searchScope === 'items' ? null : (
         isSearchingPeople && peopleResults.length === 0 ? (
-          <MasonrySkeleton numColumns={2} itemCount={6} />
+          <DiscoveryPeopleSkeleton />
         ) : peopleError && peopleResults.length === 0 ? (
           <View style={styles.stateWrap}>
             <FlagshipState
