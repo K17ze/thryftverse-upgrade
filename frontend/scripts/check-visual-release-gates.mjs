@@ -378,7 +378,12 @@ function checkAccessibility(files) {
 function declaredTargetIsMet(openingTag, src) {
   if (/IconHitTarget\.|Control\.hit\b/.test(openingTag)) return true;
 
-  const names = [...openingTag.matchAll(/styles\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+  // Any local style sheet in this file counts, not only one named exactly
+  // `styles`. This app names them after what they lay out - tileStyles,
+  // posterStyles, heroStyles - and a lookup that reads only `styles.` reports a
+  // control with a declared 44pt box as missing its hitSlop. A false blocker is
+  // how a gate loses the right to be obeyed.
+  const names = [...openingTag.matchAll(/[A-Za-z0-9_$]*[Ss]tyles\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
   for (const name of names) {
     const body = styleBody(name, src);
     if (!body) continue;
@@ -705,6 +710,23 @@ function checkExperimentFramework(files) {
 }
 
 // ─── Main ───────────────────────────────────────────────────────────────────
+/**
+ * --src points the scan at another directory. A rule that can only ever run
+ * over the whole app cannot be tested against the case that must stay flagged
+ * and the case that must not be, so the target is a parameter and the app is
+ * its default.
+ */
+function scanRoot(argv) {
+  const at = argv.indexOf('--src');
+  if (at === -1) return SRC;
+  const value = argv[at + 1];
+  if (!value || value.startsWith('--')) {
+    console.error('visual-gates: --src needs a directory path.');
+    process.exit(2);
+  }
+  return resolve(value);
+}
+
 function main() {
   // Enforcement (AGENTS.md §31.7): the gate FAILS on P0 by default so the
   // build loop actually enforces the visual constitution. `--report` opts
@@ -713,7 +735,7 @@ function main() {
   const report = process.argv.includes('--report');
   const strict = !report; // default strict; --report disables it
 
-  const files = walk(SRC);
+  const files = walk(scanRoot(process.argv));
 
   const colorViolations = checkHardcodedColors(files);
   const a11yViolations = checkAccessibility(files);
