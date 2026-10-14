@@ -1,21 +1,29 @@
 {
   "_secrets": {
-    "_doc": "Secrets required for EAS Build and Submit. Set via: eas secret:create --scope project --name <NAME> --value <VALUE>. Never commit real values.",
+    "_doc": "What a release actually needs, and where each part belongs. Secrets are set with: eas secret:create --scope project --name <NAME> --value <VALUE>. Store credentials are NOT secrets in this file: eas.json is not consulted for them, and its fields are not interpolated except for the $VAR forms listed under bring_your_own. Never commit real values.",
     "required": {
       "EXPO_TOKEN": "Expo access token for EAS CLI authentication",
       "EXPO_PROJECT_ID": "EAS project ID (from app.json extra.eas.projectId)",
       "SENTRY_AUTH_TOKEN": "Sentry auth token for source map upload",
       "SENTRY_ORG": "Sentry organization slug",
       "SENTRY_PROJECT": "Sentry project slug",
-      "EXPO_PUBLIC_OTA_CODE_SIGNING_KEY": "OTA update code signing private key"
+      "EXPO_OTA_CODE_SIGNING_PRIVATE_KEY": "OTA update code signing private key. The matching certificate is committed as keys/certificate.pem and embedded by app.json (expo.updates.codeSigningCertificate), so the pair is verified together by: npm run check:release-config -- ota. Generate once with: npx expo-updates codesigning:generate --key-output-directory keys --certificate-output-directory keys --certificate-validity-duration-years 10 --certificate-common-name \"Thryftverse\". Publishing reads the key as a path: eas update --private-key-path <file>, or the update job's private_key_path reading a file-type EAS environment variable named OTA_CODE_SIGNING_PRIVATE_KEY_PATH. EXPO_PUBLIC_OTA_CODE_SIGNING_KEY is the legacy name the release workflows bridge it into."
     },
-    "submit_ios": {
-      "EAS_APPLE_ID": "Apple Developer account email (replaces hardcoded appleId)",
-      "EAS_IOS_ASC_APP_ID": "App Store Connect app ID (replaces hardcoded ascAppId)",
-      "EAS_APPLE_TEAM_ID": "Apple Developer Team ID (replaces hardcoded appleTeamId)"
+    "store_credentials": {
+      "_doc": "Assigned to the app on EAS servers once. Not stored in this repository and not needed here.",
+      "ios": "eas credentials --platform ios -> App Store Connect: Manage your API Key -> Set up your project to use an API Key for EAS Submit",
+      "android": "eas credentials --platform android -> Google Service Account -> Set up a Google Service Account Key for Play Store Submissions"
     },
-    "submit_android": {
-      "EAS_ANDROID_SERVICE_ACCOUNT_KEY_PATH": "Path to Google Play service account JSON key (replaces hardcoded path)"
+    "in_this_file": {
+      "_doc": "The values EAS reads from eas.json itself rather than from an account. Both are deliberately absent until the app exists on the stores; npm run check:release-config -- submit fails until they are real, and that is the honest state of this project today.",
+      "submit.production.ios.ascAppId": "The App Store Connect app id: App Store Connect -> your app -> App Information -> General Information -> Apple ID. It has no environment-variable form, and a non-interactive submission needs it.",
+      "submit.production.android.track": "Which Play track this release goes to. Stated rather than inherited."
+    },
+    "bring_your_own": {
+      "_doc": "Optional alternatives for a CI machine that supplies its own credentials. These fields do accept whole $NAME references, which EAS resolves where it runs.",
+      "submit.production.android.serviceAccountKeyPath": "\"$GOOGLE_SERVICE_ACCOUNT_KEY_PATH\" pointing at the Play service account JSON key",
+      "submit.production.ios.ascApiKeyPath": "\"$ASC_API_KEY_PATH\" (.p8), together with ascApiKeyIssuerId and ascApiKeyId - all three or none",
+      "submit.production.ios.appleId": "A real Apple ID email. EXPO_APPLE_ID is the documented environment alternative."
     }
   },
   "cli": {
@@ -88,12 +96,7 @@
   },
   "submit": {
     "production": {
-      "ios": {
-        "ascAppId": "EAS_IOS_ASC_APP_ID",
-        "appleId": "EAS_APPLE_ID"
-      },
       "android": {
-        "serviceAccountKeyPath": "EAS_ANDROID_SERVICE_ACCOUNT_KEY_PATH",
         "track": "production"
       }
     }

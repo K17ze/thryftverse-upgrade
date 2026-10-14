@@ -42,7 +42,10 @@
               "host": "thryftverse.com"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         },
         {
           "action": "VIEW",
@@ -53,7 +56,10 @@
               "host": "www.thryftverse.com"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         },
         {
           "action": "VIEW",
@@ -62,7 +68,10 @@
               "scheme": "thryftverse"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
       "permissions": [
@@ -115,7 +124,12 @@
     "updates": {
       "url": "https://u.expo.dev/e94afae8-2794-4230-a184-785eb8d7ad36",
       "checkAutomatically": "ON_LOAD",
-      "enableBsdiffPatchSupport": true
+      "enableBsdiffPatchSupport": true,
+      "codeSigningCertificate": "./keys/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
     },
     "runtimeVersion": {
       "policy": "fingerprint"

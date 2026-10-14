@@ -72,12 +72,14 @@ trash/
 .windsurf/
 
 # EAS Update code signing private keys (generated outside the repo).
-# The PUBLIC cert (keys/update-certificate.pem) is required by
+# The certificate (keys/certificate.pem) that `expo-updates codesigning:generate`
+# writes is the file app.json names as expo.updates.codeSigningCertificate, so it is
+# required by
 # check:release-config for OTA signature verification and is safe to commit —
 # it can only verify signatures, never create them. Only key material that
 # can sign stays untracked.
 frontend/keys/*
-!frontend/keys/update-certificate.pem
+!frontend/keys/certificate.pem
 
 # Bug reports and temp files
 .commit-msg.txt
