@@ -63,7 +63,11 @@
     },
     "on": "Açık",
     "off": "Kapalı",
-    "none": "Yok"
+    "none": "Yok",
+    "accessibility": {
+      "closePicker": "Seçiciyi kapat",
+      "closePickerHint": "Seçici sayfasını kapat"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "Hatayı kapat",
       "dismissErrorHint": "Bu hata mesajını kapat",
       "retryHint": "Başarısız eylemi tekrar dene",
-      "closePicker": "Seçiciyi kapat",
-      "closePickerHint": "Seçici sayfasını kapat",
       "selectOption": "{{option}} seç",
       "chooseOption": "Seçili seçenek olarak {{option}} seç"
     }

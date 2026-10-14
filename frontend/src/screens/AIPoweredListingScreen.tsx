@@ -1145,7 +1145,7 @@ function PickerSheet({ options, selectedValue, onSelect, onClose, title, colors 
   const insets = useSafeAreaInsets();
   const { t } = useAppTranslation('aiListing');
   return (
-    <Pressable style={[pickerStyles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('accessibility.closePicker')} accessibilityHint={t('accessibility.closePickerHint')}>
+    <Pressable style={[pickerStyles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common:accessibility.closePicker')} accessibilityHint={t('common:accessibility.closePickerHint')}>
       <Pressable
         style={[
           pickerStyles.sheet,

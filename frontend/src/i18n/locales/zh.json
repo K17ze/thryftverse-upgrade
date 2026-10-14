@@ -63,7 +63,11 @@
     },
     "on": "开",
     "off": "关",
-    "none": "无"
+    "none": "无",
+    "accessibility": {
+      "closePicker": "关闭选择器",
+      "closePickerHint": "关闭选择器面板"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "关闭错误",
       "dismissErrorHint": "关闭此错误消息",
       "retryHint": "重试失败的操作",
-      "closePicker": "关闭选择器",
-      "closePickerHint": "关闭选择器面板",
       "selectOption": "选择 {{option}}",
       "chooseOption": "选择 {{option}} 作为所选选项"
     }

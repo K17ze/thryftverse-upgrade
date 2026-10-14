@@ -63,7 +63,11 @@
     },
     "on": "चालू",
     "off": "बंद",
-    "none": "कोई नहीं"
+    "none": "कोई नहीं",
+    "accessibility": {
+      "closePicker": "पिकर बंद करें",
+      "closePickerHint": "पिकर शीट बंद करें"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "त्रुटि खारिज करें",
       "dismissErrorHint": "इस त्रुटि संदेश को खारिज करें",
       "retryHint": "विफल क्रिया पुनः प्रयास करें",
-      "closePicker": "पिकर बंद करें",
-      "closePickerHint": "पिकर शीट बंद करें",
       "selectOption": "{{option}} चुनें",
       "chooseOption": "चयनित विकल्प के रूप में {{option}} चुनें"
     }

@@ -63,7 +63,11 @@
     },
     "on": "Вкл",
     "off": "Выкл",
-    "none": "Нет"
+    "none": "Нет",
+    "accessibility": {
+      "closePicker": "Закрыть выбор",
+      "closePickerHint": "Закрыть панель выбора"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "Закрыть ошибку",
       "dismissErrorHint": "Закрыть это сообщение об ошибке",
       "retryHint": "Повторить неудачное действие",
-      "closePicker": "Закрыть выбор",
-      "closePickerHint": "Закрыть панель выбора",
       "selectOption": "Выбрать {{option}}",
       "chooseOption": "Выбрать {{option}} как выбранный вариант"
     }

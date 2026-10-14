@@ -63,7 +63,11 @@
     },
     "on": "Aktif",
     "off": "Nonaktif",
-    "none": "Tidak ada"
+    "none": "Tidak ada",
+    "accessibility": {
+      "closePicker": "Tutup pemilih",
+      "closePickerHint": "Tutup lembar pemilih"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "Tutup kesalahan",
       "dismissErrorHint": "Tutup pesan kesalahan ini",
       "retryHint": "Coba lagi tindakan yang gagal",
-      "closePicker": "Tutup pemilih",
-      "closePickerHint": "Tutup lembar pemilih",
       "selectOption": "Pilih {{option}}",
       "chooseOption": "Pilih {{option}} sebagai opsi yang dipilih"
     }

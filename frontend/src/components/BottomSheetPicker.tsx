@@ -104,7 +104,8 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
           disableAnimation
           onPress={handleClose}
           accessibilityRole="button"
-          accessibilityLabel="Close picker"
+          accessibilityLabel={t('common:accessibility.closePicker')}
+          accessibilityHint={t('common:accessibility.closePickerHint')}
         />
       </Reanimated.View>
 

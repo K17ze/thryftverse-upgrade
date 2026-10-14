@@ -76,6 +76,10 @@
       "video": "video",
       "retryItem": "Retry uploading {{kind}} {{position}}",
       "retryCoverItem": "Retry uploading cover {{kind}}"
+    },
+    "accessibility": {
+      "closePicker": "Close picker",
+      "closePickerHint": "Close the picker sheet"
     }
   },
   "home": {
@@ -1841,8 +1845,6 @@
       "dismissError": "Dismiss error",
       "dismissErrorHint": "Dismiss this error message",
       "retryHint": "Retry the failed action",
-      "closePicker": "Close picker",
-      "closePickerHint": "Close the picker sheet",
       "selectOption": "Select {{option}}",
       "chooseOption": "Choose {{option}} as the selected option"
     }

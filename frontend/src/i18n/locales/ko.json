@@ -63,7 +63,11 @@
     },
     "on": "켜짐",
     "off": "꺼짐",
-    "none": "없음"
+    "none": "없음",
+    "accessibility": {
+      "closePicker": "선택기 닫기",
+      "closePickerHint": "선택기 시트 닫기"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "오류 닫기",
       "dismissErrorHint": "이 오류 메시지 닫기",
       "retryHint": "실패한 작업 다시 시도",
-      "closePicker": "선택기 닫기",
-      "closePickerHint": "선택기 시트 닫기",
       "selectOption": "{{option}} 선택",
       "chooseOption": "선택된 옵션으로 {{option}} 선택"
     }

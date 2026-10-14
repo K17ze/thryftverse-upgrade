@@ -63,7 +63,11 @@
     },
     "on": "オン",
     "off": "オフ",
-    "none": "なし"
+    "none": "なし",
+    "accessibility": {
+      "closePicker": "ピッカーを閉じる",
+      "closePickerHint": "ピッカーシートを閉じる"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "エラーを閉じる",
       "dismissErrorHint": "このエラーメッセージを閉じる",
       "retryHint": "失敗したアクションを再試行",
-      "closePicker": "ピッカーを閉じる",
-      "closePickerHint": "ピッカーシートを閉じる",
       "selectOption": "{{option}} を選択",
       "chooseOption": "選択されたオプションとして {{option}} を選ぶ"
     }

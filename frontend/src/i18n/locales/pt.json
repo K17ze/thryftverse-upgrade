@@ -63,7 +63,11 @@
     },
     "on": "Ativado",
     "off": "Desativado",
-    "none": "Nenhum"
+    "none": "Nenhum",
+    "accessibility": {
+      "closePicker": "Fechar seletor",
+      "closePickerHint": "Fechar a folha do seletor"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "Descartar erro",
       "dismissErrorHint": "Descartar esta mensagem de erro",
       "retryHint": "Repetir a ação que falhou",
-      "closePicker": "Fechar seletor",
-      "closePickerHint": "Fechar a folha do seletor",
       "selectOption": "Selecionar {{option}}",
       "chooseOption": "Escolher {{option}} como a opção selecionada"
     }

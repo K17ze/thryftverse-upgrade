@@ -63,7 +63,11 @@
     },
     "on": "مفعّل",
     "off": "معطّل",
-    "none": "لا شيء"
+    "none": "لا شيء",
+    "accessibility": {
+      "closePicker": "إغلاق المنتقي",
+      "closePickerHint": "إغلاق ورقة المنتقي"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -1617,8 +1621,6 @@
       "dismissError": "إغلاق الخطأ",
       "dismissErrorHint": "إغلاق رسالة الخطأ هذه",
       "retryHint": "إعادة محاولة الإجراء الفاشل",
-      "closePicker": "إغلاق المنتقي",
-      "closePickerHint": "إغلاق ورقة المنتقي",
       "selectOption": "اختر {{option}}",
       "chooseOption": "اختر {{option}} كخيار محدد"
     }
