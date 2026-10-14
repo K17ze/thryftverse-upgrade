@@ -5,7 +5,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { IconGrammar } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import type { CoOwn1ZeBalance } from '../coown';
-import { t } from '../../i18n';
+import { t as legacyT } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
 export interface WalletDisclosureSectionProps {
@@ -19,6 +20,7 @@ export interface WalletDisclosureSectionProps {
  * Lifted verbatim from WalletScreen.
  */
 export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclosureSectionProps) {
+  const { t } = useAppTranslation('commerce');
   const { colors } = useAppTheme();
 
   return (
@@ -28,15 +30,15 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
         <Text style={[styles.infoTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
           {balance.safeguarded
             ? balance.safeguardingPartner
-              ? t('commerce.wallet.safeguardedAt', { partner: balance.safeguardingPartner })
-              : t('commerce.wallet.safeguarded')
-            : t('commerce.wallet.safeguardingPending')}
+              ? legacyT('commerce.wallet.safeguardedAt', { partner: balance.safeguardingPartner })
+              : t('commerce:wallet.safeguarded')
+            : t('commerce:wallet.safeguardingPending')}
         </Text>
       </View>
       <Text style={[styles.infoBody, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
         {balance.safeguarded
-          ? t('commerce.wallet.safeguardedBody', { currency: currencyCode })
-          : t('commerce.wallet.safeguardingPendingBody', { currency: currencyCode })}
+          ? legacyT('commerce.wallet.safeguardedBody', { currency: currencyCode })
+          : legacyT('commerce.wallet.safeguardingPendingBody', { currency: currencyCode })}
       </Text>
       {/* WS4: substantiate the safeguarding badge with evidence/terms links. */}
       {balance.safeguarded && (balance.safeguardingEvidenceUrl || balance.safeguardingTermsUrl) ? (
@@ -45,20 +47,20 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
             <AnimatedPressable
               onPress={() => Linking.openURL(balance.safeguardingEvidenceUrl!)}
               accessibilityRole="link"
-              accessibilityLabel={t('commerce.wallet.a11y.viewSafeguardingEvidence')}
-              accessibilityHint={t('commerce.wallet.a11y.opensExternalBrowser')}
+              accessibilityLabel={legacyT('commerce.wallet.a11y.viewSafeguardingEvidence')}
+              accessibilityHint={legacyT('commerce.wallet.a11y.opensExternalBrowser')}
             >
-              <Text style={[styles.safeguardingLink, { color: colors.brand }]}>{t('commerce.wallet.evidence')}</Text>
+              <Text style={[styles.safeguardingLink, { color: colors.brand }]}>{t('commerce:wallet.evidence')}</Text>
             </AnimatedPressable>
           ) : null}
           {balance.safeguardingTermsUrl ? (
             <AnimatedPressable
               onPress={() => Linking.openURL(balance.safeguardingTermsUrl!)}
               accessibilityRole="link"
-              accessibilityLabel={t('commerce.wallet.a11y.viewSafeguardingTerms')}
-              accessibilityHint={t('commerce.wallet.a11y.opensExternalBrowser')}
+              accessibilityLabel={legacyT('commerce.wallet.a11y.viewSafeguardingTerms')}
+              accessibilityHint={legacyT('commerce.wallet.a11y.opensExternalBrowser')}
             >
-              <Text style={[styles.safeguardingLink, { color: colors.brand }]}>{t('commerce.wallet.terms')}</Text>
+              <Text style={[styles.safeguardingLink, { color: colors.brand }]}>{t('commerce:wallet.terms')}</Text>
             </AnimatedPressable>
           ) : null}
         </View>
@@ -67,7 +69,7 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
       <View style={[styles.infoDivider, { borderColor: colors.border }]} />
 
       <Text style={[styles.infoBody, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
-        {t('commerce.wallet.1zeDisclosure')}
+        {legacyT('commerce.wallet.1zeDisclosure')}
       </Text>
     </View>
   );

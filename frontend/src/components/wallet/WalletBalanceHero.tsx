@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { IconGrammar } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
-import { t } from '../../i18n';
+import { t as legacyT } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance } from './walletViewModels';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
@@ -29,18 +30,19 @@ export function WalletBalanceHero({
   balanceHidden,
   usdLabel,
   onTogglePrivacy }: WalletBalanceHeroProps) {
+  const { t } = useAppTranslation('commerce');
   const { colors } = useAppTheme();
 
   return (
     <View style={styles.balanceHero}>
       <View style={styles.balanceHeader}>
-        <Text style={[styles.balanceLabel, { color: colors.textMuted }]}>{t('commerce.wallet.spendableNow')}</Text>
+        <Text style={[styles.balanceLabel, { color: colors.textMuted }]}>{t('commerce:wallet.spendableNow')}</Text>
         <Pressable
           onPress={() => { haptics.tap(); onTogglePrivacy(); }}
           style={styles.eyeToggle}
           accessibilityRole="button"
-          accessibilityLabel={balanceHidden ? t('commerce.wallet.showBalance') : t('commerce.wallet.hideBalance')}
-          accessibilityHint={t('commerce.wallet.a11y.togglesPrivacy')}
+          accessibilityLabel={balanceHidden ? t('commerce:wallet.showBalance') : t('commerce:wallet.hideBalance')}
+          accessibilityHint={legacyT('commerce.wallet.a11y.togglesPrivacy')}
         >
           <Ionicons
             name={balanceHidden ? 'eye-off-outline' : 'eye-outline'}
@@ -52,8 +54,8 @@ export function WalletBalanceHero({
       {balanceHidden ? (
         <Text
           style={[styles.balanceMasked, { color: colors.textMuted }]}
-          accessibilityLabel={t('commerce.wallet.balanceHidden')}
-          accessibilityHint={t('commerce.wallet.a11y.activateEyeToReveal')}
+          accessibilityLabel={t('commerce:wallet.balanceHidden')}
+          accessibilityHint={legacyT('commerce.wallet.a11y.activateEyeToReveal')}
          maxFontSizeMultiplier={2}>
           ••••••
         </Text>

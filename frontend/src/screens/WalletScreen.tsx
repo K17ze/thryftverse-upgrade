@@ -36,7 +36,8 @@ import { walletScreenStyles as styles } from '../components/wallet/walletScreenS
 import { formatWalletBalance } from '../components/wallet/walletViewModels';
 import { useWalletData, useWalletActions, useWalletDerived } from '../hooks/wallet';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
-import { t } from '../i18n';
+import { t as legacyT } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { track } from '../analytics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Wallet'>;
@@ -48,6 +49,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Wallet'>;
 // components/wallet/*. Mirrors the portfolio/withdraw decomposition.
 
 export default function WalletScreen({ navigation }: Props) {
+  const { t } = useAppTranslation('commerce');
   const a11yRef = useRef<any>(null);
   useA11yAudit(a11yRef, 'WalletScreen');
   useScreenCaptureProtection();
@@ -126,9 +128,9 @@ export default function WalletScreen({ navigation }: Props) {
   // Auto-prompt biometric once availability is confirmed.
   React.useEffect(() => {
     if (biometricGate.status === 'locked' && !biometricGate.isAuthenticating) {
-      void biometricGate.authenticate(t('commerce.wallet.authenticateToView'));
+      void biometricGate.authenticate(t('commerce:wallet.authenticateToView'));
     }
-  }, [biometricGate.status, biometricGate.isAuthenticating, biometricGate.authenticate]);
+  }, [biometricGate.status, biometricGate.isAuthenticating, biometricGate.authenticate, t]);
 
   // ── Add money (extracted AddMoneySheet — spec 17 dedicated flow) ──
   const addMoneySheet = (
@@ -150,7 +152,7 @@ export default function WalletScreen({ navigation }: Props) {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title={t('commerce.wallet.title')}
+            title={t('commerce:wallet.title')}
             onBack={handleBack}
           />
         }
@@ -158,7 +160,7 @@ export default function WalletScreen({ navigation }: Props) {
       >
         <BiometricGatePrompt
           gate={biometricGate}
-          reason={t('commerce.wallet.authenticateToView')}
+          reason={t('commerce:wallet.authenticateToView')}
           onBack={handleBack}
         />
       </FlagshipScreen>
@@ -209,7 +211,7 @@ export default function WalletScreen({ navigation }: Props) {
       ref={a11yRef}
       header={
         <FlagshipHeader
-          title={t('commerce.wallet.title')}
+          title={t('commerce:wallet.title')}
           onBack={handleBack}
           rightAction={
             <AnimatedPressable
@@ -217,8 +219,8 @@ export default function WalletScreen({ navigation }: Props) {
               scaleValue={0.9}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={t('commerce.wallet.activity')}
-              accessibilityHint={t('commerce.wallet.a11y.viewAllWalletActivity')}
+              accessibilityLabel={t('commerce:wallet.activity')}
+              accessibilityHint={legacyT('commerce.wallet.a11y.viewAllWalletActivity')}
             >
               <Ionicons name="receipt-outline" size={IconGrammar.standard} color={colors.textPrimary} />
             </AnimatedPressable>
@@ -272,8 +274,8 @@ export default function WalletScreen({ navigation }: Props) {
             title={pendingAttentionTitle}
             onPress={handleViewEarnings}
             style={{ marginTop: Space.md }}
-            accessibilityLabel={t('commerce.wallet.a11y.pendingAttention', { deposit: `${formatWalletBalance(balance.pendingDeposit)} 1ZE`, unsettled: `${formatWalletBalance(balance.unsettledSaleProceeds)} 1ZE` })}
-            accessibilityHint={t('commerce.wallet.a11y.viewSellerEarnings')}
+            accessibilityLabel={legacyT('commerce.wallet.a11y.pendingAttention', { deposit: `${formatWalletBalance(balance.pendingDeposit)} 1ZE`, unsettled: `${formatWalletBalance(balance.unsettledSaleProceeds)} 1ZE` })}
+            accessibilityHint={legacyT('commerce.wallet.a11y.viewSellerEarnings')}
           />
         )}
 
@@ -282,11 +284,11 @@ export default function WalletScreen({ navigation }: Props) {
           <FlagshipNavigationRow
             icon="cash-outline"
             iconColor={colors.brand}
-            title={t('commerce.wallet.sellerEarnings')}
-            subtitle={t('commerce.wallet.sellerEarningsSubtitle', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
+            title={t('commerce:wallet.sellerEarnings')}
+            subtitle={legacyT('commerce.wallet.sellerEarningsSubtitle', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
             onPress={handleViewEarnings}
-            accessibilityLabel={t('commerce.wallet.a11y.sellerEarnings', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
-            accessibilityHint={t('commerce.wallet.a11y.viewSellerEarnings')}
+            accessibilityLabel={legacyT('commerce.wallet.a11y.sellerEarnings', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
+            accessibilityHint={legacyT('commerce.wallet.a11y.viewSellerEarnings')}
           />
         )}
 
