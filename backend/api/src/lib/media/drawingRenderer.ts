@@ -64,7 +64,7 @@ export async function renderDrawingLayer(layer: DrawingLayer, canvasWidth: numbe
       const size = finite(stroke['emojiSize'], 32) * scale;
       const fit = size / Math.max(artwork.width, artwork.height);
       const boundsW = artwork.width * fit; const boundsH = artwork.height * fit;
-      const stamps = layoutEmojiStamps(points, Math.max(4, finite(stroke['emojiSpacing'], 24) * scale),
+      const stamps = layoutEmojiStamps(points, finite(stroke['emojiSpacing'], 24) * scale,
         finite(stroke['emojiJitter'], 0), size, index, finite(stroke['emojiRotation'], 15));
       const content = stamps.map(stamp => `<g transform="translate(${stamp.x} ${stamp.y}) rotate(${stamp.rotation})">`
         + artwork.svg.replace('<svg ', `<svg x="${-boundsW / 2}" y="${-boundsH / 2}" width="${boundsW}" height="${boundsH}" `)

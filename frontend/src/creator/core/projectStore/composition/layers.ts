@@ -366,8 +366,10 @@ const DrawStrokeSchema = z.object({
   tool: z.enum(['pen', 'marker', 'highlighter', 'neon', 'eraser', 'emoji']).default('pen'),
   // Emoji brush config — present only when tool === 'emoji'.
   emoji: z.string().optional(),
-  emojiSize: z.number().min(8).max(120).default(32),
-  emojiSpacing: z.number().min(4).max(100).default(24),
+  // These are authored units, not the physical slider range. Transformed
+  // layers legitimately store smaller values to retain the chosen screen size.
+  emojiSize: z.number().positive().max(10000).default(32),
+  emojiSpacing: z.number().positive().max(10000).default(24),
   emojiJitter: z.number().min(0).max(1).default(0),
   emojiRotation: z.number().min(0).max(180).optional(),
   emojiArtworkId: z.string().max(80).optional(),

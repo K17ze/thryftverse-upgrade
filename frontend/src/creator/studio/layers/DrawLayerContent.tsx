@@ -41,7 +41,7 @@ export function DrawLayerContent({ layer, width, height }: { layer: Extract<Crea
             const scale = drawingWidthScale(stroke.sourceWidth, width);
             return <EmojiStroke key={index} emoji={stroke.emoji ?? ''} artworkId={stroke.emojiArtworkId}
               points={stroke.points.map(point => ({ x: point.x * width, y: point.y * height }))}
-              size={stroke.emojiSize * scale} spacing={Math.max(4, stroke.emojiSpacing * scale)}
+              size={stroke.emojiSize * scale} spacing={stroke.emojiSpacing * scale}
               jitter={stroke.emojiJitter} rotation={stroke.emojiRotation ?? 15} opacity={stroke.opacity ?? 1} seed={index} />;
           }
           const sp = strokePaths.get(index);

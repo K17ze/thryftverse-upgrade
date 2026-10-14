@@ -46,7 +46,7 @@ export function drawDrawingLayer(canvas: SkCanvas, layer: DrawingLayer, canvasWi
           const paint = Skia.Paint(); paint.setAlphaf(stroke.opacity ?? 1);
           canvas.saveLayer(paint);
           try {
-            for (const stamp of layoutEmojiStamps(points, Math.max(4, (stroke.emojiSpacing ?? 24) * scale),
+            for (const stamp of layoutEmojiStamps(points, (stroke.emojiSpacing ?? 24) * scale,
               stroke.emojiJitter ?? 0, size, index, stroke.emojiRotation ?? 15)) {
               canvas.save();
               try {

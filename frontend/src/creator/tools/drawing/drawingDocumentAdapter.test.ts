@@ -12,6 +12,24 @@ const drawing = (): DrawingDocument => ({ width: 320, height: 400, strokes: [
     emojiConfig: { emoji: '🔥', size: 32, spacing: 24, rotation: 0, jitter: 0.2, artworkId: DRAWING_EMOJI_ARTWORK_ID } },
 ] });
 describe('editable drawing document', () => {
+  it.each([0, -1, Infinity])('rejects invalid authored emoji dimensions (%s)', dimension => {
+    const strokes = compositionDrawingStrokes(drawing());
+    strokes[1].emojiSize = dimension;
+    expect(CreatorLayerSchema.safeParse({ id: 'invalid', type: 'draw', payload: { strokes } }).success).toBe(false);
+    strokes[1].emojiSize = 4; strokes[1].emojiSpacing = dimension;
+    expect(CreatorLayerSchema.safeParse({ id: 'invalid', type: 'draw', payload: { strokes } }).success).toBe(false);
+  });
+  it('saves and reopens physical emoji controls converted into smaller authored units', () => {
+    const source = drawing(); source.strokes = [source.strokes[1]];
+    source.strokes[0].emojiConfig = { ...source.strokes[0].emojiConfig!, size: 4, spacing: 2 };
+    const saved = CreatorLayerSchema.parse({ id: 'scaled', type: 'draw', scale: 2,
+      payload: { strokes: compositionDrawingStrokes(source) } });
+    if (saved.type !== 'draw') throw new Error('Expected draw layer');
+    const restored = workspaceDrawing(saved.payload, source.width, source.height);
+    expect(restored.strokes[0].emojiConfig).toMatchObject({ size: 4, spacing: 2 });
+    expect(restored.strokes[0].emojiConfig!.size * saved.scale).toBe(8);
+    expect(restored.strokes[0].emojiConfig!.spacing * saved.scale).toBe(4);
+  });
   it('retains authored opacity, points and brush dimensions through persistence and reopening', () => {
     const source = drawing(); const strokes = compositionDrawingStrokes(source);
     expect(strokes[0]).toMatchObject({ opacity: 0.25, width: 10, sourceWidth: 320,

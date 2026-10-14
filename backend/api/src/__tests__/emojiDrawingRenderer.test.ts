@@ -15,6 +15,15 @@ const catalog = JSON.parse(readFileSync(new URL('../../assets/creator-emoji/cata
 };
 
 describe('emoji drawing with real bundled vector pixels', () => {
+  it('renders sub-four-pixel authored spacing identically to explicitly placed tap stamps', async () => {
+    const line = { ...stroke(), sourceWidth: 20, emojiSize: 2, emojiSpacing: 2,
+      points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] };
+    const taps = Array.from({ length: 9 }, (_, index) => ({ ...line, points: [{ x: (2 + index * 2) / 20, y: 0.5 }] }));
+    const actual = await pixels(await renderDrawingLayer(layer([line]), 20, 20));
+    const expected = await pixels(await renderDrawingLayer(layer(taps), 20, 20));
+    expect(actual.data).toEqual(expected.data);
+    expect(actual.data.some((value, index) => index % 4 === 3 && value > 0)).toBe(true);
+  });
   it.each(Object.keys(catalog.assets))('renders the exposed %s brush artwork as visible RGBA pixels', async emoji => {
     const result = await pixels(await renderDrawingLayer(layer([stroke(emoji)]), 100, 100));
     const visible = Array.from({ length: result.data.length / 4 }, (_, i) => result.data[i * 4 + 3]).filter(alpha => alpha > 0);

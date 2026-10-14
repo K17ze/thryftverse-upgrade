@@ -92,7 +92,7 @@ export const StrokePath = React.memo(function StrokePath({ stroke, keyPrefix, se
     const config = stroke.emojiConfig;
     if (!config?.emoji) throw new Error('Required emoji drawing settings are missing');
     return <EmojiStroke emoji={config.emoji} artworkId={config.artworkId} points={stroke.points}
-      size={config.size} spacing={Math.max(4, config.spacing)} jitter={config.jitter} rotation={config.rotation}
+      size={config.size} spacing={config.spacing} jitter={config.jitter} rotation={config.rotation}
       opacity={userOpacity} seed={seed} />;
   }
 
