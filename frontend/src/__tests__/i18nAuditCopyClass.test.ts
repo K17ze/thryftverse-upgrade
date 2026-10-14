@@ -148,6 +148,27 @@ const MID_MIGRATION = [
   '',
 ].join('\n');
 
+/**
+ * The same mid-migration file after the leftover is named: the flat-table helper is
+ * imported as legacyT so every call still reading it says so out loud. A reachability
+ * test that only knows calls written t( would report those keys as resolving nowhere -
+ * the opposite of the truth - and the audit would fail on a file that improved.
+ */
+const MID_MIGRATION_MARKED = [
+  "import React from 'react';",
+  "import { Pressable } from 'react-native';",
+  "import { t as legacyT } from '../../../src/i18n';",
+  "import { useAppTranslation } from '../../../src/i18n/useAppTranslation';",
+  '',
+  'export function HalfMovedMarked() {',
+  "  const { t } = useAppTranslation('listing');",
+  '  return (',
+  "    <Pressable onPress={() => legacyT('aiListing.a11y.closePicker')} accessibilityLabel={t('create.brand')} />",
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 type Finding = {
   file: string;
   line: number;
@@ -186,6 +207,7 @@ describe('the hardcoded screen-reader copy class', () => {
     writeFileSync(join(dir, 'LegacyOnly.tsx'), LEGACY_ONLY);
     writeFileSync(join(dir, 'AliasOnly.tsx'), ALIAS_ONLY);
     writeFileSync(join(dir, 'MidMigration.tsx'), MID_MIGRATION);
+    writeFileSync(join(dir, 'MidMigrationMarked.tsx'), MID_MIGRATION_MARKED);
 
     const stdout = execFileSync(process.execPath, [SCRIPT, '--json', '--src', dir], {
       cwd: FRONTEND_ROOT,
@@ -195,10 +217,10 @@ describe('the hardcoded screen-reader copy class', () => {
   }, 30_000);
 
   it('reads only the files that already translate', () => {
-    // 5 = the two that call t() through a hook, the one that calls the
-    // module-level t, the one whose hook result is bound as ts, and the one mid
-    // migration. NeverTranslates.tsx holds the same literal and is skipped.
-    expect(audit.filesRead).toBe(5);
+    // 6 = the two that call t() through a hook, the one that calls the module-level
+    // t, the one whose hook result is bound as ts, and the two mid-migration forms.
+    // NeverTranslates.tsx holds the same literal and is skipped.
+    expect(audit.filesRead).toBe(6);
     const files = new Set(audit.hardcodedAccessibilityCopy.map((f) => f.file.split('/').pop()));
     expect([...files]).toEqual(
       expect.arrayContaining(['TranslatingRow.tsx', 'NestedReceipt.tsx']),
@@ -258,6 +280,22 @@ describe('the hardcoded screen-reader copy class', () => {
     expect(row!.repointable).toBe(0);
     expect(row!.needsCopyWritten).toBe(1);
     expect(row!.midMigration).toBe(true);
+  });
+
+  it('reads a leftover imported under a name, not only one imported as t', () => {
+    // legacyT('aiListing.a11y.closePicker') is the same lookup as t(...) with the same
+    // reachability. A scanner that only knows t( would call it a key that resolves
+    // nowhere and fail the gate on a file that has improved.
+    const marked = audit.legacyMigrationPlan.find((r) => r.file.endsWith('MidMigrationMarked.tsx'));
+    expect(marked).toBeTruthy();
+    expect(marked!.asks).toBe(1);
+    expect(marked!.midMigration).toBe(true);
+    expect(audit.filesReadingOnlyTheLegacyCatalogue.some((f) => f.endsWith('MidMigrationMarked.tsx'))).toBe(false);
+
+    // Its translated label is not reported as hardcoded either: the alias is known to
+    // the accessibility scan as well as the key scan.
+    expect(audit.hardcodedAccessibilityCopy.some((f) => f.file.endsWith('MidMigrationMarked.tsx'))).toBe(false);
+    expect(audit.dead).toEqual([]);
   });
 
   it('names the key when the wording is already copy the file can call', () => {

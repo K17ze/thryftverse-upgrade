@@ -16,7 +16,8 @@ import {
   type EditListingFieldValues,
   type EditListingSaveStage,
 } from '../../components/listing/editListingViewModels';
-import { t } from '../../i18n';
+import { t as legacyT } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface UseEditListingSaveParams {
   itemId: string;
@@ -55,6 +56,7 @@ export function useEditListingSave({
   setErrorMsg,
   validate,
 }: UseEditListingSaveParams) {
+  const { t } = useAppTranslation('listing');
   const navigation = useNavigation<any>();
   const { show: showToast } = useToast();
   const queryClient = useQueryClient();
@@ -75,7 +77,7 @@ export function useEditListingSave({
       return;
     }
     if (!isOwner) {
-      setErrorMsg(t('listing.edit.noPermission'));
+      setErrorMsg(t('listing:edit.noPermission'));
       setSaveStage('failed_recoverable');
       return;
     }
@@ -119,7 +121,7 @@ export function useEditListingSave({
         const failedItems = queueItems.filter((q) => q.state === 'failed');
         if (failedItems.length > 0) {
           setSaveStage('failed_recoverable');
-          setErrorMsg(t('listing.edit.mediaFailedRetry'));
+          setErrorMsg(t('listing:edit.mediaFailedRetry'));
           haptics.error();
           return;
         }
@@ -162,7 +164,7 @@ export function useEditListingSave({
       // 4. Patch listing metadata (text fields + attachment manifest + cover)
       setSaveStage('updating_listing');
       if (coverItem && !coverUri) {
-        throw new Error(t('listing.edit.mediaFailedRetry'));
+        throw new Error(t('listing:edit.mediaFailedRetry'));
       }
       await patchListingOnApi(itemId, {
         title: title.trim(),
@@ -188,7 +190,7 @@ export function useEditListingSave({
 
       setSaveStage('completed');
       haptics.success();
-      showToast(t('listing.edit.updated'), 'success');
+      showToast(t('listing:edit.updated'), 'success');
       // Refresh feed + invalidate cached detail so the edit propagates
       // immediately when the user returns to the feed or profile.
       void refreshListings();
@@ -203,14 +205,14 @@ export function useEditListingSave({
       // instead of a generic failure so the user reloads rather than
       // overwriting someone else's changes on retry.
       const isConflict = e instanceof ApiRequestError && e.status === 409;
-      const message = isConflict ? t('listing.edit.editedElsewhere') : t('listing.edit.updateFailed');
+      const message = isConflict ? legacyT('listing.edit.editedElsewhere') : t('listing:edit.updateFailed');
       setSaveStage('failed_recoverable');
       setErrorMsg(message);
       showToast(message, 'error');
     } finally {
       setIsSaving(false);
     }
-  }, [validate, isOwner, itemId, expectedUpdatedAt, title, description, price, brand, size, condition, category, originalPrice, shippingMethod, shippingPayer, mediaItems, removedRemoteIds, setErrorMsg, setMediaItems, uploadQueueRef, showToast, navigation, queryClient, refreshListings, currentUser?.id]);
+  }, [validate, isOwner, itemId, expectedUpdatedAt, title, description, price, brand, size, condition, category, originalPrice, shippingMethod, shippingPayer, mediaItems, removedRemoteIds, setErrorMsg, setMediaItems, uploadQueueRef, showToast, navigation, queryClient, refreshListings, currentUser?.id, t]);
 
   return { isSaving, saveStage, handleSave };
 }

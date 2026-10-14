@@ -221,6 +221,27 @@ function sourceFiles(dir) {
   return found;
 }
 
+/**
+ * What a file calls the flat-table helper.
+ *
+ * The plain form is `import { t } from '../../i18n'`. A file part-way onto the
+ * namespaces binds it as `import { t as legacyT }` so that the calls still reading the
+ * flat table are visibly the leftovers. Both are the same helper, and a reachability
+ * test that only matches calls written `t(` would report a mid-migration file's
+ * remaining keys as unresolvable - the opposite of what it is for.
+ */
+function legacyTableBinding(src) {
+  const importList = /import\s*\{([^}]*)\}\s*from\s*['"][^'"]*i18n['"]/.exec(src);
+  if (!importList) return null;
+  for (const part of importList[1].split(',')) {
+    const piece = part.trim();
+    if (piece === 't') return 't';
+    const renamed = /^t\s+as\s+([A-Za-z0-9_]+)$/.exec(piece);
+    if (renamed) return renamed[1];
+  }
+  return null;
+}
+
 /** Which namespaces a bare key can resolve in for this file. */
 function reachableNamespaces(src) {
   const reachable = new Set();
@@ -237,8 +258,8 @@ function reachableNamespaces(src) {
   }
   if (/useTranslation\(\s*\)/.test(src)) reachable.add(DEFAULT_NS);
 
-  const importsModuleT = /import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"][^'"]*i18n['"]/.test(src);
-  if (importsModuleT && /\bt\(['"]/.test(src)) reachable.add(DEFAULT_NS);
+  const binding = legacyTableBinding(src);
+  if (binding && new RegExp('\\b' + binding + '\\(\\s*[\'"`]').test(src)) reachable.add(DEFAULT_NS);
 
   return reachable;
 }
@@ -375,7 +396,8 @@ const audit = {
  */
 function translateAliases(src) {
   const aliases = new Set();
-  if (/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"][^'"]*i18n['"]/.test(src)) aliases.add('t');
+  const binding = legacyTableBinding(src);
+  if (binding) aliases.add(binding);
   for (const m of src.matchAll(/const\s*\{\s*t(?:\s*:\s*([A-Za-z0-9_]+))?[^}]*\}\s*=\s*(?:useAppTranslation|useTranslation)\s*\(/g)) {
     aliases.add(m[1] || 't');
   }

@@ -117,3 +117,32 @@ describe('the wallet balance labels', () => {
     expect(source).not.toMatch(/\bt\('commerce\./);
   });
 });
+
+/**
+ * Files part-way through the move. The copy the maintained catalogues hold is read
+ * through the namespace; the copy no catalogue holds is read through the flat-table
+ * helper imported under a name that says what it is. A file mid-migration should be
+ * finishable by someone who finds it later, and every remaining flat-table call has
+ * to be visible as one.
+ */
+const MID_MIGRATION = [
+  { rel: 'src/hooks/listing/useEditListingSave.ts', ns: 'listing' },
+  { rel: 'src/components/listing/EditListingDescriptionSection.tsx', ns: 'listing' },
+  { rel: 'src/components/wallet/WalletActivitySection.tsx', ns: 'commerce' },
+];
+
+describe('files part-way onto the maintained catalogues', () => {
+  it('marks every call still reading the flat table', () => {
+    for (const { rel, ns } of MID_MIGRATION) {
+      const source = readFileSync(fileURLToPath(new URL(rel, FRONTEND)), 'utf8');
+      expect(source, rel).toContain("useAppTranslation('" + ns + "')");
+      expect(source, rel).toContain('import { t as legacyT }');
+      // No unmarked flat-table ask is left: an ask of that form through the hook would
+      // not resolve at all, and the compile-time checked form would be the wrong one.
+      expect(source, rel).not.toMatch(new RegExp("\\bt\\('" + ns + '\\.'));
+      expect(source, rel).toMatch(/\blegacyT\('[a-zA-Z0-9_]+\./);
+      // And the converted form is the namespaced one.
+      expect(source, rel).toMatch(new RegExp("\\bt\\('" + ns + ':'));
+    }
+  });
+});
