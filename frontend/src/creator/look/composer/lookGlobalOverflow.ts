@@ -74,6 +74,12 @@ export function buildLookGlobalOverflow({
         // item becomes the Stop — one row, one truthful action, with the real
         // progress in its name. A second "in progress" row nobody can press
         // would be decoration.
+        //
+        // Both forms keep the sheet open. A save outlives the sheet if the
+        // sheet closes, and then nothing on the screen reports it or offers to
+        // stop it; keeping the sheet open is what makes the progress visible
+        // and the stop reachable. Dismissing it does not cancel the save —
+        // the save is cancelled by leaving the composer.
         ...(canSaveVideo
           ? videoSaveStatus === 'saving'
             ? [{
@@ -82,13 +88,15 @@ export function buildLookGlobalOverflow({
                 label: videoSaveProgress > 0
                   ? `Stop saving video ${Math.round(videoSaveProgress * 100)}%`
                   : 'Stop saving video',
+                keepSheetOpen: true,
                 onPress: () => { handleStopVideoSave(); },
               }]
             : [{
                 id: 'look-save-video',
                 icon: 'download-outline' as const,
                 label: 'Save video',
-                onPress: () => { setShowOverflow(false); void handleSaveVideo(); },
+                keepSheetOpen: true,
+                onPress: () => { void handleSaveVideo(); },
               }]
           : []),
         { id: 'look-drafts', icon: 'document-outline', label: 'Drafts', onPress: () => { navigation.navigate('CreatorDraftList'); setShowOverflow(false); } },

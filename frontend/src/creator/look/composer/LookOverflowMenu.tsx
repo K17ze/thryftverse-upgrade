@@ -13,6 +13,13 @@ export type GlobalOverflowItem = {
   id: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
+  /**
+   * Rows whose work the sheet itself has to show — a running save and its
+   * progress — keep the sheet open, because that is where the progress is
+   * visible and where the control to stop it lives. Every other row closes the
+   * sheet because it hands off to another surface.
+   */
+  keepSheetOpen?: boolean;
   onPress: () => void;
 };
 
@@ -76,7 +83,13 @@ export function LookOverflowMenu({
                       key={item.id}
                       icon={item.icon}
                       label={item.label}
-                      onPress={() => { item.onPress(); setShowOverflow(false); }}
+                      onPress={() => {
+                        // Read the intent before the press: a row that keeps the
+                        // sheet open is asking to keep showing its own work.
+                        const keepSheetOpen = item.keepSheetOpen === true;
+                        item.onPress();
+                        if (!keepSheetOpen) setShowOverflow(false);
+                      }}
                       colors={colors}
                     />
                   ))}

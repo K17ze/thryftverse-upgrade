@@ -57,14 +57,17 @@ describe('the Save video affordance', () => {
     expect(ids).not.toContain('look-stop-video-save');
   });
 
-  it('offers the save when the pipeline has', () => {
+  it('offers the save when the pipeline has, and stays open to show it running', () => {
     const { result, cs, args } = build({ canSaveVideo: true });
     const item = projectItems(result.globalOverflowGroups).find((i) => i.id === 'look-save-video');
     expect(item).toBeDefined();
     expect(item!.label).toBe('Save video');
+    expect(item!.keepSheetOpen).toBe(true);
     item!.onPress();
     expect(args.handleSaveVideo).toHaveBeenCalled();
-    expect(cs.setShowOverflow).toHaveBeenCalledWith(false);
+    // Closing the sheet here would hide the progress this row is about to
+    // report and the Stop it turns into.
+    expect(cs.setShowOverflow).not.toHaveBeenCalled();
   });
 
   it('becomes the stop, carrying the real progress, while the save runs', () => {
@@ -93,8 +96,18 @@ describe('the Save video affordance', () => {
   it('leaves the sheet open while a save is running, so the row can be pressed', () => {
     const { result, cs } = build({ canSaveVideo: true, videoSaveStatus: 'saving', videoSaveProgress: 0.2 });
     const item = projectItems(result.globalOverflowGroups).find((i) => i.id === 'look-stop-video-save')!;
+    expect(item.keepSheetOpen).toBe(true);
     item.onPress();
     expect(cs.setShowOverflow).not.toHaveBeenCalled();
+  });
+
+  it('does not keep the sheet open for rows that hand off to another surface', () => {
+    const { result } = build({ canSaveVideo: true, canExportDraft: true });
+    const rows = projectItems(result.globalOverflowGroups);
+    for (const item of rows) {
+      if (item.id === 'look-save-video' || item.id === 'look-stop-video-save') continue;
+      expect(item.keepSheetOpen).toBeUndefined();
+    }
   });
 
   it('never offers the same action under two ids', () => {
