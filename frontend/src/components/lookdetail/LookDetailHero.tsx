@@ -22,6 +22,11 @@ export interface LookDetailHeroProps {
   captionText: string;
   onFirstMediaLoad: () => void;
   onFullscreenRequest: (index: number) => void;
+  /** Reports which carousel page is on screen. The save affordance follows it,
+   *  so a person keeps the video they were looking at rather than the first
+   *  slide of the Look. Not called for a composition hero — there is no page
+   *  there, only the authored canvas. */
+  onMediaIndexChange?: (index: number) => void;
   tags: HydratedLookTag[];
   onTagTap: (tag: HydratedLookTag) => void;
   formatPrice: (price: number, currencyCode?: string) => string;
@@ -47,6 +52,7 @@ function LookDetailHeroImpl({
   captionText,
   onFirstMediaLoad,
   onFullscreenRequest,
+  onMediaIndexChange,
   tags,
   onTagTap,
   formatPrice,
@@ -77,6 +83,7 @@ function LookDetailHeroImpl({
           accessibilityLabel={`Look media, ${mediaPages.length} image${mediaPages.length === 1 ? '' : 's'}`}
           onFirstMediaLoad={onFirstMediaLoad}
           onFullscreenRequest={onFullscreenRequest}
+          onActiveIndexChange={onMediaIndexChange}
         />
       )}
 

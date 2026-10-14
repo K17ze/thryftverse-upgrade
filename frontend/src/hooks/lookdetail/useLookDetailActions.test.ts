@@ -275,3 +275,67 @@ describe('the sheet that carries these rows', () => {
     expect(hoisted.repostLookOnApi).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the offer follows the media on screen', () => {
+  const SLIDE_PLAYLIST = 'https://cdn.example.com/renders/look-1/slide-2/index.m3u8';
+  const SLIDE_FILE = 'https://cdn.example.com/renders/look-1/slide-2/progressive.mp4';
+  const SLIDE_STILL = 'https://cdn.example.com/uploads/look-1/slide-3.jpg';
+  const onSlide = (mediaType: 'video' | 'image', mediaUrl: string, downloadUrl: string | null) => ({
+    activeMediaSource: { mediaType, mediaUrl, downloadUrl },
+  });
+
+  it('offers a save for the video being watched even when the Look itself is a still', () => {
+    const { result } = renderActions({
+      look: look({ mediaType: 'image', mediaUrl: SLIDE_STILL, downloadUrl: null }),
+      isOwner: true,
+      currentUserId: 'user-1',
+      ...onSlide('video', SLIDE_PLAYLIST, SLIDE_FILE),
+    });
+    expect(result.current.canSaveVideo).toBe(true);
+  });
+
+  it('offers nothing when the media on screen is a still, whatever the Look was', () => {
+    const { result } = renderActions({
+      look: look(),
+      isOwner: true,
+      currentUserId: 'user-1',
+      ...onSlide('image', SLIDE_STILL, null),
+    });
+    expect(result.current.canSaveVideo).toBe(false);
+  });
+
+  it('saves the file of the slide being watched, not the file of slide one', async () => {
+    const { result } = renderActions({
+      look: look(),
+      isOwner: true,
+      currentUserId: 'user-1',
+      ...onSlide('video', SLIDE_PLAYLIST, SLIDE_FILE),
+    });
+    await act(async () => { await result.current.handleSaveVideo(); });
+    expect(hoisted.device.downloadAsync.mock.calls[0]?.[0]).toBe(SLIDE_FILE);
+    expect(hoisted.show).toHaveBeenCalledWith('Saved to camera roll', 'success');
+  });
+
+  it('refuses a slide that has no published file for the named reason', () => {
+    const { result } = renderActions({
+      look: look(),
+      isOwner: true,
+      currentUserId: 'user-1',
+      // A slide whose only rendition is the HLS ladder: nothing to keep.
+      ...onSlide('video', SLIDE_PLAYLIST, SLIDE_PLAYLIST),
+    });
+    expect(result.current.canSaveVideo).toBe(false);
+  });
+
+  it('still plans for the Look when the hero is an authored composition', () => {
+    const composed = renderActions({ look: look(), isOwner: true, currentUserId: 'user-1' });
+    expect(composed.result.current.canSaveVideo).toBe(true);
+    const playlistOnly = renderActions({
+      look: look({ downloadUrl: null }),
+      isOwner: true,
+      currentUserId: 'user-1',
+      activeMediaSource: null,
+    });
+    expect(playlistOnly.result.current.canSaveVideo).toBe(false);
+  });
+});

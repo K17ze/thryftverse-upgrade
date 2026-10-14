@@ -51,6 +51,11 @@ export interface LookMediaCarouselPage {
   /** Still image shown until the video renders its first frame (HLS
    *  sources take real time to buffer — a black viewport reads broken). */
   posterUri?: string | null;
+  /** This page's progressive file, when the backend published one. Not used
+   *  to render anything here: it travels with the page so the save affordance
+   *  can be about the video a person is looking at rather than about slide 0.
+   *  See hooks/lookdetail/publishedVideoSave.ts. */
+  downloadUrl?: string | null;
 }
 
 interface LookMediaCarouselProps {

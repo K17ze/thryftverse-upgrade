@@ -95,7 +95,9 @@ export default function LookDetailScreen() {
     fullscreenIndex,
     setFullscreenIndex,
     openFullscreen,
-    closeFullscreen } = useLookMedia(look, SCREEN_W);
+    closeFullscreen,
+    setActiveMediaIndex,
+    activeMediaSource } = useLookMedia(look, SCREEN_W);
 
   const {
     inspectTag,
@@ -122,7 +124,10 @@ export default function LookDetailScreen() {
     handleCreatorPress } = useLookDetailActions({
     look,
     isOwner,
-    currentUserId: currentUser?.id });
+    currentUserId: currentUser?.id,
+    // The video the person is looking at, when the hero presents one slide at
+    // a time: the row and the save are both planned for that media.
+    activeMediaSource });
 
   const [commentsVisible, setCommentsVisible] = useState(false);
 
@@ -202,6 +207,7 @@ export default function LookDetailScreen() {
           captionText={captionText}
           onFirstMediaLoad={reportFirstMedia}
           onFullscreenRequest={openFullscreen}
+          onMediaIndexChange={setActiveMediaIndex}
           tags={tags}
           onTagTap={handleTagTap}
           formatPrice={formatHotspotPrice}
@@ -253,6 +259,9 @@ export default function LookDetailScreen() {
     // reportFirstMedia feeds the hero carousel's first-decode telemetry hook
     reportFirstMedia,
     openFullscreen,
+    // Stable (useCallback with no deps). The hero reports which page is on
+    // screen and the save affordance follows it.
+    setActiveMediaIndex,
     analyticsEvent,
   ]);
 

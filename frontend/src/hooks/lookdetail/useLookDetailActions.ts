@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { deleteLookOnApi, repostLookOnApi, type LookApiItem } from '../../services/looksApi';
 import { savePublishedFileToDevice } from '../../services/publishedMediaSave';
-import { planPublishedVideoSave } from './publishedVideoSave';
+import { planPublishedVideoSave, type PublishedVideoSource } from './publishedVideoSave';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
 import { useAnalyticsEvent } from '../useAnalyticsEvent';
@@ -26,6 +26,12 @@ export interface UseLookDetailActionsOptions {
   look: LookApiItem | null;
   isOwner: boolean;
   currentUserId: string | undefined;
+  /** The media the person is looking at, where the hero presents one slide at
+   *  a time. The offer and the save are both planned for it, so the video a
+   *  person keeps is the one on screen rather than always the first one. Omit
+   *  it (or pass null) for a composition Look, whose media on stage is the
+   *  rendered artifact the Look itself carries. */
+  activeMediaSource?: PublishedVideoSource | null;
 }
 
 export interface UseLookDetailActionsResult {
@@ -62,6 +68,7 @@ export function useLookDetailActions({
   look,
   isOwner,
   currentUserId,
+  activeMediaSource,
 }: UseLookDetailActionsOptions): UseLookDetailActionsResult {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
@@ -111,10 +118,15 @@ export function useLookDetailActions({
   // stale state, and a state-only guard let a second download start. That was
   // measured here, not assumed. The state is for the row; the ref is the gate.
   const saveVideoRunning = useRef(false);
-  const canSaveVideo = planPublishedVideoSave(look, isOwner).ok;
+  // The media on screen when the hero shows one slide at a time; otherwise the
+  // Look's own published media. The plan is read once to decide whether the row
+  // exists and once again to do the work, from the same value, so a row can
+  // only ever be pressed when the file it implies is the file the plan names.
+  const saveSource: PublishedVideoSource | null = activeMediaSource ?? look;
+  const canSaveVideo = planPublishedVideoSave(saveSource, isOwner).ok;
 
   const handleSaveVideo = useCallback(async () => {
-    const plan = planPublishedVideoSave(look, isOwner);
+    const plan = planPublishedVideoSave(saveSource, isOwner);
     if (!look || !plan.ok) return; // a guard, not a message: the row is not there
     if (saveVideoRunning.current) return; // one save at a time
 
@@ -152,7 +164,7 @@ export function useLookDetailActions({
       setSaveVideoBusy(false);
       setOverflowVisible(false);
     }
-  }, [look, isOwner, haptic, show]);
+  }, [look, saveSource, isOwner, haptic, show]);
 
   const handleEdit = useCallback(() => {
     if (!look || !isOwner) return;
