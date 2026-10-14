@@ -527,7 +527,7 @@ export function MarketplaceChatCard({
                 scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Make an offer"
+                accessibilityLabel={t('commerce:offer.makeOffer')}
               >
                 <Text style={styles.shareSecondaryText}>Make offer</Text>
               </AnimatedPressable>
