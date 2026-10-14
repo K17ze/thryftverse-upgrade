@@ -15,6 +15,7 @@ import { useStore } from '../../store/useStore';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { reportLiveChatMessage, type LiveStreamChatMessage } from '../../services/liveShoppingApi';
+import { canReportChatMessage } from './livestreamUtils';
 
 interface LiveChatListProps {
   messages: LiveStreamChatMessage[];
@@ -35,20 +36,20 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
 
   const confirmReport = useCallback((item: LiveStreamChatMessage) => {
     Alert.alert(
-      t('chat.reportTitle', { defaultValue: 'Report this message?' }),
+      t('chat.reportTitle'),
       undefined,
       [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        { text: t('common:buttons.cancel'), style: 'cancel' },
         {
-          text: t('chat.reportAction', { defaultValue: 'Report' }),
+          text: t('chat.reportAction'),
           onPress: () => {
             const key = `rpt_live_${item.streamId}_${item.id}`;
             reportLiveChatMessage(item.streamId, item.id, 'other', undefined, key)
               .then((res) => {
                 Alert.alert(
                   res.ok
-                    ? t('chat.reportSuccess', { defaultValue: 'Report submitted. Thank you.' })
-                    : t('chat.reportFailed', { defaultValue: 'Could not submit the report. Try again.' }),
+                    ? t('chat.reportSuccess')
+                    : t('chat.reportFailed'),
                 );
               });
           },
@@ -67,14 +68,14 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
         </View>
       );
     }
-    const reportable = viewerUserId !== null && item.userId !== viewerUserId;
+    const reportable = canReportChatMessage(viewerUserId, item);
     return (
       <Pressable
         style={styles.chatRow}
         onLongPress={reportable ? () => confirmReport(item) : undefined}
         accessibilityRole="button"
         accessibilityLabel={`${item.userName}: ${item.message}`}
-        accessibilityHint={t('chat.reportHint', { defaultValue: 'Long-press to report this message' })}
+        accessibilityHint={reportable ? t('chat.reportHint') : undefined}
       >
         <Text style={styles.chatLine} numberOfLines={2}>
           {item.isSeller ? (

@@ -6,7 +6,7 @@
 
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { LiveKitConnectionState } from '../../platform/streaming/useLiveKitRoom';
-import type { LiveLot, LotStatus } from '../../services/liveShoppingApi';
+import type { LiveLot, LiveStreamChatMessage, LotStatus } from '../../services/liveShoppingApi';
 
 export type LiveStreamTranslate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -135,7 +135,25 @@ export function resolveStageCaption(args: {
   if (roomState === 'connecting' || roomState === 'reconnecting') {
     return t('video.connecting');
   }
-  if (roomState === 'error') return 'Video unavailable';
-  if (roomState === 'connected' && !hasRemoteVideo) return 'Waiting for host video…';
+  if (roomState === 'error') return t('video.unavailable');
+  if (roomState === 'connected' && !hasRemoteVideo) return t('video.waitingForHost');
   return null;
+}
+
+/**
+ * Whether a chat row may be reported.
+ *
+ * The long-press and the screen-reader hint that describes it have to agree, so
+ * the rule lives here next to the rest of the live-viewer mapping rules rather
+ * than inline in the list. A signed-in viewer can report another person's chat
+ * message: system, bid and purchase rows carry no author to report, and a
+ * viewer reporting their own message is not a report.
+ */
+export function canReportChatMessage(
+  viewerUserId: string | null | undefined,
+  message: Pick<LiveStreamChatMessage, 'userId' | 'type'>,
+): boolean {
+  if (!viewerUserId) return false;
+  if (message.type !== 'message') return false;
+  return message.userId !== viewerUserId;
 }

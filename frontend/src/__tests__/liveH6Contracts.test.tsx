@@ -447,3 +447,11 @@ describe('H-6 — pinned chat rendering (LiveChatList)', () => {
     expect(hasA11yLabel(renderer, 'Pinned message from')).toBe(false);
   });
 });
+
+// The report affordance on a chat row is not assertable in this harness:
+// react-native-web's FlatList measures the list before it renders any row, and
+// nothing in a node-environment render has a measured height, so a row never
+// appears in the tree (this file can only see what sits above the list, which
+// is why the pinned-message tests above work). The rule the row depends on —
+// who may report which message — is tested where it is defined, in
+// livestreamUtils.test.ts, and LiveChatList reads it from there.
