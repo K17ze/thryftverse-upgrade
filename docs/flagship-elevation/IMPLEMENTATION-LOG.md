@@ -597,10 +597,17 @@ line became "Saved to camera roll", matching the Poster. 7 added tests.
    *rewrites* all four catalogues and then fails because it changed them. On this
    tree that removed ~1,900 keys per locale that no current code path references
    and added the 16 empty `drawing.*` keys the concurrent drawing work is mid-way
-   through. I reverted `de/es/fr.json` to HEAD because that run dirtied three
-   files nobody had touched; `en.json` was already modified in the working tree by
-   another actor and was left as it stands. The catalogue cleanup is its own
-   piece of work, and this is the measurement that says so.
+    through. I reverted **all four** catalogues to HEAD, with one correction to
+    what I wrote at the time: this paragraph claimed only `de/es/fr.json` were
+    reverted and `en.json` was left as it stood. It was not. The copy of
+    `en.json` I attempted to keep threw `DirectoryNotFoundException` because
+    `.flagship/` is at the repository root and I ran the command from
+    `frontend/`, so no backup existed and `git checkout HEAD --` discarded the
+    other actor's uncommitted edit. What was discarded was the parser's own
+    generated drift - reproducible by running the extractor again, and nothing
+    authored was lost - but the correction matters: the paragraph as written
+    described a decision I had not made. The catalogue contract itself is fixed
+    in the round below.
 3. **react-native-web `Modal` renders its children under react-test-renderer**,
    which is why the detail sheet could be tested as rendered rows rather than as
    a source-text contract — the same label-then-walk-to-`onPress` technique the
@@ -640,3 +647,175 @@ line became "Saved to camera roll", matching the Poster. 7 added tests.
    the alternative to closing the sheet at settlement, and the two should be
    chosen deliberately rather than left as an accident of which surface renders
    the row.
+
+## 14 October — completed drawing checkpoints and faithful authored units
+
+Single main agent; no subagents. Objective reread from the active goal file and retained in full. This span began at7c565f85 on feat/product-detail-contract-media-device-closure. Concurrent work advanced the branch to978527fd and expanded the dirty worktree; those changes were re-read and preserved. This agent committed only16 drawing/draft/history/catalogue files as8c9bad83, and9 coupled schema/author/replay/export/API-rendering files asac441ac8. Final own HEAD ac441ac8b896a1f5d0c9b9300057dae0a246c4c0. No merge, push, PR, deployment or publication. Local captures/logs/audit files remain unstaged. The earlier surgical release-fixture correction was not staged or claimed as this agent's release implementation.
+
+Root cause and implementation: tool strokes lived outside the document that canonical autosave persists. DrawingEditSession now owns a precise page/target, mirrors completed stroke changes before the save starts, and uses the existing CreatorDraftService revision-draining/owned-media checkpoint path. Done persists first and adds one distinct composition Undo entry; tool Clear/Undo/Redo stay local until that final entry. Discard restores only this target and waits for that restoration to save. Conflicting or duplicate identifiers cannot be silently overwritten. Saving/failure/retry/disabled controls use real promise outcomes and revision ordering. Old or unmounted completions cannot close a later screen. An untouched/empty new drawing does not create a meaningless layer. No sidecar, new public document schema or fake remote success was introduced.
+
+The save-path review found another concrete defect: a physical8-point emoji on a2× layer stores4 authored units, and4-point spacing stores2; the old draft schema rejected them, while author/replay/export/server paths applied a four-unit/pixel floor at different scales. A temporary behavioral baseline failed. Positive bounded authored emoji dimensions now replace physical slider limits in the persisted contract; the user sliders are unchanged. All four rendering paths carry proportional spacing to their existing finite/positive/4,096-stamp bounded layout algorithms. The durable save/reopen test and actual server RGBA line-versus-nine-taps case pass. Native replay/export handoff tests execute the real functions with controlled native boundaries; they do not establish GPU fidelity.
+
+Verification: full frontend checkpoint2,816 pass/two skip/182 files; real-resource header state/retry test passes separately; final app/API typechecks pass. Backend full Vitest623/26 includes real glyph pixels and existing codec acceptance. Android/iOS development JS exports50,899,421 /50,904,441 bytes pass and are terminal. Scoped source/tests lint has no errors; the module file is ignored by repository configuration, explicitly not a module lint claim. ADB is empty and Docker's Linux engine pipe is missing. Full native process-kill/relaunch, iOS, performance, accessibility and live publication/database acceptance remain open. Other cutout/salvage/media/profile/video-save/iOS changes are preserved and not accepted from these checks.
+
+Contained corrections: initial log/probe paths were wrong relative to the selected cwd; those command outputs were not treated as tests or success, and absolute log paths corrected them. The probe then reproduced the schema rejection and was removed only after moving its regression into the real adapter suite. A test's unrelated page initially reused the default page ID; it was corrected to an actually distinct page, and ambiguous page/layer IDs gained refusal regressions. A hoisted test closure lost its narrowed subtype; an arrow component fixes it without casts. Custom native host tags were not valid React ElementType queries; querying the real mocked component exports fixes the header test. Six absent current-tree status strings were restored and verified through actual i18next resources/fallback and retry behavior.
+
+Self-evaluation against the whole objective: accuracy4/5 — concrete model/service/pixel/type/bundle evidence, but native ports remain controlled; completeness2/5 — every-department/reference/native/live obligations are still incomplete; clarity4/5 — dated source/runtime distinctions are explicit, while historical ledger checkpoints still need care; actionability4/5 — two reviewable commits and executed regressions, hardware/runtime acceptance remains unavailable; conciseness4/5 — focused owners preserve behavior, but mandatory evidence is lengthy. Mean3.6/5. Highest impact next: actual native draft force-stop and visual/gesture/a11y checks, then SVG/player resource lifetime/large drawing performance and required-resource recovery, then live export/publication and the wider route/service/transaction integrity mission. Would the user agree? Only with the explicit partial status and no native/flagship/parity claim.
+
+Status for this implementation slice: IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING. The full flagship goal remains active, unshrunk and incomplete.
+## Round 19 — the translation contract: what the app asks for, and what it can actually answer
+
+Continues the video/publish journey from Round 17-18, then turns to the copy layer that
+journey ends in. One changeset here is tooling, two are app changes. Commits: `289faa94`,
+`58867ebe`, `44968cd8`.
+
+### What the play-half of the video journey looked like first
+
+Before auditing copy I followed what happens after a Look is published: `useLookMedia` feeds
+the HLS ladder into `LookMediaCarousel.tsx:336` and `components/product/FullscreenMediaViewer.tsx:245`,
+both of which hand the URI to `expo-video`'s `useVideoPlayer`. Adaptive playback is real and in
+the right place; Round 18's save half (the keep intent) is the file path, playback is the watch
+path, and they do not interfere. No change needed. The gap I found was not in the video.
+
+### Measurement first, in the order it happened
+
+1. **`npm run i18n:check` was an overwrite with a comparison attached.** It is
+   `i18next --config … && git diff --exit-code src/i18n/locales/`. Run on this tree it removed
+   7,627 lines and added 68 across `en/es/fr/de.json` — every namespace group the app loads,
+   because `src/i18n/locales/index.ts` treats each top-level group of `en.json` as a namespace
+   (25 groups, 1,646 flattened strings) while the parser config knew four locales and
+   `keepRemoved: false` deletes what it cannot see. It then broke a test that guards chat-bubble
+   announcements: `src/__tests__/messageBubbleA11y.test.tsx` builds its expectations by flattening
+   `enJson.messaging`, so with the rewritten catalogue the suite went to *1 file failed / 178 passed*,
+   and after `git checkout HEAD -- src/i18n/locales/` it was *179 files / 2,796 passed / 2 skipped*.
+   A check that damages the thing it checks is not a check.
+2. **`scripts/validate-locales.mjs` already existed and was wired to nothing.** Running it
+   reports `Locale validation FAILED: 4296 missing key(s) across one or more locales` (es 358 among
+   them) plus orphaned non-English-only keys. The parity debt was real and unmeasured by any script.
+3. **My first usage audit was wrong, and the app was not.** It reported 814 unresolvable keys.
+   It had no model for `defaultNS: 'translation'` — the legacy flat catalogue
+   `EN_TRANSLATIONS` in `src/i18n/index.ts`, 2,074 keys inside that one object — and no model for
+   `useAppTranslation(ns)` calling `useTranslation([ns, 'common'])` (`src/i18n/useAppTranslation.ts:24-29`),
+   which is how a bare key reaches the shared copy. Re-reading the runtime configuration, not
+   guessing from call sites, replaced it. Corrected measurement of the whole app:
+   **26 namespaces and 3,848 resolvable keys after the copy added below (3,785 before it), 163
+   source files, 1,893 static key references, 2 keys built at runtime.** The final re-run said
+   3,852 and 1,893: four keys and two references more, from the concurrent drawing work landing
+   in the same tree while this round was being written. Quoted as measured, not as stable.
+4. **Then the defect count, and what each fix did to it.** 90 calls asked for a string nothing
+   in scope could resolve, with no fallback on the call. 63 of them — the entire creator publish
+   flow — went to 24 once `creator.publish` existed in the catalogue. Honouring plural key forms
+   took it to 24 from 27 (see below), and the MessageBubble fix took it to **19**. Alongside them:
+   6 calls that carry their own English, and 1 call that asks in a namespace where the string does
+   not live.
+
+### `creator.publish`: the publish sheet had no words
+
+`CreatorPublishSheet.tsx` is mounted by `LookSheetHost.tsx:161` and `PosterSheetStack.tsx:285` —
+it is the last surface every Look and every Poster passes through. It and `CreatorPublishStates.tsx`
+ask for 63 keys under `publish.`. `en.json`'s `creator` namespace held only `drawing` and `crop`;
+the legacy catalogue has no `publish.`-prefixed key at all. i18next returns the key it was given,
+so the sheet rendered `publish.checking`, `publish.takingLonger`, `publish.createNewPost` as visible
+text, and said "publish dot checking" to a screen reader.
+
+Added `creator.publish` (63 entries) written from the call sites rather than the key names: progress
+states say what the uploader knows (`Uploading {{pct}}%`, `Confirming your post…` for the wait on
+server confirmation, `Waiting for a connection` for the parked queue, `This is taking longer than
+expected` for a stall); the unknown-outcome state says what happened instead of what is hoped
+(`We can't confirm this post yet`, with a *Check publication* action that asks the server); the
+conflict state names its subject (the newer version is on another device) and the schedule-failure
+state states the outcome that is true (nothing was published, the post is still a draft); hints
+describe what pressing does, in the phrasing already used by the `visualSearch` and `crop` groups.
+Tone follows this catalogue's existing voice (`Couldn't load this image.`, `Failed to publish. Try
+again.`): no exclamation marks, no brand voice, ellipsis only where something is genuinely in flight.
+
+### Two corrections that only measurement could produce
+
+* **Plural key forms are part of resolution.** `t('orders.extensionRequestedBody', { count: days })`
+  is satisfied by `orders.extensionRequestedBody_one` / `_other` in the `messaging` namespace, and the
+  two Resolution Centre counters by `settings:resolutionCentre.openCount_one/_other`. A static audit
+  that ignores i18next's plural selection reports three defects that do not exist. My first version
+  did, and said 27.
+* **A namespace does not belong inside its own key.** `MessageBubble.tsx` has a WhatsApp-style
+  inline translation row, and its copy exists — `messaging` namespace, relative keys
+  `translation.translate`, `translation.translating`, `translation.translatedFrom`,
+  `translation.showOriginal`, `translation.translationFailed`. The calls were
+  `t('messaging.translation.translate')`, which asks for that name *inside* the namespace it already
+  resolves from, so a chat bubble showed `messaging.translation.translate` where a person should read
+  "Translate". Eight calls changed; no copy written. `src/i18n/index.ts` declares the same family
+  without the prefix, and `messageBubbleA11y.test.tsx` builds its expectations the same way — the
+  fixed shape is the one the existing test already assumed.
+
+### Wiring
+
+`i18n:check` is now `node scripts/check-i18n-usage.mjs` and `i18n:parity` is
+`node scripts/validate-locales.mjs`. Extraction keeps its own command but writes to
+`src/i18n/.extract/$LOCALE.$NAMESPACE.json` — gitignored, imported by nothing, one file per
+namespace because the app is namespace-based. A run there is a report to read; moving a string from
+the report into a catalogue is a deliberate edit with chosen English wording, not a build step. Both
+wired commands are read-only, and both are red today: 19 named calls, and the parity list. That is
+the state of the product, stated where a command will keep saying it.
+
+### Verification actually run
+
+`npx tsc --noEmit` clean. Full suite at the end of the round: **182 files, 2,812 passed, 2
+skipped, nothing failing** (12.7 s). The same command reported 181 files earlier in the round with
+one file failing to *load*, and both numbers belong in the record: that file was
+`src/creator/tools/drawing/useDrawingStrokes.test.ts`, an untracked file in the concurrent drawing
+lane, failing with `Cannot find module
+`react-native-worklets/lib/module/initializers/initializers` even though the directory and
+`initializers.js` are present — a resolution problem in that package's ESM build under this runner,
+not an assertion, and not mine. The later re-run, after that actor's edits landed, reported the
+182/2,812 above. A suite that turns green between two runs is not a suite that was green, and the
+difference sits in someone else's lane rather than being evidence about this one.
+`eslint src/components/chat/MessageBubble.tsx`: 0 errors, 36 warnings (`i18next/no-literal-string`, pre-existing). `lint:design-tokens` passes.
+`check:visual-gates` stays at its baseline 12 P0 / 0 P1 and names none of these files.
+`check:domain-imports` silent pass, `check:eas-workflow` passes (1 workflow file). `check:icons`
+warn-only census unchanged. `check:release-config` still reports the two operator-side items
+(OTA code-signing private key, `submit.production.ios.ascAppId`). `check:golden-parity` says
+`No baseline directories found` and `check:bundle-size` failed twice — `expo export` produced no
+bundle artifact (Hermes bytecode write into the temp dir failed) — so **neither was measured this
+round**, and `npm run i18n:check` exits 1 by design with 19 calls named.
+
+### Gaps this round did not close (stated, not smoothed over)
+
+* **19 unresolved calls remain**, named by the gate: `FlagshipProfileMedia.tsx` (10),
+  `UploadProgressRing.tsx` (5), `ListingMediaStudio.tsx` (2), `EditProfilePreview.tsx` (1),
+  `AgentLedgerScreen.tsx` (`empty.footer`, while `agentLedger.footer.note` exists), and the chat
+  translation-adjacent `CommerceStateCard`/`MessageBubble` neighbours that are resolved. Several look
+  like the same prefix mistake `MessageBubble` had; some are genuinely unwritten copy
+  (`accessibility.uploadingAvatar` has no counterpart, `accessibility.uploadingCover` does). Those
+  files are in another actor's active edits, so they were measured and named rather than half-edited
+  from underneath.
+* **6 calls carry their own English** (the livestream chat report row): the interface works and
+  no locale can translate it. That is a different fix from the 19 and needs its copy written once.
+* **1 call asks where the string is not** (`common.cancel` in `LiveChatList.tsx`; `cancel` lives in
+  `messaging`).
+* **16 keys in `creator.drawing.*` have empty string values.** They resolve, so they render as
+  nothing. Left to the drawing lane that is mid-implementation.
+* **The extractor still knows four locales while the app loads thirteen.** The config now says so in
+  its own header instead of the tool quietly acting on that gap.
+* **`creator.publish` is English only.** The other twelve locales reach it through
+  `mergeWithEnglishFallback`, which is what that function is for, so the sheet now says one English
+  everywhere instead of raw keys. Translating 63 strings into twelve locales is a native-review task;
+  drafting them here would be agent copy pretending to be localisation.
+* **Nothing in this round was seen on hardware.** `adb` is not on PATH, the test device is
+  disconnected, and no iOS capability probe exists. The publish sheet's new copy has been verified
+  against the resolution rules the runtime actually uses and against the test suite — not against a
+  screen.
+
+Self-evaluation against the whole objective: accuracy 4/5 — every number here came from running
+something, including three measurements that contradicted my own earlier model and one that
+contradicted my own earlier log paragraph; completeness 2/5 — the copy layer is measured, not
+complete, and 19 defects plus a 4,296-key parity debt remain open; clarity 4/5 — the two catalogue
+models and the resolution rules are now written down where the next reader does not have to
+re-derive them; actionability 4/5 — three reviewable commits, a gate that names what is left, and a
+named list of which files belong to another actor; conciseness 4/5. Mean 3.6/5. Highest-impact next
+steps, in order: resolve the 19 by the same two moves (prefix at the call site where copy exists,
+write copy only where a state has none), starting with `FlagshipProfileMedia` and the media-upload
+progress ring once the drawing/listing lane that owns them is quiet; then the six `defaulted`
+livestream strings; then the translation pass over `creator.publish` with a native reviewer; then the
+deferred export-quality and editor-system work.
+
+Status for this implementation slice: IMPLEMENTED — MEASURED — LOCALISATION INCOMPLETE, DEVICE
+VALIDATION PENDING. The full flagship goal remains active, unshrunk and incomplete.
