@@ -1,10 +1,10 @@
 /**
  * withLiveKit — config plugin for @livekit/react-native.
  *
- * The package ships no bundled Expo plugin (the official one lives in a
- * separate package, @livekit/react-native-expo-plugin, which is not a
- * dependency), so this local plugin performs the native wiring the SDK
- * needs under Expo CNG:
+ * Supplement the official LiveKit and WebRTC plugins registered in
+ * app.config.js with the application's permissions and background modes.
+ * Native SDK initialization belongs to those official integrations; this
+ * plugin does not initialize the SDK or replace its lifecycle listeners.
  *
  *  - Android manifest: audio-routing and connectivity permissions the
  *    LiveKit/WebRTC stack requires (CAMERA + RECORD_AUDIO are already

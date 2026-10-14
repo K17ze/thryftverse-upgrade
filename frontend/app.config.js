@@ -133,11 +133,13 @@ module.exports = function ({ config }) {
     // react-native-haptic-feedback — Core Haptics (no native changes, but
     // registered for Expo CNG compatibility).
     ['react-native-haptic-feedback', {}],
-    // LiveKit — @livekit/react-native ships no bundled Expo plugin (the
-    // official one is a separate package we don't depend on), so the local
-    // plugin performs the manifest/Info.plist wiring the SDK needs:
-    // Android audio-routing/bluetooth permissions, iOS audio background
-    // modes.
+    // The official integrations initialize LiveKit's native audio/video
+    // lifecycle. JS registerGlobals alone cannot initialize the Android ADM
+    // or the iOS audio session, including during React Native reloads.
+    '@livekit/react-native-expo-plugin',
+    '@config-plugins/react-native-webrtc',
+    // Retain the app's audio-routing permissions and broadcast background
+    // modes alongside the SDK-owned initialization.
     require('./plugins/withLiveKit'),
   ];
 
