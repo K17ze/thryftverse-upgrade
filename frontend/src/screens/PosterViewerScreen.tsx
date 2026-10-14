@@ -77,8 +77,10 @@ import { safeValidateDocument, type CreatorDocument, type CreatorLayer } from '.
 import { pageWithRenderedMedia } from '../creator/export/renderedViewDocument';
 import { CreatorCanvas } from '../creator/studio/CreatorCanvas';
 import * as Clipboard from 'expo-clipboard';
-import * as MediaLibrary from 'expo-media-library/legacy';
-import * as FileSystem from 'expo-file-system/legacy';
+import {
+  isAdaptivePlaylistUri,
+  savePublishedFileToDevice,
+} from '../services/publishedMediaSave';
 import { Sentry } from '../platform/monitoring';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ApiRequestError } from '../lib/apiClient';
@@ -687,15 +689,16 @@ export default function PosterViewerScreen() {
   };
 
   // Save the published frame to the camera roll (Edits/Snap export parity).
-  // Downloads the baked `mediaUrl` artifact — exactly what was published —
-  // then saves via MediaLibrary. Requires media-library write permission;
-  // on denial we surface an honest toast rather than silently failing.
+  // The device work — permission, download, library write, and the rule that an
+  // adaptive playlist is not a file anyone can keep — lives in
+  // `services/publishedMediaSave`, which the Look detail uses for the same
+  // action. This surface decides the wording and reports the outcome honestly.
   const handleSaveToCameraRoll = async () => {
     // Prefer the progressive MP4 — mediaUrl may be an m3u8 playlist for
     // processed/rendered video, which saves as playlist text, not video.
     const uri = activeFrame?.downloadUrl ?? activeFrame?.mediaUrl;
     if (!uri) return;
-    if (/\.m3u8(\?|#|$)/i.test(uri)) {
+    if (isAdaptivePlaylistUri(uri)) {
       // Adaptive playlist with no progressive fallback on the row (e.g.
       // frames published before download_media_url existed) — saving it
       // would store playlist text, not a playable video.
@@ -703,23 +706,23 @@ export default function PosterViewerScreen() {
       return;
     }
     haptic.light();
-    try {
-      const perm = await MediaLibrary.requestPermissionsAsync(true);
-      if (!perm.granted) {
-        show('Allow photo access to save', 'info');
-        return;
-      }
-      const isVideo = activeFrame?.mediaType === 'video' || isVideoUrl(uri);
-      const ext = isVideo ? 'mp4' : 'jpg';
-      const dest = `${FileSystem.cacheDirectory}thryft-save-${activeFrame?.id ?? Date.now()}.${ext}`;
-      const downloaded = await FileSystem.downloadAsync(uri, dest);
-      await MediaLibrary.saveToLibraryAsync(downloaded.uri);
+    const isVideo = activeFrame?.mediaType === 'video' || isVideoUrl(uri);
+    const ext = isVideo ? 'mp4' : 'jpg';
+    const result = await savePublishedFileToDevice({
+      uri,
+      fileName: `thryft-save-${activeFrame?.id ?? Date.now()}.${ext}`,
+    });
+    if (result.ok) {
       show('Saved to camera roll', 'success');
       haptic.light();
-    } catch (err) {
-      Sentry.captureException?.(err);
-      show('Could not save media', 'error');
+      return;
     }
+    if (result.cause === 'permission_denied') {
+      show('Allow photo access to save', 'info');
+      return;
+    }
+    Sentry.captureException?.(new Error(`poster media save ${result.cause}: ${result.detail ?? 'no detail'}`));
+    show('Could not save media', 'error');
   };
 
   // Consolidated "more" menu. Archive, delete, and
