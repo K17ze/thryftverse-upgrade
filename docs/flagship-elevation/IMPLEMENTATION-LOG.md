@@ -986,3 +986,75 @@ Status for this implementation slice: IMPLEMENTED — MEASURED — DEVICE VALIDA
 **Next, in order.** The remaining 72 mechanical rewrites: two files are still fully convertible (`screens/GroupChatScreen.tsx` 3 keys in `messaging`, `components/wallet/WalletSubBalanceSection.tsx` 6 in `commerce`), then the partially convertible clusters (listing 39, commerce 27 remaining) where a file needs some copy written and some rewritten, and the converter must be run per file with its refusals read. The 13 misplaced screen-reader findings now have a proven route — add `useAppTranslation(ns)` in the file and call the copy its owner already holds (`ChatComposer` 4 and `ChatMessageItem` 1 → `messaging`; `SellScreen` 4, `CreateAuctionScreen` 2, `ManageListingScreen` 1 → `listing`) — with two wordings left as decisions rather than folded in: `"Go back"` against `common:navigation.back`, which the app writes as "Back", and `ListingAnalyticsDetail`'s hint whose only copy sits in `messaging:inbox`. Then the 597 keys that need copy in twelve locales, the 146 uncatalogued screen-reader wordings (largest clusters `agents/AgentStudio*`, `chat/ChatComposerBar`), the 65 assembled labels through the interpolated-key pattern, then `LookDetailScreen`'s own 13 findings, the fullscreen viewer's save affordance, and the deferred export-quality measurement.
 
 Status for this implementation slice: IMPLEMENTED — MEASURED — DEVICE VALIDATION PENDING, LOCALISATION INCOMPLETE. The full flagship goal remains active, unshrunk and incomplete.
+
+## 15 October 2026 — round 26: the gate was blind to 28 files, and the wallet's money labels stopped being English
+
+Commits: `c8019d29` (audit capability), `e78bbf72` (wallet conversion + acceptance test).
+
+**What was investigated.** The i18n audit found translate calls by matching `t(`. Two
+naming forms exist in this app: `const { t } = useAppTranslation('listing')` and
+`const { t: ts } = useAppTranslation('settings')` / `const { t: tt } = useAppTranslation('myProfile')`.
+The second form is used by 28 files - the whole settings and my-profile area - because
+those screens import a second translate helper alongside the hook. The audit skipped all
+28. Nothing it ever reported about those screens had been measured.
+
+**What the corrected gate found, and what it got wrong first.** Adding
+`translateAliases(src)` and using it in the literal-key, conditional-key, template and
+accessibility scanners brought those files into the audit. The first run reported 27 new
+hardcoded screen-reader findings. Every one was a false positive:
+`accessibilityLabel={ts('rows.deleteAccount')}` is translated copy, and an accessibility
+scanner that knows only `t(` cannot see the call, so it reads the key string as English
+written into JSX. Teaching the same function the aliases took the tree from 187 findings
+back to 161. What is genuinely new is 2 hardcoded labels and 2 assembled labels in the
+my-profile files - small, real, and now on the list because the gate can see them.
+
+**The migration plan stopped hiding unfinished work.** It listed the keys of files whose
+only reachable namespace was the flat table, so a file part-way through the move left the
+plan the moment part of its copy was converted - a plan that shrinks when work is done,
+for the wrong reason. It is now per key: every lookup nothing but the flat table answers,
+with each row marked `mid-migration` when the file already reaches a namespace and still
+asks this for the rest. Current: 665 lookups across 62 files, 3 mid-migration, 66
+convertible by a one-character rewrite, 599 needing copy written.
+
+**The product change.** `WalletSubBalanceSection` had seven calls against the flat table.
+In Japanese a person reading their own balance saw "Withdrawable" and "Reserved for
+orders" while `出金可能` and `注文用に予約済み` already exist in the commerce catalogue, and in
+German `Withdrawable` where `Abhebbar` exists. `src/__tests__/i18nNamespaceBridge.test.ts`
+now asserts both sides of that at `ja`, and `Abhebbar` at `de`, before asserting the
+source no longer imports the flat helper. Five tests, passing. Measured after the change:
+duplicate-copy 75 → 66 calls across 17 → 15 files; files that can only see the flat
+table 61 → 59; `i18n:parity` 5,484 unchanged - a rename never writes a translation, and
+599 keys still need one.
+
+**Left deliberately uncommitted.** `GroupChatScreen.tsx` was converted in the same run (5
+`messaging.*` calls, plus the memoized callback that had to list `t`) and its diff
+against HEAD is 178 lines, almost all of it another lane's uncommitted feature work -
+new-message tracker, scroll-to-bottom, offline banner, upload retry. Committing it would
+put their change in my message. The conversion is in the working tree for that lane, and
+the `t` dependency is verified by lint rather than claimed.
+
+**Two things this round surfaced about other lanes, stated rather than absorbed.**
+`src/creator/publish/CreatorPublishReview.tsx` calls 44 keys - `publish.review.*` - that
+exist in no namespace and not in the flat table, with `useAppTranslation('creator')` as
+its only helper; those strings render as key text today in an uncommitted file. Checked
+against both catalogues before saying so. And the converted callback in `GroupChatScreen`
+also omits `conversationId` and six `styles.*` members from its dependency array, which
+was true before this change and is that lane's to decide.
+
+**Gates.** `tsc` exit 0. 193 test files, 2,880 tests passing (2 skipped); the audit
+fixture suite is 11 tests and covers both directions of the alias behaviour. design-tokens
+pass, domain-imports pass. Visual gates 12 P0 / 0 P1 / 128 warnings - the 12 P0 are the
+placeholder screenshot baselines that have been open through this campaign; the one
+warning naming a file this round read is in `creator/tools/drawing`, not here. Because
+the whole-tree i18n audit fails on the 44 dead keys in the other lane's file, this
+round's own audit readings were taken with `--src` scoped to the lanes under change:
+settings 0 dead / 0 hardcoded after the correction, my-profile 0 dead / 1 hardcoded / 2
+assembled, creator/publish 44 dead.
+
+**Next.** The remaining 66 convertible lookups sit in files that need both mechanisms at
+once (`SellScreen` 27, the rest of the edit-listing cluster 13, `WalletScreen` and the
+wallet sections 21, `ChatMessageItem`/`ChatComposer` 3) - the converter needs a partial
+mode that keeps the flat helper beside the hook, which the mid-migration tracking now
+makes measurable. Then the 13 misplaced screen-reader findings, whose owners' copy is
+already written and uncalled. Then the 599 keys that need copy in 12 locales, which is a
+copy programme and not a rename.
