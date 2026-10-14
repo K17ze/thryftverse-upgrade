@@ -47,6 +47,14 @@
  *               ("Look media, " + n + " images"). Screen readers hear English
  *               whatever the locale is, and the plural decision lives in code.
  *               Counted, with examples.
+ *   legacy-only a file whose only reachable namespace is the flat table in
+ *               src/i18n/index.ts. Its keys resolve, so it is not a defect and
+ *               is not failed. It is reported because that file cannot see the
+ *               namespaced catalogues where most of this app's copy is written
+ *               and translated into 13 languages, which is the mechanical reason
+ *               a screen can look like it has untranslatable copy while the
+ *               wording already exists somewhere it cannot reach. A migration
+ *               list, not a verdict.
  *
  * The two a11y classes are deliberately complementary to the lint rule rather
  * than a second copy of it: the lint rule covers JSX text and non-excluded
@@ -334,6 +342,7 @@ const audit = {
   staticReferences: 0,
   dynamic: [],
   noNamespaceInScope: [],
+  legacyOnly: [],
   dead: [],
   defaulted: [],
   wrongNamespace: [],
@@ -349,6 +358,12 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
   audit.filesRead += 1;
   const reachable = reachableNamespaces(src);
   if (reachable.size === 0) audit.noNamespaceInScope.push(rel);
+  // A file that reaches only the legacy namespace resolves its keys against the
+  // flat table in src/i18n/index.ts. That is not a broken lookup, but the
+  // namespaced catalogues - where most of this app's copy now lives, translated
+  // into 13 languages - are invisible to it, and its own strings look
+  // untranslatable to anyone reading the namespaces. Counted as a migration list.
+  if (reachable.size === 1 && reachable.has(DEFAULT_NS)) audit.legacyOnly.push(rel);
 
   /**
    * Classify one literal key against the namespaces this file can reach.
@@ -434,6 +449,10 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
       key: suggestion ? suggestion.key : null,
       existsIn: suggestion ? suggestion.ns : null,
       unreachable: suggestion ? suggestion.unreachable === true : false,
+      // A misplaced finding is only actionable if it also says what the file can
+      // reach: the choice is between giving this file the namespace that owns the
+      // wording and moving the wording to a namespace both can reach.
+      reachableIn: [...reachable],
     });
   }
   for (const item of a11y.assembled) {
@@ -468,6 +487,7 @@ if (process.argv.includes('--json')) {
     dynamic: audit.dynamic,
     hardcodedAccessibilityCopy: a11yCopy,
     assembledAccessibilityCopy: a11yAssembled,
+    filesReadingOnlyTheLegacyCatalogue: [...new Set(audit.legacyOnly)].sort(),
     filesWithNoNamespaceInScope: audit.noNamespaceInScope,
   }, null, 2));
   process.exit(dead.length > 0 ? 1 : 0);
@@ -499,7 +519,7 @@ for (const r of a11yCallable.slice(0, 12)) {
 }
 if (a11yCallable.length > 12) console.log('  ... ' + (a11yCallable.length - 12) + ' more');
 for (const r of a11yMisplaced.slice(0, 8)) {
-  console.log(`  - ${r.file}:${r.line} ${r.prop} "${clip(r.text)}" exists only in [${r.existsIn}]`);
+  console.log(`  - ${r.file}:${r.line} ${r.prop} "${clip(r.text)}" exists only in [${r.existsIn}]; this file reaches [${r.reachableIn.join(',') || 'nothing'}]`);
 }
 if (a11yMisplaced.length > 8) console.log('  ... ' + (a11yMisplaced.length - 8) + ' more');
 for (const r of a11yUnwritten.slice(0, 12)) {
@@ -515,6 +535,14 @@ for (const r of a11yAssembled.slice(0, 10)) {
 }
 if (a11yAssembled.length > 10) console.log('  ... ' + (a11yAssembled.length - 10) + ' more');
 console.log('');
+const legacyOnlyFiles = [...new Set(audit.legacyOnly)].sort();
+if (legacyOnlyFiles.length > 0) {
+  console.log('legacy-catalogue-only - ' + legacyOnlyFiles.length + ' file(s) whose only reachable namespace is the flat table in src/i18n/index.ts. Their keys still resolve, but the namespaced catalogues - where most of this app\'s copy is written and translated into 13 languages - are invisible to them, which is why a screen can appear to have untranslatable copy while the wording exists elsewhere:');
+  for (const f of legacyOnlyFiles) console.log('  - ' + f);
+  console.log('  not a broken lookup, and not failed: this is a migration list.');
+  console.log('');
+}
+
 if (audit.noNamespaceInScope.length > 0) {
   console.log(audit.noNamespaceInScope.length + ' file(s) call t() with no hook in scope; they were audited against every namespace.');
   console.log('');

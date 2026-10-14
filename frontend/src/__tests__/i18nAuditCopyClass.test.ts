@@ -84,6 +84,25 @@ const NEVER_TRANSLATES = [
   '',
 ].join('\n');
 
+/**
+ * A file whose only reachable namespace is the flat table in src/i18n/index.ts.
+ * Its keys resolve, and the wording its label hardcodes exists in a catalogue it
+ * cannot see - which is the mechanical reason a screen looks like it has
+ * untranslatable copy.
+ */
+const LEGACY_ONLY = [
+  "import React from 'react';",
+  "import { Pressable } from 'react-native';",
+  "import { t } from '../../../src/i18n';",
+  '',
+  'export function LegacyRow() {',
+  '  return (',
+  `    <Pressable accessibilityLabel="Close picker" onPress={() => t('aiListing.a11y.closePicker')} />`,
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 type Finding = {
   file: string;
   line: number;
@@ -92,6 +111,7 @@ type Finding = {
   key: string | null;
   existsIn: string | null;
   unreachable: boolean;
+  reachableIn: string[];
 };
 
 type AuditJson = {
@@ -99,6 +119,7 @@ type AuditJson = {
   dead: unknown[];
   hardcodedAccessibilityCopy: Finding[];
   assembledAccessibilityCopy: { file: string; line: number; prop: string; text: string }[];
+  filesReadingOnlyTheLegacyCatalogue: string[];
 };
 
 describe('the hardcoded screen-reader copy class', () => {
@@ -109,6 +130,7 @@ describe('the hardcoded screen-reader copy class', () => {
     writeFileSync(join(dir, 'TranslatingRow.tsx'), TRANSLATING_ROW);
     writeFileSync(join(dir, 'NestedReceipt.tsx'), NESTED_RECEIPT);
     writeFileSync(join(dir, 'NeverTranslates.tsx'), NEVER_TRANSLATES);
+    writeFileSync(join(dir, 'LegacyOnly.tsx'), LEGACY_ONLY);
 
     const stdout = execFileSync(process.execPath, [SCRIPT, '--json', '--src', dir], {
       cwd: FRONTEND_ROOT,
@@ -118,7 +140,9 @@ describe('the hardcoded screen-reader copy class', () => {
   }, 30_000);
 
   it('reads only the files that already translate', () => {
-    expect(audit.filesRead).toBe(2);
+    // 3 = the two that call t() through a hook, plus the one that calls the
+    // module-level t. NeverTranslates.tsx holds the same literal and is skipped.
+    expect(audit.filesRead).toBe(3);
     const files = new Set(audit.hardcodedAccessibilityCopy.map((f) => f.file.split('/').pop()));
     expect([...files]).toEqual(
       expect.arrayContaining(['TranslatingRow.tsx', 'NestedReceipt.tsx']),
@@ -126,6 +150,20 @@ describe('the hardcoded screen-reader copy class', () => {
     expect(audit.hardcodedAccessibilityCopy.some((f) => f.file.endsWith('NeverTranslates.tsx'))).toBe(false);
     // And the fixtures do not manufacture dead keys either.
     expect(audit.dead).toEqual([]);
+  });
+
+  it('names a file that can only see the legacy catalogue, and the copy it cannot reach', () => {
+    expect(audit.filesReadingOnlyTheLegacyCatalogue.map((f) => f.split('/').pop())).toEqual(['LegacyOnly.tsx']);
+
+    // Its label hardcodes wording that the shared catalogue does hold. The audit
+    // says both halves: the key, and that this file cannot reach it.
+    const finding = audit.hardcodedAccessibilityCopy.find(
+      (f) => f.file.endsWith('LegacyOnly.tsx') && f.text === 'Close picker',
+    );
+    expect(finding).toBeTruthy();
+    expect(finding!.key).toBe('common:accessibility.closePicker');
+    expect(finding!.unreachable).toBe(true);
+    expect(finding!.reachableIn).toEqual(['translation']);
   });
 
   it('names the key when the wording is already copy the file can call', () => {
