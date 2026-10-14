@@ -12,6 +12,7 @@ import { useProjectStore } from './context/useProjectStore';
 import { useUploadReconcile } from './context/useUploadReconcile';
 import { useDocumentBootstrap } from './context/useDocumentBootstrap';
 import { useAutosave } from './context/useAutosave';
+import { DrawingEditSession, type DrawingLayer } from '../core/projectStore/DrawingEditSession';
 import { useDocumentOps } from './context/useDocumentOps';
 import { useLayerOps } from './context/useLayerOps';
 import { usePageOps } from './context/usePageOps';
@@ -80,6 +81,7 @@ export interface CreatorContextValue {
   retryAutosave: () => Promise<void>;
 
   saveDraft: () => Promise<void>;
+  beginDrawingEdit: (pageId: string, layer: DrawingLayer, editingExisting: boolean) => DrawingEditSession;
   loadDraft: (id: string) => Promise<boolean>;
 
   clipboard: CreatorLayer | null;
@@ -300,6 +302,23 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     lastSavedDocRef,
   });
 
+  const beginDrawingEdit = useCallback((pageId: string, layer: DrawingLayer, editingExisting: boolean) =>
+    new DrawingEditSession({
+      read: () => documentRef.current,
+      preview: (next) => {
+        documentRef.current = next;
+        setDocumentState(next);
+        setIsDirty(true);
+      },
+      persist: saveDraft,
+      commit: (next, label) => {
+        pushHistory(next, label, false);
+        setSelectedLayerId(layer.id);
+        if (editingExisting) CreatorAnalytics.layerTransform(next.type, 'draw');
+        else CreatorAnalytics.layerAdd(next.type, 'draw');
+      },
+    }, pageId, layer, editingExisting), [saveDraft, pushHistory, setSelectedLayerId]);
+
   const {
     updateMetadata,
     updateMetadataLive,
@@ -466,6 +485,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       redo,
       retryAutosave,
       saveDraft,
+      beginDrawingEdit,
       loadDraft,
       clipboard,
       copyLayer,
@@ -541,6 +561,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       redo,
       retryAutosave,
       saveDraft,
+      beginDrawingEdit,
       loadDraft,
       clipboard,
       copyLayer,

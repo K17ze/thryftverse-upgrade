@@ -2094,6 +2094,12 @@
   },
   "creator": {
     "drawing": {
+      "saving": "Saving drawing…",
+      "saved": "Saved on this device",
+      "saveFailed": "Last drawing save failed",
+      "discardFailed": "Last discard save failed",
+      "retrySave": "Retry save",
+      "retrySaveHint": "Retries saving the drawing on this device",
       "changed": "This frame changed. Close and reopen drawing to continue.",
       "done": "Done",
       "doneHint": "Keeps the drawing in your composition and exits",

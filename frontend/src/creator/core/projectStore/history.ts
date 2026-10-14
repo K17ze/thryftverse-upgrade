@@ -18,10 +18,10 @@ export class HistoryStack {
     this.undoStack = [{ document: initialDoc, label: 'Initial state', timestamp: Date.now() }];
   }
 
-  push(doc: CreatorDocument, label: string): void {
+  push(doc: CreatorDocument, label: string, coalesce = true): void {
     const now = Date.now();
     const top = this.undoStack[this.undoStack.length - 1];
-    if (top.label === label && now - top.timestamp < COALESCE_WINDOW_MS) {
+    if (coalesce && top.label === label && now - top.timestamp < COALESCE_WINDOW_MS) {
       top.document = doc;
       top.timestamp = now;
     } else {

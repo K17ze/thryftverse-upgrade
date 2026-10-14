@@ -5,6 +5,8 @@ import { CreatorDraftService } from './drafts';
 import { ProjectStore } from './ProjectStore';
 import { AssetRegistry } from './AssetRegistry';
 import { CrashJournal } from './CrashJournal';
+import { DrawingEditSession } from './DrawingEditSession';
+import { CreatorLayerSchema } from './composition';
 
 const disk = vi.hoisted(() => ({
   files: new Map<string, string>(),
@@ -68,6 +70,28 @@ describe('native draft durability', () => {
     vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) => index.get(key) ?? null);
     vi.mocked(AsyncStorage.setItem).mockImplementation(async (key, value) => { index.set(key, value); });
     vi.mocked(AsyncStorage.removeItem).mockImplementation(async (key) => { index.delete(key); });
+  });
+
+  it('reopens completed in-tool strokes and owned media before Done is pressed', async () => {
+    let document = createEmptyDocument('look');
+    const source = 'file:///cache/drawing-photo.jpg'; disk.files.set(source, 'original-photo');
+    document.pages[0].layers = [createLayer('media', { mediaUri: source, mediaType: 'image' })];
+    const layer = CreatorLayerSchema.parse({ id: 'ink', type: 'draw', width: 1, height: 1,
+      payload: { strokes: [{ points: [{ x: 0.2, y: 0.6 }], width: 8, color: '#ffffff', tool: 'pen', sourceWidth: 360 }] } });
+    if (layer.type !== 'draw') throw new Error('Expected drawing');
+    const commit = vi.fn();
+    const session = new DrawingEditSession({ read: () => document, preview: next => { document = next; },
+      persist: () => CreatorDraftService.saveDraft(document), commit }, document.pages[0].id, { ...layer, payload: { ...layer.payload, strokes: [] } }, false);
+    session.preview(layer); await session.checkpoint();
+    disk.files.delete(source);
+    const reopened = (await CreatorDraftService.loadDraft(document.id))!;
+    const media = reopened.pages[0].layers.find(item => item.type === 'media');
+    if (media?.type !== 'media') throw new Error('Expected owned media');
+    expect(disk.files.get(media.payload.mediaUri)).toBe('original-photo');
+    expect(reopened.pages[0].layers.find(item => item.type === 'draw')).toEqual(layer);
+    expect(commit).not.toHaveBeenCalled();
+    await session.discard();
+    expect((await CreatorDraftService.loadDraft(document.id))!.pages[0].layers.some(item => item.type === 'draw')).toBe(false);
   });
 
   it('reopens editable media after its source cache and legacy JSON are removed', async () => {

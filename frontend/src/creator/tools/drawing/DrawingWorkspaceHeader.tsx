@@ -6,11 +6,13 @@ import { Space } from '../../../theme/designTokens';
 import { CreatorIconButton } from '../../controls';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
+import type { DrawingPersistence } from './useDrawingPersistence';
 
 interface DrawingWorkspaceHeaderProps {
   topInset: number;
   ready: boolean;
   hiddenPreview: boolean;
+  persistence: Pick<DrawingPersistence, 'status' | 'busy' | 'failedAction' | 'retry'>;
   onClose: () => void;
   onDone: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
@@ -20,6 +22,7 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
   topInset,
   ready,
   hiddenPreview,
+  persistence,
   onClose,
   onDone,
   onLayout,
@@ -31,24 +34,55 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
     <View style={[styles.topBar, { paddingTop: topInset + Space.xs }]} onLayout={onLayout}>
       <CreatorIconButton
         icon="close"
+        disabled={persistence.busy}
         onPress={onClose}
         accessibilityLabel={t('drawing.close')}
         accessibilityHint={t('drawing.closeHint')}
       />
-      {hiddenPreview && (
-        <Text
-          style={[
-            styles.fallbackText,
-            { flex: 1, marginHorizontal: Space.sm, textAlign: 'center' },
-          ]}
-          accessibilityHint={t('drawing.hiddenPreviewHint')}
-        >
-          {t('drawing.hiddenPreview')}
-        </Text>
-      )}
+      <View style={{ flex: 1, marginHorizontal: Space.sm }}>
+        {hiddenPreview && (
+          <Text
+            style={[styles.fallbackText, { textAlign: 'center' }]}
+            accessibilityHint={t('drawing.hiddenPreviewHint')}
+          >
+            {t('drawing.hiddenPreview')}
+          </Text>
+        )}
+        {persistence.status === 'failed' ? (
+          <PressScale
+            onPress={persistence.retry}
+            accessibilityLabel={`${t(persistence.failedAction === 'discard' ? 'drawing.discardFailed' : 'drawing.saveFailed')}. ${t('drawing.retrySave')}`}
+            accessibilityHint={t('drawing.retrySaveHint')}
+            style={{ minHeight: 44, justifyContent: 'center' }}
+          >
+            <Text
+              accessibilityRole="alert"
+              style={[styles.fallbackText, { color: colors.danger, textAlign: 'center' }]}
+            >
+              {t(
+                persistence.failedAction === 'discard'
+                  ? 'drawing.discardFailed'
+                  : 'drawing.saveFailed',
+              )}
+            </Text>
+            <Text style={[styles.fallbackText, { color: colors.brand, textAlign: 'center' }]}>
+              {t('drawing.retrySave')}
+            </Text>
+          </PressScale>
+        ) : (
+          persistence.status !== 'idle' && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.fallbackText, { textAlign: 'center' }]}
+            >
+              {t(persistence.status === 'saving' ? 'drawing.saving' : 'drawing.saved')}
+            </Text>
+          )
+        )}
+      </View>
       <PressScale
         disabled={!ready}
-        accessibilityState={{ disabled: !ready }}
+        accessibilityState={{ disabled: !ready, busy: persistence.busy }}
         accessibilityLabel={t('drawing.done')}
         accessibilityHint={t('drawing.doneHint')}
         onPress={onDone}

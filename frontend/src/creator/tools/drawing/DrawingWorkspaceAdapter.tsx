@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -6,14 +6,14 @@ import { createStableId } from '../../../utils/createStableId';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { baseLayer } from '../../core/projectStore/composition/baseLayer';
 import { DrawingWorkspace } from './DrawingWorkspace';
-import type { DrawingDocument } from './DrawingTypes';
-import { compositionDrawingStrokes, workspaceDrawing } from './drawingDocumentAdapter';
+import { workspaceDrawing } from './drawingDocumentAdapter';
+import { useCreator } from '../../studio/CreatorContext';
+import { useDrawingPersistence } from './useDrawingPersistence';
 import { drawingAuthoringSize, type DrawLayer } from './drawingViewport';
 import type { DrawingScene } from './DrawingCompositionStage';
 
 interface DrawingWorkspaceAdapterProps {
   onClose: () => void;
-  onAddLayer: (layer: CreatorLayer) => void;
   editingLayer?: CreatorLayer | null;
   scene?: DrawingScene;
 }
@@ -51,8 +51,8 @@ function DrawingEditorSession({
   scene: incomingScene,
   editingLayer,
   onClose,
-  onAddLayer,
 }: DrawingWorkspaceAdapterProps & { scene: DrawingScene }) {
+  const { beginDrawingEdit } = useCreator();
   // Capture the page/playhead at entry. A precision drawing session must not
   // follow a playing timeline or silently switch to a different page.
   const [scene] = useState(() => ({
@@ -75,6 +75,8 @@ function DrawingEditorSession({
           payload: { strokes: [], opacity: 1 },
         },
   );
+  const [editSession] = useState(() => beginDrawingEdit(scene.page.id, layer, editingExisting));
+  const persistence = useDrawingPersistence(editSession, layer, onClose);
   useEffect(() => {
     scene.playbackClock?.pause();
     if (scene.currentTimeMs !== undefined) scene.playbackClock?.seek(scene.currentTimeMs);
@@ -88,25 +90,15 @@ function DrawingEditorSession({
     incomingScene.document.id === scene.document.id &&
     incomingScene.page.id === scene.page.id &&
     incomingScene.document.canvas.aspectRatio === scene.document.canvas.aspectRatio &&
-    (editingExisting
-      ? editingLayer?.id === layer.id && incomingScene.page.layers.some((item) => item === layer)
-      : editingLayer?.type !== 'draw');
-  const handleCommit = useCallback(
-    (drawing: DrawingDocument) => {
-      if (!sessionCurrent) return;
-      onAddLayer({
-        ...layer,
-        payload: { ...layer.payload, strokes: compositionDrawingStrokes(drawing) },
-      });
-      onClose();
-    },
-    [layer, onAddLayer, onClose, sessionCurrent],
-  );
+    editSession.isCurrent() &&
+    (editingExisting ? editingLayer?.id === layer.id : editingLayer?.type !== 'draw');
   return (
     <DrawingWorkspace
       visible
-      onClose={onClose}
-      onCommit={handleCommit}
+      onClose={persistence.discard}
+      onCommit={persistence.finish}
+      onCheckpoint={persistence.checkpoint}
+      persistence={persistence}
       scene={scene}
       layer={layer}
       canvasWidth={size.width}

@@ -9,7 +9,7 @@ export interface UseHistoryStack {
   redoLabel: string | null;
   undo: () => CreatorDocument | null;
   redo: () => CreatorDocument | null;
-  push: (doc: CreatorDocument, label: string) => void;
+  push: (doc: CreatorDocument, label: string, coalesce?: boolean) => void;
   current: () => CreatorDocument;
   reset: (doc: CreatorDocument) => void;
 }
@@ -38,8 +38,8 @@ export function useHistoryStack(initialDoc: CreatorDocument): UseHistoryStack {
     setRedoLabel(h.getRedoLabel());
   }, []);
 
-  const push = useCallback((doc: CreatorDocument, label: string) => {
-    historyRef.current.push(doc, label);
+  const push = useCallback((doc: CreatorDocument, label: string, coalesce = true) => {
+    historyRef.current.push(doc, label, coalesce);
     syncHistoryButtons();
   }, [syncHistoryButtons]);
 

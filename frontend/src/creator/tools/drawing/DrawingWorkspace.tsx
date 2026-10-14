@@ -54,6 +54,7 @@ import { drawingInputTransform, fitDrawingViewport, type DrawLayer } from './dra
 import { drawingPresentation } from './drawingPresentation';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 import { DrawingWorkspaceHeader } from './DrawingWorkspaceHeader';
+import type { DrawingPersistence } from './useDrawingPersistence';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -62,6 +63,8 @@ interface DrawingWorkspaceProps {
   visible: boolean;
   onClose: () => void;
   onCommit: (drawing: DrawingDocument) => void;
+  onCheckpoint: (drawing: DrawingDocument) => void;
+  persistence: DrawingPersistence;
   canvasWidth: number;
   canvasHeight: number;
   scene: DrawingScene;
@@ -81,6 +84,8 @@ export function DrawingWorkspace({
   visible,
   onClose,
   onCommit,
+  onCheckpoint,
+  persistence,
   canvasWidth,
   canvasHeight,
   scene, layer, initialDrawing, commitEnabled = true }: DrawingWorkspaceProps) {
@@ -118,7 +123,8 @@ export function DrawingWorkspace({
   const inputTransform = useMemo(() => viewport
     ? drawingInputTransform(presentation.frame, scene.document.canvas.aspectRatio, viewport.width) : undefined,
   [viewport, presentation.frame, scene.document.canvas.aspectRatio]);
-  const drawingReady = skiaReady && !!viewport && commitEnabled;
+  const canvasReady = skiaReady && !!viewport && commitEnabled;
+  const drawingReady = canvasReady && !persistence.busy;
   const paintScale = inputTransform ? inputTransform.viewportScale * inputTransform.scale : 1;
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
@@ -202,15 +208,24 @@ export function DrawingWorkspace({
   const hasChanges = useMemo(() => strokes.length !== (initialDrawing?.strokes.length ?? 0)
     || strokes.some((stroke, index) => stroke !== initialDrawing?.strokes[index]), [strokes, initialDrawing]);
   const requestClose = useCallback(() => {
+    if (persistence.busy) return;
     if (!hasChanges) { onClose(); return; }
     setConfirmSheet({ visible: true, title: t('drawing.discardTitle'), message: t('drawing.discardMessage'),
       confirmLabel: t('drawing.discard'), variant: 'danger', onConfirm: onClose });
-  }, [hasChanges, onClose, t]);
+  }, [hasChanges, onClose, t, persistence.busy]);
   useEffect(() => {
     if (!visible) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
     return () => subscription.remove();
   }, [visible, requestClose]);
+
+  const checkpointedStrokes = useRef(strokes);
+  useEffect(() => {
+    if (!visible) return;
+    if (checkpointedStrokes.current === strokes) return;
+    checkpointedStrokes.current = strokes;
+    onCheckpoint({ strokes, width: canvasWidth, height: canvasHeight });
+  }, [strokes, canvasWidth, canvasHeight, onCheckpoint, visible]);
 
   // ── Toolbar actions ──
   const handleClear = useCallback(() => {
@@ -308,7 +323,7 @@ export function DrawingWorkspace({
             const { width, height } = event.nativeEvent.layout;
             setStageBounds(previous => previous.width === width && previous.height === height ? previous : { width, height });
           }}>
-          {drawingReady && viewport ? (
+          {canvasReady && viewport ? (
             <DrawingCompositionStage scene={scene} layer={presentation.frame} width={viewport.width} height={viewport.height}
               gesture={drawGesture}>{committedPaths}{livePath}</DrawingCompositionStage>
           ) : !commitEnabled ? <Text style={styles.fallbackText} accessibilityRole="alert">{t('drawing.changed')}</Text>
@@ -324,9 +339,10 @@ export function DrawingWorkspace({
         </Reanimated.View>
 
         <DrawingWorkspaceHeader topInset={insets.top} ready={drawingReady} hiddenPreview={presentation.hiddenPreview}
+          persistence={{ ...persistence, status: (liveMeta || liveStroke || checkpointedStrokes.current !== strokes) && persistence.status === 'saved' ? 'idle' : persistence.status }}
           onClose={requestClose} onDone={handleDone} onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)} />
 
-        <DrawingToolPanel brushType={brushType} brushColor={brushColor} brushSize={brushSize} brushOpacity={brushOpacity}
+        <DrawingToolPanel busy={persistence.busy} brushType={brushType} brushColor={brushColor} brushSize={brushSize} brushOpacity={brushOpacity}
           setBrushSize={setBrushSize} setBrushOpacity={setBrushOpacity} emojiBrush={emojiBrush} setEmojiBrush={setEmojiBrush}
           showColorPicker={showColorPicker} bottomInset={insets.bottom} panelStyle={panelStyle}
           toolbar={toolbarProps} palette={paletteProps} handleSelectBrush={handleSelectBrush}

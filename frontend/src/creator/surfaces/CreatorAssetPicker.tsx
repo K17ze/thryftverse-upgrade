@@ -229,7 +229,7 @@ export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, dr
     case 'vote':
       return <VotePicker onClose={onClose} onAddLayer={onAddLayer} />;
     case 'draw':
-      return <DrawingWorkspaceAdapter onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} scene={drawingScene} />;
+      return <DrawingWorkspaceAdapter onClose={onClose} editingLayer={editingLayer} scene={drawingScene} />;
     case 'gif':
       return <GifPicker onClose={onClose} onAddLayer={onAddLayer} />;
     case 'music':

@@ -10,6 +10,7 @@ import { DrawingToolBar, DrawingBrushPills } from './drawingToolbar';
 import type { BrushType, EmojiBrushConfig } from './DrawingTypes';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 interface DrawingToolPanelProps {
+  busy: boolean;
   brushType: BrushType;
   brushColor: string;
   brushSize: number;
@@ -27,6 +28,7 @@ interface DrawingToolPanelProps {
   onLayout: (event: LayoutChangeEvent) => void;
 }
 export const DrawingToolPanel = React.memo(function DrawingToolPanel({
+  busy,
   brushType,
   brushColor,
   brushSize,
@@ -49,6 +51,8 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
   const previewBarHeight = Math.min(brushType === 'highlighter' ? brushSize * 1.8 : brushSize, 16);
   return (
     <Reanimated.View
+      pointerEvents={busy ? 'none' : 'auto'}
+      importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}
       style={[
         styles.panel,
         {
