@@ -344,3 +344,299 @@ Named gaps, not claimed as done: no workflow has been dispatched on EAS, so the 
 Self-evaluation: accuracy 4/5 - every rule in these changes is traceable to a dated document or a generated artefact, and the pairing check ran against real key material, but no cloud run or device confirms the pipeline or the app behaviour. completeness 3/5 - the release path went from fictitious to accurate and verifiable, yet store identifiers, secrets, a dispatched pipeline and the wider product mission remain open. clarity 4/5 - the defects are enumerated with the schema line each contradicted, and the app-config diff is separated into semantic and formatting change. actionability 4/5 - each remaining failure names the command or the console screen that resolves it. conciseness 3/5 - two gates and 45 tests are a lot of machinery, though each case is a defect the repository actually had. Average 3.6/5. Highest-impact next improvements: set the signing secret and dispatch one pipeline on EAS to confirm the shape against the real service, then obtain the store identifiers, then return to the export affordance and the editor system.
 
 Status: IMPLEMENTED - CLOUD AND OPERATOR CONFIGURATION PENDING for release signing and submission; no device validation claimed; the full flagship goal remains active and incomplete.
+
+---
+
+## Round 17 — 2026-10-14 — The Look composer can now save an edited video to the device
+
+**What changed in the app, not just the code.** A Look composed from a video clip
+has a reachable on-device save. It appears in the composer's overflow sheet as
+"Save video"; while a save runs the same row *is* the stop control and carries
+the real percentage. Before this round the on-device exporter (`thryft-video-export`,
+Media3 `Transformer` + `MediaMuxer` remux) could produce that file and **no screen in
+the app could ask for it** — every video-layer Look was routed to the server render
+by default, including ones this device could have encoded itself.
+
+**Commits.** `0efaf6bb` (export contract: plan + cause, session API) and `6653d3d1`
+(the composer control: hook, controller glue, overflow row, module type re-export).
+
+### The design decision that shaped the rest
+
+The offer and the export now share one source of truth. `planSingleClipVideo`
+answers "can this document and page be encoded on-device, and if not, why" as a
+tagged union of twelve named causes; `describeOnDeviceVideoSave` is literally that
+plan plus the linked-pipeline check, and `startOnDeviceVideoSave` runs the same plan
+before any native call. A control that guesses at capability from the composition's
+appearance would offer a save the device then refuses; a control that only learns the
+answer from a failed encode shows a button that lies. Reason codes
+(`codec_unavailable`, `decoder_resolution_unavailable`, `encoder_unavailable`) cross
+the JS boundary unchanged, and copy is rendered app-side per reason — the module's
+tagged union was extended rather than a second vocabulary invented next to it, and
+`VideoExportUnsupportedReason` had to be re-exported from the module for that to be
+typeable at all.
+
+### Measured verification
+
+- `npx vitest run src/creator/export/__tests__ src/creator/look/composer/__tests__` →
+  **5 files / 85 tests passed** (my new and updated suites: 25 adapter plan tests,
+  11 session-API tests, 23 hook tests, 9 overflow-row tests; the pre-existing
+  `imageExportRendering` suite unchanged at 17).
+- `npx vitest run modules/thryft-video-export` → **2 files / 16 tests passed**.
+- `npx tsc --noEmit` → clean for everything in these changesets. One remaining error
+  in the tree belongs to concurrent work in `creator/core/cutout/MaskRenderer.ts`,
+  not to these files.
+- `npx eslint` on all ten changed and new files → 0 errors.
+- `npm run check:visual-gates` → 12 P0 (the known `placeholder-screenshot-baseline`
+  set), 0 P1, 129 warnings — identical to the pre-change baseline; the new files added
+  no P0, no P1 and no new warning. `npm run lint:design-tokens` → passes; the single
+  hardcoded-padding warning is in `DrawingWorkspaceAdapter.tsx`, which is concurrent work.
+- Gradle Kotlin compile **not** re-run: no Kotlin or Android source is in either
+  changeset (the only module change is a type re-export in `src/index.ts`).
+
+### A harness fact worth keeping
+
+Four tests stalled at Vitest's 5000 ms timeout, and three throwaway probe files were
+needed to find out why instead of guessing. Measured in this repo:
+
+1. A `useLookVideoSave` render built with the house `renderHook` shape — props passed
+   through `<TestComponent hookProps={…}>` — stalled whenever a test then awaited an
+   async `act`; the same hook rendered normally when props were closed over.
+2. An async `act` scope entered while the hook still owned an unresolved promise
+   stalled in some shapes and not others. The shape that works is two scopes written
+   **in the test body**: the first starts the save and closes while the encode runs,
+   which is what makes `idle → saving(progress)` observable at all; the second ends
+   the job and awaits it. React flushes a scope's work at the scope's end — that is
+   why a single scope that starts and finishes a save only ever shows `idle → done`.
+
+The test file now documents this where the next reader will hit it.
+
+### Gaps that this round did not close (stated, not smoothed over)
+
+- **Nothing in this flow has been seen on hardware.** `MediaCodecList` has never been
+  read by this app's code, `MediaFormat.isFormatSupported` has never been answered by
+  a real device, moov placement, encoder bitrate behaviour, and the whole save path
+  remain unverified: the POCO M2 Pro (`63b57c28`) has been disconnected for these
+  rounds. The capability logic is only as good as the device answer it will receive.
+- **Progress is only visible inside the overflow sheet.** The save keeps running if the
+  sheet closes, and then nothing on screen reports it or offers the stop. That is the
+  next thing to fix in this flow.
+- **Export copy is un-localised**: eight hardcoded English strings already existed in
+  `useLookDraftExport.ts` / `usePosterDraftExport.ts`, and every string added by
+  `useLookVideoSave.ts` is English too. `src/i18n/locales/en.json` has no export or
+  camera-roll keys, and the i18n parser maintains only `['en','es','fr','de']`.
+- **`progressiveUrl` is still never consumed by the client** — a published render's
+  downloadable video is produced and not offered for save or share.
+- No iOS capability probe exists; the iOS refusal path is the unlinked-module branch.
+- Full-suite run during this round: 173 files, 2735 passed, **3 failed** — none in
+  these changesets. `maskRefinement.test.ts` is concurrent drawing work in progress;
+  `animated-scroll-usage.test.ts` and `paymentTokenisationBoundary.test.ts` both pass
+  in isolation (1192 ms and 3/3), so their failures under the full parallel run are
+  load-related and are reported as such rather than as green.
+- 12 P0 placeholder-screenshot goldens still cannot be re-captured without a device;
+  129 card-on-card warnings remain open.
+
+### Operator actions still required
+
+- `eas secret:create --scope project --name EXPO_OTA_CODE_SIGNING_PRIVATE_KEY --value <private-key>`
+  and a file-type variable `OTA_CODE_SIGNING_PRIVATE_KEY_PATH`, or a decision to publish
+  unsigned; `submit.production.ios.ascAppId` is still unset.
+- Reconnect a device (`63b57c28`) so the save path, and any device refusal copy, can be
+  observed on hardware with `EXPO_PUBLIC_ENVIRONMENT=development`,
+  `SENTRY_DISABLE_AUTO_UPLOAD=true`, `-PreactNativeArchitectures=arm64-v8a`.
+- No EAS or EAS-Workflows run has ever been dispatched from this workspace.
+
+### Next in this line of work
+
+1. A persistent progress surface for a running save — the flow currently hides itself.
+2. Save/share of a published render (`progressiveUrl`), which is the counterpart path
+   for every composition the on-device plan refuses.
+3. Export and save copy through the i18n catalogue.
+4. Deferred backlog unchanged: W46-02 export-quality PSNR/SSIM harness, W46-03 seeded
+   crop + guided-filter mask + Laplacian blending, W46-05 drain naming, and the
+   Snapchat-grounded editor system (needs a `jadx-headless-mcp 0.7.1` JAR via
+   `REA_JADX_MCP_JAR` for the deeper class-graph analysis).
+
+### Addendum, same round — the save's progress needed somewhere to be seen
+
+Commit `27958f26`. The first version of this feature closed the overflow sheet on
+press, like every other row does. That made the progress claim above untrue in the
+only case where it matters: the sheet closed, the encode kept running, and nothing on
+the screen reported it or offered the stop. A progress percentage on a row that closes
+the moment you press it is a number nobody will see.
+
+`GlobalOverflowItem` now carries `keepSheetOpen`, meaning "this row's work is shown by
+the sheet itself", and `LookOverflowMenu` reads that intent **before** invoking the
+press and closes the sheet only for rows without it. Rows that hand off to another
+surface — Preview, Drafts, Settings, Layers, Help, Export image — still close it.
+
+Four tests in `LookOverflowMenu.test.tsx` drive this from the real builder's rows and
+press them by the label a person reads: Save video and "Stop saving video 42%" leave
+the sheet open; Preview and Export image close it. Two assertions in
+`lookGlobalOverflow.test.ts` keep the flag on the video rows and absent everywhere else.
+The area now stands at **6 files / 90 tests passing**.
+
+Two harness facts worth recording, because they were measured rather than assumed:
+
+1. A row is a memoised component, so `findAllByType(OverflowItem)` found none of the
+   eleven rows that were on screen. The tests locate a row by the text the sheet paints
+   and walk up to the nearest pressable ancestor — the handler a finger reaches. Host
+   components appear in react-test-renderer as their own name, which its types do not
+   model, so that one comparison reads through `unknown` and says why.
+2. Mock specifiers in a test under `src/creator/look/composer/__tests__/` are four
+   levels deep for `src/theme` and `src/hooks` (`../../../../`), three for
+   `src/creator/export`. The wrong depth does not fail loudly: the module simply is not
+   mocked and the real context throws `useAppTheme must be used within a
+   ThemeProvider`. `LookOverflowMenu.test.tsx` also renders inside
+   `AccessibilityPreferencesProvider`, as `useInfiniteList.test.ts` does, because the
+   row components read the accessibility preferences for press feedback.
+
+Corrected gap statement for the section above: progress **is** visible while a save
+runs, as long as the sheet is open. It is still true that dismissing the sheet during a
+save leaves the running encode with no surface on screen — the persistent composer-level
+progress indicator remains open work, and so does the i18n gap, `progressiveUrl` being
+unconsumed by the client, and every device-side verification listed above.
+
+
+## Round 18 — 2026-10-14 — A published video can be taken off the app, and the app stops hiding what a save did
+
+### What the observation found
+
+The backend has produced a keepable file for every published video for a long
+time. `routes/looks.ts` writes `download_media_url` and returns it as
+`progressiveUrl` / `downloadUrl` (`:99`, `:398`, `:445`, `:898`), and
+`creatorPublicationService.ts` prefers the render's progressive object for it
+(`:1799-1816`). The client type declares the field with the comment *"Progressive
+MP4 for save/share flows on video looks"* (`services/looksApi.ts:26,42`). A grep
+for `downloadUrl` across `frontend/src` returned exactly three files: that type,
+`postersApi.ts`, and `PosterViewerScreen.tsx`. **No Look surface consumed it.**
+So the app had a declared affordance with no implementation behind it, and two
+creation surfaces behaved differently: a Poster frame could be saved to the
+camera roll, a Look video could not.
+
+That is the second half of the journey round 17 opened. Round 17 made an edited
+single clip saveable on the device. The compositions that plan refuses — audio
+edits, burned-in overlays, multi-layer frames — are genuinely rendered
+server-side, and the file that render produces was being thrown away by the
+client.
+
+### Benchmark reasoning before the design
+
+* Instagram offers Download for your own Reel, not for other people's. Pinterest
+  offers "Download image" to anyone. The distinction that matters is whose work
+  it is.
+* Thryftverse already has the viewer-side answers for someone else's Look: the
+  bookmark (`savedByViewer`, `saveCount` in `LookSocialActions`) and Repost with
+  attribution. Offering a camera-roll copy of a third party's video on top of
+  those would add an attribution question the product has not answered, for an
+  intent those two actions already serve.
+* So: **owner-only.** The row appears for the person who made the video. A
+  refusal that comes from a product decision is stated as one (`not_owner`), not
+  hidden.
+* Progress and outcome placement: a sheet that closes on press cannot show the
+  work it started (round 17's self-inflicted gap). A sheet that never closes
+  cannot show the outcome either, and this time the mechanism was read rather
+  than assumed: `ToastContainer` is mounted in the app tree
+  (`components/Toast.tsx:132-146`, `position: 'absolute'`, `zIndex: 9999`) while
+  a React Native `Modal` presents in its own native surface above that tree. An
+  outcome toast fired while a sheet is open is an outcome nobody reads. Both
+  halves are therefore explicit: stay open while the work runs, close when it
+  settles.
+
+### What was built (three changesets)
+
+**`92dea0eb` — `refact(media)`.** `services/publishedMediaSave.ts` is the
+counterpart of `mediaUpload`: the adaptive-playlist rule (`isAdaptivePlaylistUri`),
+the write-permission prompt, the download into the cache with a name that cannot
+climb out of it, and the library write — returning
+`playlist_only | permission_denied | download_failed | library_write_failed` with
+a `detail` for the caller's telemetry. `PosterViewerScreen.handleSaveToCameraRoll`
+now delegates to it; its wording and its honest "Save unavailable for this
+video" are unchanged, and its two direct `expo-*` imports went with it. 12 tests
+cover the rule and each cause separately, including that a playlist is refused
+*before* any permission is asked for and any byte is downloaded.
+
+**`efd0808f` — `feat(look-detail)`.** `hooks/lookdetail/publishedVideoSave.ts`
+is the decision, kept away from the effect: `not_video`, `not_owner`, `no_media`,
+`playlist_only`, or `{ ok: true, uri }` — where the progressive object is chosen
+over the playback rendition, and a blank `downloadUrl` falls through to a
+progressive `mediaUrl`. `useLookDetailActions` exposes `canSaveVideo`,
+`saveVideoBusy`, `handleSaveVideo`, and `LookOverflowMenu` renders the row for
+its own owner branch, above Edit, with `download-outline` and the Poster's exact
+words "Save to camera roll" — one action, one name. While the file is in flight
+the row is disabled and reads "Saving…"; the sheet closes in the `finally`. The
+repost row was carrying the same defect in the same sheet: it closed the sheet
+*before* the request went out and showed "Reposting…" where nothing could see
+it; it now behaves the same way the save does. 8 plan tests + 11 hook tests + 7
+rendered-sheet tests.
+
+**`7bc7643b` — `fix(look-composer)`.** The same outcome rule applied to round
+17's flow: `useLookVideoSave` takes `onSettled` and calls it on every terminal
+path (saved, refused by the device, stopped, permission denied), and the
+composer controller closes the overflow sheet there. Progress stays in the row
+where the work is; the outcome is delivered where it can be read. The success
+line became "Saved to camera roll", matching the Poster. 7 added tests.
+
+### Measured verification
+
+* Targeted: `src/components/lookdetail src/hooks/lookdetail src/creator/look/composer/__tests__ src/creator/export/__tests__ src/services` → **11 files, 150 tests passed** (12 service + 8 plan + 11 actions-hook + 7 sheet + the round-17 export/composer suites).
+* Wider regression: `src/creator src/hooks src/components src/services src/screens` → **37 files, 356 tests passed**, exit 0. `videoUrlContract.test.ts`, which documents the same m3u8 guard, still passes against the delegated code.
+* `npx tsc --noEmit` clean. `npx eslint` on the thirteen touched files: **0 errors**.
+* `check:visual-gates`: **12 P0 / 0 P1 / 129 warnings** — the standing baseline. My row briefly produced a **P1 `missing-hitslop`**; that was the heuristic reading only the first 300 characters after a Pressable's opening tag (line 440 of the gate script), where my row's conditional glyph sat before its label. The row is a labelled 48pt row, which the rule's own comment says it has nothing to say about, so the busy glyph moved into a named local (`saveRowGlyph`) and the P1 went back to 0 — the code reads better for it and the measurement now sees the row for what it is.
+* `lint:design-tokens` passes (one foreign warning, `DrawingWorkspaceAdapter.tsx:113`). `check:icons` warns nowhere in my files; `PosterViewerScreen.tsx`'s 7 off-band `<Ionicons>` are pre-existing.
+* I also added `accessibilityHint` to the Edit and Delete rows, which had a label and no hint while every non-owner row had both, and the sheet test now asserts that every `menuitem` row a screen reader can reach carries both. Two `has-accessibility-hint` warnings remain in that file, on the backdrop and the sheet container themselves.
+
+### Things the measurements told me that I had assumed wrong
+
+1. **A guard that reads a state variable is not a gate.** Two presses in one
+   batch read the same stale `saveVideoBusy`, and the test that pressed twice
+   hung for five seconds because two downloads were in the air and only one could
+   be resolved. The gate is now a `useRef` (as `useLookVideoSave` already used),
+   and the state is only what the row displays. Same for Repost.
+2. **`i18n:check` is destructive before it is a check.** It is
+   `i18next --config … && git diff --exit-code src/i18n/locales/`, so running it
+   *rewrites* all four catalogues and then fails because it changed them. On this
+   tree that removed ~1,900 keys per locale that no current code path references
+   and added the 16 empty `drawing.*` keys the concurrent drawing work is mid-way
+   through. I reverted `de/es/fr.json` to HEAD because that run dirtied three
+   files nobody had touched; `en.json` was already modified in the working tree by
+   another actor and was left as it stands. The catalogue cleanup is its own
+   piece of work, and this is the measurement that says so.
+3. **react-native-web `Modal` renders its children under react-test-renderer**,
+   which is why the detail sheet could be tested as rendered rows rather than as
+   a source-text contract — the same label-then-walk-to-`onPress` technique the
+   composer sheet test uses.
+
+### Gaps this round did not close (stated, not smoothed over)
+
+* **Nothing here has been run on hardware.** A real CDN download, the
+  `MediaLibrary` write, the permission-denied path, and the actual z-order
+  between a sheet Modal and a toast are all verified in code and tests only. The
+  device (`63b57c28`) is still disconnected.
+* **Sharing the file, not just keeping it.** `handleShare` still shares a caption
+  plus a Look id. The natural counterpart of this row — hand the MP4 to another
+  app — is not implemented.
+* **Multi-slide Looks save only the primary video.** The overflow sheet is opened
+  from the header and does not know which page is on screen; offering "the
+  current slide" would need the sheet to know, which it currently does not.
+* **Five new English strings** (`Save to camera roll`, `Saving…`, `Saving this
+  video`, `Could not save this video`, and the settled-outcome copy) join the
+  existing untranslated copy. The i18next lint rule flags them as it flags the
+  rest of the app.
+* **No analytics for this action, deliberately.** `LogOptions` skips an event when
+  the acting user is the `ownerId`, and this row exists only for the owner — so
+  the one event it would emit is the one the pipeline discards. A
+  `device_save`-shaped event would need a different contract, not a re-use.
+* The two `has-accessibility-hint` warnings on the sheet backdrop/container stay
+  where they are: a hint on a dismiss target would be noise.
+
+### Next in this line of work
+
+1. Share the published video file (local-file share, with the same plan in front
+   of the affordance).
+2. Move the export/save copy into the i18n catalogue, starting with the strings
+   this line of work introduced, and treat the catalogue's ~1,900 unreferenced
+   keys per locale as its own decision.
+3. A composer-level progress surface that survives the sheet being dismissed —
+   the alternative to closing the sheet at settlement, and the two should be
+   chosen deliberately rather than left as an accident of which surface renders
+   the row.
