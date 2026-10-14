@@ -55,6 +55,14 @@
  *               a screen can look like it has untranslatable copy while the
  *               wording already exists somewhere it cannot reach. A migration
  *               list, not a verdict.
+ *   duplicate-  a call whose key already carries its own namespace in its name:
+ *               t('listing.create.brand') is namespace listing, key create.brand,
+ *               and the same string is kept in both places. The lookup resolves,
+ *               so this is not a defect and is not failed. It is reported because
+ *               the copy it reaches is the one in the legacy table - English in
+ *               nine of thirteen languages - while the maintained catalogue holds
+ *               the same text translated. The rewrite is one character
+ *               (listing:create.brand) and writes no copy.
  *
  * The two a11y classes are deliberately complementary to the lint rule rather
  * than a second copy of it: the lint rule covers JSX text and non-excluded
@@ -343,6 +351,7 @@ const audit = {
   dynamic: [],
   noNamespaceInScope: [],
   legacyOnly: [],
+  duplicateCopy: [],
   dead: [],
   defaulted: [],
   wrongNamespace: [],
@@ -404,11 +413,40 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
     const holders = [...namespaceNames].filter(holds);
     const fallback = hasDefaultValue(tail);
 
+    /**
+     * A bare key can already carry its own namespace in its name:
+     * 'listing.create.brand' is the same string as namespace listing, key
+     * 'create.brand'. Read as flat keys the two catalogues look unrelated; read as
+     * (namespace, key) pairs they hold the same copy twice. The call resolves -
+     * through the legacy table - so it is not a broken lookup. What it is not is
+     * translated: that copy is English in nine locales, while the maintained one is
+     * written in thirteen. The rewrite is one character, listing:create.brand, and
+     * it needs no copy written.
+     */
+    const dotAt = key.indexOf('.');
+    const twinCandidate = !askedNs && dotAt > 0 ? key.slice(0, dotAt) : null;
+    const twin = twinCandidate
+      && twinCandidate !== DEFAULT_NS
+      && namespaceNames.has(twinCandidate)
+      && key.slice(dotAt + 1) in namespaces[twinCandidate]
+      ? twinCandidate
+      : null;
+
+    if (holders.length === 1 && holders[0] === DEFAULT_NS && twin) {
+      audit.duplicateCopy.push({
+        key: raw,
+        file: rel,
+        namespace: twin,
+        translateAs: twin + ':' + key.slice(dotAt + 1),
+      });
+    }
+
     if (legacyAsks) {
       const held = legacyAsks[key] ?? (legacyAsks[key] = []);
       for (const ns of holders) {
         if (ns !== DEFAULT_NS && !held.includes(ns)) held.push(ns);
       }
+      if (twin && !held.includes(twin)) held.push(twin);
     }
 
     if (holders.length === 0) {
@@ -492,6 +530,7 @@ const a11yCallable = a11yCopy.filter((r) => r.key && !r.unreachable);
 const a11yMisplaced = a11yCopy.filter((r) => r.key && r.unreachable);
 const a11yUnwritten = a11yCopy.filter((r) => !r.key);
 const legacyCount = Object.keys(namespaces[DEFAULT_NS]).length;
+const duplicateFindings = unique(audit.duplicateCopy);
 
 /**
  * The cost of bringing the legacy-only files onto the maintained catalogues,
@@ -540,6 +579,7 @@ if (process.argv.includes('--json')) {
     assembledAccessibilityCopy: a11yAssembled,
     filesReadingOnlyTheLegacyCatalogue: [...new Set(audit.legacyOnly)].sort(),
     filesWithNoNamespaceInScope: audit.noNamespaceInScope,
+    duplicateUntranslatedCopy: duplicateFindings,
     legacyMigrationPlan: migrationPlan,
     legacyMigrationTotals: planTotals,
   }, null, 2));
@@ -588,6 +628,22 @@ for (const r of a11yAssembled.slice(0, 10)) {
 }
 if (a11yAssembled.length > 10) console.log('  ... ' + (a11yAssembled.length - 10) + ' more');
 console.log('');
+const duplicateByNamespace = {};
+for (const r of duplicateFindings) duplicateByNamespace[r.namespace] = (duplicateByNamespace[r.namespace] || 0) + 1;
+const duplicateFiles = new Set(duplicateFindings.map((r) => r.file));
+console.log('duplicate-copy - ' + duplicateFindings.length + ' call(s) across ' + duplicateFiles.size + ' file(s) reach the copy in the legacy table when the same string is also kept, translated, in a maintained namespace:');
+console.log('  The key name already carries its namespace - t(\'listing.create.brand\') is namespace listing, key create.brand -');
+console.log('  so the rewrite is one character and writes no copy: t(\'' + 'listing' + ':' + 'create.brand' + '\').');
+console.log('  Reported, not failed: the lookup resolves. What it resolves to is the duplicate that is English in nine of thirteen languages.');
+if (Object.keys(duplicateByNamespace).length > 0) {
+  console.log('  by namespace: ' + Object.entries(duplicateByNamespace).sort((a, b) => b[1] - a[1]).map(([ns, n]) => ns + ':' + n).join(', '));
+}
+for (const r of duplicateFindings.slice(0, 6)) {
+  console.log('  - ' + r.file + "  t('" + r.key + "') -> t('" + r.translateAs + "')");
+}
+if (duplicateFindings.length > 6) console.log('  ... ' + (duplicateFindings.length - 6) + ' more');
+console.log('');
+
 const legacyOnlyFiles = [...new Set(audit.legacyOnly)].sort();
 if (legacyOnlyFiles.length > 0) {
   console.log('legacy-catalogue-only - ' + legacyOnlyFiles.length + ' file(s) whose only reachable namespace is the flat table in src/i18n/index.ts. Their keys still resolve, but the namespaced catalogues - where most of this app\'s copy is written and translated into 13 languages - are invisible to them, which is why a screen can appear to have untranslatable copy while the wording exists elsewhere:');

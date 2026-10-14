@@ -92,12 +92,16 @@ const NEVER_TRANSLATES = [
  */
 const LEGACY_ONLY = [
   "import React from 'react';",
-  "import { Pressable } from 'react-native';",
+  "import { Pressable, Text } from 'react-native';",
   "import { t } from '../../../src/i18n';",
   '',
   'export function LegacyRow() {',
   '  return (',
-  `    <Pressable accessibilityLabel="Close picker" onPress={() => t('aiListing.a11y.closePicker')} />`,
+  '    <Pressable',
+  `      accessibilityLabel="Close picker"`,
+  `      onPress={() => t('aiListing.a11y.closePicker')}>`,
+  `      <Text>{t('listing.create.brand')}</Text>`,
+  '    </Pressable>',
   '  );',
   '}',
   '',
@@ -120,6 +124,7 @@ type AuditJson = {
   hardcodedAccessibilityCopy: Finding[];
   assembledAccessibilityCopy: { file: string; line: number; prop: string; text: string }[];
   filesReadingOnlyTheLegacyCatalogue: string[];
+  duplicateUntranslatedCopy: { key: string; file: string; namespace: string; translateAs: string }[];
 };
 
 describe('the hardcoded screen-reader copy class', () => {
@@ -164,6 +169,17 @@ describe('the hardcoded screen-reader copy class', () => {
     expect(finding!.key).toBe('common:accessibility.closePicker');
     expect(finding!.unreachable).toBe(true);
     expect(finding!.reachableIn).toEqual(['translation']);
+  });
+
+  it('names a key that carries its own namespace in its name, and the form that gets the translated copy', () => {
+    // t('listing.create.brand') resolves through the legacy table. The same
+    // string is also kept, translated, as namespace listing / key create.brand.
+    const duplicates = audit.duplicateUntranslatedCopy.filter((r) => r.file.endsWith('LegacyOnly.tsx'));
+    expect(duplicates.map((r) => r.translateAs)).toEqual(['listing:create.brand']);
+    expect(duplicates[0].namespace).toBe('listing');
+
+    // It is not a broken lookup, and the audit must not report it as one.
+    expect(audit.dead).toEqual([]);
   });
 
   it('names the key when the wording is already copy the file can call', () => {
