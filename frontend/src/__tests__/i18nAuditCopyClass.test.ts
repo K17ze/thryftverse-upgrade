@@ -107,6 +107,47 @@ const LEGACY_ONLY = [
   '',
 ].join('\n');
 
+/**
+ * A file whose translate function is bound under a short name because the file also
+ * imports a second one. The app does this in the settings and my-profile screens
+ * (`const { t: ts } = useAppTranslation('settings')`). Every call in it is
+ * translated, and a scanner that knows only `t(` sees a file that never translates.
+ */
+const ALIAS_ONLY = [
+  "import React from 'react';",
+  "import { Pressable } from 'react-native';",
+  "import { useAppTranslation } from '../../../src/i18n/useAppTranslation';",
+  '',
+  'export function AliasedRow() {',
+  "  const { t: ts } = useAppTranslation('settings');",
+  '  return (',
+  "    <Pressable accessibilityLabel={ts('rows.deleteAccount')} onPress={() => ts('rows.deleteAccountSubtitle')} />",
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+/**
+ * A file part-way through the move: the flat-table helper for the copy that has not
+ * been written yet, the namespace hook for the copy that has. Both mechanisms in one
+ * file is what an in-progress migration looks like, and the plan has to keep counting
+ * what is left rather than lose the file from sight.
+ */
+const MID_MIGRATION = [
+  "import React from 'react';",
+  "import { Pressable } from 'react-native';",
+  "import { t } from '../../../src/i18n';",
+  "import { useAppTranslation } from '../../../src/i18n/useAppTranslation';",
+  '',
+  'export function HalfMoved() {',
+  "  const { t: tr } = useAppTranslation('listing');",
+  '  return (',
+  "    <Pressable onPress={() => t('aiListing.a11y.closePicker')} accessibilityLabel={tr('create.brand')} />",
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 type Finding = {
   file: string;
   line: number;
@@ -125,6 +166,13 @@ type AuditJson = {
   assembledAccessibilityCopy: { file: string; line: number; prop: string; text: string }[];
   filesReadingOnlyTheLegacyCatalogue: string[];
   duplicateUntranslatedCopy: { key: string; file: string; namespace: string; translateAs: string }[];
+  legacyMigrationPlan: {
+    file: string;
+    asks: number;
+    repointable: number;
+    needsCopyWritten: number;
+    midMigration: boolean;
+  }[];
 };
 
 describe('the hardcoded screen-reader copy class', () => {
@@ -136,6 +184,8 @@ describe('the hardcoded screen-reader copy class', () => {
     writeFileSync(join(dir, 'NestedReceipt.tsx'), NESTED_RECEIPT);
     writeFileSync(join(dir, 'NeverTranslates.tsx'), NEVER_TRANSLATES);
     writeFileSync(join(dir, 'LegacyOnly.tsx'), LEGACY_ONLY);
+    writeFileSync(join(dir, 'AliasOnly.tsx'), ALIAS_ONLY);
+    writeFileSync(join(dir, 'MidMigration.tsx'), MID_MIGRATION);
 
     const stdout = execFileSync(process.execPath, [SCRIPT, '--json', '--src', dir], {
       cwd: FRONTEND_ROOT,
@@ -145,9 +195,10 @@ describe('the hardcoded screen-reader copy class', () => {
   }, 30_000);
 
   it('reads only the files that already translate', () => {
-    // 3 = the two that call t() through a hook, plus the one that calls the
-    // module-level t. NeverTranslates.tsx holds the same literal and is skipped.
-    expect(audit.filesRead).toBe(3);
+    // 5 = the two that call t() through a hook, the one that calls the
+    // module-level t, the one whose hook result is bound as ts, and the one mid
+    // migration. NeverTranslates.tsx holds the same literal and is skipped.
+    expect(audit.filesRead).toBe(5);
     const files = new Set(audit.hardcodedAccessibilityCopy.map((f) => f.file.split('/').pop()));
     expect([...files]).toEqual(
       expect.arrayContaining(['TranslatingRow.tsx', 'NestedReceipt.tsx']),
@@ -180,6 +231,33 @@ describe('the hardcoded screen-reader copy class', () => {
 
     // It is not a broken lookup, and the audit must not report it as one.
     expect(audit.dead).toEqual([]);
+  });
+
+  it('follows a translate function bound under another name', () => {
+    // ts('rows.deleteAccount') is translated copy. Reporting it as hardcoded English
+    // is how the settings and my-profile screens were misread for the whole campaign.
+    const fromAlias = audit.hardcodedAccessibilityCopy.filter((f) => f.file.endsWith('AliasOnly.tsx'));
+    expect(fromAlias).toEqual([]);
+
+    // The file is still read, and its keys are still checked: a name the scanner
+    // does not know is not a licence to stop looking.
+    const aliased = audit.hardcodedAccessibilityCopy.find((f) => f.file.endsWith('AliasOnly.tsx'));
+    expect(aliased).toBeUndefined();
+    expect(audit.dead.map((d) => (d as { key: string }).key)).not.toContain('rows.deleteAccount');
+  });
+
+  it('keeps a file that is part-way through the move in the plan', () => {
+    // It reaches a namespaced catalogue now, so it is no longer legacy-only...
+    expect(audit.filesReadingOnlyTheLegacyCatalogue.some((f) => f.endsWith('MidMigration.tsx'))).toBe(false);
+
+    // ...and the copy it still asks the flat table for is still counted, with the
+    // file marked as mid-migration rather than silently dropped from the work.
+    const row = audit.legacyMigrationPlan.find((r) => r.file.endsWith('MidMigration.tsx'));
+    expect(row).toBeTruthy();
+    expect(row!.asks).toBe(1);
+    expect(row!.repointable).toBe(0);
+    expect(row!.needsCopyWritten).toBe(1);
+    expect(row!.midMigration).toBe(true);
   });
 
   it('names the key when the wording is already copy the file can call', () => {

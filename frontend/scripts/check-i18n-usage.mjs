@@ -302,14 +302,19 @@ function braceRegion(src, openIndex) {
 }
 
 /** Values already produced by a translate call are not a finding. */
-function stripTranslatedCalls(region) {
-  return region.replace(/\bt\(\s*(['"])((?:(?!\1)[\s\S])*?)\1/g, ' ');
+function stripTranslatedCalls(region, alternation) {
+  return region.replace(new RegExp('\\b(?:' + alternation + ')\\(\\s*([\'"])((?:(?!\\1)[\\s\\S])*?)\\1', 'g'), ' ');
 }
 
 function accessibilityCopy(src) {
   const copy = [];
   const assembled = [];
   const lineOf = (index) => src.slice(0, index).split('\n').length;
+  // The settings and my-profile files bind the hook result under a short name (ts,
+  // tt) because a screen there already imports a second translate helper. A label
+  // built with ts('rows.deleteAccount') is translated copy, and a scanner that only
+  // knows t( reports it as hardcoded English.
+  const alternation = translateAliases(src).map((name) => name.replace(/\$/g, '\\$')).join('|');
 
   for (const match of src.matchAll(A11Y_ATTR)) {
     const attrStart = match.index;
@@ -319,7 +324,7 @@ function accessibilityCopy(src) {
     if (opener === '{') {
       const region = braceRegion(src, match.index + match[0].length - 1);
       if (!region) continue;
-      const inner = stripTranslatedCalls(region.slice(1, -1));
+      const inner = stripTranslatedCalls(region.slice(1, -1), alternation);
       for (const literal of inner.matchAll(/(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
         if (isCopyWording(literal[2])) {
           copy.push({ prop, text: literal[2], line: lineOf(attrStart) });
@@ -359,14 +364,37 @@ const audit = {
   assembledA11y: [],
 };
 
+/**
+ * The names a file's translate functions are bound to.
+ *
+ * A file mid-migration holds two at once: the flat-table helper and a namespace
+ * hook. When the hook's result is destructured under a different name - `const { t:
+ * translate } = useAppTranslation('listing')` - a call written through it is still a
+ * translate call, and a scanner that only knows `t(` stops measuring that file at the
+ * point it improved.
+ */
+function translateAliases(src) {
+  const aliases = new Set();
+  if (/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"][^'"]*i18n['"]/.test(src)) aliases.add('t');
+  for (const m of src.matchAll(/const\s*\{\s*t(?:\s*:\s*([A-Za-z0-9_]+))?[^}]*\}\s*=\s*(?:useAppTranslation|useTranslation)\s*\(/g)) {
+    aliases.add(m[1] || 't');
+  }
+  if (aliases.size === 0) aliases.add('t');
+  return [...aliases];
+}
+
 /** file -> { askedKey: [maintained namespaces that already hold it] } */
 const legacyUsage = {};
+/** Files that already reach a namespaced catalogue and still read the flat table. */
+const midMigrationFiles = new Set();
 
 for (const file of sourceFiles(scanRoot(process.argv))) {
   const rel = (file.startsWith(ROOT) ? file.slice(ROOT.length + 1) : file).replace(/\\/g, '/');
   const src = readFileSync(file, 'utf8');
-  const callsTranslate = /\bt\(\s*(?:['"`]|[A-Za-z_$][\w$.]*\s*\?)/.test(src);
-  if (!callsTranslate) continue;
+  const aliases = translateAliases(src);
+  const alternation = aliases.map((name) => name.replace(/\$/g, '\\$')).join('|');
+  const literalCall = new RegExp('\\b(?:' + alternation + ')\\(\\s*(?:[\'"`]|[A-Za-z_$][\\w$.]*\\s*\\?)');
+  if (!literalCall.test(src)) continue;
   audit.filesRead += 1;
   const reachable = reachableNamespaces(src);
   if (reachable.size === 0) audit.noNamespaceInScope.push(rel);
@@ -377,12 +405,14 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
   // untranslatable to anyone reading the namespaces. Counted as a migration list.
   const isLegacyOnly = reachable.size === 1 && reachable.has(DEFAULT_NS);
   if (isLegacyOnly) audit.legacyOnly.push(rel);
-  // Raw material for the migration plan: for a legacy-only file, every key it
-  // asks and which maintained namespaces already hold it. A key another
-  // namespace already holds can be repointed - it then resolves through a
-  // catalogue that is translated into 13 languages instead of the one that is
-  // English in nine. A key no namespace holds has to be written.
-  const legacyAsks = isLegacyOnly ? (legacyUsage[rel] ??= {}) : null;
+  // Raw material for the migration plan: every key a file asks that only the flat
+  // table answers, and which maintained namespaces already hold that same string. A
+  // key another namespace holds can be repointed - it then resolves through a
+  // catalogue translated into 13 languages instead of one that is English in nine. A
+  // key no namespace holds has to be written. This is recorded per key, not per
+  // file, because a file part-way through the move still has the rest of its copy in
+  // the flat table, and a plan that stopped counting it would make the remaining work
+  // disappear the moment some of it was done.
 
   /**
    * Classify one literal key against the namespaces this file can reach.
@@ -441,12 +471,14 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
       });
     }
 
-    if (legacyAsks) {
-      const held = legacyAsks[key] ?? (legacyAsks[key] = []);
-      for (const ns of holders) {
-        if (ns !== DEFAULT_NS && !held.includes(ns)) held.push(ns);
-      }
+    // Only a key that nothing but the flat table answers belongs in the plan. A key
+    // the file already resolves through a namespace is done, and counting it would
+    // overstate the remaining work.
+    if (holders.length === 1 && holders[0] === DEFAULT_NS) {
+      const asks = (legacyUsage[rel] ??= {});
+      const held = asks[key] ?? (asks[key] = []);
       if (twin && !held.includes(twin)) held.push(twin);
+      if (reachable.size > 1) midMigrationFiles.add(rel);
     }
 
     if (holders.length === 0) {
@@ -468,7 +500,8 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
     });
   };
 
-  for (const match of src.matchAll(/\bt\(\s*(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
+  const literalKeyCall = new RegExp('\\b(?:' + alternation + ')\\(\\s*([\'"])((?:(?!\\1)[\\s\\S])*?)\\1', 'g');
+  for (const match of src.matchAll(literalKeyCall)) {
     recordKey(match[2], src.slice(match.index + match[0].length, match.index + match[0].length + 420));
   }
 
@@ -476,14 +509,17 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
   // - is two lookups, and both have to resolve. ListingMediaStudio chooses the
   // noun inside a retry label that way, and a pattern that only matches
   // t('<literal') saw the outer call and never the two inside it.
-  const conditionalKey = /\bt\(\s*[A-Za-z_$][\w$.]*\s*\?\s*(['"])((?:(?!\1)[\s\S])*?)\1\s*:\s*(['"])((?:(?!\3)[\s\S])*?)\3/g;
+  const conditionalKey = new RegExp(
+    '\\b(?:' + alternation + ')\\(\\s*[A-Za-z_$][\\w$.]*\\s*\\?\\s*([\'"])((?:(?!\\1)[\\s\\S])*?)\\1\\s*:\\s*([\'"])((?:(?!\\3)[\\s\\S])*?)\\3',
+    'g');
   for (const match of src.matchAll(conditionalKey)) {
     const tail = src.slice(match.index + match[0].length, match.index + match[0].length + 420);
     recordKey(match[2], tail);
     recordKey(match[4], tail);
   }
 
-  for (const match of src.matchAll(/\bt\(\s*`([^`]*)`/g)) {
+  const templateCall = new RegExp('\\b(?:' + alternation + ')\\(\\s*`([^`]*)`', 'g');
+  for (const match of src.matchAll(templateCall)) {
     audit.dynamic.push({ key: match[1], file: rel });
   }
 
@@ -533,10 +569,12 @@ const legacyCount = Object.keys(namespaces[DEFAULT_NS]).length;
 const duplicateFindings = unique(audit.duplicateCopy);
 
 /**
- * The cost of bringing the legacy-only files onto the maintained catalogues,
- * per file. A key a maintained namespace already holds needs no copy written;
- * pointing at it makes the string resolve through a catalogue that is translated
- * into 13 languages instead of one that is English in nine.
+ * What is still left in the flat table, per file. A key a maintained namespace
+ * already holds needs no copy written; pointing at it makes the string resolve
+ * through a catalogue that is translated into 13 languages instead of one that is
+ * English in nine. A file marked mid-migration already reaches a namespaced
+ * catalogue and still asks the flat table for the rest - that is the honest state of
+ * a file part-way through, and the row must stay visible while it is unfinished.
  */
 const migrationPlan = Object.entries(legacyUsage).map(([file, asks]) => {
   const keys = Object.keys(asks);
@@ -551,6 +589,7 @@ const migrationPlan = Object.entries(legacyUsage).map(([file, asks]) => {
     asks: keys.length,
     repointable: repointable.length,
     needsCopyWritten: keys.length - repointable.length,
+    midMigration: midMigrationFiles.has(file),
     majorityNamespace: ranked.length > 0 ? ranked[0][0] : null,
     namespaceSpread: ranked.map(([ns, count]) => ns + ':' + count),
   };
@@ -562,8 +601,9 @@ const planTotals = migrationPlan.reduce(
     asks: t.asks + row.asks,
     repointable: t.repointable + row.repointable,
     needsCopyWritten: t.needsCopyWritten + row.needsCopyWritten,
+    midMigration: t.midMigration + (row.midMigration ? 1 : 0),
   }),
-  { files: 0, asks: 0, repointable: 0, needsCopyWritten: 0 },
+  { files: 0, asks: 0, repointable: 0, needsCopyWritten: 0, midMigration: 0 },
 );
 
 if (process.argv.includes('--json')) {
@@ -650,13 +690,15 @@ if (legacyOnlyFiles.length > 0) {
   for (const f of legacyOnlyFiles) console.log('  - ' + f);
   console.log('  not a broken lookup, and not failed: this is a migration list.');
   console.log('');
-  console.log('migration-plan - what that list costs, file by file:');
-  console.log('  ' + planTotals.asks + ' key lookups across ' + planTotals.files + ' files.');
-  console.log('  ' + planTotals.repointable + ' of them are already held by a maintained namespace: repointing costs no copy and makes the string resolve through a catalogue translated into 13 languages instead of one that is English in nine.');
+}
+if (migrationPlan.length > 0) {
+  console.log('migration-plan - every key still answered only by the flat table, file by file:');
+  console.log('  ' + planTotals.asks + ' key lookups across ' + planTotals.files + ' files, ' + planTotals.midMigration + ' of them in files that already reach a namespaced catalogue and ask the flat table only for the rest of their copy.');
+  console.log('  ' + planTotals.repointable + ' of them are held by a maintained namespace already: the rewrite is one character, writes no copy, and the string resolves through a catalogue translated into 13 languages instead of one that is English in nine.');
   console.log('  ' + planTotals.needsCopyWritten + ' of them exist nowhere else: those cost one written translation per locale that lacks them.');
-  console.log('  ranked by how much of a file\'s copy the maintained catalogues already hold:');
+  console.log('  ranked by how much of a file\'s remaining copy the maintained catalogues already hold:');
   for (const row of migrationPlan.slice(0, 18)) {
-    console.log('  - ' + row.file.padEnd(62) + ' asks ' + String(row.asks).padStart(3) + '  repoint ' + String(row.repointable).padStart(3) + '  write ' + String(row.needsCopyWritten).padStart(3) + (row.majorityNamespace ? '  -> ' + row.namespaceSpread.join(', ') : ''));
+    console.log('  - ' + row.file.padEnd(62) + ' asks ' + String(row.asks).padStart(3) + '  repoint ' + String(row.repointable).padStart(3) + '  write ' + String(row.needsCopyWritten).padStart(3) + (row.midMigration ? '  mid-migration' : '') + (row.majorityNamespace ? '  -> ' + row.namespaceSpread.join(', ') : ''));
   }
   if (migrationPlan.length > 18) console.log('  ... ' + (migrationPlan.length - 18) + ' more');
   console.log('');
