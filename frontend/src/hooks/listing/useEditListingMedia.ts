@@ -11,7 +11,7 @@ import {
 import { hydrateEditListingMedia } from '../../components/listing/editListingViewModels';
 import type { ListingApiItem } from '../../services/listingsApi';
 import { haptics } from '../../utils/haptics';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const MAX_MEDIA_COUNT = 10;
 
@@ -41,6 +41,7 @@ export function useEditListingMedia(
   itemId: string,
   setErrorMsg: (msg: string) => void,
 ) {
+  const { t } = useAppTranslation('listing');
   const [mediaItems, setMediaItems] = useState<ListingMediaDraftItem[]>([]);
   // P0-09: Track remote media mutations so removals, reorders and cover
   // changes are detected and persisted. The API needs explicit
@@ -97,7 +98,7 @@ export function useEditListingMedia(
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setErrorMsg(t('listing.edit.allowGallery'));
+        setErrorMsg(t('listing:edit.allowGallery'));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -123,22 +124,22 @@ export function useEditListingMedia(
         }
       }
     } catch {
-      setErrorMsg(t('listing.edit.couldNotOpenLibrary'));
+      setErrorMsg(t('listing:edit.couldNotOpenLibrary'));
     }
-  }, [appendPhotoAsset, mediaItems, setErrorMsg]);
+  }, [appendPhotoAsset, mediaItems, setErrorMsg, t]);
 
   const handlePickFromCamera = useCallback(async () => {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setErrorMsg(t('listing.edit.allowCamera'));
+        setErrorMsg(t('listing:edit.allowCamera'));
         return;
       }
       setCameraSheetVisible(true);
     } catch {
-      setErrorMsg(t('listing.edit.couldNotOpenCamera'));
+      setErrorMsg(t('listing:edit.couldNotOpenCamera'));
     }
-  }, [setErrorMsg]);
+  }, [setErrorMsg, t]);
 
   const handleCameraCapture = useCallback((uris: string[]) => {
     if (uris.length === 0) return;

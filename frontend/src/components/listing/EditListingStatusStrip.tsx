@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { editListingStyles as styles, useEditListingThemedStyles } from './editListingStyles';
 
 interface EditListingStatusStripProps {
@@ -23,6 +23,7 @@ export function EditListingStatusStrip({
   statusActive,
   isEditingRestricted,
 }: EditListingStatusStripProps) {
+  const { t } = useAppTranslation('listing');
   const themed = useEditListingThemedStyles();
   return (
     <>
@@ -36,7 +37,7 @@ export function EditListingStatusStrip({
       {isEditingRestricted && (
         <View style={styles.restrictedRow}>
           <AppIcon name="lock-closed" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
-          <Text style={[styles.restrictedText, themed.restrictedText]}>{t('listing.edit.restricted')}</Text>
+          <Text style={[styles.restrictedText, themed.restrictedText]}>{t('listing:edit.restricted')}</Text>
         </View>
       )}
     </>

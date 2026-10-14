@@ -9,7 +9,7 @@ import { Space, DockConstants } from '../theme/designTokens';
 import { haptics } from '../utils/haptics';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
 import { useTaxonomy } from '../context/TaxonomyContext';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
@@ -53,6 +53,7 @@ interface EditListingRouteParams {
  * all rendering in `components/listing/` sections.
  */
 export default function EditListingScreen() {
+  const { t } = useAppTranslation('listing');
   const insets = useSafeAreaInsets();
   const themed = useEditListingThemedStyles();
   const { isOffline } = useConnectivity();
@@ -137,16 +138,16 @@ export default function EditListingScreen() {
     if (hasChanges) {
       setConfirmSheet({
         visible: true,
-        title: t('listing.edit.discardTitle'),
-        message: t('listing.edit.discardMessage'),
-        confirmLabel: t('listing.edit.discard'),
-        cancelLabel: t('listing.edit.keepEditing'),
+        title: t('listing:edit.discardTitle'),
+        message: t('listing:edit.discardMessage'),
+        confirmLabel: t('listing:edit.discard'),
+        cancelLabel: t('listing:edit.keepEditing'),
         variant: 'danger',
         onConfirm: () => navigation.goBack() });
     } else {
       navigation.goBack();
     }
-  }, [hasChanges, navigation]);
+  }, [hasChanges, navigation, t]);
 
   /* ── preview handler ── */
   const handlePreview = useCallback(() => {
@@ -205,7 +206,7 @@ export default function EditListingScreen() {
   /* ── loading state ── */
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title={t('listing.create.editTitle')} onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('listing:create.editTitle')} onBack={() => navigation.goBack()} />}>
         <EditListingLoadingState />
       </FlagshipScreen>
     );
@@ -213,7 +214,7 @@ export default function EditListingScreen() {
 
   if (loadError) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title={t('listing.create.editTitle')} onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('listing:create.editTitle')} onBack={() => navigation.goBack()} />}>
         <EditListingErrorState onRetry={retry} />
       </FlagshipScreen>
     );
@@ -223,12 +224,12 @@ export default function EditListingScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title={t('listing.create.editTitle')}
+          title={t('listing:create.editTitle')}
           onBack={handleCancel}
           backIcon="close"
           rightAction={
             <Text style={[styles.navStatusText, themed.navStatusText, hasChanges && styles.navStatusUnsaved, hasChanges && themed.navStatusUnsaved]}>
-              {hasChanges ? t('listing.edit.unsaved') : t('listing.create.saved')}
+              {hasChanges ? t('listing:edit.unsaved') : t('listing:create.saved')}
             </Text>
           }
         />
@@ -258,8 +259,8 @@ export default function EditListingScreen() {
               onTransformItem={media.handleTransformItem}
               canRemoveItem={media.canRemoveItem}
               reorderEnabled={true}
-              lockedNote={t('listing.edit.lockedPhotos')}
-              removeLabel={t('listing.edit.remove')}
+              lockedNote={t('listing:edit.lockedPhotos')}
+              removeLabel={t('listing:edit.remove')}
               isOffline={isOffline}
             />
           ) : (
@@ -274,7 +275,7 @@ export default function EditListingScreen() {
               onPickFromCamera={media.handlePickFromCamera}
               reorderEnabled={true}
               canRemoveItem={() => false}
-              lockedNote={t('listing.edit.noPermission')}
+              lockedNote={t('listing:edit.noPermission')}
               isOffline={isOffline}
             />
           )}
@@ -360,7 +361,7 @@ export default function EditListingScreen() {
       <BottomSheetPicker
         visible={pickerMode !== null}
         onClose={() => setPickerMode(null)}
-        title={pickerMode ?? t('listing.edit.select')}
+        title={pickerMode ?? t('listing:edit.select')}
         options={getPickerOptions()}
         selectedValue={getPickerSelected()}
         onSelect={handlePickerSelect}

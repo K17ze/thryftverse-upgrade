@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { editListingStyles as styles, useEditListingThemedStyles } from './editListingStyles';
 
 /**
@@ -21,6 +21,7 @@ export function EditListingHairline() {
 export type EditFieldStatus = 'filled' | 'optional' | 'required' | 'none';
 
 export function EditListingFieldLabel({ label, status }: { label: string; status: EditFieldStatus }) {
+  const { t } = useAppTranslation('listing');
   const themed = useEditListingThemedStyles();
   return (
     <View style={styles.fieldLabelRow}>
@@ -28,9 +29,9 @@ export function EditListingFieldLabel({ label, status }: { label: string; status
       {status === 'filled' ? (
         <AppIcon name="checkmark-circle" size={12} color="successText" opticalCenter accessible={false} />
       ) : status === 'optional' ? (
-        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.optional')}</Text>
+        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing:create.optional')}</Text>
       ) : status === 'required' ? (
-        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.required')}</Text>
+        <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing:create.required')}</Text>
       ) : null}
     </View>
   );

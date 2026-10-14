@@ -3,7 +3,7 @@ import { View, Text, TextInput, type LayoutChangeEvent } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { EditListingPickerMode } from './editListingViewModels';
 import {
   EditListingHairline,
@@ -47,12 +47,13 @@ export function EditListingDetailsSection({
   onOpenPicker,
   onFormatLayout,
 }: EditListingDetailsSectionProps) {
+  const { t } = useAppTranslation('listing');
   const { colors } = useAppTheme();
   const themed = useEditListingThemedStyles();
 
   return (
     <View style={styles.sectionGroup}>
-      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.details')}</Text>
+      <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing:create.details')}</Text>
 
       {/* ── Format (read-only) ──
           The listing format is chosen when a listing is created and the
@@ -63,30 +64,30 @@ export function EditListingDetailsSection({
         <View style={styles.pickerRow}>
           <View style={styles.pickerRowInner}>
             <View style={styles.fieldLabelRow}>
-              <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.edit.format')}</Text>
+              <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing:edit.format')}</Text>
             </View>
             <Text style={[styles.pickerValue, themed.pickerValue]}>
-              {t('listing.edit.formatFixedPrice')}
+              {t('listing:edit.formatFixedPrice')}
             </Text>
           </View>
           <AppIcon name="lock-closed-outline" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
         </View>
         <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>
-          {t('listing.edit.formatHelper')}
+          {t('listing:edit.formatHelper')}
         </Text>
       </View>
       <EditListingHairline />
 
       <View style={styles.fieldGroup}>
         <EditListingFieldLabel
-          label={t('listing.create.listingTitle')}
+          label={t('listing:create.listingTitle')}
           status={title.trim().length > 0 ? 'filled' : 'required'}
         />
         <TextInput
           style={[styles.fieldInput, themed.fieldInput, isEditingRestricted && styles.fieldInputDisabled]}
           value={title}
           onChangeText={onChangeTitle}
-          placeholder={t('listing.edit.titlePlaceholder')}
+          placeholder={t('listing:edit.titlePlaceholder')}
           placeholderTextColor={colors.textMuted}
           returnKeyType="next"
           editable={!isEditingRestricted}
@@ -95,50 +96,50 @@ export function EditListingDetailsSection({
       </View>
 
       <EditListingPickerRow
-        label={t('listing.create.category')}
+        label={t('listing:create.category')}
         value={category}
-        placeholder={t('listing.edit.selectCategory')}
+        placeholder={t('listing:edit.selectCategory')}
         status={category ? 'filled' : 'required'}
         icon="chevron-forward"
         onPress={() => onOpenPicker('Category')}
         disabled={isEditingRestricted}
-        accessibilityLabel={t('listing.edit.selectCategory')}
+        accessibilityLabel={t('listing:edit.selectCategory')}
       />
       <EditListingHairline />
 
       <EditListingPickerRow
-        label={t('listing.create.brand')}
+        label={t('listing:create.brand')}
         value={brand}
-        placeholder={t('listing.edit.selectBrand')}
+        placeholder={t('listing:edit.selectBrand')}
         status={brand ? 'filled' : brandlessValid ? 'optional' : 'required'}
         icon="chevron-forward"
         onPress={() => onOpenPicker('Brand')}
         disabled={isEditingRestricted}
-        accessibilityLabel={t('listing.edit.selectBrand')}
+        accessibilityLabel={t('listing:edit.selectBrand')}
       />
       <EditListingHairline />
 
       <EditListingPickerRow
-        label={t('listing.create.size')}
+        label={t('listing:create.size')}
         value={size}
-        placeholder={t('listing.edit.selectSize')}
+        placeholder={t('listing:edit.selectSize')}
         status={size ? 'filled' : sizelessValid ? 'optional' : 'required'}
         icon="chevron-forward"
         onPress={() => onOpenPicker('Size')}
         disabled={isEditingRestricted}
-        accessibilityLabel={t('listing.edit.selectSize')}
+        accessibilityLabel={t('listing:edit.selectSize')}
       />
       <EditListingHairline />
 
       <EditListingPickerRow
-        label={t('listing.create.condition')}
+        label={t('listing:create.condition')}
         value={condition}
-        placeholder={t('listing.edit.selectCondition')}
+        placeholder={t('listing:edit.selectCondition')}
         status={condition ? 'filled' : 'required'}
         icon="chevron-forward"
         onPress={() => onOpenPicker('Condition')}
         disabled={isEditingRestricted}
-        accessibilityLabel={t('listing.edit.selectCondition')}
+        accessibilityLabel={t('listing:edit.selectCondition')}
       />
     </View>
   );

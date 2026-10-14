@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { fetchListingByIdFromApi, type ListingApiItem } from '../../services/listingsApi';
 import { useToast } from '../../context/ToastContext';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface UseEditListingDataParams {
   itemId: string;
@@ -18,6 +18,7 @@ interface UseEditListingDataParams {
  * callback so the field/media seeding lives in exactly one place.
  */
 export function useEditListingData({ itemId, onHydrate }: UseEditListingDataParams) {
+  const { t } = useAppTranslation('listing');
   const { show: showToast } = useToast();
   const [listing, setListing] = useState<ListingApiItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,16 +40,16 @@ export function useEditListingData({ itemId, onHydrate }: UseEditListingDataPara
           onHydrate(res.listing);
         } else {
           setLoadError(true);
-          if (notifyOnError) showToast(t('listing.edit.couldNotLoad'), 'error');
+          if (notifyOnError) showToast(t('listing:edit.couldNotLoad'), 'error');
         }
       })
       .catch(() => {
         if (!mountedRef.current) return;
         setLoadError(true);
-        if (notifyOnError) showToast(t('listing.edit.couldNotLoad'), 'error');
+        if (notifyOnError) showToast(t('listing:edit.couldNotLoad'), 'error');
       })
       .finally(() => { if (mountedRef.current) setIsLoading(false); });
-  }, [itemId, onHydrate, showToast]);
+  }, [itemId, onHydrate, showToast, t]);
 
   /* ── fetch listing on mount ── */
   useEffect(() => {
