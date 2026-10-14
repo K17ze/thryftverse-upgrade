@@ -735,15 +735,6 @@
       "nextResult": "Sonraki sonuç",
       "closeSearch": "Aramayı kapat",
       "browseResults": "Sonuçlara göz at",
-      "browseResultsHint": "Eşleşen filtreler uygulanmış olarak göz atma ekranını açar",
-      "refine": "Aramayı iyileştir: {{suggestion}}",
-      "refineHint": "Bu iyileştirmeyi aramanıza ekler",
-      "searchFor": "{{suggestion}} ara",
-      "startQueryHint": "Bu sorguyla sözlü arama başlatır",
-      "queryInput": "Arama sorgusu girişi",
-      "queryInputHint": "Bulmak istediklerinizin doğal dil açıklamasını yazın",
-      "sendQuery": "Arama sorgusunu gönder",
-      "sendQueryHint": "Sorgunuzu gönderir ve sözlü aramayı başlatır",
       "retry": "Aramayı yeniden dene",
       "retryHint": "Son arama sorgunuzu yeniden gönderir"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "Eşleşen anahtar kelimeler: {{keywords}}",
       "noMatch": "Anahtar kelime eşleşmedi — genel bir yanıt gösteriliyor"
+    },
+    "search": {
+      "browseResultsHint": "Eşleşen filtreler uygulanmış olarak göz atma ekranını açar",
+      "refine": "Aramayı iyileştir: {{suggestion}}",
+      "refineHint": "Bu iyileştirmeyi aramanıza ekler",
+      "searchFor": "{{suggestion}} ara",
+      "startQueryHint": "Bu sorguyla sözlü arama başlatır",
+      "queryInput": "Arama sorgusu girişi",
+      "queryInputHint": "Bulmak istediklerinizin doğal dil açıklamasını yazın",
+      "sendQuery": "Arama sorgusunu gönder",
+      "sendQueryHint": "Sorgunuzu gönderir ve sözlü aramayı başlatır"
     }
   },
   "aiAgent": {

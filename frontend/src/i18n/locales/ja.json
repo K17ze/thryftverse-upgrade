@@ -735,15 +735,6 @@
       "nextResult": "次の結果",
       "closeSearch": "検索を閉じる",
       "browseResults": "ブラウズで結果を表示",
-      "browseResultsHint": "一致したフィルターを適用してブラウズ画面を開きます",
-      "refine": "検索を絞り込む: {{suggestion}}",
-      "refineHint": "この絞り込みを検索に追加します",
-      "searchFor": "{{suggestion}} を検索",
-      "startQueryHint": "このクエリで会話型検索を開始します",
-      "queryInput": "検索クエリ入力",
-      "queryInputHint": "探したいものを自然な言葉で入力してください",
-      "sendQuery": "検索クエリを送信",
-      "sendQueryHint": "クエリを送信して会話型検索を開始します",
       "retry": "検索を再試行",
       "retryHint": "最後の検索クエリを再送信します"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "マッチしたキーワード: {{keywords}}",
       "noMatch": "キーワードにマッチしませんでした — 一般的な回答を表示しています"
+    },
+    "search": {
+      "browseResultsHint": "一致したフィルターを適用してブラウズ画面を開きます",
+      "refine": "検索を絞り込む: {{suggestion}}",
+      "refineHint": "この絞り込みを検索に追加します",
+      "searchFor": "{{suggestion}} を検索",
+      "startQueryHint": "このクエリで会話型検索を開始します",
+      "queryInput": "検索クエリ入力",
+      "queryInputHint": "探したいものを自然な言葉で入力してください",
+      "sendQuery": "検索クエリを送信",
+      "sendQueryHint": "クエリを送信して会話型検索を開始します"
     }
   },
   "aiAgent": {

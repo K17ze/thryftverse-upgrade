@@ -327,7 +327,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
                 activeOpacity={0.85}
                 hapticFeedback="light"
                 accessibilityLabel={t('actions.viewResults')}
-                accessibilityHint="Opens the browse screen with the matched filters applied"
+                accessibilityHint={t('search.browseResultsHint')}
                 accessibilityRole="button"
               >
                 <Text
@@ -367,8 +367,8 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
                     hapticFeedback="light"
                     disabled={isProcessing}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                    accessibilityLabel={`Refine search: ${suggestion}`}
-                    accessibilityHint="Adds this refinement to your search"
+                    accessibilityLabel={t('search.refine', { suggestion })}
+                    accessibilityHint={t('search.refineHint')}
                     accessibilityRole="button"
                   >
                     <Text
@@ -498,8 +498,8 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
                 activeOpacity={0.8}
                 hapticFeedback="light"
                 disabled={isProcessing}
-                accessibilityLabel={`Search for ${suggestion.label}`}
-                accessibilityHint="Starts a conversational search with this query"
+                accessibilityLabel={t('search.searchFor', { suggestion: suggestion.label })}
+                accessibilityHint={t('search.startQueryHint')}
                 accessibilityRole="button"
               >
                 <Text
@@ -542,8 +542,8 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
             autoCapitalize="none"
             autoCorrect
             editable={!isProcessing && !isOffline}
-            accessibilityLabel="Search query input"
-            accessibilityHint="Type a natural-language description of what you want to find"
+            accessibilityLabel={t('search.queryInput')}
+            accessibilityHint={t('search.queryInputHint')}
             accessibilityRole="search"
           />
         </View>
@@ -556,8 +556,8 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
           disabled={!canSend}
           activeOpacity={0.85}
           hapticFeedback="light"
-          accessibilityLabel="Send search query"
-          accessibilityHint="Sends your query and starts the conversational search"
+          accessibilityLabel={t('search.sendQuery')}
+          accessibilityHint={t('search.sendQueryHint')}
           accessibilityRole="button"
         >
           {isProcessing ? (

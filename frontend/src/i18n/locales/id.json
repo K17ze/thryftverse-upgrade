@@ -735,15 +735,6 @@
       "nextResult": "Hasil berikutnya",
       "closeSearch": "Tutup pencarian",
       "browseResults": "Lihat hasil di mode jelajah",
-      "browseResultsHint": "Membuka layar jelajah dengan filter yang cocok diterapkan",
-      "refine": "Persempit pencarian: {{suggestion}}",
-      "refineHint": "Menambahkan penyempitan ini ke pencarian Anda",
-      "searchFor": "Cari {{suggestion}}",
-      "startQueryHint": "Memulai pencarian percakapan dengan kueri ini",
-      "queryInput": "Input kueri pencarian",
-      "queryInputHint": "Ketik deskripsi bahasa natural dari apa yang ingin Anda cari",
-      "sendQuery": "Kirim kueri pencarian",
-      "sendQueryHint": "Mengirim kueri Anda dan memulai pencarian percakapan",
       "retry": "Coba cari lagi",
       "retryHint": "Mengirim ulang kueri pencarian terakhir Anda"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "Kata kunci yang cocok: {{keywords}}",
       "noMatch": "Tidak ada kata kunci yang cocok — menampilkan respons umum"
+    },
+    "search": {
+      "browseResultsHint": "Membuka layar jelajah dengan filter yang cocok diterapkan",
+      "refine": "Persempit pencarian: {{suggestion}}",
+      "refineHint": "Menambahkan penyempitan ini ke pencarian Anda",
+      "searchFor": "Cari {{suggestion}}",
+      "startQueryHint": "Memulai pencarian percakapan dengan kueri ini",
+      "queryInput": "Input kueri pencarian",
+      "queryInputHint": "Ketik deskripsi bahasa natural dari apa yang ingin Anda cari",
+      "sendQuery": "Kirim kueri pencarian",
+      "sendQueryHint": "Mengirim kueri Anda dan memulai pencarian percakapan"
     }
   },
   "aiAgent": {

@@ -735,15 +735,6 @@
       "nextResult": "Nächstes Ergebnis",
       "closeSearch": "Suche schließen",
       "browseResults": "Ergebnisse im Browser ansehen",
-      "browseResultsHint": "Öffnet den Browser-Bildschirm mit den übereinstimmenden Filtern angewendet",
-      "refine": "Suche verfeinern: {{suggestion}}",
-      "refineHint": "Fügt diese Verfeinerung zu deiner Suche hinzu",
-      "searchFor": "Nach {{suggestion}} suchen",
-      "startQueryHint": "Startet eine konversationelle Suche mit dieser Anfrage",
-      "queryInput": "Suchanfrage-Eingabe",
-      "queryInputHint": "Tippe eine natürlichsprachliche Beschreibung dessen, was du finden möchtest",
-      "sendQuery": "Suchanfrage senden",
-      "sendQueryHint": "Sendet deine Anfrage und startet die konversationelle Suche",
       "retry": "Suche erneut versuchen",
       "retryHint": "Sendet deine letzte Suchanfrage erneut"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "Übereinstimmende Stichworte: {{keywords}}",
       "noMatch": "Keine Stichworte übereinstimmend — allgemeine Antwort wird angezeigt"
+    },
+    "search": {
+      "browseResultsHint": "Öffnet den Browser-Bildschirm mit den übereinstimmenden Filtern angewendet",
+      "refine": "Suche verfeinern: {{suggestion}}",
+      "refineHint": "Fügt diese Verfeinerung zu deiner Suche hinzu",
+      "searchFor": "Nach {{suggestion}} suchen",
+      "startQueryHint": "Startet eine konversationelle Suche mit dieser Anfrage",
+      "queryInput": "Suchanfrage-Eingabe",
+      "queryInputHint": "Tippe eine natürlichsprachliche Beschreibung dessen, was du finden möchtest",
+      "sendQuery": "Suchanfrage senden",
+      "sendQueryHint": "Sendet deine Anfrage und startet die konversationelle Suche"
     }
   },
   "aiAgent": {

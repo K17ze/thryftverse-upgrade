@@ -735,15 +735,6 @@
       "nextResult": "Resultado siguiente",
       "closeSearch": "Cerrar búsqueda",
       "browseResults": "Ver resultados en explorar",
-      "browseResultsHint": "Abre la pantalla de explorar con los filtros coincidentes aplicados",
-      "refine": "Refinar búsqueda: {{suggestion}}",
-      "refineHint": "Añade este refinamiento a tu búsqueda",
-      "searchFor": "Buscar {{suggestion}}",
-      "startQueryHint": "Inicia una búsqueda conversacional con esta consulta",
-      "queryInput": "Entrada de consulta de búsqueda",
-      "queryInputHint": "Escribe una descripción en lenguaje natural de lo que quieres encontrar",
-      "sendQuery": "Enviar consulta de búsqueda",
-      "sendQueryHint": "Envía tu consulta e inicia la búsqueda conversacional",
       "retry": "Reintentar búsqueda",
       "retryHint": "Reenvía tu última consulta de búsqueda"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "Palabras clave coincidentes: {{keywords}}",
       "noMatch": "Ninguna palabra clave coincidió — mostrando una respuesta general"
+    },
+    "search": {
+      "browseResultsHint": "Abre la pantalla de explorar con los filtros coincidentes aplicados",
+      "refine": "Refinar búsqueda: {{suggestion}}",
+      "refineHint": "Añade este refinamiento a tu búsqueda",
+      "searchFor": "Buscar {{suggestion}}",
+      "startQueryHint": "Inicia una búsqueda conversacional con esta consulta",
+      "queryInput": "Entrada de consulta de búsqueda",
+      "queryInputHint": "Escribe una descripción en lenguaje natural de lo que quieres encontrar",
+      "sendQuery": "Enviar consulta de búsqueda",
+      "sendQueryHint": "Envía tu consulta e inicia la búsqueda conversacional"
     }
   },
   "aiAgent": {

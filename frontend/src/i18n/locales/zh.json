@@ -735,15 +735,6 @@
       "nextResult": "下一个结果",
       "closeSearch": "关闭搜索",
       "browseResults": "在浏览中查看结果",
-      "browseResultsHint": "打开浏览页面并应用匹配的筛选条件",
-      "refine": "细化搜索：{{suggestion}}",
-      "refineHint": "将此细化添加到您的搜索",
-      "searchFor": "搜索 {{suggestion}}",
-      "startQueryHint": "以此查询开始对话式搜索",
-      "queryInput": "搜索查询输入框",
-      "queryInputHint": "输入您想查找内容的自然语言描述",
-      "sendQuery": "发送搜索查询",
-      "sendQueryHint": "发送您的查询并开始对话式搜索",
       "retry": "重试搜索",
       "retryHint": "重新发送您上一次的搜索查询"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "匹配的关键词：{{keywords}}",
       "noMatch": "未匹配到关键词 — 显示通用回复"
+    },
+    "search": {
+      "browseResultsHint": "打开浏览页面并应用匹配的筛选条件",
+      "refine": "细化搜索：{{suggestion}}",
+      "refineHint": "将此细化添加到您的搜索",
+      "searchFor": "搜索 {{suggestion}}",
+      "startQueryHint": "以此查询开始对话式搜索",
+      "queryInput": "搜索查询输入框",
+      "queryInputHint": "输入您想查找内容的自然语言描述",
+      "sendQuery": "发送搜索查询",
+      "sendQueryHint": "发送您的查询并开始对话式搜索"
     }
   },
   "aiAgent": {

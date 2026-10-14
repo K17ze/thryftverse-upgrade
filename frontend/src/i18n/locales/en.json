@@ -837,15 +837,6 @@
       "nextResult": "Next result",
       "closeSearch": "Close search",
       "browseResults": "View results in browse",
-      "browseResultsHint": "Opens the browse screen with the matched filters applied",
-      "refine": "Refine search: {{suggestion}}",
-      "refineHint": "Adds this refinement to your search",
-      "searchFor": "Search for {{suggestion}}",
-      "startQueryHint": "Starts a conversational search with this query",
-      "queryInput": "Search query input",
-      "queryInputHint": "Type a natural-language description of what you want to find",
-      "sendQuery": "Send search query",
-      "sendQueryHint": "Sends your query and starts the conversational search",
       "retry": "Retry search",
       "retryHint": "Re-sends your last search query"
     },
@@ -1567,6 +1558,17 @@
     "trust": {
       "matchedKeywords": "Matched keywords: {{keywords}}",
       "noMatch": "No keywords matched — showing a general response"
+    },
+    "search": {
+      "browseResultsHint": "Opens the browse screen with the matched filters applied",
+      "refine": "Refine search: {{suggestion}}",
+      "refineHint": "Adds this refinement to your search",
+      "searchFor": "Search for {{suggestion}}",
+      "startQueryHint": "Starts a conversational search with this query",
+      "queryInput": "Search query input",
+      "queryInputHint": "Type a natural-language description of what you want to find",
+      "sendQuery": "Send search query",
+      "sendQueryHint": "Sends your query and starts the conversational search"
     }
   },
   "aiAgent": {

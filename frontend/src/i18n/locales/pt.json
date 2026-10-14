@@ -735,15 +735,6 @@
       "nextResult": "Próximo resultado",
       "closeSearch": "Fechar pesquisa",
       "browseResults": "Ver resultados na navegação",
-      "browseResultsHint": "Abre a tela de navegação com os filtros correspondentes aplicados",
-      "refine": "Refinar pesquisa: {{suggestion}}",
-      "refineHint": "Adiciona este refinamento à sua pesquisa",
-      "searchFor": "Pesquisar por {{suggestion}}",
-      "startQueryHint": "Inicia uma pesquisa conversacional com esta consulta",
-      "queryInput": "Entrada de consulta de pesquisa",
-      "queryInputHint": "Digite uma descrição em linguagem natural do que você quer encontrar",
-      "sendQuery": "Enviar consulta de pesquisa",
-      "sendQueryHint": "Envia sua consulta e inicia a pesquisa conversacional",
       "retry": "Tentar pesquisar novamente",
       "retryHint": "Reenvia sua última consulta de pesquisa"
     },
@@ -1348,6 +1339,17 @@
     "trust": {
       "matchedKeywords": "Palavras-chave correspondentes: {{keywords}}",
       "noMatch": "Nenhuma palavra-chave correspondente — mostrando uma resposta geral"
+    },
+    "search": {
+      "browseResultsHint": "Abre a tela de navegação com os filtros correspondentes aplicados",
+      "refine": "Refinar pesquisa: {{suggestion}}",
+      "refineHint": "Adiciona este refinamento à sua pesquisa",
+      "searchFor": "Pesquisar por {{suggestion}}",
+      "startQueryHint": "Inicia uma pesquisa conversacional com esta consulta",
+      "queryInput": "Entrada de consulta de pesquisa",
+      "queryInputHint": "Digite uma descrição em linguagem natural do que você quer encontrar",
+      "sendQuery": "Enviar consulta de pesquisa",
+      "sendQueryHint": "Envia sua consulta e inicia a pesquisa conversacional"
     }
   },
   "aiAgent": {
