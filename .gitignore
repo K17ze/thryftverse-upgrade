@@ -148,3 +148,10 @@ web/scripts/expo-web-probe.mjs
 web/scripts/icon-parity.mjs
 web/scripts/icon-surface-census.mjs
 web/scripts/department-crawl.mjs
+
+# String extraction is a report, not a source. i18next-parser writes what it
+# finds into frontend/src/i18n/.extract/; the catalogues under
+# frontend/src/i18n/locales/ are the authored ones the app loads, and moving a
+# string from that report into a catalogue is a deliberate edit, not a build
+# step.
+frontend/src/i18n/.extract/

@@ -1,0 +1,273 @@
+#!/usr/bin/env node
+/**
+ * Translation-usage audit. Reads the app; writes nothing.
+ *
+ * The question is the one "dead buttons" answers for navigation: when a screen
+ * asks for a string the runtime cannot resolve, the interface has an
+ * affordance with nothing behind it. i18next returns the key itself in that
+ * case, so a person reads "listing.edit.selectCategory" on the screen - unless
+ * the call site supplied a default value, in which case English looks correct
+ * and the other twelve locales silently keep showing English.
+ *
+ * The resolution model is the app's own, read from src/i18n/i18n.ts and
+ * src/i18n/useAppTranslation.ts:
+ *   - keySeparator: false, so a dot is part of a key's name, not a path.
+ *   - nsSeparator: ':', so t('common:buttons.close') names a namespace.
+ *   - defaultNS: 'translation', the legacy flat catalogue in src/i18n/index.ts
+ *     (EN_TRANSLATIONS). A file that calls useTranslation() with no argument,
+ *     or the module-level t() exported by src/i18n, resolves there.
+ *   - useAppTranslation(ns) calls useTranslation([ns, 'common']), so a bare
+ *     key resolves in ns first and in common second.
+ *   - Each top-level group of src/i18n/locales/en.json is a namespace, and
+ *     its nested keys flatten to dot notation (src/i18n/locales/index.ts).
+ *
+ * Classes, in the order they matter:
+ *   dead        not resolvable in any namespace this file can reach, and no
+ *               default value on the call, so a raw key reaches a person.
+ *               The gate fails on these.
+ *   defaulted   same, but the call carries a fallback: English is correct,
+ *               nothing else can translate it. Reported.
+ *   wrong-ns    the key exists, but only in a namespace the call cannot
+ *               reach. The usual shape is a key written with its own namespace
+ *               as a prefix. Reported.
+ *   dynamic     built at runtime, which no static audit can resolve.
+ *               Counted, never failed.
+ *
+ * Method: only files the app itself runs are read (no __tests__, no test
+ * files). A file's reachable namespaces are the union of the translation hooks
+ * it calls; a file with no hook in scope is audited against every namespace,
+ * which can understate a defect but never invent one.
+ *
+ * Run:  node scripts/check-i18n-usage.mjs [--json]
+ * Exit codes: 0 no dead keys; 1 at least one dead key.
+ */
+
+import { readFileSync, readdirSync, statSync } from 'fs';
+import { join, resolve } from 'path';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const SRC = join(ROOT, 'src');
+const EN_JSON_PATH = join(SRC, 'i18n', 'locales', 'en.json');
+const LEGACY_PATH = join(SRC, 'i18n', 'index.ts');
+const DEFAULT_NS = 'translation';
+
+/* ---- Catalogue side: both catalogues the running app loads --------- */
+
+function flatten(obj, prefix) {
+  const out = {};
+  const at = prefix ? prefix + '.' : '';
+  for (const [key, value] of Object.entries(obj)) {
+    const fullKey = at + key;
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      Object.assign(out, flatten(value, fullKey));
+    } else if (typeof value === 'string') {
+      out[fullKey] = value;
+    }
+  }
+  return out;
+}
+
+function objectRegionEnd(src, openIndex) {
+  let depth = 0;
+  for (let i = openIndex; i < src.length; i += 1) {
+    if (src[i] === '{') depth += 1;
+    else if (src[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * The legacy EN_TRANSLATIONS object, read as text. Its keys are already flat
+ * dotted names, so the key set is the quoted property names inside that one
+ * object - not the locale patches declared below it.
+ */
+function legacyKeys() {
+  const src = readFileSync(LEGACY_PATH, 'utf8');
+  const start = src.indexOf('export const EN_TRANSLATIONS = {');
+  if (start === -1) throw new Error('EN_TRANSLATIONS not found in src/i18n/index.ts');
+  const open = src.indexOf('{', start);
+  const end = objectRegionEnd(src, open);
+  const body = src.slice(open, end === -1 ? src.length : end);
+  const keys = new Set();
+  for (const m of body.matchAll(/^\s*'([A-Za-z0-9_.]+)':/gm)) keys.add(m[1]);
+  return keys;
+}
+
+const enJson = JSON.parse(readFileSync(EN_JSON_PATH, 'utf8').replace(/^\uFEFF/, ''));
+const namespaces = {};
+for (const [ns, content] of Object.entries(enJson)) {
+  if (content !== null && typeof content === 'object') namespaces[ns] = flatten(content, '');
+}
+namespaces[DEFAULT_NS] = Object.fromEntries([...legacyKeys()].map((k) => [k, '']));
+
+const namespaceNames = new Set(Object.keys(namespaces));
+let totalKeys = 0;
+for (const ns of namespaceNames) totalKeys += Object.keys(namespaces[ns]).length;
+
+/* ---- Code side ----------------------------------------------------- */
+
+function sourceFiles(dir) {
+  const found = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (name === '__tests__' || name === 'harness' || name === 'locales' || name === 'i18n') continue;
+      found.push(...sourceFiles(full));
+      continue;
+    }
+    if (!/\.(ts|tsx)$/.test(name) || /\.test\./.test(name)) continue;
+    found.push(full);
+  }
+  return found;
+}
+
+/** Which namespaces a bare key can resolve in for this file. */
+function reachableNamespaces(src) {
+  const reachable = new Set();
+
+  for (const m of src.matchAll(/useAppTranslation\(\s*(['"])([A-Za-z0-9_]+)\1/g)) {
+    reachable.add(m[2]);
+    reachable.add('common');
+  }
+  for (const m of src.matchAll(/useTranslation\(\s*(['"])([A-Za-z0-9_]+)\1\s*\)/g)) {
+    reachable.add(m[2]);
+  }
+  for (const m of src.matchAll(/useTranslation\(\s*\[([^\]]*)\]/g)) {
+    for (const n of m[1].matchAll(/['"]([A-Za-z0-9_]+)['"]/g)) reachable.add(n[1]);
+  }
+  if (/useTranslation\(\s*\)/.test(src)) reachable.add(DEFAULT_NS);
+
+  const importsModuleT = /import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"][^'"]*i18n['"]/.test(src);
+  if (importsModuleT && /\bt\(['"]/.test(src)) reachable.add(DEFAULT_NS);
+
+  return reachable;
+}
+
+/** Did this call carry a fallback the person would see instead? */
+function hasDefaultValue(callTail) {
+  const shorthand = /^\s*,\s*['"]/;
+  const options = /^\s*,\s*\{[\s\S]{0,400}?\bdefaultValue\s*:/;
+  return shorthand.test(callTail) || options.test(callTail);
+}
+
+const audit = {
+  filesRead: 0,
+  staticReferences: 0,
+  dynamic: [],
+  noNamespaceInScope: [],
+  dead: [],
+  defaulted: [],
+  wrongNamespace: [],
+};
+
+for (const file of sourceFiles(SRC)) {
+  const rel = file.slice(ROOT.length + 1).replace(/\\/g, '/');
+  const src = readFileSync(file, 'utf8');
+  if (!/\bt\(\s*['"`]/.test(src)) continue;
+  audit.filesRead += 1;
+  const reachable = reachableNamespaces(src);
+  if (reachable.size === 0) audit.noNamespaceInScope.push(rel);
+
+  for (const match of src.matchAll(/\bt\(\s*(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
+    const raw = match[2];
+    if (!/^[A-Za-z0-9_.:-]+$/.test(raw)) continue;
+    audit.staticReferences += 1;
+
+    let askedNs = null;
+    let key = raw;
+    const colon = raw.indexOf(':');
+    if (colon > 0 && namespaceNames.has(raw.slice(0, colon))) {
+      askedNs = raw.slice(0, colon);
+      key = raw.slice(colon + 1);
+    }
+
+    const tail = src.slice(match.index + match[0].length, match.index + match[0].length + 420);
+    // i18next picks a plural form of the key name when the call passes a
+    // count, so key_one / key_other satisfy a lookup for key. A static audit
+    // that ignores that reports a defect where the runtime resolves fine.
+    const countOption = /^\s*,\s*\{[^}]*\bcount\s*:/.test(tail);
+    const pluralForms = countOption
+      ? ['_zero', '_one', '_two', '_few', '_many', '_other']
+      : [];
+    const holds = (ns) => key in namespaces[ns]
+      || pluralForms.some((form) => (key + form) in namespaces[ns]);
+    const holders = [...namespaceNames].filter(holds);
+    const fallback = hasDefaultValue(tail);
+
+    if (holders.length === 0) {
+      const record = { key: raw, file: rel, hasFallback: fallback };
+      if (fallback) audit.defaulted.push(record);
+      else audit.dead.push(record);
+      continue;
+    }
+
+    const scopes = askedNs ? [askedNs] : (reachable.size > 0 ? [...reachable] : holders);
+    const reachableHere = scopes.some(holds);
+    if (!reachableHere) {
+      audit.wrongNamespace.push({
+        key: raw,
+        file: rel,
+        reachableIn: scopes,
+        existsIn: holders,
+        hasFallback: fallback,
+      });
+    }
+  }
+
+  for (const match of src.matchAll(/\bt\(\s*`([^`]*)`/g)) {
+    audit.dynamic.push({ key: match[1], file: rel });
+  }
+}
+
+/* ---- Report -------------------------------------------------------- */
+
+const unique = (list) => [...new Map(list.map((r) => [r.key + '|' + r.file, r])).values()];
+const dead = unique(audit.dead);
+const defaulted = unique(audit.defaulted);
+const wrongNs = unique(audit.wrongNamespace);
+const legacyCount = Object.keys(namespaces[DEFAULT_NS]).length;
+
+if (process.argv.includes('--json')) {
+  process.stdout.write(JSON.stringify({
+    catalogues: { namespaces: [...namespaceNames], keys: totalKeys, legacyTranslationKeys: legacyCount },
+    filesRead: audit.filesRead,
+    staticReferences: audit.staticReferences,
+    dead,
+    defaulted,
+    wrongNamespace: wrongNs,
+    dynamic: audit.dynamic,
+    filesWithNoNamespaceInScope: audit.noNamespaceInScope,
+  }, null, 2));
+  process.exit(dead.length > 0 ? 1 : 0);
+}
+
+console.log('Catalogues read: ' + namespaceNames.size + ' namespaces, ' + totalKeys + ' resolvable keys');
+console.log('  of which ' + legacyCount + " in the legacy '" + DEFAULT_NS + "' namespace from src/i18n/index.ts");
+console.log('Scanned ' + audit.filesRead + ' source files: ' + audit.staticReferences + ' static key references, ' + audit.dynamic.length + ' built at runtime.');
+console.log('');
+console.log('dead - no namespace in scope resolves it, and the call has no fallback: ' + dead.length);
+for (const r of dead) console.log('  - ' + r.key + '  ' + r.file);
+console.log('');
+console.log('defaulted - the call carries its own English, so no locale can translate it: ' + defaulted.length);
+for (const r of defaulted.slice(0, 20)) console.log('  - ' + r.key + '  ' + r.file);
+if (defaulted.length > 20) console.log('  ... ' + (defaulted.length - 20) + ' more');
+console.log('');
+console.log('wrong-namespace - the string exists, in a group this call cannot reach: ' + wrongNs.length);
+for (const r of wrongNs.slice(0, 20)) {
+  console.log('  - ' + r.key + '  ' + r.file + '  reachable [' + r.reachableIn.join(',') + '] exists in [' + r.existsIn.join(',') + ']');
+}
+if (wrongNs.length > 20) console.log('  ... ' + (wrongNs.length - 20) + ' more');
+console.log('');
+if (audit.noNamespaceInScope.length > 0) {
+  console.log(audit.noNamespaceInScope.length + ' file(s) call t() with no hook in scope; they were audited against every namespace.');
+  console.log('');
+}
+
+if (dead.length > 0) {
+  console.error('i18n usage FAILED: ' + dead.length + ' call(s) ask for a string the app cannot resolve.');
+  process.exit(1);
+}
+console.log('i18n usage PASSED: every key the app asks for resolves in a namespace it can reach.');
