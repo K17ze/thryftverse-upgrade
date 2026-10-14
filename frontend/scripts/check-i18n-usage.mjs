@@ -350,6 +350,9 @@ const audit = {
   assembledA11y: [],
 };
 
+/** file -> { askedKey: [maintained namespaces that already hold it] } */
+const legacyUsage = {};
+
 for (const file of sourceFiles(scanRoot(process.argv))) {
   const rel = (file.startsWith(ROOT) ? file.slice(ROOT.length + 1) : file).replace(/\\/g, '/');
   const src = readFileSync(file, 'utf8');
@@ -363,7 +366,14 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
   // namespaced catalogues - where most of this app's copy now lives, translated
   // into 13 languages - are invisible to it, and its own strings look
   // untranslatable to anyone reading the namespaces. Counted as a migration list.
-  if (reachable.size === 1 && reachable.has(DEFAULT_NS)) audit.legacyOnly.push(rel);
+  const isLegacyOnly = reachable.size === 1 && reachable.has(DEFAULT_NS);
+  if (isLegacyOnly) audit.legacyOnly.push(rel);
+  // Raw material for the migration plan: for a legacy-only file, every key it
+  // asks and which maintained namespaces already hold it. A key another
+  // namespace already holds can be repointed - it then resolves through a
+  // catalogue that is translated into 13 languages instead of the one that is
+  // English in nine. A key no namespace holds has to be written.
+  const legacyAsks = isLegacyOnly ? (legacyUsage[rel] ??= {}) : null;
 
   /**
    * Classify one literal key against the namespaces this file can reach.
@@ -393,6 +403,13 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
       || pluralForms.some((form) => (key + form) in namespaces[ns]);
     const holders = [...namespaceNames].filter(holds);
     const fallback = hasDefaultValue(tail);
+
+    if (legacyAsks) {
+      const held = legacyAsks[key] ?? (legacyAsks[key] = []);
+      for (const ns of holders) {
+        if (ns !== DEFAULT_NS && !held.includes(ns)) held.push(ns);
+      }
+    }
 
     if (holders.length === 0) {
       const record = { key: raw, file: rel, hasFallback: fallback };
@@ -476,6 +493,40 @@ const a11yMisplaced = a11yCopy.filter((r) => r.key && r.unreachable);
 const a11yUnwritten = a11yCopy.filter((r) => !r.key);
 const legacyCount = Object.keys(namespaces[DEFAULT_NS]).length;
 
+/**
+ * The cost of bringing the legacy-only files onto the maintained catalogues,
+ * per file. A key a maintained namespace already holds needs no copy written;
+ * pointing at it makes the string resolve through a catalogue that is translated
+ * into 13 languages instead of one that is English in nine.
+ */
+const migrationPlan = Object.entries(legacyUsage).map(([file, asks]) => {
+  const keys = Object.keys(asks);
+  const repointable = keys.filter((key) => asks[key].length > 0);
+  const byNamespace = {};
+  for (const key of repointable) {
+    for (const ns of asks[key]) byNamespace[ns] = (byNamespace[ns] || 0) + 1;
+  }
+  const ranked = Object.entries(byNamespace).sort((a, b) => b[1] - a[1]);
+  return {
+    file,
+    asks: keys.length,
+    repointable: repointable.length,
+    needsCopyWritten: keys.length - repointable.length,
+    majorityNamespace: ranked.length > 0 ? ranked[0][0] : null,
+    namespaceSpread: ranked.map(([ns, count]) => ns + ':' + count),
+  };
+}).sort((a, b) => b.repointable - a.repointable || b.asks - a.asks);
+
+const planTotals = migrationPlan.reduce(
+  (t, row) => ({
+    files: t.files + 1,
+    asks: t.asks + row.asks,
+    repointable: t.repointable + row.repointable,
+    needsCopyWritten: t.needsCopyWritten + row.needsCopyWritten,
+  }),
+  { files: 0, asks: 0, repointable: 0, needsCopyWritten: 0 },
+);
+
 if (process.argv.includes('--json')) {
   process.stdout.write(JSON.stringify({
     catalogues: { namespaces: [...namespaceNames], keys: totalKeys, legacyTranslationKeys: legacyCount },
@@ -489,6 +540,8 @@ if (process.argv.includes('--json')) {
     assembledAccessibilityCopy: a11yAssembled,
     filesReadingOnlyTheLegacyCatalogue: [...new Set(audit.legacyOnly)].sort(),
     filesWithNoNamespaceInScope: audit.noNamespaceInScope,
+    legacyMigrationPlan: migrationPlan,
+    legacyMigrationTotals: planTotals,
   }, null, 2));
   process.exit(dead.length > 0 ? 1 : 0);
 }
@@ -540,6 +593,16 @@ if (legacyOnlyFiles.length > 0) {
   console.log('legacy-catalogue-only - ' + legacyOnlyFiles.length + ' file(s) whose only reachable namespace is the flat table in src/i18n/index.ts. Their keys still resolve, but the namespaced catalogues - where most of this app\'s copy is written and translated into 13 languages - are invisible to them, which is why a screen can appear to have untranslatable copy while the wording exists elsewhere:');
   for (const f of legacyOnlyFiles) console.log('  - ' + f);
   console.log('  not a broken lookup, and not failed: this is a migration list.');
+  console.log('');
+  console.log('migration-plan - what that list costs, file by file:');
+  console.log('  ' + planTotals.asks + ' key lookups across ' + planTotals.files + ' files.');
+  console.log('  ' + planTotals.repointable + ' of them are already held by a maintained namespace: repointing costs no copy and makes the string resolve through a catalogue translated into 13 languages instead of one that is English in nine.');
+  console.log('  ' + planTotals.needsCopyWritten + ' of them exist nowhere else: those cost one written translation per locale that lacks them.');
+  console.log('  ranked by how much of a file\'s copy the maintained catalogues already hold:');
+  for (const row of migrationPlan.slice(0, 18)) {
+    console.log('  - ' + row.file.padEnd(62) + ' asks ' + String(row.asks).padStart(3) + '  repoint ' + String(row.repointable).padStart(3) + '  write ' + String(row.needsCopyWritten).padStart(3) + (row.majorityNamespace ? '  -> ' + row.namespaceSpread.join(', ') : ''));
+  }
+  if (migrationPlan.length > 18) console.log('  ... ' + (migrationPlan.length - 18) + ' more');
   console.log('');
 }
 
