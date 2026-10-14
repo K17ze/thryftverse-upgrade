@@ -1,6 +1,12 @@
 /**
- * videoExportAdapter tests — the CreatorDocument → VideoExportRequest
- * flattening for the single-clip native path.
+ * videoExportAdapter tests — the decision and the request for the
+ * single-clip on-device video path.
+ *
+ * Two things are tested separately because they are two separate products:
+ * `planSingleClipVideo` is what an interface asks before it offers a save,
+ * so its answer must be exact and its refusal must name itself;
+ * `buildSingleClipVideoRequest` is what the pipeline runs, and it is the
+ * only place that touches the overlay rasteriser.
  *
  * `thryft-media-export`'s `jsExportImage` is mocked — the adapter calls it
  * to rasterise overlay layers to a transparent PNG.
@@ -13,8 +19,14 @@ vi.mock('../../../../modules/thryft-media-export/src', () => ({
   jsExportImage: (...args: unknown[]) => jsExportImageMock(...args),
 }));
 
-import { buildSingleClipVideoRequest } from '../videoExportAdapter';
+import {
+  buildSingleClipVideoRequest,
+  planSingleClipVideo,
+  type OnDeviceVideoSaveCause,
+} from '../videoExportAdapter';
 import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
+
+const OUTPUT = { width: 1080, height: 1920 };
 
 function mediaLayer(overrides: Record<string, unknown> = {}): CreatorLayer {
   return {
@@ -47,127 +59,151 @@ function textLayer(id = 'text_1'): CreatorLayer {
   } as CreatorLayer;
 }
 
-function doc(layers: CreatorLayer[], pages?: number): CreatorDocument {
-  const page = { id: 'page_1', layers };
+function doc(layers: CreatorLayer[], pages?: number, pageId = 'page_1'): CreatorDocument {
+  const page = { id: pageId, layers };
   return {
     id: 'doc_1',
     type: 'poster',
     version: 1,
     canvas: { aspectRatio: 9 / 16, background: { type: 'color', value: 'transparent' } },
-    pages: pages && pages > 1 ? [page, { id: 'page_2', layers }] : [page],
+    pages: pages && pages > 1 ? [page, { id: `${pageId}_2`, layers }] : [page],
     metadata: { caption: '', title: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 24, allowRemix: false },
     updatedAt: new Date().toISOString(),
   } as CreatorDocument;
 }
 
-describe('buildSingleClipVideoRequest', () => {
+function decline(document: CreatorDocument, cause: OnDeviceVideoSaveCause, queriedPageId = 'page_1') {
+  const plan = planSingleClipVideo(document, queriedPageId);
+  expect(plan.ok).toBe(false);
+  if (!plan.ok) expect(plan.cause).toBe(cause);
+}
+
+describe('planSingleClipVideo — the answer an interface asks before it offers a save', () => {
+  it('accepts a bare video clip', () => {
+    const plan = planSingleClipVideo(doc([mediaLayer()]), 'page_1');
+    expect(plan.ok).toBe(true);
+    if (plan.ok) {
+      expect(plan.mediaLayer.id).toBe('media_1');
+      expect(plan.overlayLayers).toEqual([]);
+    }
+  });
+
+  it('accepts text overlays and a hidden layer that must not be burned in', () => {
+    const hidden = { ...textLayer('text_hidden'), hidden: true };
+    const plan = planSingleClipVideo(doc([mediaLayer(), textLayer(), hidden]), 'page_1');
+    expect(plan.ok).toBe(true);
+    if (plan.ok) {
+      expect(plan.overlayLayers.map((l) => l.id)).toEqual(['text_1']);
+    }
+  });
+
+  it('mutes rather than refuses a fully muted clip', () => {
+    const plan = planSingleClipVideo(doc([mediaLayer({ volume: 0 })]), 'page_1');
+    expect(plan.ok).toBe(true);
+  });
+
+  it('does no I/O and never touches the overlay rasteriser', () => {
+    planSingleClipVideo(doc([mediaLayer(), textLayer()]), 'page_1');
+    expect(jsExportImageMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a second page', () => { const d = doc([mediaLayer()], 2); return d; }, 'multi_page'],
+    ['an unknown page', () => doc([mediaLayer()], 1, 'other_page'), 'no_page'],
+    ['a gradient background', () => {
+      const d = doc([mediaLayer()]);
+      d.canvas.background = { type: 'gradient', value: '#ffffff' } as never;
+      return d;
+    }, 'background_not_supported'],
+    ['two clips on one page', () => doc([mediaLayer(), mediaLayer({ id: 'media_2' })]), 'media_layer_count'],
+    ['a masked clip', () => { const l = mediaLayer(); l.maskRef = 'file:///mask.png'; return doc([l]); }, 'media_masked'],
+    ['an image layer', () => doc([mediaLayer({ mediaType: 'image', mediaUri: 'file:///cache/pic.jpg' })]), 'media_not_video'],
+    ['a clip that is not on this device', () => doc([mediaLayer({ mediaUri: 'https://cdn.example.com/clip.mp4' })]), 'media_source_remote'],
+    ['authored partial volume', () => doc([mediaLayer({ volume: 0.5 })]), 'audio_edit_unsupported'],
+    ['an audio fade', () => doc([mediaLayer({ fadeInMs: 300 })]), 'audio_edit_unsupported'],
+    ['a filter preset', () => doc([mediaLayer({ filterId: 'mono' })]), 'video_edit_unsupported'],
+    ['an effects recipe', () => doc([mediaLayer({ effects: [{ id: 'grain' }] })]), 'video_edit_unsupported'],
+    ['a focal-point reframe', () => doc([mediaLayer({ focalPoint: { x: 0.4, y: 0.4 } })]), 'video_edit_unsupported'],
+    ['an animated sticker', () => doc([mediaLayer(), { ...textLayer('gif_1'), type: 'gif' } as CreatorLayer]), 'gif_overlay'],
+    ['a layer the rasteriser cannot draw', () => doc([mediaLayer(), { ...textLayer('vote_1'), type: 'vote' } as CreatorLayer]), 'overlay_unsupported'],
+  ] as const)('refuses %s by name, not as a null', (_label, build, cause) => {
+    decline(build(), cause);
+  });
+
+  it('a refusal never reaches the request builder either', async () => {
+    const result = await buildSingleClipVideoRequest(doc([mediaLayer({ filterId: 'mono' })]), 'page_1', OUTPUT, 's');
+    expect(result).toEqual({ ok: false, cause: 'video_edit_unsupported' });
+  });
+});
+
+describe('buildSingleClipVideoRequest — the request the pipeline runs', () => {
   beforeEach(() => {
     jsExportImageMock.mockReset();
     jsExportImageMock.mockResolvedValue({ uri: 'file:///cache/overlay.png' });
   });
 
   it('maps a bare video clip with no overlays', async () => {
-    const request = await buildSingleClipVideoRequest(
-      doc([mediaLayer()]), 'page_1', { width: 1080, height: 1920 }, 's1');
-    expect(request).not.toBeNull();
-    expect(request!.sourceUri).toBe('file:///cache/clip.mp4');
-    expect(request!.overlays).toBeUndefined();
-    expect(request!.outputWidth).toBe(1080);
-    expect(request!.outputHeight).toBe(1920);
-    expect(request!.sessionId).toBe('s1');
-  });
-
-  it('routes unsupported stickers, masks and backgrounds to the full renderer', async () => {
-    const sticker = { ...textLayer(), type: 'vote' } as CreatorLayer;
-    expect(await buildSingleClipVideoRequest(doc([mediaLayer(), sticker]), 'page_1', { width: 1080, height: 1920 }, 'sticker')).toBeNull();
-    const masked = mediaLayer(); masked.maskRef = 'file:///mask.png';
-    expect(await buildSingleClipVideoRequest(doc([masked]), 'page_1', { width: 1080, height: 1920 }, 'mask')).toBeNull();
-    const gradient = doc([mediaLayer()]); gradient.canvas.background = { type: 'gradient', value: '#ffffff' };
-    expect(await buildSingleClipVideoRequest(gradient, 'page_1', { width: 1080, height: 1920 }, 'bg')).toBeNull();
-    expect(jsExportImageMock).not.toHaveBeenCalled();
+    const built = await buildSingleClipVideoRequest(doc([mediaLayer()]), 'page_1', OUTPUT, 's1');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.request.sourceUri).toBe('file:///cache/clip.mp4');
+    expect(built.request.overlays).toBeUndefined();
+    expect(built.request.outputWidth).toBe(1080);
+    expect(built.request.outputHeight).toBe(1920);
+    expect(built.request.sessionId).toBe('s1');
   });
 
   it('forwards trim/speed/reverse/freeze edits', async () => {
-    const request = await buildSingleClipVideoRequest(
+    const built = await buildSingleClipVideoRequest(
       doc([mediaLayer({
         trimStartMs: 1000, trimEndMs: 5000, speed: 2,
         reversed: true, freezeFrameMs: 500, freezeDurationMs: 800,
       })]),
-      'page_1', { width: 1080, height: 1920 }, 's2');
-    expect(request).toMatchObject({
+      'page_1', OUTPUT, 's2');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.request).toMatchObject({
       trimStartMs: 1000, trimEndMs: 5000, speed: 2,
       reversed: true, freezeFrameMs: 500, freezeDurationMs: 800,
     });
   });
 
   it('rasterises overlay layers to a full-frame sticker PNG', async () => {
-    const request = await buildSingleClipVideoRequest(
-      doc([mediaLayer(), textLayer()]),
-      'page_1', { width: 1080, height: 1920 }, 's3');
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), textLayer()]), 'page_1', OUTPUT, 's3');
     expect(jsExportImageMock).toHaveBeenCalledOnce();
     // The overlay document must strip the media layer + background.
-    const overlayDoc = JSON.parse(jsExportImageMock.mock.calls[0][0]);
+    const overlayDoc = JSON.parse(jsExportImageMock.mock.calls[0]![0] as string);
     expect(overlayDoc.pages[0].layers).toHaveLength(1);
     expect(overlayDoc.pages[0].layers[0].type).toBe('text');
     expect(overlayDoc.canvas.background.value).toBe('transparent');
-    expect(request!.overlays).toHaveLength(1);
-    expect(request!.overlays![0]).toMatchObject({
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.request.overlays).toHaveLength(1);
+    expect(built.request.overlays![0]).toMatchObject({
       kind: 'sticker', x: 0, y: 0, width: 1, height: 1,
       stickerImageUri: 'file:///cache/overlay.png',
     });
   });
 
-  it('returns null for remote sources (native path needs local files)', async () => {
-    const request = await buildSingleClipVideoRequest(
-      doc([mediaLayer({ mediaUri: 'https://cdn.example.com/clip.mp4' })]),
-      'page_1', { width: 1080, height: 1920 }, 's4');
-    expect(request).toBeNull();
-  });
-
-  it('returns null for multiple media layers (multi-track → backend render)', async () => {
-    const request = await buildSingleClipVideoRequest(
-      doc([mediaLayer(), mediaLayer()]),
-      'page_1', { width: 1080, height: 1920 }, 's5');
-    expect(request).toBeNull();
-  });
-
-  it('returns null for image media (not a video clip)', async () => {
-    const request = await buildSingleClipVideoRequest(
-      doc([mediaLayer({ mediaType: 'image', mediaUri: 'file:///cache/pic.jpg' })]),
-      'page_1', { width: 1080, height: 1920 }, 's6');
-    expect(request).toBeNull();
-  });
-
-  it('returns null for a missing page', async () => {
-    const request = await buildSingleClipVideoRequest(
-      doc([mediaLayer()]), 'nope', { width: 1080, height: 1920 }, 's7');
-    expect(request).toBeNull();
+  it('names a failed overlay rasterisation instead of returning nothing', async () => {
+    jsExportImageMock.mockResolvedValue(null);
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), textLayer()]), 'page_1', OUTPUT, 's4');
+    expect(built).toEqual({ ok: false, cause: 'overlay_render_failed' });
   });
 
   it('mutes audio when volume is 0', async () => {
-    const muted = await buildSingleClipVideoRequest(
-      doc([mediaLayer({ volume: 0 })]),
-      'page_1', { width: 1080, height: 1920 }, 's8');
-    expect(muted!.muteAudio).toBe(true);
+    const built = await buildSingleClipVideoRequest(doc([mediaLayer({ volume: 0 })]), 'page_1', OUTPUT, 's5');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.request.muteAudio).toBe(true);
   });
 
-  it('refuses authored edits the contract cannot express (no silent drops)', async () => {
-    // Partial volume — the contract carries a mute flag, not a scalar.
-    const partial = await buildSingleClipVideoRequest(
-      doc([mediaLayer({ volume: 0.5 })]),
-      'page_1', { width: 1080, height: 1920 }, 's9');
-    expect(partial).toBeNull();
-
-    // Audio fades — a mixdown concern.
-    const faded = await buildSingleClipVideoRequest(
-      doc([mediaLayer({ fadeInMs: 300 })]),
-      'page_1', { width: 1080, height: 1920 }, 's10');
-    expect(faded).toBeNull();
-
-    // Effects recipe — a render-graph concern.
-    const filtered = await buildSingleClipVideoRequest(
-      doc([mediaLayer({ filterId: 'mono' })]),
-      'page_1', { width: 1080, height: 1920 }, 's11');
-    expect(filtered).toBeNull();
+  it('never renders an overlay stack it has already refused', async () => {
+    const rejected = doc([mediaLayer(), { ...textLayer('vote_1'), type: 'vote' } as CreatorLayer]);
+    const built = await buildSingleClipVideoRequest(rejected, 'page_1', OUTPUT, 's6');
+    expect(built).toEqual({ ok: false, cause: 'overlay_unsupported' });
+    expect(jsExportImageMock).not.toHaveBeenCalled();
   });
 });

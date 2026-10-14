@@ -33,10 +33,15 @@ import {
   isVideoExportAvailable as isThryftVideoExportAvailable,
   exportVideo as exportVideoNative,
   cancelVideoExport as cancelNativeVideoExport,
+  type VideoExportError,
 } from '../../../modules/thryft-video-export/src';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import { LOOK_DEFAULT_ASPECT_RATIO } from '../core/projectStore/composition';
-import { buildSingleClipVideoRequest } from './videoExportAdapter';
+import {
+  buildSingleClipVideoRequest,
+  planSingleClipVideo,
+  type OnDeviceVideoSaveCause,
+} from './videoExportAdapter';
 import { canRenderStaticLayers } from '../../../modules/thryft-media-export/src/imageResources';
 
 // ── Intent presets ───────────────────────────────────────────────────
@@ -272,6 +277,170 @@ export async function exportDocumentImage(
   return null;
 }
 
+// ── On-device single-clip video export ───────────────────────────────
+//
+// The interactive surface of the same pipeline `exportDocumentVideo` uses
+// from the publish path. It is a separate function on purpose: an interface
+// that shows progress and offers a Stop has to hold the cancel handle and
+// report which terminal state it reached, while the publish path wants one
+// awaited result. Both go through the same plan and the same sizing, so
+// neither can offer something the other has already declined.
+
+/**
+ * Everything that can keep an on-device video save from finishing. The
+ * native failure shapes are reused rather than re-invented: the device's own
+ * vocabulary (`unsupported` with a capability reason, `cancelled`,
+ * `render_failed`) is already the contract across the Nitro boundary, and
+ * re-tagging it here would create a second one to keep in step.
+ */
+export type VideoSaveError =
+  | VideoExportError
+  /** The single-clip contract cannot express this composition. `cause` names
+   *  which rule declined it; the full-document render is the path that can. */
+  | { type: 'not_supported'; cause: OnDeviceVideoSaveCause };
+
+function isVideoSaveError(error: unknown): error is VideoSaveError {
+  return typeof error === 'object' && error !== null && 'type' in error
+    && typeof (error as { type: unknown }).type === 'string';
+}
+
+/** Why the on-device path is not available for this composition right now. */
+export type OnDeviceVideoSaveBlock =
+  | { kind: 'composition'; cause: OnDeviceVideoSaveCause }
+  | { kind: 'module_not_available' };
+
+export interface OnDeviceVideoSaveSupport {
+  supported: boolean;
+  block?: OnDeviceVideoSaveBlock;
+}
+
+/**
+ * Fit the canvas aspect into an intent's max-dimension box on even pixels.
+ * Encoders want even dimensions, and both video paths need the same answer —
+ * an interface that offered a save at one size and then encoded at another
+ * would be describing a file it did not promise.
+ */
+function singleClipOutputSize(
+  document: CreatorDocument,
+  intent: ExportIntentRequest,
+): { width: number; height: number } {
+  const aspect = document.canvas.aspectRatio || LOOK_DEFAULT_ASPECT_RATIO;
+  const maxW = intent.maxWidth ?? 1080;
+  const maxH = intent.maxHeight ?? 1350;
+  let width = maxW;
+  let height = Math.round(maxW / aspect);
+  if (height > maxH) {
+    height = maxH;
+    width = Math.round(maxH * aspect);
+  }
+  width -= width % 2;
+  height -= height % 2;
+  return { width, height };
+}
+
+/**
+ * Can this composition be saved to a video file on this device, right now?
+ *
+ * `supported` covers the two things knowable without asking: the linked
+ * pipeline, and whether the single-clip contract can express this document.
+ * What it deliberately does not claim is the device's codec answer — that
+ * comes back from inside the export as `unsupported` with a capability
+ * reason, because the only authority on which decoders this hardware has is
+ * the device itself. A control offered on `supported` is therefore a real
+ * action; a device refusal is still a possibility, and it is reported as one.
+ */
+export function describeOnDeviceVideoSave(
+  document: CreatorDocument,
+  pageId: string,
+): OnDeviceVideoSaveSupport {
+  if (!isThryftVideoExportAvailable()) {
+    return { supported: false, block: { kind: 'module_not_available' } };
+  }
+  const plan = planSingleClipVideo(document, pageId);
+  if (!plan.ok) {
+    return { supported: false, block: { kind: 'composition', cause: plan.cause } };
+  }
+  return { supported: true };
+}
+
+export interface StartedVideoSave {
+  /** Resolves with the verified output file, or rejects with a `VideoSaveError`. */
+  promise: Promise<ExportedImageResult>;
+  /**
+   * Aborts the save. Works at every stage: while the overlay stack is still
+   * being rasterised the encode never starts, and once it has started the
+   * native session is cancelled and its file is not delivered.
+   */
+  cancel: () => void;
+  /** The id the native pipeline keys progress and cancellation by. */
+  jobId: string;
+}
+
+/**
+ * Start a video save this interface can watch and stop.
+ *
+ * `onProgress` receives the real 0..1 the native session reports; the module
+ * caps it below 1 until the output file itself has been verified, and 1.0
+ * means "a verified file is on its way to you", not "the encoder said it is
+ * nearly done".
+ */
+export function startOnDeviceVideoSave(
+  document: CreatorDocument,
+  pageId: string,
+  options?: ExportOptions,
+): StartedVideoSave {
+  const jobId = options?.jobId ?? `save-vid-${document.id}-${Date.now()}`;
+
+  const support = describeOnDeviceVideoSave(document, pageId);
+  if (!support.supported) {
+    const block = support.block ?? { kind: 'module_not_available' };
+    const rejection: VideoSaveError = block.kind === 'composition'
+      ? { type: 'not_supported', cause: block.cause }
+      : { type: 'unsupported' };
+    return {
+      promise: Promise.reject(rejection),
+      cancel: () => {},
+      jobId,
+    };
+  }
+
+  const intent = options?.quality === 'hd' ? MARKETPLACE_HD_INTENT : MARKETPLACE_FEED_INTENT;
+  const output = singleClipOutputSize(document, intent);
+
+  let stopped = false;
+  let active: { cancel: () => void } | null = null;
+
+  const promise = (async (): Promise<ExportedImageResult> => {
+    const built = await buildSingleClipVideoRequest(document, pageId, output, jobId);
+    if (!built.ok) throw { type: 'not_supported', cause: built.cause } satisfies VideoSaveError;
+    if (stopped) throw { type: 'cancelled' } satisfies VideoSaveError;
+
+    const handle = exportVideoNative(built.request, options?.onProgress);
+    active = handle;
+    // Stopped while the request was being built: hand it to the pipeline
+    // already-cancelled so the encode is torn down instead of completed.
+    if (stopped) handle.cancel();
+
+    const result = await handle.promise;
+    return {
+      uri: result.uri,
+      width: result.width,
+      height: result.height,
+      sizeBytes: result.sizeBytes,
+    };
+  })();
+
+  return {
+    promise,
+    cancel: () => {
+      stopped = true;
+      if (active) active.cancel();
+      else cancelNativeVideoExport(jobId);
+    },
+    jobId,
+  };
+}
+
 /**
  * Export a video composition to an MP4 file via AVFoundation (iOS) or
  * Media3 Transformer (Android). Returns the local file URI.
@@ -291,37 +460,30 @@ export async function exportDocumentVideo(
   // rasterised to a transparent PNG via the Skia export path and burned in
   // per-frame, matching the authored preview.
   if (isThryftVideoExportAvailable() && document.pages.length === 1) {
-    const aspect = document.canvas.aspectRatio || LOOK_DEFAULT_ASPECT_RATIO;
-    // Fit the canvas aspect into the intent's max-dimension box.
-    const maxW = intent.maxWidth ?? 1080;
-    const maxH = intent.maxHeight ?? 1350;
-    let width = maxW;
-    let height = Math.round(maxW / aspect);
-    if (height > maxH) {
-      height = maxH;
-      width = Math.round(maxH * aspect);
-    }
-    // Encoder-friendly even dimensions.
-    width -= width % 2;
-    height -= height % 2;
-
     try {
-      const request = await buildSingleClipVideoRequest(
-        document, document.pages[0].id, { width, height }, jobId);
-      if (request) {
-        const { promise } = exportVideoNative(request, options?.onProgress);
-        const result = await promise;
-        return {
-          uri: result.uri,
-          width: result.width,
-          height: result.height,
-          sizeBytes: result.sizeBytes,
-        };
-      }
+      const started = startOnDeviceVideoSave(document, document.pages[0].id, {
+        quality: options?.quality === 'hd' ? 'hd' : 'feed',
+        onProgress: options?.onProgress,
+        jobId,
+      });
+      const result = await started.promise;
+      return {
+        uri: result.uri,
+        width: result.width,
+        height: result.height,
+        sizeBytes: result.sizeBytes,
+      };
     } catch (error) {
-      // A native failure is honest — rethrow typed errors the caller can
-      // react to (e.g. 'cancelled'); unexpected shapes propagate as-is.
-      throw error;
+      if (isVideoSaveError(error) && error.type === 'not_supported') {
+        // The single-clip contract declined this composition — the edits it
+        // cannot express (mixdown, filters, effects, reframing) are exactly
+        // what the full-document path renders. Fall through to it rather
+        // than reporting a failure the user cannot act on.
+      } else {
+        // A native failure is honest — rethrow typed errors the caller can
+        // react to (e.g. 'cancelled'); unexpected shapes propagate as-is.
+        throw error;
+      }
     }
   }
 

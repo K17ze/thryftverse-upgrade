@@ -7,17 +7,36 @@
  * natively, the adapter rasterises supported overlay layers into one
  * transparent PNG at output resolution via the existing Skia export
  * renderer (`jsExportImage`). Unsupported visible layers use the full
- * renderer instead. The PNG is
- * passed as a single full-frame `sticker` overlay.
+ * renderer instead. The PNG is passed as a single full-frame `sticker`
+ * overlay.
  *
- * Scope guardrails (returns null → caller falls back to the backend
- * render path):
+ * The decision and the request are separated on purpose:
+ *
+ *   - `planSingleClipVideo` answers "can this composition be rendered on
+ *     this device by this pipeline, and if not, why" from the document
+ *     alone. It is synchronous and does no I/O, because the interface that
+ *     offers the control has to know the answer before the user taps it —
+ *     an offer that turns into a refusal after the tap is what a dead
+ *     button looks like from the inside.
+ *   - `buildSingleClipVideoRequest` performs the one step that cannot be
+ *     decided from the document: rasterising the overlay stack.
+ *
+ * Both return a cause, never a bare null. The cause is what the caller
+ * renders honest copy from, and it is also why there is exactly one copy
+ * of every rule here: a second "is this exportable" predicate elsewhere in
+ * the app would be a second source of truth that eventually disagrees with
+ * this one.
+ *
+ * Scope guardrails (each one names itself as a cause):
  *   - more than one page
  *   - more than one media layer, or a non-video media layer
  *   - a remote (http/https) source — the native pipeline needs a local
  *     file; remote sources must go through the backend render
- *   - no Skia overlay rasterisation AND layers that can't go through the
- *     native text-overlay path
+ *   - authored edits the request contract cannot express (partial volume,
+ *     fades, filters, effects, focal reframing) — the native path would
+ *     silently drop them
+ *   - overlay layers the rasteriser or the native text-overlay path cannot
+ *     represent
  */
 import type {
   VideoExportRequest,
@@ -29,7 +48,38 @@ import {
   jsExportImage,
   type ExportIntentRequest,
 } from '../../../modules/thryft-media-export/src';
-import type { CreatorDocument } from '../core/projectStore/composition';
+import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composition';
+
+/** A media layer narrowed to the media case — the single clip's carrier. */
+type MediaLayer = Extract<CreatorLayer, { type: 'media' }>;
+
+/**
+ * Why this composition is not an on-device single-clip render. Every member
+ * is a fact about the document, not about the device: the device's own
+ * answer (codec, encoder) arrives separately, from the native capability
+ * probe inside the export call.
+ */
+export type OnDeviceVideoSaveCause =
+  | 'no_page'
+  | 'multi_page'
+  | 'background_not_supported'
+  | 'media_layer_count'
+  | 'media_masked'
+  | 'media_not_video'
+  | 'media_source_remote'
+  | 'audio_edit_unsupported'
+  | 'video_edit_unsupported'
+  | 'gif_overlay'
+  | 'overlay_unsupported'
+  | 'overlay_render_failed';
+
+export type SingleClipPlan =
+  | { ok: true; mediaLayer: MediaLayer; overlayLayers: CreatorLayer[] }
+  | { ok: false; cause: OnDeviceVideoSaveCause };
+
+export type SingleClipRequestResult =
+  | { ok: true; request: VideoExportRequest }
+  | { ok: false; cause: OnDeviceVideoSaveCause };
 
 /** Overlay rasterise intent — transparent PNG at the output resolution. */
 function overlayIntent(width: number, height: number): ExportIntentRequest {
@@ -55,18 +105,69 @@ function isLocalFileUri(uri: string): boolean {
 }
 
 /**
- * Every visible non-media layer is an overlay. The Skia rasteriser accepts
- * only layer types it can burn into an image. Music's *audio* is out of scope
- * for the single-clip path (audio mixdown stays with the backend render).
+ * Decide, from the document alone, whether the single-clip native path can
+ * express this composition. No module probe and no I/O: the caller combines
+ * this with `isVideoExportAvailable()` (is the pipeline linked) and with the
+ * device's own refusal, which only the export call itself can return.
  */
+export function planSingleClipVideo(
+  document: CreatorDocument,
+  pageId: string,
+): SingleClipPlan {
+  if (document.pages.length !== 1) return { ok: false, cause: 'multi_page' };
+  const page = document.pages.find((p) => p.id === pageId);
+  if (!page) return { ok: false, cause: 'no_page' };
+
+  const background = document.canvas.background;
+  if (background.type !== 'color' || !['transparent', '#1a1a1a'].includes(background.value)) {
+    return { ok: false, cause: 'background_not_supported' };
+  }
+
+  const visibleLayers = page.layers.filter((l) => !l.hidden);
+  const mediaLayers = visibleLayers.filter((l) => l.type === 'media');
+  if (mediaLayers.length !== 1) return { ok: false, cause: 'media_layer_count' };
+
+  const mediaLayer = mediaLayers[0] as MediaLayer;
+  if (mediaLayer.maskRef) return { ok: false, cause: 'media_masked' };
+  const media = mediaLayer.payload;
+  if (media.mediaType !== 'video') return { ok: false, cause: 'media_not_video' };
+  if (!isLocalFileUri(media.mediaUri)) return { ok: false, cause: 'media_source_remote' };
+
+  // Honour-authored-edits guard: the single-clip contract carries a mute
+  // flag and geometry, not a mixdown or an effects graph. If the clip has
+  // authored partial volume, fades, filters, focal-point reframing, or an
+  // effects recipe, the native path would silently drop them — the full
+  // renderer at the backend keeps them, so this composition is not a
+  // single-clip job and says so.
+  const volume = media.volume ?? 1;
+  const hasUnsupportedAudio = (volume > 0 && volume < 1)
+    || (media.fadeInMs ?? 0) > 0
+    || (media.fadeOutMs ?? 0) > 0;
+  if (hasUnsupportedAudio) return { ok: false, cause: 'audio_edit_unsupported' };
+  const hasUnsupportedVideo =
+    (media.effects?.length ?? 0) > 0
+    || media.filterId != null
+    || media.focalPoint != null;
+  if (hasUnsupportedVideo) return { ok: false, cause: 'video_edit_unsupported' };
+
+  // Overlay layers: every visible layer except the media layer itself.
+  const overlayLayers = visibleLayers.filter(
+    (l) => l.id !== mediaLayer.id && l.type !== 'media',
+  );
+  // Still-image sticker rendering is not an animated video overlay.
+  if (overlayLayers.some((layer) => layer.type === 'gif')) return { ok: false, cause: 'gif_overlay' };
+  if (!canRenderStaticLayers(overlayLayers)) return { ok: false, cause: 'overlay_unsupported' };
+
+  return { ok: true, mediaLayer, overlayLayers };
+}
 
 /**
  * Build a `VideoExportRequest` for a document whose exportable content is
- * a single video clip. Returns null when the document doesn't qualify —
- * the caller falls back to the backend render path.
+ * a single video clip. Returns the reason it does not qualify — the caller
+ * passes that to the user, or falls back to the backend render path.
  *
  * @param document   The composition document.
- * @param pageId     The page to export (multi-page documents return null).
+ * @param pageId     The page to export (multi-page documents are refused).
  * @param output     Output resolution (pixels).
  * @param sessionId  Stable id for cancellation + progress polling.
  */
@@ -75,56 +176,23 @@ export async function buildSingleClipVideoRequest(
   pageId: string,
   output: { width: number; height: number },
   sessionId: string,
-): Promise<VideoExportRequest | null> {
-  const page = document.pages.find((p) => p.id === pageId);
-  if (!page) return null;
-  if (document.pages.length !== 1) return null;
-  const background = document.canvas.background;
-  if (background.type !== 'color' || !['transparent', '#1a1a1a'].includes(background.value)) return null;
+): Promise<SingleClipRequestResult> {
+  const plan = planSingleClipVideo(document, pageId);
+  if (!plan.ok) return { ok: false, cause: plan.cause };
 
-  const visibleLayers = page.layers.filter((l) => !l.hidden);
-  const mediaLayers = visibleLayers.filter((l) => l.type === 'media');
-  if (mediaLayers.length !== 1) return null;
-
-  const mediaLayer = mediaLayers[0];
-  if (mediaLayer.type !== 'media') return null;
-  if (mediaLayer.maskRef) return null;
-  const media = mediaLayer.payload;
-  if (media.mediaType !== 'video') return null;
-  if (!isLocalFileUri(media.mediaUri)) return null;
-
-  // Honour-authored-edits guard: the single-clip contract carries a mute
-  // flag and geometry, not a mixdown or an effects graph. If the clip has
-  // authored partial volume, fades, filters, focal-point reframing, or an
-  // effects recipe, the native path would silently drop them — return
-  // null so the caller falls back to the backend render at full fidelity.
-  const volume = media.volume ?? 1;
-  const hasUnsupportedAudio = (volume > 0 && volume < 1)
-    || (media.fadeInMs ?? 0) > 0
-    || (media.fadeOutMs ?? 0) > 0;
-  const hasUnsupportedVideo =
-    (media.effects?.length ?? 0) > 0
-    || media.filterId != null
-    || media.focalPoint != null;
-  if (hasUnsupportedAudio || hasUnsupportedVideo) return null;
-
-  // Overlay layers: every visible layer except the media layer itself.
-  const overlayLayers = visibleLayers.filter(
-    (l) => l.id !== mediaLayer.id && l.type !== 'media',
-  );
-
+  const { mediaLayer, overlayLayers } = plan;
   const overlays: VideoOverlay[] = [];
-  // Still-image sticker rendering is not an animated video overlay.
-  if (overlayLayers.some((layer) => layer.type === 'gif')) return null;
-  if (!canRenderStaticLayers(overlayLayers)) return null;
+
   if (overlayLayers.length > 0) {
     if (!isJsExportAvailable()) {
-      if (overlayLayers.some((layer) => layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined)) return null;
+      if (overlayLayers.some((layer) => layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined)) {
+        return { ok: false, cause: 'overlay_unsupported' };
+      }
       // Without Skia the only native overlay path is text — and even that
       // only covers plain text layers. Anything else can't be represented;
-      // return null so the backend render handles full fidelity.
+      // the backend render keeps full fidelity.
       const allText = overlayLayers.every((l) => l.type === 'text');
-      if (!allText) return null;
+      if (!allText) return { ok: false, cause: 'overlay_unsupported' };
       for (const layer of overlayLayers) {
         if (layer.type !== 'text') continue;
         const p = layer.payload;
@@ -163,8 +231,8 @@ export async function buildSingleClipVideoRequest(
         },
         pages: [
           {
-            ...page,
-            layers: page.layers.filter(
+            ...pageOf(document, pageId)!,
+            layers: pageOf(document, pageId)!.layers.filter(
               (l) => !l.hidden && l.id !== mediaLayer.id && l.type !== 'media',
             ),
           },
@@ -172,42 +240,50 @@ export async function buildSingleClipVideoRequest(
       };
       const result = await jsExportImage(
         JSON.stringify(overlayDocument),
-        page.id,
+        pageId,
         overlayIntent(output.width, output.height),
         `overlay-${sessionId}`,
       );
-      if (result?.uri) {
-        overlays.push({
-          id: `${mediaLayer.id}-overlays`,
-          kind: 'sticker',
-          x: 0,
-          y: 0,
-          width: 1,
-          height: 1,
-          rotationDeg: 0,
-          opacity: 1,
-          stickerImageUri: result.uri,
-        });
-      } else return null;
+      if (!result?.uri) return { ok: false, cause: 'overlay_render_failed' };
+      overlays.push({
+        id: `${mediaLayer.id}-overlays`,
+        kind: 'sticker',
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        rotationDeg: 0,
+        opacity: 1,
+        stickerImageUri: result.uri,
+      });
     }
   }
 
+  const media = mediaLayer.payload;
   return {
-    sourceUri: media.mediaUri,
-    trimStartMs: media.trimStartMs,
-    trimEndMs: media.trimEndMs,
-    speed: media.speed,
-    speedCurve: media.speedCurve,
-    reversed: media.reversed,
-    freezeFrameMs: media.freezeFrameMs,
-    freezeDurationMs: media.freezeDurationMs,
-    // The contract carries a mute flag, not a volume scalar — partial
-    // volume is a mixdown concern the backend render handles.
-    muteAudio: volume === 0,
-    overlays: overlays.length > 0 ? overlays : undefined,
-    outputFormat: 'mp4',
-    outputWidth: output.width,
-    outputHeight: output.height,
-    sessionId,
+    ok: true,
+    request: {
+      sourceUri: media.mediaUri,
+      trimStartMs: media.trimStartMs,
+      trimEndMs: media.trimEndMs,
+      speed: media.speed,
+      speedCurve: media.speedCurve,
+      reversed: media.reversed,
+      freezeFrameMs: media.freezeFrameMs,
+      freezeDurationMs: media.freezeDurationMs,
+      // The contract carries a mute flag, not a volume scalar — partial
+      // volume is a mixdown concern the backend render handles, and the plan
+      // already refused it.
+      muteAudio: (media.volume ?? 1) === 0,
+      overlays: overlays.length > 0 ? overlays : undefined,
+      outputFormat: 'mp4',
+      outputWidth: output.width,
+      outputHeight: output.height,
+      sessionId,
+    },
   };
+}
+
+function pageOf(document: CreatorDocument, pageId: string) {
+  return document.pages.find((p) => p.id === pageId);
 }
