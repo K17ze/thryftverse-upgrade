@@ -1058,3 +1058,74 @@ mode that keeps the flat helper beside the hook, which the mid-migration trackin
 makes measurable. Then the 13 misplaced screen-reader findings, whose owners' copy is
 already written and uncalled. Then the 599 keys that need copy in 12 locales, which is a
 copy programme and not a rename.
+
+## 15 October 2026 — round 27: a file part-way onto the maintained catalogues names what it still reads from the flat table
+
+Commits: `d7df9701` (mid-migration form + audit support), `10c4ea9a` (the wallet flow onto it).
+
+**The problem this round solved.** After whole-file conversions, the remaining
+repointable copy sits in files where some keys have a maintained twin in a namespace and
+some exist only in the flat table. Converting such a file wholly is impossible; leaving it
+alone keeps copy the app already maintains in thirteen languages unused. Partial mode
+converts the available half and *names* the rest:
+
+```
+import { t as legacyT } from '../../i18n';
+const { t } = useAppTranslation('commerce');
+t('commerce:wallet.addMoney');                        // translated in 13 locales
+legacyT('commerce.wallet.a11y.addMoneyToWallet');     // no catalogue holds this yet
+```
+
+Naming the leftover is not decoration. In a file that binds the hook as `t`, an unmarked
+`t('listing.edit.editedElsewhere')` is worse than a bug — through the hook it resolves
+nothing. Every remaining flat-table ask now says what it is, in a form the audit and the
+tests can check.
+
+**The audit learned the form before the code used it, and the order was the point.**
+`legacyTableBinding(src)` reads the import — plain `t` or `t as <name>` — and both the
+reachability test and the translate-alias scan use it. The whole-tree numbers were then
+re-measured with no file using the new form: every figure identical, which is what proves
+the change was neutral rather than quietly flattering. Had the order been reversed, a
+mid-migration file's 19 screen-reader keys would have appeared as unresolvable, and the
+gate would have failed on the files that had improved.
+
+**Measured across the two commits.** duplicate-copy 66 → 43 asks across 15 → 8 files;
+files that can only see the flat table 59 → 52; the plan 642 asks across 62 files with 10
+marked mid-migration (3 → 10), so the unfinished half stays visible per file; 599 keys
+still needing copy written — unchanged twice over, because a rename writes no translation.
+`i18n:parity` 5,484 unchanged. Dead keys stayed at 44, all in the concurrent lane's
+uncommitted `creator/publish` file: no false positive was introduced.
+
+**What the change diagnosed, which is the more valuable output.** Counting the marked
+calls across the seven mid-migration files: 24 distinct keys remain, and **21 of them are
+wallet screen-reader wording** (`commerce.wallet.a11y.addMoneyToWallet`,
+`opensWithdrawFlow`, `viewSafeguardingEvidence`, `sellerEarnings`, 17 more); 3 are listing
+strings (a 409 conflict message, two interpolated character-count labels). On the wallet
+flow the copy a person sees is translated and the copy a screen reader says is not. That
+turns a vague 599-key debt into a named list of 21 strings in two flows — produced by doing
+the work, not by surveying it.
+
+**Refusals, which are the mechanism working.** `editListingViewModels.ts` (4 convertible
+calls outside any component or hook — a plain module cannot take a hook) and
+`WalletStates.tsx` (1) were refused, not guessed at. The converter's import match was then
+widened to touch only the `t` binding, because the flat helper is commonly imported beside
+`getI18nLocale` (SellScreen, EditListingPricingSection) — after that, dry-run says
+SellScreen 38 convertible / 39 needing copy and EditListingPricingSection 2 / 9. Both are
+queued, deliberately not applied in this round.
+
+**Gates.** `tsc` exit 0. 193 test files, 2,882 tests passing (2 skipped); the audit
+fixture suite is 12 (both mid-migration forms covered, including "a `legacyT` call is still
+measured as a translate call") and the bridge suite is 6 (the convention asserted on three
+real files). Lint over the seven converted files: 0 errors; no warning names `t`;
+`WalletScreen`'s effect warning names `biometricGate`, which is pre-existing — the only
+thing touched there was a quoted key and the dependency array. design-tokens pass,
+domain-imports pass. Visual gates 12 P0 / 0 P1 / 128 warnings, unchanged, with no finding
+naming a file touched here.
+
+**Next, in the order the measurement now supports.** (1) The 21 wallet and 3 listing
+screen-reader keys: write their copy in the 12 locales missing it, in the namespaces that
+own the flow — the smallest concrete copy job in the campaign, and the one a screen reader
+feels. (2) `SellScreen` (38/39) and `EditListingPricingSection` (2/9) are mechanically
+available with the widened converter. (3) `editListingViewModels.ts` and `WalletStates.tsx`
+need a module-level namespaced mechanism (`i18next` instance access), which is a design
+decision rather than a mechanical rewrite.
