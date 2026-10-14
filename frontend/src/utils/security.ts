@@ -23,7 +23,14 @@ import * as FileSystem from 'expo-file-system/legacy';
  * security gate.
  */
 
-const KEY_PREFIX = '@thryftverse_secure/';
+// SecureStore accepts only alphanumeric characters, dots, dashes and
+// underscores. Encode every UTF-16 unit so logical keys containing paths or
+// provider namespaces remain distinct, including punctuation and Unicode.
+function secureStoreKey(key: string): string {
+  if (!key.length) throw new Error('Secure storage key must not be empty');
+  const encoded = key.split('').map((unit) => unit.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  return `thryftverse_secure.${encoded}`;
+}
 
 /**
  * Hardware-backed secure storage wrapper around `expo-secure-store`.
@@ -39,17 +46,17 @@ const KEY_PREFIX = '@thryftverse_secure/';
 export const secureStorage = {
   async setItem(key: string, value: string): Promise<void> {
     if (Platform.OS === 'web') return; // SecureStore not available on web
-    await SecureStore.setItemAsync(`${KEY_PREFIX}${key}`, value, {
+    await SecureStore.setItemAsync(secureStoreKey(key), value, {
       keychainAccessible: SecureStore.WHEN_UNLOCKED,
     });
   },
   async getItem(key: string): Promise<string | null> {
     if (Platform.OS === 'web') return null;
-    return SecureStore.getItemAsync(`${KEY_PREFIX}${key}`);
+    return SecureStore.getItemAsync(secureStoreKey(key));
   },
   async deleteItem(key: string): Promise<void> {
     if (Platform.OS === 'web') return;
-    await SecureStore.deleteItemAsync(`${KEY_PREFIX}${key}`);
+    await SecureStore.deleteItemAsync(secureStoreKey(key));
   },
 };
 
