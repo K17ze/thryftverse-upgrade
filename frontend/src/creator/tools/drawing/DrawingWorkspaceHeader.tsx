@@ -13,6 +13,9 @@ interface DrawingWorkspaceHeaderProps {
   ready: boolean;
   hiddenPreview: boolean;
   persistence: Pick<DrawingPersistence, 'status' | 'busy' | 'failedAction' | 'retry'>;
+  snapshotPending?: boolean;
+  snapshotError?: 'active' | 'unavailable' | null;
+  onRetrySnapshot?: () => void;
   onClose: () => void;
   onDone: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
@@ -23,6 +26,7 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
   ready,
   hiddenPreview,
   persistence,
+  snapshotPending = false, snapshotError, onRetrySnapshot,
   onClose,
   onDone,
   onLayout,
@@ -34,7 +38,7 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
     <View style={[styles.topBar, { paddingTop: topInset + Space.xs }]} onLayout={onLayout}>
       <CreatorIconButton
         icon="close"
-        disabled={persistence.busy}
+        disabled={persistence.busy || snapshotPending}
         onPress={onClose}
         accessibilityLabel={t('drawing.close')}
         accessibilityHint={t('drawing.closeHint')}
@@ -48,7 +52,13 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
             {t('drawing.hiddenPreview')}
           </Text>
         )}
-        {persistence.status === 'failed' ? (
+        {snapshotPending ? <Text style={[styles.fallbackText, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
+          {t('drawing.finishingStroke')}</Text> : snapshotError ? <PressScale onPress={onRetrySnapshot}
+          accessibilityLabel={t(snapshotError === 'active' ? 'drawing.finishStrokeFirst' : 'drawing.snapshotFailed')}
+          accessibilityHint={t('drawing.retrySnapshotHint')} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={[styles.fallbackText, { color: colors.danger, textAlign: 'center' }]} accessibilityRole="alert">
+            {t(snapshotError === 'active' ? 'drawing.finishStrokeFirst' : 'drawing.snapshotFailed')}</Text>
+        </PressScale> : persistence.status === 'failed' ? (
           <PressScale
             onPress={persistence.retry}
             accessibilityLabel={`${t(persistence.failedAction === 'discard' ? 'drawing.discardFailed' : 'drawing.saveFailed')}. ${t('drawing.retrySave')}`}
@@ -82,7 +92,7 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
       </View>
       <PressScale
         disabled={!ready}
-        accessibilityState={{ disabled: !ready, busy: persistence.busy }}
+        accessibilityState={{ disabled: !ready, busy: persistence.busy || snapshotPending }}
         accessibilityLabel={t('drawing.done')}
         accessibilityHint={t('drawing.doneHint')}
         onPress={onDone}

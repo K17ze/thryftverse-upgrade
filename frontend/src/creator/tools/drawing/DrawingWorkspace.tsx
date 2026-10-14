@@ -20,7 +20,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
-  BackHandler,
   StyleSheet,
   Text,
   View } from 'react-native';
@@ -55,6 +54,7 @@ import { drawingPresentation } from './drawingPresentation';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 import { DrawingWorkspaceHeader } from './DrawingWorkspaceHeader';
 import type { DrawingPersistence } from './useDrawingPersistence';
+import { useDrawingWorkspaceActions } from './useDrawingWorkspaceActions';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -160,7 +160,7 @@ export function DrawingWorkspace({
     handleUndo,
     handleRedo,
     handleClear: clearStrokes,
-    resetStrokes } = useDrawingStrokes({
+    resetStrokes, getSnapshot } = useDrawingStrokes({
     brushType,
     brushColor,
     brushSize: brushSize / paintScale,
@@ -205,19 +205,13 @@ export function DrawingWorkspace({
   const canvasStyle = useAnimatedStyle(() => ({
     opacity: canvasOpacity.value }));
 
-  const hasChanges = useMemo(() => strokes.length !== (initialDrawing?.strokes.length ?? 0)
-    || strokes.some((stroke, index) => stroke !== initialDrawing?.strokes[index]), [strokes, initialDrawing]);
-  const requestClose = useCallback(() => {
-    if (persistence.busy) return;
-    if (!hasChanges) { onClose(); return; }
+  const confirmDiscard = useCallback(() => {
     setConfirmSheet({ visible: true, title: t('drawing.discardTitle'), message: t('drawing.discardMessage'),
       confirmLabel: t('drawing.discard'), variant: 'danger', onConfirm: onClose });
-  }, [hasChanges, onClose, t, persistence.busy]);
-  useEffect(() => {
-    if (!visible) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
-    return () => subscription.remove();
-  }, [visible, requestClose]);
+  }, [onClose, t]);
+  const exit = useDrawingWorkspaceActions({ visible, ready: drawingReady, busy: persistence.busy,
+    width: canvasWidth, height: canvasHeight, original: initialDrawing, getSnapshot,
+    onClose, onCommit, confirmDiscard });
 
   const checkpointedStrokes = useRef(strokes);
   useEffect(() => {
@@ -239,15 +233,6 @@ export function DrawingWorkspace({
       variant: 'danger',
       onConfirm: clearStrokes });
   }, [strokes, clearStrokes]);
-
-  const handleDone = useCallback(() => {
-    if (!drawingReady) return;
-    const doc: DrawingDocument = {
-      strokes,
-      width: canvasWidth,
-      height: canvasHeight };
-    onCommit(doc);
-  }, [strokes, canvasWidth, canvasHeight, onCommit, drawingReady]);
 
   // ── Color selection (CreatorColorPicker) ──
   // Transient change — updates the live color without creating a history entry.
@@ -338,11 +323,12 @@ export function DrawingWorkspace({
           ) : <Text style={styles.fallbackText} accessibilityLiveRegion="polite">{t('drawing.preparing')}</Text>}
         </Reanimated.View>
 
-        <DrawingWorkspaceHeader topInset={insets.top} ready={drawingReady} hiddenPreview={presentation.hiddenPreview}
+        <DrawingWorkspaceHeader topInset={insets.top} ready={drawingReady && !exit.snapshotPending} hiddenPreview={presentation.hiddenPreview}
+          snapshotPending={exit.snapshotPending} snapshotError={exit.snapshotError} onRetrySnapshot={exit.retrySnapshot}
           persistence={{ ...persistence, status: (liveMeta || liveStroke || checkpointedStrokes.current !== strokes) && persistence.status === 'saved' ? 'idle' : persistence.status }}
-          onClose={requestClose} onDone={handleDone} onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)} />
+          onClose={exit.requestClose} onDone={exit.handleDone} onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)} />
 
-        <DrawingToolPanel busy={persistence.busy} brushType={brushType} brushColor={brushColor} brushSize={brushSize} brushOpacity={brushOpacity}
+        <DrawingToolPanel busy={persistence.busy || exit.snapshotPending} brushType={brushType} brushColor={brushColor} brushSize={brushSize} brushOpacity={brushOpacity}
           setBrushSize={setBrushSize} setBrushOpacity={setBrushOpacity} emojiBrush={emojiBrush} setEmojiBrush={setEmojiBrush}
           showColorPicker={showColorPicker} bottomInset={insets.bottom} panelStyle={panelStyle}
           toolbar={toolbarProps} palette={paletteProps} handleSelectBrush={handleSelectBrush}

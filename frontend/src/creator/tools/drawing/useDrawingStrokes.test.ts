@@ -1,6 +1,6 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useDrawingStrokes } from './useDrawingStrokes';
 import { drawingInputTransform } from './drawingViewport';
 import type { DrawLayer } from './drawingViewport';
@@ -8,6 +8,12 @@ import { compositionDrawingStrokes } from './drawingDocumentAdapter';
 
 const gestures = vi.hoisted(() => ({ begin: (_event: { x: number; y: number }) => {},
   change: (_event: { x: number; y: number }) => {}, end: (_success = true) => {}, finalize: (_success = true) => {} }));
+const bridge = vi.hoisted(() => ({ paused: false, blocked: false, queue: [] as Array<() => void> }));
+afterEach(() => { bridge.paused = false; bridge.blocked = false; bridge.queue = []; vi.useRealTimers(); });
+vi.mock('react-native-worklets', () => ({ runOnUIAsync: async (fn: () => unknown) => {
+  if (bridge.blocked) return new Promise(() => {});
+  return fn();
+} }));
 vi.mock('react-native-gesture-handler', () => ({ Gesture: { Pan: () => {
   const pan = { enabled: () => pan, maxPointers: () => pan, activateAfterLongPress: () => pan,
     onBegin: (fn: typeof gestures.begin) => { gestures.begin = fn; return pan; },
@@ -23,12 +29,58 @@ vi.mock('react-native-gesture-handler', () => ({ Gesture: { Pan: () => {
 vi.mock('react-native-reanimated', async () => {
   const react = await import('react');
   return { useSharedValue: (value: unknown) => react.useRef({ value }).current,
-    useDerivedValue: (fn: () => unknown) => ({ value: fn() }), useAnimatedReaction: () => {}, runOnJS: (fn: unknown) => fn };
+    useDerivedValue: (fn: () => unknown) => ({ value: fn() }), useAnimatedReaction: () => {},
+    runOnJS: <Args extends unknown[]>(fn: (...args: Args) => unknown) => (...args: Args) => {
+      if (bridge.paused) bridge.queue.push(() => fn(...args)); else fn(...args);
+    } };
 });
 vi.mock('@shopify/react-native-skia', () => ({ Skia: { Path: { Make: () => ({}) } } }));
 vi.mock('./drawingSkia', () => ({ skiaAvailable: true, smoothPathToSkia: () => ({}) }));
 
 describe('drawing history preserves authored content', () => {
+  it('bounds an unavailable UI snapshot and releases the request timeout', async () => {
+    vi.useFakeTimers(); bridge.blocked = true;
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() { state = useDrawingStrokes({ brushType: 'pen', brushColor: '#ff0000', brushSize: 8,
+      brushOpacity: 100, emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 } }); return null; }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    const result = state!.getSnapshot().catch(error => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await result).message).toContain('timed out'); expect(vi.getTimerCount()).toBe(0);
+    act(() => view!.unmount());
+  });
+  it.each(['pen', 'emoji'] as const)('waits for the queued %s commit and snapshots the owner before React rerenders', async brushType => {
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() {
+      state = useDrawingStrokes({ brushType, brushColor: '#ff0000', brushSize: 8, brushOpacity: 100,
+        emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 } }); return null;
+    }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    bridge.paused = true;
+    act(() => { gestures.begin({ x: 10, y: 20 }); gestures.change({ x: 30, y: 20 }); gestures.end(); });
+    const snapshot = state!.getSnapshot();
+    let ready = false; void snapshot.then(() => { ready = true; });
+    await Promise.resolve(); await Promise.resolve(); expect(ready).toBe(false);
+    await act(async () => { bridge.queue.splice(0).forEach(job => job()); await snapshot; });
+    expect((await snapshot).strokes[0].points).toEqual([{ x: 10, y: 20 }, { x: 30, y: 20 }]);
+    expect((await snapshot).active).toBe(false);
+    act(() => view!.unmount());
+  });
+
+  it('refuses to treat an unfinished gesture as a completed drawing', async () => {
+    let state: ReturnType<typeof useDrawingStrokes>;
+    function Harness() { state = useDrawingStrokes({ brushType: 'pen', brushColor: '#ff0000', brushSize: 8,
+      brushOpacity: 100, emojiBrush: { emoji: '🔥', size: 32, spacing: 24, jitter: 0, rotation: 0 } }); return null; }
+    let view: TestRenderer.ReactTestRenderer;
+    act(() => { view = TestRenderer.create(React.createElement(Harness)); });
+    act(() => gestures.begin({ x: 10, y: 20 }));
+    expect((await state!.getSnapshot()).active).toBe(true);
+    act(() => { gestures.end(false); gestures.finalize(false); });
+    expect((await state!.getSnapshot()).strokes).toEqual([]);
+    act(() => view!.unmount());
+  });
   it('maps a rotated scaled layer gesture into its persisted local coordinates', () => {
     const frame: DrawLayer = { id: 'draw', type: 'draw', x: 0.3, y: 0.6, width: 0.4, height: 0.6,
       rotation: 90, scale: 1.5, opacity: 1, zIndex: 1, hidden: false, locked: false,

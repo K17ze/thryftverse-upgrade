@@ -33,3 +33,29 @@ it('announces saving/disabled controls and exposes a localized actionable discar
   expect(retry).toHaveBeenCalledTimes(1); expect(close).not.toHaveBeenCalled(); expect(done).not.toHaveBeenCalled();
   act(() => view!.unmount());
 });
+
+it('announces a pending stroke snapshot and exposes recovery without falsely reporting a save', async () => {
+  const instance = createInstance();
+  await instance.init({ resources: buildI18nResources(), lng: 'en', keySeparator: false });
+  const retry = vi.fn();
+  let view: TestRenderer.ReactTestRenderer;
+  const render = (pending: boolean) => (
+    <I18nextProvider i18n={instance}>
+      <DrawingWorkspaceHeader topInset={0} ready={!pending} hiddenPreview={false}
+        onClose={vi.fn()} onDone={vi.fn()} onLayout={vi.fn()}
+        snapshotPending={pending} snapshotError={pending ? null : 'unavailable'} onRetrySnapshot={retry}
+        persistence={{ busy: false, status: 'saved', failedAction: 'finish', retry: vi.fn() }} />
+    </I18nextProvider>
+  );
+  act(() => { view = TestRenderer.create(render(true)); });
+  expect(view!.root.findByType(CreatorIconButton).props.disabled).toBe(true);
+  expect(view!.root.findByType(PressScale).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+  expect(JSON.stringify(view!.toJSON())).toContain('Finishing drawing');
+  expect(JSON.stringify(view!.toJSON())).not.toContain(instance.t('drawing.saved', { ns: 'creator' }));
+  act(() => view!.update(render(false)));
+  const recovery = view!.root.findAllByType(PressScale).find(button => button.props.onPress === retry);
+  expect(recovery?.props.accessibilityLabel).toBe(instance.t('drawing.snapshotFailed', { ns: 'creator' }));
+  act(() => recovery!.props.onPress());
+  expect(retry).toHaveBeenCalledTimes(1);
+  act(() => view!.unmount());
+});
