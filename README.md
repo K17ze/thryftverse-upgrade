@@ -327,7 +327,9 @@ All commands below run from the **repo root** unless noted. They delegate to eit
 | Frontend QA | `npm run frontend:typecheck` | TypeScript `--noEmit` checks |
 | Frontend QA | `npm run frontend:test` | Vitest suites |
 | Frontend QA | `npm run frontend:lint:design-tokens` | Validate design-token usage |
-| Frontend QA | `npm run frontend:i18n:extract` | Extract translatable strings |
+| Frontend QA | `npm run frontend:i18n:check` | Fail on translation keys the app asks for that no reachable catalogue resolves |
+| Frontend QA | `npm run frontend:i18n:parity` | Report keys missing from the non-English catalogues |
+| Frontend QA | `npm run frontend:i18n:extract` | Scan `t()` usage into a report directory (`frontend/src/i18n/.extract/`, git-ignored) |
 | Backend API | `npm run backend:api:dev` | Start API in watch mode |
 | Backend API | `npm run backend:api:build` | Compile API to `dist/` |
 | Backend API | `npm run backend:api:test` | Run API test suite |
@@ -369,7 +371,10 @@ All commands below run from the **repo root** unless noted. They delegate to eit
 | `npm run bundle:analyze:ios` | iOS bundle atlas |
 | `npm run test:smoke` | Run smoke flow tests |
 | `npm run verify:phase` | Combined typecheck + animated-scroll + design-tokens + visual-gates + ssl-pins + targeted tests |
-| `npm run i18n:extract` | Extract i18n strings and report missing/unused keys |
+| `npm run i18n:check` | Translation-usage audit — every `t()` key the app asks for must resolve in a namespace that file can reach (`scripts/check-i18n-usage.mjs`; read-only) |
+| `npm run i18n:parity` | Locale parity report — keys present in English and missing from the other catalogues |
+| `npm run i18n:extract` | i18next-parser scan written to `src/i18n/.extract/` (git-ignored); it reports what it finds and never edits a catalogue |
+| `npm run i18n:extract:legacy` | The older extractor that rewrote catalogue files in place — kept for reference, not a gate |
 
 ## Backend Architecture
 

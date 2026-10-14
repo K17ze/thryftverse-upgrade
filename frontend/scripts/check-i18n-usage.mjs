@@ -37,6 +37,12 @@
  * files). A file's reachable namespaces are the union of the translation hooks
  * it calls; a file with no hook in scope is audited against every namespace,
  * which can understate a defect but never invent one.
+ * A key chosen by a condition - t(isVideo ? 'mediaUpload.video' : 'mediaUpload.photo')
+ * - is read as both of its branches, because a ternary inside t() is two runtime
+ * lookups and either one can miss. ListingMediaStudio builds the noun of an upload
+ * retry label that way, and the first version of this audit saw the outer call and
+ * never the two inside it. Keys assembled from template literals stay unclassified,
+ * because no static reading can know which of them exist.
  *
  * Run:  node scripts/check-i18n-usage.mjs [--json]
  * Exit codes: 0 no dead keys; 1 at least one dead key.
@@ -166,14 +172,19 @@ const audit = {
 for (const file of sourceFiles(SRC)) {
   const rel = file.slice(ROOT.length + 1).replace(/\\/g, '/');
   const src = readFileSync(file, 'utf8');
-  if (!/\bt\(\s*['"`]/.test(src)) continue;
+  const callsTranslate = /\bt\(\s*(?:['"`]|[A-Za-z_$][\w$.]*\s*\?)/.test(src);
+  if (!callsTranslate) continue;
   audit.filesRead += 1;
   const reachable = reachableNamespaces(src);
   if (reachable.size === 0) audit.noNamespaceInScope.push(rel);
 
-  for (const match of src.matchAll(/\bt\(\s*(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
-    const raw = match[2];
-    if (!/^[A-Za-z0-9_.:-]+$/.test(raw)) continue;
+  /**
+   * Classify one literal key against the namespaces this file can reach.
+   * Shared by direct calls and by calls that pick the key with a condition,
+   * because both end up as the same runtime lookup.
+   */
+  const recordKey = (raw, tail) => {
+    if (!/^[A-Za-z0-9_.:-]+$/.test(raw)) return;
     audit.staticReferences += 1;
 
     let askedNs = null;
@@ -184,7 +195,6 @@ for (const file of sourceFiles(SRC)) {
       key = raw.slice(colon + 1);
     }
 
-    const tail = src.slice(match.index + match[0].length, match.index + match[0].length + 420);
     // i18next picks a plural form of the key name when the call passes a
     // count, so key_one / key_other satisfy a lookup for key. A static audit
     // that ignores that reports a defect where the runtime resolves fine.
@@ -201,20 +211,34 @@ for (const file of sourceFiles(SRC)) {
       const record = { key: raw, file: rel, hasFallback: fallback };
       if (fallback) audit.defaulted.push(record);
       else audit.dead.push(record);
-      continue;
+      return;
     }
 
     const scopes = askedNs ? [askedNs] : (reachable.size > 0 ? [...reachable] : holders);
-    const reachableHere = scopes.some(holds);
-    if (!reachableHere) {
-      audit.wrongNamespace.push({
-        key: raw,
-        file: rel,
-        reachableIn: scopes,
-        existsIn: holders,
-        hasFallback: fallback,
-      });
-    }
+    if (scopes.some(holds)) return;
+
+    audit.wrongNamespace.push({
+      key: raw,
+      file: rel,
+      reachableIn: scopes,
+      existsIn: holders,
+      hasFallback: fallback,
+    });
+  };
+
+  for (const match of src.matchAll(/\bt\(\s*(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
+    recordKey(match[2], src.slice(match.index + match[0].length, match.index + match[0].length + 420));
+  }
+
+  // A key picked by a condition - t(isVideo ? 'mediaUpload.video' : 'mediaUpload.photo')
+  // - is two lookups, and both have to resolve. ListingMediaStudio chooses the
+  // noun inside a retry label that way, and a pattern that only matches
+  // t('<literal') saw the outer call and never the two inside it.
+  const conditionalKey = /\bt\(\s*[A-Za-z_$][\w$.]*\s*\?\s*(['"])((?:(?!\1)[\s\S])*?)\1\s*:\s*(['"])((?:(?!\3)[\s\S])*?)\3/g;
+  for (const match of src.matchAll(conditionalKey)) {
+    const tail = src.slice(match.index + match[0].length, match.index + match[0].length + 420);
+    recordKey(match[2], tail);
+    recordKey(match[4], tail);
   }
 
   for (const match of src.matchAll(/\bt\(\s*`([^`]*)`/g)) {

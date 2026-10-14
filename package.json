@@ -13,6 +13,8 @@
     "frontend:typecheck": "npm --prefix frontend run typecheck",
     "frontend:lint:design-tokens": "npm --prefix frontend run lint:design-tokens",
     "frontend:i18n:extract": "npm --prefix frontend run i18n:extract",
+    "frontend:i18n:parity": "npm --prefix frontend run i18n:parity",
+    "frontend:i18n:check": "npm --prefix frontend run i18n:check",
     "backend:api:install": "npm --prefix backend/api install",
     "backend:api:dev": "npm --prefix backend/api run dev",
     "backend:api:build": "npm --prefix backend/api run build",
