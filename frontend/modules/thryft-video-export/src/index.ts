@@ -278,6 +278,7 @@ export type {
   VideoExportRequest,
   VideoExportResult,
   VideoExportError,
+  VideoExportUnsupportedReason,
   VideoOverlay,
   VideoOverlayKind,
   VideoTextAlignment,

@@ -34,6 +34,7 @@ import { useLookSurfaceActions } from './useLookSurfaceActions';
 import { useLookTextActions } from './useLookTextActions';
 import { useLookToolGroups } from './useLookToolGroups';
 import { useLookDraftExport } from './useLookDraftExport';
+import { useLookVideoSave } from './useLookVideoSave';
 import { buildLookGlobalOverflow } from './lookGlobalOverflow';
 import { useLookLayoutState } from './useLookLayoutState';
 
@@ -172,11 +173,25 @@ export function useLookComposerController() {
     haptic,
     show });
 
+  // Saving the edited video to the device. `canSaveVideo` is the same plan
+  // the exporter itself runs, so the overflow item below is an offer the
+  // pipeline has already accepted, not a guess about the frame.
+  const videoSave = useLookVideoSave({
+    document: creator.document,
+    page,
+    haptic,
+    show });
+
   const overflow = buildLookGlobalOverflow({
     cs,
     navigation,
     canExportDraft: draft.canExportDraft,
     handleExportDraftImage: draft.handleExportDraftImage,
+    canSaveVideo: videoSave.canSaveVideo,
+    videoSaveStatus: videoSave.state.status,
+    videoSaveProgress: videoSave.state.progress,
+    handleSaveVideo: videoSave.start,
+    handleStopVideoSave: videoSave.stop,
     contextOverflowTools: tools.contextOverflowTools });
 
   const layout = useLookLayoutState({

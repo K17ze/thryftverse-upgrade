@@ -1,0 +1,354 @@
+/**
+ * useLookVideoSave tests — the states a person can act on while an edited
+ * clip is being written to their device, and the outcomes that are stated as
+ * what actually happened.
+ *
+ * The export service and the media library are mocked: what is under test is
+ * the session (offer, progress, stop, terminal state, copy), not whether this
+ * machine has an encoder. The native side's own behaviour — verified output,
+ * a cancelled job that discards its file — is tested in the Android module.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+
+// ── Mocks ───────────────────────────────────────────────────────────
+const describeSupportMock = vi.fn();
+const startSaveMock = vi.fn();
+const saveToLibraryMock = vi.fn();
+const requestPermissionMock = vi.fn();
+
+vi.mock('../../../export/mediaExportService', () => ({
+  describeOnDeviceVideoSave: (...args: unknown[]) => describeSupportMock(...args),
+  startOnDeviceVideoSave: (...args: unknown[]) => startSaveMock(...args),
+}));
+
+vi.mock('expo-media-library/legacy', () => ({
+  requestPermissionsAsync: (...args: unknown[]) => requestPermissionMock(...args),
+  saveToLibraryAsync: (...args: unknown[]) => saveToLibraryMock(...args),
+}));
+
+import {
+  useLookVideoSave,
+  videoSaveFailureCopy,
+  type LookVideoSaveResult,
+} from '../useLookVideoSave';
+import type { CreatorDocument, CreatorPage } from '../../../core/projectStore/composition';
+
+/**
+ * Render the hook under test.
+ *
+ * It takes the props as a closed-over value rather than as component props.
+ * The house `renderHook` shape (props through `<TestComponent hookProps={…}>`)
+ * was measured here against this hook and stalled: an async `act` scope that
+ * started a save never resolved, so the states between the tap and the file
+ * could not be observed at all. Closing over the props is the same render for
+ * a hook that only reads its arguments, and it behaves.
+ */
+function renderSaveHook(props: Props) {
+  const result = { current: undefined as unknown as LookVideoSaveResult };
+  const renders: { state: { status: string; progress: number } }[] = [];
+  function TestComponent() {
+    result.current = useLookVideoSave(props);
+    renders.push(result.current);
+    return null;
+  }
+  let testRenderer: TestRenderer.ReactTestRenderer;
+  act(() => {
+    testRenderer = TestRenderer.create(React.createElement(TestComponent));
+  });
+  return {
+    result,
+    /** Every state the component actually rendered — what a screen would show. */
+    renders,
+    unmount: () => act(() => { testRenderer.unmount(); }),
+    /** Unmount inside an act scope the test is already holding open. */
+    detachInsideAct: () => { testRenderer.unmount(); },
+  };
+}
+
+// ── Fixtures ────────────────────────────────────────────────────────
+const document = {
+  id: 'doc_1', type: 'look', version: 1,
+  canvas: { aspectRatio: 9 / 16, background: { type: 'color', value: 'transparent' } },
+  pages: [{ id: 'page_1', layers: [] }],
+  metadata: {}, updatedAt: '2026-10-14T00:00:00.000Z',
+} as unknown as CreatorDocument;
+
+const page = { id: 'page_1', layers: [] } as CreatorPage;
+
+/** The hook's own prop shape, so the fixture can't drift from what it tests. */
+type Props = Parameters<typeof useLookVideoSave>[0];
+
+function setup(overrides: Partial<Props> = {}, supported = true) {
+  const haptic = { light: vi.fn(), medium: vi.fn(), heavy: vi.fn() };
+  const showMock = vi.fn();
+  const show = showMock as unknown as Props['show'];
+  const props: Props = { document, page, haptic, show, ...overrides };
+  describeSupportMock.mockReturnValue(supported
+    ? { supported: true }
+    : { supported: false, block: { kind: 'composition', cause: 'video_edit_unsupported' } });
+  const view = renderSaveHook(props);
+  // The mock, not the adapted prop, so assertions see the calls the hook made.
+  return { view, haptic, show: showMock };
+}
+
+beforeEach(() => {
+  describeSupportMock.mockReset();
+  startSaveMock.mockReset();
+  saveToLibraryMock.mockReset();
+  requestPermissionMock.mockReset();
+  requestPermissionMock.mockResolvedValue({ granted: true });
+  saveToLibraryMock.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  // `restoreAllMocks` is not used here on purpose: it rewires the
+  // implementations these module mocks close over, and a stub that resolves
+  // into nothing makes a save hang. Each `beforeEach` resets what it owns.
+});
+
+describe('the offer', () => {
+  it('is only present when the pipeline has already accepted this frame', () => {
+    const { view } = setup({}, false);
+    expect(view.result.current.canSaveVideo).toBe(false);
+  });
+
+  it('asks nothing of the device before it is shown', () => {
+    const { view } = setup();
+    expect(view.result.current.canSaveVideo).toBe(true);
+    expect(startSaveMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses to start a save it did not offer', async () => {
+    const { view, show } = setup({}, false);
+    await act(async () => { await view.result.current.start(); });
+    expect(startSaveMock).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+    expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
+  });
+});
+
+/**
+ * Each save below is driven through two `act` scopes, written out in the test.
+ *
+ * The first scope starts the save and closes while the job is still running.
+ * React flushes what a scope scheduled when the scope ends, so the render list
+ * and `result.current` show `idle → saving(progress)` — the sequence a screen
+ * would actually show, which is the part an interface has to get right. The
+ * second scope ends the job and lets the hook reach its terminal state.
+ *
+ * The scopes are inline rather than factored into a helper because of what
+ * was measured here: the identical code as `await act(...)` inside an awaited
+ * helper stalled until timeout in every case, and completed in a few
+ * milliseconds written in the test body. Shape chosen by measurement.
+ */
+const nextTick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('a save that finishes', () => {
+  const file = { uri: 'file:///out.mp4', width: 1080, height: 1920, sizeBytes: 2048 };
+
+  function encodeThatReports(progress: number) {
+    let resolveEncode: (r: unknown) => void = () => {};
+    startSaveMock.mockImplementation((_doc: unknown, _page: unknown, options: { onProgress: (p: number) => void }) => {
+      options.onProgress(progress);
+      return {
+        promise: new Promise((resolve) => { resolveEncode = resolve; }),
+        cancel: vi.fn(),
+        jobId: 'job',
+      };
+    });
+    return () => resolveEncode(file);
+  }
+
+  it('holds the real progress while the save runs and saves the verified file', async () => {
+    const finish = encodeThatReports(0.37);
+    const { view, show, haptic } = setup();
+
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    expect(view.result.current.state).toEqual({ status: 'saving', progress: 0.37 });
+    expect(view.renders).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ state: { status: 'saving', progress: 0.37 } }),
+      ]),
+    );
+
+    await act(async () => {
+      finish();
+      await inFlight;
+    });
+
+    expect(saveToLibraryMock).toHaveBeenCalledWith('file:///out.mp4');
+    expect(show).toHaveBeenCalledWith('Saved the video to your device', 'success');
+    expect(haptic.light).toHaveBeenCalled();
+    expect(haptic.medium).toHaveBeenCalled();
+    expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
+  });
+
+  it('does not show progress that arrives after the save ended', async () => {
+    let lateProgress: ((p: number) => void) | undefined;
+    let resolveEncode: (r: unknown) => void = () => {};
+    startSaveMock.mockImplementation((_doc: unknown, _page: unknown, options: { onProgress: (p: number) => void }) => {
+      options.onProgress(0.3);
+      lateProgress = options.onProgress;
+      return {
+        promise: new Promise((resolve) => { resolveEncode = resolve; }),
+        cancel: vi.fn(),
+        jobId: 'job',
+      };
+    });
+
+    const { view } = setup();
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    expect(view.result.current.state).toEqual({ status: 'saving', progress: 0.3 });
+
+    await act(async () => {
+      resolveEncode(file);
+      await inFlight;
+    });
+    expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
+
+    // A straggling progress report from a finished job cannot put the save
+    // back on screen: it would offer a Stop for work that is already done.
+    const rendersBefore = view.renders.length;
+    lateProgress?.(0.9);
+    await act(async () => { await nextTick(); });
+    expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
+    for (const render of view.renders.slice(rendersBefore)) {
+      expect(render.state).toEqual({ status: 'idle', progress: 0 });
+    }
+  });
+});
+
+describe('a save that is stopped', () => {
+  /** Models the pipeline's own rule: cancelling rejects the job with
+   *  `cancelled`, and its output file is discarded. */
+  function cancellableEncode() {
+    let rejectEncode: (e: unknown) => void = () => {};
+    const cancel = vi.fn(() => rejectEncode({ type: 'cancelled' }));
+    startSaveMock.mockImplementation(() => ({
+      promise: new Promise((_resolve, reject) => { rejectEncode = reject; }),
+      cancel,
+      jobId: 'job',
+    }));
+    return cancel;
+  }
+
+  it('reaches the running encode and does not deliver the file', async () => {
+    const cancel = cancellableEncode();
+    const { view, show } = setup();
+
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    expect(view.result.current.state.status).toBe('saving');
+
+    await act(async () => {
+      view.result.current.stop();
+      await inFlight;
+    });
+
+    expect(cancel).toHaveBeenCalled();
+    expect(saveToLibraryMock).not.toHaveBeenCalled();
+    // The pipeline reports the stop back; the button never declares the outcome.
+    expect(show).toHaveBeenCalledWith('Video save stopped', 'info');
+    expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
+  });
+
+  it('stops a save the person left the screen for', async () => {
+    const cancel = cancellableEncode();
+    const { view } = setup();
+
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    expect(view.result.current.state.status).toBe('saving');
+
+    act(() => { view.unmount(); });
+    await act(async () => { await inFlight; });
+
+    expect(cancel).toHaveBeenCalled();
+    expect(saveToLibraryMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('a save that could not happen', () => {
+  it('asks for photo access before it starts the encode', async () => {
+    requestPermissionMock.mockResolvedValue({ granted: false });
+    const { view, show } = setup();
+    await act(async () => { await view.result.current.start(); });
+    expect(startSaveMock).not.toHaveBeenCalled();
+    expect(saveToLibraryMock).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith('Allow photo access to save', 'info');
+  });
+
+  it('reports a device refusal as a device refusal', async () => {
+    startSaveMock.mockImplementation(() => ({
+      promise: Promise.reject({ type: 'unsupported', reason: 'codec_unavailable', message: 'no decoder' }),
+      cancel: vi.fn(),
+      jobId: 'job',
+    }));
+    const { view, show } = setup();
+    await act(async () => { await view.result.current.start(); });
+    expect(show).toHaveBeenCalledWith('This device has no decoder for that video format.', 'info');
+    expect(view.result.current.state).toEqual({ status: 'idle', progress: 0 });
+  });
+
+  it('points an edit it cannot express at the render that can', async () => {
+    startSaveMock.mockImplementation(() => ({
+      promise: Promise.reject({ type: 'not_supported', cause: 'video_edit_unsupported' }),
+      cancel: vi.fn(),
+      jobId: 'job',
+    }));
+    const { view, show } = setup();
+    await act(async () => { await view.result.current.start(); });
+    const [message, tone] = show.mock.calls[0]!;
+    expect(tone).toBe('info');
+    expect(String(message)).toContain('publish');
+  });
+});
+
+describe('what each refusal says', () => {
+  const cases = [
+    [{ type: 'cancelled' }, 'Video save stopped'],
+    [{ type: 'unsupported' }, 'not available in this build'],
+    [{ type: 'unsupported', reason: 'codec_unavailable' }, 'no decoder for that video format'],
+    [{ type: 'unsupported', reason: 'decoder_resolution_unavailable' }, 'cannot decode a clip at that size'],
+    [{ type: 'unsupported', reason: 'encoder_unavailable' }, 'no encoder for that video format'],
+    [{ type: 'not_supported', cause: 'audio_edit_unsupported' }, 'full render'],
+    [{ type: 'not_supported', cause: 'video_edit_unsupported' }, 'full render'],
+    [{ type: 'not_supported', cause: 'media_source_remote' }, 'not stored on this device'],
+    [{ type: 'not_supported', cause: 'overlay_render_failed' }, 'cannot burn in'],
+    [{ type: 'not_supported', cause: 'media_masked' }, 'masked clip'],
+    [{ type: 'render_failed', message: 'ffmpeg said no' }, 'Could not save this video'],
+    [{ type: 'invalid_input', message: 'bad trim' }, 'Could not save this video'],
+  ] as const;
+
+  it.each(cases)('names %o as %s', (error, expected) => {
+    const copy = videoSaveFailureCopy(error as never);
+    expect(copy.message).toContain(expected);
+    expect(copy.message.length).toBeGreaterThan(10);
+  });
+
+  it('does not use one message for two different refusals', () => {
+    const messages = new Set([
+      videoSaveFailureCopy({ type: 'unsupported', reason: 'codec_unavailable' }).message,
+      videoSaveFailureCopy({ type: 'unsupported', reason: 'encoder_unavailable' }).message,
+      videoSaveFailureCopy({ type: 'not_supported', cause: 'media_source_remote' }).message,
+      videoSaveFailureCopy({ type: 'not_supported', cause: 'video_edit_unsupported' }).message,
+    ]);
+    expect(messages.size).toBe(4);
+  });
+});
