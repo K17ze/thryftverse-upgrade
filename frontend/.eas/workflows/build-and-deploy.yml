@@ -1,373 +1,285 @@
 # =============================================================================
-# ThryftVerse — EAS Workflows CI/CD Pipeline
+# ThryftVerse — build, submit and OTA pipeline (EAS Workflows)
 # =============================================================================
 #
-# This workflow orchestrates the full build, submit, and OTA-update lifecycle
-# for the ThryftVerse React Native app across three trigger contexts:
+# Three chains live in this one file.  Which chain runs is decided by `if:` on
+# each job — EAS Workflows has no per-branch list of job names under `on:`;
+# `on.push.branches` is a list of branch patterns, and a job whose `if` is not
+# met is skipped, which skips everything downstream of it through `needs`.
 #
-#   1. Push to `main`    → production build → store submission → OTA update
-#   2. Push to `develop` → preview build → OTA update (staging)
-#   3. Pull request      → typecheck → tests → development client build
+#   push to main      typecheck -> store builds (Android + iOS) -> approval
+#                     -> store submits -> approval -> signed OTA, 10% rollout
+#   push to develop   typecheck -> internal builds -> signed OTA to `staging`
+#   pull request      typecheck -> tests -> development client
 #
-# Build profiles referenced below are defined in `eas.json`:
-#   - development : dev client, internal distribution, APK + iOS simulator
-#   - preview      : internal distribution, APK, staging environment
-#   - production   : app-bundle (Android) + IPA (iOS), production environment
+# What this file deliberately does not carry, and where those values actually
+# come from (measured against the EAS Workflows and EAS Submit documentation,
+# October 2026):
 #
-# Secrets expected to be configured in the EAS project settings:
-#   - SENTRY_DSN           — Sentry DSN for production crash reporting
-#   - SENTRY_AUTH_TOKEN    — Sentry auth token for source map upload
-#   - SENTRY_ORG           — Sentry organisation slug
-#   - SENTRY_PROJECT       — Sentry project slug
-#   - EXPO_PUBLIC_API_KEY  — public API key consumed by the app at runtime
-#   - GOOGLE_PLAY_SERVICE_ACCOUNT_KEY — base64-encoded Google Play service account JSON
-#   - APPLE_APP_SPECIFIC_PASSWORD      — App Store Connect app-specific password
+#   Non-secret runtime configuration (EXPO_PUBLIC_ENVIRONMENT, API base URLs):
+#     the `env` block of the build profile in eas.json, which a `build` job
+#     selects through its own `profile` parameter, plus EAS environment
+#     variables for the job's `environment`.  There is no top-level `env_vars`
+#     key in a workflow file and no `vars.` context to interpolate — writing
+#     them here duplicated eas.json and would not have been read.
 #
-# Environment variables (non-secret) are passed via `env_vars` on each job.
+#   Secrets (Sentry, store credentials): EAS environment variables assigned to
+#     the environment each job runs in.  A job has no `secrets:` list.  The
+#     Sentry sourcemap upload is handled by the `update` job's own
+#     `upload_sentry_sourcemaps` behaviour instead.
+#
+#   The code-signing key for OTA updates: `keys/private-key.pem` locally, and
+#     an EAS environment variable of type *file* named
+#     OTA_CODE_SIGNING_PRIVATE_KEY_PATH for these jobs.  The app verifies
+#     updates against `keys/certificate.pem` (embedded by app.json), so an
+#     unsigned update from this pipeline would be downloaded and rejected.  The
+#     pair, the app config and the CI secret are checked together by
+#     `npm run check:release-config -- ota`.
+#
+#   Store credentials: `eas credentials --platform ios|android`, on the account.
+#     `eas.json` carries only what EAS Submit reads from the file itself.
+#
+# Also absent on purpose: `timeout:` keys (not part of the job schema), and
+# `platform: both` on update jobs (`all` is the documented value, and it is the
+# default, so the parameter is not written).
 # =============================================================================
 
 name: build-and-deploy
 
-# -----------------------------------------------------------------------------
-# Trigger definitions
-# -----------------------------------------------------------------------------
-# EAS Workflows evaluates the `on` block to determine which jobs to run for
-# a given event.  Branch filters narrow the trigger to the relevant branch.
 on:
   push:
     branches:
-      main:
-        # Production pipeline — build, submit to stores, and publish OTA update.
-        - typecheck_production
-        - build_android_production
-        - build_ios_production
-        - approve_store_submission
-        - submit_android_production
-        - submit_ios_production
-        - approve_production_ota
-        - update_production
-      develop:
-        # Staging pipeline — build preview artifacts and publish OTA update.
-        - typecheck_staging
-        - build_android_preview
-        - build_ios_preview
-        - update_preview
+      - main
+      - develop
   pull_request:
-    # PR pipeline — typecheck, test, and build a development client for QA.
-    - typecheck_pr
-    - test_pr
-    - build_dev_client
+    branches:
+      - '*'
 
-# -----------------------------------------------------------------------------
-# Shared environment variables
-# -----------------------------------------------------------------------------
-# These are non-secret values that are injected into every job.  Secret values
-# are referenced individually per-job via the `secrets` key.
-env_vars:
-  EXPO_PUBLIC_ENVIRONMENT: ${{ vars.EXPO_PUBLIC_ENVIRONMENT }}
-  EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
-  EAS_PROJECT_ID: e94afae8-2794-4230-a184-785eb8d7ad36
+jobs:
+  # ===========================================================================
+  # PRODUCTION CHAIN — push to `main`
+  # ===========================================================================
 
-# =============================================================================
-# PRODUCTION PIPELINE — push to `main`
-# =============================================================================
-# Flow: typecheck → build (Android + iOS in parallel) → submit → OTA update
-# =============================================================================
+  # Fail before spending build minutes, not after.
+  typecheck_production:
+    name: "Typecheck (main)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    environment: production
+    steps:
+      - uses: eas/checkout
+      # The app lives in `frontend/`, so the install and the check name that
+      # directory rather than assuming the checkout root is the project root.
+      - name: "Install app dependencies"
+        run: npm ci --legacy-peer-deps
+        working_directory: frontend
+      - name: "Typecheck"
+        run: npx tsc --noEmit
+        working_directory: frontend
 
-# --- Step 1: TypeScript typecheck (production) -------------------------------
-# Fail fast: if the codebase does not type-check, abort before consuming
-# any build minutes.
-typecheck_production:
-  name: "Typecheck (production)"
-  type: run
-  params:
-    command: npx tsc --noEmit
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: production
-    EXPO_PUBLIC_API_BASE_URL: https://api.thryftverse.com
-  timeout: 600
+  # AAB for Google Play, from the `production` build profile (app-bundle,
+  # autoIncrement, channel `production`).
+  build_android_production:
+    name: "Build Android (production AAB)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [typecheck_production]
+    type: build
+    environment: production
+    params:
+      platform: android
+      profile: production
 
-# --- Step 2a: Build production Android app-bundle ----------------------------
-# Produces an .aab suitable for Google Play submission.  Uses the
-# `production` build profile from eas.json (app-bundle, autoIncrement).
-build_android_production:
-  name: "Build Android (production AAB)"
-  type: build
-  needs:
-    - typecheck_production
-  params:
-    platform: android
-    profile: production
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: production
-    EXPO_PUBLIC_API_BASE_URL: https://api.thryftverse.com
-  secrets:
-    - SENTRY_DSN
-    - SENTRY_AUTH_TOKEN
-    - SENTRY_ORG
-    - SENTRY_PROJECT
-    - EXPO_PUBLIC_API_KEY
-  timeout: 3600
+  # IPA for App Store Connect, in parallel with the Android build.
+  build_ios_production:
+    name: "Build iOS (production IPA)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [typecheck_production]
+    type: build
+    environment: production
+    params:
+      platform: ios
+      profile: production
 
-# --- Step 2b: Build production iOS app ---------------------------------------
-# Produces an .ipa for App Store submission.  Uses the `production` build
-# profile (m-medium resource class).  Runs in parallel with the Android build.
-build_ios_production:
-  name: "Build iOS (production IPA)"
-  type: build
-  needs:
-    - typecheck_production
-  params:
-    platform: ios
-    profile: production
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: production
-    EXPO_PUBLIC_API_BASE_URL: https://api.thryftverse.com
-  secrets:
-    - SENTRY_DSN
-    - SENTRY_AUTH_TOKEN
-    - SENTRY_ORG
-    - SENTRY_PROJECT
-    - EXPO_PUBLIC_API_KEY
-  timeout: 3600
+  # A human decides whether this commit reaches the stores.  A rejected approval
+  # fails the job, so nothing downstream runs.
+  approve_store_submission:
+    name: "Approve store submission (main)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [build_android_production, build_ios_production]
+    type: require-approval
 
-# --- Step 2c: Approval gate — store submission -------------------------------
-# Requires manual approval before submitting production builds to the app
-# stores.  Prevents an unreviewed commit from reaching Google Play / App Store.
-approve_store_submission:
-  name: "Approve store submission (production)"
-  type: require-approval
-  needs:
-    - build_android_production
-    - build_ios_production
+  # A `submit` job names the build it submits; the platform follows from that
+  # build.  The Play track comes from the `production` submit profile in
+  # eas.json, not from a job parameter.  Google Play authentication uses the
+  # Google service account key assigned to this app on EAS servers
+  # (eas credentials --platform android) — there is no key file in this
+  # repository and no secret here feeds one.
+  submit_android_production:
+    name: "Submit Android to Google Play"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [build_android_production, approve_store_submission]
+    type: submit
+    params:
+      build_id: ${{ needs.build_android_production.outputs.build_id }}
+      profile: production
 
-# --- Step 3a: Submit Android to Google Play (production track) ---------------
-# Submits the AAB produced in step 2a to the Google Play Console on the
-# `production` track.  Uses the `production` submit profile which references
-# the service account key at ./keys/google-play-service-account.json.
-submit_android_production:
-  name: "Submit Android to Google Play (production)"
-  type: submit
-  needs:
-    - build_android_production
-    - approve_store_submission
-  params:
-    platform: android
-    profile: production
-    track: production
-  secrets:
-    - GOOGLE_PLAY_SERVICE_ACCOUNT_KEY
-  timeout: 1800
+  # App Store Connect authentication uses the API key assigned to this app on
+  # EAS servers (eas credentials --platform ios).  A non-interactive submit also
+  # needs submit.production.ios.ascAppId in eas.json, which is absent until this
+  # app exists on App Store Connect; `npm run check:release-config -- submit`
+  # fails until it is there, and that is the honest state of this project today.
+  submit_ios_production:
+    name: "Submit iOS to App Store"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [build_ios_production, approve_store_submission]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios_production.outputs.build_id }}
+      profile: production
 
-# --- Step 3b: Submit iOS to App Store ----------------------------------------
-# Submits the IPA produced in step 2b to App Store Connect.  Uses the
-# `production` submit profile (appleId, ascAppId, appleTeamId).
-submit_ios_production:
-  name: "Submit iOS to App Store (production)"
-  type: submit
-  needs:
-    - build_ios_production
-    - approve_store_submission
-  params:
-    platform: ios
-    profile: production
-  secrets:
-    - APPLE_APP_SPECIFIC_PASSWORD
-  timeout: 1800
+  # A second, separate gate: a JS update reaches every production client,
+  # whether or not anyone installed a new binary.
+  approve_production_ota:
+    name: "Approve the production OTA rollout"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [submit_android_production, submit_ios_production]
+    type: require-approval
 
-# --- Step 3c: Approval gate — production OTA update --------------------------
-# Requires manual approval before publishing an OTA update to the production
-# channel.  Prevents a broken JS bundle from reaching all production users.
-approve_production_ota:
-  name: "Approve production OTA update rollout"
-  type: require-approval
-  needs:
-    - submit_android_production
-    - submit_ios_production
+  # The update is signed with the project's code-signing key, because app.json
+  # embeds the matching certificate: an unsigned update would be downloaded and
+  # rejected by every new build.  OTA_CODE_SIGNING_PRIVATE_KEY_PATH must exist
+  # as a file-type EAS environment variable for this to resolve; the same pair
+  # is verified locally by check:release-config.
+  #
+  # Staged rollout: 10% first.  After watching crash-free rate and error spikes
+  # for at least 24 hours, raise it with `eas update:edit` (or the
+  # `update-rollout` job in .github/workflows/ota-staged-rollout.yml) to 50%
+  # and then 100%.  Both platforms are published, which is the job's default.
+  update_production:
+    name: "Publish the signed OTA update (production channel)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: [submit_android_production, submit_ios_production, approve_production_ota]
+    type: update
+    environment: production
+    params:
+      channel: production
+      rollout_percentage: 10
+      private_key_path: "$OTA_CODE_SIGNING_PRIVATE_KEY_PATH"
+      upload_sentry_sourcemaps: true
 
-# --- Step 4: Publish OTA update to production channel ------------------------
-# Publishes a JavaScript bundle + asset update to the `production` channel.
-# Existing production clients with expo-updates will fetch this update on
-# next app launch (checkAutomatically: ON_LOAD per app.json).
-#
-# Staged rollout: the update is published to 10% of users initially.  After
-# monitoring crash-free rate, error spikes, and EAS Observe for at least 24h,
-# manually increase the rollout to 50% and then 100% using:
-#   eas update:edit          # select the update group, set percentage to 50
-#   eas update:edit          # after further monitoring, set percentage to 100
-# Alternatively, use the GitHub Actions `ota-staged-rollout.yml` workflow with
-# the `update-rollout` EAS Workflow job type for automated progression.
-update_production:
-  name: "Publish OTA update (production channel)"
-  type: update
-  needs:
-    - submit_android_production
-    - submit_ios_production
-    - approve_production_ota
-  params:
-    platform: both
-    channel: production
-    rollout_percentage: 10
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: production
-    EXPO_PUBLIC_API_BASE_URL: https://api.thryftverse.com
-  secrets:
-    - SENTRY_DSN
-    - SENTRY_AUTH_TOKEN
-    - SENTRY_ORG
-    - SENTRY_PROJECT
-    - EXPO_PUBLIC_API_KEY
-  timeout: 1200
+  # ===========================================================================
+  # STAGING CHAIN — push to `develop`
+  # ===========================================================================
+  # Internal QA only: no store submission, and the OTA goes to the `staging`
+  # channel, which is the channel the `preview` build profile points at in
+  # eas.json.  An update to any other channel would reach no build.
+  # ===========================================================================
 
-# =============================================================================
-# STAGING PIPELINE — push to `develop`
-# =============================================================================
-# Flow: typecheck → build preview (Android + iOS) → OTA update to preview
-# No store submission — preview builds are distributed internally.
-# =============================================================================
+  typecheck_staging:
+    name: "Typecheck (develop)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'develop' }}
+    environment: preview
+    steps:
+      - uses: eas/checkout
+      - name: "Install app dependencies"
+        run: npm ci --legacy-peer-deps
+        working_directory: frontend
+      - name: "Typecheck"
+        run: npx tsc --noEmit
+        working_directory: frontend
 
-# --- Step 1: TypeScript typecheck (staging) ----------------------------------
-typecheck_staging:
-  name: "Typecheck (staging)"
-  type: run
-  params:
-    command: npx tsc --noEmit
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: staging
-    EXPO_PUBLIC_API_BASE_URL: https://api-staging.thryftverse.com
-  timeout: 600
+  build_android_preview:
+    name: "Build Android (preview APK, internal QA)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'develop' }}
+    needs: [typecheck_staging]
+    type: build
+    environment: preview
+    params:
+      platform: android
+      profile: preview
 
-# --- Step 2a: Build preview Android APK --------------------------------------
-# Produces a standalone APK for internal QA distribution.  Uses the `preview`
-# build profile (APK, staging environment).
-build_android_preview:
-  name: "Build Android (preview APK)"
-  type: build
-  needs:
-    - typecheck_staging
-  params:
-    platform: android
-    profile: preview
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: staging
-    EXPO_PUBLIC_API_BASE_URL: https://api-staging.thryftverse.com
-  secrets:
-    - EXPO_PUBLIC_API_KEY
-  timeout: 3000
+  build_ios_preview:
+    name: "Build iOS (preview, internal QA)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'develop' }}
+    needs: [typecheck_staging]
+    type: build
+    environment: preview
+    params:
+      platform: ios
+      profile: preview
 
-# --- Step 2b: Build preview iOS (simulator) ----------------------------------
-# Produces an iOS simulator build for internal QA.  Uses the `preview`
-# build profile with iOS simulator target.
-build_ios_preview:
-  name: "Build iOS (preview simulator)"
-  type: build
-  needs:
-    - typecheck_staging
-  params:
-    platform: ios
-    profile: preview
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: staging
-    EXPO_PUBLIC_API_BASE_URL: https://api-staging.thryftverse.com
-  secrets:
-    - EXPO_PUBLIC_API_KEY
-  timeout: 3000
+  update_preview:
+    name: "Publish the signed OTA update (staging channel)"
+    if: ${{ github.event_name == 'push' && github.ref_name == 'develop' }}
+    needs: [build_android_preview, build_ios_preview]
+    type: update
+    environment: preview
+    params:
+      channel: staging
+      private_key_path: "$OTA_CODE_SIGNING_PRIVATE_KEY_PATH"
 
-# --- Step 3: Publish OTA update to preview channel ---------------------------
-# Publishes a JS update to the `preview` channel for staging QA testers.
-update_preview:
-  name: "Publish OTA update (preview channel)"
-  type: update
-  needs:
-    - build_android_preview
-    - build_ios_preview
-  params:
-    platform: both
-    channel: preview
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: staging
-    EXPO_PUBLIC_API_BASE_URL: https://api-staging.thryftverse.com
-  secrets:
-    - EXPO_PUBLIC_API_KEY
-  timeout: 1200
+  # ===========================================================================
+  # PULL REQUEST CHAIN
+  # ===========================================================================
+  # Fast feedback on a PR, without consuming store-submission minutes.
+  # ===========================================================================
 
-# =============================================================================
-# PULL REQUEST PIPELINE
-# =============================================================================
-# Flow: typecheck → run tests → build development client APK
-# Provides fast feedback on PRs without consuming store-submission minutes.
-# =============================================================================
+  typecheck_pr:
+    name: "Typecheck (pull request)"
+    if: ${{ github.event_name == 'pull_request' }}
+    environment: development
+    steps:
+      - uses: eas/checkout
+      - name: "Install app dependencies"
+        run: npm ci --legacy-peer-deps
+        working_directory: frontend
+      - name: "Typecheck"
+        run: npx tsc --noEmit
+        working_directory: frontend
 
-# --- Step 1: TypeScript typecheck (PR) ---------------------------------------
-typecheck_pr:
-  name: "Typecheck (PR)"
-  type: run
-  params:
-    command: npx tsc --noEmit
-  timeout: 600
+  # The suite the repository actually gates itself with.  It is the same command
+  # a contributor runs locally, so a red PR here means a red local run there.
+  test_pr:
+    name: "Run the app test suite (pull request)"
+    if: ${{ github.event_name == 'pull_request' }}
+    needs: [typecheck_pr]
+    environment: development
+    steps:
+      - uses: eas/checkout
+      - name: "Install app dependencies"
+        run: npm ci --legacy-peer-deps
+        working_directory: frontend
+      - name: "Test"
+        run: npx vitest run --dir src
+        working_directory: frontend
 
-# --- Step 2: Run unit/integration tests --------------------------------------
-# Runs the Vitest suite (`vitest run --dir src` per package.json).
-# Non-blocking on coverage — only asserts that existing tests pass.
-test_pr:
-  name: "Run tests (PR)"
-  type: run
-  needs:
-    - typecheck_pr
-  params:
-    command: npx vitest run --dir src
-  timeout: 900
+  build_dev_client:
+    name: "Build development client (APK)"
+    if: ${{ github.event_name == 'pull_request' }}
+    needs: [test_pr]
+    type: build
+    environment: development
+    params:
+      platform: android
+      profile: development
 
-# --- Step 3: Build development client APK ------------------------------------
-# Produces a development client APK for QA testing on physical devices.
-# Uses the `development` build profile (dev client, APK, development env).
-build_dev_client:
-  name: "Build development client (APK)"
-  type: build
-  needs:
-    - test_pr
-  params:
-    platform: android
-    profile: development
-  env_vars:
-    EXPO_PUBLIC_ENVIRONMENT: development
-    EXPO_PUBLIC_API_BASE_URL: https://api-dev.thryftverse.com
-  timeout: 3000
+  # ===========================================================================
+  # COMPLETION NOTICE
+  # ===========================================================================
+  # `after` rather than `needs`: this job runs whether or not the chain it
+  # watches finished cleanly, and reads each upstream job's status.  It needs a
+  # SLACK_WEBHOOK_URL EAS environment variable for the run's environment; if
+  # that is not configured the job fails, which is a visible gap in the run log
+  # rather than a notification that silently did nothing.
+  # ===========================================================================
 
-# =============================================================================
-# COMPLETION HOOK — success/failure notification
-# =============================================================================
-# The `on_complete` hook fires after every job in the workflow finishes
-# (whether it succeeded or failed).  This is the canonical place to send
-# notifications to Slack, email, or webhooks.
-# =============================================================================
-on_complete:
-  name: "Notify pipeline result"
-  type: run
-  params:
-    # The EAS Workflows runner exposes the workflow outcome via environment
-    # variables.  We post a structured payload to the configured Slack
-    # incoming webhook so the team is alerted on both success and failure.
-    command: |
-      echo "Workflow completed with status: ${EAS_WORKFLOW_STATUS}"
-      if [ "${EAS_WORKFLOW_STATUS}" = "success" ]; then
-        echo "✅ ThryftVerse pipeline succeeded for branch: ${EAS_WORKFLOW_BRANCH}"
-        echo "   Commit: ${EAS_WORKFLOW_COMMIT_MESSAGE}"
-        if [ -n "${SLACK_WEBHOOK_URL}" ]; then
-          curl -s -X POST -H 'Content-type: application/json' \
-            --data "{\"text\":\"✅ ThryftVerse build-and-deploy pipeline succeeded on \`${EAS_WORKFLOW_BRANCH}\`\nCommit: ${EAS_WORKFLOW_COMMIT_MESSAGE}\"}" \
-            "${SLACK_WEBHOOK_URL}"
-        fi
-      else
-        echo "❌ ThryftVerse pipeline failed for branch: ${EAS_WORKFLOW_BRANCH}"
-        echo "   Commit: ${EAS_WORKFLOW_COMMIT_MESSAGE}"
-        if [ -n "${SLACK_WEBHOOK_URL}" ]; then
-          curl -s -X POST -H 'Content-type: application/json' \
-            --data "{\"text\":\"❌ ThryftVerse build-and-deploy pipeline FAILED on \`${EAS_WORKFLOW_BRANCH}\`\nCommit: ${EAS_WORKFLOW_COMMIT_MESSAGE}\nCheck EAS Workflows dashboard for details.\"}" \
-            "${SLACK_WEBHOOK_URL}"
-        fi
-        exit 1
-      fi
-  secrets:
-    - SLACK_WEBHOOK_URL
-  timeout: 120
+  notify_result:
+    name: "Notify the pipeline result"
+    after: [update_production, update_preview, build_dev_client]
+    type: slack
+    params:
+      webhook_url: ${{ env.SLACK_WEBHOOK_URL }}
+      message: |
+        ThryftVerse build-and-deploy — ${{ github.ref_name }} (${{ github.event_name }})
+        production: ${{ after.update_production.status }}
+        staging: ${{ after.update_preview.status }}
+        development client: ${{ after.build_dev_client.status }}

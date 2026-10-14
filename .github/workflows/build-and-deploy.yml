@@ -64,6 +64,13 @@ jobs:
           EXPO_PUBLIC_ENVIRONMENT: production
           EXPO_PUBLIC_SSL_PINNING_ENABLED: 'true'
 
+      # Shape check on .eas/workflows/*.yml against the documented EAS
+      # Workflows schema: a pipeline that only looks valid would fail later,
+      # in a cloud run, after the commit was already merged.
+      - name: Verify release pipeline shape (EAS Workflows)
+        working-directory: frontend
+        run: npm run check:eas-workflow
+
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
