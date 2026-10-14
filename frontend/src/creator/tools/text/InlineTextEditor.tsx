@@ -212,10 +212,12 @@ export function InlineTextEditor({
 
   // Active color calculation with highlight awareness
   const calculatedColor = useMemo(() => {
-    if (highlightMode === 'solid') return colors.background;
+    // Composition colours are independent of the application's theme.
+    // Match the dark ink written by commit() on the light highlight.
+    if (highlightMode === 'solid') return '#121212';
     if (highlightMode === 'semi') return colors.scrimTextPrimary;
     return resolveColor(layer, colors.scrimTextPrimary);
-  }, [highlightMode, layer, colors.scrimTextPrimary, colors.background]);
+  }, [highlightMode, layer, colors.scrimTextPrimary]);
 
   const textAlign: TextStyle['textAlign'] = alignment;
 
@@ -267,7 +269,6 @@ export function InlineTextEditor({
               styles.headerPillButton,
               pressed && styles.pillPressed,
             ]}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityLabel={`Text alignment: ${alignment}. Tap to toggle.`}
             accessibilityHint="Cycles the text alignment"
             accessibilityRole="button"
@@ -280,13 +281,12 @@ export function InlineTextEditor({
             onPress={handleToggleHighlight}
             style={({ pressed }) => [
               styles.headerPillButton,
-              highlightMode !== 'none' && styles.headerPillActive,
               pressed && styles.pillPressed,
             ]}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityLabel={`Text highlight: ${highlightMode}. Tap to cycle.`}
             accessibilityHint="Cycles the highlight mode"
             accessibilityRole="button"
+            accessibilityState={{ selected: highlightMode !== 'none' }}
           >
             <View
               style={[
@@ -316,7 +316,6 @@ export function InlineTextEditor({
               styles.doneButton,
               pressed && styles.doneButtonPressed,
             ]}
-            hitSlop={{ top: 10, bottom: 10, left: 14, right: 14 }}
             accessibilityLabel="Done editing text"
             accessibilityHint="Applies the text changes"
             accessibilityRole="button"
@@ -400,8 +399,7 @@ export function InlineTextEditor({
                 key={item.id}
                 onPress={() => handleSelectPreset(item.id as TextStylePresetId)}
                 style={({ pressed }) => [
-                  styles.fontPresetPill,
-                  isSelected && styles.fontPresetPillActive,
+                  styles.fontPresetTarget,
                   pressed && styles.pillPressed,
                 ]}
                 accessibilityLabel={`Font style ${item.name}`}
@@ -409,16 +407,18 @@ export function InlineTextEditor({
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
               >
-                <Text
-                  style={[
-                    styles.fontPresetText,
-                    { fontFamily: item.fontFamily },
-                    isSelected && styles.fontPresetTextActive,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {item.name}
-                </Text>
+                <View style={[styles.fontPresetPill, isSelected && styles.fontPresetPillActive]}>
+                  <Text
+                    style={[
+                      styles.fontPresetText,
+                      { fontFamily: item.fontFamily },
+                      isSelected && styles.fontPresetTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -443,28 +443,21 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
   },
   headerPillButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
     backgroundColor: colors.mediaOverlayScrim,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  headerPillActive: {
-    backgroundColor: colors.scrimTextPrimary,
-    borderColor: colors.scrimTextPrimary,
-  },
   pillPressed: {
     opacity: 0.7,
-    transform: [{ scale: 0.95 }],
   },
   highlightIconBadge: {
     width: 22,
     height: 22,
     borderRadius: Radius.sm,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.scrimTextPrimary,
     justifyContent: 'center',
     alignItems: 'center',
@@ -485,19 +478,17 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
   },
   doneButton: {
+    minHeight: 44,
+    minWidth: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
     borderRadius: Radius.full,
     backgroundColor: colors.scrimTextPrimary,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 4,
   },
   doneButtonPressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.96 }],
   },
   doneButtonText: {
     fontFamily: Typography.family.bold,
@@ -545,17 +536,19 @@ function createStyles(colors: ThemeColors) {
     gap: Space.xs,
     alignItems: 'center',
   },
+  fontPresetTarget: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+  },
   fontPresetPill: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Radius.lg,
     backgroundColor: colors.mediaOverlayScrim,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   fontPresetPillActive: {
     backgroundColor: colors.scrimTextPrimary,
-    borderColor: colors.scrimTextPrimary,
   },
   fontPresetText: {
     fontSize: 13,

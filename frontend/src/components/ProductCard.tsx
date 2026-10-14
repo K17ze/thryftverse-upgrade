@@ -96,7 +96,7 @@ function ProductCardBase({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedImageUri, setFailedImageUri] = useState<string | null>(null);
   const aspectRatio = mediaAspectRatio ?? resolveListingMediaAspectRatio(item);
   // Filter to only usable URIs so empty-string backend sentinels never reach
   // the image layer or the "multiple media" badge.
@@ -111,7 +111,9 @@ function ProductCardBase({
   const hasUsableImage = primaryImage.length > 0;
   const hasVideo = usableImages.some((uri) => isVideoUri(uri));
   const hasMultiple = usableImages.length > 1;
-  const showPlaceholder = !hasUsableImage || imageFailed;
+  // FlashList can reuse this card for another listing. A failed request only
+  // belongs to that source; it must not suppress the next listing's image.
+  const showPlaceholder = !hasUsableImage || failedImageUri === primaryImage;
   const sellerUsername = item.seller?.username ?? item.sellerId ?? null;
   const sellerAvatar = item.seller?.avatar ?? null;
   const sellerVerified = item.seller?.verified === true;
@@ -168,7 +170,7 @@ function ProductCardBase({
         onPress={handleCardPress}
         style={styles.imageWrap}
         hapticFeedback="light"
-        accessibilityRole="none"
+        accessibilityRole="button"
         accessibilityLabel={`${identityLine}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${item.condition ? `, ${item.condition}` : ''}${item.isSold ? ', Sold' : ''}`}
         accessibilityHint="Opens item details"
         testID={testID}
@@ -191,7 +193,7 @@ function ProductCardBase({
             blurhash={primaryMedia?.blurhash ?? undefined}
             previewUri={primaryMedia?.blurhash ? undefined : (primaryMedia?.lqip ?? undefined)}
             derivatives={primaryMedia?.derivatives}
-            onError={() => setImageFailed(true)}
+            onError={() => setFailedImageUri(primaryImage)}
             downscaleWidth={downscaleWidth}
           />
         )}
@@ -734,18 +736,17 @@ function ProductDiscoveryTileBase({
           <Pressable
             onPress={handleSavePress}
             onLongPress={onSaveLongPress ? handleSaveLongPress : undefined}
-            style={tileStyles.saveHitTarget}
-            hitSlop={6}
+            style={({ pressed }) => [tileStyles.saveHitTarget, pressed && tileStyles.savePressed]}
             accessibilityRole="button"
             accessibilityLabel={isSaved ? 'Remove from saved' : 'Save item'}
             accessibilityHint={onSaveLongPress
               ? 'Toggles this product in your saved items. Long-press to file into a collection.'
               : 'Toggles this product in your saved items'}
-            accessibilityState={{ checked: isSaved }}
+            accessibilityState={{ selected: !!isSaved }}
           >
             <Ionicons
               name={isSaved ? 'bookmark' : 'bookmark-outline'}
-              size={18}
+              size={22}
               color={isSaved ? colors.brand : colors.scrimTextPrimary}
               style={[tileStyles.saveGlyph, { textShadowColor: colors.shadow }]}
             />
@@ -807,17 +808,19 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     letterSpacing: 0.3,
     textTransform: 'uppercase',
     fontVariant: ['tabular-nums'] },
-  // Save button — transparent 36pt hit target (AGENTS.md §4: separate hit
+  // Save button — transparent 44pt hit target (AGENTS.md §4: separate hit
   // area from visible shape) with a glyph that legibility comes from the
   // shadow, not from decorative circular chrome. Top-right over the media.
   saveHitTarget: {
     position: 'absolute',
     top: Space.xs,
     right: Space.xs,
-    width: Control.chrome,
-    height: Control.chrome,
+    width: Control.hit,
+    height: Control.hit,
     alignItems: 'center',
     justifyContent: 'center' },
+  savePressed: {
+    opacity: 0.65 },
   // textShadowColor is set inline from `colors.shadow` — the static style
   // sheet cannot reference theme tokens, so only the geometry lives here.
   saveGlyph: {
