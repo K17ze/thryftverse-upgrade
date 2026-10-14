@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { IconGrammar } from '../../theme/designTokens';
 import type { CoOwn1ZeBalance } from '../coown';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance, hasWalletSubBalances } from './walletViewModels';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
@@ -21,27 +21,28 @@ export interface WalletSubBalanceSectionProps {
  * lifted verbatim from WalletScreen.
  */
 export function WalletSubBalanceSection({ balance, withdrawable }: WalletSubBalanceSectionProps) {
+  const { t } = useAppTranslation('commerce');
   const { colors } = useAppTheme();
 
   if (hasWalletSubBalances(balance)) {
     return (
       <View style={[styles.breakdownSection, { borderTopColor: colors.border }]}>
         {balance.reservedForOrders > 0 && (
-          <SubBalanceRow label={t('commerce.wallet.reservedForOrders')} value={balance.reservedForOrders} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.reservedForOrders')} value={balance.reservedForOrders} colors={colors} />
         )}
         {balance.redemptionInProgress > 0 && (
-          <SubBalanceRow label={t('commerce.wallet.redemptionPending')} value={balance.redemptionInProgress} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.redemptionPending')} value={balance.redemptionInProgress} colors={colors} />
         )}
         {balance.otherHolds > 0 && (
-          <SubBalanceRow label={t('commerce.wallet.otherHolds')} value={balance.otherHolds} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.otherHolds')} value={balance.otherHolds} colors={colors} />
         )}
         {balance.pendingDeposit > 0 && (
-          <SubBalanceRow label={t('commerce.wallet.pendingDeposit')} value={balance.pendingDeposit} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.pendingDeposit')} value={balance.pendingDeposit} colors={colors} />
         )}
         {balance.unsettledSaleProceeds > 0 && (
-          <SubBalanceRow label={t('commerce.wallet.unsettledSaleProceeds')} value={balance.unsettledSaleProceeds} colors={colors} />
+          <SubBalanceRow label={t('commerce:wallet.unsettledSaleProceeds')} value={balance.unsettledSaleProceeds} colors={colors} />
         )}
-        <SubBalanceRow label={t('commerce.wallet.withdrawable')} value={withdrawable} colors={colors} emphasize />
+        <SubBalanceRow label={t('commerce:wallet.withdrawable')} value={withdrawable} colors={colors} emphasize />
       </View>
     );
   }
@@ -51,7 +52,7 @@ export function WalletSubBalanceSection({ balance, withdrawable }: WalletSubBala
     <View style={[styles.withdrawableRow, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
       <View style={styles.withdrawableLeft}>
         <Ionicons name="arrow-down-circle-outline" size={IconGrammar.metadata} color={colors.textMuted} />
-        <Text style={[styles.withdrawableLabel, { color: colors.textMuted }]}>{t('commerce.wallet.withdrawable')}</Text>
+        <Text style={[styles.withdrawableLabel, { color: colors.textMuted }]}>{t('commerce:wallet.withdrawable')}</Text>
       </View>
       <Text style={[styles.withdrawableValue, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
         {formatWalletBalance(withdrawable)}

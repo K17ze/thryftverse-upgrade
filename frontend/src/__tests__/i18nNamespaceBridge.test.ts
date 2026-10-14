@@ -72,6 +72,8 @@ describe('a translation written as namespace:key', () => {
   });
 });
 
+const WALLET_FILE = 'src/components/wallet/WalletSubBalanceSection.tsx';
+
 describe('the edit-listing files that were moved', () => {
   it('read their copy from the listing namespace and not from the flat table', () => {
     for (const rel of CONVERTED) {
@@ -81,5 +83,37 @@ describe('the edit-listing files that were moved', () => {
       expect(source, rel).not.toMatch(/from '\.\.\/(\.\.\/)?i18n'/);
       expect(source, rel).not.toMatch(/\bt\('listing\./);
     }
+  });
+});
+
+/**
+ * The same move where the strings are amounts of money, which is the place a wrong
+ * language hurts most. WalletSubBalanceSection's six balance labels asked the flat
+ * table, so in Japanese a person sees "Reserved for orders" over their own balance
+ * while the app already holds 注文用に予約済み in the commerce catalogue.
+ */
+describe('the wallet balance labels', () => {
+  it('come from the catalogue that is translated, not the half that is English', async () => {
+    await setI18nLocale('ja');
+
+    // What the file used to ask. It resolves - and resolves to English.
+    expect(t('commerce.wallet.withdrawable')).toBe('Withdrawable');
+    expect(t('commerce.wallet.reservedForOrders')).toBe('Reserved for orders');
+
+    // The same wording, asked where it is maintained in thirteen languages.
+    expect(translate('commerce:wallet.withdrawable')).toBe('出金可能');
+    expect(translate('commerce:wallet.reservedForOrders')).toBe('注文用に予約済み');
+
+    await setI18nLocale('de');
+    expect(translate('commerce:wallet.withdrawable')).toBe('Abhebbar');
+    expect(translate('commerce:wallet.reservedForOrders')).toBe('Für Bestellungen reserviert');
+  });
+
+  it('is written against the commerce namespace and not the flat table', () => {
+    const source = readFileSync(fileURLToPath(new URL(WALLET_FILE, FRONTEND)), 'utf8');
+    expect(source).toContain('i18n/useAppTranslation');
+    expect(source).toContain("useAppTranslation('commerce')");
+    expect(source).not.toMatch(/from '\.\.\/i18n'/);
+    expect(source).not.toMatch(/\bt\('commerce\./);
   });
 });
