@@ -553,11 +553,6 @@ export default function AgentLedgerScreen({ navigation }: Props) {
             {t('empty.body')}
           </Text>
         </View>
-        <View style={styles.footerNote}>
-          <Text style={[styles.footerNoteText, { color: colors.textMuted }]}>
-            {t('empty.footer')}
-          </Text>
-        </View>
       </FlagshipScreen>
     );
   }

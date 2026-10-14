@@ -117,7 +117,7 @@ export function ChatTransactionStrip({ listingId }: ChatTransactionStripProps) {
     respond_extension: { label: t('orders.viewOrder'), icon: 'time-outline', screen: 'OrderDetail' },
     confirm_delivery: { label: t('orders.checkItem'), icon: 'checkmark-circle-outline', screen: 'OrderDetail' },
     cancel: { label: t('orders.viewOrder'), icon: 'close-circle-outline', screen: 'OrderDetail' },
-    report_issue: { label: t('orders.reportIssue', { defaultValue: 'Report an issue' }), icon: 'flag-outline', screen: 'OrderDetail' },
+    report_issue: { label: t('orders.reportIssue'), icon: 'flag-outline', screen: 'OrderDetail' },
     view_resolution: { label: t('orders.viewOrder'), icon: 'shield-checkmark-outline', screen: 'OrderDetail' },
     leave_review: { label: t('orders.checkItem'), icon: 'star-outline', screen: 'OrderDetail' },
     view_review: { label: t('orders.viewOrder'), icon: 'star-outline', screen: 'OrderDetail' },

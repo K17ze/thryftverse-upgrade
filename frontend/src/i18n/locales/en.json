@@ -65,7 +65,18 @@
     "off": "Off",
     "none": "None",
     "searchPlaceholder": "Search...",
-    "noResults": "No results found"
+    "noResults": "No results found",
+    "mediaUpload": {
+      "preparing": "Preparing file",
+      "queued": "Queued for upload",
+      "waitingForConnection": "Waiting for a connection",
+      "uploading": "Uploading",
+      "uploadComplete": "Upload complete",
+      "photo": "photo",
+      "video": "video",
+      "retryItem": "Retry uploading {{kind}} {{position}}",
+      "retryCoverItem": "Retry uploading cover {{kind}}"
+    }
   },
   "home": {
     "brandTitle": "Thryftverse",
@@ -798,7 +809,8 @@
       "eta": "ETA {{window}}",
       "etaWindow": "{{min}}–{{max}} days",
       "etaDay": "{{count}} day",
-      "orderStatusAccessibility": "Order {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Order {{status}}{{deadline}}{{cta}}",
+      "reportIssue": "Report an issue"
     },
     "safety": {
       "title": "Keep payments on ThryftVerse",
@@ -985,7 +997,8 @@
     "cover": {
       "uploadFailed": "Cover upload failed",
       "retry": "Retry",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "revert": "Revert"
     },
     "utility": {
       "orders": "Orders",
@@ -1106,7 +1119,15 @@
       "dismissCompletion": "Dismiss profile completion prompt",
       "dismissGrowth": "Dismiss growth prompts",
       "listFirstItemHint": "Opens the sell flow to create your first listing",
-      "growAudienceHint": "Opens creator analytics with audience growth tools"
+      "growAudienceHint": "Opens creator analytics with audience growth tools",
+      "profileCoverPhoto": "Profile cover photo",
+      "profileCoverVideo": "Profile cover video",
+      "changeCoverHint": "Opens your photo library to choose a new profile cover",
+      "revertCover": "Revert to the previous profile cover",
+      "profileAvatar": "Profile photo",
+      "changeAvatar": "Change profile photo",
+      "changeAvatarHint": "Opens your photo library to choose a new profile photo",
+      "uploadingAvatar": "Uploading profile photo"
     },
     "completionCta": {
       "addName": "Add name",
@@ -1330,7 +1351,9 @@
     },
     "video": {
       "connecting": "Connecting to stream...",
-      "a11yLabel": "Live video"
+      "a11yLabel": "Live video",
+      "unavailable": "Video unavailable",
+      "waitingForHost": "Waiting for host video…"
     },
     "session": {
       "reconnecting": "Reconnecting…"
@@ -1346,7 +1369,12 @@
       "seller": "Seller",
       "pinned": "Pinned",
       "placeholder": "Send a message…",
-      "mutedPlaceholder": "The host muted you in this chat"
+      "mutedPlaceholder": "The host muted you in this chat",
+      "reportTitle": "Report this message?",
+      "reportAction": "Report",
+      "reportHint": "Long-press to report this message",
+      "reportSuccess": "Report submitted. Thank you.",
+      "reportFailed": "Failed to submit report. Please try again."
     },
     "product": {
       "bids": "bids"
