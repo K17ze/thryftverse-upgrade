@@ -201,7 +201,7 @@ export function ChatTopBar({
                 activeOpacity={0.6}
                 scaleValue={0.92}
                 hapticFeedback="light"
-                accessibilityLabel={isSearchActive ? 'Close search' : 'Search messages'}
+                accessibilityLabel={isSearchActive ? t('search.closeSearch') : t('search.placeholder')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSearchActive }}
               >

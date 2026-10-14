@@ -232,13 +232,16 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
         hapticFeedback="light"
         accessibilityLabel={
           selectionMode
-            ? `${selected ? 'Deselect' : 'Select'} ${item.isVideo ? 'video' : 'photo'}`
+            ? t('sharedMedia.selectItem', {
+                action: selected ? t('sharedMedia.deselect') : t('sharedMedia.select'),
+                type: item.isVideo ? t('sharedMedia.video') : t('sharedMedia.photo'),
+              })
             : item.isVideo
-              ? 'View shared video'
-              : 'View shared photo'
+              ? t('sharedMedia.viewSharedVideo')
+              : t('sharedMedia.viewSharedPhoto')
         }
         accessibilityHint={
-          selectionMode ? 'Double tap to toggle selection' : undefined
+          selectionMode ? t('sharedMedia.selectHint') : undefined
         }
         accessibilityRole="button"
         accessibilityState={selectionMode ? { selected } : undefined}

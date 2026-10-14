@@ -319,7 +319,7 @@ export function MarketplaceChatCard({
                 scaleValue={0.96}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="View order"
+                accessibilityLabel={t('orders.viewOrder')}
                 accessibilityHint="Opens the order details"
               >
                 <Text style={styles.offerStatusActionText}>View Order</Text>

@@ -463,7 +463,7 @@ function MessageBubbleBase({
           ) : null}
 
           {mediaUri ? (
-            <Pressable onPress={onMediaPress} style={styles.mediaWrap} accessibilityRole="button" accessibilityLabel={mediaType === 'video' ? 'Open video' : 'Open photo'}>
+            <Pressable onPress={onMediaPress} style={styles.mediaWrap} accessibilityRole="button" accessibilityLabel={mediaType === 'video' ? t('messageActions.openVideo') : t('messageActions.openPhoto')}>
               <CachedImage
                 uri={mediaType === 'video' ? (posterUri ?? mediaUri) : mediaUri}
                 style={[styles.mediaImage, mediaRadius]}
@@ -509,7 +509,7 @@ function MessageBubbleBase({
               onPress={openDocument}
               style={[styles.documentRow, { borderColor: isMe ? `${colors.textInverse}80` : colors.border }]}
               accessibilityRole="button"
-              accessibilityLabel={documentName ? `Open document ${documentName}` : 'Open document'}
+              accessibilityLabel={documentName ? `${t('messageActions.openDocument')} ${documentName}` : t('messageActions.openDocument')}
             >
               <AppIcon name="document-outline" size={IconGrammar.standard} color={isMe ? colors.textInverse : colors.brand} />
               <View style={styles.documentMeta}>
@@ -632,7 +632,7 @@ function MessageBubbleBase({
                     name="sync-outline"
                     size={IconSize.micro}
                     color={metaColor}
-                    accessibilityLabel="Confirming delivery"
+                    accessibilityLabel={t('conversation.confirmingDelivery')}
                   />
                 ) : readStatus ? (
                   <>
@@ -642,10 +642,10 @@ function MessageBubbleBase({
                       color={isRead || readStatus === 'read' ? (isMe ? colors.textInverse : colors.brand) : metaColor}
                       accessibilityLabel={
                         isRead || readStatus === 'read'
-                          ? 'Message read'
+                          ? t('conversation.messageRead')
                           : readStatus === 'delivered'
-                            ? 'Message delivered'
-                            : 'Message sent'
+                            ? t('conversation.messageDelivered')
+                            : t('conversation.messageSent')
                       }
                     />
                     {isRead && isLastInCluster ? (
@@ -658,7 +658,7 @@ function MessageBubbleBase({
                     ) : null}
                   </>
                 ) : (
-                  <AppIcon name="checkmark" size={13} color={metaColor} accessibilityLabel="Message sent" />
+                  <AppIcon name="checkmark" size={13} color={metaColor} accessibilityLabel={t('conversation.messageSent')} />
                 )}
               </View>
             ) : null}
@@ -681,10 +681,10 @@ function MessageBubbleBase({
             ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Retry sending agent draft"
+            accessibilityLabel={t('agentPicker.retryDraft')}
           >
             <AppIcon name="refresh" variant="filled" size={IconSize.micro} color={colors.dangerText} />
-            <Text style={styles.retryText}>Tap to retry</Text>
+            <Text style={styles.retryText}>{t('conversation.retryDraft')}</Text>
           </Pressable>
         ) : null}
 
@@ -697,10 +697,10 @@ function MessageBubbleBase({
             ]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Send agent draft"
+            accessibilityLabel={t('agentPicker.sendDraft')}
           >
             <AppIcon name="send" variant="filled" size={IconSize.micro} color={colors.brand} />
-            <Text style={[styles.draftConfirmText, { color: colors.brand }]}>Send</Text>
+            <Text style={[styles.draftConfirmText, { color: colors.brand }]}>{t('conversation.sendDraft')}</Text>
           </Pressable>
         ) : null}
 

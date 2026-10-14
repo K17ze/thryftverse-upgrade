@@ -249,7 +249,7 @@ export function CropStage({
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={onFocalTap}
-            accessibilityLabel="Focal point"
+            accessibilityLabel={t('crop.focalPoint')}
             accessibilityHint="Tap to set the focal point for this image"
             accessibilityRole="button"
           >

@@ -208,7 +208,7 @@ export function AgentStudioAgentsSection({
           navigation.navigate('BotBuilder', {});
         }}
         accessibilityRole="button"
-        accessibilityLabel="Create agent"
+        accessibilityLabel={t('agents.create')}
       >
         <AppIcon name="plus" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
         <Text style={[styles.createAgentText, { color: colors.brand }]}>{t('agents.create')}</Text>
