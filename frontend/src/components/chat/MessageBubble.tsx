@@ -550,17 +550,17 @@ function MessageBubbleBase({
                       </Text>
                       <View style={styles.translationMetaRow}>
                         <Text style={[styles.translationSourceLabel, { color: metaColor }]}>
-                          {t('messaging.translation.translatedFrom', { language: sourceLanguageName })}
+                          {t('translation.translatedFrom', { language: sourceLanguageName })}
                         </Text>
                         <Text style={[styles.translationDot, { color: metaColor }]}>·</Text>
                         <Pressable
                           onPress={revert}
                           hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
                           accessibilityRole="button"
-                          accessibilityLabel={t('messaging.translation.showOriginal')}
+                          accessibilityLabel={t('translation.showOriginal')}
                         >
                           <Text style={[styles.translationLink, { color: metaColor }]}>
-                            {t('messaging.translation.showOriginal')}
+                            {t('translation.showOriginal')}
                           </Text>
                         </Pressable>
                       </View>
@@ -569,7 +569,7 @@ function MessageBubbleBase({
                     <View style={styles.translationLoadingRow}>
                       <ActivityIndicator size={10} color={metaColor} />
                       <Text style={[styles.translationLink, { color: metaColor }]}>
-                        {t('messaging.translation.translating')}
+                        {t('translation.translating')}
                       </Text>
                     </View>
                   ) : translationError ? (
@@ -577,10 +577,10 @@ function MessageBubbleBase({
                       onPress={retry}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       accessibilityRole="button"
-                      accessibilityLabel={t('messaging.translation.translate')}
+                      accessibilityLabel={t('translation.translate')}
                     >
                       <Text style={[styles.translationLink, { color: metaColor }]}>
-                        {t('messaging.translation.translationFailed')} · {t('messaging.translation.translate')}
+                        {t('translation.translationFailed')} · {t('translation.translate')}
                       </Text>
                     </Pressable>
                   ) : (
@@ -588,10 +588,10 @@ function MessageBubbleBase({
                       onPress={translate}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       accessibilityRole="button"
-                      accessibilityLabel={t('messaging.translation.translate')}
+                      accessibilityLabel={t('translation.translate')}
                     >
                       <Text style={[styles.translationLink, { color: metaColor }]}>
-                        {t('messaging.translation.translate')}
+                        {t('translation.translate')}
                       </Text>
                     </Pressable>
                   )}
