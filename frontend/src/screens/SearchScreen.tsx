@@ -102,7 +102,7 @@ export default function SearchScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  const [searchRowHeight, setSearchRowHeight] = useState(0);
+  const [searchRowBottom, setSearchRowBottom] = useState(0);
   const searchInputRef = useRef<TextInput>(null);
 
   // Active non-query filter count — drives the badge on the filter entry
@@ -293,7 +293,9 @@ export default function SearchScreen() {
       {/* -- Search Bar (real inline input with autocomplete) -- */}
       <View
         style={styles.searchRow}
-        onLayout={(e) => setSearchRowHeight(e.nativeEvent.layout.height)}
+        onLayout={({ nativeEvent: { layout } }) => {
+          setSearchRowBottom(layout.y + layout.height);
+        }}
       >
         <AppSearchBar
           ref={searchInputRef}
@@ -336,8 +338,8 @@ export default function SearchScreen() {
           content (the "Search for X" submit row); an empty query needs at
           least one section. When nothing exists, the overlay is not mounted
           so the scene stays visible instead of blanking to a white surface. */}
-      {isSearchFocused && autocompleteHasContent && (
-        <View style={[styles.autocompleteOverlay, { top: searchRowHeight }]}>
+      {isSearchFocused && autocompleteHasContent && searchRowBottom > 0 && (
+        <View style={[styles.autocompleteOverlay, { top: searchRowBottom }]}>
           <View style={styles.autocompleteDropdown}>
             <SearchAutocomplete
               query={searchQuery}
