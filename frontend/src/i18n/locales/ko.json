@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "내용이 변경되었습니다",
         "body": "다른 곳에서 업데이트되었습니다."
+      },
+      "stale": {
+        "headline": "데이터가 오래되었습니다",
+        "body": "마지막으로 확인된 신뢰할 수 있는 데이터를 표시합니다. 다시 연결하는 중…",
+        "bodyWithData": "마지막 신뢰 가능 데이터: {{timestamp}}. 다시 연결하는 중…"
+      },
+      "halted": {
+        "headline": "거래가 중단되었습니다",
+        "body": "거래가 일시적으로 중단되었습니다.",
+        "bodyWithReason": "거래가 중단되었습니다: {{reason}}"
+      },
+      "restricted": {
+        "headline": "해당 지역에서는 사용할 수 없습니다",
+        "body": "이 종목은 해당 지역에서 거래할 수 없습니다."
+      },
+      "thin": {
+        "headline": "시장 유동성이 낮습니다",
+        "body": "한쪽에 활성 주문이 없습니다. 지정가 주문을 사용하거나 견적을 요청하세요."
       }
-  },
+    },
     "actions": {
       "goBack": "뒤로",
       "tryAgain": "다시 시도",
@@ -1864,6 +1882,6 @@
       "browseListings": "리스팅 둘러보기",
       "addListing": "리스팅 추가",
       "clearFilters": "필터 지우기"
-  }
-  }
+    }
+    }
 }

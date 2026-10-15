@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "Ini berubah",
         "body": "Ini diperbarui di tempat lain."
+      },
+      "stale": {
+        "headline": "Data sudah usang",
+        "body": "Menampilkan data andal terakhir. Menghubungkan kembali…",
+        "bodyWithData": "Data andal terakhir: {{timestamp}}. Menghubungkan kembali…"
+      },
+      "halted": {
+        "headline": "Perdagangan dihentikan",
+        "body": "Perdagangan dihentikan untuk sementara.",
+        "bodyWithReason": "Perdagangan dihentikan: {{reason}}"
+      },
+      "restricted": {
+        "headline": "Tidak tersedia di wilayah Anda",
+        "body": "Instrumen ini tidak tersedia untuk diperdagangkan di wilayah Anda."
+      },
+      "thin": {
+        "headline": "Likuiditas pasar rendah",
+        "body": "Tidak ada order aktif di salah satu sisi. Gunakan order limit atau minta penawaran harga."
       }
-  },
+    },
     "actions": {
       "goBack": "Kembali",
       "tryAgain": "Coba lagi",
@@ -1864,6 +1882,6 @@
       "browseListings": "Lihat iklan",
       "addListing": "Tambahkan iklan",
       "clearFilters": "Hapus filter"
-  }
-  }
+    }
+    }
 }

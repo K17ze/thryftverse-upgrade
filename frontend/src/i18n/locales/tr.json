@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "Bu değişti",
         "body": "Başka bir yerde güncellendi."
+      },
+      "stale": {
+        "headline": "Veriler güncel değil",
+        "body": "Son güvenilir veriler gösteriliyor. Yeniden bağlanılıyor…",
+        "bodyWithData": "Son güvenilir veriler: {{timestamp}}. Yeniden bağlanılıyor…"
+      },
+      "halted": {
+        "headline": "İşlem durduruldu",
+        "body": "İşlem geçici olarak durduruldu.",
+        "bodyWithReason": "İşlem durduruldu: {{reason}}"
+      },
+      "restricted": {
+        "headline": "Bölgenizde kullanılamıyor",
+        "body": "Bu enstrüman bölgenizde işlem için mevcut değil."
+      },
+      "thin": {
+        "headline": "Piyasa derinliği düşük",
+        "body": "Bir tarafta aktif emir yok. Limit emir kullanın veya fiyat teklifi isteyin."
       }
-  },
+    },
     "actions": {
       "goBack": "Geri dön",
       "tryAgain": "Yeniden dene",
@@ -1864,6 +1882,6 @@
       "browseListings": "İlanlara göz at",
       "addListing": "İlan ekle",
       "clearFilters": "Filtreleri temizle"
-  }
-  }
+    }
+    }
 }

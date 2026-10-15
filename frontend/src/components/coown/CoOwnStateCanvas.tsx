@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export type CoOwnStateVariant =
   | 'loading'
@@ -47,16 +48,43 @@ const GRAPHIC_ICON_MAP: Record<'bag' | 'box' | 'search' | 'chat' | 'image', keyo
   image: 'image-outline',
 };
 
-const DEFAULTS: Record<CoOwnStateVariant, { title: string; subtitle: string; icon: string; graphic: 'bag' | 'box' | 'search' | 'chat' | 'image' }> = {
-  loading: { title: 'Loading', subtitle: 'Preparing the marketplace…', icon: 'sync-outline', graphic: 'bag' },
-  empty: { title: 'Nothing here yet', subtitle: 'When items appear, you\'ll find them here.', icon: 'image-outline', graphic: 'bag' },
-  error: { title: 'Could not load', subtitle: 'Tap below to try again.', icon: 'alert-circle-outline', graphic: 'box' },
-  offline: { title: 'You are offline', subtitle: 'Check your connection and try again.', icon: 'cloud-offline-outline', graphic: 'search' },
-  unavailable: { title: 'Not available', subtitle: 'This feature is not available right now.', icon: 'lock-closed-outline', graphic: 'image' },
-  stale: { title: 'Data stale', subtitle: 'Showing the last reliable data. Reconnecting…', icon: 'time-outline', graphic: 'search' },
-  halted: { title: 'Trading halted', subtitle: 'Trading is temporarily suspended.', icon: 'pause-circle-outline', graphic: 'box' },
-  restricted: { title: 'Not eligible in your region', subtitle: 'This instrument is not available for trading in your jurisdiction.', icon: 'lock-closed-outline', graphic: 'image' },
-  thin: { title: 'Thin market', subtitle: 'No active orders on one side. Use limit orders or request a quote.', icon: 'water-outline', graphic: 'search' },
+/**
+ * State wording is not held here. The five states this canvas shares with the rest of the app
+ * resolve to the same `stateCopy` vocabulary FlagshipState uses, so one failed load says one
+ * thing across the product; the four exchange-only states - stale, halted, restricted, thin -
+ * have their own keys in that namespace. Interpolated detail (the timestamp, the halt reason)
+ * is a slot inside the translated sentence, not a string built here: sentence order belongs to
+ * the language, not to the caller.
+ *
+ * Icons and graphic variants stay in code. A copy change must not move a glyph.
+ */
+const STATE_KEYS: Record<CoOwnStateVariant, {
+  headline: string;
+  body: string;
+  bodyWithData?: string;
+  bodyWithReason?: string;
+}> = {
+  loading: { headline: 'variants.loading.headline', body: 'variants.loading.body' },
+  empty: { headline: 'variants.empty.headline', body: 'variants.empty.body' },
+  error: { headline: 'variants.error.headline', body: 'variants.error.body' },
+  offline: { headline: 'variants.offline.headline', body: 'variants.offline.body' },
+  unavailable: { headline: 'variants.unavailable.headline', body: 'variants.unavailable.body' },
+  stale: { headline: 'variants.stale.headline', body: 'variants.stale.body', bodyWithData: 'variants.stale.bodyWithData' },
+  halted: { headline: 'variants.halted.headline', body: 'variants.halted.body', bodyWithReason: 'variants.halted.bodyWithReason' },
+  restricted: { headline: 'variants.restricted.headline', body: 'variants.restricted.body' },
+  thin: { headline: 'variants.thin.headline', body: 'variants.thin.body' },
+};
+
+const GRAPHICS: Record<CoOwnStateVariant, { graphic: 'bag' | 'box' | 'search' | 'chat' | 'image' }> = {
+  loading: { graphic: 'bag' },
+  empty: { graphic: 'bag' },
+  error: { graphic: 'box' },
+  offline: { graphic: 'search' },
+  unavailable: { graphic: 'image' },
+  stale: { graphic: 'search' },
+  halted: { graphic: 'box' },
+  restricted: { graphic: 'image' },
+  thin: { graphic: 'search' },
 };
 
 export function CoOwnStateCanvas({
@@ -76,15 +104,21 @@ export function CoOwnStateCanvas({
 }: CoOwnStateCanvasProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const defaults = DEFAULTS[variant];
+  const { t } = useAppTranslation('stateCopy');
+  const keys = STATE_KEYS[variant];
+  const graphics = GRAPHICS[variant];
 
-  // Build context-aware subtitle for exchange states
-  let resolvedSubtitle = subtitle ?? defaults.subtitle;
+  const resolvedTitle = title ?? t(keys.headline);
+
+  // Exchange states carry their own detail: how old the data is, why trading stopped, what the
+  // region restriction is. Each is a named slot inside the translated sentence, so the words
+  // around it stay in the user's language and in that language's order.
+  let resolvedSubtitle = subtitle ?? t(keys.body);
   if (!subtitle) {
-    if (variant === 'stale' && staleTimestamp) {
-      resolvedSubtitle = `Last reliable data: ${staleTimestamp}. Reconnecting…`;
-    } else if (variant === 'halted' && haltReason) {
-      resolvedSubtitle = `Trading halted: ${haltReason}`;
+    if (variant === 'stale' && staleTimestamp && keys.bodyWithData) {
+      resolvedSubtitle = t(keys.bodyWithData, { timestamp: staleTimestamp });
+    } else if (variant === 'halted' && haltReason && keys.bodyWithReason) {
+      resolvedSubtitle = t(keys.bodyWithReason, { reason: haltReason });
     } else if (variant === 'restricted' && restrictedReason) {
       resolvedSubtitle = restrictedReason;
     }
@@ -97,7 +131,7 @@ export function CoOwnStateCanvas({
         <View style={styles.skeletonTitle} />
         <View style={styles.skeletonSubtitle} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-          {title ?? defaults.title}
+          {resolvedTitle}
         </Text>
       </View>
     );
@@ -106,13 +140,13 @@ export function CoOwnStateCanvas({
   return (
     <View style={styles.center}>
       <Ionicons
-        name={icon ?? GRAPHIC_ICON_MAP[emptyGraphicVariant ?? defaults.graphic]}
+        name={icon ?? GRAPHIC_ICON_MAP[emptyGraphicVariant ?? graphics.graphic]}
         size={30}
         color={colors.textMuted}
         style={styles.stateIcon}
       />
       <Text style={[styles.title, { color: colors.textPrimary }]}>
-        {title ?? defaults.title}
+        {resolvedTitle}
       </Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
         {resolvedSubtitle}

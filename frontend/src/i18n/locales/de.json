@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "Das wurde geändert",
         "body": "Das wurde an anderer Stelle geändert."
+      },
+      "stale": {
+        "headline": "Daten veraltet",
+        "body": "Es werden die letzten zuverlässigen Daten angezeigt. Es wird erneut verbunden…",
+        "bodyWithData": "Letzte zuverlässige Daten: {{timestamp}}. Es wird erneut verbunden…"
+      },
+      "halted": {
+        "headline": "Handel ausgesetzt",
+        "body": "Der Handel ist vorübergehend ausgesetzt.",
+        "bodyWithReason": "Handel ausgesetzt: {{reason}}"
+      },
+      "restricted": {
+        "headline": "In deiner Region nicht verfügbar",
+        "body": "Dieses Instrument kann in deiner Region nicht gehandelt werden."
+      },
+      "thin": {
+        "headline": "Geringe Markttiefe",
+        "body": "Auf einer Seite gibt es keine aktiven Orders. Verwende Limit-Orders oder fordere einen Kurs an."
       }
-  },
+    },
     "actions": {
       "goBack": "Zurück",
       "tryAgain": "Erneut versuchen",
@@ -1864,6 +1882,6 @@
       "browseListings": "Anzeigen durchsuchen",
       "addListing": "Anzeige hinzufügen",
       "clearFilters": "Filter entfernen"
-  }
-  }
+    }
+    }
 }

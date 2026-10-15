@@ -2080,6 +2080,24 @@
       "conflict": {
         "headline": "This changed",
         "body": "This was updated elsewhere."
+      },
+      "stale": {
+        "headline": "Data stale",
+        "body": "Showing the last reliable data. Reconnecting…",
+        "bodyWithData": "Last reliable data: {{timestamp}}. Reconnecting…"
+      },
+      "halted": {
+        "headline": "Trading halted",
+        "body": "Trading is temporarily suspended.",
+        "bodyWithReason": "Trading halted: {{reason}}"
+      },
+      "restricted": {
+        "headline": "Not eligible in your region",
+        "body": "This instrument is not available for trading in your jurisdiction."
+      },
+      "thin": {
+        "headline": "Thin market",
+        "body": "No active orders on one side. Use limit orders or request a quote."
       }
     },
     "conversations": {

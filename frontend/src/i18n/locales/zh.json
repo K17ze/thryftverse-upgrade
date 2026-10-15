@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "内容已变更",
         "body": "该内容已在别处更新。"
+      },
+      "stale": {
+        "headline": "数据已过期",
+        "body": "正在显示最后可靠的数据。正在重新连接…",
+        "bodyWithData": "最后可靠数据：{{timestamp}}。正在重新连接…"
+      },
+      "halted": {
+        "headline": "交易已暂停",
+        "body": "交易暂时暂停。",
+        "bodyWithReason": "交易已暂停：{{reason}}"
+      },
+      "restricted": {
+        "headline": "此交易在您所在地区不支持",
+        "body": "该金融工具在您所在地区不可交易。"
+      },
+      "thin": {
+        "headline": "市场流动性不足",
+        "body": "一侧暂无活跃订单。请使用限价单或请求报价。"
       }
-  },
+    },
     "actions": {
       "goBack": "返回",
       "tryAgain": "重试",
@@ -1864,6 +1882,6 @@
       "browseListings": "浏览商品",
       "addListing": "添加商品",
       "clearFilters": "清除筛选"
-  }
-  }
+    }
+    }
 }

@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "変更されました",
         "body": "他の場所で更新されました。"
+      },
+      "stale": {
+        "headline": "データが古くなっています",
+        "body": "最後に取得した信頼できるデータを表示しています。再接続しています…",
+        "bodyWithData": "最後の信頼できるデータ: {{timestamp}}。再接続しています…"
+      },
+      "halted": {
+        "headline": "取引が停止中です",
+        "body": "取引は一時的に停止しています。",
+        "bodyWithReason": "取引が停止中です: {{reason}}"
+      },
+      "restricted": {
+        "headline": "お住まいの地域では利用できません",
+        "body": "この銘柄はお住まいの地域では取引できません。"
+      },
+      "thin": {
+        "headline": "流動性が低い市場です",
+        "body": "片側に注文がありません。指値注文を使うか、見積もりを依頼してください。"
       }
-  },
+    },
     "actions": {
       "goBack": "戻る",
       "tryAgain": "再試行",
@@ -1864,6 +1882,6 @@
       "browseListings": "リスティングを見る",
       "addListing": "リスティングを追加",
       "clearFilters": "フィルターをクリア"
-  }
-  }
+    }
+    }
 }

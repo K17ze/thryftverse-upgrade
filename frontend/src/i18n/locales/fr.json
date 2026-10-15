@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "Cela a changé",
         "body": "Cela a été mis à jour ailleurs."
+      },
+      "stale": {
+        "headline": "Données obsolètes",
+        "body": "Affichage des dernières données fiables. Reconnexion…",
+        "bodyWithData": "Dernières données fiables : {{timestamp}}. Reconnexion…"
+      },
+      "halted": {
+        "headline": "Cotation suspendue",
+        "body": "La cotation est temporairement suspendue.",
+        "bodyWithReason": "Cotation suspendue : {{reason}}"
+      },
+      "restricted": {
+        "headline": "Non disponible dans votre région",
+        "body": "Cet instrument ne peut pas être négocié dans votre région."
+      },
+      "thin": {
+        "headline": "Marché peu liquide",
+        "body": "Aucun ordre actif dans un sens. Utilisez des ordres à cours limité ou demandez un devis."
       }
-  },
+    },
     "actions": {
       "goBack": "Retour",
       "tryAgain": "Réessayer",
@@ -1864,6 +1882,6 @@
       "browseListings": "Parcourir les annonces",
       "addListing": "Ajouter une annonce",
       "clearFilters": "Effacer les filtres"
-  }
-  }
+    }
+    }
 }

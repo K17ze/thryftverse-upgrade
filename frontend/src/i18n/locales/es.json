@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "Esto cambió",
         "body": "Se actualizó en otro lado."
+      },
+      "stale": {
+        "headline": "Datos desactualizados",
+        "body": "Mostrando los últimos datos fiables. Reconectando…",
+        "bodyWithData": "Últimos datos fiables: {{timestamp}}. Reconectando…"
+      },
+      "halted": {
+        "headline": "Operación suspendida",
+        "body": "La operación está suspendida temporalmente.",
+        "bodyWithReason": "Operación suspendida: {{reason}}"
+      },
+      "restricted": {
+        "headline": "No disponible en tu región",
+        "body": "Este instrumento no está disponible para operar en tu región."
+      },
+      "thin": {
+        "headline": "Mercado sin contrapartida",
+        "body": "No hay órdenes activas en un lado. Usa órdenes limitadas o pide una cotización."
       }
-  },
+    },
     "actions": {
       "goBack": "Volver",
       "tryAgain": "Reintentar",
@@ -1864,6 +1882,6 @@
       "browseListings": "Ver anuncios",
       "addListing": "Añadir un anuncio",
       "clearFilters": "Borrar filtros"
-  }
-  }
+    }
+    }
 }

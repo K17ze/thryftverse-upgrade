@@ -1855,8 +1855,26 @@
       "conflict": {
         "headline": "Isso mudou",
         "body": "Isso foi atualizado em outro lugar."
+      },
+      "stale": {
+        "headline": "Dados desatualizados",
+        "body": "Mostrando os últimos dados confiáveis. Reconectando…",
+        "bodyWithData": "Últimos dados confiáveis: {{timestamp}}. Reconectando…"
+      },
+      "halted": {
+        "headline": "Negociação suspensa",
+        "body": "A negociação está suspensa temporariamente.",
+        "bodyWithReason": "Negociação suspensa: {{reason}}"
+      },
+      "restricted": {
+        "headline": "Não disponível na sua região",
+        "body": "Este instrumento não está disponível para negociação na sua região."
+      },
+      "thin": {
+        "headline": "Mercado com pouca liquidez",
+        "body": "Não há ordens ativas em um dos lados. Use ordens limitadas ou solicite uma cotação."
       }
-  },
+    },
     "actions": {
       "goBack": "Voltar",
       "tryAgain": "Tentar novamente",
@@ -1864,6 +1882,6 @@
       "browseListings": "Ver anúncios",
       "addListing": "Adicionar um anúncio",
       "clearFilters": "Limpar filtros"
-  }
-  }
+    }
+    }
 }
