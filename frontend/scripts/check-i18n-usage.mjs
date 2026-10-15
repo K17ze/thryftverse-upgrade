@@ -88,6 +88,7 @@
  */
 
 import { readFileSync, readdirSync, statSync } from 'fs';
+import { execSync } from 'child_process';
 import { join, resolve } from 'path';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -288,6 +289,62 @@ function hasDefaultValue(callTail) {
  * a file and never invents a finding.
  */
 const A11Y_PROPS = ['accessibilityLabel', 'accessibilityHint', 'accessibilityValue'];
+
+/**
+ * Text a sighted user reads. This class did not exist: the gate looked at
+ * accessibilityLabel / accessibilityHint / accessibilityValue and nothing else, so a file could pass
+ * it while printing an English sentence on screen - components/chat/ChatComposer.tsx:319 holds
+ * `message="You are offline. Messages will be sent when you reconnect."` and was never reported.
+ * Same actionable scope as the a11y class, because the reason it is actionable is unchanged: the file
+ * already translates some of its copy and stopped halfway.
+ */
+const TEXT_PROPS = [
+  'placeholder', 'title', 'alt', 'contentDescription', 'message', 'helperText', 'errorText',
+  'emptyMessage', 'ctaLabel', 'actionLabel', 'confirmLabel', 'cancelLabel', 'submitLabel',
+  'dismissLabel', 'description',
+];
+const PUSH_TO_USER = ['Toast\\.show', 'ToastAndroid\\.show', 'announceForAccessibility', 'show', 'alert'];
+
+function visibleCopy(src) {
+  const copy = [];
+  const lineOf = (index) => src.slice(0, index).split('\n').length;
+  const alternation = translateAliases(src).map((name) => name.replace(/\$/g, '\\$')).join('|');
+
+  // prop="a sentence"
+  for (const match of src.matchAll(new RegExp('\\s(' + TEXT_PROPS.join('|') + ')=([\'"])((?:(?!\\2)[\\s\\S])*?)\\2', 'g'))) {
+    if (!isCopyWording(match[3])) continue;
+    copy.push({ prop: match[1], text: match[3], line: lineOf(match.index) });
+  }
+
+  // prop={ … } - a brace value that contains a sentence rather than a translate call.
+  for (const match of src.matchAll(new RegExp('\\s(' + TEXT_PROPS.join('|') + ')=\\{', 'g'))) {
+    const region = braceRegion(src, match.index + match[0].length - 1);
+    if (!region) continue;
+    const inner = stripTranslatedCalls(region.slice(1, -1), alternation);
+    for (const literal of inner.matchAll(/(['"])((?:(?!\1)[\s\S])*?)\1/g)) {
+      if (isCopyWording(literal[2])) copy.push({ prop: match[1], text: literal[2], line: lineOf(match.index) });
+    }
+  }
+
+  // <Text>a sentence</Text> - only the plain ones. Anything with a brace or a nested element is
+  // assembled at runtime and belongs to the assembled class, not this one.
+  for (const match of src.matchAll(/<Text\b[^>]*>([\s\S]*?)<\/Text>/g)) {
+    const inner = match[1];
+    if (inner.includes('{') || inner.includes('<')) continue;
+    const text = inner.replace(/\s+/g, ' ').trim();
+    if (!isCopyWording(text)) continue;
+    copy.push({ prop: 'Text', text, line: lineOf(match.index) });
+  }
+
+  // A sentence handed straight to a toast or an alert never reaches a translate call at all.
+  const pushed = new RegExp('\\b(?:' + PUSH_TO_USER.join('|') + ')\\(\\s*([\'"])((?:(?!\\1)[\\s\\S])*?)\\1', 'g');
+  for (const match of src.matchAll(pushed)) {
+    if (!isCopyWording(match[2])) continue;
+    copy.push({ prop: 'pushedToUser', text: match[2], line: lineOf(match.index) });
+  }
+
+  return copy;
+}
 const A11Y_ATTR = new RegExp(`\\b(?:${A11Y_PROPS.join('|')})\\s*=\\s*(["'{])`, 'g');
 
 /**
@@ -382,6 +439,7 @@ const audit = {
   defaulted: [],
   wrongNamespace: [],
   hardcodedA11y: [],
+  hardcodedVisible: [],
   assembledA11y: [],
 };
 
@@ -460,8 +518,14 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
     const pluralForms = countOption
       ? ['_zero', '_one', '_two', '_few', '_many', '_other']
       : [];
-    const holds = (ns) => key in namespaces[ns]
-      || pluralForms.some((form) => (key + form) in namespaces[ns]);
+    // A namespace that exists in one language and not another has no table to search. That used to
+    // be impossible; it became real the moment en.json gained `notifications` and no other catalogue
+    // followed, and the audit crashed instead of reporting it. An absent table holds nothing.
+    const holds = (ns) => {
+      const table = namespaces[ns];
+      if (!table) return false;
+      return key in table || pluralForms.some((form) => (key + form) in table);
+    };
     const holders = [...namespaceNames].filter(holds);
     const fallback = hasDefaultValue(tail);
 
@@ -571,6 +635,20 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
   for (const item of a11y.assembled) {
     audit.assembledA11y.push({ file: rel, line: item.line, prop: item.prop, text: item.text });
   }
+
+  for (const item of visibleCopy(src)) {
+    const suggestion = keyForWording(item.text, reachable);
+    audit.hardcodedVisible.push({
+      file: rel,
+      line: item.line,
+      prop: item.prop,
+      text: item.text,
+      key: suggestion ? suggestion.key : null,
+      existsIn: suggestion ? suggestion.ns : null,
+      unreachable: suggestion ? suggestion.unreachable === true : false,
+      reachableIn: [...reachable],
+    });
+  }
 }
 
 /* ---- Report -------------------------------------------------------- */
@@ -583,6 +661,9 @@ const defaulted = unique(audit.defaulted);
 const wrongNs = unique(audit.wrongNamespace);
 const a11yCopy = uniqueBy(audit.hardcodedA11y, (r) => `${r.file}:${r.line}:${r.prop}:${r.text}`);
 const a11yAssembled = uniqueBy(audit.assembledA11y, (r) => `${r.file}:${r.line}:${r.text}`);
+const visibleCopyFindings = uniqueBy(audit.hardcodedVisible, (r) => `${r.file}:${r.line}:${r.prop}:${r.text}`);
+const visibleFiles = new Set(visibleCopyFindings.map((r) => r.file));
+const visibleCallable = visibleCopyFindings.filter((r) => r.key && !r.unreachable);
 const a11yFiles = new Set(a11yCopy.map((r) => r.file));
 const a11yCallable = a11yCopy.filter((r) => r.key && !r.unreachable);
 const a11yMisplaced = a11yCopy.filter((r) => r.key && r.unreachable);
@@ -638,6 +719,7 @@ if (process.argv.includes('--json')) {
     wrongNamespace: wrongNs,
     dynamic: audit.dynamic,
     hardcodedAccessibilityCopy: a11yCopy,
+    hardcodedVisibleCopy: visibleCopyFindings,
     assembledAccessibilityCopy: a11yAssembled,
     filesReadingOnlyTheLegacyCatalogue: [...new Set(audit.legacyOnly)].sort(),
     filesWithNoNamespaceInScope: audit.noNamespaceInScope,
@@ -649,6 +731,18 @@ if (process.argv.includes('--json')) {
 }
 
 console.log('Catalogues read: ' + namespaceNames.size + ' namespaces, ' + totalKeys + ' resolvable keys');
+/**
+ * Everything this script reads is the working tree, not HEAD. Third time this session a count was
+ * read as a property of the branch when it was a property of a half-finished edit - so the run says
+ * what it measured, and how far that is from the committed state.
+ */
+try {
+  const dirty = execSync('git status --porcelain', { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const touched = dirty.filter((line) => /locales\/(en)\.json$/.test(line));
+  console.log(`measured: the working tree, ${dirty.length} paths differ from HEAD` + (touched.length ? ', including the English catalogue itself - counts here are transient' : ''));
+} catch {
+  console.log('measured: the working tree (git status unavailable)');
+}
 console.log('  of which ' + legacyCount + " in the legacy '" + DEFAULT_NS + "' namespace from src/i18n/index.ts");
 console.log('Scanned ' + audit.filesRead + ' source files: ' + audit.staticReferences + ' static key references, ' + audit.dynamic.length + ' built at runtime.');
 console.log('');
@@ -666,6 +760,18 @@ for (const r of wrongNs.slice(0, 20)) {
 if (wrongNs.length > 20) console.log('  ... ' + (wrongNs.length - 20) + ' more');
 console.log('');
 console.log('hardcoded-copy - a screen-reader label or hint written as a literal, in a file that already translates other copy: ' + a11yCopy.length + ' across ' + a11yFiles.size + ' files');
+console.log('visible-copy - text a sighted user reads, written as a literal in a file that already translates other copy: ' + visibleCopyFindings.length + ' across ' + visibleFiles.size + ' files; ' + visibleCallable.length + ' of them already have a translated key that the code does not call');
+const byFile = new Map();
+for (const item of visibleCopyFindings) {
+  if (!byFile.has(item.file)) byFile.set(item.file, []);
+  byFile.get(item.file).push(item);
+}
+for (const [file, items] of [...byFile.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 12)) {
+  console.log(`  ${file}  ${items.length}`);
+  for (const item of items.slice(0, 4)) {
+    console.log(`    - ${file}:${item.line} ${item.prop} ${clip(JSON.stringify(item.text))}` + (item.key ? ` -> t('${item.key}')` : ' (no catalogue has this wording)'));
+  }
+}
 console.log('  ' + a11yCallable.length + ' already exist as wording this file can reach - call that key instead of writing it again');
 console.log('  ' + a11yMisplaced.length + ' exist, but only in a namespace this file cannot reach');
 console.log('  ' + a11yUnwritten.length + ' are wording no catalogue has - it has to be written');
