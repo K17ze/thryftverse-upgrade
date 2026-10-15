@@ -2085,6 +2085,21 @@
       "emailInvalidForOtp": "Introduce una dirección de correo válida antes de solicitar un código.",
       "emailFirstForMagic": "Primero introduce tu correo para solicitar un enlace mágico.",
       "emailInvalidForMagic": "Introduce una dirección de correo válida antes de solicitar un enlace mágico."
+    },
+    "reset": {
+      "title": "Restablecer la contraseña",
+      "subtitle": "Introduce tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.",
+      "sentTo": "Hemos enviado un enlace para restablecer tu contraseña a {{email}}.",
+      "spamHint": "¿No lo has recibido? Revisa la carpeta de spam y vuelve a intentarlo.",
+      "action": "Enviar enlace de restablecimiento",
+      "actionInProgress": "Enviando…",
+      "resendAction": "Volver a enviar el enlace",
+      "resendActionInProgress": "Reenviando…",
+      "resendActionHint": "Envía otro enlace de restablecimiento a tu correo",
+      "returnAction": "Volver al inicio de sesión",
+      "sendFailed": "Ahora mismo no hemos podido enviar el enlace de restablecimiento.",
+      "resentConfirm": "Enlace de restablecimiento reenviado. Revisa tu bandeja de entrada y la carpeta de spam.",
+      "resendFailed": "Ahora mismo no hemos podido reenviarlo. Inténtalo de nuevo en un momento."
     }
   }
 }

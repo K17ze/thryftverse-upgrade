@@ -2085,6 +2085,21 @@
       "emailInvalidForOtp": "Gib vor der Code-Anfrage eine gültige E-Mail-Adresse ein.",
       "emailFirstForMagic": "Gib zuerst deine E-Mail-Adresse ein, um einen Magic-Link anzufordern.",
       "emailInvalidForMagic": "Gib vor der Magic-Link-Anfrage eine gültige E-Mail-Adresse ein."
+    },
+    "reset": {
+      "title": "Passwort zurücksetzen",
+      "subtitle": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link zum Zurücksetzen deines Passworts.",
+      "sentTo": "Wir haben einen Link zum Zurücksetzen deines Passworts an {{email}} gesendet.",
+      "spamHint": "Nicht angekommen? Sieh im Spam-Ordner nach und versende ihn erneut.",
+      "action": "Link zum Zurücksetzen senden",
+      "actionInProgress": "Wird gesendet…",
+      "resendAction": "Link erneut senden",
+      "resendActionInProgress": "Wird erneut gesendet…",
+      "resendActionHint": "Sendet einen weiteren Link zum Zurücksetzen an deine E-Mail-Adresse",
+      "returnAction": "Zurück zur Anmeldung",
+      "sendFailed": "Der Link zum Zurücksetzen konnte gerade nicht gesendet werden.",
+      "resentConfirm": "Link erneut gesendet. Schau in dein Postfach und den Spam-Ordner.",
+      "resendFailed": "Erneuter Versand gerade nicht möglich. Versuche es gleich noch einmal."
     }
   }
 }

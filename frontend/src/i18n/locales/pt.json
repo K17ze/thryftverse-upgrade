@@ -2085,6 +2085,21 @@
       "emailInvalidForOtp": "Digite um e-mail válido antes de solicitar o código.",
       "emailFirstForMagic": "Digite seu e-mail primeiro para solicitar um link mágico.",
       "emailInvalidForMagic": "Digite um e-mail válido antes de solicitar um link mágico."
+    },
+    "reset": {
+      "title": "Redefinir a senha",
+      "subtitle": "Informe seu endereço de e-mail e enviaremos um link para redefinir sua senha.",
+      "sentTo": "Enviamos um link de redefinição de senha para {{email}}.",
+      "spamHint": "Não recebeu? Verifique sua pasta de spam e tente enviar novamente.",
+      "action": "Enviar link de redefinição",
+      "actionInProgress": "Enviando…",
+      "resendAction": "Reenviar link de redefinição",
+      "resendActionInProgress": "Reenviando…",
+      "resendActionHint": "Envia outro link de redefinição para seu e-mail",
+      "returnAction": "Voltar ao login",
+      "sendFailed": "Não foi possível enviar o link de redefinição agora.",
+      "resentConfirm": "Link de redefinição reenviado. Verifique sua caixa de entrada e a pasta de spam.",
+      "resendFailed": "Não foi possível reenviar agora. Tente novamente em instantes."
     }
   }
 }

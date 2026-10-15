@@ -2084,6 +2084,21 @@
       "emailInvalidForOtp": "코드를 요청하기 전에 올바른 이메일 주소를 입력하세요.",
       "emailFirstForMagic": "매직 링크를 요청하려면 먼저 이메일을 입력하세요.",
       "emailInvalidForMagic": "매직 링크를 요청하기 전에 올바른 이메일 주소를 입력하세요."
+    },
+    "reset": {
+      "title": "비밀번호 재설정",
+      "subtitle": "이메일 주소를 입력하면 비밀번호를 재설정할 링크를 보내드립니다.",
+      "sentTo": "비밀번호 재설정 링크를 {{email}}(으)로 보냈습니다.",
+      "spamHint": "도착하지 않았나요? 스팸 폴더를 확인한 후 다시 보내 보세요.",
+      "action": "재설정 링크 보내기",
+      "actionInProgress": "보내는 중…",
+      "resendAction": "재설정 링크 다시 보내기",
+      "resendActionInProgress": "다시 보내는 중…",
+      "resendActionHint": "비밀번호 재설정 링크를 하나 더 보냅니다",
+      "returnAction": "로그인으로 돌아가기",
+      "sendFailed": "지금 재설정 링크를 보낼 수 없습니다.",
+      "resentConfirm": "재설정 링크를 다시 보냈습니다. 받은 편지함과 스팸 폴더를 확인하세요.",
+      "resendFailed": "지금 다시 보낼 수 없습니다. 잠시 후 다시 시도하세요."
     }
   }
 }

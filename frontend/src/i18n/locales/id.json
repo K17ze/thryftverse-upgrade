@@ -2084,6 +2084,21 @@
       "emailInvalidForOtp": "Masukkan alamat email yang valid sebelum meminta kode.",
       "emailFirstForMagic": "Masukkan email Anda terlebih dahulu untuk meminta tautan ajaib.",
       "emailInvalidForMagic": "Masukkan alamat email yang valid sebelum meminta tautan ajaib."
+    },
+    "reset": {
+      "title": "Atur ulang kata sandi",
+      "subtitle": "Masukkan alamat email Anda dan kami akan mengirim tautan untuk mengatur ulang kata sandi Anda.",
+      "sentTo": "Kami telah mengirim tautan untuk mengatur ulang kata sandi ke {{email}}.",
+      "spamHint": "Tidak terima? Periksa folder spam Anda, lalu coba kirim ulang.",
+      "action": "Kirim tautan reset",
+      "actionInProgress": "Mengirim…",
+      "resendAction": "Kirim ulang tautan reset",
+      "resendActionInProgress": "Mengirim ulang…",
+      "resendActionHint": "Mengirim tautan reset lain ke email Anda",
+      "returnAction": "Kembali ke login",
+      "sendFailed": "Kami tidak dapat mengirim tautan reset saat ini.",
+      "resentConfirm": "Tautan reset dikirim ulang. Periksa kotak masuk dan folder spam Anda.",
+      "resendFailed": "Kami tidak dapat mengirim ulang saat ini. Coba lagi sebentar lagi."
     }
   }
 }

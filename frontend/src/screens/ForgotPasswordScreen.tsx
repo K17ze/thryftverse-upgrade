@@ -10,6 +10,7 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AppInput } from '../components/ui/AppInput';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { requestPasswordReset } from '../services/authApi';
 import { AppButton } from '../components/ui/AppButton';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -17,6 +18,7 @@ import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 export default function ForgotPasswordScreen() {
   const navigation = useNavigation<any>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const [email, setEmail] = useState('');
   const [isSent, setIsSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -34,12 +36,12 @@ export default function ForgotPasswordScreen() {
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
-      setErrorMsg('Enter your email address.');
+      setErrorMsg(t('validation.emailRequired'));
       return;
     }
 
     if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
-      setErrorMsg('Enter a valid email address.');
+      setErrorMsg(t('validation.emailInvalid'));
       return;
     }
 
@@ -50,7 +52,7 @@ export default function ForgotPasswordScreen() {
       await requestPasswordReset(normalizedEmail);
       setIsSent(true);
     } catch (error) {
-      setErrorMsg((error as Error).message || 'Unable to send reset link right now.');
+      setErrorMsg((error as Error).message || t('reset.sendFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -74,9 +76,9 @@ export default function ForgotPasswordScreen() {
 
     try {
       await requestPasswordReset(normalizedEmail);
-      setResendMsg('Reset link resent. Check your inbox and spam folder.');
+      setResendMsg(t('reset.resentConfirm'));
     } catch (error) {
-      setResendMsg((error as Error).message || 'Unable to resend right now. Try again in a moment.');
+      setResendMsg((error as Error).message || t('reset.resendFailed'));
     } finally {
       setIsResending(false);
     }
@@ -101,7 +103,7 @@ export default function ForgotPasswordScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View>
-          <Text style={styles.title}>Reset{'\n'}Password</Text>
+          <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('reset.title')}</Text>
         </View>
 
         {isSent ? (
@@ -109,25 +111,26 @@ export default function ForgotPasswordScreen() {
             style={styles.successState}
           >
             <Ionicons name="mail-unread-outline" size={48} color={colors.successText} />
-            <Text style={styles.successText}>We have sent a password reset link to {email}.</Text>
+            <Text style={styles.successText} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
+              {t('reset.sentTo', { email })}
+            </Text>
             {/* Spam-folder hint — guides the user if the email does not
                 arrive immediately. Honest guidance, not a claim. */}
             <Text style={styles.spamHint} maxFontSizeMultiplier={1.3}>
-              Didn't receive it? Check your spam folder, then try resending.
+              {t('reset.spamHint')}
             </Text>
             {/* Resend action — re-sends the reset link to the same address.
                 Shows a loading state while sending and a confirmation once
                 sent, so the user knows the action worked. */}
             <AppButton
-              title={isResending ? 'Resending...' : 'Resend reset link'}
+              title={isResending ? t('reset.resendActionInProgress') : t('reset.resendAction')}
               onPress={handleResend}
               disabled={isResending}
               loading={isResending}
               variant="secondary"
               size="md"
               style={{ marginTop: Space.md }}
-              accessibilityLabel="Resend reset link"
-              accessibilityHint="Sends another password reset link to your email"
+              accessibilityHint={t('reset.resendActionHint')}
             />
             {!!resendMsg && (
               <Text style={styles.resendMsg} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
@@ -135,7 +138,7 @@ export default function ForgotPasswordScreen() {
               </Text>
             )}
             <AppButton
-              title="Return to Login"
+              title={t('reset.returnAction')}
               onPress={() => navigation.goBack()}
               variant="primary"
               size="lg"
@@ -146,10 +149,10 @@ export default function ForgotPasswordScreen() {
           <View
             style={styles.form}
           >
-            <Text style={styles.subtitle}>Enter your email address and we'll send you a link to reset your password.</Text>
+            <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>{t('reset.subtitle')}</Text>
             <AppInput
-              label="Email"
-              placeholder="Enter your email"
+              label={t('login.emailLabel')}
+              placeholder={t('login.emailPlaceholder')}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -168,7 +171,7 @@ export default function ForgotPasswordScreen() {
               style={styles.footer}
             >
               <AppButton
-                title={isSubmitting ? 'Sending...' : 'Send Reset Link'}
+                title={isSubmitting ? t('reset.actionInProgress') : t('reset.action')}
                 onPress={handleReset}
                 disabled={!canSendReset || isSubmitting}
                 loading={isSubmitting}

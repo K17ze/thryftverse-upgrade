@@ -2084,6 +2084,21 @@
       "emailInvalidForOtp": "申请验证码前请输入有效的电子邮件地址。",
       "emailFirstForMagic": "请先输入电子邮件以申请魔法链接。",
       "emailInvalidForMagic": "申请魔法链接前请输入有效的电子邮件地址。"
+    },
+    "reset": {
+      "title": "重置密码",
+      "subtitle": "输入你的电子邮件地址，我们会向你发送重置密码的链接。",
+      "sentTo": "我们已向 {{email}} 发送了重置密码的链接。",
+      "spamHint": "没有收到？请检查垃圾邮件文件夹，然后重新发送。",
+      "action": "发送重置链接",
+      "actionInProgress": "正在发送…",
+      "resendAction": "重新发送重置链接",
+      "resendActionInProgress": "正在重新发送…",
+      "resendActionHint": "向你的邮箱再发送一个重置密码的链接",
+      "returnAction": "返回登录",
+      "sendFailed": "目前无法发送重置链接。",
+      "resentConfirm": "重置链接已重新发送。请检查收件箱和垃圾邮件文件夹。",
+      "resendFailed": "目前无法重新发送。请稍后再试。"
     }
   }
 }

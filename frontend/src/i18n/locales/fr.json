@@ -2085,6 +2085,21 @@
       "emailInvalidForOtp": "Saisissez une adresse e-mail valide avant de demander un code.",
       "emailFirstForMagic": "Saisissez d'abord votre e-mail pour demander un lien par e-mail.",
       "emailInvalidForMagic": "Saisissez une adresse e-mail valide avant de demander un lien par e-mail."
+    },
+    "reset": {
+      "title": "Réinitialiser le mot de passe",
+      "subtitle": "Saisissez votre adresse e-mail et nous vous enverrons un lien pour réinitialiser votre mot de passe.",
+      "sentTo": "Nous avons envoyé un lien de réinitialisation du mot de passe à {{email}}.",
+      "spamHint": "Vous ne l'avez pas reçu ? Vérifiez votre dossier de courriers indésirables, puis réessayez.",
+      "action": "Envoyer le lien de réinitialisation",
+      "actionInProgress": "Envoi en cours…",
+      "resendAction": "Renvoyer le lien de réinitialisation",
+      "resendActionInProgress": "Renvoi en cours…",
+      "resendActionHint": "Envoie un autre lien de réinitialisation à votre adresse e-mail",
+      "returnAction": "Retour à la connexion",
+      "sendFailed": "Impossible d'envoyer le lien de réinitialisation pour le moment.",
+      "resentConfirm": "Lien de réinitialisation renvoyé. Vérifiez votre boîte de réception et votre dossier de courriers indésirables.",
+      "resendFailed": "Renvoi impossible pour le moment. Réessayez dans un instant."
     }
   }
 }

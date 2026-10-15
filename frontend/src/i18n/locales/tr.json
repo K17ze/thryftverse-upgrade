@@ -2085,6 +2085,21 @@
       "emailInvalidForOtp": "Kod istemeden önce geçerli bir e-posta adresi girin.",
       "emailFirstForMagic": "Sihirli bağlantı istemek için önce e-postanızı girin.",
       "emailInvalidForMagic": "Sihirli bağlantı istemeden önce geçerli bir e-posta adresi girin."
+    },
+    "reset": {
+      "title": "Parolayı sıfırla",
+      "subtitle": "E-posta adresinizi girin, parolanızı sıfırlamak için bir bağlantı gönderelim.",
+      "sentTo": "Parolanızı sıfırlamak için bir bağlantıyı {{email}} adresine gönderdik.",
+      "spamHint": "Gelmedi mi? Spam klasörünüzü kontrol edin, ardından yeniden göndermeyi deneyin.",
+      "action": "Sıfırlama bağlantısı gönder",
+      "actionInProgress": "Gönderiliyor…",
+      "resendAction": "Sıfırlama bağlantısını yeniden gönder",
+      "resendActionInProgress": "Yeniden gönderiliyor…",
+      "resendActionHint": "E-postanıza başka bir sıfırlama bağlantısı gönderir",
+      "returnAction": "Girişe dön",
+      "sendFailed": "Sıfırlama bağlantısı şu anda gönderilemedi.",
+      "resentConfirm": "Sıfırlama bağlantısı yeniden gönderildi. Gelen kutunuzu ve spam klasörünüzü kontrol edin.",
+      "resendFailed": "Şu anda yeniden gönderilemedi. Bir süre sonra tekrar deneyin."
     }
   }
 }

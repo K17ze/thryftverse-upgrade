@@ -2544,6 +2544,21 @@
       "emailInvalidForOtp": "Enter a valid email address before requesting OTP.",
       "emailFirstForMagic": "Enter your email first to request a magic link.",
       "emailInvalidForMagic": "Enter a valid email address before requesting a magic link."
+    },
+    "reset": {
+      "title": "Reset Password",
+      "subtitle": "Enter your email address and we'll send you a link to reset your password.",
+      "sentTo": "We have sent a password reset link to {{email}}.",
+      "spamHint": "Didn't receive it? Check your spam folder, then try resending.",
+      "action": "Send Reset Link",
+      "actionInProgress": "Sending...",
+      "resendAction": "Resend reset link",
+      "resendActionInProgress": "Resending...",
+      "resendActionHint": "Sends another password reset link to your email",
+      "returnAction": "Return to Login",
+      "sendFailed": "Unable to send reset link right now.",
+      "resentConfirm": "Reset link resent. Check your inbox and spam folder.",
+      "resendFailed": "Unable to resend right now. Try again in a moment."
     }
   }
 }
