@@ -1668,6 +1668,43 @@ lines (246 lines, whitespace only); their part of that file was left unstaged.
 6. No native-device validation in this round: ADB and the device remain unavailable, and the 12
    visual-gate screenshot baselines are still placeholders, so the rendered result of any of this
    copy on a handset is unverified.
+
+## 2026-10-15 — all-reference continuation, native persistence and honest entry/recovery UI
+
+Scope remains the full flagship campaign across Pinterest, Depop, eBay and Snapchat. Main agent only; no subagents. Starting workspace/HEAD: C:\Users\User\Desktop\thryftverse-upgrade, feat/product-detail-contract-media-device-closure, e5dba9689d4c2d1031e65e71c08dc815fc22084a. Existing unrelated working-tree changes are preserved. USB preference remains independent engineering; no handset reconnection request.
+
+### Durable outcomes carried forward from 14 October
+
+- Commit 134b50c61f14f519ad081c584ad7b487aff42e83 fixes SecureStorage's invalid Expo SecureStore key namespace. The previous @thryftverse_secure/ prefix was rejected by the installed SDK validator before native persistence. The private encoded key mapping now preserves namespace/punctuation/Unicode uniqueness. Five regressions use the real installed SDK JS key validator with only native persistence mocked. Native age confirmation, force-stop and relaunch reached AuthLanding without repeating the age gate (.flagship/oct14-cold-persistence.xml). This proves that specific persistence flow, not every credential store.
+- Commit 1fd0282f8929fcb2ddb3b5f1957cf1cbf8f3439f removes invented category/hero skeleton chrome from shared catalogue loading and adds real people-row loading geometry. Existing refresh/navigation/data paths remain. Pinterest masonry class metadata and observable reference entry-screen hierarchy inform these original implementations; metadata is not runtime geometry.
+- Official LiveKit native Expo initialization (2735ec2b) and the product/save/text-editor corrections (33654d23) remain in place. Android x86_64 development APK built and installed successfully. Observed dev-menu reload no longer reproduced the prior LiveKit audioRecordSamplesDispatcher initialization exception. This is limited regression evidence, not full streaming validation.
+- Docker API image 24a26faf54f16c7b87e062e4d191b1b9d0a49c1817cad747de3b6b123fba1478 was built from the then-current 14 October tree. /health returned ok/Redis PONG. Existing seed fixture login, authenticated /users/me identity and logout succeeded. One probe session whose token was lost by initially reading the wrong response envelope was explicitly revoked through the authenticated account-security route; DB metadata confirmed zero active refresh tokens for that owned session. No tokens were logged or retained, no account was created, and no financial operation was submitted. The image is not proof of the newer 15 October backend tree.
+
+### Reference evidence and corrections
+
+- Pinterest: archive graph ev_0f6b58f83dc225bbbcd9bbdd04538b050c478f8aebf1f91f6a818e4c2d08382f; focused MiniMasonryModuleView metadata ev_bc84e6ddd7b9de65698508a696ee5ac381d6ba3bdfce1244da9ecf37b78d9079 establishes Compose-typed fields and impression method names, not a recovered feed algorithm or rendered layout. Actual onboarding capture .flagship/oct14-pinterest-entry.png; feed remains unobserved.
+- Depop: archive graph ev_33586821fb648fda5fbb35047b53fa7a26906873367cd2b84d52f2e931d61252; focused BrowseSearchActivity metadata ev_6274b1149085e26c069833594f5fccd68a2d1b5e423fd3bedcd869d13bef5e19. Actual welcome/auth wall .flagship/oct14-depop-welcome.png. Authenticated marketplace journeys remain unobserved.
+- eBay: archive graph ev_5df38a5a5fbc343583c9a3ef1f96aa74713aef0e68745e365610c8e6e1ed7fe9; broad/focused JADX searches timed out, so no accepted class-relationship recovery. On 15 October, package resolver selected com.ebay.mobile/.home.impl.main.MainActivity and normal launch succeeded. Foreground package was verified. Captured actual entry sheet, dismissed home with Server Unavailable/retry/search/cart/five-tab navigation, and search entry with Recent/Saved tabs. Local evidence: .flagship/oct15-ebay-entry.{xml,png}, oct15-ebay-dismissed.{xml,png}, oct15-ebay-search.{xml,png}. No account login or purchase. Populated home, results, filters and buying remain unverified.
+- Provenance correction: .flagship/oct14-ebay-recovered.png is actually Thryftverse SignIn, not eBay. .flagship/oct14-signin-before.png is a copy used only as the owned sign-in baseline. .flagship/oct14-signin-after.png still shows old controls and is not accepted after evidence.
+- Snapchat: retained native JNI symbol/string evidence and owned-fixture editor preview support only the recorded boundaries/visible interaction findings. No proprietary editor architecture has been recovered or copied. Deep editor/export/publishing parity remains open.
+
+### Current product implementation
+
+- Native Apple sign-in is exposed only after the iOS SDK confirms availability; Android never probes the iOS-only native flow. Configured Google handlers remain. Login's unavailable provider section disappears; supported provider controls change from fixed 84-point blocks to minimum 52-point controls that can grow for text. Redundant login subtitle removed; recovery/create-account links gain real 44-point targets.
+- AuthLanding retains its canonical route. Controller and styles extracted to hooks/authlanding/useAuthLanding.ts and components/login/authLandingStyles.ts; typed root navigation replaces the old any. All original magic-link/2FA/social/terms/signup/login/dev-fixture handlers retained. Email signup is the primary action when no social provider is available. Unsupported native browser-passkey entry is gated; account security honestly disables creation while preserving HTTP list/revoke actions. The unsupported hardcoded buyer-protection guarantee is removed. Status-bar foreground follows theme; provider/link heights can grow.
+- Contract tracing found browser passkey verification returned real tokens without establishing apiClient's session. passkeyApi now awaits setAuthSession before reporting success and uses the server's AuthUser contract including twoFactorEnabled. The landing controller no longer fabricates false two-factor status or casts a partial user to never. Tests verify deferred persistence, failure propagation and unsupported native rejection before a server challenge. Live browser WebAuthn and native Credential Manager/AuthenticationServices remain unverified/unimplemented respectively.
+- Shared OfflineBanner no longer asserts cached content from connectivity alone. Caller-provided truthful context and retry callbacks are preserved. Retry uses a transparent 44-point target without overlapping hitSlop, restrained press response and accessibility hint. Full banner text can wrap at large text sizes, and connection-state announcements are polite. This addresses a shared recovery surface used by discovery, browse, closet, auctions and other routes; it does not establish cache availability or backend reachability.
+
+### Verification checkpoint (in progress)
+
+- .flagship/oct15-auth-regression.log: 15 focused tests passed before the passkey session repair.
+- .flagship/oct15-auth-final-regression.log: 4 files / 17 tests passed including session ordering/failure.
+- .flagship/oct15-auth-types.log: first frontend typecheck completed exit 0. A fresh typecheck after the session repair is in progress; do not infer success from an empty output file.
+- Auth-scoped ESLint: 0 errors; existing literal-string/accessibility warnings remain. New offline presentation tests and full frontend regression are pending at this checkpoint.
+- Audit Android 35 AVD resumed with 4 GB/4 cores. Emulator/reference UI is real native rendering; physical POCO and iOS remain unavailable. Host was under heavy memory pressure (one sample under 1 GB free of 64 GB). Signed Metro uses the existing private key path without printing it or disabling signature validation. Dev launcher currently times out connecting; no new owned after capture accepted yet. Existing x86_64 APK does not require a native rebuild for these JS changes.
+
+Current status: IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING for the current entry/recovery slice. The full campaign remains partial. Next: finish fresh checks, obtain current native AuthLanding/SignIn and recovery captures, then continue reference-informed discovery/commerce and editor validation. No department is declared flagship-complete from compilation/tests.
+
 ## 15 October 2026 — round 34: the wallet state family stopped being an unused catalogue and became the wording three money screens actually use
 
 **Commit:** `98c261a5` — `feat(i18n) the wallet screens took their state wording out of themselves and into the family built for them` — 16 files, +282 / −22.
@@ -1823,6 +1860,56 @@ fails if the block never closes.
 - 66 of the 106 `FlagshipState` call sites still author their own English headline and body.
 - No native-device validation. ADB and the device (`63b57c28`) remain unavailable; the twelve
   visual-gate baselines are placeholders. Nothing in this round was seen on a screen.
+
+### 15 October checked changesets and validation
+
+- Auth changes committed as 4708b6c2d048c615b631036452da3d7eb0de6849 (14 focused source/test files). Offline recovery committed separately as 6214eca9388f8bcc1f2922108060b9a2d5fc0777 (component plus behavioral regression). Index was empty before each whitelist stage, and contains no report/capture/generated artifact. Other departments' dirty files remain untouched.
+- Full frontend regression: .flagship/oct15-full-frontend-tests.log, 212 files passed; 3,334 tests passed / 2 skipped, 174.95 s. Existing visual-gate warnings remain. Offline presentation focused run: 3/3 passed (.flagship/oct15-offline-regression.log). Authentication/session/key focused run: 17/17 passed (.flagship/oct15-auth-final-regression.log).
+- Fresh frontend typecheck completed exit 0 (.flagship/oct15-final-verified-types.log). The preceding run correctly rejected a new reference to ThemeContext.mode; corrected to the actual isDark contract before the passing run. Final subsequent stylesheet correction gives the social provider row the same existing valid minHeight/padding grammar used by the 2FA action; no contract changed.
+- ESLint: auth slice and offline slice both 0 errors; literal-string and existing accessibility-hint warnings remain (offline 10 warnings). Not a claim of complete localization/accessibility.
+- New eBay focused REA attempt at 1,536 MiB failed while loading the APK with Java heap space. No class metadata result accepted. A single process-scoped 2,048 MiB retry is running after verifying over 5 GB host memory free; no global tool setup modified. Saved failure is .flagship/oct15-rea-ebay-main-class.json.
+- Android network diagnostics report Wi-Fi INTERNET/VALIDATED and airplane mode off. eBay's server-unavailable screen therefore must not be described as proof that the whole emulator lacks internet access. Thryftverse's localhost ADB reverse mappings exist; native launcher opens established TCP connections to the signed Metro server. It still waits for its manifest. First server had started a web bundle; stopped only the task-owned server and reconnected through the regular launcher URL field with an explicit Android platform query. New log: .flagship/oct15-android-signed-metro.log. Latest screenshots show the development launcher, not accepted Thryftverse after evidence. No security/signature bypass or app data reset.
+
+Self-evaluation: Accuracy 4/5 (tests and evidence boundaries recorded; current native UI remains unverified), Completeness 2/5 (this slice is implemented, but all-reference populated journeys, physical Android/iOS, live WebAuthn, financial and media-export validation remain open), Clarity 4/5 (separate commits and named evidence, but the historical log is long), Actionability 4/5 (working source commits and exact next checks; native connection is unresolved), Conciseness 3/5 (too much elapsed diagnostic work relative to visible iteration). Average 3.4/5. Improvements by impact: recover native app rendering, validate populated discovery/commerce and editor on real endpoints, then close reference observations and cross-platform gaps. Do not present this campaign as complete.
+
+### 15 October native verification recovered; keyboard defect repaired
+
+The signed Android connection recovered using the normal dev-launcher URL field with http://127.0.0.1:8081/?platform=android. The Android bundle completed in 46.8 s / 6,538 modules; this is development bundling time, not consumer launch TTI. Foreground com.thryftverse.app/.MainActivity and current AuthLanding telemetry were verified. AuthLanding .flagship/oct15-authlanding-after.{xml,png} and SignIn .flagship/oct15-signin-after.{xml,png} are accepted fresh native captures. The age declaration remained persisted. Android shows neither unsupported Apple nor browser-passkey entry; email signup is a clear primary action; the unsupported buyer-protection claim is absent.
+
+Native before/after geometry at the same 1080 x 2400 / 420 dpi emulator viewport is verified against .flagship/oct14-signin-after.xml (despite its old filename, this is the OLD render): email input top 583 -> 509 px; password 815 -> 741 px; login 1097 -> 1085 px; email OTP recovery 1718 -> 1354 px. Each input moves up 74 px (~28 dp); OTP moves up 364 px (~139 dp). The unsupported 221 px (~84 dp) Apple block and its provider heading are removed from Android. Recovery/create-account targets now measure 115 px (~44 dp). These measures establish this entry-flow improvement, not visual parity across the application.
+
+Actual keyboard testing found Email's Next action left both fields unfocused. LoginScreen now holds a real TextInput ref, uses submitBehavior=submit, and moves focus to Password. Repeated native key tap after the fix shows Email focused=false / Password focused=true with the keyboard retained (.flagship/oct15-signin-next-fixed.{xml,png}); prior broken result is oct15-signin-next-result.xml. At system font scale 1.3 in dark mode, SignIn's fields, recovery, login, OTP, magic link and account link remain within the viewport and readable (.flagship/oct15-signin-large-state.xml / oct15-signin-large-verified.png). One Back dismisses the keyboard while retaining SignIn; second Back returns to AuthLanding (oct15-signin-back-keyboard.xml / oct15-signin-back-destination.xml). Original emulator settings restored: font_scale 1.0, night mode no. No authentication request or email/OTP message was submitted in these keyboard checks.
+
+Provenance: oct15-signin-large-dark.png/xml actually captured AuthLanding after Android configuration recreation; use the correctly identified oct15-signin-large-verified.png for SignIn. Developer Tools/command-palette overlays visible in captures are debug controls, not asserted production chrome. The old generic local/backend warning about cached listings still appears in diagnostic telemetry while API is stopped; the shared OfflineBanner fix does not claim to fix that separate owner.
+
+Keyboard follow-up: fresh incremental frontend typecheck exit 0 (.flagship/oct15-keyboard-types.log; cache retained only in ignored .flagship/oct15-frontend.tsbuildinfo). Auth regressions 12/12 passed again; scoped lint 0 errors / existing warnings. The preceding full suite remains 212 files / 3,334 passes / 2 skips. Full suite was not repeated for the small native-verified focus handoff.
+
+eBay focused metadata at 2,048 MiB also failed during load_apk with Java heap space (.flagship/oct15-rea-ebay-main-class-2g.json). Stop retrying that unchanged provider configuration; no main-activity class graph accepted. Archive/resource evidence and actual eBay UI captures remain valid, with their stated limitations.
+
+Current limits: physical Android and iOS unavailable; supported Apple/Google end-to-end, live browser WebAuthn, new offline banner native rendering, complete error/2FA flows, live commerce and editor/media export still await their own checks. SDK SSL-pinning module not-installed and i18n require-cycle warnings remain. Native entry rendering and keyboard/Back checks now have evidence; they do not close the full campaign. Next execution should use the running signed Metro/AVD rather than rebuilding the APK, and continue populated discovery/commerce plus original editor validation after supporting services are available.
+
+### Final checkpoint for this execution slice
+
+Workspace: C:\Users\User\Desktop\thryftverse-upgrade
+Starting/final branch: feat/product-detail-contract-media-device-closure (unchanged)
+Starting HEAD: e5dba9689d4c2d1031e65e71c08dc815fc22084a
+Final HEAD: 5268d127d00832899ad419db133e94164ff03eeb
+Files changed: 16 focused auth/login/passkey/offline source and behavior-test files across the three commits; exact file lists are recorded by git show --stat for each SHA. Durable implementation/audit documents updated locally and intentionally not committed. Other working-tree changes preserved.
+Visible improvements: supported-provider hierarchy, less sign-in chrome, earlier fields/recovery, correct theme status bar, expandable actions, transparent practical retry targets.
+Interactions preserved: signup/login/legal links, configured Google and supported Apple handlers, magic-link/2FA/OTP, passkey management HTTP paths, all caller retry callbacks.
+Interactions fixed: browser API-session persistence before success; server two-factor preference retained; native Email Next -> Password focus.
+Controls removed: Android's unsupported Apple/browser-passkey entry and duplicate empty provider heading; no working supported provider removed. Unsupported native passkey creation honestly disabled.
+Navigation changes: no route/destination changes; root AuthLanding navigation typed. Native Back destination checked.
+Loading/empty/error states: existing auth loading/error/2FA/OTP states retained; unavailable providers fail closed; offline message no longer fabricates cache presence. Full state matrix still requires live/provider/native checks.
+Accessibility: practical 44-point actions, native 130% dark layout/keyboard check, polite offline announcements and wrapping; TalkBack and full large-text/state coverage pending.
+TypeScript: exit 0 after keyboard fix, incremental cache only under ignored .flagship.
+Tests: full suite 3334 passed / 2 skipped across 212 files; latest auth 12/12, key/auth combined prior 17/17, offline 3/3. Lint zero errors, existing warnings remain.
+Native validation: current Android emulator light/dark, 130% text, entry hierarchy, Next, keyboard Back and route Back verified. No physical Android/iOS claim.
+Remaining visual weaknesses: full product composition/parity unverified; debug overlays visible; entry canvas still intentionally sparse; offline recovery native rendering and populated reference/product journeys pending.
+Remaining interaction issues: provider ceremonies, 2FA/error combinations, native passkey implementation, editor/media export/drafts/publication and broader cross-route journeys still open.
+Backend blockers: Docker/API stopped in current execution; no new live passkey ceremony tested; 14 October authenticated live proof is historical, not evidence for today's complete backend source. No financial success fabricated.
+Commit SHAs: 4708b6c2d048c615b631036452da3d7eb0de6849; 6214eca9388f8bcc1f2922108060b9a2d5fc0777; 5268d127d00832899ad419db133e94164ff03eeb.
+Final status: PARTIAL — VISUAL TARGET NOT MET for the overall campaign. Current entry/keyboard improvements have native emulator evidence; remaining gates above stay open. Goal not marked complete.
 ## 15 October 2026 — round 35: the publish review screen was printing its own internal key names, in every language, to every user
 
 **Commit:** `0c05dfdc` — `feat(i18n) the publish review screen was asking for 44 strings that
@@ -2055,6 +2142,59 @@ English again.
    site and need the state families translated to be reachable.
 5. ADB is still unavailable and the device is still disconnected; the reference-app comparison for
    this area is being carried from the pulled APKs under `.flagship/oct13-rea` instead.
+
+## 2026-10-15 — native discovery, search and recommendation persistence (single-agent continuation)
+
+Workspace/Git root: C:\Users\User\Desktop\thryftverse-upgrade. Remote: https://github.com/K17ze/thryftverse-upgrade.git. Starting branch and final branch: feat/product-detail-contract-media-device-closure. This continuation began at 5268d127d00832899ad419db133e94164ff03eeb; after context recovery the concurrently advanced HEAD was 8abb8d3ea9ea495fdab47ac00a14a56200d57cec. Charter: root AGENTS.md. Execution mode: one main agent, no subagents. Hundreds of unrelated working-tree changes preserved; own hunks only staged in shared screens/view models. No push, merge or PR.
+
+### Concrete source changes and commits
+
+- fbc5a4813d21a7a2f571c2768daa94019ec931d6 — navigation material legibility: LiquidGlassBackdrop, useReducedMotion's reduced-transparency preference, BottomSheet, TabNavigator comments and seven mounted component/hook regressions. Android/web now use opaque theme material when native blur is absent. iOS uses actual package native capability rather than a guessed OS-version gate, with older-iOS BlurView retained. Reduced transparency is fail-closed while loading or on failure, a late initial snapshot cannot overwrite a newer event, and listeners clean up. BottomSheet preserves its already-owned dimming without stacking another opaque fill. Native light/dark nav verified; iOS behavior remains device-unverified. Legacy CRLF in useReducedMotion was normalized to the repository's required LF, contributing line churn.
+- 082c025a2b2d56cd36e9cc7ce25012b5738a424a — SearchScreen own 6+/4- hunk only: autocomplete anchors below layout.y + layout.height, including the safe-area offset, and waits for measurement. Real Nike suggestions no longer cover the query field. All unrelated search work remains unstaged.
+- 9c1c6345bbc63b5b357376ea22487e98efa63e31 — backend Dockerfile: replace recursive chown of dependency tree with stable UID/GID 10001 and COPY --chown for application files; preserve readable root-owned dependencies and writable application cwd. Ownership build step fell from 507.7s to 1.1s, layer export from 54.2s to 1.3s in recorded local builds. Runtime checks confirmed UID/GID, app ownership, readable fonts/emoji/dependencies and unwritable dependency tree. Legacy CRLF normalized to LF. No volume reset or global Docker/WSL edits.
+- fd0d96fb1a16bd01803dc596fe4db6a9a5772f1f — recommendation source ranks are one-based at their producer (index + 1 before dedup), satisfying migration 142 rather than weakening its constraint. Native/live GET previously failed PostgreSQL 23514. useForYouFeed now gives safe recovery copy instead of transport URLs/session identifiers. HomeFeedHeader's own copy hunk says recommendations are limited. Backend route regression was red at rank 0, then 25/25 passed; added client recovery/privacy coverage.
+- 307d5bc7 — exposure persistence across Home -> viewability hook -> API -> PostgreSQL. Home rendering key item_<listing> is never sent as listing identity; routeId is canonical, Looks rails excluded, Following does not report For You impressions. SQL timestamp CASE expressions explicitly cast timestamptz, and an extra seventh bind argument was removed. Before: native POST 500, SQL 42804 (COALESCE timestamp/text mismatch). After: actual native POST 200 and stored rendered_at/viewable_at. New three mounted hook tests cover identity, invalid canonical IDs, compatibility, dedup, reset/unmount cancellation. New real-Postgres route integration uses a temporary table and checks timestamps, replay, forward-only status, and user/request isolation; no persisted fixture records are changed by that test.
+- 04760bb1 — shared discovery title synthesis preserves descriptive seller-authored titles when brand is already present as complete words, including after qualifiers. Fixes Rolex Vintage Rolex... and Ralph Lauren Polo Ralph Lauren...; exact brand-only titles receive the category noun. Ten behavioral cases include case, whitespace, punctuation and avoiding Gap/Gaping substring confusion. Only identity hunks staged in the externally modified view model; media contract work untouched. Removed branches were duplicate/broken title logic, not user capabilities.
+
+### Four-reference research, evidence and limits
+
+All four references remain in scope, not only Snapchat. Original artifacts under .flagship/oct13-rea were never modified or copied into product source/assets.
+
+- Pinterest APK archive evidence ev_0f6b58f83dc225bbbcd9bbdd04538b050c478f8aebf1f91f6a818e4c2d08382f; class metadata ev_bc84e6ddd7b9de65698508a696ee5ac381d6ba3bdfce1244da9ecf37b78d9079. Fresh focused REA method evidence ev_8baee0efc2eb50974443a35e45595a11af523d44ba39866172d37a3edacd495f: MiniMasonryModuleView.markImpressionStart has an available no-op body. The method name does not prove an impression implementation. Artifact-level finding only, not runtime behavior. No implementation copied. Auth wall limits full feed observation.
+- Depop archive ev_33586821fb648fda5fbb35047b53fa7a26906873367cd2b84d52f2e931d61252; BrowseSearchActivity metadata ev_6274b1149085e26c069833594f5fccd68a2d1b5e423fd3bedcd869d13bef5e19. Fresh REA finish-method evidence ev_5a6e3e2e512a090ae1d7668b50f65986c87b7d418fbffc2b9304dbcc77542757 shows Activity finish delegation and fade resource references. It does not establish animation duration or the full search lifecycle. Welcome/auth wall remains a runtime coverage limit. Focused CLI used existing JDK/JADX with process-scoped 1536MiB heap/two active processors; no global repair.
+- eBay archive ev_5df38a5a5fbc343583c9a3ef1f96aa74713aef0e68745e365610c8e6e1ed7fe9. Actual emulator launch, dismissed entry, Server Unavailable state and Recent/Saved search captured this date: oct15-ebay-entry, oct15-ebay-dismissed, oct15-ebay-search XML/PNG. Emulator network was VALIDATED, so this is not proof the whole device was offline. Focused full-APK class decompilation previously failed timeout/Java heap space at 1536/2048MiB; no recovered architecture claim. Fresh read-only AAPT inspection of the archive-discovered vi_shared_load_content_error.xml records a flat error composition with message and EbayButton; resource IDs/dimensions remain references, not verified live dimensions or confirmed identity with the observed Home error. Evidence oct15-ebay-content-error-tree.txt.
+- Snapchat prior native editor probe, Java class/native JNI/resource evidence remains available in oct13-rea and oct13-native. Only observed import/edit boundary behavior is established; original full editor architecture has not been recovered. Independent Thryftverse layer/export/draft work remains subject to native end-to-end verification.
+
+Primary engineering references used: Expo SDK55 BlurView documentation (https://docs.expo.dev/versions/v55.0.0/sdk/blur-view/) and installed BlurView source (Android method defaults none without target/method), Callstack Liquid Glass README (https://github.com/callstack/liquid-glass/blob/main/README.md) and platform-specific installed capability implementation, official Dockerfile/COPY/USER docs (https://docs.docker.com/reference/dockerfile/; https://docs.docker.com/build/building/best-practices/). Package generic false export is not evidence iOS capability is always false: the .ios.ts implementation reads the native constant.
+
+### Native visual and interaction evidence (local captures; do not commit)
+
+Device source: emulator-5554, ThryftverseAudit Android35, 1080x2400 at 420dpi, actual installed Android dev APK and signed Metro. No physical POCO and no iOS device used. User preference to continue independently remains honored. Contrary to concurrently appended notes elsewhere, this continuation DID use a running Android emulator; physical USB availability and emulator availability are separate facts.
+
+- Baseline oct15-home-baseline and accepted populated oct15-home-media-nav-after retain real Following feed media/actions. Opaque nav removes sharp photos/text bleeding under labels. Measured nav ROI x0/y2310/w1080/h20 after materialization: baseline RGB mean 230.13/222.01/214.19, stdev 23.33/26.56/31.85; new light 255/255/255 stdev0; dark10/10/10 stdev0. Dark capture oct15-home-material-dark preserves geometry. No new card surfaces/radii or navigation geometry added.
+- Search before (misleadingly named oct15-explore-material-after) query field y180..233 overlapped by Recent suggestions starting y178. Accepted oct15-search-anchor-nike: input bounds [160,180][783,233], first suggestion [42,307][1038,422]. Keyboard Back restored tab navigation. oct15-search-anchor-after is a transition-mismatched XML/PNG pair and is not accepted proof.
+- oct15-home-populated-material is actually the old For You 500 error with a raw URL/session in copy, not populated success. After rank fix oct15-foryou-top and oct15-foryou-live-fixed show selected For You and actual server fixtures with truthful degraded copy. No claim of trained personalization: source=fallback, serve_mode=degraded_baseline.
+- oct15-home-offline-native: actual WiFi/mobile data disabled temporarily; loaded content retained with alert You are offline. Check your connection. and Retry target [917,536][1038,652] (~44dp high). Both radios restored enabled in finally. Localhost reverse may remain routable; NetInfo state is not proof the HTTP request itself failed.
+- oct15-discovery-title-before vs oct15-title-after: Rolex title shrinks from two lines (y1387..1493) to one line (y1387..1440), and first card ends y1544 instead of1597 (53px reclaimed); Ralph Lauren title also one line. Current clean capture shows useful second-row media and first-row prices; media dominates the thumbnail/squint composition. Underlying seed-image/title mismatch remains, not hidden or repaired by this presentation change.
+- oct15-following-top explicitly confirms Following selected=true. Native scroll preserved aggregate recommendation counts at 12 viewable /16 rendered before and after, instead of falsely attributing Following cards. Actual For You post-fix request rec_db3cba61-69d4-41f7-baab-8d29507fdfd4 initially had 6 rendered /2 viewable; later native scrolling increased aggregate counts. This is persisted endpoint behavior, not locally fabricated success.
+- A 130% font-scale attempt captured a remount/loading frame (oct15-title-large), so it is NOT a large-text acceptance pass. Original 1.0 restored in finally. Post-restore oct15-app-restored.xml confirms the real authenticated Following screen returned. Large-text card acceptance remains pending.
+- SDK dev Refreshing... banner provenance confirmed in node_modules/react-native/Libraries/Utilities/HMRClient.js (DevLoadingView); it is not production copy, and any affected header capture is not a clean-header baseline. Developer tool overlays likewise excluded from product quality claims.
+
+### Live-service checks and test outcomes
+
+- Docker Desktop and all project services resumed without reset. API rebuilt and recreated only with --no-deps; latest running image sha256:488b254cfe632e5e6590f8901e7f3e168a87066bc79535e6bf9450c5104c5641, health healthy. Build log oct15-impression-api-build.log. Docker build performs backend tsc successfully.
+- Public documented seed fixture login exercised real auth/session/profile endpoint. Separate HTTP probe tokens were held in memory only, never printed/stored, and logged out in finally. No purchase, bid, payout, ownership or messaging mutation performed.
+- Live /health ok, Redis PONG; /users/me identity matches authenticated login; /feed/home?limit10 returns actual mixed feed; /recommendations/seed_u1 after rank fix returns 12 items/positions1..12. Request rec_11ddddda-5aef-4737-95a8-f475ef1e98aa has 12 SQL impression rows, source ranks min1/max11. Failed old rec_b932fdb6-53b3-4422-b9ad-eff4fa876f81 has zero serve rows, confirming transaction rollback. Native exposure POST now 200 with canonical IDs and real timestamps.
+- Backend route 25/25 pass: oct15-exposure-route-tests.log. Real PostgreSQL route integration 1/1 pass, zero skipped: oct15-impression-postgres-regression.log. Earlier reranking 5/5 and rank regression red/green retained.
+- Fresh frontend whole working-tree run: 220 files passed, 3407 tests passed /2 skipped,124.92s, exit0; oct15-discovery-exposure-full-tests.log. This includes concurrent uncommitted work and is not an isolated clean-commit-tree proof. Earlier 215files/3362pass log remains historical.
+- Frontend tsc final exit0: oct15-discovery-identity-types-final.log. The first new fixture used lowercase good; corrected to canonical Good, then rerun passed. No prod type bypass. Scoped identity/exposure/recovery 19/19 passed before final whole-suite run. Existing Vite config warning and visual-gate warnings (placeholder screenshots, missing golden routes/metrics) remain, even though test process exits0; do not claim a visual-gate acceptance pass. Earlier material/search lint had zero errors/37 warnings.
+- Native settings restored: font1.0, nightmode no, WiFi1/mobiledata1. Signed Metro process2072/session83626 remains available on8081; ADB reverse8081/4000/9000 preserved. Current app authenticated fixture. No need to rebuild the APK for these JS changes.
+
+### Risks and next work (campaign remains active, not complete)
+
+Recommendation service is degraded baseline, not trained personalization. Existing seed records pair some titles/brands with unrelated development imagery (Rolex image is not proof of Rolex identity, Chanel/Ferragamo, Nike/Puma, Leica/Sony examples); never use them as authenticity or production-media fidelity evidence and do not silently rewrite user data. Following-feed actor/request races are source-level risks awaiting isolated reproduction. Native performance logger reports multi-million-ms values and cannot support consumer TTI claims. Realtime websocket401, i18n require cycles, duplicate nested route-name warnings and missing SSL pinning native module remain. Physical Android/iOS, full creator editable-layer/export/drafts/publishing parity, finance/Co-Own/auction integrity closure, all-route coverage and visual-gate baselines remain open. Next UI review should continue using all four references with observable-state limits, prioritize discovery/search interaction quality and real data resilience, and preserve concurrent changes.
+
+Acceptance/status: source changes implemented; Android35 emulator material/search/title and live recommendation persistence verified as described. IMPLEMENTED — IOS / PHYSICAL DEVICE / LARGE-TEXT CARD VALIDATION PENDING. Whole campaign remains incomplete. Self-evaluation: accuracy4/5 (direct native/SQL/build/test evidence, limitations explicit); completeness2/5 (coherent slice, broad mission still open); clarity4/5 (capture provenance and misleading filenames corrected); actionability4/5 (focused commits, live runtime and remaining checks); conciseness3/5 (durable detail required for long-running handoff; user-facing report kept short).
 ## 15 October 2026 — round 37: the sign-in front door was the only journey in the app with no translation wiring at all
 
 **Observed.** The app ships thirteen languages and ninety-six reachable screens that resolve
@@ -2481,1450 +2621,3 @@ right.
 - Next screens in the same journey: `SignUpScreen.tsx` (766 lines, no translation hook) and
   `SignupWallSheet.tsx` / `useSignupWall.tsx`, which is the sign-in wall the reference apps all
   ship and which is reached from many places at once.
-
-## 15 October 2026 — round 40: a count reaching a user in the form their grammar uses, and the nine sentences that turned out to be a system
-
-### What was looked at
-
-Round 39's measurement pass produced an exact inventory of count-bearing sentences in the English
-catalogue: nine plural bases, seven of them absent from all twelve other languages. Before writing
-anything, each base was traced to the code that asks for it — because a plural form is only
-meaningful together with the number that reaches it.
-
-That trace found a defect none of the earlier auditing had described.
-
-`frontend/src/screens/LiveShoppingHomeScreen.tsx:544` asked for `t('sections.replays', { count })`.
-The catalogue holds a **non-plural** key at that name *and* a plural pair at `sections.replay_one` /
-`sections.replay_other`, in all thirteen languages. i18next resolves the exact name first, so the
-non-plural string was what rendered, at every count: one finished live event reads **"1 replays"** in
-English, "1 rediffusions" in French, "1 повторов" in Russian — and Russian is wrong twice there, in
-number agreement and in case. The correct forms had been sitting beside it, unused, in thirteen
-catalogues. A gate that checks "every key the app asks for resolves" passed it, because it did
-resolve. Nothing checked whether it resolved to the right form.
-
-### What was changed
-
-- The call site now asks for `t('sections.replay', { count })`, so i18next selects the category the
-  language's own plural rules produce.
-- `liveShopping.sections.replays` removed from all thirteen catalogues. It is not reachable any more
-  and would only mislead the next reader into re-creating the same bug.
-- `liveShopping.sections.replay_one` removed from zh, ja, ko, id. Those grammars have one category;
-  a form they can never select is dead data.
-- Five forms added for the replay rail: Arabic `two` (dual), `few` (3–10), `many` (11–99), and
-  Russian `few` (2–4) and `many` (5–20).
-- 50 authored forms for two sentences that are already localised everywhere else —
-  `messaging.orders.extensionRequestedBody` (a dispatch extension in a chat) and
-  `messaging.orders.repeatBuyer` (a seller-context chip) — across the twelve other languages,
-  including the Russian one/few/many noun agreements. English `repeatBuyer_one` carries no number
-  ("You've sold to this buyer before"); the translations follow the source rather than inserting a
-  count the source does not use.
-
-Total written: 55 strings. Total removed: 26 leaves (13 × `replays`, 4 × `replay_one`, plus the
-lines that carry a trailing comma when the last entry in an object goes — visible in the diff shape
-for zh/ja/ko/id as +3/−3).
-
-### The five that were deliberately not written
-
-`filters.sizes.savedCountToast`, `offers.likers.sendCta`, `offers.likers.subtitle`,
-`settings.resolutionCentre.openCount`, `settings.resolutionCentre.totalCount`. Each belongs to a
-feature that exists only in English on the screen that shows it: `offers.likers` has no group in the
-German catalogue at all; neither has the saved-sizes section; the Resolution Centre has a translated
-settings row and a translated screen title, and an untranslated body. Writing isolated plural forms
-there would move a parity number while a person still reads English across the rest of that screen.
-They are recorded as waiting for their screen, and the screen is the unit they will be done in.
-That is the second time this round's measurement reframed the obvious next task; the first was the
-lookup.
-
-### What was found about plural grammar, not about this repo
-
-- Arabic asks for five categories (1, 2, 3–10, 11–99, 100+ and 0). Russian asks for one, few (2–4)
-  and many (5–20), and 21 selects `one` — so the `_one` form must be correct at 21 and 101 too.
-  Spanish, French, Portuguese, Hindi and Turkish have `many` only from a million, which no count in
-  this app can reach, so requiring it would be writing dead data.
-- With a number as a placeholder rather than a spelled-out numeral, Arabic `few`/`many`/`other`
-  differ only in the agreement they imply. `{{count}} إعاداتٍ` (plural, 3–10) and
-  `{{count}} إعادةً` (singular accusative, 11–99 and 100+) are the two distinct forms the
-  distinction actually produces. The existing Arabic `_other` uses the plural form, which is not
-  what 100+ takes — recorded, not rewritten here, because changing an already-translated value is a
-  different decision from filling a gap, and it should be made with a correction tool rather than as
-  a side effect.
-- Russian `many` and `other` genuinely coincide for a placeholder count, and Turkish keeps the noun
-  singular after a number, so `_one` and `_other` can legitimately be the same string. A test that
-  demanded distinct strings per category would be measuring the wrong thing.
-
-### The durable gate this produced
-
-`frontend/src/__tests__/pluralFormCompleteness.test.ts` (42 assertions) turns the rule into an
-app-wide check rather than a fix for one screen:
-
-- for every count-bearing sentence, each language must hold a form for every category its own
-  `Intl.PluralRules` produces over the counts this app can produce (1, 2, 3–8, 10–12, 20–24, 100,
-  101, 102, 111, 999, 1000), plus `_other` — the fallback i18next actually reaches, since its own
-  fallback is English, not `_other`;
-- no language may hold a form its grammar cannot select;
-- no language may hold a plural sentence English does not have;
-- the sentences still incomplete are **named in the test** and compared against what the catalogues
-  actually hold, so that list can shrink but cannot grow unseen.
-
-Four of the nine bases now pass in every language. The named list holds the other five.
-
-### Measurement and tool defects in this round's own tooling
-
-1. `.flagship/w65/add-keys.cjs` threw `Error: en: messaging.orders.extensionRequestedBody_one did
-   not land`. It verified that every key had landed in all thirteen languages, including languages a
-   `langs`-scoped item was never asked to write to, where the key already existed in English. Now it
-   verifies the languages it was told to write.
-2. `.flagship/w67/stage-en-40.cjs` reported "HEAD leaf dropped: replays.sections.liveShopping". Its
-   own flattener built paths child-first. The guard caught its own tool before any file was written;
-   the builder was fixed and the run re-done.
-3. The repo's `i18n:parity` reports a required grammatical form as an orphan. Arabic went from 14
-   "keys not in English" to 26 the moment `extensionRequestedBody_two/_few/_many` and
-   `repeatBuyer_two/_few/_many` were written — those keys are not orphans, they are what Arabic
-   requires and English does not have. English has two categories; Arabic has five. The script is
-   another lane's, so it is recorded here rather than edited mid-flight, and any parity number that
-   counts plural categories per language should be read with that in mind.
-
-### Verification
-
-- `npx tsc --noEmit` exits 0.
-- `npx vitest run --dir src`: **222 files, 3,559 tests passed, 2 skipped**, measured twice — once
-  before and once after the type-level fix in the new test file.
-- The three plural-related files together: `pluralFormCompleteness`, `chatRepeatBuyerContext`,
-  `offersLifecycleSurface` — 140 assertions pass, including the existing tests that assert the
-  singular and plural English strings for the repeat-buyer chip.
-- `node scripts/check-i18n-usage.mjs` PASSED: every key the app asks for resolves, and the touched
-  screen added no new finding to its 194-item / 53-file hardcoded-copy list.
-- `npm run i18n:parity` moved 9,868 → 9,832. The part this round owns: −50 for the two completed
-  sentences, +4 for removing forms four grammars cannot reach. The remainder belongs to another
-  lane's uncommitted work on the English catalogue in the same working tree, and was not measured
-  separately.
-- Staged English catalogue diff is **0 insertions, 1 deletion** — HEAD plus this lane's removal, with
-  that other lane's uncommitted copy left alone. Other twelve catalogues: +15/−3 (ar), +12/−3 (ru),
-  +5/−2 (es/fr/de/hi/pt/tr), +3/−3 (zh/ja/ko/id).
-- `lint:design-tokens`, `check:visual-gates`, `check:domain-imports` unchanged: 14 pre-existing P0.
-- eslint on the touched screen: nothing introduced by this change. Its existing findings — one unused
-  import, five labels without hints, nine literal attributes — are on the queue, and the literal
-  `accessibilityLabel="Past event replays"` next to the line this round touched is part of the
-  screen's whole untranslated surface rather than a single string to translate on its own.
-
-Commit `479c9b7a` — 15 files, +218/−32.
-
-### Not verified, stated plainly
-
-No device is connected. "1 replay", "3 replays", "11 replays", "101 replays" were verified against
-the compiled resource tables, `Intl.PluralRules` and the i18next runtime in thirteen languages — not
-seen on a phone. The Arabic dual and the Russian agreements have not been read in their own script by
-a person, and the live-shopping rail has never been rendered right-to-left. That gap is the same one
-recorded in every round since 37, and it is the reason the format and RTL work named below is queued
-rather than assumed.
-
-### Next
-
-1. The five deferred plural sentences, done together with the screens that own them: offer-to-likers,
-   saved sizes, Resolution Centre body.
-2. `SignUpScreen.tsx` (766 lines, no translation hook) and the signup wall sheet — the last
-   first-run journey with no localisation at all.
-3. Region-aware formatting as its own round: the reference apps carry en-GB/en-IN/en-AU/en-CA
-   variants because money and dates differ between them, and this app discards the region tag.
-4. The parity script's plural handling, and `check:bundle-size` — still unmeasured, now with evidence
-   for why it matters: this app's own resource table is larger than Pinterest's base table, and every
-   language in it belongs to a dependency.
-
-## 15 October 2026 — round 41: the namespace nobody is translating, and the number that took two measurements to get right
-
-No feature shipped this round. What shipped is the measurement that decides the next twelve, because
-the obvious next task turned out to be the small one.
-
-### What was looked for
-
-Round 40 left five plural sentences "waiting for their screens": offer-to-likers (26 keys), saved
-sizes (11), the Resolution Centre (27). Before authoring ~360 strings for them, each feature was
-measured properly - and all three are English-only only *in the system the parity report looks at*.
-The app has a second copy system, and it is the larger one.
-
-### What was found
-
-`.flagship/w68/measure-legacy-copy.cjs` parses `export const EN_TRANSLATIONS` in
-[frontend/src/i18n/index.ts](../../frontend/src/i18n/index.ts) and scans every non-test source file.
-The repository's own gate, `scripts/check-i18n-usage.mjs`, loads the same table as a namespace. They
-agree exactly: **2,074 keys** in a legacy `translation` namespace, out of **4,486 resolvable keys
-across 33 namespaces** - 46% of the app's vocabulary in one English-only table. The gate scanned
-246 files and 2,731 static key references, and reports 0 unresolved lookups: everything resolves.
-Half of what it resolves to has no other language.
-
-Twelve files call `t('literal-key')` whose keys exist only in that table, and they are the
-marketplace core: ManageListingScreen (87), SellScreen (66, of which 39 are legacy), PaymentsScreen
-(41), ModelRegistryScreen (34), PostageScreen (24), MyListingsScreen (21), TradeScreen (18),
-CreateAuctionScreen (11), MoodboardEditorScreen (6), LiveStreamSellerScreen (4),
-`hooks/sell/useSellScreenActions` (4), ItemDetailScreen (1). Selling, bulk listing, auctions, listing
-management, orders, order support, trades, postage, payments, saved addresses, wallet history, bids,
-seller verification and item detail are English for twelve of thirteen languages, and the parity
-number - 9,832 missing lookups - cannot see any of it, because a legacy key is absent from
-`en.json` and so is never counted as missing anywhere.
-
-The gate already names the boundary case by case: `CreateAuctionScreen.tsx:298` "Go back" exists only
-in `[common]`; the file reaches `[translation]`. There is a translated `common.buttons.goBack` that
-screen cannot use, and an English duplicate it must. Until the boundary closes, "one idea, one
-string" cannot be a whole-app rule: two halves of the app reach two different vocabularies.
-
-Full detail, the ranked migration order, and what this pass did *not* measure:
-[docs/research/uiux-parity-2026-10/120-legacy-translation-namespace-2026-10-15.md](../research/uiux-parity-2026-10/120-legacy-translation-namespace-2026-10-15.md).
-Artifacts: `.flagship/oct13-rea/legacy-copy-surface-2026-10-15.json`,
-`.flagship/w68/measure-legacy-copy.cjs`, `.flagship/w68/probe-flat-parse.cjs`.
-
-### Why the next unit is not the one I had queued
-
-Two things changed the plan. A sheet must be translated whole: a filter sheet with a translated header
-and an English body is worse than an all-English one, so `filters.*` (its whole namespace) travels
-together, and the five deferred plural sentences travel with their screens rather than as isolated
-keys. And a screen on the legacy path cannot reach a maintained namespace at all, so localising a
-maintained feature while twelve screens read a 2,074-string English table is polishing one half of a
-split system. Migration order now runs by journey value: CreateAuctionScreen first (11 keys - small
-enough to establish the method end to end, and the benchmark-critical flow), then the sell journey as
-one unit, then ManageListing, the trade loop, the payment loop, the after-sale loop.
-
-### Measurement defects in this pass, all in this lane's own scripts
-
-1. `matchAll(/^\s*'key':\s*'value'/g)` returned **0** against a file holding 2,074 such lines. `^`
-   without the `m` flag matches only the start of the string. The script printed "flat table entries:
-   0" and, downstream, "distinct sentences that exist only in the flat table: 0" and "unresolvable:
-   87" - three wrong numbers from one missing flag, none of them an error. Found by probing the same
-   pattern three ways.
-2. `from '(\.\.)+i18n'` was used as "reads legacy copy". It also matches type-only imports. The
-   defensible claim is the twelve files above, not 46.
-3. `\bt\(\s*'key'` misses double-quoted and backtick calls and computed keys. Ten files import `t`
-   and contain no literal call; they reach copy through some other mechanism this scan cannot resolve
-   - probably `t` passed into a plain-module helper, which this repo already does in
-   `withdrawViewModels`, `orderDetailLogic`, `checkoutFlow`. They are recorded as unmeasured.
-
-That is the third measurement in this lane whose instrument was correct and whose scope was not: a
-parity report that counts required Arabic plural categories as orphans; a resource-tree walk that
-reported "no locale variants" in an app whose translations are in splits; and a key-coverage report
-that cannot see a namespace because it is not in the catalogue it compares. The rule this keeps
-producing is not "measure more carefully" but "state what the instrument cannot see".
-
-### Verification
-
-No source, catalogue or gate state changed this round: `tsc` 0, suite 222 files / 3,561 passed
-2 skipped, i18n usage gate PASSED, parity unchanged at 9,832 - all measured before this round began,
-at commit `1c41446a`. The new files are measurement scripts and a research document.
-
-### Not verified, unchanged
-
-No device is connected. Whether a Spanish or Japanese user is *currently* shown English on
-ManageListingScreen is inferred from which namespace the file reaches and which languages that
-namespace has. That is a strong inference and it is not a screenshot.
-
-## 15 October 2026 — round 42: the first screen moved off the 2,074-sentence table, and the table's real composition
-
-Round 41 established that 2,074 of the app's 4,486 resolvable keys sit in one English-only legacy
-table and that twelve files read it. This round moved the first of those twelve, and measured the
-table's composition while doing it.
-
-### What shipped — `f2e9932a`, 16 files, +359/−12
-
-`CreateAuctionScreen` (11 keys, all legacy-only at HEAD) now reads `commerce.auction.create` in all
-thirteen catalogues. Eleven sentences authored in twelve languages plus English — 143 strings in one
-changeset — covering exactly what a seller acts on: the two money rules ("Reserve price must be at
-least the starting bid", "Buy now must be greater than starting bid"), the two input errors, the
-empty state and its call to action, the success and failure results. The screen took two lines
-(a flat import replaced by `useAppTranslation('commerce')`, one hook line); its eleven call sites are
-textually unchanged, because the key names stay the same and only the namespace they resolve in
-moves. The eleven legacy entries are deleted in the same commit: 2,074 → 2,063. English text was
-copied unchanged, not reworded.
-
-`frontend/src/__tests__/auctionCreateCopy.test.ts` — 32 assertions — holds the parts of that claim
-that fail silently: every language has every sentence; the runtime resolves each one in the namespace
-the call site reaches; no language echoes English; no sentence carries a placeholder; `en.json` holds
-the wording that was moved; the legacy table no longer holds a second copy.
-
-Why this flow first: it is the benchmark-critical journey (eBay-grade auctions), the screen was the
-smallest of the twelve, and a mistranslated money rule on a screen that sets a reserve price costs
-more than a mistranslated menu label.
-
-### The table's real composition
-
-`.flagship/w69/find-duplicated-copy.cjs` (result:
-`.flagship/oct13-rea/legacy-duplicated-copy-2026-10-15.json`) asks, for each legacy entry that no
-literal `t('key')` call asks for, whether the same English sentence appears as a string literal in
-app code:
-
-| | count |
-|---|---|
-| legacy entries | 2,074 |
-| asked for by a literal call | 510 |
-| **not asked — the same sentence written inline in app code** | **609** |
-| not asked — and no inline copy either | 955 |
-
-So the "unreferenced" half of the table is two different problems. 609 entries are shadowed: the app
-renders English inline while a translation-ready entry of identical wording sits beside it. Examples:
-`settings.item.support.help.title` = "Help Centre" while `screens/AboutScreen.tsx` writes
-'Help Centre'; `checkout.toast.paymentFailed` = "Payment could not be completed. Try again." while
-`hooks/checkout/useCheckoutPaymentFlow.ts` writes the same sentence; `settings.a11y.goBack` = "Go
-back" while `components/auction/AuctionMarketHeader.tsx` writes 'Go back'. These need no new copy —
-they need the call wired to the copy that exists. 955 entries have no inline copy either, and are
-stale: `auction.create.*` holds 47 entries and the screen asks for 11 of them; the other 36 are not
-called and not written inline anywhere, and the screen's header is the literal `'LAUNCH AUCTION DROP'`.
-Deleting 955 unreachable strings is a copy decision with its own review, not a cleanup to slip into a
-feature commit — but the migration plan now has to treat them separately from the 609.
-
-The measurement is a floor, not a ceiling: it matches text, so it cannot prove two sentences fill the
-same UI slot, and its literal extractor misses multi-line template strings. Both directions bias it
-toward "955 stale" rather than toward "609 duplicated".
-
-### One key withdrawn, and the reason is the interesting part
-
-A twelfth sentence was authored in all thirteen languages — the bid-step validation — and removed
-before the commit. `git grep` proved the validation it belongs to is not at HEAD: it is in the other
-lane's uncommitted work, where the field is labelled "Minimum bid step". A field label and the error
-that names that field cannot be translated apart from each other: shipping a translated error under an
-English label produces a half-translated control, which is worse than an all-English one. The key
-travels to the round that translates this screen's visible copy as one unit — the nine duration and
-start-window presets (`3h Blitz`, `High intensity`, `Live Drop Now`, `Peak Traffic`), the header, and
-the field labels and hints. That is also where the number-and-unit formatting question belongs, since
-`3h` is not the same string in German or Japanese.
-
-### Three measurements corrected while working
-
-1. `missing-in-group.cjs` and `measure-feature-groups.cjs` read the **working tree**. The
-   `commerce.auction` group I reported as "nine keys, English-only in the maintained catalogue" does
-   not exist at HEAD at all — it is another lane's uncommitted work. Both statements are true of the
-   tree they were run against, and only one of them is true of the committed tree. Any number from
-   those tools now needs the tree it came from named.
-2. The lint delta on this screen (+3 `no-literal-string`, +1 missing `accessibilityHint`) is not
-   mine. Linting HEAD's copy and the working copy under the same config: HEAD is 1,473 lines, the
-   working copy 1,543. The added findings are the other lane's bid-step field
-   (`keyboardType="decimal-pad"`, `<Text>Minimum bid step</Text>`). Mine: 0 new findings on the new
-   test, and no new findings from the two lines changed in the screen.
-3. A screen's flat-table key count understates its copy surface. The migration list said
-   CreateAuctionScreen had 11 strings; it had 12 user-facing messages, one with no key anywhere, plus
-   9 preset labels, a header, field labels and hints. The next migration is scoped from the file, not
-   from the key list.
-
-### A breakage worth recording
-
-`frontend/src/i18n/locales/zh.json` was found at **zero bytes** in the working tree. It surfaced as
-`Error: EOF while parsing a value at line 1 column 0` when the new test file imported the i18n module
-— the app loads every catalogue at startup, so a truncated catalogue is not a test problem, it is a
-boot problem. It was rebuilt from HEAD plus this round's keys. `git diff HEAD` showed no other change
-to `zh.json`, so nothing that was only in the working copy survived it; if another lane had zh work in
-progress, it is gone and this is the record of that. My own re-serialising tool was as likely a cause
-as anything else, which is why the staging for this round is a text insertion into HEAD's file rather
-than a re-serialised one: the committed blobs are +15/−0 in each of the thirteen, with no collateral
-line changes.
-
-### Gate state, measured against the working tree
-
-`tsc` 0. Suite 223 files, **3,653 passed | 2 skipped**. eslint: 0 findings on the new test. i18n
-usage gate: 0 defaulted, 0 wrong-namespace, 194 pre-existing hardcoded-copy findings unchanged — and
-currently **6 unresolved lookups and 5 new hardcoded labels**, whose files are untracked
-(`components/orders/OrderHoldNotice.tsx`, `order.holdBuyerLapsed`) and belong to the other lane's
-in-progress work, not to this changeset. The staged tree contains none of those files. Visual gates
-P0 14 unchanged. `i18n:parity` unchanged at 9,832 — expected, and worth stating: parity counts keys
-missing from some locale, so translating a feature in all thirteen at once does not move it. The
-number this work moves is the legacy table: 2,074 → 2,063.
-
-### Not verified
-
-No device is connected. That a Spanish or Japanese user now sees Spanish or Japanese on this screen is
-inferred from the namespace the file reaches and the languages that namespace holds. Strong inference,
-not a screenshot. Nothing about this screen's rendering, RTL behaviour or font scale was observed.
-
-### Next
-
-The auction creator's visible copy as one unit (9 presets + header + labels + the bid-step error),
-then `SellScreen` + `useSellScreenActions` (39 flat-only keys), then `ManageListingScreen` (87).
-Separately: the 609 shadowed entries, which mostly need a call wired rather than copy authored.
-
-## 15 October 2026 — round 43: the labels were already translated, and a second i18n runtime was ignoring them
-
-### What shipped
-
-Five strings the app had already translated into thirteen languages were being written out as literals
-inside the conversation composer — so a screen-reader user heard English in a conversation whose
-messages were translated:
-
-| literal | key that already existed 13/13 |
-|---|---|
-| `accessibilityLabel="Undo message deletion"` | `messaging.conversation.undoMessageDeletion` |
-| `<Text>Undo</Text>` (visible) | `messaging.conversation.undo` |
-| `accessibilityLabel="Dismiss suggested replies"` | `messaging.suggestedReplies.dismiss` |
-| `accessibilityHint="Hides suggested replies for this conversation"` | `messaging.suggestedReplies.dismissHint` |
-| `accessibilityHint="Open agent management"` | `messaging.agentPicker.openManagement` |
-| `"New messages"` — as the label **and** as the divider's visible text | `messaging.conversation.newMessages` |
-
-No copy was authored for those six. The fix was to call the copy that exists. For the unread divider,
-one key now feeds both the visible text and the accessibility label, so what you see and what you are
-told cannot drift apart - which is what WCAG 2.5.3 asks for, and what two independent literals could
-not guarantee. The Undo control keeps its visible "Undo" inside the longer announced phrase, so the
-label still contains the name on screen.
-
-**The agent indicator was the real defect.** [ChatComposer.tsx](frontend/src/components/chat/ChatComposer.tsx) built
-its own grammar:
-
-```
-deployedAgents.length === 1
-  ? `${deployedAgents[0].name} is active. Tap to manage agents.`
-  : `${deployedAgents.length} agents are active. Tap to manage agents.`
-```
-
-Two template strings, an English ternary, no other language, and a count the app pluralised by hand.
-It is now `msg('agentPicker.activeAgents', { count })` resolved by the language runtime, with 27 forms
-authored across thirteen languages and assigned by `Intl.PluralRules` rather than by me: Arabic gets
-`one/two/few/many/other` (وكيلان نشيطان for two, `{{count}} وكلاء نشطون` for three to ten,
-`{{count}} وكيلًا نشطًا` for eleven or more), Russian gets `one/few/many/other` and no `_two` it
-cannot use, Chinese, Japanese, Korean and Indonesian get `_other` only because that is the single
-category their grammar has, and no language carries a form it will never read. The singular names the
-agent; the plural counts them. [conversationComposerA11yCopy.test.ts](frontend/src/__tests__/conversationComposerA11yCopy.test.ts)
-(24 assertions) fills each form's slots the way the runtime would and compares whole sentences, so a
-fallback to English or to another category's text cannot pass as the right form.
-
-### The finding that outranks the change
-
-[index.ts:3171](frontend/src/i18n/index.ts:3171) says, in the codebase's own words:
-
-> Consumers that import `t` from `../i18n` will get the legacy function for now; new code should
-> import from `../i18n/i18n` to use the i18next-backed version with ICU plurals, device locale
-> detection, and RTL support. … The legacy `t` function is kept for backward compatibility — it's used
-> by **8 files** that haven't been migrated yet.
-
-The legacy `t` is a single-brace substitution: `template.replace(/\{([^}]+)\}/g, …)`
-([index.ts:3163](frontend/src/i18n/index.ts:3163)). No plurals, no CLDR, no device locale.
-
-Measured, that "8 files" is wrong by a wide margin. `import { t … } from '../i18n'` appears in **59
-source files**, 3 of them tests — **56 production files**, including [SellScreen.tsx](frontend/src/screens/SellScreen.tsx:35),
-[TradeScreen.tsx](frontend/src/screens/TradeScreen.tsx:68), [MyOrdersScreen.tsx](frontend/src/screens/MyOrdersScreen.tsx:42),
-[ItemDetailScreen.tsx](frontend/src/screens/ItemDetailScreen.tsx:60), the whole `hooks/orderdetail/*` set and
-both files in this changeset. The app does not have one i18n runtime with a few stragglers; it has
-two, and the majority of copy-consuming code is on the one without plural grammar. That is why a
-screen can be "translated" and still get its grammar wrong, and it is the reason the migration list in
-round 41 was the right list for the wrong reason: the number to drive down is not only legacy *keys*,
-it is legacy *callers*.
-
-### A guard that did its job, and its own flaw
-
-`pluralFormCompleteness.test.ts` (written in round 40) failed 13 cases this round. It named four
-plural bases that exist in English only and are not mine: `liveSeller.lot.bidCount_*`,
-`liveSeller.lot.queue_*`, `support.events.evidenceSummary_*`, `support.orderSupport.photoAttached_*` —
-another lane's uncommitted new namespaces. Its "names the incomplete ones rather than letting the list
-grow unseen" assertion went from 5 known-incomplete to 9. That is the test behaving exactly as
-intended: new English-only plural copy became a named failure before it shipped.
-
-The instrument has a defect worth recording: several entries appear twice in its message
-(`bidCount_other` listed twice per language), so its counts overstate. Fix before it is used as a
-measure. My own `activeAgents` group is not named in the failure list, which is independent
-confirmation the 27 forms are complete by that rule too.
-
-### Four red test files, none of them this changeset
-
-Full suite: **4 files / 34 tests failing, 3,765 passing, 2 skipped** (231 files). All four are in the
-live-stream-seller area, and the failure text is the interesting part:
-
-```
-AssertionError: expected 'lot.fallbackTitle | £52.00 | lot.stat…' to contain 'High bid · 2 bids'
-```
-
-The panel is rendering **key names as text**. `t('liveSeller')` is not an accepted namespace in
-[useSellerBroadcast.ts](frontend/src/hooks/livestream/useSellerBroadcast.ts:67), [useSellerListings.ts](frontend/src/hooks/livestream/useSellerListings.ts:17)
-or [useSellerLotControls.ts](frontend/src/hooks/livestream/useSellerLotControls.ts:52), so the new keys do not
-resolve, and a user would see `lot.fallbackTitle` where a lot title should be. That is the same defect
-class as everything else this session has been chasing, arriving unannounced in another lane's
-in-progress work. It is theirs to fix; this log is where it gets recorded.
-
-Two more structural findings from the same run. [i18n.ts:305](frontend/src/i18n/i18n.ts:305) and
-[useAppTranslation.ts:28](frontend/src/i18n/useAppTranslation.ts:28) are red because **the namespace union is
-maintained twice and has drifted** — one list contains `looks` and `exploreCollection`, the other does
-not. Two hand-maintained copies of the same list will keep producing exactly this class of error;
-deriving it once from the catalogue keys is the fix, and it belongs in a changeset of its own.
-Separately, [ListingSuccessScreen.tsx:192](frontend/src/screens/ListingSuccessScreen.tsx:192) asks for an icon
-named `clock` from a union of 1,339 icon names that does not include it — an icon request that cannot
-render. Cross-lane file, so it goes on the shared list rather than into someone else's work.
-
-### Gate state, with attribution
-
-`check-i18n-usage` on the working tree: 38 namespaces / 5,344 resolvable keys (33 / 4,486 at the
-start of the session — most of that growth is the other lane's, my part is 27 keys);
-**hardcoded-copy 199 across 54 files → 168 across 46 files**; dead keys 6 → 1; 0 defaulted, 0
-wrong-namespace. Of that 31-finding drop, six literals in two files are mine: `ChatComposer.tsx` no
-longer appears in the gate at all, and `ChatMessageItem.tsx` is reported as *mid-migration* — 3 keys
-asked, 2 to repoint, 1 to write - the honest remaining state of that file. `ChatComposerBar.tsx:236`
-("Send message" / "Sending message") and `ChatMessageItem.tsx:377` ("Deselect message") still have no
-key with that wording in any catalogue: authored work, not rewiring.
-
-`tsc` is red (5 errors, all in `i18n.ts`, `useAppTranslation.ts`, `ListingSuccessScreen.tsx`);
-0 findings on my new test file; the pre-existing lint findings on `ChatComposer.tsx` include a visible
-one the gate cannot see — `message="You are offline. Messages will be sent when you reconnect."` at
-line 319. **The gate only scans accessibility labels and hints**, so a literal user-facing message in a
-file that translates everything else passes it. That is a coverage hole to close, not a clean file.
-
-Staged delta, measured with `git diff --cached`: +156 test, +10/−8 and +5/−2 in the two components,
-and 1-5 insertions with **zero deletions** in each of the thirteen catalogues — HEAD's text plus my
-lines, because `en.json` in the working tree currently carries +1,405/−30 of someone else's unfinished
-work and that must not ride along.
-
-### Instruments corrected while working
-
-`git diff HEAD --numstat` again reported the working tree (54/35 per locale) where the truth was in
-`--cached` — the second time this week, so it is a standing rule, not a one-off mistake. My first
-version of the new test read plural forms as a nested object when they are stored as sibling keys, and
-read "found nothing" as "copy is missing". My "no unreachable plural form" rule was wrong about
-`_other`: it is the runtime's fallback, and Russian selects `other` only for fractions — the rule is
-now precise about which exception is legitimate and why. My single-brace placeholder detector matched
-the inner brace of `{{name}}`. `add-keys.cjs` printed "13 catalogues x 5 keys = 65 strings" for the
-27 strings it actually wrote; the number it prints is not the number it produced, so every count in
-this log came from a second instrument.
-
-### Not verified
-
-No device is connected. That a Turkish or Japanese screen-reader user now hears Turkish or Japanese on
-these controls is inferred from the keys resolving through the i18next runtime and from thirteen
-languages holding those keys. No announcement was heard; no RTL layout was rendered; no TalkBack or
-VoiceOver behaviour was observed. One honest asymmetry, recorded rather than hidden: for Chinese,
-Japanese, Korean and Indonesian there is no singular category, so one deployed agent is announced as a
-count rather than by name.
-
-### Next
-
-Extend the a11y gate beyond labels and hints to visible message props and children, so a file cannot
-pass it while printing an English sentence. Derive the namespace union once, from the catalogue keys,
-instead of maintaining it in two files. Then the liveSeller/live-stream seller keys that currently
-render as raw key names, and the standing migration order: `SellScreen` + `useSellScreenActions`,
-`ManageListingScreen`, and the 56 files on the legacy renderer.
-
-## 15 October 2026 — round 44: a change I reverted, and the legacy table's real size (3,081 declarations, 2,076 keys)
-
-### What I tried, measured, and undid
-
-`src/i18n/i18next.d.ts` is the type augmentation that makes a mistyped translation key a compile
-error instead of text on screen. It declares `interface CustomTypeOptions.resources` by writing out
-every namespace:
-
-```ts
-resources: {
-  translation: typeof EN_TRANSLATIONS;
-  common: (typeof flattenedResources)['common'];
-  home: (typeof flattenedResources)['home'];
-  … forty more lines …
-  liveSeller: (typeof flattenedResources)['liveSeller'];   // line 41
-  …
-  liveSeller: (typeof flattenedResources)['liveSeller'];   // line 59
-}
-```
-
-`locales/index.ts:65` already derives that set — `export type AppNamespace = keyof typeof enJson`,
-with `FlattenedResources` mapped over exactly those keys. So the augmentation is a hand-written copy
-of something the type system already has, it has to be edited every time a namespace is added, and the
-last time someone edited it they wrote `liveSeller` twice. That is worth knowing.
-
-I replaced the copy with a derived version and measured it against the untouched source tree, both
-variants seconds apart, only the `.d.ts` differing:
-
-| `i18next.d.ts` | tsc errors |
-|---|---|
-| HEAD's hand-written list | **32** |
-| my derived version | **102** |
-
-So the change made the app worse by 70 type errors and I reverted it. The reasoning that sold it — "a
-copy of a derived set will drift, so derive it" — is still true, but it was not enough: in this tree
-the derived form changed how i18next's own `ParseKeys`/`Namespace` inference behaved for callers, and
-70 files that compiled began to fail. I do not have a verified mechanism for why, and I am not going
-to assert one. The lesson is the one this session keeps relearning: **an argument for a change is not
-evidence for it.** Same tree, same command, two runs, one file differing — that is the smallest
-honest experiment, and it said no. The duplication finding stands; the fix is not finished.
-
-### The legacy table is a third duplicates
-
-`.flagship/w71/legacy-duplicate-keys.cjs` counts declarations in `src/i18n/index.ts` by key name:
-
-| | HEAD | staged/working copy |
-|---|---|---|
-| key declarations | **3,081** | 3,279 |
-| distinct keys | **2,076** | 2,247 |
-| keys declared more than once | **335** | 362 |
-| redundant declarations | **1,005 (32.6 % of the table)** | 1,032 |
-
-In a JavaScript object literal the **last** duplicate wins. Every earlier one is copy the app cannot
-reach while still looking, in the source, like copy that is in use. Under my parser 333 of the 335
-pairs carry identical text (harmless bloat); two do not (`listing.create.titlePlaceholder`,
-`commerce.bid.outbid`). TypeScript's own comparison is stricter than mine: the working tree produces
-**27 TS1117 errors** — "an object literal cannot have multiple properties with the same name" — which
-means 27 keys are declared twice with values that differ in type. For those, which sentence a user
-sees depends on the order the file happens to be written in. That is not a tidiness problem, it is a
-copy-integrity problem, and it is the concrete thing to fix next.
-
-Attribution is clean: `git status` shows `M frontend/src/i18n/index.ts`, HEAD has 335 duplicated keys
-with no TS1117 errors, and the working copy has 362 with exactly 27 conflicts — the 27 are the other
-lane's uncommitted additions, not the committed state, and not mine to rewrite. HEAD's 335 identical
-duplicates *are* mine to remove: 1,005 dead declarations, mechanical, and worth a changeset of its own
-with a guard test proving the reachable copy is unchanged.
-
-### Two of my own earlier numbers were wrong
-
-Round 42's log says the legacy table went "2,074 → 2,063". Both figures came from a grep that counted
-lines matching one shape of declaration. The measured truth at the same commit is **3,081 declarations
-covering 2,076 distinct keys**; before round 42's removal it was 3,092 / 2,087. The migration I did
-remove 11 declarations and 11 keys, which is exactly what I claimed it did — but every total I have
-quoted about the legacy table has been a line count, not a key count, and the gap is 1,005 entries.
-Any plan built on "2,074 strings" was built on a number 33 % too small. The `.flagship/w69/find-duplicated-copy.cjs`
-split (510 asked / 609 shadowed / 955 neither) summed to 2,074 and is measuring the same inflated
-set; its classes are still useful, its totals are not.
-
-The i18n core is red in both variants of the augmentation — `index.ts` (27 TS1117), `i18n.ts` (2),
-`useAppTranslation.ts` (1) — and `git grep notifications HEAD -- frontend/src/i18n/i18n.ts` finds
-nothing, so whatever union `i18n.ts:305` is passing to `getFixedT` includes a name that HEAD's
-`i18n.ts` does not contain. I could not attribute that in the time I had; it stays open. I also
-misread two earlier tsc outputs as showing two different namespace unions when the text was elided
-(`… 15 more …`) — that claim is withdrawn.
-
-### Standing state, measured this round
-
-Full suite as of the last complete run: **3,765 passing / 34 failing across 231 files**, all four
-failing files in the live-stream-seller area and all caused by code that renders key names as text.
-That finding is unchanged by this round. `i18next.d.ts` is back to HEAD's content in both the index
-and the working tree; nothing from this round is committed except this record.
-
-### Not verified
-
-No device, again. Nothing about rendering was observed this round. The 102-error measurement is a
-type-checker result on a tree that other work is actively changing — the two runs were minutes apart
-and only the `.d.ts` differed, which is the strongest form available here, but a tree under concurrent
-edit is not a stable baseline and the absolute counts should not be read as a property of the branch.
-
-### Next, in order
-
-1. Remove HEAD's 335 identical duplicate declarations (1,005 lines) from `src/i18n/index.ts` with a
-   guard test proving every distinct key keeps its reachable value. This is mechanical, safe, and it
-   makes every future count about the legacy table trustworthy.
-2. Then the 27 keys whose duplicate declarations disagree — those need a decision about which sentence
-   is correct, made with the other lane rather than unilaterally.
-3. Then the `i18next.d.ts` duplication, approached as "make the augmentation derive without changing
-   caller inference", with the same-tree A/B as the gate: it ships only if the error count goes down.
-4. Then the standing migration order: `SellScreen` + `useSellScreenActions`, `ManageListingScreen`, and
-   the 56 files calling the legacy renderer, which is where the raw-key rendering defects come from.
-
-## 15 October 2026 — round 45: the copy gate could only see what a screen reader is told, not what a person reads
-
-### What shipped — `0c8af20c`, +108/−2, `frontend/scripts/check-i18n-usage.mjs`
-
-The gate's own header declares its scope: `A11Y_PROPS = ['accessibilityLabel', 'accessibilityHint',
-'accessibilityValue']` ([check-i18n-usage.mjs:290](frontend/scripts/check-i18n-usage.mjs)). It had
-never looked at visible text. That is how round 43 found `message="You are offline. Messages will be
-sent when you reconnect."` at [ChatComposer.tsx:319](frontend/src/components/chat/ChatComposer.tsx:319)
-through lint instead of through the gate: a file that localises its labels can print an English
-sentence and pass.
-
-The gate now has a second class, `visible-copy`, covering the three ways text reaches a sighted user:
-
-- `<Text>a sentence</Text>` - plain literals only; anything with a brace or a nested element is
-  assembled at runtime and belongs to the existing assembled class, not this one.
-- The fifteen props whose string value is rendered: `placeholder`, `title`, `alt`,
-  `contentDescription`, `message`, `helperText`, `errorText`, `emptyMessage`, `ctaLabel`,
-  `actionLabel`, `confirmLabel`, `cancelLabel`, `submitLabel`, `dismissLabel`, `description` - both
-  `prop="…"` and `prop={ … }`, with the same stripping of translate calls the a11y class uses.
-- Sentences pushed straight to a surface: `Toast.show`, `ToastAndroid.show`,
-  `announceForAccessibility`, `show`, `alert`.
-
-Everything that makes the class trustworthy was reused rather than invented: the house's own
-`isCopyWording` filter (the same exclusions the lint rule is configured with, so `'editBanner'`,
-`'search'`, colours and dotted identifiers are not treated as copy), the same actionability scope -
-only files that already translate some of their copy - and the same `keyForWording` lookup, so a
-finding says *call the key you already have* rather than *write more copy*.
-
-### What it found, and why the numbers are transient
-
-Run against the working tree, which is what the gate reads:
-
-> **323 visible literals across 46 files; 37 of them already have a translated key that the code does
-> not call.**
-
-Top of the list: `CreateAuctionScreen.tsx` 52, `ui/BidSheet.tsx` 33, `PrivacySettingsScreen.tsx` 27,
-`TradeScreen.tsx` 23, `ListingAnalyticsDetail.tsx` 22. Examples the gate can already resolve:
-
-```
-- src/components/ui/BidSheet.tsx:893 title "Done" -> t('common:buttons.done')
-- src/components/ui/BidSheet.tsx:954 title "Try again" -> t('checkout.tryAgain')
-- src/screens/PrivacySettingsScreen.tsx:134 title "Privacy & safety" -> t('settings:rows.privacySafety')
-```
-
-`common.buttons.done` was verified present in 13/13. `checkout.tryAgain` is a **legacy-table** key -
-present in 1/13 - so wiring it would be a lateral move, not a translation; that distinction is the one
-this session keeps having to make, and the gate now prints it.
-
-**No copy was changed this round.** `git status` shows `M BidSheet.tsx` and `M PrivacySettingsScreen.tsx`
-- both are in the other lane's in-progress work, and the rule that kept me out of `index.ts` last
-round applies here: a literal fix in a file someone else is mid-edit through is a collision waiting to
-happen. The class exists now; the fixing is sequenced.
-
-### A namespace in one language, and an instrument that could not represent it
-
-`grep '^  "(notifications|listingSuccess)": \{'` across the thirteen catalogues returns one match:
-**`notifications` exists in `en.json` and in no other language.** A whole new namespace, English-only,
-uncommitted. It also broke the audit:
-
-```
-TypeError: Cannot use 'in' operator to search for 'error.loadFailed' in undefined
-    at holds (frontend/scripts/check-i18n-usage.mjs:520)
-```
-
-The gate models namespaces as a single table set and assumes every namespace exists everywhere. I made
-the lookup tolerate a missing table, which stops the crash and produces a *wrong* number: in the same
-run, `dead` went from 1 to **720** and the namespace count from 38 to 30, because keys that live only
-in the tables my guard now treats as absent get reported as unresolvable. **720 is not a property of
-the app.** The correct fix - namespace tables per language, so a half-added namespace is reported as
-half-added instead of collapsing eight namespaces - is the next item, and the guard is labelled as a
-guard, not a fix.
-
-### The gate now says which tree it measured
-
-Third time this session a count turned out to describe a half-finished edit rather than the branch:
-`missing-in-group` in round 42, `git diff` without `HEAD` in round 43, and now the gate's own
-catalogues - it printed 38 namespaces / 5,344 keys in one run and 30 / 4,786 minutes later, with
-nobody editing the gate in between. So the run begins with:
-
-> `measured: the working tree, 441 paths differ from HEAD, including the English catalogue itself -
-> counts here are transient`
-
-Two smaller things worth recording: my per-file grouping printed `file,file 0` because
-`Set.prototype.entries()` yields `[value, value]`, caught on the first run and rebuilt with a `Map`;
-and `execSync` was used before it was imported. The class was only correct after both were fixed.
-
-### Cross-lane state, for the record
-
-441 paths differ from HEAD, and the front of that list is backend work: `routes/auctions.ts`,
-`routes/coOwn.ts`, `routes/chat.ts`, `routes/feed.ts`, `lib/ledgerKindContract` tests,
-`coownVerificationDemands`, `auctionLifecycleClosure`, `notificationEventRegistry`, `savedLists`. That
-is the integrity-critical half of the mission being worked on, uncommitted. `frontend/src/i18n/index.ts`
-still carries the other lane's additions (3,279 declarations / 2,247 distinct keys against HEAD's 3,081 /
-2,076), so the 1,005-line duplicate removal described in round 44 still has to wait for that file to be
-quiet.
-
-### Not verified
-
-No device. The visible-copy class is a static claim about source text: that these strings are rendered,
-from the shape of JSX and props, not from pixels. Nothing was screenshotted, and no count in this entry
-is a property of the committed branch.
-
-### Next, in order
-
-1. Namespace tables per language in the gate, so a partial namespace is measured as partial and the
-   `dead` count stops lying when one appears.
-2. The 37 visible literals that already have translated keys, taken in files that are clean at the time
-   of the edit - starting with `ui/BidSheet.tsx:893` once it is quiet.
-3. `ListingSuccessScreen.tsx:192` and `:198` ask for an icon named `clock`, which the 1,339-name icon
-   union does not contain - a control whose icon cannot render. Their file; recorded, not edited.
-4. The legacy table's 335 duplicate declarations (1,005 redundant lines) as soon as `index.ts` is not
-   mid-edit.
-5. Then the standing migration order: `SellScreen` + `useSellScreenActions`, `ManageListingScreen`, and
-   the 56 files on the legacy renderer.
-
-## 15 October 2026 — round 46: nine translation scopes the source reaches that no catalogue provides, and a migration running ahead of its copy
-
-### What shipped — `3bdbf63e`, +25/−0, `frontend/scripts/check-i18n-usage.mjs`
-
-A new class in the copy audit: **unbacked-namespace** - a file whose translation scope names a
-namespace no catalogue provides. The reason it is a separate class is that the alternative description
-is meaningless. When the scope itself is absent, *every* key call in that file resolves to its own
-name, so counted per key it is a thousand defects and counted per (file, namespace) it is one. It is
-also the thing that made the audit throw last round: the lookup was asking a namespace set derived
-from the source for a table derived from `en.json`, and the two disagreed.
-
-Measured against the working tree:
-
-> **45 (file, namespace) pairs across 9 namespaces.**
-> `offers` 13 files · `filters` 11 · `browse` 6 · `closet` 5 · `feed` 5 · `pulseFeed` 2 · `looks` 1 · `share` 1
-
-### The measurement I nearly got wrong
-
-My first reading was "these areas render raw key names". That was an inference from the scope being
-absent, and it needed two more instruments before it was true or false.
-
-First: is this a half-finished edit or the committed app? `.flagship/w72/head-namespaces.cjs` lists the
-top-level namespace set of every catalogue at HEAD and in the working copy:
-
-```
-HEAD     en: 26 namespaces    reached-but-absent: offers, filters, browse, closet, feed, pulseFeed, looks, share
-WORKTREE en: 29 namespaces    reached-but-absent: offers, filters, browse, closet, feed, pulseFeed, looks, share
-across all thirteen: offers 0/13 | filters 0/13 | browse 0/13 | closet 0/13 | feed 0/13 | pulseFeed 0/13 | looks 0/13 | share 0/13
-en.json delta (HEAD -> working copy)  added: notifications, liveSeller, support
-```
-
-So those eight names are absent in **all thirteen languages at HEAD** - not an artifact of the tree
-being mid-edit. Second: do the keys fall back into the legacy English table? `git show
-HEAD:frontend/src/i18n/index.ts` declares **55** entries with those prefixes, against hundreds of call
-sites - a handful resolve, the rest have nowhere to go.
-
-Third, and this is where the inference broke: `git grep -E "useAppTranslation|namespaceT" HEAD --
-components/filters/FilterFooter.tsx screens/BrowseScreen.tsx` returns **nothing** (exit 1). At HEAD
-those files have no namespaced hook at all - they are on the legacy renderer or on no translation
-path. So the calls into `offers`, `filters`, `browse`, `closet`, `feed` are **new in the working
-tree**: the migration onto namespaced hooks is in progress and has run ahead of the copy that has to
-sit under them. The raw-key rendering is real, but it is a risk being created right now, not a
-long-standing state of the branch. `share` is the clearest case - `components/share/ShareCard.tsx` is
-`??` untracked, calls `useAppTranslation('share')`, and asks for `card.shopA11y`, `card.listingA11y`,
-`card.soldCount`, which exist in no language.
-
-That is worth stating plainly because it is the failure mode this mission is most exposed to: a
-migration that changes the call sites before the copy exists *compiles green and renders key names*.
-The audit now measures it directly, in every run.
-
-### What I did not do, and why
-
-No copy was written and no call site was edited this round. Every file in those nine areas is ` M` -
-`components/filters/` (11 modified), `components/offers/` (10 modified plus a new `offerChains.ts`),
-`components/browse/`, `components/closet/`, `components/home/` (three untracked feed files),
-`BrowseScreen.tsx`, `ClosetScreen.tsx`, `HomeScreen.tsx` - and `ShareCard.tsx` is untracked. The key
-names those files request are still moving, so authoring a namespace against them today would be
-writing copy against a moving target and colliding with the lane that is moving it. The three copy-fix
-candidates from last round (`ui/BidSheet.tsx:893 title "Done" -> common.buttons.done`, verified
-13/13, `BidSheet.tsx:954`, `PrivacySettingsScreen.tsx:134 -> settings.rows.privacySafety`) are still
-` M` and still wait.
-
-The next implementation unit is now sharper than it was yesterday: when `components/filters/` and
-`components/offers/` settle, the namespaces those files already reach have to be authored - and where
-the wording already exists in a maintained group, that is a move, not new writing.
-
-### Standing state, measured this round
-
-458 paths differ from HEAD. The gate's own counts in that tree are transient by its own
-announcement (`measured: the working tree, 458 paths differ from HEAD, including the English catalogue
-itself`): 638 dead, 21 wrong-namespace, 323 visible literals across 46 files with 37 already holding
-translated keys, 30 namespaces / 5,044 resolvable keys. Two rounds ago the same gate read 38
-namespaces / 5,344 keys with nobody editing the gate between the runs. The `holds` guard I added
-last round is still a guard, not a fix - a namespace present in one language is still collapsed to
-"absent", which is why `dead` swings.
-
-### Not verified
-
-No device, still. Nothing in this entry is a screenshot or a rendered observation: "renders key names"
-is a statement about i18next resolution rules applied to measured key sets and measured call sites, not
-about pixels. The 45-pair figure is a property of the working tree; the 0/13 namespace absence is a
-property of HEAD; the fact that HEAD had no namespaced hook in those files is a `git grep` result.
-
-### Next, in order
-
-1. Namespace tables per language in the gate, so a namespace in one language measures as partial
-   instead of collapsing the `dead` count.
-2. When `components/filters/` and `components/offers/` are quiet: author the `filters` and `offers`
-   namespaces for the keys those 24 files already call, preferring wording that already exists in a
-   maintained group over new writing, in all thirteen languages.
-3. The 37 visible literals that already have translated keys, in files clean at the time of the edit.
-4. The legacy table's 335 duplicate declarations (1,005 redundant lines) when `index.ts` is quiet.
-5. Device verification, which has not happened for any of this work.
-
-## 15 October 2026 — round 47: the i18n core had been red for weeks because a hand-written type list and the catalogues disagreed
-
-### What shipped — `11418bca`, +3/−0, `frontend/src/i18n/i18next.d.ts`
-
-```
-      aiListing: (typeof flattenedResources)['aiListing'];
-+     notifications: (typeof flattenedResources)['notifications'];
-+     liveSeller: (typeof flattenedResources)['liveSeller'];
-+     support: (typeof flattenedResources)['support'];
-```
-
-Three lines. Before and after, same tree, minutes apart:
-
-| | tsc errors | errors in `src/i18n/i18n.ts` + `useAppTranslation.ts` |
-|---|---|---|
-| before | **161** | 3 |
-| after | **156** | **0** |
-
-The errors were these, and they had been in every type-check I have run for many rounds:
-
-```
-src/i18n/useAppTranslation.ts(28,39): error TS2322: Type '"search" | "auth" | … | "support"'
-    is not assignable to type '"search" | "auth" | "profile" | "home" | "commerce" | "listing"
-    | "share" | "settings" | "feed" | "report" | "filters" | "creator" | "coOwn" | "offers" …'
-src/i18n/i18n.ts(305,35): error TS2345: Argument of type '[null, "search" | … | "notifications" …]'
-```
-
-Read the two unions against each other and the cause is right there: the first is `AppNamespace`,
-derived at [locales/index.ts:65](frontend/src/i18n/locales/index.ts:65) from `en.json` and containing
-`notifications`, `liveSeller`, `support`. The second is `Namespace`, produced by the hand-written
-`resources` list in `i18next.d.ts`, which contains `share`, `feed`, `filters`, `offers`, `browse`,
-`closet` - and not those three. The same set is maintained twice, by two different means, and they had
-drifted in both directions.
-
-`.flagship/w73/namespace-augmentation.cjs` measures the disagreement instead of reading it off elided
-tsc output (which is how I got this wrong twice before):
-
-```
-derived from en.json: 29    present in at least one language: 29    asserted in i18next.d.ts: 33
-asserted but in NO catalogue: feed, share, browse, filters, offers, closet
-in a catalogue but NOT asserted: notifications 1/13, liveSeller 1/13, support 1/13
-```
-
-The three the type rejected are exactly the three the other lane has just added to the catalogues. That
-is the whole defect, and it is fixed: the derived union is now assignable to the asserted one, so the
-i18n runtime type-checks.
-
-### Round 44's unexplained regression is now explained
-
-I tried deriving `i18next.d.ts` from the catalogues, measured 32 errors becoming 102, and reverted it
-without a mechanism. The mechanism is the line above beginning `asserted but in NO catalogue`. The
-hand-written list is **wider** than the derived set: it asserts six namespaces no language provides.
-Deriving the list removes those six from `Namespace`, so every call site that reaches into
-`offers` (13 files), `filters` (11), `browse` (6), `closet` (5) or `feed` (5) stops type-checking -
-forty files, about seventy errors. My derived version was not broken; it was reporting the real gap
-that round 46's `unbacked-namespace` class measures, and I read the higher number as a regression in
-my change rather than as a true statement about the app. The lesson is the same one repeated with
-better instrumentation: a count going up is not the same as a change being wrong.
-
-The correct resolution of those six is copy, not type. Removing them from the augmentation today would
-break the ~40 files the other lane is currently building against them, which is the opposite of a fix,
-so they stay - asserted, measured, and named in the audit as promises without copy.
-
-### Two things this fix does not do
-
-- `notifications`, `liveSeller` and `support` are now type-asserted, but they exist in **1 of 13**
-  languages. They will resolve for an English user and fall through to the key name for the other
-  twelve. Type-correct is not translated; the parity gap is unchanged and is theirs to close.
-- `translation` appears in the script's "asserted but in NO catalogue" list. That is my script's
-  limitation, not a finding: the legacy table lives in `src/i18n/index.ts`, not in a JSON catalogue, so
-  the tool cannot see it. Known and stated.
-
-`src/i18n/index.ts` is still red on TS1117 duplicate-property errors (the first at 2043, 2044, 2045,
-2046, 2059, 2061). Those belong to the other lane's uncommitted additions to the legacy table - 362
-duplicated keys against HEAD's 335 - and are theirs, not mine, for the same reason as before.
-
-### Not verified
-
-No device, again. This is a type-level change with no runtime behaviour: what was verified is a
-type-checker result before and after, in one tree, one file differing. Nothing about rendering was
-observed, and no claim here says the app looks or reads differently.
-
-### Next, in order
-
-1. The six asserted-but-absent namespaces - `offers`, `filters`, `browse`, `closet`, `feed`, `share` -
-   authored as real copy in thirteen languages, taken one area at a time when that area's call sites
-   are quiet. This is the unit that both clears the 156-error tail and makes those journeys speak.
-2. `notifications`, `liveSeller` and `support` to twelve more languages.
-3. The 37 visible literals whose translations already exist, in files clean at edit time.
-4. The legacy table's duplicate declarations when `index.ts` is quiet.
-5. Device verification, which has not happened for any of this work.
-
-## 15 October 2026 — round 48: what the reference apps' resource tables say about region, and the money formatters that ignored the reader
-
-### The benchmark measurement (from the pulled APKs, no device needed)
-
-`.flagship/oct13-rea/arsc-measurements-2026-10-15.json` measures the Android resource tables of the
-reference apps I have on disk. Their `split_config.en` entries:
-
-| app | strings | non-ASCII | `%1$s`-style positional args | locale-qualified resource blocks |
-|---|---|---|---|---|
-| eBay | **18,655** | 1,602 | 1,115 | **en-AU, en-CA, en-GB, en-IE, en-IN, en-MY, en-SG** |
-| Pinterest | 10,323 | 865 | 1,037 | — |
-| Depop | 5,326 | 866 | 538 | **en, en-AU, en-CA, en-GB, en-IN, en-NZ, en-SG, en-US, en-XC** |
-
-Two things follow. eBay's string surface is 3.5× Depop's, which is "marketplace engineering depth" as
-a number rather than an adjective. And **both eBay and Depop treat region as first-class inside a single
-language** - seven and nine locale-qualified English variants respectively. Thryftverse does the
-opposite: `load: 'languageOnly'` discards the region the device reports, so `en-GB`, `en-IN` and
-`en-AU` all collapse to `en`.
-
-Then the code. `git grep -l "toLocale(String|DateString|TimeString)\('en-GB'" HEAD -- frontend/src`
-returns **63 files**. `formatUsd` hard-codes `Intl.NumberFormat('en-US')`. Meanwhile
-`utils/dateFormat.ts`, `utils/numberFormat.ts`, `CoOwnNumericText` and `ItemDetailTrustBlock` take a
-locale or call `getI18nLocale()`. The app has three conventions for the same job and nothing decides
-between them. The internal token - 1ZE - was formatted with `toFixed`, which is dot-decimal and
-ungrouped for every reader in all thirteen languages the app ships.
-
-### What shipped — `b150fdb2`, +119/−7
-
-`formatIzeAmount`, `formatAuctionIze` and `formatCoOwnIze` now format through `Intl.NumberFormat` with
-the reader's language as the default, resolved by `readerLocale()`, which is exported so the default can
-be asserted against the resolution instead of against a guessed locale. `formatFiatAmount` and `formatUsd`
-are deliberately unchanged, and that is a decision rather than an omission: a currency's convention
-belongs to the currency - JPY has no minor unit, INR groups in lakhs, GBP writes £1,234.56 - so money
-keeps the convention of the money. `1ZE` is the platform's own unit and has no national convention to
-inherit, so the reader's language is the only sensible source for how it is grouped. A test asserts the
-USD path still produces `$1,234.50` so that non-change is not quietly undone later.
-
-`src/__tests__/currencyFormattingFollowsReaderLanguage.test.ts`, 10 tests: `1,234.50 1ZE` under English,
-`1.234,50 1ZE` under German, six-decimal precision preserved (`0.000001 1ze` is not silently truncated),
-the auction contract held (two decimals, one uppercase suffix), non-finite values still rendering `— 1ZE`,
-and the default asserted equal to an explicitly-passed `getI18nLocale()`.
-
-`npx vitest run` over the new file plus the two existing money suites: **29 passed (29)**, including
-`vq10a2CurrencyDisplay` (18) and `pricingDisplayModes` (1) - the existing behaviour under English is
-unchanged, which is what a formatting default change has to preserve. eslint: no findings.
-
-### Two things I said this round that were wrong
-
-**Spanish.** I asserted `formatAuctionIze(1234.5, 'es')` would be `1.234,50 1ZE`. It is `1234,50 1ZE`,
-and the code is right: CLDR gives `es` a minimum-grouping of five integer digits, so four digits are
-deliberately not separated while `12345` becomes `12.345,50`. Grouping thresholds differ per locale -
-which is the whole point of not hard-coding one. The test now asserts both cases with that reasoning in
-a comment.
-
-**"The i18n runtime is unreachable from the test harness."** I concluded that from
-`npx jest … → Must use import to load ES Module: expo-localization/…` and briefly wrote it into the
-code as the reason for a guarded `require`. It is wrong. This project's runner is Vitest -
-`package.json:48 "test": "vitest run --dir src"` with `frontend/vitest.config.ts` - and my own earlier
-tests already import `../i18n/i18n` and pass. The failure was an artifact of running the wrong harness,
-and it also made two existing money suites look broken when they are not. The claim is withdrawn, the
-guarded require was replaced with a plain import, and the lesson is to run the project's own command
-before drawing a conclusion about its tooling.
-
-### Attribution, kept honest
-
-The full suite now reports a much larger failing set than the 34 recorded two rounds ago -
-`awayModeOwnerSurface` (6), `chatRepeatBuyerContext` (2), `itemDetailTrustBlock` (3),
-`offerFloorComposer` (2), `discoveryFailureAttribution` (1), `offersLifecycleSurface` (3, one of which
-asserts that `offers` is registered as a top-level namespace in `en.json` - plainly the other lane's
-namespace still being created ✓ corroborating round 46 from their side), plus the known
-`pluralFormCompleteness` and `liveH6Contracts`. I ran the three most formatting-suspect files and every
-assertion diff is `expected false to be true`: boolean render guards, no formatting difference anywhere.
-So these are not produced by my change. I have no same-round baseline from before it, so that is the
-limit of what I claim - the diffs are not mine, and I am not asserting the rest of the suite is
-unchanged.
-
-### Not verified
-
-No device, still, and this one matters more than usual: everything here is `Intl` output measured under
-Node's ICU. A device reports a region as well as a language, and `load: 'languageOnly'` throws that
-region away - so what a real user in Birmingham, Dublin or Mumbai would get has not been observed, and
-the region-argument above is a reading of the references' resource tables plus our own configuration,
-not a rendering measurement.
-
-### Next, in order
-
-1. The 63 hard-coded `'en-GB'` call sites, routed through `utils/dateFormat.ts` and
-   `utils/numberFormat.ts`, which already take a locale - a change about who decides, not about date
-   semantics, taken in files that are quiet at the time of the edit.
-2. Region resolution rather than language-only resolution: keep `languageOnly` for copy lookup, but let
-   formatting use the device's full locale when the chosen language matches it. That is what eBay's
-   seven and Depop's nine regional English variants are for.
-3. The six namespaces asserted by the type and absent from the catalogues.
-4. The 37 visible literals whose translations already exist.
-5. The legacy table's duplicate declarations, and device verification, which still has not happened.
-
-## 15 October 2026 — round 49: the Co-Own ownership counts stopped deciding their own grouping
-
-### What was measured
-
-`grep "\.toLocaleString\('en-GB'"` over `frontend/src/components/coown` returns **31 call sites**.
-`git status` over `components/coown` and `components/wallet` returns seven modified files
-(`CoOwnEducationCard`, `CoOwnPortfolioStorytelling`, `CoOwnRiskDisclosure`, `ConvertAmountStep`,
-`ConvertRateTimestamp`, `ConvertReviewStep`, `WalletTransactionHistory`, `ledgerViewModels`) - and **not
-one of the 31 sites is in any of them** ✓. The whole set belonged to this lane.
-
-Of the 31, **29 are counts of things**: ownership units, order-book sizes and cumulative depth, holder
-counts, chart axis values, chart volume, an appraisal range. Five are a date or a currency amount, and
-those were left alone on purpose - `CoOwnCandleChart:655`, `AssetMarketSection:215`,
-`CoOwnDistributionCalendar:58`, `CoOwnFeeSchedule:38`, `CoOwnTradeComposer:137`. A moment and a GBP
-amount are different decisions from grouping a count, and mixing them into one changeset is how
-formatting migrations usually break something.
-
-`frontend/src/utils/numberFormat.ts` already had the right function: `formatFullCount(value, locale)`,
-documented as "grouped thousands… used in accessibilityLabel so screen readers announce the exact
-number" - and its default was `'en-GB'`. That is where the fix went, not into thirteen files.
-
-### What shipped — `0f5f184c`, 16 files, +151/−39
-
-`formatFullCount` now defaults to `readerLocale()`, and `readerLocale` moved into `numberFormat.ts` as
-the single place that answers "what language is this reader reading in". `utils/currency.ts` imports it
-from there. That removes a duplication **I created one round ago**: last round I wrote a second copy of
-the same helper into `currency.ts`, and one round later it had to be collapsed. The lesson is that a new
-helper should be placed where the next consumer will look for it, not where the first consumer happens
-to live.
-
-29 call sites across 13 files now read `formatFullCount(level.size)` instead of
-`level.size.toLocaleString('en-GB')`, done by a script that parses the value expression to the left of
-each call (balanced parens, brackets, member chains) rather than doing a blind textual replace, skips any
-file that is dirty at run time, prints every replacement, and reports the count. The diff is +2/−1 or
-+3/−2 per file, which is what a mechanical migration should look like in review.
-
-Two deliberate consequences, stated rather than discovered later:
-- A count that is not a count renders `0` instead of `NaN` or `-1`. `formatFullCount` already guarded
-  that; routing the call sites through it inherits the guard.
-- Fractional counts are floored. A quantity of ownership units is a whole thing; the places in this app
-  that genuinely carry fractions are 1ZE amounts, and those go through `formatCoOwnIze` with explicit
-  digit counts. `CoOwnDepthChart` already floored with `Math.round`, so this is the existing intent
-  made consistent rather than a new rule.
-
-### Verification
-
-- `npx tsc --noEmit`: **156 errors, unchanged from the previous measurement**, and **none of them in the
-  13 changed files or in either util**. (The apparent coown matches in the error text are the string
-  `"tradeHub.snapshot.coOwnValue"` inside a key union, not my files.)
-- `npx eslint … --quiet`: **no errors in any of the 16 paths.** The ten remaining findings are
-  `i18next/no-literal-string` on the text *around* the numbers, which were there before this change.
-  They also enumerate real untranslated Co-Own copy - `Vol `, `of `, ` outstanding`,
-  `{units} units × {unitPriceLabel}`, `(N filled)`, `ref <executionRef>`, the `–` between an appraisal
-  range - which goes on the copy queue with file and line attached.
-- `npx vitest run unitCountsFollowTheReader currencyFormattingFollowsReaderLanguage coOwn coown`:
-  **23 files, 374 tests passed**. That set includes `coownAssetDetailRuntime` and
-  `coownGovernanceVote`, which render `AssetOwnershipSection`, `AssetMarketSection`, the open-orders
-  panel and the fail-visible states, and assert their text. Those are the strongest available evidence
-  that the migration did not change what these surfaces say to a reader or to a screen reader.
-- `src/__tests__/unitCountsFollowTheReader.test.ts` (8 tests, new) adds two **source gates**: no Co-Own
-  file may pass a hand-picked locale to group a count, and no Co-Own file may call `formatFullCount`
-  without importing it. A script-written migration across thirteen files fails in exactly those two
-  ways, so the gate asserts the failure modes rather than the happy path. It also asserts that the date
-  and currency call sites are *still* there, so the boundary this changeset drew is not quietly erased
-  by the next one.
-
-### Not verified
-
-Still no device, and this round makes that gap sharper than usual. Every grouping claim here is `Intl`
-output measured under Node's ICU. Two things have not been observed anywhere: what a grouped unit count
-looks like in a right-to-left layout, where the number sits next to Arabic or Hebrew text and an English
-comma-grouped number can read in the wrong order; and what a device's **region** would change, since
-`load: 'languageOnly'` discards it - `en-IN` groups in lakhs and `en-GB` does not, and this app cannot
-currently tell them apart. eBay ships seven regional English variants and Depop nine. That is the next
-unit of work, and it needs the device or at least a locale matrix, not another grep.
-
-### Next, in order
-
-1. Region-aware formatting for the case where the chosen language matches the device language - keep
-   `languageOnly` for copy lookup, use the full device locale for numbers and dates. This is the
-   reference apps' behaviour, evidenced by their locale-qualified resource tables.
-2. The remaining `'en-GB'` call sites outside Co-Own — `git grep -l` measures **63 files at HEAD** —
-   taken only from files that are quiet at the time of the edit, with date and currency formatting kept
-   as their own changesets.
-3. The untranslated Co-Own literals that eslint names, and the six namespaces the type asserts and the
-   catalogues lack.
-4. The 37 visible literals whose translations already exist.
-5. Device verification, which has still not happened in forty-nine rounds.
-
-## 15 October 2026 — round 50: the device's region was already in the object, and nothing was allowed to see it
-
-### The evidence, then the line of code that contradicts it
-
-eBay's shipped APK carries locale-qualified string tables for **en-AU, en-CA, en-GB, en-IE, en-IN, en-MY,
-en-SG**; Depop's carries nine, including `en-XC`. Regional English is a normal part of what those apps
-ship.
-
-`frontend/src/i18n/i18n.ts:116 detectDeviceLocale()` reads `Localization.getLocales()` and returns a bare
-`SupportedLocale` built from `languageCode` - correct for choosing copy, and the region in the same object
-was simply never carried anywhere. `frontend/src/__tests__/setup.ts:283` already mocks a device as
-`{ languageCode: 'en', regionCode: 'GB', languageTag: 'en-GB', calendar: 'gregorian', timeZone:
-'Europe/London' }`: the region and the calendar were available to the app the whole time, and used only
-to decide a language.
-
-### What shipped — `ce985c53`, 6 files, +159/−25
-
-- `getDeviceLanguageTag()` in `i18n.ts`: returns the device's full tag, composing `languageCode` +
-  `regionCode` when a `languageTag` is absent, and returning `null` when there is nothing usable - which
-  is the honest answer rather than a guessed one.
-- `formattingLocaleFor(chosenLanguage, deviceTag)` in `utils/numberFormat.ts`: a pure decision, so the
-  rule can be tested without a device. It uses the region **only when the region belongs to the language
-  being read** - an English reader on an `en-IN` phone gets `en-IN`, a Hindi reader on the same phone
-  gets `hi`, an English reader on a `fr-FR` phone does not borrow France's conventions. Malformed tags
-  fall back to the language; script subtags are preserved (`zh-Hant-TW`, `pt-BR`, `pt-PT`).
-- `readerLocale()` composes the two.
-
-The design line that matters: **copy lookup stays language-only.** There is no en-IN translation to fall
-into, and inventing one would be worse than the gap. Formatting is where the region belongs, and that is
-where it now goes.
-
-Measured, not asserted: `formatFullCount(123456, 'en-GB')` is `123,456` and `formatFullCount(123456,
-'en-IN')` is `1,23,456` - same language, different numbers. `formatFullCount(1234567, 'pt-BR')` is
-`1.234.567`. End to end, `readerLocale()` resolves to `en-GB` through the mocked device and
-`formatFullCount(123456)` returns `123,456` with no locale argument anywhere in the call. 9 new tests;
-the formatting + Co-Own region (`unitCountsFollowTheReader currencyFormatting… coOwn coown`) is
-**24 files / 383 tests passing**.
-
-### A regression of mine that I found late, and why I missed it
-
-`src/__tests__/vq10a19AuctionIzeDisplay.test.ts` had been failing **since last round's grouping change**.
-I did not see it because I truncated the full-suite output at 20 lines and then said "these are not mine"
-about the three files I happened to look at. That was a process failure, not a coincidence: truncating a
-failure list and then drawing an attribution conclusion from the truncated list is exactly the mistake the
-mission warns about.
-
-The two assertions encoded `toFixed`'s ungrouped shape as a contract - `expect('1234567.89 1ZE')` and
-`toMatch(/^\d+\.\d{2} 1ZE$/)` under the heading "produces tabular-numeral compatible output (numeric
-string)". Before changing them I checked what depends on that string. `grep formatAuctionIze` gives three
-UI consumers - `SellerAuctionSummary.tsx:29`, `SellerAuctionRow.tsx:64`, `BuyNowSheet.tsx:300` - and no
-parser, no API payload, no arithmetic anywhere. The "numeric string" shape was an accident of the
-implementation, not a requirement, so the assertions now assert what the app actually owes: two display
-decimals, exactly one uppercase suffix, and grouping that follows the reader - with the reasoning written
-into the test rather than left as a diff.
-
-One latent bug went with it: line 53 did `parseFloat(result.split(' ')[0])`, which on a grouped value
-parses `1,234.56` as `1`. It passed only because that test's number happened to be small. It now strips
-separators, with a comment saying why.
-
-### The measurement instrument was wrong too, and I caught it by not accepting the result
-
-`tsc --noEmit` reported **0** where the same command had measured 156 an hour earlier, and I did not
-accept it. `git log` shows no new commits, so the baseline moved because **the other lane works
-uncommitted** (495 dirty paths): those 156 were dominated by key-union errors in files they are actively
-editing, and their in-flight copy changes them. The single remaining error is
-`src/__tests__/sellOfferFloorDraft.test.ts` (a `PublicationContext` shape), which is theirs.
-
-The "0 in my changed files" line was also an artifact: piping `Tee-Object` output into `Select-String`
-matches the *MatchInfo representation*, so an anchored pattern like `^src/i18n/i18n\.ts` can never match.
-Filtering the raw text instead of the match objects is what actually works. Two instrument bugs found by
-refusing to believe a suspicious number.
-
-### The plural gate caught something real, and I fixed my own noise instead of the finding
-
-`pluralFormCompleteness` went from 1 failing test to 13 because a group of plural sentences was just
-added in `galleria`, `moodboard`, `notifications` and `support` with no plural forms in the twelve
-translated catalogues. **How many is not settled by my instruments**: the suite's own assertion reports 15
-incomplete bases against 7 accepted ones, which says eight new; reading the per-language gap list gave me
-nine distinct bases. The firm claim is *at least eight*, and the eight I can name are
-`galleria.collectionDetail.itemCount`, `moodboard.home.itemCount`, `moodboard.editor.canvasItems`,
-`moodboard.editor.canvasSelected`, `notifications.aggregation.text`,
-`notifications.sections.attentionHint`, `support.case.eventEvidenceCount`,
-`support.orderSupport.photosAttachedToast`. Spanish names 18 distinct entries - some sentences need
-`one`, `many` and `other` in Spanish - and Arabic needs five forms per sentence.
-
-What was wrong was my report, not my finding: the gate pushed the category forms *and* a separate
-`_other` fallback check, and `Intl.PluralRules` selects `other` for some probe counts - so every missing
-fallback was named twice. Nine gaps read as twenty-four. Fixed in `9ef893d5` by asking for
-`reachable(lang) ∪ {other}` once, and sorting the list so the message is stable.
-
-I deliberately did **not** add the new sentences to the accepted `AWAITING_THEIR_SCREEN` list. Adding
-them would launder somebody else's unfinished copy into the baseline and make the gate green for the
-wrong reason. It stays red, and it is red about something true.
-
-Full suite after this round: **6 files / 27 tests failing, 3,873 passing (237 files)**. `vq10a19` is no
-longer among them, and `chatRepeatBuyerContext`, `offerFloorComposer`, `offersLifecycleSurface` and
-`liveH6Contracts` stopped failing as the other lane's copy landed - `offersLifecycleSurface` was asserting
-that `offers` exists in `en.json`, which is exactly what round 46 said was missing. The remaining
-failures are in surfaces they are mid-edit on, plus this gate.
-
-### Not verified
-
-Still no device, and now the distinction is sharper. `readerLocale()` resolving to `en-GB` is a measured
-path **through a mock** in `setup.ts`, not an observed phone. `en-IN` producing `1,23,456` is real `Intl`
-behaviour under Node's ICU and a real CLDR fact, but nobody has seen this app render it on a screen in
-Mumbai. Two concrete open questions: how a grouped number sits next to Arabic or Hebrew text in an RTL
-layout, and what to do with `en-XC` - Depop ships it, and my pairing currently treats it like an ordinary
-region tag, which may or may not be what a reader expects.
-
-### Next, in order
-
-1. The remaining `'en-GB'` call sites in the other 63 files - now that the shared helpers can resolve a
-   region, these are mechanical and safe, taken file by file from whichever are quiet.
-2. Dates through the same region decision (`utils/dateFormat.ts` already takes a locale; the call sites
-   do not pass one), as its own changeset.
-3. The nine new plural sentences, once the namespaces they belong to stop moving.
-4. The six namespaces the type asserts and the catalogues lack, and the 37 visible literals whose
-   translations already exist.
-5. A device, or a screenshot, for the region and RTL behaviour above. Fifty rounds of reasoning about
-   typography and grouping have not been looked at on a screen.
-
-## 15–16 October 2026 — round 51: the app's central date library defaulted to one country, and its own header said not to
-
-### The measurement
-
-`src/components` + `src/screens` contain **87 `toLocaleString/DateString/TimeString('en-GB'…)` call sites
-across 57 files**, and `utils/dateFormat.ts` - the shared library those surfaces are supposed to use -
-carried `const DEFAULT_LOCALE = 'en-GB'` as the default of nine formatters while its header comment said
-"callers should pass the i18n locale from `getI18nLocale()`". A documented convention with nothing
-enforcing it: 87 call sites ignored it.
-
-The split that mattered (which files are safe to touch today) came out wrong at first: the script compared
-git's repository-rooted paths against paths rooted at `frontend/`, so **every file looked clean**. Fixed,
-and the honest picture is `src/screens` 13 clean / 7 contested, `coown` and `coown/asset-detail` 20 sites
-all clean, `charts` 8 sites all clean. A working area now exists; the screens half is partly someone
-else's.
-
-### What shipped
-
-**`787f448e` — one module answers the question.** `src/utils/readerLocale.ts` now owns
-`formattingLocaleFor()` and `readerLocale()`, and `numberFormat.ts`, `currency.ts` and `dateFormat.ts`
-import it. The reason is the one this log argued for two rounds ago: three formatters were asking "what
-locale is the reader in" and getting three different answers, and the helper I created for numbers had
-accidentally become the home for dates and money too. One question, one place.
-
-The shared date library's nine defaults are now `readerLocale()` rather than a constant, and its header
-says what is actually true. `parseServerDate`'s Postgres-timestamp normalisation and
-`formatBusinessDate`'s UTC civil-day contract are untouched, and a test now asserts that the civil-day
-contract survives four different locales - a record date is not an instant, and changing the reader must
-not move it to the previous day.
-
-**`9749073d` — market data asks the reader (17 files, +152/−28).** 28 date and axis-number call sites in
-Co-Own (asset detail, order tape, candle/depth charts, position cards, lockup notices, rights sheets,
-syndicate member and execution lists) and in the shared chart components (axis tick labels, tooltips) now
-resolve the reader's locale instead of being told `en-GB`. **Option sets were left exactly as they
-were** - this changes who decides the locale, not the shape of the string - which is why the migration is
-safe and why the existing rendering tests still pass.
-
-Two things were deliberately *not* changed, and the reason is a position rather than an oversight:
-`CoOwnDistributionCalendar:58` and `CoOwnFeeSchedule:38` format amounts prefixed with £. This app's
-stated rule is that a currency's convention belongs to the currency (JPY has no minor unit, INR groups in
-lakhs, GBP writes £1,234.56), so a GBP amount keeps GBP conventions for every reader. The test suite
-encodes that: the source gate in `marketDatesFollowTheReader.test.ts` fails on any remaining locale
-assumption in market data *unless* it is a currency amount, so the exception is written down rather than
-left to be rediscovered as a bug. App-wide the hard-coded set went **87 → 59 sites in 41 files**.
-
-### Verification
-
-- New `marketDatesFollowTheReader.test.ts` (8 tests): the same instant renders as `15 Oct 2026` under
-  en-GB and `Oct 15, 2026` under en-US - the day/month order is the visible difference - and as
-  `15. Okt. 2026` under Deutsch; a clock reads `21:05` under en-GB and carries `pm` under en-US; German
-  relative time says "vor"; the default equals `readerLocale()`; the business-date civil-day contract
-  holds in `en-GB`, `en-US`, `de` and `ja`; the library contains no `DEFAULT_LOCALE` and no hard-coded
-  locale; and the Co-Own/chart scan names every remaining assumption.
-- `npx vitest run` across the new file plus region, unit-count, currency, all `coOwn`/`coown` and `chart`
-  suites: **25 files, 391 tests passed**. Those suites render `AssetOwnershipSection`,
-  `AssetMarketSection`, the open-orders panel and the fail-visible states and assert their text - so
-  "no change under the current device model" is a measured claim, not an assumption.
-- `npx tsc --noEmit`: **8 errors, none in any file I touched** (measured by filtering raw output lines
-  this time, not match objects). The eight are the other lane's: `moodboard/useMoodboardBoard.ts` and
-  friends referencing `moodboard.hooks.*` keys that are not in the catalogues yet - the same in-flight
-  namespace work the plural gate reported.
-- `eslint --quiet` over `src/utils`, `src/components/coown`, `src/components/charts`: no errors.
-
-### Three mistakes of mine this round, each one found
-
-1. The clean/contested instrument compared `frontend/src/...` against `src/...` and reported everything as
-   safe. Had I used it as it was, I would have edited contested files believing they were quiet.
-2. `git add frontend/src/components/coown` swept in `CoOwnEducationCard.tsx`,
-   `CoOwnPortfolioStorytelling.tsx` and `CoOwnRiskDisclosure.tsx` - the other lane's uncommitted work -
-   into my commit. `git reset --soft HEAD~1`, unstage those three, commit again: **17 files, only mine**,
-   their edits left sitting in the tree exactly as they were. The rule is in this log already; the
-   directory-wide add is how it gets broken in practice.
-3. I truncated vitest output with `Select-Object -First 6` and the summary lines fell past the cut - the
-   exact failure that hid one of my regressions last round. Captured to a file and read from the tail
-   instead. It is the third round in a row this has been the way I find something I missed.
-
-Also mine and caught immediately: I repointed three test files' imports to the new module and missed the
-fourth, which showed up as `TS2459 … declares 'readerLocale' locally, but it is not exported` and one
-failing test. Fixed, re-run, green.
-
-### Not verified
-
-No device, and the gap is now specifically about regions. The en-US, Deutsch, Japanese and pt-BR
-behaviours here are `Intl` under Node's ICU - real CLDR behaviour, measured - but this app has never been
-seen rendering any of it on a screen. `src/__tests__/setup.ts` mocks one device (`en-GB`), so every
-integration claim in this round is a measurement through that mock. A phone in Ahmedabad, one in São Paulo,
-and a right-to-left layout with grouped numbers beside Arabic text remain unobserved.
-
-### Next, in order
-
-1. `src/screens`: 20 clean sites in 13 quiet files, then the 12 in contested ones when they go quiet.
-2. Unify the *vocabulary* of dates rather than only their locale - these surfaces hand-roll option sets
-   while `utils/dateFormat.ts` has considered ones (`formatShortDateTime`, `formatDayLabel`,
-   `formatBusinessDate`). That changes rendered strings, so it belongs in its own changeset with the
-   affected tests moved deliberately, not smuggled into a locale fix.
-3. Consolidate the inline 1ZE formatting (`CoOwnTradeComposer`) onto `formatCoOwnIze`.
-4. The nine new plural sentences and the `moodboard`/`notifications`/`support` keys once they stop moving.
-5. A device or a screenshot, for the region and RTL behaviour above.
-
-## 16 October 2026 — round 52: a device exists, and the cost of a script that re-typed my recollection instead of its own code
-
-### The device, which has been reported as missing for 51 rounds
-
-`adb` is not on PATH, and that is how it came to be reported as unavailable. It was there the whole time:
-`C:\Users\User\AppData\Local\Android\Sdk\platform-tools\adb.exe`. The SDK also has `emulator.exe`, an
-installed `system-images\android-35\google_apis\x86_64`, and an AVD already named **`ThryftverseAudit`**.
-
-The first boot failed for a reason worth recording: I set `ANDROID_AVD_HOME` to `~\.android`, and the
-emulator looks for `ThryftverseAudit.ini` *inside* `$ANDROID_AVD_HOME`, so it must be `~\.android\avd`.
-With that corrected:
-
-```
-emulator-5554   device product:sdk_gphone64_x86_64 … transport_id:1
-ro.build.version.release = 15      ro.build.version.sdk = 35      ro.product.cpu.abi = x86_64
-ro.dalvik.vm.native.bridge = libndk_translation.so     WHPX on Windows 10.0.26200 detected
-skin 1080x2400, 2560 MB, gfxstream + SwiftShader
-```
-
-`native.bridge = libndk_translation.so` means this x86_64 image translates ARM code, so the pulled
-reference APKs are installable. `adb install-multiple` with Depop's `base.apk` +
-`split_config.en.apk` + `split_config.xxhdpi.apk` + `split_config.arm64_v8a.apk` returned **Success**. For
-the first time in this programme a reference app is sitting on a real Android runtime, from the APKs the
-user asked me to work from. That is an observation surface, not a measurement yet: nothing has been
-looked at.
-
-Our own app is buildable in this checkout - `frontend/android` with a Gradle wrapper, JDK 21.0.12.1 LTS -
-so native verification of Thryftverse is reachable, not aspirational. The first `assembleRelease` failed in
-1m09s, and I could not say why because my own `Select-String` filter dropped the diagnosis. Retrying with
-the output written to a file and the `What went wrong` block read in full. (`.env` carries
-`EXPO_PUBLIC_API_BASE_URL=http://localhost:4000`, which on an emulator is the emulator itself; a real
-backend on the host reached at `10.0.2.2` is the next obstacle, not this one.)
-
-### What shipped — `10440b66`, 15 files, +39/−22
-
-22 call sites across the account and transaction surfaces now resolve the reader's locale instead of
-being told `en-GB`: distribution and balance history, the Co-Own asset screen's settled-distribution and
-last-execution dates, the asset leaderboard, price alerts, corporate-action vote dates, seller analytics,
-buyout/verification/support/invite/write-review dates, connected-account dates, sale-receipt and return-case
-dates, and a trade-confirm market clock.
-
-One site was kept on purpose: `TradeConfirmScreen.tsx:565` renders `Reference: £123.45 GBP`. A fiat amount
-with an explicit currency keeps that currency's conventions; that is this app's stated position and it is
-asserted in a test, so it reads as a decision rather than an oversight.
-
-One site needed a judgement a script should not make. `WalletExchangeScreen.tsx`'s `formatRateValue` uses
-`maximumSignificantDigits: 6` with no currency marker near it, so the classifier deferred it - correctly -
-and I decided it by hand: the function's own comment says "Customer rate display". An exchange rate is a
-measurement a customer reads, not somebody else's money, and only the grouping separators change; the
-precision does not. It now follows the reader, with that reasoning in the code.
-
-App-wide the hard-coded set went 59 → **37 sites in 26 files**, and the remaining ones are mostly
-contested files the other lane is editing.
-
-### The mistake, and the instrument that hid it
-
-**My migration script truncated every file it wrote.** It built its output as
-`out += src.slice(cursor, m.index) + replacement` per match and then - in this script only - never
-appended the remainder: the line `out += src.slice(cursor)` was missing. Every file therefore ended
-exactly at its last replaced site. 15 files lost their tails - **5,491 deleted lines** against a diff that
-should have added one import line each.
-
-Three things made it look like somebody else's in-flight work rather than mine: the files were far shorter
-than HEAD (`BalanceHistoryScreen` 25 lines against 324, `CoOwnPriceAlertsScreen` 47 against 502,
-`DistributionHistoryScreen` 61 against 788), each ended mid-expression, and `tsc` reported 57 errors -
-parse errors, `TS1003 Identifier expected` at import-block boundaries - in files I had only touched twice.
-The first thing I wrote in this round's reasoning blamed the shared tree. That was wrong.
-
-What proved it mine, in order:
-1. `git diff --numstat` showed **only my lines as additions** in all fifteen files (2–4 each). A foreign
-   edit would have contributed added lines; there were none. So no other lane's work was lost, and HEAD
-   was a safe restore point.
-2. `sellerAnalyticsAndHubUpgrade.test.ts` failed on `expected '…' to contain 'isRangeSheetVisible'`, and
-   `git grep` showed that string exists twice at HEAD and nowhere on disk. Restoring from HEAD brought it
-   back and the test passes.
-3. Reproducing the logic on an unmodified HEAD copy preserved 324 lines and the correct tail.
-
-That third check is the one to learn from, because **it gave the wrong answer**. The test script I wrote to
-check the slicing re-typed the logic from memory - and my memory contained the missing line. It faithfully
-tested the corrected version and reported "the slicing is fine", which was true of the code in the test
-file and false of the code that ran. An instrument that reproduces my recollection of a program is not an
-instrument that runs the program. The fix in the re-apply script is structural rather than careful: it
-restores each file from `git checkout HEAD -- <path>` first, and prints `head=N now=N+1` for every file, so
-an unintended deletion is visible in the same line as the change it came from.
-
-Two more script bugs found on the way, both mine: the inserted import line carried a stray `)` -
-`import { readerLocale } from '../utils/readerLocale');` - which alone stopped fifteen files parsing; and
-the insertion anchor was "the last line starting with `import`", which in a file whose last import is a
-block (`import type {\n  A,\n  B,\n} from '…';`) is the block's *opening* line, so the import landed
-inside it. The anchor is now the line that *closes* an import statement. A grep over the whole source tree
-for `readerLocale');` now returns nothing.
-
-### Verification
-
-- `npx tsc --noEmit`: **8 errors, all in `src/components/moodboard/*`** - the other lane's keys that are
-  not in the catalogues yet. None in any of the 15 files I touched. (57 → 8 as the truncation was undone.)
-- `eslint --quiet` over `src/screens`, `src/components/orders`, `src/utils`: no errors.
-- `npx vitest run` over the formatting suites plus the suites for every screen I touched: **26 files, 438
-  tests passing**, including `sellerAnalyticsAndHubUpgrade` (47 tests) which had been failing on my damage.
-- Correction to something I said earlier in this round: I reported that "most of these screens have no
-  tests". They do - `TradeConfirm`, `AssetDetail`, `WalletExchange`, `WriteReview`, `DistributionHistory`
-  and the rest have suites; my first pattern list simply did not match their filenames. A count produced by
-  a pattern that misses its targets is not a measurement of absence.
-
-### Not verified
-
-Nothing has been *seen* yet. Depop is installed but not launched or captured; the app's own APK has not
-built; and the emulator is an Android 15 x86_64 API-35 image, not the physical phone the reference
-captures were taken from - measurements here are real Android behaviour on an emulated 1080×2400 phone, and
-must be described that way. Grouped numbers beside RTL text are still unobserved.
-
-### Next, in order
-
-1. Get the Gradle failure named, fix it, produce `app-release.apk`, install it on `emulator-5554`, run the
-   backend so the app is talking to something real, and capture our own screens.
-2. Capture the reference surfaces - Depop's listings and seller identity, eBay's item and order detail,
-   Pinterest's grid - on this device, and turn what is seen into dimensions and typographic decisions in
-   Thryftverse, which is what the brief asks for and what 51 rounds have not had.
-3. The remaining 37 date/number sites, in the files that are quiet.
-4. `CoOwnTradeComposer`'s inline 1ZE formatting onto `formatCoOwnIze`.
