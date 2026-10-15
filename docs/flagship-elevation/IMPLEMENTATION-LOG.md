@@ -2835,3 +2835,158 @@ not a screenshot. Nothing about this screen's rendering, RTL behaviour or font s
 The auction creator's visible copy as one unit (9 presets + header + labels + the bid-step error),
 then `SellScreen` + `useSellScreenActions` (39 flat-only keys), then `ManageListingScreen` (87).
 Separately: the 609 shadowed entries, which mostly need a call wired rather than copy authored.
+
+## 15 October 2026 — round 43: the labels were already translated, and a second i18n runtime was ignoring them
+
+### What shipped
+
+Five strings the app had already translated into thirteen languages were being written out as literals
+inside the conversation composer — so a screen-reader user heard English in a conversation whose
+messages were translated:
+
+| literal | key that already existed 13/13 |
+|---|---|
+| `accessibilityLabel="Undo message deletion"` | `messaging.conversation.undoMessageDeletion` |
+| `<Text>Undo</Text>` (visible) | `messaging.conversation.undo` |
+| `accessibilityLabel="Dismiss suggested replies"` | `messaging.suggestedReplies.dismiss` |
+| `accessibilityHint="Hides suggested replies for this conversation"` | `messaging.suggestedReplies.dismissHint` |
+| `accessibilityHint="Open agent management"` | `messaging.agentPicker.openManagement` |
+| `"New messages"` — as the label **and** as the divider's visible text | `messaging.conversation.newMessages` |
+
+No copy was authored for those six. The fix was to call the copy that exists. For the unread divider,
+one key now feeds both the visible text and the accessibility label, so what you see and what you are
+told cannot drift apart - which is what WCAG 2.5.3 asks for, and what two independent literals could
+not guarantee. The Undo control keeps its visible "Undo" inside the longer announced phrase, so the
+label still contains the name on screen.
+
+**The agent indicator was the real defect.** [ChatComposer.tsx](frontend/src/components/chat/ChatComposer.tsx) built
+its own grammar:
+
+```
+deployedAgents.length === 1
+  ? `${deployedAgents[0].name} is active. Tap to manage agents.`
+  : `${deployedAgents.length} agents are active. Tap to manage agents.`
+```
+
+Two template strings, an English ternary, no other language, and a count the app pluralised by hand.
+It is now `msg('agentPicker.activeAgents', { count })` resolved by the language runtime, with 27 forms
+authored across thirteen languages and assigned by `Intl.PluralRules` rather than by me: Arabic gets
+`one/two/few/many/other` (وكيلان نشيطان for two, `{{count}} وكلاء نشطون` for three to ten,
+`{{count}} وكيلًا نشطًا` for eleven or more), Russian gets `one/few/many/other` and no `_two` it
+cannot use, Chinese, Japanese, Korean and Indonesian get `_other` only because that is the single
+category their grammar has, and no language carries a form it will never read. The singular names the
+agent; the plural counts them. [conversationComposerA11yCopy.test.ts](frontend/src/__tests__/conversationComposerA11yCopy.test.ts)
+(24 assertions) fills each form's slots the way the runtime would and compares whole sentences, so a
+fallback to English or to another category's text cannot pass as the right form.
+
+### The finding that outranks the change
+
+[index.ts:3171](frontend/src/i18n/index.ts:3171) says, in the codebase's own words:
+
+> Consumers that import `t` from `../i18n` will get the legacy function for now; new code should
+> import from `../i18n/i18n` to use the i18next-backed version with ICU plurals, device locale
+> detection, and RTL support. … The legacy `t` function is kept for backward compatibility — it's used
+> by **8 files** that haven't been migrated yet.
+
+The legacy `t` is a single-brace substitution: `template.replace(/\{([^}]+)\}/g, …)`
+([index.ts:3163](frontend/src/i18n/index.ts:3163)). No plurals, no CLDR, no device locale.
+
+Measured, that "8 files" is wrong by a wide margin. `import { t … } from '../i18n'` appears in **59
+source files**, 3 of them tests — **56 production files**, including [SellScreen.tsx](frontend/src/screens/SellScreen.tsx:35),
+[TradeScreen.tsx](frontend/src/screens/TradeScreen.tsx:68), [MyOrdersScreen.tsx](frontend/src/screens/MyOrdersScreen.tsx:42),
+[ItemDetailScreen.tsx](frontend/src/screens/ItemDetailScreen.tsx:60), the whole `hooks/orderdetail/*` set and
+both files in this changeset. The app does not have one i18n runtime with a few stragglers; it has
+two, and the majority of copy-consuming code is on the one without plural grammar. That is why a
+screen can be "translated" and still get its grammar wrong, and it is the reason the migration list in
+round 41 was the right list for the wrong reason: the number to drive down is not only legacy *keys*,
+it is legacy *callers*.
+
+### A guard that did its job, and its own flaw
+
+`pluralFormCompleteness.test.ts` (written in round 40) failed 13 cases this round. It named four
+plural bases that exist in English only and are not mine: `liveSeller.lot.bidCount_*`,
+`liveSeller.lot.queue_*`, `support.events.evidenceSummary_*`, `support.orderSupport.photoAttached_*` —
+another lane's uncommitted new namespaces. Its "names the incomplete ones rather than letting the list
+grow unseen" assertion went from 5 known-incomplete to 9. That is the test behaving exactly as
+intended: new English-only plural copy became a named failure before it shipped.
+
+The instrument has a defect worth recording: several entries appear twice in its message
+(`bidCount_other` listed twice per language), so its counts overstate. Fix before it is used as a
+measure. My own `activeAgents` group is not named in the failure list, which is independent
+confirmation the 27 forms are complete by that rule too.
+
+### Four red test files, none of them this changeset
+
+Full suite: **4 files / 34 tests failing, 3,765 passing, 2 skipped** (231 files). All four are in the
+live-stream-seller area, and the failure text is the interesting part:
+
+```
+AssertionError: expected 'lot.fallbackTitle | £52.00 | lot.stat…' to contain 'High bid · 2 bids'
+```
+
+The panel is rendering **key names as text**. `t('liveSeller')` is not an accepted namespace in
+[useSellerBroadcast.ts](frontend/src/hooks/livestream/useSellerBroadcast.ts:67), [useSellerListings.ts](frontend/src/hooks/livestream/useSellerListings.ts:17)
+or [useSellerLotControls.ts](frontend/src/hooks/livestream/useSellerLotControls.ts:52), so the new keys do not
+resolve, and a user would see `lot.fallbackTitle` where a lot title should be. That is the same defect
+class as everything else this session has been chasing, arriving unannounced in another lane's
+in-progress work. It is theirs to fix; this log is where it gets recorded.
+
+Two more structural findings from the same run. [i18n.ts:305](frontend/src/i18n/i18n.ts:305) and
+[useAppTranslation.ts:28](frontend/src/i18n/useAppTranslation.ts:28) are red because **the namespace union is
+maintained twice and has drifted** — one list contains `looks` and `exploreCollection`, the other does
+not. Two hand-maintained copies of the same list will keep producing exactly this class of error;
+deriving it once from the catalogue keys is the fix, and it belongs in a changeset of its own.
+Separately, [ListingSuccessScreen.tsx:192](frontend/src/screens/ListingSuccessScreen.tsx:192) asks for an icon
+named `clock` from a union of 1,339 icon names that does not include it — an icon request that cannot
+render. Cross-lane file, so it goes on the shared list rather than into someone else's work.
+
+### Gate state, with attribution
+
+`check-i18n-usage` on the working tree: 38 namespaces / 5,344 resolvable keys (33 / 4,486 at the
+start of the session — most of that growth is the other lane's, my part is 27 keys);
+**hardcoded-copy 199 across 54 files → 168 across 46 files**; dead keys 6 → 1; 0 defaulted, 0
+wrong-namespace. Of that 31-finding drop, six literals in two files are mine: `ChatComposer.tsx` no
+longer appears in the gate at all, and `ChatMessageItem.tsx` is reported as *mid-migration* — 3 keys
+asked, 2 to repoint, 1 to write - the honest remaining state of that file. `ChatComposerBar.tsx:236`
+("Send message" / "Sending message") and `ChatMessageItem.tsx:377` ("Deselect message") still have no
+key with that wording in any catalogue: authored work, not rewiring.
+
+`tsc` is red (5 errors, all in `i18n.ts`, `useAppTranslation.ts`, `ListingSuccessScreen.tsx`);
+0 findings on my new test file; the pre-existing lint findings on `ChatComposer.tsx` include a visible
+one the gate cannot see — `message="You are offline. Messages will be sent when you reconnect."` at
+line 319. **The gate only scans accessibility labels and hints**, so a literal user-facing message in a
+file that translates everything else passes it. That is a coverage hole to close, not a clean file.
+
+Staged delta, measured with `git diff --cached`: +156 test, +10/−8 and +5/−2 in the two components,
+and 1-5 insertions with **zero deletions** in each of the thirteen catalogues — HEAD's text plus my
+lines, because `en.json` in the working tree currently carries +1,405/−30 of someone else's unfinished
+work and that must not ride along.
+
+### Instruments corrected while working
+
+`git diff HEAD --numstat` again reported the working tree (54/35 per locale) where the truth was in
+`--cached` — the second time this week, so it is a standing rule, not a one-off mistake. My first
+version of the new test read plural forms as a nested object when they are stored as sibling keys, and
+read "found nothing" as "copy is missing". My "no unreachable plural form" rule was wrong about
+`_other`: it is the runtime's fallback, and Russian selects `other` only for fractions — the rule is
+now precise about which exception is legitimate and why. My single-brace placeholder detector matched
+the inner brace of `{{name}}`. `add-keys.cjs` printed "13 catalogues x 5 keys = 65 strings" for the
+27 strings it actually wrote; the number it prints is not the number it produced, so every count in
+this log came from a second instrument.
+
+### Not verified
+
+No device is connected. That a Turkish or Japanese screen-reader user now hears Turkish or Japanese on
+these controls is inferred from the keys resolving through the i18next runtime and from thirteen
+languages holding those keys. No announcement was heard; no RTL layout was rendered; no TalkBack or
+VoiceOver behaviour was observed. One honest asymmetry, recorded rather than hidden: for Chinese,
+Japanese, Korean and Indonesian there is no singular category, so one deployed agent is announced as a
+count rather than by name.
+
+### Next
+
+Extend the a11y gate beyond labels and hints to visible message props and children, so a file cannot
+pass it while printing an English sentence. Derive the namespace union once, from the catalogue keys,
+instead of maintaining it in two files. Then the liveSeller/live-stream seller keys that currently
+render as raw key names, and the standing migration order: `SellScreen` + `useSellScreenActions`,
+`ManageListingScreen`, and the 56 files on the legacy renderer.
