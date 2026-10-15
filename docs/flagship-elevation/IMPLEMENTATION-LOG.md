@@ -3587,3 +3587,124 @@ unit of work, and it needs the device or at least a locale matrix, not another g
    catalogues lack.
 4. The 37 visible literals whose translations already exist.
 5. Device verification, which has still not happened in forty-nine rounds.
+
+## 15 October 2026 — round 50: the device's region was already in the object, and nothing was allowed to see it
+
+### The evidence, then the line of code that contradicts it
+
+eBay's shipped APK carries locale-qualified string tables for **en-AU, en-CA, en-GB, en-IE, en-IN, en-MY,
+en-SG**; Depop's carries nine, including `en-XC`. Regional English is a normal part of what those apps
+ship.
+
+`frontend/src/i18n/i18n.ts:116 detectDeviceLocale()` reads `Localization.getLocales()` and returns a bare
+`SupportedLocale` built from `languageCode` - correct for choosing copy, and the region in the same object
+was simply never carried anywhere. `frontend/src/__tests__/setup.ts:283` already mocks a device as
+`{ languageCode: 'en', regionCode: 'GB', languageTag: 'en-GB', calendar: 'gregorian', timeZone:
+'Europe/London' }`: the region and the calendar were available to the app the whole time, and used only
+to decide a language.
+
+### What shipped — `ce985c53`, 6 files, +159/−25
+
+- `getDeviceLanguageTag()` in `i18n.ts`: returns the device's full tag, composing `languageCode` +
+  `regionCode` when a `languageTag` is absent, and returning `null` when there is nothing usable - which
+  is the honest answer rather than a guessed one.
+- `formattingLocaleFor(chosenLanguage, deviceTag)` in `utils/numberFormat.ts`: a pure decision, so the
+  rule can be tested without a device. It uses the region **only when the region belongs to the language
+  being read** - an English reader on an `en-IN` phone gets `en-IN`, a Hindi reader on the same phone
+  gets `hi`, an English reader on a `fr-FR` phone does not borrow France's conventions. Malformed tags
+  fall back to the language; script subtags are preserved (`zh-Hant-TW`, `pt-BR`, `pt-PT`).
+- `readerLocale()` composes the two.
+
+The design line that matters: **copy lookup stays language-only.** There is no en-IN translation to fall
+into, and inventing one would be worse than the gap. Formatting is where the region belongs, and that is
+where it now goes.
+
+Measured, not asserted: `formatFullCount(123456, 'en-GB')` is `123,456` and `formatFullCount(123456,
+'en-IN')` is `1,23,456` - same language, different numbers. `formatFullCount(1234567, 'pt-BR')` is
+`1.234.567`. End to end, `readerLocale()` resolves to `en-GB` through the mocked device and
+`formatFullCount(123456)` returns `123,456` with no locale argument anywhere in the call. 9 new tests;
+the formatting + Co-Own region (`unitCountsFollowTheReader currencyFormatting… coOwn coown`) is
+**24 files / 383 tests passing**.
+
+### A regression of mine that I found late, and why I missed it
+
+`src/__tests__/vq10a19AuctionIzeDisplay.test.ts` had been failing **since last round's grouping change**.
+I did not see it because I truncated the full-suite output at 20 lines and then said "these are not mine"
+about the three files I happened to look at. That was a process failure, not a coincidence: truncating a
+failure list and then drawing an attribution conclusion from the truncated list is exactly the mistake the
+mission warns about.
+
+The two assertions encoded `toFixed`'s ungrouped shape as a contract - `expect('1234567.89 1ZE')` and
+`toMatch(/^\d+\.\d{2} 1ZE$/)` under the heading "produces tabular-numeral compatible output (numeric
+string)". Before changing them I checked what depends on that string. `grep formatAuctionIze` gives three
+UI consumers - `SellerAuctionSummary.tsx:29`, `SellerAuctionRow.tsx:64`, `BuyNowSheet.tsx:300` - and no
+parser, no API payload, no arithmetic anywhere. The "numeric string" shape was an accident of the
+implementation, not a requirement, so the assertions now assert what the app actually owes: two display
+decimals, exactly one uppercase suffix, and grouping that follows the reader - with the reasoning written
+into the test rather than left as a diff.
+
+One latent bug went with it: line 53 did `parseFloat(result.split(' ')[0])`, which on a grouped value
+parses `1,234.56` as `1`. It passed only because that test's number happened to be small. It now strips
+separators, with a comment saying why.
+
+### The measurement instrument was wrong too, and I caught it by not accepting the result
+
+`tsc --noEmit` reported **0** where the same command had measured 156 an hour earlier, and I did not
+accept it. `git log` shows no new commits, so the baseline moved because **the other lane works
+uncommitted** (495 dirty paths): those 156 were dominated by key-union errors in files they are actively
+editing, and their in-flight copy changes them. The single remaining error is
+`src/__tests__/sellOfferFloorDraft.test.ts` (a `PublicationContext` shape), which is theirs.
+
+The "0 in my changed files" line was also an artifact: piping `Tee-Object` output into `Select-String`
+matches the *MatchInfo representation*, so an anchored pattern like `^src/i18n/i18n\.ts` can never match.
+Filtering the raw text instead of the match objects is what actually works. Two instrument bugs found by
+refusing to believe a suspicious number.
+
+### The plural gate caught something real, and I fixed my own noise instead of the finding
+
+`pluralFormCompleteness` went from 1 failing test to 13 because a group of plural sentences was just
+added in `galleria`, `moodboard`, `notifications` and `support` with no plural forms in the twelve
+translated catalogues. **How many is not settled by my instruments**: the suite's own assertion reports 15
+incomplete bases against 7 accepted ones, which says eight new; reading the per-language gap list gave me
+nine distinct bases. The firm claim is *at least eight*, and the eight I can name are
+`galleria.collectionDetail.itemCount`, `moodboard.home.itemCount`, `moodboard.editor.canvasItems`,
+`moodboard.editor.canvasSelected`, `notifications.aggregation.text`,
+`notifications.sections.attentionHint`, `support.case.eventEvidenceCount`,
+`support.orderSupport.photosAttachedToast`. Spanish names 18 distinct entries - some sentences need
+`one`, `many` and `other` in Spanish - and Arabic needs five forms per sentence.
+
+What was wrong was my report, not my finding: the gate pushed the category forms *and* a separate
+`_other` fallback check, and `Intl.PluralRules` selects `other` for some probe counts - so every missing
+fallback was named twice. Nine gaps read as twenty-four. Fixed in `9ef893d5` by asking for
+`reachable(lang) ∪ {other}` once, and sorting the list so the message is stable.
+
+I deliberately did **not** add the new sentences to the accepted `AWAITING_THEIR_SCREEN` list. Adding
+them would launder somebody else's unfinished copy into the baseline and make the gate green for the
+wrong reason. It stays red, and it is red about something true.
+
+Full suite after this round: **6 files / 27 tests failing, 3,873 passing (237 files)**. `vq10a19` is no
+longer among them, and `chatRepeatBuyerContext`, `offerFloorComposer`, `offersLifecycleSurface` and
+`liveH6Contracts` stopped failing as the other lane's copy landed - `offersLifecycleSurface` was asserting
+that `offers` exists in `en.json`, which is exactly what round 46 said was missing. The remaining
+failures are in surfaces they are mid-edit on, plus this gate.
+
+### Not verified
+
+Still no device, and now the distinction is sharper. `readerLocale()` resolving to `en-GB` is a measured
+path **through a mock** in `setup.ts`, not an observed phone. `en-IN` producing `1,23,456` is real `Intl`
+behaviour under Node's ICU and a real CLDR fact, but nobody has seen this app render it on a screen in
+Mumbai. Two concrete open questions: how a grouped number sits next to Arabic or Hebrew text in an RTL
+layout, and what to do with `en-XC` - Depop ships it, and my pairing currently treats it like an ordinary
+region tag, which may or may not be what a reader expects.
+
+### Next, in order
+
+1. The remaining `'en-GB'` call sites in the other 63 files - now that the shared helpers can resolve a
+   region, these are mechanical and safe, taken file by file from whichever are quiet.
+2. Dates through the same region decision (`utils/dateFormat.ts` already takes a locale; the call sites
+   do not pass one), as its own changeset.
+3. The nine new plural sentences, once the namespaces they belong to stop moving.
+4. The six namespaces the type asserts and the catalogues lack, and the 37 visible literals whose
+   translations already exist.
+5. A device, or a screenshot, for the region and RTL behaviour above. Fifty rounds of reasoning about
+   typography and grouping have not been looked at on a screen.
