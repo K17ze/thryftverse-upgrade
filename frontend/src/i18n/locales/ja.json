@@ -1826,5 +1826,44 @@
       "distributions": "分配金"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "読み込み中",
+        "body": "読み込みが終わるまでしばらくお待ちください。"
+      },
+      "empty": {
+        "headline": "まだ何もありません",
+        "body": "コンテンツは利用可能になるとここに表示されます。"
+      },
+      "error": {
+        "headline": "読み込めませんでした",
+        "body": "接続を確認して再試行してください。"
+      },
+      "offline": {
+        "headline": "オフラインです",
+        "body": "再接続すると最新の内容が読み込めます。"
+      },
+      "unavailable": {
+        "headline": "利用できません",
+        "body": "現在は利用できません。"
+      },
+      "partial": {
+        "headline": "一部のアイテムを読み込めませんでした",
+        "body": "読み込めた項目はそのまま閲覧できます。"
+      },
+      "conflict": {
+        "headline": "変更されました",
+        "body": "他の場所で更新されました。"
+      }
+  },
+    "actions": {
+      "goBack": "戻る",
+      "tryAgain": "再試行",
+      "refresh": "更新",
+      "browseListings": "リスティングを見る",
+      "addListing": "リスティングを追加",
+      "clearFilters": "フィルターをクリア"
+  }
+  }
 }

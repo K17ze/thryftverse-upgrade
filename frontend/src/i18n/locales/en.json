@@ -2052,6 +2052,36 @@
     }
   },
   "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "Loading",
+        "body": "One moment while this loads."
+      },
+      "empty": {
+        "headline": "Nothing here yet",
+        "body": "Content will appear here once it is available."
+      },
+      "error": {
+        "headline": "Could not load this",
+        "body": "Check your connection and try again."
+      },
+      "offline": {
+        "headline": "You are offline",
+        "body": "Reconnect to load the latest content."
+      },
+      "unavailable": {
+        "headline": "Not available",
+        "body": "This is not available right now."
+      },
+      "partial": {
+        "headline": "Some items did not load",
+        "body": "You can still browse what loaded."
+      },
+      "conflict": {
+        "headline": "This changed",
+        "body": "This was updated elsewhere."
+      }
+    },
     "conversations": {
       "loading": "Loading your conversations",
       "empty": "No conversations yet. Start chatting from a listing or profile.",
@@ -2143,6 +2173,7 @@
       "stale": "This profile may be outdated. Refresh to see the latest."
     },
     "actions": {
+      "goBack": "Go back",
       "tryAgain": "Try again",
       "refresh": "Refresh",
       "browseListings": "Browse listings",

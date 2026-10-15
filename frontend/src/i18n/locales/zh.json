@@ -1826,5 +1826,44 @@
       "distributions": "分红"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "正在加载",
+        "body": "请稍候，正在加载。"
+      },
+      "empty": {
+        "headline": "暂无内容",
+        "body": "内容可用时会显示在这里。"
+      },
+      "error": {
+        "headline": "无法加载",
+        "body": "请检查网络连接后重试。"
+      },
+      "offline": {
+        "headline": "您已离线",
+        "body": "请重新连接以加载最新内容。"
+      },
+      "unavailable": {
+        "headline": "暂不可用",
+        "body": "此内容当前不可用。"
+      },
+      "partial": {
+        "headline": "部分项目未能加载",
+        "body": "您仍可浏览已加载的内容。"
+      },
+      "conflict": {
+        "headline": "内容已变更",
+        "body": "该内容已在别处更新。"
+      }
+  },
+    "actions": {
+      "goBack": "返回",
+      "tryAgain": "重试",
+      "refresh": "刷新",
+      "browseListings": "浏览商品",
+      "addListing": "添加商品",
+      "clearFilters": "清除筛选"
+  }
+  }
 }

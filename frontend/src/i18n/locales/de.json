@@ -1826,5 +1826,44 @@
       "distributions": "Ausschüttungen"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "Laden",
+        "body": "Einen Moment, es wird geladen."
+      },
+      "empty": {
+        "headline": "Noch nichts hier",
+        "body": "Inhalte erscheinen hier, sobald sie verfügbar sind."
+      },
+      "error": {
+        "headline": "Das konnte nicht geladen werden",
+        "body": "Prüfe deine Verbindung und versuche es erneut."
+      },
+      "offline": {
+        "headline": "Du bist offline",
+        "body": "Verbinde dich erneut, um die neuesten Inhalte zu laden."
+      },
+      "unavailable": {
+        "headline": "Nicht verfügbar",
+        "body": "Das ist gerade nicht verfügbar."
+      },
+      "partial": {
+        "headline": "Einige Elemente konnten nicht geladen werden",
+        "body": "Du kannst weiterhin sehen, was geladen wurde."
+      },
+      "conflict": {
+        "headline": "Das wurde geändert",
+        "body": "Das wurde an anderer Stelle geändert."
+      }
+  },
+    "actions": {
+      "goBack": "Zurück",
+      "tryAgain": "Erneut versuchen",
+      "refresh": "Aktualisieren",
+      "browseListings": "Anzeigen durchsuchen",
+      "addListing": "Anzeige hinzufügen",
+      "clearFilters": "Filter entfernen"
+  }
+  }
 }

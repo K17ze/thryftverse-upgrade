@@ -26,6 +26,7 @@ import {
   StateCopyContext,
   getStateCopy,
   resolveStateCopy,
+  genericStateCopy,
 } from './stateCopyRegistry';
 
 /**
@@ -94,24 +95,6 @@ export interface FlagshipStateProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const DEFAULT_TITLES: Record<StateVariant, string> = {
-  loading: 'Loading',
-  empty: 'Nothing here yet',
-  error: 'Something went wrong',
-  offline: 'You are offline',
-  unavailable: 'Not available',
-  partial: 'Some items did not load',
-  conflict: 'This changed' };
-
-const DEFAULT_SUBTITLES: Record<StateVariant, string> = {
-  loading: 'One moment while we get this ready.',
-  empty: 'When content appears, you\'ll see it here.',
-  error: 'We could not load this. Tap below to try again.',
-  offline: 'Check your connection and try again.',
-  unavailable: 'This feature is not available right now.',
-  partial: 'You can still browse what loaded.',
-  conflict: 'Someone else updated this. Refresh to see the latest.' };
-
 const DEFAULT_ICONS: Record<StateVariant, React.ComponentProps<typeof Ionicons>['name']> = {
   loading: 'sync-outline',
   empty: 'image-outline',
@@ -165,14 +148,18 @@ export function FlagshipState({
 
   // ── Copy resolution ─────────────────────────────────────────────────────
   // Priority: explicit props > context-aware registry copy > legacy domain
-  // copy > legacy defaults. Context (screen + empty/error reason) selects the
-  // refined, anti-generic messages; domain is the legacy fallback.
+  // copy > generic copy. Context (screen + empty/error reason) selects the
+  // refined, anti-generic messages; domain is the legacy fallback. A surface
+  // that names neither still gets the shared wording, and that wording now
+  // comes from the catalogues in the language the app is running in — the
+  // component no longer holds its own English fallbacks.
   const contextCopy = context ? resolveStateCopy(variant, context) : undefined;
   const domainCopy = !context && domain ? getStateCopy(domain, variant) : undefined;
   const registryCopy = contextCopy ?? domainCopy;
-  const resolvedHeadline = title ?? registryCopy?.headline ?? registryCopy?.title ?? DEFAULT_TITLES[variant];
-  const resolvedBody = subtitle ?? registryCopy?.body ?? registryCopy?.subtitle ?? DEFAULT_SUBTITLES[variant];
-  const resolvedActionLabel = actionLabel ?? registryCopy?.actionLabel;
+  const fallbackCopy = registryCopy ?? genericStateCopy(variant);
+  const resolvedHeadline = title ?? fallbackCopy.headline ?? fallbackCopy.title ?? '';
+  const resolvedBody = subtitle ?? fallbackCopy.body ?? fallbackCopy.subtitle ?? '';
+  const resolvedActionLabel = actionLabel ?? fallbackCopy.actionLabel;
   const resolvedSecondaryActionLabel =
     secondaryActionLabel ?? secondaryAction ?? registryCopy?.secondaryAction ?? registryCopy?.secondaryActionLabel;
   // State glyph: explicit `icon` > concept from `actionIcon` prop > concept

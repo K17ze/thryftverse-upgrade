@@ -1826,5 +1826,44 @@
       "distributions": "Distribuciones"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "Cargando",
+        "body": "Un momento mientras se carga."
+      },
+      "empty": {
+        "headline": "Todavía no hay nada",
+        "body": "El contenido aparecerá aquí cuando esté disponible."
+      },
+      "error": {
+        "headline": "No se pudo cargar",
+        "body": "Comprueba tu conexión e inténtalo de nuevo."
+      },
+      "offline": {
+        "headline": "Estás sin conexión",
+        "body": "Vuelve a conectarte para ver el contenido más reciente."
+      },
+      "unavailable": {
+        "headline": "No disponible",
+        "body": "Esto no está disponible ahora mismo."
+      },
+      "partial": {
+        "headline": "Algunos elementos no se cargaron",
+        "body": "Puedes ver lo que sí se cargó."
+      },
+      "conflict": {
+        "headline": "Esto cambió",
+        "body": "Se actualizó en otro lado."
+      }
+  },
+    "actions": {
+      "goBack": "Volver",
+      "tryAgain": "Reintentar",
+      "refresh": "Actualizar",
+      "browseListings": "Ver anuncios",
+      "addListing": "Añadir un anuncio",
+      "clearFilters": "Borrar filtros"
+  }
+  }
 }

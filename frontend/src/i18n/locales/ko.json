@@ -1826,5 +1826,44 @@
       "distributions": "분배금"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "불러오는 중",
+        "body": "불러오는 동안 잠시 기다려 주세요."
+      },
+      "empty": {
+        "headline": "아직 아무것도 없습니다",
+        "body": "내용은 이용 가능해지면 여기에 표시됩니다."
+      },
+      "error": {
+        "headline": "불러올 수 없습니다",
+        "body": "연결을 확인하고 다시 시도하세요."
+      },
+      "offline": {
+        "headline": "오프라인 상태입니다",
+        "body": "다시 연결하여 최신 내용을 불러오세요."
+      },
+      "unavailable": {
+        "headline": "사용할 수 없습니다",
+        "body": "현재 사용할 수 없습니다."
+      },
+      "partial": {
+        "headline": "일부 항목을 불러오지 못했습니다",
+        "body": "불러온 항목은 계속 살펴볼 수 있습니다."
+      },
+      "conflict": {
+        "headline": "내용이 변경되었습니다",
+        "body": "다른 곳에서 업데이트되었습니다."
+      }
+  },
+    "actions": {
+      "goBack": "뒤로",
+      "tryAgain": "다시 시도",
+      "refresh": "새로고침",
+      "browseListings": "리스팅 둘러보기",
+      "addListing": "리스팅 추가",
+      "clearFilters": "필터 지우기"
+  }
+  }
 }

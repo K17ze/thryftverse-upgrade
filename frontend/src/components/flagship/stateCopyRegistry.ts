@@ -21,7 +21,12 @@
  *      lookup that picks a screen-specific first-use / cleared / error
  *      message and interpolates working context (query, permission, …).
  *      `FlagshipState` uses this when a `context` prop is supplied.
+ *
+ * The wording of the generic variants lives in the maintained catalogues under
+ * `stateCopy.variants.*` / `stateCopy.actions.*`, so every language the app
+ * ships renders its own state copy. Only the icon concepts live here.
  */
+import { namespaceT } from '../../i18n';
 export type StateVariant =
   | 'loading'
   | 'empty'
@@ -132,48 +137,74 @@ export interface StateCopyContext {
 }
 
 // ---------------------------------------------------------------------------
-// Generic copy — the last-resort fallback. Refined to avoid AI tone and to
-// always offer a next step.
+// Generic copy — the last-resort fallback. The strings live in the catalogues
+// (`stateCopy.variants.*`), so a German user reads German and a Japanese user
+// reads Japanese on every surface that does not name a more specific context.
+// Only the keys and the icon concepts are held here.
 // ---------------------------------------------------------------------------
-const GENERIC_COPY: CopyMap = {
-  loading: { headline: 'Loading', body: 'One moment while this loads.' },
+const GENERIC_KEYS: Record<StateVariant, {
+  headlineKey: string;
+  bodyKey: string;
+  actionKey?: string;
+  actionIcon?: IconConcept;
+}> = {
+  loading: { headlineKey: 'variants.loading.headline', bodyKey: 'variants.loading.body' },
   empty: {
-    headline: 'Nothing here yet',
-    body: 'Content will appear here once it is available.',
-    actionLabel: 'Refresh',
+    headlineKey: 'variants.empty.headline',
+    bodyKey: 'variants.empty.body',
+    actionKey: 'actions.refresh',
     actionIcon: 'refresh',
   },
   error: {
-    headline: 'Could not load this',
-    body: 'Check your connection and try again.',
-    actionLabel: 'Retry',
+    headlineKey: 'variants.error.headline',
+    bodyKey: 'variants.error.body',
+    actionKey: 'actions.tryAgain',
     actionIcon: 'wifi',
   },
   offline: {
-    headline: 'You are offline',
-    body: 'Reconnect to load the latest content.',
-    actionLabel: 'Retry',
+    headlineKey: 'variants.offline.headline',
+    bodyKey: 'variants.offline.body',
+    actionKey: 'actions.tryAgain',
     actionIcon: 'wifi',
   },
   unavailable: {
-    headline: 'Not available',
-    body: 'This is not available right now.',
-    actionLabel: 'Go back',
+    headlineKey: 'variants.unavailable.headline',
+    bodyKey: 'variants.unavailable.body',
+    actionKey: 'actions.goBack',
     actionIcon: 'back',
   },
   partial: {
-    headline: 'Some items did not load',
-    body: 'You can still browse what loaded.',
-    actionLabel: 'Retry',
+    headlineKey: 'variants.partial.headline',
+    bodyKey: 'variants.partial.body',
+    actionKey: 'actions.tryAgain',
     actionIcon: 'refresh',
   },
   conflict: {
-    headline: 'This changed',
-    body: 'This was updated elsewhere.',
-    actionLabel: 'Refresh',
+    headlineKey: 'variants.conflict.headline',
+    bodyKey: 'variants.conflict.body',
+    actionKey: 'actions.refresh',
     actionIcon: 'refresh',
   },
 };
+
+/**
+ * Resolve the generic copy for a variant from the catalogues, at call time.
+ *
+ * Called from a plain module, not a component, so it uses `namespaceT` rather
+ * than a translation hook: the active language is read when the copy is asked
+ * for, not when this module is imported. i18next falls back to English only
+ * for a language that is genuinely missing the string.
+ */
+export function genericStateCopy(variant: StateVariant): StateCopy {
+  const t = namespaceT('stateCopy');
+  const keys = GENERIC_KEYS[variant];
+  return {
+    headline: t(keys.headlineKey),
+    body: t(keys.bodyKey),
+    actionLabel: keys.actionKey ? t(keys.actionKey) : undefined,
+    actionIcon: keys.actionIcon,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Domain copy — legacy domain-keyed entries, refined for tone and next-step.
@@ -619,8 +650,7 @@ export function getStateCopy(
   overrides?: Partial<StateCopy>,
 ): StateCopy {
   const domainCopy = DOMAIN_COPY[domain]?.[variant];
-  const genericCopy = GENERIC_COPY[variant];
-  const base = domainCopy ?? genericCopy;
+  const base = domainCopy ?? genericStateCopy(variant);
   return mergeCopy(base, overrides);
 }
 
@@ -660,8 +690,9 @@ export function resolveStateCopy(
     }
   }
 
-  // No contextual match — fall back to generic copy for the variant.
-  return mergeCopy(GENERIC_COPY[variant], overrides);
+  // No contextual match — fall back to the generic copy for the variant, which
+  // the catalogues answer in the language the app is running in.
+  return mergeCopy(genericStateCopy(variant), overrides);
 }
 
 /** Merge two StateCopy records; non-undefined values in `over` win. */

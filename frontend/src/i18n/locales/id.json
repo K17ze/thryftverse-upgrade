@@ -1826,5 +1826,44 @@
       "distributions": "Distribusi"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "Memuat",
+        "body": "Tunggu sebentar sambil ini dimuat."
+      },
+      "empty": {
+        "headline": "Belum ada apa pun",
+        "body": "Konten akan muncul di sini saat tersedia."
+      },
+      "error": {
+        "headline": "Tidak dapat memuat ini",
+        "body": "Periksa koneksi Anda dan coba lagi."
+      },
+      "offline": {
+        "headline": "Anda sedang offline",
+        "body": "Hubungkan kembali untuk memuat konten terbaru."
+      },
+      "unavailable": {
+        "headline": "Tidak tersedia",
+        "body": "Ini tidak tersedia saat ini."
+      },
+      "partial": {
+        "headline": "Sebagian item tidak termuat",
+        "body": "Anda masih dapat melihat konten yang termuat."
+      },
+      "conflict": {
+        "headline": "Ini berubah",
+        "body": "Ini diperbarui di tempat lain."
+      }
+  },
+    "actions": {
+      "goBack": "Kembali",
+      "tryAgain": "Coba lagi",
+      "refresh": "Segarkan",
+      "browseListings": "Lihat iklan",
+      "addListing": "Tambahkan iklan",
+      "clearFilters": "Hapus filter"
+  }
+  }
 }

@@ -1826,5 +1826,44 @@
       "distributions": "Dağıtımlar"
     }
   },
-  "stateCopy": {}
+  "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "Yükleniyor",
+        "body": "Bu yüklenirken lütfen bekleyin."
+      },
+      "empty": {
+        "headline": "Henüz bir şey yok",
+        "body": "İçerik kullanılabilir olduğunda burada görünecek."
+      },
+      "error": {
+        "headline": "Bu yüklenemedi",
+        "body": "Bağlantınızı kontrol edip tekrar deneyin."
+      },
+      "offline": {
+        "headline": "Çevrimdışısınız",
+        "body": "En güncel içeriği yüklemek için yeniden bağlanın."
+      },
+      "unavailable": {
+        "headline": "Kullanılamıyor",
+        "body": "Bu şu anda kullanılamıyor."
+      },
+      "partial": {
+        "headline": "Bazı öğeler yüklenemedi",
+        "body": "Yüklenen öğeleri görüntüleyebilirsiniz."
+      },
+      "conflict": {
+        "headline": "Bu değişti",
+        "body": "Başka bir yerde güncellendi."
+      }
+  },
+    "actions": {
+      "goBack": "Geri dön",
+      "tryAgain": "Yeniden dene",
+      "refresh": "Yenile",
+      "browseListings": "İlanlara göz at",
+      "addListing": "İlan ekle",
+      "clearFilters": "Filtreleri temizle"
+  }
+  }
 }
