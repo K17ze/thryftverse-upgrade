@@ -31,7 +31,7 @@ import Reanimated, {
 const Tab = createBottomTabNavigator<TabParamList>();
 
 // Tab bar geometry — these are deliberate layout values, not token candidates.
-// Tuned for the Liquid Glass tab bar with 24pt icons + 10pt labels below.
+// Shared across platform materials, with 24pt icons and labels below.
 const NAV_HEIGHT = 68;
 // Create button: 52pt hit area (exceeds 44pt minimum), 40pt visible control
 const CREATE_HIT_SIZE = 52;
@@ -305,11 +305,8 @@ export default function TabNavigator() {
             fontFamily: TypographyV2.meta.fontFamily,
             letterSpacing: TypographyV2.meta.letterSpacing,
             marginTop: Space.xs },
-          // Edge-to-edge transparent bar with frosted
-          // glass blur background. Content scrolls behind the bar, and the
-          // LiquidGlassBackdrop applies iOS 26 Liquid Glass on supported
-          // devices (BlurView fallback elsewhere). No floating pill, no
-          // solid background — the glass IS the background.
+          // The backdrop owns platform material: opaque Android canvas,
+          // supported iOS glass, and an opaque accessibility fallback.
           tabBarStyle: {
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: colors.border,

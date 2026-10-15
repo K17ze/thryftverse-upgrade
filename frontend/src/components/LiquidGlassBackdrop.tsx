@@ -1,31 +1,29 @@
 import React from 'react';
-import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import {
   LiquidGlassView,
   isLiquidGlassSupported as packageSupported,
 } from '@callstack/liquid-glass';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useReducedTransparency } from '../hooks/useReducedMotion';
 
 /**
  * LiquidGlassBackdrop
  *
  * Applies Apple's iOS 26 Liquid Glass material to floating chrome
  * (tab bars, sheets, docks) when the device supports it, and falls
- * back to `expo-blur`'s BlurView on older iOS / Android so the
- * glassmorphism parity is preserved across themes and platforms.
+ * back to BlurView on older iOS. Android uses an opaque theme surface:
+ * a BlurView without an explicit Android target/method only adds a tint,
+ * leaving media and text sharply visible behind navigation and actions.
  *
  * Per Apple HIG, Liquid Glass is used sparingly here — only on
  * floating chrome that seeks to bring attention to underlying
  * content. It is NOT intended for content cards, list rows, form
  * fields or static backgrounds.
  *
- * Note: `@callstack/liquid-glass` v0.8.0 ships a JS-side
- * `isLiquidGlassSupported` constant that is statically `false`; the
- * real device detection lives in the native module constant. To stay
- * robust across library revisions and to gate correctly on devices
- * where the native constant has not propagated into JS, we supplement
- * the package flag with an explicit iOS 26+ Platform.Version check.
+ * The library's iOS export reads the native capability constant. An OS
+ * version alone cannot establish that the installed build supports it.
  */
 
 export interface LiquidGlassBackdropProps {
@@ -34,7 +32,9 @@ export interface LiquidGlassBackdropProps {
   /** BlurView tint for the fallback. Defaults to the current theme. */
   tint?: 'light' | 'dark' | 'system';
   /** Style applied to the backing glass / blur surface. */
-  style?: ViewStyle | ViewStyle[];
+  style?: StyleProp<ViewStyle>;
+  /** Semantic fallback for overlays; chrome defaults to the theme canvas. */
+  fallbackColor?: ViewStyle['backgroundColor'];
   /** Content rendered above the glass material. */
   children?: React.ReactNode;
   /**
@@ -59,44 +59,36 @@ export interface LiquidGlassBackdropProps {
   absoluteFill?: boolean;
 }
 
-/** Robust runtime detection of iOS 26 Liquid Glass support. */
-function useLiquidGlassSupported(): boolean {
-  const { isDark } = useAppTheme();
-  void isDark; // theme parity is handled via colorScheme, not detection
-  if (Platform.OS !== 'ios') return false;
-  // Package-native flag (true once the native constant propagates).
-  if (packageSupported) return true;
-  // Explicit iOS major-version gate. Platform.Version on iOS may be
-  // a number or string depending on RN revision; normalise both.
-  const raw = Platform.Version as unknown;
-  const major =
-    typeof raw === 'number'
-      ? raw
-      : parseInt(String(raw), 10);
-  return Number.isFinite(major) && major >= 26;
-}
-
 export function LiquidGlassBackdrop({
   intensity = 60,
   tint,
   style,
+  fallbackColor,
   children,
   interactive = false,
   effect = 'regular',
   absoluteFill = true,
 }: LiquidGlassBackdropProps) {
-  const { isDark } = useAppTheme();
-  const supported = useLiquidGlassSupported();
+  const { colors, isDark } = useAppTheme();
+  const reducedTransparency = useReducedTransparency();
   const resolvedTint: 'light' | 'dark' = tint === 'dark' || (tint !== 'light' && isDark) ? 'dark' : 'light';
   const baseStyle = absoluteFill ? StyleSheet.absoluteFill : null;
 
-  if (supported) {
+  if (Platform.OS !== 'ios' || reducedTransparency) {
+    return (
+      <View style={[baseStyle, style, { backgroundColor: fallbackColor ?? colors.background }]}>
+        {children}
+      </View>
+    );
+  }
+
+  if (packageSupported) {
     return (
       <LiquidGlassView
         interactive={interactive}
         effect={effect}
         colorScheme={isDark ? 'dark' : 'light'}
-        style={[baseStyle, style as ViewStyle]}
+        style={[baseStyle, style]}
       >
         {children}
       </LiquidGlassView>
@@ -107,7 +99,7 @@ export function LiquidGlassBackdrop({
     <BlurView
       intensity={intensity}
       tint={resolvedTint}
-      style={[baseStyle, style as ViewStyle]}
+      style={[baseStyle, style]}
     >
       {children}
     </BlurView>

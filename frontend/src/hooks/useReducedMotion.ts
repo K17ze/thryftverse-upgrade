@@ -63,7 +63,8 @@ export function useReducedMotion() {
  * Android this is always `false` (no equivalent setting).
  */
 export function useReducedTransparency() {
-  const [reducedTransparency, setReducedTransparency] = React.useState(false);
+  // Keep material opaque until the iOS preference has actually been read.
+  const [reducedTransparency, setReducedTransparency] = React.useState(Platform.OS === 'ios');
 
   React.useEffect(() => {
     if (Platform.OS !== 'ios') {
@@ -71,40 +72,29 @@ export function useReducedTransparency() {
     }
 
     let mounted = true;
+    let receivedEvent = false;
 
-    // isReduceTransparencyEnabled is iOS-only; guard for web/Android.
-    const api = AccessibilityInfo as unknown as {
-      isReduceTransparencyEnabled?: () => Promise<boolean>;
-      addEventListener?: (
-        event: string,
-        cb: (enabled: boolean) => void
-      ) => { remove?: () => void };
-    };
+    const subscription = AccessibilityInfo.addEventListener(
+      'reduceTransparencyChanged',
+      (enabled) => {
+        receivedEvent = true;
+        if (mounted) setReducedTransparency(enabled);
+      }
+    );
 
-    api.isReduceTransparencyEnabled?.()
+    AccessibilityInfo.isReduceTransparencyEnabled()
       .then((enabled) => {
-        if (mounted) {
+        if (mounted && !receivedEvent) {
           setReducedTransparency(enabled);
         }
       })
       .catch(() => {
-        if (mounted) {
-          setReducedTransparency(false);
-        }
+        // An unavailable preference is not permission to introduce glass.
       });
-
-    const subscription = api.addEventListener?.(
-      'reduceTransparencyChanged',
-      (enabled) => {
-        if (mounted) {
-          setReducedTransparency(enabled);
-        }
-      }
-    );
 
     return () => {
       mounted = false;
-      subscription?.remove?.();
+      subscription.remove();
     };
   }, []);
 

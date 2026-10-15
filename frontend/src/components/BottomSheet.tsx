@@ -277,6 +277,8 @@ export function BottomSheet({
           <LiquidGlassBackdrop
             intensity={blurIntensity}
             tint={isDark ? 'dark' : 'light'}
+            // The parent already owns semantic dimming; do not stack it.
+            fallbackColor="transparent"
             style={StyleSheet.absoluteFill}
           />
         ) : null}
