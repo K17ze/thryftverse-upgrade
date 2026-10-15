@@ -2180,3 +2180,156 @@ unverified visually.
 5. Whether `i18next/no-literal-string` should be scoped to JSX text so machine attributes
    stop being reported as copy - a config decision that changes what the gate can prove, so
    it needs its own round rather than a quiet option change.
+
+## 15 October 2026 — round 38: the login screen and the factory that writes its messages
+
+Round 37 translated the sign-in front door. The next screen in the same journey —
+the one a person actually types their email into — had no translation wiring at all,
+and neither did the plain module that produces every validation sentence the flow can
+show. That is this round.
+
+### What the measurement found before anything was written
+
+`.flagship/w65/measure-login-copy.cjs` was rebuilt twice during this round, and each
+rebuild found copy the previous version could not see:
+
+| pass | what it could read | new | reuse | composed |
+| --- | --- | --- | --- | --- |
+| 1 | single-line quoted strings | 19 | — | — |
+| 2 | plus `setXError('…')`, `new Error('…')` | 57 | 12 | 3 |
+| 3 | plus multi-line `<Text>` blocks and `title={a ? 'x' : 'y'}` ternaries | 79 | 17 | 3 |
+
+Third time in this campaign that a measurement whose patterns were narrower than the
+defect class under-reported it. The number that mattered was not the total: it was
+that `loginViewModels.ts` came back as **zero**, and it turned out to be the single
+richest source of user-facing sentences in the whole flow — fourteen of them, in
+`errorMsg: '…'` and `return '…'` shapes no pattern matched. Wiring the screens and
+leaving that file in English would have produced a flow that answers in Spanish until
+the first typo in the email field.
+
+### What was wired
+
+- `screens/LoginScreen.tsx` — heading, both field labels and placeholders, the
+  forgot-password control, the primary action and its in-progress title, the
+  "more options" divider, and both alternative sign-in requests.
+- `components/login/LoginOtpSection.tsx`, `components/login/LoginTwoFactorFields.tsx`
+  (all three exported components, including the `TwoFactorHeader` shared by the two
+  parallel 2FA panels).
+- `hooks/login/useLoginFormState.ts`, `hooks/login/useLoginSubmission.ts`.
+- `components/login/loginViewModels.ts` — every validation and success message.
+
+46 new catalogue keys present in all thirteen languages (598 strings), plus five
+plural forms written only for the grammars that can ask for them and four removed that
+cannot: 599 strings. `en.json` was staged as HEAD plus exactly those 46 leaves —
+verified leaf by leaf — because another lane has 822 untranslated keys sitting
+uncommitted in that same file. The other twelve catalogues were written in one pass,
+so nothing in them depends on English.
+
+### Two defects found by measurement, not by reading
+
+**i18next does not fall back to `_other` for a missing plural category — it falls
+back to English.** The first version of the plural test asked Russian for a password
+rule at count 6 and got English back. `Intl.PluralRules` says why:
+
+```
+ar  1:one  2:two   6:few   8:few      → needs _two, _few, _many
+ru  1:one  2:few   6:many  8:many     → needs _few, _many
+zh/ja/ko/id  1:other 6:other          → _one can never be reached
+```
+
+So `auth.validation.passwordMin` now carries `_one/_other` for the nine grammars that
+produce `one`, `_two/_few/_many` for Arabic, `_few/_many` for Russian, and **no `_one`
+at all** for the four languages whose CLDR rules can never ask for it — those four
+lines existed for exactly one commit before being deleted as dead data. The test
+derives its requirement from `Intl.PluralRules` rather than from a hand-written list,
+and it fails both for a missing form and for a form a language cannot reach.
+
+`.flagship/w65/plural-gap.cjs` then measured the same rule against the whole English
+catalogue. **Seven plural keys the app already ships are missing from the other twelve
+languages entirely** — `filters.sizes.savedCountToast`, `messaging.orders.extensionRequestedBody`,
+`messaging.orders.repeatBuyer`, `offers.likers.sendCta`, `offers.likers.subtitle`,
+`settings.resolutionCentre.openCount`, `settings.resolutionCentre.totalCount` — so each
+of those sentences currently reads English in every locale, including ones where the
+rest of the surrounding screen is translated. Carried to the backlog with the file and
+the key list attached.
+
+**A renamed key left the code pointing at the old name.** `login.otpAttemptsLeft`
+described one flow but served two, so it became `login.failedWithAttempts`. The rename
+ran after the wiring, and the test's next run showed the resolved value was the literal
+string `login.otpAttemptsLeft` — what i18next returns when nothing matches. Named
+things and their call sites are one change, not two.
+
+### The copy rules that held
+
+English was moved, never reworded. `loginFlowCopy.test.ts` freezes the wording these
+files produced before any of it was catalogued, and asserts that the *assembled* English
+is byte-identical: `t('validation.passwordMin', { count: 6 })` →
+`Password must be at least 6 characters.`; `t('login.failedWithAttempts', {…})` →
+`<reason> Attempts left: 3.` Two sentences that were built by string concatenation are
+now single slotted keys, so the count and the reason are one sentence in one language.
+
+Reuse rather than a second translation of the same idea: `common.buttons.verify`,
+`common.buttons.cancel`, `auth.twoFactor.authenticatorLabel`, `recoveryLabel`, `body`,
+`recoveryRequired`, `authenticatorRequired`, and `useAuthenticator`/`useRecovery` with
+their hints. The test asserts the 2FA panel contains `t('common:buttons.verify')` and
+does **not** contain a second literal `'Verify'`. `useLoginSubmission.ts` was found to be
+holding `'Unable to verify two-factor code.'` — a string round 37 had already catalogued
+as `auth.twoFactor.verifyFailed`; it now reads from the catalogue instead of duplicating it.
+
+Deliberately left as written, with the reason stated rather than skipped:
+- `123456`, `000000`, `ABCD-1234`, `XXXX-XXXX-XXXX-XXXX` — placeholders that show a
+  format, not sentences. A test asserts they are still there.
+- `Development OTP: {{code}}` in `otpRequestInfoMessage` — a code handed to a developer,
+  like every other `__DEV__` affordance.
+- Whatever the backend says for a magic link, and the server's own error text inside
+  `{{message}}`. Not our copy to translate. A test asserts the server sentence survives
+  intact and only the sentence around it changes language. That is a backend contract
+  gap, not a localisation gap: the API should return a code and let the app write the
+  sentence.
+
+### Accessibility: this round removed copy rather than adding it
+
+`AppButton` renders `accessibilityLabel={accessibilityLabel ?? title}`, so five verbose
+label overrides in this flow made the announced name differ from the printed word —
+"Log in" under a button reading "Log In", "Verify OTP and log in" under
+"Verify OTP & Log In", "Send one-time passcode to email" under "Send OTP to Email".
+Under **WCAG 2.2 SC 2.5.3 Label in Name (AA)** the accessible name must contain the
+visible text. The overrides are gone; the accessible name is now the title, which is
+what `accessibilityLabel ?? title` was always meant to produce. Hints are kept where the
+consequence of pressing is not obvious from the name — the two alternative sign-in
+requests each gained a hint they never had. The forgot-password control keeps a label,
+now the same string as its visible text, plus its hint.
+
+`check-i18n-usage` reports **none** of the seven files in its hardcoded-copy class.
+eslint on them: six files and the new test report zero findings; `LoginScreen.tsx`
+reports 34 `i18next/no-literal-string` findings, every one enumerated as a prop token
+(`variant=`, `size=`, `keyboardType=`, `returnKeyType=`, `hapticFeedback=`), a status-bar
+ternary, a route name, or the deliberate `ABCD-1234` mask — plus one `no-explicit-any`
+that was on that line before this change and is not mine.
+
+### Gate results
+
+| gate | result |
+| --- | --- |
+| `tsc --noEmit` | exit 0 |
+| full suite | **220 files, 3417 passed, 2 skipped** (round 37: 3401 — the 16 added tests are the only delta) |
+| `check-i18n-usage` | PASSED — no key this round added is unreachable, none of these files appears as hardcoded copy |
+| `i18n:parity` | 822 missing per language, unchanged, except +1 in the four languages whose unreachable `_one` was deleted |
+| `check:domain-imports` | OK |
+| `lint:design-tokens` | 1 pre-existing warning |
+| `check:visual-gates` | **P0 14, unchanged** — pre-existing, not touched by this change |
+
+16 new tests in `src/__tests__/loginFlowCopy.test.ts`. Three of the four failures in
+its first runs were bugs in the test itself: it captured a translator before switching
+language (`getFixedT(null, ns)` binds the namespace, not the language, so the
+expectations resolved back in English), and it compared a translated message's length
+against the English it had replaced. One failure was a real defect in the app. Those
+are the numbers that made the round.
+
+### Not verified
+
+No device is connected. The login flow has now been proven through the i18n runtime and
+rendered-component tests in thirteen languages, and it has **not been seen on a phone in
+any language, at any font scale, or right-to-left in Arabic**. German and Russian labels
+on the OTP and magic-link request buttons, and the two-line `twoFactorContinue` message,
+are the places a real device would be checked first.
