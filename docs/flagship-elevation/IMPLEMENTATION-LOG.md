@@ -2055,3 +2055,128 @@ English again.
    site and need the state families translated to be reachable.
 5. ADB is still unavailable and the device is still disconnected; the reference-app comparison for
    this area is being carried from the pulled APKs under `.flagship/oct13-rea` instead.
+## 15 October 2026 — round 37: the sign-in front door was the only journey in the app with no translation wiring at all
+
+**Observed.** The app ships thirteen languages and ninety-six reachable screens that resolve
+their copy through namespaces. The seven files that make up the first screen a new person
+ever see - `AuthLandingScreen.tsx`, `hooks/authlanding/useAuthLanding.ts`,
+`hooks/login/useSocialSignIn.ts`, `components/login/LoginSocialSection.tsx`,
+`components/login/LoginStatusFooter.tsx`, `components/login/authLandingStyles.ts`, and the
+login screen's own status components - had **no i18n call anywhere**. Not partially wired,
+not falling back to a catalogue: every visible label, every screen-reader label and hint,
+every button and every error was a string literal in the file. A person who set the app to
+Japanese, Arabic or Spanish still met an English front door, and a screen-reader user heard
+English announcement text even in a translated app.
+
+**Measured, then corrected.** My first scan reported 19 authored strings. That number was a
+floor produced by my patterns, not a total: a second pass that looked for backtick-composed
+messages found six more in `useSocialSignIn.ts` (`Google sign-in failed: ${message}` twice,
+`Google sign-in failed: 'Unable to get identity token.'`, `Google sign-in unavailable...`,
+the Apple pair) and one in `useAuthLanding.ts` (`Magic link failed: ${message}`) that the
+first patterns could not see. The defect class is "any string the user can read", and a
+measurement whose patterns are narrower than the class under-reports it. Both counts are
+recorded so the second one is not mistaken for diligence the first one had.
+
+**Self-correction on last round's lint number.** I reported "48 `no-literal-string`
+warnings on the auth trio" as if 48 pieces of English copy were outstanding. Re-measured per
+rule and per file on the touched set: 31 `i18next/no-literal-string`, 2
+`react-native-a11y/has-accessibility-hint`, 1 `@typescript-eslint/no-unused-vars`. Listing
+every one of the 31 literal warnings, they are `size="small"`, `accessibilityLiveRegion="polite"`,
+`accessibilityRole="alert"`, `autoCapitalize="none"`, `keyboardType="numeric"`,
+`appearance="outline"`, `backgroundColor="transparent"`, `navigation.navigate('Login')`,
+`navigation.replace('MainTabs')`, `email: 'marie@seed.test'`, `password: 'seed12345'`,
+`isDark ? 'light-content' : 'dark-content'`, the `__DEV__` bypass block, and the wordmark.
+Those are machine values and developer tooling the rule reads as copy, not untranslated
+product text. The two a11y warnings and the unused binding were real and are fixed below.
+
+**Benchmark.** A thirteen-locale consumer app is expected to have a translated first-run
+auth surface - Pinterest, Depop and eBay localise the sign-in gate, the legal line and every
+provider button in every locale they support, including the screen-reader text. This round
+brings Thryftverse to that floor rather than claiming anything above it: the app's own
+standard for the other ninety-six screens is the bar this surface was measured against, and
+it was the only journey below it. No external measurement was possible this session
+(`web_search` unavailable), so nothing is quoted that was not read.
+
+**Authored copy.** 43 keys under a new `auth` namespace, in all thirteen catalogues (559
+strings), plus `common.buttons.verify` - the shared button label the two-factor flow needs
+and which `common.buttons` was missing. Written by a script that reads the English from the
+source file and refuses to run if the source wording has moved, so the copy is a relocation,
+not a rewrite. Four decisions in that key set:
+
+- `legal.line` is one translated sentence with `{{terms}}` and `{{privacy}}` slots, replacing
+  three English fragments concatenated in JSX. English output is byte-for-byte identical;
+  every other language now gets its own word order.
+- Provider and magic-link failures are slotted sentences (`'{{...}} failed: {{message}}'`),
+  because a concatenated prefix (`Apple sign-in failed: ` + reason) can never be translated.
+- `errors.googleTokenUnavailable` is the reason alone, `errors.googleFailed` is the sentence.
+  Splitting them stops the app translating "Google sign-in failed" twice.
+- The two Google variants the app had ("Unable to get identity token." and "Unable to get
+  Google identity token."; "Configure Google OAuth client IDs." and the longer "…in your Expo
+  environment.") were converged onto one key each. That changes two English sentences in the
+  shorter variant - stated here rather than hidden. Both kept their technical wording;
+  turning a configuration error into a consumer-facing sentence with the detail moved to logs
+  is a separate product change, not a translation.
+
+**Design and accessibility fixes.** The 2FA field toggle had its *hint* text in the
+`accessibilityLabel` slot, so a screen-reader user heard "Use recovery code instead" as the
+control's name and nothing about what pressing it does. It now announces the label the
+control shows and the consequence separately, using keys that already existed - no new copy.
+The error banner's icon-only dismiss control had a label and no hint while every other
+control on the screen had one; it gained `signIn.dismissErrorHint` in all thirteen
+languages. An unused `catch (err)` binding was removed.
+
+**Left in English, on purpose.** The `ThryftVerse` wordmark (a brand name; capitalisation
+against the catalogue's `home.brandTitle = "Thryftverse"` is a separate open item), and the
+whole `__DEV__` bypass block including its backend troubleshooting text - developer tooling
+a consumer never sees.
+
+**Verified.** `npx tsc --noEmit` clean. Full suite 219 files, **3,401 passed, 2 skipped**
+(two runs, both exit 0). `check-i18n-usage` **PASSED**: 0 dead keys, 0 defaulted keys, 0
+wrong-namespace keys, and none of the auth files appears in the reported hardcoded-copy
+class. `i18n:parity` missing-count unchanged at 822 per language - flat because all
+thirteen catalogues were written in one pass rather than English-first-and-fill-later.
+eslint on the touched files: 0 errors, and the only remaining warnings are the machine
+values enumerated above. `check:visual-gates` P0 14 and the pre-existing design-token
+warning in `DrawingWorkspaceAdapter.tsx:113`, both unchanged by this work and both still
+open. New `src/__tests__/signInFrontDoorCopy.test.ts` (10 cases) pins: presence of all 43
+keys in all 13 catalogues; the English in the catalogue being identical to the wording the
+screens already had; no other language echoing English; slot parity (`{{message}}`,
+`{{terms}}`/`{{privacy}}`, and nothing left in single braces); runtime resolution through
+`namespaceT('auth')` in de/ja/ko/zh/es/ar including a reason interpolated into a translated
+sentence; the six-digit promise kept in all thirteen; the provider-absent messages still
+naming the provider; and that the five source files no longer contain any of this copy.
+`loginSocialAvailability.test.tsx` now renders through an i18n instance and asserts the label
+through it instead of comparing to a hard-coded English string.
+
+**Boundary.** `frontend/src/i18n/locales/en.json` is staged as HEAD plus exactly this lane's
+two insertions (1,897 HEAD leaves preserved, 1,941 staged); another lane's in-flight edits in
+that file, in `backend/api`, and in the promotions tests stay unstaged. Suite-green is
+measured against the working tree.
+
+**Still not validated.** No native-device run. ADB is unavailable this session (device
+`63b57c28`/`63b79c28` disconnected), so the translated front door has been proven through the
+i18n runtime and rendered-component tests only - it has not been looked at on a phone, in any
+language, at any font scale. Long German and Hungarian-length labels against the fixed
+`minHeight` floors in `authLandingStyles.ts`, and right-to-left layout for Arabic, remain
+unverified visually.
+
+**Named next, in the order the measurement says they matter.**
+1. The rest of the same journey still author English: `components/login/LoginTwoFactorFields.tsx`
+   (label "Recovery code", "Recovery code (optional)", `accessibilityLabel="Verify two-factor code"`),
+   `LoginOtpSection.tsx`, `LoginScreen.tsx` ("Sign in", "Forgot password?", "more options"),
+   `hooks/login/useLoginSubmission.ts`, `useLoginFormState.ts`, `ForgotPasswordScreen.tsx`,
+   `SignUpScreen.tsx` (eight form-validation messages plus `Google sign-up failed: ${…}` and
+   `Apple sign-up failed: ${…}`), `TwoFactorSetupScreen.tsx`, `DeleteAccountScreen.tsx`. The
+   `auth` keys already cover most of this copy.
+2. Two separate implementations of the same two-factor challenge exist - the inline panel in
+   `AuthLandingScreen.tsx` and `components/login/LoginTwoFactorFields.tsx`, with different
+   wording for the same control. Translating both would paper over the duplication; the fix is
+   one panel used by both flows.
+3. The `hardcoded-copy` class the usage gate reports: 194 items across 53 files, ~10 of which
+   are repoint-only (ChatComposer 4, ChatComposerBar 2, ChatListingContextBar 2,
+   ChatTransactionStrip 2, ChatMessageItem, ProfileHero, ListingAnalyticsDetail,
+   CreateAuctionScreen, GroupChatScreen:896, BottomSheetPicker, CommerceStateCard).
+4. 63 remaining English-only `creator.publish` strings (756 strings to author).
+5. Whether `i18next/no-literal-string` should be scoped to JSX text so machine attributes
+   stop being reported as copy - a config decision that changes what the gate can prove, so
+   it needs its own round rather than a quiet option change.
