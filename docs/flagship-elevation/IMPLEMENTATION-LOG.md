@@ -1338,3 +1338,157 @@ round's benchmark reading is from the repo's own reference material rather than 
   (4), `utils/checkoutFlow.ts` (2), `itemDetailDerived.ts` (1).
 - Tree-wide: 44 unresolved lookups in chat/agent/messaging/provider settings, 855 keys per locale
   still missing, 12 placeholder screenshot baselines, 2 accessibility P0s owned by the other lane.
+
+## 15 October 2026 — round 32: the state screens the app actually renders stopped being English-only, and the audit that found why
+
+### What this round went looking for
+
+Round 31 ended with the shared state subsystem named as the next target: one component whose
+copy was hardcoded in defaults and call sites, used by fifteen files across the coown and
+portfolio surfaces. The measurement taken first turned out to be a different finding, and larger.
+
+`frontend/.flagship/w56/compare-state-systems.cjs` and `measure-flagship-state-registry.cjs`
+counted every place the app renders a state, by component:
+
+| state component | rendered elements | files | non-test |
+| --- | --- | --- | --- |
+| `FlagshipState` | **106** | **53** | yes |
+| `CoOwnStateCanvas` | 33 | 15 | yes |
+| `StateCopyView` | 2 | 1 (its own definition) | nothing renders it |
+| `useStateCopy` | 5 | 2 (the registry and `StateCopyView`) | no screen reaches it |
+
+`FlagshipState`, not the canvas, is the app's state surface: 106 elements in 53 files. The
+canvas is the smaller of the two, and the designed i18n-keyed state system is reached by
+nothing.
+
+### What the measurement found
+
+`frontend/src/components/flagship/stateCopyRegistry.ts` — 739 lines, the copy source for those
+106 elements — was measured for what it holds:
+
+- 65 `headline` literals, 65 `body` literals, 62 action-label literals: **120 distinct English
+  strings**, and **zero i18n references of any kind** in the file.
+- Of the 106 `FlagshipState` elements: **66 pass their own literal title/subtitle/action
+  label**, **40 pass nothing at all** and take the component's fallback wording, and **0 pass a
+  `domain` or a `context`** — which means the entire domain-keyed half of that 739-line
+  registry, the specific copy (`'No conversations'`, `'Could not load items'`, `'Message did not
+  send'`), is unreachable from any screen in the app.
+
+The two halves of the fallback wording disagreed with each other. `GENERIC_COPY` in the registry
+said `Could not load this` / `One moment while this loads.`; `DEFAULT_TITLES` and
+`DEFAULT_SUBTITLES` in `FlagshipState.tsx` said `Something went wrong` / `We could not load
+this. Tap below to try again.` — the exact phrase pattern AGENTS §14 and the registry's own
+header say to avoid. The 40 nameless surfaces got the component's version, in every language
+the app ships, because the resolution chain ended in a literal table.
+
+Meanwhile the namespace built for this copy, `stateCopy`, held 75 English strings
+(`conversations / messages / listings / inventory / orders / analytics / wallet / search /
+sellerHub / profile` families plus `actions.*`), was **empty in all twelve other catalogues**
+(`"stateCopy": {}`, written on one line), and no screen reached it.
+
+### The decision, and why this one
+
+Three candidate moves were on the table: translate the unused 75-string vocabulary; rewire the
+canvas onto the designed registry; or make the component's own resolution read the catalogues.
+
+The third was chosen, because it is the only one that changes what a user sees on a screen the
+app actually renders. The 40 nameless state surfaces are the highest-traffic state text in the
+product: every failed load, every empty feed, every offline screen. Their wording is what the
+generic variant table answers, so that table was moved into the catalogues, in the namespace
+designed for it, and resolved at call time through `namespaceT` — the mechanism built in round
+31 for plain modules, which is exactly what a non-component registry needs. A translation hook
+cannot be used there; a module-scope translator would freeze the language at import.
+
+Translating the 75 family strings, and rewiring the canvas, both remain open and are named
+below. Doing them instead of this would have localised copy nobody reads.
+
+### What was implemented
+
+**`stateCopyRegistry.ts`** — `GENERIC_COPY` is now `GENERIC_KEYS`: seven variants pointing at
+`variants.<variant>.headline` / `.body` / an `actions.*` label, plus the icon concepts. New
+export `genericStateCopy(variant)` resolves them through `namespaceT('stateCopy')` when the copy
+is asked for. `getStateCopy` and `resolveStateCopy` fall back to it instead of a literal table.
+The file no longer holds any generic wording.
+
+**`FlagshipState.tsx`** — `DEFAULT_TITLES` and `DEFAULT_SUBTITLES` deleted (14 literals). The
+resolution chain ends at `genericStateCopy(variant)` instead of a component-held table. Icon
+resolution was deliberately left alone: the registry's `actionIcon` concepts are still used only
+where a surface supplies `context` or `domain`, so **no glyph in the app moves in this commit**.
+Keeping the icon path out of the change was a deliberate boundary — an i18n round should not
+carry an unmeasured visual change with it.
+
+**Copy written: 255 strings across thirteen catalogues** (`.flagship/w56/write-state-variant-copy.cjs`):
+the fourteen generic strings and `actions.goBack` in all thirteen languages (15 × 13 = 195), and
+the five `stateCopy.actions.*` labels — `tryAgain`, `refresh`, `browseListings`, `addListing`,
+`clearFilters` — completed in the twelve languages that had none of them (5 × 12 = 60). Two rules
+held while writing:
+
+- *English moved verbatim.* A test asserts each of the fourteen English strings is still
+  `One moment while this loads.`, `Some items did not load`, `This was updated elsewhere.` and
+  so on. A localisation commit is not allowed to quietly rewrite product copy.
+- *Each language reuses its own existing state vocabulary.* Before writing, the round dumped
+  what the app already renders in each language (`common.states.*`, `messaging.conversation.loadError`,
+  `listing.edit.couldNotLoad`, `search.errors.retrySearch`): es informal (`Comprueba tu conexión
+  e inténtalo de nuevo.`), fr `vous`, de `du` (`Prüfe deine Verbindung und versuche es erneut.`),
+  ru formal, ja impersonal polite, ko honorific, id `Anda`. The `Go back` label was not invented:
+  it already existed in all thirteen (`liveStreamViewer.error.goBack`, `appeal.error.goBack`,
+  `commerce.checkout.goBack`) and those exact strings were reused. Two label slots resolve to
+  labels that already existed in thirteen languages rather than new near-duplicates:
+  `actions.tryAgain` and `actions.refresh`.
+
+### Verification
+
+- `npx tsc --noEmit` — exit 0.
+- `npx vitest run --dir src` — **209 test files, 3,240 passed, 2 skipped**, no failures. 62
+  cases are new here.
+- `flagshipStateCopyLocalisation.test.ts` (58 cases): all fourteen generic strings and six
+  action labels present in all thirteen catalogues; no value blank; **no single-brace slot**
+  anywhere in the new copy (the defect round 31 found in 243 older strings); no non-English
+  value equal to its English one; the English wording unchanged from what the registry held;
+  `genericStateCopy` returns exactly the catalogue strings for all seven variants in all
+  thirteen languages; recovery action and icon concept preserved per variant (`error` → try
+  again + wifi, `unavailable` → go back + back, `loading` → no action); the copy answers in
+  German, then Japanese, then Chinese **after the language is switched**, which is what proves
+  nothing is captured at module scope.
+- `flagshipStateRenderedCopy.test.tsx` (4 cases): renders the real component with no title, no
+  subtitle and no action label. A German user gets `Das konnte nicht geladen werden` /
+  `Prüfe deine Verbindung und versuche es erneut.`; a Japanese user gets the Japanese empty and
+  offline wording; a Spanish error surface with an action shows `No se pudo cargar` and
+  `Reintentar`; a French surface that supplies its own title has that title on screen and the
+  generic headline not on screen.
+- `lint:design-tokens` passes; `check:domain-imports` passes. `check:visual-gates` unchanged at
+  14 P0 (12 placeholder screenshot baselines, 2 discovery a11y labels — both pre-existing,
+  neither belongs to this lane). eslint reports no errors and no new warnings on the four
+  changed source and test files. `i18n:parity` reports 10,380 missing keys across the twelve
+  locales; that figure includes the 840 `stateCopy` family strings still English-only and the
+  concurrent lane's English-only additions, and does not include the 255 strings written here,
+  which are asserted present in all thirteen by the tests above.
+- `en.json` is shared with a concurrent lane. Its staged part is +31/−0 — the `variants` group
+  and one `goBack` line — while that lane's +573/−24 stays in the working tree untouched.
+- Commit `68a634ed`: 17 files, +920/−61.
+
+### One behaviour change, stated plainly
+
+A state surface that passes an `onAction` but no label rendered no button at all — the action
+block is gated on `resolvedActionLabel && onAction`. It now renders the localised recovery
+action for that variant. That follows the registry's own design rule, that every state offers one
+clear next step, but it is a change in what appears on screen, not only in which language it
+appears in, and it is not something this lane could visually verify on a device.
+
+### What remains, named rather than claimed complete
+
+1. `DOMAIN_COPY` and `SCREEN_EMPTY_COPY` in the flagship registry: 120 distinct literals, still
+   monolingual, and reachable today only if a caller starts passing `domain` or `context` — which
+   no screen does. Either the call sites should name their surface, or that half of the registry
+   should be removed rather than kept and translated.
+2. `stateCopy` family strings (`conversations / messages / listings / inventory / orders /
+   analytics / wallet / search / sellerHub / profile`): 70 keys, English-only in twelve
+   languages, reached only by `theme/stateCopyRegistry.ts` and `StateCopyView`, which no screen
+   uses. Two registries for one job is itself the defect to fix before either is translated.
+3. `CoOwnStateCanvas`: 18 hardcoded defaults across its nine variants, and 67 literal strings
+   passed by the 14 files that override them; none of those files has a translation hook.
+4. 66 `FlagshipState` elements still author their own English strings at the call site. Those
+   are real, screen-specific copy and have to be written into catalogues, not pointed at generic
+   wording — the same `needsCopyWritten` class the listing-flow audit recorded.
+5. No native-device validation was performed in this round; ADB and the device remain
+   unavailable, and the 12 visual-gate screenshot baselines are still placeholders.
