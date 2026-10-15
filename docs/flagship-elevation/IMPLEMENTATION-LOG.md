@@ -1215,3 +1215,126 @@ hook, which needs a mechanism this campaign has not built yet - a namespaced hel
 module can call. (3) `SellScreen` (38 convertible / 39 needing copy) and
 `EditListingPricingSection` (2 / 9), mechanically available. (4) The 21 remaining
 `a11y`-class gaps in the listing flow, found the same way.
+
+## 15 October 2026 — round 31: the wallet's money sentences now reach a view model in thirteen languages, and a test for that path found 243 strings the app has been rendering with their placeholders showing
+
+Commit `4a7b9794` - 19 files, +597/-241.
+
+### What was open at the start of the round
+
+`src/components/wallet/walletViewModels.ts` builds the wallet's attention line - the sentence above
+the balance when money has not landed or has not settled. It is a plain module, so no translation
+hook can be called from it, and its copy came from the flat table in `src/i18n/index.ts`, which is
+English in ten of the thirteen languages the app ships. `WalletStates.tsx` - the loading, error and
+empty screens of the wallet flow - was the last part of the wallet still reading that table.
+
+### What was built
+
+1. **A translator for code that has no component body.** `namespaceT(namespace)` in
+   `frontend/src/i18n/i18n.ts`, built on `i18next.getFixedT(null, namespace)`, re-exported from
+   `src/i18n/index.ts`. It is created *inside* the function that needs it. A translator captured at
+   module scope is evaluated when the module is first imported and keeps answering in that language
+   after someone changes the language in Settings - the sentence would not change until the app
+   restarted. Two tests hold that rule, one by switching to Korean mid-test and reading the
+   translator again.
+2. **`getPendingAttentionTitle` moved onto it**, resolving `commerce:wallet.depositPending` and
+   `commerce:wallet.proceedsUnsettled` at call time, per half - a balance with only a pending
+   deposit names only the deposit.
+3. **26 strings written** (2 keys x 13 catalogues) from each language's own pending-money wording
+   already used on the wallet (`pendingDeposit`, `a11y.pendingAttention`); English kept the flat
+   table's sentence unchanged.
+4. **`WalletStates.tsx` moved onto `useAppTranslation('commerce')`**: four one-character rewrites to
+   copy already translated in thirteen languages, and its retry button now asks `common:buttons.retry`
+   - the label four other components already use - instead of carrying its own. The error title was
+   deliberately left to the shared `CoOwnStateCanvas` defaults: half-fixing one of the fourteen
+   screens that share that canvas would make the wallet inconsistent, and the canvas is the named
+   next target.
+
+### The finding that matters more than the wallet
+
+`src/__tests__/i18nWalletAttentionCopy.test.ts` (26 cases) renders interpolated strings through the
+namespace to prove the new path follows a language change. The first run came back with the braces
+still in the returned text.
+
+The app has two placeholder conventions and only one gets filled. The flat table in `src/i18n/index.ts`
+has its own `t()`, which substitutes `{amount}` (line 3174). i18next - which is what serves the
+namespaced catalogues to components - fills `{{amount}}`. Measured across the thirteen catalogues:
+
+| placeholder style | strings |
+| --- | --- |
+| `{{value}}`, the style the namespaced renderer fills | 1,845 |
+| `{value}`, the flat table's style | **243** |
+| strings mixing both | 0 |
+
+243 strings - 15 of them in the English file as it stood - have been reaching the screen showing
+their own slots: Home's new-drops badge read `{count} new`, the looks count read `{count} items`,
+Search read `{count} results`, `No matches for "{query}"` and `View all results for {query}`,
+Settings read `{count} failed`, `{count} action(s) couldn't be synced` and `{enabled}/{total}
+categories`, a profile header read `{name}'s profile`, and the wallet's attention line read
+`{amount} 1ZE deposit pending`. They are not broken lookups - the copy resolves correctly and the
+words arrive - the value never got substituted.
+
+Two of those keys are copy this campaign wrote last round (`commerce.wallet.a11y.pendingAttention`,
+`commerce.wallet.a11y.sellerEarnings`), and the two it wrote this round would have joined them.
+Last round's tests asserted the placeholders were *preserved* across thirteen languages and never
+asserted that anything filled them. That is a lesson about what a copy test has to check: a
+placeholder is not a completed string.
+
+### The decision that was tried, measured, and reversed
+
+The first fix was to the engine: `interpolation: { prefix: '{', suffix: '}' }` in `initI18n`. It was
+implemented and run, and the measurement said no - it broke the 1,845 strings that were written
+correctly and turned four tests red (`common.mediaUpload.retryItem` and the offers and item-detail
+suites that assert interpolated counts and countdowns). Reverted. The 243 strings were corrected in
+the copy instead, which is where the mistake was made, by
+`.flagship/w55/normalise-catalogue-placeholders.cjs`: 243 strings across 13 files and 26 catalogue
+keys, each verified at its exact path, each checked with every brace pair removed so that words,
+order and slot names are provably unchanged. The new test now carries the rule for the whole tree -
+no supported locale's catalogue may contain a slot the namespaced renderer cannot fill - which is the
+gate that would have caught this when the copy moved.
+
+### Measurement after the change
+
+- `npx tsc --noEmit`: exit 0 (including the other lane's new `src/i18n/i18next.d.ts`, which is now
+  in HEAD and type-checks against it).
+- Full frontend suite: **205 files, 3,148 tests passed, 2 skipped**.
+- `node scripts/check-i18n-usage.mjs --src src/components/wallet`: **PASSED**, dead 0, duplicate-copy
+  0. The wallet flow went from 15 asks across 3 files to **6 asks across 2 files**, and what remains
+  is `WalletDisclosureSection.tsx`'s four safeguarding paragraphs, which need copy written rather
+  than repointed.
+- Tree-wide `check-i18n-usage`: still fails with **44 unresolved lookups**, every one in chat,
+  agent, messaging and provider-server copy - none in this changeset. That is the open list, not a
+  regression from this round.
+- `npm run lint:design-tokens`: passes. `npm run check:domain-imports`: exit 0.
+- `npm run check:visual-gates`: 14 P0, unchanged from the previous round - 12 placeholder screenshot
+  baselines and 2 `missing-accessibility-label` in `src/components/discovery/DiscoverySearchResultsView.tsx`,
+  which is uncommitted work in the other lane.
+- `npm run i18n:parity`: 855 keys missing per locale, caused by strings added in English only by the
+  other lane's in-progress work (`settings.sync.*`, `offers.toast.*`, `search.errors.loadMoreFailed`).
+  The 2 keys written here are present in all thirteen.
+- eslint on the touched files: 0 errors. Three pre-existing `i18next/no-literal-string` warnings on
+  `variant="error"`, `variant="empty"`, `emptyGraphicVariant="bag"` in `WalletStates.tsx`, and the
+  pre-existing `max-lines` warning on `src/i18n/index.ts` (3,153 lines).
+
+### Not verified
+
+No device run this round - `63b57c28` (POCO M2 Pro, Android 12) is still disconnected and `adb` is
+not on PATH - so the corrected money strings and the call-time locale change have test evidence and
+no screenshot evidence. `web_search` is unavailable in this session (no `DEEPSEEK_API_KEY`), so this
+round's benchmark reading is from the repo's own reference material rather than fresh sources.
+
+### What this changes for the next round
+
+- **Do not move copy without converting its slot syntax.** The conversion tool
+  `.flagship/w53/convert-legacy-to-namespace.cjs` renames keys and does not rewrite placeholders;
+  it inherits the same defect that produced this finding, and the new test is the net.
+- **`CoOwnStateCanvas.tsx` DEFAULTS** (:50-60) stay the largest single item: 18 hardcoded English
+  strings across 9 state variants used by about fourteen screens, while `common.states.*` already
+  holds the same states translated in thirteen languages.
+- **`withdrawViewModels.ts`** resolves `t('withdraw.status.*')` nine times at module load into a
+  frozen `PAYOUT_STATUS_CONFIG`, and no `withdraw` namespace exists in any catalogue - the same
+  plain-module class this round built the mechanism for, now with the mechanism available.
+- The remaining plain-module copy class: `editListingViewModels.ts` (12), `utils/orderDetailLogic.ts`
+  (4), `utils/checkoutFlow.ts` (2), `itemDetailDerived.ts` (1).
+- Tree-wide: 44 unresolved lookups in chat/agent/messaging/provider settings, 855 keys per locale
+  still missing, 12 placeholder screenshot baselines, 2 accessibility P0s owned by the other lane.
