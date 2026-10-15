@@ -288,7 +288,7 @@ export function HomeFeedHeader({
         <View style={styles.degradedRow}>
           <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} accessible={false} />
           <Text style={styles.degradedText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            Showing baseline listings — personalised feed is temporarily unavailable.
+            Recommendations are limited right now.
           </Text>
         </View>
       ) : null}

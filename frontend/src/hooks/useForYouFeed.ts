@@ -211,9 +211,11 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
         setPage(mapped);
         setError(null);
         setRefreshError(null);
-      } catch (err) {
+      } catch {
         if (epoch !== feedEpochRef.current) return;
-        const message = err instanceof Error ? err.message : 'Failed to load recommendations';
+        // Transport diagnostics can contain URLs and request/session IDs.
+        // This channel is rendered directly in the feed's recovery state.
+        const message = 'Try again in a moment.';
         // FRESH-02: a failed refresh on a populated feed keeps the
         // last-good page on screen — the failure surfaces as a distinct
         // inline `refreshError`, never a blanked feed. With no cached

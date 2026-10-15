@@ -1099,7 +1099,8 @@ export function registerRecommendationRoutes({
       for (let index = 0; index < rows.length; index += 1) {
         const row = rows[index]!;
         if (!sourceByListingId.has(row.id)) {
-          sourceByListingId.set(row.id, { source, sourceRank: index });
+          // Persist the one-based rank within this source, before deduplication.
+          sourceByListingId.set(row.id, { source, sourceRank: index + 1 });
           mergedListingRows.push(row);
           contributed += 1;
         }

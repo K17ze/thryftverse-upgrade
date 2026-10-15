@@ -77,7 +77,7 @@ const recPage = (ids: string[]) => ({
     score: 0.9 - i * 0.05,
     model: 'm1',
     policy: 'exploit' as const,
-    position: i,
+    position: i + 1,
     reasonCodes: [] as string[],
     componentScores: {},
   })),
@@ -103,6 +103,21 @@ describe('useForYouFeed — refresh resilience (FRESH-02)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState.currentUser = { id: 'u1' };
+  });
+
+  it.each([false, true])('does not expose transport URLs or session identifiers on failure (retained page=%s)', async (hasPage) => {
+    const diagnostic = new Error('Request failed (500) for http://localhost:4000/api/v1/recommendations/u1?sessionId=private-request-session');
+    if (hasPage) fetchJsonMock.mockResolvedValueOnce(recPage(['kept']));
+    fetchJsonMock.mockRejectedValueOnce(diagnostic);
+    const renderer = await mount();
+    if (hasPage) await act(async () => { await latest.refresh(); });
+    const publicMessage = hasPage ? latest.refreshError : latest.error;
+    expect(publicMessage).toBeTruthy();
+    expect(publicMessage).not.toContain('http');
+    expect(publicMessage).not.toContain('private-request-session');
+    expect(publicMessage).not.toContain('cached');
+    expect(ids()).toEqual(hasPage ? ['kept'] : []);
+    await act(async () => renderer.unmount());
   });
 
   it('keeps the last-good page and flags refreshError when a refresh fails', async () => {

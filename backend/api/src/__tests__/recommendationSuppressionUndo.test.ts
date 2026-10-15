@@ -95,6 +95,7 @@ type HarnessState = {
   mutations: MutationRow[];
   anchors: { embedding: Buffer; dimensions: number }[];
   i2iListings: ListingRow[];
+  followedListings: ListingRow[];
   impressionInserts: unknown[][];
 };
 
@@ -161,6 +162,7 @@ function makeState(overrides: Partial<HarnessState> = {}): HarnessState {
     mutations: [],
     anchors: [],
     i2iListings: [],
+    followedListings: [],
     impressionInserts: [],
     ...overrides,
   };
@@ -182,7 +184,7 @@ function makeDb(state: HarnessState) {
       // ORDER BY fragment.
       if (text.includes('array_position')) return resultOf(state.i2iListings);
       if (text.includes('LOWER(l.category)')) return resultOf([]);
-      if (text.includes('user_follows')) return resultOf([]);
+      if (text.includes('user_follows')) return resultOf(state.followedListings);
       if (text.includes('ORDER BY COALESCE')) return resultOf([]);
       return resultOf(state.listings);
     }
@@ -279,6 +281,28 @@ beforeEach(() => {
       throw new Error('decision service unavailable in test');
     }),
   );
+});
+
+describe('recommendation retrieval lineage', () => {
+  it('persists positive source ranks and preserves original source positions after deduplication', async () => {
+    const state = makeState({
+      followedListings: [listing('followed_first'), listing('shared')],
+      listings: [listing('shared'), listing('recent_second')],
+    });
+    const app = await buildApp(state);
+    try {
+      const body = await serve(app);
+      expect(new Set(body.items.map((item) => item.listing.id))).toEqual(new Set(['followed_first', 'shared', 'recent_second']));
+      const lineage = new Map(state.impressionInserts.map((params) => [params[2], { source: params[9], rank: params[10] }]));
+      expect(lineage.get('followed_first')).toEqual({ source: 'seller_followed', rank: 1 });
+      expect(lineage.get('shared')).toEqual({ source: 'seller_followed', rank: 2 });
+      // The first recency candidate was already claimed by seller_followed.
+      // The remaining item's rank is still two, rather than its merge index.
+      expect(lineage.get('recent_second')).toEqual({ source: 'recent_sql_keyset', rank: 2 });
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('S21-03 — not_interested suppression is reversible', () => {
