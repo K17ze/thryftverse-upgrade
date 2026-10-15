@@ -1492,3 +1492,179 @@ appears in, and it is not something this lane could visually verify on a device.
    wording — the same `needsCopyWritten` class the listing-flow audit recorded.
 5. No native-device validation was performed in this round; ADB and the device remain
    unavailable, and the 12 visual-gate screenshot baselines are still placeholders.
+
+## 15 October 2026 — round 33: the app's second state surface stopped speaking English, and the two wordings it had been using for one state became one
+
+### What this round measured before it changed anything
+
+Round 32 fixed the generic wording `FlagshipState` resolves. Its own audit named
+`CoOwnStateCanvas` as a third, parallel state system: 33 rendered elements across 15 files, with
+18 hardcoded defaults and no translation hook in any file that uses it. The measurement taken this
+round went to the surfaces where that matters most — the money screens — because the goal treats
+balances, payouts and order history as integrity-critical copy.
+
+`frontend/.flagship/w57/measure-money-state-surfaces.cjs` listed every state surface in a file
+whose name carries a money word:
+
+| file | state elements | what its state text reads |
+| --- | --- | --- |
+| `components/wallet/WalletStates.tsx` | 2 | catalogues (`commerce:wallet.*`); its error state passes no title or subtitle at all |
+| `screens/PaymentsScreen.tsx` | 3 | `t('payments.error.*')`, `t('payments.cards.*')` — 41 of its `t()` lookups are unresolved |
+| `screens/AddBankAccountScreen.tsx` | 4 | 9 English literals |
+| `screens/BalanceHistoryScreen.tsx` | 3 | 7 English literals |
+| `screens/SyndicateOrderHistoryScreen.tsx` | 2 | 6 English literals |
+| `screens/SellerEarningsScreen.tsx` | 1 | `actionLabel="Try again"`, title and subtitle from the canvas defaults |
+
+15 state elements across 6 money files, **23 English strings** still authored at their call sites,
+and two surfaces — the wallet states view and the seller-earnings screen — whose failure text was
+whatever the component's `DEFAULTS` table happened to hold.
+
+That table was the finding. `CoOwnStateCanvas` held nine variants' worth of wording in code:
+
+```
+error:  { title: 'Could not load',        subtitle: 'Tap below to try again.' }
+offline:{ title: 'You are offline',       subtitle: 'Check your connection and try again.' }
+stale:  { title: 'Data stale',            subtitle: 'Showing the last reliable data. Reconnecting…' }
+halted: { title: 'Trading halted',        subtitle: 'Trading is temporarily suspended.' }
+thin:   { title: 'Thin market',           subtitle: 'No active orders on one side. Use limit orders or request a quote.' }
+```
+
+`FlagshipState`, fixed a day earlier, resolves the same *states* as:
+
+```
+error:  'Could not load this'  / 'Check your connection and try again.'
+offline:'You are offline'      / 'Reconnect to load the latest content.'
+```
+
+So the app had two wordings for one state, and they were crossed: the canvas answered a load
+failure with "Check your connection and try again." on its *offline* state and told the user to
+"tap below" on its *error* state, which is the imperative-by-accident phrasing AGENTS §14 rejects.
+Both halves were English in all thirteen languages the app ships.
+
+### The decision, and what it deliberately changed
+
+Three separable things were in front of this round:
+
+1. **The five states the canvas shares with the rest of the app** (loading, empty, error,
+   offline, unavailable). These were converged onto the `stateCopy.variants.*` vocabulary round 32
+   established, so one failed load says one thing across the product. **This changes English
+   wording on the coown surfaces**, and it is the only place this round rewrote a sentence rather
+   than moving it. The pairs that were dropped are named in full:
+
+   | state | the canvas held | what the app now says |
+   | --- | --- | --- |
+   | loading | "Preparing the marketplace…" | "One moment while this loads." |
+   | empty | "When items appear, you'll find them here." | "Content will appear here once it is available." |
+   | error | "Could not load" / "Tap below to try again." | "Could not load this" / "Check your connection and try again." |
+   | offline | "Check your connection and try again." | "Reconnect to load the latest content." |
+   | unavailable | "This feature is not available right now." | "This is not available right now." |
+
+   The cost of this is stated rather than hidden: "Preparing the marketplace…" had surface flavour,
+   and the shared line is plainer. It was accepted because a user who sees both wordings in one
+   session reads them as two different situations, and they are not. The crossed error/offline
+   bodies were the stronger reason — after this change "Check your connection and try again."
+   appears once in the app, for the state it describes.
+
+2. **The four states only this canvas has** — stale, halted, restricted, thin, the exchange
+   states. Their English was moved **verbatim** into the same namespace under their own keys
+   (`.flagship/w57/write-exchange-state-copy.cjs`), and a test asserts each of the ten English
+   strings is byte-identical to what the component held. No product copy was rewritten here.
+
+3. **The detail those states carry.** The component used to build sentences by concatenation:
+   `` `Last reliable data: ${staleTimestamp}. Reconnecting…` ``, `` `Trading halted: ${haltReason}` ``.
+   Those became named slots inside the translated sentence — `{{timestamp}}`, `{{reason}}` — so the
+   words around the detail stay in the user's language and in that language's order. German renders
+   `Letzte zuverlässige Daten: 14:20. Es wird erneut verbunden…`; Korean renders
+   `거래가 중단되었습니다: 주문 지연`. The same defect round 31 found in 243 older strings —
+   single-brace slots that this runtime does not interpolate — is asserted absent in the new copy.
+
+**Copy written: 130 strings across thirteen catalogues** (10 keys × 13 languages). Each language
+reuses words this app already says for the idea rather than authoring a second translation of it.
+Before writing, the round dumped every existing translated string in the catalogues about trading,
+halts, regions, markets and quotes (`.flagship/w57/read-exchange-vocabulary.cjs`, 20 candidate
+keys):
+
+- region wording taken from `commerce.checkout.cardsUnavailableRegion` — es *en tu región*,
+  fr *dans votre région*, de *in deiner Region nicht verfügbar*, ja *お住まいの地域では…*,
+  ko *해당 지역에서는…*, zh *您所在地区*, tr *Bölgenizde*, id *di wilayah Anda* ✓
+- trading verbs taken from `commerce.wallet.addMoneyToStart` — es *operar*, fr *trader*,
+  de *handeln*, ru *торговать*, tr *işlem*, ko *거래*, id *memperdagangkan* ✓
+- each language's existing quote term — fr *devis*, pt/es *cotação/cotización*, ja *見積もり*,
+  ru *котировка*, tr *fiyat teklifi*, ko *견적*, zh *报价* ✓
+- market register written as that language writes it, not as a translation of "thin":
+  fr *Marché peu liquide*, de *Geringe Markttiefe*, es *Mercado sin contrapartida*,
+  ru *Низкая ликвидность рынка*, ja *流動性が低い市場です*, zh *市场流动性不足* ✓
+- halted states use the financial idiom of each language: fr *Cotation suspendue*,
+  ru *Торги приостановлены*, es *Operación suspendida*, ko *거래가 중단되었습니다* ✓
+
+**One glyph-level boundary held.** Icons and graphic variants stayed in code. The canvas's
+per-variant `icon` field was never read by the component — the glyph comes from
+`GRAPHIC_ICON_MAP[emptyGraphicVariant ?? …]` — so it was dropped rather than carried forward, and
+no icon in the app changed in this commit.
+
+**A defect this lane introduced was fixed.** Round 32's writer inserted the `stateCopy` block into
+the twelve non-English catalogues with mismatched closing indentation (`    "variants": {` closed
+by `  },`) — valid JSON, wrong shape, and it would have made every later edit in that block
+harder to read. This round's writer derives indentation from nesting depth, block-scoped: 3 lines
+per file corrected. In `en.json` the same normalisation touched the concurrent lane's *uncommitted*
+lines (246 lines, whitespace only); their part of that file was left unstaged.
+
+### Verification
+
+- `npx tsc --noEmit` — exit 0, re-run after the test files existed.
+- `npx vitest run --dir src` — **211 test files, 3,288 passed, 2 skipped**, no failures. Up from
+  209 files / 3,240 tests; 48 cases are new here.
+- `coownStateCopyVocabulary.test.ts` (42 cases): the ten new keys plus the ten shared-variant keys
+  present in all thirteen catalogues; nothing blank; no non-English value equal to its English
+  one; the ten English values byte-identical to the strings the component held; every new string
+  free of single-brace slots; each templated sentence carrying exactly one slot, named `timestamp`
+  or `reason`, matching what the component passes; and the component resolving those keys and not
+  rebuilding those sentences itself.
+- `coownStateCanvasRenderedCopy.test.tsx` (6 cases): renders the real component with no title, no
+  subtitle. A German user sees `Das konnte nicht geladen werden` / `Prüfe deine Verbindung und
+  versuche es erneut.` and not `Could not load` / `Tap below to try again.`; a Japanese user sees
+  the Japanese thin-market wording and, on `variant="offline"`, the same Japanese sentence the rest
+  of the app uses for offline; a Spanish user sees the region restriction in Spanish; the two
+  slots fill in German and Korean; a French screen that supplies its own title and subtitle keeps
+  them and the generic wording does not appear; and the component source holds none of the six
+  strings it used to contain.
+- No existing test asserted any wording this change replaced — checked before starting, which is
+  also why no golden baseline absorbed the change silently.
+- `lint:design-tokens` passes; `check:domain-imports` passes. `check:visual-gates` unchanged at
+  **14 P0** (12 placeholder screenshot baselines, 2 discovery a11y labels — both pre-existing,
+  neither in this lane). `check-i18n-usage` unchanged at **44 unresolved lookups**.
+  `i18n:parity` unchanged at **10,380 missing keys across locales**: these 130 strings were
+  written into all thirteen catalogues, so they add none; that total is still dominated by the
+  840 `stateCopy` family strings and the concurrent lane's English-only additions.
+- eslint on the changed files: 0 errors, 4 warnings that were already in `CoOwnStateCanvas.tsx`
+  (two buttons with `accessibilityLabel` and no `accessibilityHint`, two
+  `i18next/no-literal-string` hits on `hapticFeedback="light"`).
+- `en.json` is shared with a concurrent lane working in it (+787/−220 uncommitted). The staged part
+  is +18 lines and one missing comma — HEAD plus the four exchange-state groups, verified to lose
+  no key and add exactly ten. Commit `17d3a84e`: 16 files, +604/−56.
+
+### What remains, named rather than claimed complete
+
+1. The 23 English strings the money screens still author at their own call sites. Two of those
+   files (`WalletStates`, `PaymentsScreen`) already read catalogues, so the remaining four are a
+   copy-writing task, not a plumbing task — the same `needsCopyWritten` class the listing-flow
+   audit recorded.
+2. `TradeScreen.tsx` resolves 18 of its `t()` calls against strings that exist in no namespace;
+   `PostageScreen.tsx` 24, `MyListingsScreen.tsx` 21. That is the 44-lookup class, and money
+   screens are a large share of it.
+3. The flagship registry's `DOMAIN_COPY` / `SCREEN_EMPTY_COPY` — 120 distinct literals, reachable
+   only through `domain` or `context`, which no call site passes.
+4. The `stateCopy` family strings (`conversations / messages / listings / inventory / orders /
+   analytics / wallet / search / sellerHub / profile`): 70 keys, English-only in twelve languages,
+   read only by `theme/stateCopyRegistry.ts` and `StateCopyView`, which no screen renders. The
+   app now has one vocabulary for state copy in the places users see it, and a second one, larger,
+   that nobody reaches. That second one should either be wired into the surfaces it was written
+   for or removed.
+5. Accessibility gaps in the files touched here, not fixed by this commit: both action buttons in
+   `CoOwnStateCanvas` set `accessibilityLabel` with no `accessibilityHint`, and `FlagshipState`'s
+   own hint is an untranslated English literal (`'Tries loading this again'`) that will be read
+   aloud in English to a German or Japanese user. A screen-reader hint is copy, and it belongs in
+   the catalogues with the sentences it accompanies.
+6. No native-device validation in this round: ADB and the device remain unavailable, and the 12
+   visual-gate screenshot baselines are still placeholders, so the rendered result of any of this
+   copy on a handset is unverified.
