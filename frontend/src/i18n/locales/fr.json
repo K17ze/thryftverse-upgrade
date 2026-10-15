@@ -773,6 +773,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "Aucune annonce disponible",
+        "emptySubtitle": "Créez d'abord une annonce pour lancer une vente aux enchères.",
+        "emptyCta": "Créer une annonce",
+        "selectListingError": "Sélectionnez une annonce à mettre aux enchères.",
+        "invalidStartingBid": "Saisissez une mise de départ valide.",
+        "invalidReserve": "Saisissez un prix de réserve valide.",
+        "reserveBelowBid": "Le prix de réserve doit être au moins égal à la mise de départ.",
+        "buyNowBelowBid": "Le prix « Achat immédiat » doit être supérieur à la mise de départ.",
+        "live": "La vente aux enchères est en direct.",
+        "scheduled": "Vente aux enchères programmée.",
+        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez."
+      }
+    },
     "checkout": {
       "title": "Paiement",
       "subtotal": "Sous-total",

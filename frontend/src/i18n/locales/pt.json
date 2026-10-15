@@ -773,6 +773,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "Nenhum anúncio disponível",
+        "emptySubtitle": "Crie um anúncio antes de iniciar um leilão.",
+        "emptyCta": "Criar anúncio",
+        "selectListingError": "Selecione um anúncio para iniciar o leilão.",
+        "invalidStartingBid": "Insira um lance inicial válido.",
+        "invalidReserve": "Insira um preço reserva válido.",
+        "reserveBelowBid": "O preço reserva deve ser igual ou superior ao lance inicial.",
+        "buyNowBelowBid": "O preço «Comprar agora» deve ser superior ao lance inicial.",
+        "live": "O leilão está ao vivo agora.",
+        "scheduled": "Leilão agendado com sucesso.",
+        "launchFailed": "Não foi possível iniciar o leilão. Tente novamente."
+      }
+    },
     "checkout": {
       "title": "Finalizar compra",
       "subtotal": "Subtotal",

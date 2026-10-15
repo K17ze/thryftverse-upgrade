@@ -32,7 +32,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { createAuction } from '../services/marketApi';
 import { createStableId } from '../utils/createStableId';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { EmptyState } from '../components/EmptyState';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { queryKeys } from '../platform/server/queryKeys';
@@ -58,6 +58,7 @@ const START_WINDOWS = [
 ];
 
 export default function CreateAuctionScreen() {
+  const { t } = useAppTranslation('commerce');
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const navigation = useNavigation<NavT>();

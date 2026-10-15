@@ -773,6 +773,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "Kullanılabilecek ilan yok",
+        "emptySubtitle": "Açık artırma başlatmak için önce bir ilan oluşturun.",
+        "emptyCta": "İlan oluştur",
+        "selectListingError": "Açık artırma başlatmak için bir ilan seçin.",
+        "invalidStartingBid": "Geçerli bir başlangıç teklifi girin.",
+        "invalidReserve": "Geçerli bir taban fiyat girin.",
+        "reserveBelowBid": "Taban fiyat, başlangıç teklifinden düşük olamaz.",
+        "buyNowBelowBid": "«Hemen al» fiyatı, başlangıç teklifinden yüksek olmalıdır.",
+        "live": "Açık artırma artık canlı.",
+        "scheduled": "Açık artırma başarıyla planlandı.",
+        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin."
+      }
+    },
     "checkout": {
       "title": "Ödeme",
       "subtotal": "Ara toplam",

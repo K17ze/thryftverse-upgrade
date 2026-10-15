@@ -771,6 +771,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "利用可能な出品がありません",
+        "emptySubtitle": "オークションを開始する前に出品を作成してください。",
+        "emptyCta": "出品する",
+        "selectListingError": "オークションに出品する商品を選択してください。",
+        "invalidStartingBid": "有効な開始入札額を入力してください。",
+        "invalidReserve": "有効な最低落札価格を入力してください。",
+        "reserveBelowBid": "最低落札価格は開始入札額以上である必要があります。",
+        "buyNowBelowBid": "「今すぐ購入」価格は開始入札額より高くする必要があります。",
+        "live": "オークションが始まりました。",
+        "scheduled": "オークションが正常に予約されました。",
+        "launchFailed": "オークションを開始できませんでした。もう一度お試しください。"
+      }
+    },
     "checkout": {
       "title": "チェックアウト",
       "subtotal": "小計",

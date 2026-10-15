@@ -773,6 +773,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "Keine Artikel verfügbar",
+        "emptySubtitle": "Erstelle zuerst einen Artikel, um eine Auktion zu starten.",
+        "emptyCta": "Artikel erstellen",
+        "selectListingError": "Wähle einen Artikel für die Auktion aus.",
+        "invalidStartingBid": "Gib ein gültiges Startgebot ein.",
+        "invalidReserve": "Gib einen gültigen Mindestpreis ein.",
+        "reserveBelowBid": "Der Mindestpreis muss mindestens dem Startgebot entsprechen.",
+        "buyNowBelowBid": "Der Sofortkaufpreis muss höher als das Startgebot sein.",
+        "live": "Die Auktion ist jetzt live.",
+        "scheduled": "Auktion erfolgreich geplant.",
+        "launchFailed": "Auktion konnte nicht gestartet werden. Versuch es erneut."
+      }
+    },
     "checkout": {
       "title": "Kasse",
       "subtotal": "Zwischensumme",

@@ -773,6 +773,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "No hay anuncios disponibles",
+        "emptySubtitle": "Crea un anuncio antes de iniciar una subasta.",
+        "emptyCta": "Crear anuncio",
+        "selectListingError": "Selecciona un anuncio para iniciar la subasta.",
+        "invalidStartingBid": "Introduce una puja inicial válida.",
+        "invalidReserve": "Introduce un precio de reserva válido.",
+        "reserveBelowBid": "El precio de reserva debe ser igual o superior a la puja inicial.",
+        "buyNowBelowBid": "El precio de «Comprar ahora» debe ser superior a la puja inicial.",
+        "live": "La subasta ya está en directo.",
+        "scheduled": "Subasta programada correctamente.",
+        "launchFailed": "No se pudo iniciar la subasta. Inténtalo de nuevo."
+      }
+    },
     "checkout": {
       "title": "Finalizar compra",
       "subtotal": "Subtotal",

@@ -882,6 +882,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "No listings available",
+        "emptySubtitle": "Create a listing first to launch an auction.",
+        "emptyCta": "Create Listing",
+        "selectListingError": "Select a listing to launch",
+        "invalidStartingBid": "Enter a valid starting bid",
+        "invalidReserve": "Enter a valid reserve price",
+        "reserveBelowBid": "Reserve price must be at least the starting bid",
+        "buyNowBelowBid": "Buy now must be greater than starting bid",
+        "live": "Auction is now live",
+        "scheduled": "Auction scheduled successfully",
+        "launchFailed": "Failed to launch auction. Try again."
+      }
+    },
     "checkout": {
       "title": "Checkout",
       "subtotal": "Subtotal",

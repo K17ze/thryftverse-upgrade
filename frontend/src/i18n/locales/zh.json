@@ -771,6 +771,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "没有可用的商品",
+        "emptySubtitle": "请先创建商品，再发起拍卖。",
+        "emptyCta": "创建商品",
+        "selectListingError": "请选择要拍卖的商品。",
+        "invalidStartingBid": "请输入有效的起始出价。",
+        "invalidReserve": "请输入有效的保留价格。",
+        "reserveBelowBid": "保留价格不得低于起始出价。",
+        "buyNowBelowBid": "「立即购买」价格必须高于起始出价。",
+        "live": "拍卖现已开始。",
+        "scheduled": "拍卖已成功排期。",
+        "launchFailed": "无法发起拍卖。请重试。"
+      }
+    },
     "checkout": {
       "title": "结账",
       "subtotal": "小计",

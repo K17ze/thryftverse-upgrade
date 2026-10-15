@@ -771,6 +771,21 @@
     }
   },
   "commerce": {
+    "auction": {
+      "create": {
+        "emptyTitle": "Tidak ada produk yang tersedia",
+        "emptySubtitle": "Buat produk terlebih dahulu untuk memulai lelang.",
+        "emptyCta": "Buat produk",
+        "selectListingError": "Pilih produk untuk memulai lelang.",
+        "invalidStartingBid": "Masukkan harga awal penawaran yang valid.",
+        "invalidReserve": "Masukkan harga minimum yang valid.",
+        "reserveBelowBid": "Harga minimum harus sama atau lebih tinggi dari harga awal.",
+        "buyNowBelowBid": "Harga «Beli sekarang» harus lebih tinggi dari harga awal.",
+        "live": "Lelang sedang berlangsung sekarang.",
+        "scheduled": "Lelang berhasil dijadwalkan.",
+        "launchFailed": "Lelang gagal dimulai. Coba lagi."
+      }
+    },
     "checkout": {
       "title": "Checkout",
       "subtotal": "Subtotal",
