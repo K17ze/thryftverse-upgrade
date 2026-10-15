@@ -3310,3 +3310,95 @@ property of HEAD; the fact that HEAD had no namespaced hook in those files is a 
 3. The 37 visible literals that already have translated keys, in files clean at the time of the edit.
 4. The legacy table's 335 duplicate declarations (1,005 redundant lines) when `index.ts` is quiet.
 5. Device verification, which has not happened for any of this work.
+
+## 15 October 2026 — round 47: the i18n core had been red for weeks because a hand-written type list and the catalogues disagreed
+
+### What shipped — `11418bca`, +3/−0, `frontend/src/i18n/i18next.d.ts`
+
+```
+      aiListing: (typeof flattenedResources)['aiListing'];
++     notifications: (typeof flattenedResources)['notifications'];
++     liveSeller: (typeof flattenedResources)['liveSeller'];
++     support: (typeof flattenedResources)['support'];
+```
+
+Three lines. Before and after, same tree, minutes apart:
+
+| | tsc errors | errors in `src/i18n/i18n.ts` + `useAppTranslation.ts` |
+|---|---|---|
+| before | **161** | 3 |
+| after | **156** | **0** |
+
+The errors were these, and they had been in every type-check I have run for many rounds:
+
+```
+src/i18n/useAppTranslation.ts(28,39): error TS2322: Type '"search" | "auth" | … | "support"'
+    is not assignable to type '"search" | "auth" | "profile" | "home" | "commerce" | "listing"
+    | "share" | "settings" | "feed" | "report" | "filters" | "creator" | "coOwn" | "offers" …'
+src/i18n/i18n.ts(305,35): error TS2345: Argument of type '[null, "search" | … | "notifications" …]'
+```
+
+Read the two unions against each other and the cause is right there: the first is `AppNamespace`,
+derived at [locales/index.ts:65](frontend/src/i18n/locales/index.ts:65) from `en.json` and containing
+`notifications`, `liveSeller`, `support`. The second is `Namespace`, produced by the hand-written
+`resources` list in `i18next.d.ts`, which contains `share`, `feed`, `filters`, `offers`, `browse`,
+`closet` - and not those three. The same set is maintained twice, by two different means, and they had
+drifted in both directions.
+
+`.flagship/w73/namespace-augmentation.cjs` measures the disagreement instead of reading it off elided
+tsc output (which is how I got this wrong twice before):
+
+```
+derived from en.json: 29    present in at least one language: 29    asserted in i18next.d.ts: 33
+asserted but in NO catalogue: feed, share, browse, filters, offers, closet
+in a catalogue but NOT asserted: notifications 1/13, liveSeller 1/13, support 1/13
+```
+
+The three the type rejected are exactly the three the other lane has just added to the catalogues. That
+is the whole defect, and it is fixed: the derived union is now assignable to the asserted one, so the
+i18n runtime type-checks.
+
+### Round 44's unexplained regression is now explained
+
+I tried deriving `i18next.d.ts` from the catalogues, measured 32 errors becoming 102, and reverted it
+without a mechanism. The mechanism is the line above beginning `asserted but in NO catalogue`. The
+hand-written list is **wider** than the derived set: it asserts six namespaces no language provides.
+Deriving the list removes those six from `Namespace`, so every call site that reaches into
+`offers` (13 files), `filters` (11), `browse` (6), `closet` (5) or `feed` (5) stops type-checking -
+forty files, about seventy errors. My derived version was not broken; it was reporting the real gap
+that round 46's `unbacked-namespace` class measures, and I read the higher number as a regression in
+my change rather than as a true statement about the app. The lesson is the same one repeated with
+better instrumentation: a count going up is not the same as a change being wrong.
+
+The correct resolution of those six is copy, not type. Removing them from the augmentation today would
+break the ~40 files the other lane is currently building against them, which is the opposite of a fix,
+so they stay - asserted, measured, and named in the audit as promises without copy.
+
+### Two things this fix does not do
+
+- `notifications`, `liveSeller` and `support` are now type-asserted, but they exist in **1 of 13**
+  languages. They will resolve for an English user and fall through to the key name for the other
+  twelve. Type-correct is not translated; the parity gap is unchanged and is theirs to close.
+- `translation` appears in the script's "asserted but in NO catalogue" list. That is my script's
+  limitation, not a finding: the legacy table lives in `src/i18n/index.ts`, not in a JSON catalogue, so
+  the tool cannot see it. Known and stated.
+
+`src/i18n/index.ts` is still red on TS1117 duplicate-property errors (the first at 2043, 2044, 2045,
+2046, 2059, 2061). Those belong to the other lane's uncommitted additions to the legacy table - 362
+duplicated keys against HEAD's 335 - and are theirs, not mine, for the same reason as before.
+
+### Not verified
+
+No device, again. This is a type-level change with no runtime behaviour: what was verified is a
+type-checker result before and after, in one tree, one file differing. Nothing about rendering was
+observed, and no claim here says the app looks or reads differently.
+
+### Next, in order
+
+1. The six asserted-but-absent namespaces - `offers`, `filters`, `browse`, `closet`, `feed`, `share` -
+   authored as real copy in thirteen languages, taken one area at a time when that area's call sites
+   are quiet. This is the unit that both clears the 156-error tail and makes those journeys speak.
+2. `notifications`, `liveSeller` and `support` to twelve more languages.
+3. The 37 visible literals whose translations already exist, in files clean at edit time.
+4. The legacy table's duplicate declarations when `index.ts` is quiet.
+5. Device verification, which has not happened for any of this work.
