@@ -63,6 +63,7 @@ export const LoginStatusFooter: React.FC<LoginStatusFooterProps> = ({
       <View style={styles.switchRow}>
         <Text style={styles.switchText} maxFontSizeMultiplier={1.3}>New to Thryftverse?</Text>
         <AnimatedPressable
+          style={styles.switchLinkTarget}
           onPress={onSignUpPress}
           activeOpacity={0.8}
           accessibilityRole="button"

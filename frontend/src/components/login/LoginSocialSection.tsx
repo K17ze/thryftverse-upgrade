@@ -9,25 +9,28 @@ export interface LoginSocialSectionProps {
   socialLoading: 'google' | 'apple' | null;
   isSubmitting: boolean;
   hasGoogleOAuth: boolean;
+  hasAppleSignIn: boolean;
   onAppleSignIn: () => void;
   onGoogleSignIn: () => void;
 }
 
 /**
- * Social sign-in row — Apple always, Google only when OAuth client ids are
- * configured. Extraction-only: divider copy, a11y labels/hints, disabled and
- * loading treatment are verbatim from the original screen.
+ * Social sign-in methods supported by this device and configuration.
+ * Preserve the provider handlers, disabled states and in-flight feedback.
  */
 export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
   socialLoading,
   isSubmitting,
   hasGoogleOAuth,
+  hasAppleSignIn,
   onAppleSignIn,
   onGoogleSignIn,
 }) => {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   const disabled = !!socialLoading || isSubmitting;
+
+  if (!hasAppleSignIn && !hasGoogleOAuth) return null;
 
   return (
     <>
@@ -41,7 +44,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
       </View>
 
       <View style={styles.socialGroup}>
-        <AnimatedPressable
+        {hasAppleSignIn ? <AnimatedPressable
           style={[styles.socialFullBtn, disabled && styles.socialBtnDisabled]}
           activeOpacity={0.85}
           onPress={onAppleSignIn}
@@ -58,7 +61,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
               <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Continue with Apple</Text>
             </>
           )}
-        </AnimatedPressable>
+        </AnimatedPressable> : null}
 
         {hasGoogleOAuth ? (
           <AnimatedPressable

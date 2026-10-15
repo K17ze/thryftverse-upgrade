@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { useAppleSignInAvailability } from './useAppleSignInAvailability';
 import * as Google from 'expo-auth-session/providers/google';
 import { loginWithAppleIdentityToken, loginWithGoogleIdToken } from '../../services/authApi';
 import {
@@ -23,6 +24,7 @@ export interface SocialSignInParams {
 export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: SocialSignInParams) {
   const [socialLoading, setSocialLoading] = useState<'google' | 'apple' | null>(null);
   const hasGoogleOAuth = hasGoogleOAuthConfig();
+  const hasAppleSignIn = useAppleSignInAvailability();
 
   const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest({
     clientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || 'dev-client-id-placeholder',
@@ -101,5 +103,5 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
     }
   };
 
-  return { socialLoading, hasGoogleOAuth, handleGoogleSignIn, handleAppleSignIn };
+  return { socialLoading, hasGoogleOAuth, hasAppleSignIn, handleGoogleSignIn, handleAppleSignIn };
 }

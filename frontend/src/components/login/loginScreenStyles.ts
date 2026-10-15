@@ -21,13 +21,12 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     paddingHorizontal: Space.lg,
     paddingTop: Space.sm,
     paddingBottom: Space.lg },
-  title: { fontSize: TypographyV2.display.size, fontFamily: TypographyV2.display.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.display.lineHeight, letterSpacing: TypographyV2.display.letterSpacing },
-  subtitle: { marginTop: Space.sm, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight, color: colors.textSecondary, fontFamily: TypographyV2.body.fontFamily, marginBottom: Space.md },
+  title: { fontSize: TypographyV2.display.size, fontFamily: TypographyV2.display.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.display.lineHeight, letterSpacing: TypographyV2.display.letterSpacing, marginBottom: Space.md },
 
   form: { marginBottom: Space.lg },
   inputGroup: { marginBottom: Space.md },
 
-  forgotBtn: { alignSelf: 'flex-start', marginTop: Space.sm },
+  forgotBtn: { alignSelf: 'flex-start', marginTop: Space.sm, minHeight: Control.hit, justifyContent: 'center' },
   forgotText: { color: colors.textSecondary, fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, textDecorationLine: 'underline' },
   primaryBtn: { backgroundColor: colors.brand, minHeight: Space.xxl + Space.sm, borderRadius: Radius.xxl + 4, borderWidth: 0, marginTop: Space.md + 2 },
   socialDivider: {
@@ -51,8 +50,10 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     marginBottom: Space.sm },
   socialFullBtn: {
     flexDirection: 'row',
-    height: Space.xxl + Space.xl + 4,
-    borderRadius: Radius.xxl,
+    minHeight: 52,
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.md,
+    borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm + 2,
@@ -186,5 +187,6 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    textDecorationLine: 'underline' } });
+    textDecorationLine: 'underline' },
+  switchLinkTarget: { minHeight: Control.hit, justifyContent: 'center' } });
 }

@@ -12,11 +12,24 @@
  *   - Errors are plain-language, not WebAuthn protocol jargon.
  */
 
-import { fetchJson } from '../lib/apiClient';
+import { fetchJson, setAuthSession } from '../lib/apiClient';
+import type { AuthUser } from './authApi';
+import { Platform } from 'react-native';
 import {
   startRegistration,
   startAuthentication,
+  browserSupportsWebAuthn,
 } from '@simplewebauthn/browser';
+
+/** The current credential adapter uses browser WebAuthn, not a native API. */
+export function isPasskeySupported(): boolean {
+  if (Platform.OS !== 'web') return false;
+  try { return browserSupportsWebAuthn(); } catch { return false; }
+}
+
+function requirePasskeySupport(): void {
+  if (!isPasskeySupported()) throw new Error('Passkeys are unavailable on this device');
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -49,6 +62,7 @@ export async function registerPasskey(name?: string): Promise<{
   transports: string[];
   backupEligible: boolean;
 }> {
+  requirePasskeySupport();
   // 1. Get registration options from the server
   const optionsResponse = await fetchJson<{
     ok: boolean;
@@ -109,14 +123,9 @@ export async function registerPasskey(name?: string): Promise<{
 export async function loginWithPasskey(email?: string): Promise<{
   accessToken: string;
   refreshToken: string;
-  user: {
-    id: string;
-    email: string;
-    username: string;
-    role: string;
-    emailVerified: boolean;
-  };
+  user: AuthUser;
 }> {
+  requirePasskeySupport();
   // 1. Get authentication options from the server
   const optionsResponse = await fetchJson<{
     ok: boolean;
@@ -147,13 +156,9 @@ export async function loginWithPasskey(email?: string): Promise<{
     ok: boolean;
     accessToken: string;
     refreshToken: string;
-    user: {
-      id: string;
-      email: string;
-      username: string;
-      role: string;
-      emailVerified: boolean;
-    };
+    accessTokenExpiresInSeconds: number;
+    refreshTokenExpiresAt: string;
+    user: AuthUser;
     error?: string;
   }>('/auth/passkey/login/verify', {
     method: 'POST',
@@ -161,9 +166,17 @@ export async function loginWithPasskey(email?: string): Promise<{
     body: JSON.stringify({ response: asseResp }),
   });
 
-  if (!verifyResponse.ok || !verifyResponse.accessToken) {
+  if (!verifyResponse.ok || !verifyResponse.accessToken || !verifyResponse.refreshToken || !verifyResponse.user) {
     throw new Error(verifyResponse.error ?? 'Passkey login failed');
   }
+
+  // Establish the API session before the caller can enter authenticated UI.
+  await setAuthSession({
+    accessToken: verifyResponse.accessToken,
+    refreshToken: verifyResponse.refreshToken,
+    accessTokenExpiresInSeconds: verifyResponse.accessTokenExpiresInSeconds,
+    refreshTokenExpiresAt: verifyResponse.refreshTokenExpiresAt,
+  });
 
   return {
     accessToken: verifyResponse.accessToken,
@@ -181,6 +194,7 @@ export async function loginWithPasskey(email?: string): Promise<{
  * payout changes, protected field changes, and ATO recovery.
  */
 export async function stepUpWithPasskey(): Promise<boolean> {
+  requirePasskeySupport();
   const optionsResponse = await fetchJson<{
     ok: boolean;
     options: Record<string, unknown>;

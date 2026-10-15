@@ -30,6 +30,7 @@ import {
   type SecuritySessionInfo } from '../services/accountSecurityApi';
 import {
   registerPasskey,
+  isPasskeySupported,
   listUserPasskeys,
   removeUserPasskey,
   type PasskeyInfo } from '../services/passkeyApi';
@@ -379,7 +380,8 @@ export default function AccountSecurityScreen({ navigation }: Props) {
         </Text>
         <FlagshipNavigationRow
           title="Add passkey"
-          subtitle={passkeys.length > 0
+          disabled={!isPasskeySupported() || registeringPasskey}
+          subtitle={!isPasskeySupported() ? 'Passkey creation is available on the website' : passkeys.length > 0
             ? `${passkeys.length} passkey${passkeys.length === 1 ? '' : 's'} registered`
             : 'Use Face ID, Touch ID, or a security key to sign in'}
           icon="key-outline"

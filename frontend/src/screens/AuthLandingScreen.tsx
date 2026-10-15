@@ -1,342 +1,52 @@
-import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  StatusBar,
-  Pressable,
-  ActivityIndicator } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useMemo } from 'react';
+import { View, Text, StatusBar, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
-import { Typography, Radius, Space, Stroke, Control } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { Control } from '../theme/designTokens';
 import { useAppTheme } from '../theme/ThemeContext';
-import type { ThemeColors } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppInput } from '../components/ui/AppInput';
-import { useStore } from '../store/useStore';
-import { consumeMagicLink, loginWithAppleIdentityToken, loginWithGoogleIdToken, loginWithPassword, type MagicLinkConsumeError } from '../services/authApi';
-import { loginWithPasskey } from '../services/passkeyApi';
-
-WebBrowser.maybeCompleteAuthSession();
-
-function firstQueryParam(value: string | string[] | undefined): string | undefined {
-  if (typeof value === 'string') {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.find((entry) => typeof entry === 'string');
-  }
-
-  return undefined;
-}
+import { loginWithPassword } from '../services/authApi';
+import { useAuthLanding } from '../hooks/authlanding/useAuthLanding';
+import { createAuthLandingStyles } from '../components/login/authLandingStyles';
 
 export default function AuthLandingScreen() {
-  const navigation = useNavigation<any>();
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const login = useStore((state) => state.login);
-  const setTwoFactorEnabled = useStore((state) => state.setTwoFactorEnabled);
-  const fetchMyProfile = useStore((state) => state.fetchMyProfile);
-  const [socialLoading, setSocialLoading] = useState<'google' | 'apple' | 'passkey' | null>(null);
-  const [isMagicLinkLoading, setIsMagicLinkLoading] = useState(false);
-  const [isDevBypassLoading, setIsDevBypassLoading] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const sessionExpiredNotice = useStore((state) => state.sessionExpiredNotice);
-  const clearSessionExpiredNotice = useStore((state) => state.clearSessionExpiredNotice);
-  const [magicLinkTwoFactorRequired, setMagicLinkTwoFactorRequired] = useState(false);
-  // Retain the magic-link token + email for inline 2FA retry. The backend
-  // does NOT consume the token when TWO_FACTOR_REQUIRED is returned (the
-  // transaction rolls back), so the same token can be retried with a 2FA code.
-  const magicLinkTokenRef = useRef<string | null>(null);
-  const magicLinkEmailRef = useRef<string | undefined>(undefined);
-  const [magicLinkTwoFactorCode, setMagicLinkTwoFactorCode] = useState('');
-  const [magicLinkRecoveryCode, setMagicLinkRecoveryCode] = useState('');
-  const [magicLinkUseRecovery, setMagicLinkUseRecovery] = useState(false);
-  const [isMagicLinkTwoFactorVerifying, setIsMagicLinkTwoFactorVerifying] = useState(false);
-  const [magicLinkTwoFactorError, setMagicLinkTwoFactorError] = useState<string | null>(null);
-
-  // Forced sign-out (refresh-token failure) lands here after the navigator
-  // remount — surface the reason once via the existing error banner, then
-  // clear the flag so a manual visit doesn't re-announce it.
-  useEffect(() => {
-    if (sessionExpiredNotice) {
-      setAuthError('You were signed out — your session expired. Sign in again to continue.');
-      clearSessionExpiredNotice();
-    }
-  }, [sessionExpiredNotice, clearSessionExpiredNotice]);
-
-  // Prevent crash when OAuth client IDs are not configured in dev builds
-  const hasGoogleOAuth = Boolean(
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID
-  );
-
-  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest({
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || 'dev-client-id-placeholder',
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID,
-    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID || 'dev-android-client-id-placeholder',
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID });
-
-  const handleMagicLink = useCallback(
-    async (url: string | null) => {
-      if (!url) {
-        return;
-      }
-
-      const parsed = Linking.parse(url);
-      const normalizedPath = (parsed.path ?? '').replace(/^\/+/, '').toLowerCase();
-      const isExpectedMagicPath = normalizedPath === 'auth/magic-link' || normalizedPath === 'magic-link';
-      if (!isExpectedMagicPath) {
-        return;
-      }
-
-      const token = firstQueryParam(parsed.queryParams?.token as string | string[] | undefined);
-      const email = firstQueryParam(parsed.queryParams?.email as string | string[] | undefined);
-
-      if (!token) {
-        return;
-      }
-
-      // Persist token + email for the inline 2FA retry path.
-      magicLinkTokenRef.current = token;
-      magicLinkEmailRef.current = email;
-
-      setIsMagicLinkLoading(true);
-      try {
-        const result = await consumeMagicLink({
-          token,
-          email });
-        login(result.storeUser);
-        setTwoFactorEnabled(result.user.twoFactorEnabled);
-        navigation.replace('MainTabs');
-      } catch (error) {
-        // The backend does NOT consume the magic-link token when
-        // TWO_FACTOR_REQUIRED is returned (the transaction rolls back), so
-        // the same token can be retried with a 2FA code. Show an inline
-        // 2FA challenge instead of redirecting to password login.
-        const magicLinkError = error as MagicLinkConsumeError;
-        if (magicLinkError.code === 'TWO_FACTOR_REQUIRED') {
-          setMagicLinkTwoFactorRequired(true);
-          setMagicLinkTwoFactorError(null);
-          setMagicLinkTwoFactorCode('');
-          setMagicLinkRecoveryCode('');
-          setMagicLinkUseRecovery(false);
-        } else {
-          setAuthError(`Magic link failed: ${(error as Error).message}`);
-        }
-      } finally {
-        setIsMagicLinkLoading(false);
-      }
-    },
-    [login, navigation, setTwoFactorEnabled]
-  );
-
-  const handleVerifyMagicLinkTwoFactor = useCallback(async () => {
-    const token = magicLinkTokenRef.current;
-    if (!token || isMagicLinkTwoFactorVerifying) {
-      return;
-    }
-
-    const twoFactorCode = magicLinkTwoFactorCode.trim();
-    const recoveryCode = magicLinkRecoveryCode.trim();
-
-    if (magicLinkUseRecovery) {
-      if (!recoveryCode) {
-        setMagicLinkTwoFactorError('Enter your recovery code.');
-        return;
-      }
-    } else {
-      if (twoFactorCode.length < 6) {
-        setMagicLinkTwoFactorError('Enter the 6-digit code from your authenticator app.');
-        return;
-      }
-    }
-
-    setMagicLinkTwoFactorError(null);
-    setIsMagicLinkTwoFactorVerifying(true);
-
-    try {
-      const result = await consumeMagicLink({
-        token,
-        email: magicLinkEmailRef.current,
-        twoFactorCode: magicLinkUseRecovery ? undefined : twoFactorCode,
-        recoveryCode: magicLinkUseRecovery ? recoveryCode : undefined });
-      login(result.storeUser);
-      setTwoFactorEnabled(result.user.twoFactorEnabled);
-      navigation.replace('MainTabs');
-    } catch (error) {
-      // Token is not consumed on TWO_FACTOR_REQUIRED — keep it so the
-      // user can retry with a corrected code.
-      setMagicLinkTwoFactorError((error as Error).message || 'Unable to verify two-factor code.');
-    } finally {
-      setIsMagicLinkTwoFactorVerifying(false);
-    }
-  }, [
-    isMagicLinkTwoFactorVerifying,
-    login,
-    magicLinkRecoveryCode,
-    magicLinkTwoFactorCode,
-    magicLinkUseRecovery,
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createAuthLandingStyles(colors), [colors]);
+  const {
     navigation,
+    hasAppleSignIn,
+    hasPasskey,
+    hasGoogleOAuth,
+    login,
     setTwoFactorEnabled,
-  ]);
-
-  const cancelMagicLinkTwoFactor = useCallback(() => {
-    setMagicLinkTwoFactorRequired(false);
-    setMagicLinkTwoFactorCode('');
-    setMagicLinkRecoveryCode('');
-    setMagicLinkUseRecovery(false);
-    setMagicLinkTwoFactorError(null);
-    magicLinkTokenRef.current = null;
-    magicLinkEmailRef.current = undefined;
-  }, []);
-
-  useEffect(() => {
-    void (async () => {
-      const initialUrl = await Linking.getInitialURL();
-      await handleMagicLink(initialUrl);
-    })();
-
-    const subscription = Linking.addEventListener('url', ({ url }) => {
-      void handleMagicLink(url);
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [handleMagicLink]);
-
-  useEffect(() => {
-    if (!googleResponse) {
-      return;
-    }
-
-    if (googleResponse.type !== 'success') {
-      setSocialLoading(null);
-      return;
-    }
-
-    const tokenFromAuth = googleResponse.authentication?.idToken;
-    const tokenFromParams = typeof googleResponse.params?.id_token === 'string'
-      ? googleResponse.params.id_token
-      : null;
-    const idToken = tokenFromAuth ?? tokenFromParams;
-
-    if (!idToken) {
-      setSocialLoading(null);
-      setAuthError('Google sign-in failed: Unable to get Google identity token.');
-      return;
-    }
-
-    void (async () => {
-      try {
-        const result = await loginWithGoogleIdToken(idToken);
-        login(result.storeUser);
-        setTwoFactorEnabled(result.user.twoFactorEnabled);
-        navigation.replace('MainTabs');
-      } catch (error) {
-        setAuthError(`Google sign-in failed: ${(error as Error).message}`);
-      } finally {
-        setSocialLoading(null);
-      }
-    })();
-  }, [googleResponse, login, navigation, setTwoFactorEnabled]);
-
-  const handleGoogleSignIn = async () => {
-    if (socialLoading || isMagicLinkLoading) {
-      return;
-    }
-
-    if (!googleRequest) {
-      setAuthError('Google sign-in unavailable. Configure Google OAuth client IDs in your Expo environment.');
-      return;
-    }
-
-    setSocialLoading('google');
-
-    try {
-      const response = await promptGoogleAuth();
-      if (response.type !== 'success') {
-        setSocialLoading(null);
-      }
-    } catch (error) {
-      setSocialLoading(null);
-      setAuthError(`Google sign-in failed: ${(error as Error).message}`);
-    }
-  };
-
-  const handlePasskeySignIn = async () => {
-    if (socialLoading || isMagicLinkLoading) return;
-    setSocialLoading('passkey');
-    setAuthError(null);
-    try {
-      const result = await loginWithPasskey();
-      login({
-        id: result.user.id,
-        email: result.user.email,
-        username: result.user.username,
-        role: result.user.role,
-        emailVerified: result.user.emailVerified } as never);
-      setTwoFactorEnabled(false);
-      navigation.replace('MainTabs');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Passkey sign-in failed';
-      setAuthError(msg);
-    } finally {
-      setSocialLoading(null);
-    }
-  };
-
-  const handleAppleSignIn = async () => {
-    if (socialLoading || isMagicLinkLoading) {
-      return;
-    }
-
-    const available = await AppleAuthentication.isAvailableAsync();
-    if (!available) {
-      setAuthError('Apple sign-in is only available on supported iOS devices.');
-      return;
-    }
-
-    setSocialLoading('apple');
-
-    try {
-      const credential = await AppleAuthentication.signInAsync({
-        requestedScopes: [
-          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-          AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ] });
-
-      if (!credential.identityToken) {
-        throw new Error('Missing Apple identity token');
-      }
-
-      const result = await loginWithAppleIdentityToken(credential.identityToken);
-      login(result.storeUser);
-      setTwoFactorEnabled(result.user.twoFactorEnabled);
-      navigation.replace('MainTabs');
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code !== 'ERR_REQUEST_CANCELED') {
-        setAuthError(`Apple sign-in failed: ${(error as Error).message}`);
-      }
-    } finally {
-      setSocialLoading(null);
-    }
-  };
-
+    fetchMyProfile,
+    socialLoading,
+    isMagicLinkLoading,
+    isDevBypassLoading,
+    setIsDevBypassLoading,
+    authError,
+    setAuthError,
+    magicLinkTwoFactorRequired,
+    magicLinkTwoFactorCode,
+    setMagicLinkTwoFactorCode,
+    magicLinkRecoveryCode,
+    setMagicLinkRecoveryCode,
+    magicLinkUseRecovery,
+    setMagicLinkUseRecovery,
+    isMagicLinkTwoFactorVerifying,
+    magicLinkTwoFactorError,
+    setMagicLinkTwoFactorError,
+    handleVerifyMagicLinkTwoFactor,
+    cancelMagicLinkTwoFactor,
+    handleGoogleSignIn,
+    handlePasskeySignIn,
+    handleAppleSignIn,
+  } = useAuthLanding();
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
 
       <SafeAreaView style={styles.safeArea}>
         {/* Wordmark — top-left, not centered. The product name is the
@@ -494,7 +204,7 @@ export default function AuthLandingScreen() {
             are quiet text links — not equal-weight pills — because
             they are secondary paths, not the main entry. */}
         <View style={styles.footer}>
-          <AnimatedPressable
+          {hasAppleSignIn ? <AnimatedPressable
             style={[styles.socialFullBtn, (!!socialLoading || isMagicLinkLoading) && styles.socialBtnDisabled]}
             activeOpacity={0.85}
             onPress={handleAppleSignIn}
@@ -511,7 +221,7 @@ export default function AuthLandingScreen() {
                 <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Continue with Apple</Text>
               </>
             )}
-          </AnimatedPressable>
+          </AnimatedPressable> : null}
 
           {hasGoogleOAuth ? (
             <AnimatedPressable
@@ -534,10 +244,8 @@ export default function AuthLandingScreen() {
             </AnimatedPressable>
           ) : null}
 
-          {/* Secondary paths as text links — not equal-weight pills.
-              Passkey, email signup, and login are real paths but not
-              the dominant entry. Text links create clear hierarchy. */}
-          <Pressable
+          {/* Email becomes the primary path when no social provider is available. */}
+          {hasPasskey ? <Pressable
             onPress={handlePasskeySignIn}
             disabled={!!socialLoading || isMagicLinkLoading}
             style={styles.textLinkBtn}
@@ -552,16 +260,16 @@ export default function AuthLandingScreen() {
                 Use passkey
               </Text>
             )}
-          </Pressable>
+          </Pressable> : null}
 
           <Pressable
             onPress={() => navigation.navigate('SignUp')}
-            style={styles.textLinkBtn}
+            style={[styles.textLinkBtn, !hasAppleSignIn && !hasGoogleOAuth && styles.primaryEmailButton]}
             accessibilityRole="button"
             accessibilityLabel="Sign up with email"
             accessibilityHint="Opens the sign-up screen"
           >
-            <Text style={styles.textLinkText} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.textLinkText, !hasAppleSignIn && !hasGoogleOAuth && { color: colors.textInverse }]} maxFontSizeMultiplier={1.3}>
               Sign up with email
             </Text>
           </Pressable>
@@ -578,7 +286,7 @@ export default function AuthLandingScreen() {
             </Text>
           </Pressable>
 
-          {/* Terms + trust — bottom, quiet. One line, not a banner. */}
+          {/* Legal links remain separate from authentication actions. */}
           <Text style={styles.termsText} maxFontSizeMultiplier={1.3}>
             by continuing, you agree to our{' '}
             <Text
@@ -594,7 +302,7 @@ export default function AuthLandingScreen() {
             >
               privacy policy
             </Text>
-            .{' '}buyer protection on every purchase.
+            .
           </Text>
 
           {__DEV__ && (
@@ -648,178 +356,4 @@ export default function AuthLandingScreen() {
       </SafeAreaView>
     </View>
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background },
-  safeArea: {
-    flex: 1,
-    justifyContent: 'flex-end' },
-  // Wordmark — top-left, restrained. No giant centered title.
-  wordmark: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: Typography.family.extrabold,
-    color: colors.textPrimary,
-    letterSpacing: -0.5,
-    paddingHorizontal: Space.lg,
-    paddingTop: Space.xxl },
-  footer: {
-    paddingHorizontal: Space.lg,
-    paddingBottom: Space.xxl,
-    gap: Space.sm + 2 },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
-    marginHorizontal: Space.lg,
-    marginBottom: Space.xs + 2,
-    borderRadius: Radius.lg,
-    backgroundColor: colors.dangerSubtle,
-    borderWidth: Stroke.standard,
-    borderColor: colors.dangerBorder },
-  errorBannerText: {
-    flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.dangerText,
-    lineHeight: TypographyV2.meta.size + 2 },
-  twoFactorNotice: {
-    paddingHorizontal: Space.lg,
-    paddingVertical: Space.md + 2,
-    marginHorizontal: Space.lg,
-    marginBottom: Space.xs + 2,
-    borderRadius: Radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border },
-  twoFactorNoticeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs + 2,
-    marginBottom: Space.xs },
-  twoFactorNoticeIcon: {
-    width: Control.icon,
-    height: Control.icon,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center' },
-  twoFactorNoticeTitle: {
-    flex: 1,
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    color: colors.textPrimary,
-    letterSpacing: TypographyV2.bodyStrong.letterSpacing },
-  twoFactorNoticeBody: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.size + 4,
-    marginBottom: Space.sm + 2 },
-  twoFactorNoticePrimaryBtn: {
-    backgroundColor: colors.brand,
-    height: 52,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center' },
-  twoFactorNoticePrimaryText: {
-    color: colors.textInverse,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 0.2 },
-  twoFactorNoticeCancel: {
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    paddingVertical: Space.xs,
-    paddingHorizontal: Space.md,
-    minHeight: Control.hit,
-    justifyContent: 'center' },
-  twoFactorNoticeCancelText: {
-    color: colors.textSecondary,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily },
-  twoFactorNoticeInput: {
-    marginBottom: Space.sm },
-  twoFactorNoticeToggle: {
-    alignSelf: 'flex-start',
-    paddingVertical: Space.xs,
-    paddingHorizontal: Space.xs,
-    marginBottom: Space.xs,
-    minHeight: Control.hit,
-    justifyContent: 'center' },
-  twoFactorNoticeToggleText: {
-    color: colors.textSecondary,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    textDecorationLine: 'underline' },
-  twoFactorNoticeError: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.dangerText,
-    lineHeight: TypographyV2.meta.size + 2,
-    marginBottom: Space.sm },
-  // Primary social buttons — Apple + Google. Full-width, clear hierarchy.
-  socialFullBtn: {
-    flexDirection: 'row',
-    height: 52,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.sm + 2,
-    backgroundColor: colors.surface,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border },
-  socialFullText: {
-    color: colors.textPrimary,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 0.1 },
-  socialBtnDisabled: {
-    opacity: 0.7 },
-  // Secondary paths — text links, not pills. Creates clear hierarchy.
-  textLinkBtn: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Space.xs },
-  textLinkText: {
-    color: colors.textSecondary,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily },
-  magicLinkLoadingText: {
-    color: colors.textSecondary,
-    fontSize: TypographyV2.meta.size,
-    textAlign: 'center',
-    fontFamily: TypographyV2.meta.fontFamily,
-    paddingHorizontal: Space.lg,
-    marginBottom: Space.sm },
-  termsText: {
-    color: colors.textMuted,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    textAlign: 'center',
-    lineHeight: TypographyV2.meta.lineHeight,
-    marginTop: Space.sm },
-  termsLink: {
-    color: colors.textSecondary,
-    fontFamily: Typography.family.semibold,
-    textDecorationLine: 'underline' },
-  devBypassBtn: {
-    marginTop: Space.smMd,
-    paddingVertical: Space.sm + 2,
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.md,
-    backgroundColor: colors.successSubtle,
-    borderWidth: Stroke.standard,
-    borderColor: colors.successBorder,
-    alignSelf: 'center' },
-  devBypassText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.successText,
-    textAlign: 'center' } });
 }

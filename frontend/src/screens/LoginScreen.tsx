@@ -57,7 +57,7 @@ export default function LoginScreen() {
     [login, navigation, setTwoFactorEnabled]
   );
 
-  const { socialLoading, hasGoogleOAuth, handleGoogleSignIn, handleAppleSignIn } = useSocialSignIn({
+  const { socialLoading, hasGoogleOAuth, hasAppleSignIn, handleGoogleSignIn, handleAppleSignIn } = useSocialSignIn({
     isSubmitting: form.isSubmitting,
     setErrorMsg: form.setErrorMsg,
     onAuthSuccess });
@@ -98,7 +98,6 @@ export default function LoginScreen() {
       >
           <View>
             <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">Sign in</Text>
-            <Text style={styles.subtitle} maxFontSizeMultiplier={1.4}>Enter your details to continue.</Text>
 
             <View style={styles.form}>
               <AppInput
@@ -173,6 +172,7 @@ export default function LoginScreen() {
                 socialLoading={socialLoading}
                 isSubmitting={form.isSubmitting}
                 hasGoogleOAuth={hasGoogleOAuth}
+                hasAppleSignIn={hasAppleSignIn}
                 onAppleSignIn={handleAppleSignIn}
                 onGoogleSignIn={handleGoogleSignIn}
               />
