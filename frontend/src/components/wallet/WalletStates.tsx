@@ -80,16 +80,17 @@ export interface WalletErrorScreenProps {
  *  The retry label is the one the app already uses for every other failed load, in every
  *  language it ships: common:buttons.retry, the label ClosetListingSection, BrowseResults,
  *  CreatorPublishStates and DiscoverySearchResultsView all use. The wallet had its own wording
- *  for the same action in a table only three locales were ever written into. The title still
- *  comes from the state canvas's own defaults, which are English literals - that is a separate
- *  gap, named in the log rather than half-fixed here so the wallet does not diverge from the
- *  fourteen other screens that share this canvas. */
+ *  for the same action in a table only three locales were ever written into. The headline and the
+ *  sentence under it now come from the same stateCopy vocabulary every other state surface uses -
+ *  the wallet names its own object, the failure wording is the app's, and both are in all
+ *  thirteen languages the app ships. */
 export function WalletErrorScreen({ onBack, onRetry }: WalletErrorScreenProps) {
   const { t } = useAppTranslation('commerce');
   return (
     <WalletScaffold onBack={onBack}>
       <CoOwnStateCanvas
         variant="error"
+        subtitle={t('stateCopy:wallet.error')}
         actionLabel={t('common:buttons.retry')}
         onAction={onRetry}
       />

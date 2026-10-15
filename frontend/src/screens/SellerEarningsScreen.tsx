@@ -34,6 +34,7 @@ import { parseApiError } from '../lib/apiClient';
 import { haptics } from '../utils/haptics';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SellerEarnings'>;
@@ -48,6 +49,7 @@ interface SellerBalances {
 export default function SellerEarningsScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('stateCopy');
   const insets = useSafeAreaInsets();
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat } = useFormattedPrice();
@@ -136,7 +138,12 @@ export default function SellerEarningsScreen({ navigation }: Props) {
       {isLoading ? (
         <CoOwnWalletBreakdownSkeleton />
       ) : isError ? (
-        <CoOwnStateCanvas variant="error" actionLabel="Try again" onAction={loadBalances} />
+        <CoOwnStateCanvas
+          variant="error"
+          subtitle={t('wallet.error')}
+          actionLabel={t('common:buttons.retry')}
+          onAction={loadBalances}
+        />
       ) : (
         <ScrollView
           style={{ flex: 1 }}

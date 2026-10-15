@@ -1882,6 +1882,15 @@
       "browseListings": "Anzeigen durchsuchen",
       "addListing": "Anzeige hinzufügen",
       "clearFilters": "Filter entfernen"
+    },
+    "wallet": {
+      "loading": "Deine Geldbörse wird geladen",
+      "empty": "Noch keine Transaktionen. Deine Einnahmen und Auszahlungen erscheinen hier.",
+      "emptyFiltered": "Keine Transaktionen entsprechen diesem Filter. Wähle einen anderen Typ.",
+      "error": "Deine Geldbörse konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+      "errorRecovery": "Prüfe deine Verbindung und versuche es erneut.",
+      "offline": "Du bist offline. Dein Guthaben wird synchronisiert, sobald die Verbindung wiederhergestellt ist.",
+      "stale": "Dein Guthaben ist möglicherweise veraltet. Aktualisieren, um den neuesten Stand zu sehen."
     }
-    }
+  }
 }

@@ -13,6 +13,7 @@ import { Space, IconGrammar } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useToast } from '../context/ToastContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 const PAGE_SIZE = 50;
 
@@ -53,6 +54,7 @@ function labelForType(type: string, lineType: string): string {
 export default function BalanceHistoryScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('stateCopy');
   const { show } = useToast();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
@@ -153,19 +155,22 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
       {isLoading ? (
         <FlagshipState variant="loading" />
       ) : isError ? (
+        // The headline is the app-wide wording for a failed load or a lost connection, in the
+        // user's language. Only the sentence under it is specific to this object - a balance
+        // ledger - and that is in the catalogues too. This screen used to author its own English
+        // for both, and its empty state described an order history while the header above it
+        // names payouts.
         <FlagshipState
           variant={isOffline ? 'offline' : 'error'}
-          title={isOffline ? 'You are offline' : 'Couldn\'t load history'}
-          subtitle={isOffline ? 'Check your connection and try again.' : 'We couldn\'t load your transactions. Tap below to try again.'}
-          actionLabel="Try again"
+          subtitle={isOffline ? undefined : t('wallet.error')}
+          actionLabel={t('common:buttons.retry')}
           onAction={hydrate}
         />
       ) : transactions.length === 0 ? (
         <FlagshipState
           variant="empty"
           icon="receipt-outline"
-          title="No orders yet"
-          subtitle="Your order history will appear here once you start buying, selling, or withdrawing."
+          subtitle={t('wallet.empty')}
         />
       ) : (
         <>

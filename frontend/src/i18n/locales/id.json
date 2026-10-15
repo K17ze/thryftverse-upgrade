@@ -1882,6 +1882,15 @@
       "browseListings": "Lihat iklan",
       "addListing": "Tambahkan iklan",
       "clearFilters": "Hapus filter"
+    },
+    "wallet": {
+      "loading": "Memuat dompet Anda",
+      "empty": "Belum ada transaksi. Penghasilan dan pencairan Anda akan muncul di sini.",
+      "emptyFiltered": "Tidak ada transaksi yang cocok dengan filter ini. Coba jenis lain.",
+      "error": "Dompet Anda tidak dapat dimuat. Periksa koneksi Anda lalu coba lagi.",
+      "errorRecovery": "Periksa koneksi Anda lalu coba lagi.",
+      "offline": "Anda sedang offline. Saldo Anda akan disinkronkan setelah terhubung kembali.",
+      "stale": "Saldo Anda mungkin sudah usang. Segarkan untuk melihat aktivitas terbaru."
     }
-    }
+  }
 }

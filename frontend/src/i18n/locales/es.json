@@ -1882,6 +1882,15 @@
       "browseListings": "Ver anuncios",
       "addListing": "Añadir un anuncio",
       "clearFilters": "Borrar filtros"
+    },
+    "wallet": {
+      "loading": "Cargando tu billetera",
+      "empty": "Aún no hay transacciones. Tus ingresos y cobros aparecerán aquí.",
+      "emptyFiltered": "Ninguna transacción coincide con este filtro. Prueba otro tipo.",
+      "error": "No se pudo cargar tu billetera. Comprueba tu conexión e inténtalo de nuevo.",
+      "errorRecovery": "Comprueba tu conexión e inténtalo de nuevo.",
+      "offline": "Estás sin conexión. Tu saldo se sincronizará al reconectar.",
+      "stale": "Tu saldo puede estar desactualizado. Actualiza para ver lo más reciente."
     }
-    }
+  }
 }

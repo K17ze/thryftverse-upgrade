@@ -1882,6 +1882,15 @@
       "browseListings": "İlanlara göz at",
       "addListing": "İlan ekle",
       "clearFilters": "Filtreleri temizle"
+    },
+    "wallet": {
+      "loading": "Cüzdanınız yükleniyor",
+      "empty": "Henüz işlem yok. Kazançlarınız ve ödemeleriniz burada görünecek.",
+      "emptyFiltered": "Bu filtreyle eşleşen işlem yok. Başka bir tür deneyin.",
+      "error": "Cüzdanınız yüklenemedi. Bağlantınızı kontrol edin ve yeniden deneyin.",
+      "errorRecovery": "Bağlantınızı kontrol edin ve yeniden deneyin.",
+      "offline": "Çevrim dışısınız. Bağlantı geri geldiğinde bakiyeniz eşitlenecek.",
+      "stale": "Bakiyeniz güncel olmayabilir. En son işlemleri görmek için yenileyin."
     }
-    }
+  }
 }

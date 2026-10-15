@@ -1882,6 +1882,15 @@
       "browseListings": "Parcourir les annonces",
       "addListing": "Ajouter une annonce",
       "clearFilters": "Effacer les filtres"
+    },
+    "wallet": {
+      "loading": "Chargement de votre portefeuille",
+      "empty": "Aucune transaction pour le moment. Vos gains et versements s’afficheront ici.",
+      "emptyFiltered": "Aucune transaction ne correspond à ce filtre. Essayez un autre type.",
+      "error": "Impossible de charger votre portefeuille. Vérifiez votre connexion et réessayez.",
+      "errorRecovery": "Vérifiez votre connexion et réessayez.",
+      "offline": "Vous êtes hors connexion. Votre solde se synchronisera au retour de la connexion.",
+      "stale": "Votre solde est peut-être obsolète. Actualisez pour voir les dernières opérations."
     }
-    }
+  }
 }

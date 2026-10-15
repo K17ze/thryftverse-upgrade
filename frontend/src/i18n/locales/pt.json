@@ -1882,6 +1882,15 @@
       "browseListings": "Ver anúncios",
       "addListing": "Adicionar um anúncio",
       "clearFilters": "Limpar filtros"
+    },
+    "wallet": {
+      "loading": "Carregando sua carteira",
+      "empty": "Nenhuma transação ainda. Seus ganhos e repasses aparecerão aqui.",
+      "emptyFiltered": "Nenhuma transação corresponde a este filtro. Tente outro tipo.",
+      "error": "Não foi possível carregar sua carteira. Verifique sua conexão e tente novamente.",
+      "errorRecovery": "Verifique sua conexão e tente novamente.",
+      "offline": "Você está sem conexão. Seu saldo será sincronizado ao reconectar.",
+      "stale": "Seu saldo pode estar desatualizado. Atualize para ver as movimentações mais recentes."
     }
-    }
+  }
 }
