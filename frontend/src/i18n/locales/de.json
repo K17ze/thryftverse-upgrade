@@ -1941,6 +1941,46 @@
         "saveDraftHint": "Behält deine Arbeit im Studio, damit du sie später veröffentlichen kannst",
         "pickFutureTime": "Wähle eine Zeit, die mindestens fünf Minuten in der Zukunft liegt."
       }
+    },
+    "drawing": {
+      "finishingStroke": "Zeichnung wird abgeschlossen…",
+      "finishStrokeFirst": "Beende zuerst deinen Strich",
+      "snapshotFailed": "Zeichnung konnte nicht abgeschlossen werden. Erneut versuchen",
+      "retrySnapshotHint": "Wiederholt die Zeichenaktion, nachdem der Strich beendet ist",
+      "saving": "Zeichnung wird gespeichert…",
+      "saved": "Auf diesem Gerät gespeichert",
+      "saveFailed": "Der letzte Speichervorgang der Zeichnung ist fehlgeschlagen",
+      "discardFailed": "Das Speichern des Verwerfens ist fehlgeschlagen",
+      "retrySave": "Speichern erneut versuchen",
+      "retrySaveHint": "Versucht erneut, die Zeichnung auf diesem Gerät zu speichern",
+      "changed": "Dieser Frame hat sich geändert. Schließe die Zeichnung und öffne sie erneut.",
+      "done": "Fertig",
+      "doneHint": "Behält die Zeichnung in deiner Komposition und beendet",
+      "canvasUnavailable": "Deine Leinwand ist nicht verfügbar. Schließe die Zeichnung und öffne sie erneut.",
+      "close": "Zeichnung schließen",
+      "closeHint": "Kehrt zur Komposition zurück",
+      "unavailable": "Zeichnung nicht verfügbar",
+      "retry": "Erneut versuchen",
+      "retryHint": "Lädt die Zeichenengine erneut",
+      "preparing": "Leinwand wird vorbereitet",
+      "hiddenPreview": "Ausgeblendete Vorschau",
+      "hiddenPreviewHint": "Diese Ebene wird zum Bearbeiten angezeigt, ist aber in dieser Komposition in diesem Frame nicht sichtbar.",
+      "discardTitle": "Zeichnungsänderungen verwerfen?",
+      "discardMessage": "Änderungen seit dem Öffnen der Zeichnung gehen verloren.",
+      "discard": "Verwerfen"
+    },
+    "crop": {
+      "done": "Fertig",
+      "reset": "Zurücksetzen",
+      "close": "Schließen",
+      "straighten": "Begradigen",
+      "rotate": "Drehen",
+      "flipHorizontal": "Horizontal spiegeln",
+      "flipVertical": "Vertikal spiegeln",
+      "focalPoint": "Fokuspunkt",
+      "processing": "Verarbeitung",
+      "loadError": "Dieses Bild konnte nicht geladen werden.",
+      "retry": "Erneut versuchen"
     }
   }
 }

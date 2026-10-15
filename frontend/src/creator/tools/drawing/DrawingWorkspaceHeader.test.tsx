@@ -27,8 +27,8 @@ it('announces saving/disabled controls and exposes a localized actionable discar
   expect(view!.root.findByType(PressScale).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
   act(() => view!.update(render(false)));
   const recovery = view!.root.findAllByType(PressScale).find(button => button.props.onPress === retry);
-  expect(recovery?.props.accessibilityLabel).toContain('Last discard save failed');
-  expect(recovery?.props.accessibilityLabel).toContain('Retry save');
+  expect(recovery?.props.accessibilityLabel).toContain(instance.t('drawing.discardFailed', { ns: 'creator' }));
+  expect(recovery?.props.accessibilityLabel).toContain(instance.t('drawing.retrySave', { ns: 'creator' }));
   act(() => recovery!.props.onPress());
   expect(retry).toHaveBeenCalledTimes(1); expect(close).not.toHaveBeenCalled(); expect(done).not.toHaveBeenCalled();
   act(() => view!.unmount());

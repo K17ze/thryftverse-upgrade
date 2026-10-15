@@ -1941,6 +1941,46 @@
         "saveDraftHint": "Conserve votre travail dans le studio pour le publier plus tard",
         "pickFutureTime": "Choisissez une heure au moins cinq minutes après maintenant."
       }
+    },
+    "drawing": {
+      "finishingStroke": "Fin du dessin…",
+      "finishStrokeFirst": "Terminez d’abord votre trait",
+      "snapshotFailed": "Impossible de terminer le dessin. Réessayez",
+      "retrySnapshotHint": "Relance l’action de dessin une fois le trait terminé",
+      "saving": "Enregistrement du dessin…",
+      "saved": "Enregistré sur cet appareil",
+      "saveFailed": "Le dernier enregistrement du dessin a échoué",
+      "discardFailed": "L’enregistrement de l’abandon a échoué",
+      "retrySave": "Réessayer l’enregistrement",
+      "retrySaveHint": "Nouvelle tentative d’enregistrement du dessin sur cet appareil",
+      "changed": "Cette image a changé. Fermez et rouvrez le dessin pour continuer.",
+      "done": "Terminé",
+      "doneHint": "Conserve le dessin dans votre composition et ferme",
+      "canvasUnavailable": "Votre canevas est indisponible. Fermez et rouvrez le dessin.",
+      "close": "Fermer le dessin",
+      "closeHint": "Retourne à la composition",
+      "unavailable": "Dessin indisponible",
+      "retry": "Réessayer",
+      "retryHint": "Recharge le moteur de dessin",
+      "preparing": "Préparation du canevas",
+      "hiddenPreview": "Aperçu masqué",
+      "hiddenPreviewHint": "Cette calque est affichée pour l’édition mais n’est pas visible dans la composition à cette image.",
+      "discardTitle": "Abandonner les modifications du dessin ?",
+      "discardMessage": "Les modifications faites depuis l’ouverture du dessin seront perdues.",
+      "discard": "Abandonner"
+    },
+    "crop": {
+      "done": "Terminé",
+      "reset": "Réinitialiser",
+      "close": "Fermer",
+      "straighten": "Redresser",
+      "rotate": "Faire pivoter",
+      "flipHorizontal": "Miroir horizontal",
+      "flipVertical": "Miroir vertical",
+      "focalPoint": "Point focal",
+      "processing": "Traitement",
+      "loadError": "Impossible de charger cette image.",
+      "retry": "Réessayer"
     }
   }
 }

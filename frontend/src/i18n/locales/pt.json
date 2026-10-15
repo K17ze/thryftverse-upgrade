@@ -1941,6 +1941,46 @@
         "saveDraftHint": "Mantém seu trabalho no estúdio para você publicar depois",
         "pickFutureTime": "Escolha um horário pelo menos cinco minutos após agora."
       }
+    },
+    "drawing": {
+      "finishingStroke": "Finalizando o desenho…",
+      "finishStrokeFirst": "Termine o traço primeiro",
+      "snapshotFailed": "Não foi possível finalizar o desenho. Tente novamente",
+      "retrySnapshotHint": "Tenta a ação de desenho novamente quando o traço terminar",
+      "saving": "Salvando desenho…",
+      "saved": "Salvo neste dispositivo",
+      "saveFailed": "A última gravação do desenho falhou",
+      "discardFailed": "Falha ao gravar o descarte anterior",
+      "retrySave": "Tentar gravar novamente",
+      "retrySaveHint": "Tenta gravar o desenho novamente neste dispositivo",
+      "changed": "Este quadro mudou. Feche e reabra o desenho para continuar.",
+      "done": "Concluído",
+      "doneHint": "Mantém o desenho na sua composição e sai",
+      "canvasUnavailable": "Sua tela não está disponível. Feche e reabra o desenho.",
+      "close": "Fechar desenho",
+      "closeHint": "Retorna à composição",
+      "unavailable": "Desenho indisponível",
+      "retry": "Tentar novamente",
+      "retryHint": "Recarrega o mecanismo de desenho",
+      "preparing": "Preparando a tela",
+      "hiddenPreview": "Pré-visualização oculta",
+      "hiddenPreviewHint": "Esta camada é exibida para edição, mas não aparece na composição neste quadro.",
+      "discardTitle": "Descartar as alterações do desenho?",
+      "discardMessage": "As alterações feitas desde que você abriu o desenho serão perdidas.",
+      "discard": "Descartar"
+    },
+    "crop": {
+      "done": "Concluído",
+      "reset": "Redefinir",
+      "close": "Fechar",
+      "straighten": "Endireitar",
+      "rotate": "Girar",
+      "flipHorizontal": "Inverter horizontalmente",
+      "flipVertical": "Inverter verticalmente",
+      "focalPoint": "Ponto focal",
+      "processing": "Processando",
+      "loadError": "Não foi possível carregar esta imagem.",
+      "retry": "Tentar novamente"
     }
   }
 }

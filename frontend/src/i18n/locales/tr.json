@@ -1941,6 +1941,46 @@
         "saveDraftHint": "Çalışmanızı stüdyoda saklar, böylece daha sonra yayınlayabilirsiniz",
         "pickFutureTime": "Şu andan en az beş dakika sonraki bir zamanı seçin."
       }
+    },
+    "drawing": {
+      "finishingStroke": "Çizim tamamlanıyor…",
+      "finishStrokeFirst": "Önce çizgiyi tamamlayın",
+      "snapshotFailed": "Çizim tamamlanamadı. Yeniden deneyin",
+      "retrySnapshotHint": "Çizgi bittikten sonra çizim işlemini yeniden dener",
+      "saving": "Çizim kaydediliyor…",
+      "saved": "Bu cihaza kaydedildi",
+      "saveFailed": "Son çizim kaydetme işlemi başarısız oldu",
+      "discardFailed": "Son vazgeçme kaydedilemedi",
+      "retrySave": "Kaydetmeyi yeniden dene",
+      "retrySaveHint": "Çizimi bu cihaza kaydetmeyi yeniden dener",
+      "changed": "Bu kare değişti. Devam etmek için çizimi kapatıp yeniden açın.",
+      "done": "Bitti",
+      "doneHint": "Çizimi kompozisyonunda tutar ve çıkar",
+      "canvasUnavailable": "Tuvaliniz kullanılamıyor. Çizimi kapatıp yeniden açın.",
+      "close": "Çizimi kapat",
+      "closeHint": "Kompozisyona geri döner",
+      "unavailable": "Çizim kullanılamıyor",
+      "retry": "Yeniden dene",
+      "retryHint": "Çizim motorunu yeniden yükler",
+      "preparing": "Tuval hazırlanıyor",
+      "hiddenPreview": "Gizli önizleme",
+      "hiddenPreviewHint": "Bu katman düzenlemek için gösterilir, ancak bu karede kompozisyonda görünmez.",
+      "discardTitle": "Çizim değişiklikleri vazgeçilsin mi?",
+      "discardMessage": "Çizimi açtığından beri yapılan değişiklikler kaybolacak.",
+      "discard": "Vazgeç"
+    },
+    "crop": {
+      "done": "Bitti",
+      "reset": "Sıfırla",
+      "close": "Kapat",
+      "straighten": "Düzelt",
+      "rotate": "Döndür",
+      "flipHorizontal": "Yatay çevir",
+      "flipVertical": "Dikey çevir",
+      "focalPoint": "Odak noktası",
+      "processing": "İşleniyor",
+      "loadError": "Bu görüntü yüklenemedi.",
+      "retry": "Yeniden dene"
     }
   }
 }

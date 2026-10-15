@@ -1941,6 +1941,46 @@
         "saveDraftHint": "制作物はスタジオに保存され、後で投稿できます",
         "pickFutureTime": "現在から5分以上後の時刻を選んでください。"
       }
+    },
+    "drawing": {
+      "finishingStroke": "描画を終了しています…",
+      "finishStrokeFirst": "まず線の描画を終えてください",
+      "snapshotFailed": "描画を終了できませんでした。もう一度お試しください",
+      "retrySnapshotHint": "線の描画が終わった後に描画処理を再実行します",
+      "saving": "描画を保存しています…",
+      "saved": "このデバイスに保存しました",
+      "saveFailed": "直前の描画の保存に失敗しました",
+      "discardFailed": "直前の破棄の保存に失敗しました",
+      "retrySave": "保存を再試行",
+      "retrySaveHint": "このデバイスへの描画の保存をもう一度試みます",
+      "changed": "このフレームが変更されました。続行するには描画を閉じて開き直してください。",
+      "done": "完了",
+      "doneHint": "描画を作成中の構成に保持して終了します",
+      "canvasUnavailable": "キャンバスを利用できません。描画を閉じて開き直してください。",
+      "close": "描画を閉じる",
+      "closeHint": "作成中の構成に戻ります",
+      "unavailable": "描画を利用できません",
+      "retry": "もう一度試す",
+      "retryHint": "描画エンジンを再度読み込みます",
+      "preparing": "キャンバスを準備しています",
+      "hiddenPreview": "非表示のプレビュー",
+      "hiddenPreviewHint": "このレイヤーは編集のために表示されていますが、このフレームの構成では表示されません。",
+      "discardTitle": "描画の変更を破棄しますか？",
+      "discardMessage": "描画を開いてから加えた変更は失われます。",
+      "discard": "破棄"
+    },
+    "crop": {
+      "done": "完了",
+      "reset": "リセット",
+      "close": "閉じる",
+      "straighten": "水平補正",
+      "rotate": "回転",
+      "flipHorizontal": "左右に反転",
+      "flipVertical": "上下に反転",
+      "focalPoint": "フォーカルポイント",
+      "processing": "処理しています",
+      "loadError": "この画像を読み込めませんでした。",
+      "retry": "もう一度試す"
     }
   }
 }

@@ -1941,6 +1941,46 @@
         "saveDraftHint": "Menyimpan karya Anda di studio sehingga dapat Anda publikasikan nanti",
         "pickFutureTime": "Pilih waktu minimal lima menit dari sekarang."
       }
+    },
+    "drawing": {
+      "finishingStroke": "Menyelesaikan gambar…",
+      "finishStrokeFirst": "Selesaikan goresan dulu",
+      "snapshotFailed": "Gambar tidak dapat diselesaikan. Coba lagi",
+      "retrySnapshotHint": "Mencoba kembali aksi gambar setelah goresan selesai",
+      "saving": "Menyimpan gambar…",
+      "saved": "Tersimpan di perangkat ini",
+      "saveFailed": "Penyimpanan gambar terakhir gagal",
+      "discardFailed": "Gagal menyimpan pembatalan terakhir",
+      "retrySave": "Coba simpan lagi",
+      "retrySaveHint": "Mencoba lagi menyimpan gambar di perangkat ini",
+      "changed": "Bingkai ini berubah. Tutup dan buka kembali gambar untuk melanjutkan.",
+      "done": "Selesai",
+      "doneHint": "Menyimpan gambar dalam komposisi Anda lalu keluar",
+      "canvasUnavailable": "Kanvas Anda tidak tersedia. Tutup lalu buka kembali gambar.",
+      "close": "Tutup gambar",
+      "closeHint": "Kembali ke komposisi",
+      "unavailable": "Gambar tidak tersedia",
+      "retry": "Coba lagi",
+      "retryHint": "Memuat ulang mesin gambar",
+      "preparing": "Menyiapkan kanvas",
+      "hiddenPreview": "Pratinjau tersembunyi",
+      "hiddenPreviewHint": "Lapisan ini ditampilkan untuk penyuntingan, tetapi tidak terlihat dalam komposisi pada bingkai ini.",
+      "discardTitle": "Batalkan perubahan gambar?",
+      "discardMessage": "Perubahan sejak Anda membuka gambar akan hilang.",
+      "discard": "Batalkan"
+    },
+    "crop": {
+      "done": "Selesai",
+      "reset": "Setel ulang",
+      "close": "Tutup",
+      "straighten": "Luruskan",
+      "rotate": "Putar",
+      "flipHorizontal": "Balik secara horizontal",
+      "flipVertical": "Balik secara vertikal",
+      "focalPoint": "Titik fokus",
+      "processing": "Memproses",
+      "loadError": "Gambar ini tidak dapat dimuat.",
+      "retry": "Coba lagi"
     }
   }
 }

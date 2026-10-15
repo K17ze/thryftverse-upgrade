@@ -1941,6 +1941,46 @@
         "saveDraftHint": "将您的作品保留在工作室中，以便稍后发布",
         "pickFutureTime": "请选择至少为当前时间五分钟后的时间。"
       }
+    },
+    "drawing": {
+      "finishingStroke": "正在完成绘画…",
+      "finishStrokeFirst": "请先完成这一笔",
+      "snapshotFailed": "无法完成绘画。请重试",
+      "retrySnapshotHint": "在当前这一笔完成后重新执行绘画操作",
+      "saving": "正在保存绘画…",
+      "saved": "已保存在此设备上",
+      "saveFailed": "上一次保存绘画失败",
+      "discardFailed": "上次放弃更改的保存失败",
+      "retrySave": "重试保存",
+      "retrySaveHint": "在此设备上重新尝试保存绘画",
+      "changed": "这一帧已更改。请关闭并重新打开绘画以继续。",
+      "done": "完成",
+      "doneHint": "将绘画保留在你的构图中并退出",
+      "canvasUnavailable": "您的画布不可用。请关闭并重新打开绘画。",
+      "close": "关闭绘画",
+      "closeHint": "返回构图",
+      "unavailable": "绘画不可用",
+      "retry": "重试",
+      "retryHint": "重新加载绘画引擎",
+      "preparing": "正在准备画布",
+      "hiddenPreview": "隐藏的预览",
+      "hiddenPreviewHint": "此图层仅用于编辑显示，在此帧的构图中不可见。",
+      "discardTitle": "放弃绘画更改？",
+      "discardMessage": "打开绘画之后所做的更改将丢失。",
+      "discard": "放弃"
+    },
+    "crop": {
+      "done": "完成",
+      "reset": "重置",
+      "close": "关闭",
+      "straighten": "拉直",
+      "rotate": "旋转",
+      "flipHorizontal": "水平翻转",
+      "flipVertical": "垂直翻转",
+      "focalPoint": "焦点",
+      "processing": "处理中",
+      "loadError": "无法加载此图片。",
+      "retry": "重试"
     }
   }
 }

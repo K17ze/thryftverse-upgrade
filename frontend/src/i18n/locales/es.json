@@ -1941,6 +1941,46 @@
         "saveDraftHint": "Guarda tu trabajo en el estudio para que puedas publicarlo más tarde",
         "pickFutureTime": "Elige una hora al menos cinco minutos después de ahora."
       }
+    },
+    "drawing": {
+      "finishingStroke": "Terminando el dibujo…",
+      "finishStrokeFirst": "Termina primero el trazo",
+      "snapshotFailed": "No se pudo terminar el dibujo. Inténtalo de nuevo",
+      "retrySnapshotHint": "Vuelve a intentar la acción de dibujo cuando termine el trazo",
+      "saving": "Guardando dibujo…",
+      "saved": "Guardado en este dispositivo",
+      "saveFailed": "El último guardado del dibujo falló",
+      "discardFailed": "El último guardado del descarte falló",
+      "retrySave": "Intentar guardar de nuevo",
+      "retrySaveHint": "Vuelve a guardar el dibujo en este dispositivo",
+      "changed": "Este fotograma cambió. Cierra y vuelve a abrir el dibujo para continuar.",
+      "done": "Listo",
+      "doneHint": "Mantiene el dibujo en tu composición y sale",
+      "canvasUnavailable": "Tu lienzo no está disponible. Cierra y vuelve a abrir el dibujo.",
+      "close": "Cerrar dibujo",
+      "closeHint": "Vuelve a la composición",
+      "unavailable": "Dibujo no disponible",
+      "retry": "Intentarlo de nuevo",
+      "retryHint": "Vuelve a cargar el motor de dibujo",
+      "preparing": "Preparando el lienzo",
+      "hiddenPreview": "Vista previa oculta",
+      "hiddenPreviewHint": "Esta capa se muestra para editar, pero no es visible en la composición en este fotograma.",
+      "discardTitle": "¿Descartar los cambios del dibujo?",
+      "discardMessage": "Se perderán los cambios hechos desde que abriste el dibujo.",
+      "discard": "Descartar"
+    },
+    "crop": {
+      "done": "Listo",
+      "reset": "Restablecer",
+      "close": "Cerrar",
+      "straighten": "Enderezar",
+      "rotate": "Girar",
+      "flipHorizontal": "Voltear horizontalmente",
+      "flipVertical": "Voltear verticalmente",
+      "focalPoint": "Punto focal",
+      "processing": "Procesando",
+      "loadError": "No se pudo cargar esta imagen.",
+      "retry": "Intentarlo de nuevo"
     }
   }
 }

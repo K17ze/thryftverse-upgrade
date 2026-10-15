@@ -1941,6 +1941,46 @@
         "saveDraftHint": "작업 내용을 스튜디오에 보관하여 나중에 게시할 수 있습니다",
         "pickFutureTime": "현재 시각으로부터 최소 5분 이후의 시각을 선택하세요."
       }
+    },
+    "drawing": {
+      "finishingStroke": "그림 마무리 중…",
+      "finishStrokeFirst": "먼저 선을 완성하세요",
+      "snapshotFailed": "그림을 마무리할 수 없습니다. 다시 시도해 주세요",
+      "retrySnapshotHint": "선이 끝나면 그림 작업을 다시 시도합니다",
+      "saving": "그림 저장 중…",
+      "saved": "이 기기에 저장되었습니다",
+      "saveFailed": "마지막 그림 저장에 실패했습니다",
+      "discardFailed": "마지막 변경 취소 저장에 실패했습니다",
+      "retrySave": "저장 다시 시도",
+      "retrySaveHint": "이 기기에 그림을 다시 저장합니다",
+      "changed": "이 프레임이 변경되었습니다. 계속하려면 그림을 닫고 다시 여세요.",
+      "done": "완료",
+      "doneHint": "그림을 작업에 보관하고 닫습니다",
+      "canvasUnavailable": "캔버스를 사용할 수 없습니다. 그림을 닫고 다시 여세요.",
+      "close": "그림 닫기",
+      "closeHint": "작업으로 돌아갑니다",
+      "unavailable": "그림을 사용할 수 없음",
+      "retry": "다시 시도",
+      "retryHint": "그림 엔진을 다시 불러옵니다",
+      "preparing": "캔버스 준비 중",
+      "hiddenPreview": "숨겨진 미리보기",
+      "hiddenPreviewHint": "이 레이어는 편집을 위해 표시되지만 이 프레임의 작업에서는 보이지 않습니다.",
+      "discardTitle": "그림 변경을 취소할까요?",
+      "discardMessage": "그림을 연 이후의 변경 내용이 사라집니다.",
+      "discard": "취소"
+    },
+    "crop": {
+      "done": "완료",
+      "reset": "초기화",
+      "close": "닫기",
+      "straighten": "수평 보정",
+      "rotate": "회전",
+      "flipHorizontal": "좌우로 반전",
+      "flipVertical": "상하로 반전",
+      "focalPoint": "포컬 포인트",
+      "processing": "처리 중",
+      "loadError": "이 이미지를 불러올 수 없습니다.",
+      "retry": "다시 시도"
     }
   }
 }
