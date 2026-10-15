@@ -728,6 +728,8 @@
       "addAssistantDescription": "Deploy an AI assistant into this chat",
       "addAgent": "Add {{name}} agent",
       "alreadyAdded": "{{name}} already added",
+      "activeAgents_one": "{{name}} is active. Tap to manage agents.",
+      "activeAgents_other": "{{count}} agents are active. Tap to manage agents.",
       "openManagement": "Open agent management",
       "activeOne": "{{name}} is active. Tap to manage agents.",
       "activeMany": "{{count}} agents are active. Tap to manage agents.",

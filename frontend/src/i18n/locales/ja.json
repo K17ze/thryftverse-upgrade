@@ -644,6 +644,7 @@
       "addAssistantDescription": "このチャットにAIアシスタントをデプロイ",
       "addAgent": "{{name}} エージェントを追加",
       "alreadyAdded": "{{name}} は追加済みです",
+      "activeAgents_other": "{{count}} 件のエージェントが有効です。タップしてエージェントを管理します。",
       "openManagement": "エージェント管理を開く",
       "activeOne": "{{name}} がアクティブです。タップしてエージェントを管理。",
       "activeMany": "{{count}} 件のエージェントがアクティブです。タップしてエージェントを管理。",

@@ -644,6 +644,8 @@
       "addAssistantDescription": "Bu sohbete bir AI asistanı yayınla",
       "addAgent": "{{name}} ajanı ekle",
       "alreadyAdded": "{{name}} zaten eklendi",
+      "activeAgents_one": "{{name}} etkin. Ajanları yönetmek için dokunun.",
+      "activeAgents_other": "{{count}} ajan etkin. Ajanları yönetmek için dokunun.",
       "openManagement": "Ajan yönetimini aç",
       "activeOne": "{{name}} aktif. Ajanları yönetmek için dokun.",
       "activeMany": "{{count}} ajan aktif. Ajanları yönetmek için dokun.",

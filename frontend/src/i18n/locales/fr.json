@@ -644,6 +644,8 @@
       "addAssistantDescription": "Déployez un assistant AI dans cette discussion",
       "addAgent": "Ajouter l'agent {{name}}",
       "alreadyAdded": "{{name}} déjà ajouté",
+      "activeAgents_one": "{{name}} est actif. Touchez pour gérer les agents.",
+      "activeAgents_other": "{{count}} agents sont actifs. Touchez pour gérer les agents.",
       "openManagement": "Ouvrir la gestion des agents",
       "activeOne": "{{name}} est actif. Appuyez pour gérer les agents.",
       "activeMany": "{{count}} agents sont actifs. Appuyez pour gérer les agents.",

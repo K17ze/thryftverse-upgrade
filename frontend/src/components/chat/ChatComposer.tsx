@@ -10,6 +10,7 @@ import { useAppTheme } from "../../theme/ThemeContext";
 import { Space, Radius, Control } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
 
+import { useAppTranslation } from "../../i18n/useAppTranslation";
 import { t } from "../../i18n";
 
 import { KeyboardStickyView } from "../../platform/keyboard/KeyboardProvider";
@@ -143,6 +144,7 @@ export function ChatComposer({
   showAgentRow,
   deployedAgents,
   onOpenAgentPicker }: ChatComposerProps) {
+  const { t: msg } = useAppTranslation('messaging');
   const { colors } = useAppTheme();
 
   const styles = useMemo(() => StyleSheet.create({
@@ -288,7 +290,7 @@ export function ChatComposer({
           <>
             {isSlotVisible(resolution, 'editBanner') && editingMessage ? (
               <ReplyQuote
-                senderName={t('messaging.conversation.editMessage')}
+                senderName={msg('conversation.editMessage')}
                 text={editingMessage.text ?? ""}
                 onClose={onCloseEdit}
               />
@@ -332,9 +334,9 @@ export function ChatComposer({
                   scaleValue={0.95}
                   hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel="Undo message deletion"
+                  accessibilityLabel={msg('conversation.undoMessageDeletion')}
                 >
-                  <Text style={styles.undoBannerAction}>Undo</Text>
+                  <Text style={styles.undoBannerAction}>{msg('conversation.undo')}</Text>
                 </AnimatedPressable>
               </View>
             )}
@@ -359,9 +361,9 @@ export function ChatComposer({
             onPress={onDismissSuggestedReplies}
             style={styles.suggestedRepliesClose}
             hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
-            accessibilityLabel="Dismiss suggested replies"
+            accessibilityLabel={msg('suggestedReplies.dismiss')}
             accessibilityRole="button"
-            accessibilityHint="Hides suggested replies for this conversation"
+            accessibilityHint={msg('suggestedReplies.dismissHint')}
           >
             <Ionicons name="close" size={15} color={colors.textMuted} />
           </Pressable>
@@ -381,11 +383,11 @@ export function ChatComposer({
             style={styles.agentChip}
             accessibilityLabel={
               deployedAgents.length === 1
-                ? `${deployedAgents[0].name} is active. Tap to manage agents.`
-                : `${deployedAgents.length} agents are active. Tap to manage agents.`
+                ? msg('agentPicker.activeAgents', { count: 1, name: deployedAgents[0]?.name })
+                : msg('agentPicker.activeAgents', { count: deployedAgents.length })
             }
             accessibilityRole="button"
-            accessibilityHint="Open agent management"
+            accessibilityHint={msg('agentPicker.openManagement')}
           >
             <Ionicons
               name={(deployedAgents[0]?.avatar as keyof typeof Ionicons.glyphMap) || 'bag-handle-outline'}

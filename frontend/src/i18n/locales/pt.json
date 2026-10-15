@@ -644,6 +644,8 @@
       "addAssistantDescription": "Implante um assistente AI neste chat",
       "addAgent": "Adicionar agente {{name}}",
       "alreadyAdded": "{{name}} já adicionado",
+      "activeAgents_one": "{{name}} está ativo. Toque para gerenciar os agentes.",
+      "activeAgents_other": "{{count}} agentes estão ativos. Toque para gerenciar os agentes.",
       "openManagement": "Abrir gerenciamento de agentes",
       "activeOne": "{{name}} está ativo. Toque para gerenciar agentes.",
       "activeMany": "{{count}} agentes estão ativos. Toque para gerenciar agentes.",

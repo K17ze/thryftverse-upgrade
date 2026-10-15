@@ -644,6 +644,7 @@
       "addAssistantDescription": "将一个 AI 助手部署到此聊天",
       "addAgent": "添加 {{name}} 智能体",
       "alreadyAdded": "{{name}} 已添加",
+      "activeAgents_other": "{{count}} 个智能体已启用。轻点即可管理智能体。",
       "openManagement": "打开智能体管理",
       "activeOne": "{{name}} 处于活跃状态。点击管理智能体。",
       "activeMany": "{{count}} 个智能体处于活跃状态。点击管理智能体。",

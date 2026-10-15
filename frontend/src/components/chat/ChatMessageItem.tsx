@@ -14,6 +14,7 @@ import { useHaptic } from "../../hooks/useHaptic";
 import { Space, Radius, Control, Stroke } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
 
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { t } from "../../i18n";
 
 import {
@@ -585,16 +586,18 @@ export function ChatMessageItem({
  */
 export function UnreadMessagesDivider() {
   const { colors } = useAppTheme();
+  const { t: msg } = useAppTranslation('messaging');
+  const label = msg('conversation.newMessages');
   return (
     <View
       style={dividerStyles.wrap}
-      accessibilityLabel="New messages"
+      accessibilityLabel={label}
       accessibilityRole="text"
     >
       <View style={[dividerStyles.line, { backgroundColor: colors.brand }]} />
       <View style={[dividerStyles.badge, { backgroundColor: colors.brandSubtle }]}>
         <Text style={[dividerStyles.text, { color: colors.brand }]}>
-          New messages
+          {label}
         </Text>
       </View>
       <View style={[dividerStyles.line, { backgroundColor: colors.brand }]} />

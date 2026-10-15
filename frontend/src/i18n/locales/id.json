@@ -644,6 +644,7 @@
       "addAssistantDescription": "Deploy asisten AI ke chat ini",
       "addAgent": "Tambah agen {{name}}",
       "alreadyAdded": "{{name}} sudah ditambahkan",
+      "activeAgents_other": "{{count}} agen aktif. Ketuk untuk mengelola agen.",
       "openManagement": "Buka manajemen agen",
       "activeOne": "{{name}} aktif. Ketuk untuk kelola agen.",
       "activeMany": "{{count}} agen aktif. Ketuk untuk kelola agen.",

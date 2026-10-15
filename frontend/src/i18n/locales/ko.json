@@ -644,6 +644,7 @@
       "addAssistantDescription": "이 채팅에 AI 어시스턴트 배포",
       "addAgent": "{{name}} 에이전트 추가",
       "alreadyAdded": "{{name}} 이미 추가됨",
+      "activeAgents_other": "에이전트 {{count}}개가 활성 상태입니다. 탭하여 에이전트를 관리하세요.",
       "openManagement": "에이전트 관리 열기",
       "activeOne": "{{name}} 활성 중. 탭하여 에이전트를 관리하세요.",
       "activeMany": "{{count}}개 에이전트 활성 중. 탭하여 에이전트를 관리하세요.",
