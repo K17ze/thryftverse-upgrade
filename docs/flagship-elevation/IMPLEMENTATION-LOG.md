@@ -3807,3 +3807,124 @@ and a right-to-left layout with grouped numbers beside Arabic text remain unobse
 3. Consolidate the inline 1ZE formatting (`CoOwnTradeComposer`) onto `formatCoOwnIze`.
 4. The nine new plural sentences and the `moodboard`/`notifications`/`support` keys once they stop moving.
 5. A device or a screenshot, for the region and RTL behaviour above.
+
+## 16 October 2026 — round 52: a device exists, and the cost of a script that re-typed my recollection instead of its own code
+
+### The device, which has been reported as missing for 51 rounds
+
+`adb` is not on PATH, and that is how it came to be reported as unavailable. It was there the whole time:
+`C:\Users\User\AppData\Local\Android\Sdk\platform-tools\adb.exe`. The SDK also has `emulator.exe`, an
+installed `system-images\android-35\google_apis\x86_64`, and an AVD already named **`ThryftverseAudit`**.
+
+The first boot failed for a reason worth recording: I set `ANDROID_AVD_HOME` to `~\.android`, and the
+emulator looks for `ThryftverseAudit.ini` *inside* `$ANDROID_AVD_HOME`, so it must be `~\.android\avd`.
+With that corrected:
+
+```
+emulator-5554   device product:sdk_gphone64_x86_64 … transport_id:1
+ro.build.version.release = 15      ro.build.version.sdk = 35      ro.product.cpu.abi = x86_64
+ro.dalvik.vm.native.bridge = libndk_translation.so     WHPX on Windows 10.0.26200 detected
+skin 1080x2400, 2560 MB, gfxstream + SwiftShader
+```
+
+`native.bridge = libndk_translation.so` means this x86_64 image translates ARM code, so the pulled
+reference APKs are installable. `adb install-multiple` with Depop's `base.apk` +
+`split_config.en.apk` + `split_config.xxhdpi.apk` + `split_config.arm64_v8a.apk` returned **Success**. For
+the first time in this programme a reference app is sitting on a real Android runtime, from the APKs the
+user asked me to work from. That is an observation surface, not a measurement yet: nothing has been
+looked at.
+
+Our own app is buildable in this checkout - `frontend/android` with a Gradle wrapper, JDK 21.0.12.1 LTS -
+so native verification of Thryftverse is reachable, not aspirational. The first `assembleRelease` failed in
+1m09s, and I could not say why because my own `Select-String` filter dropped the diagnosis. Retrying with
+the output written to a file and the `What went wrong` block read in full. (`.env` carries
+`EXPO_PUBLIC_API_BASE_URL=http://localhost:4000`, which on an emulator is the emulator itself; a real
+backend on the host reached at `10.0.2.2` is the next obstacle, not this one.)
+
+### What shipped — `10440b66`, 15 files, +39/−22
+
+22 call sites across the account and transaction surfaces now resolve the reader's locale instead of
+being told `en-GB`: distribution and balance history, the Co-Own asset screen's settled-distribution and
+last-execution dates, the asset leaderboard, price alerts, corporate-action vote dates, seller analytics,
+buyout/verification/support/invite/write-review dates, connected-account dates, sale-receipt and return-case
+dates, and a trade-confirm market clock.
+
+One site was kept on purpose: `TradeConfirmScreen.tsx:565` renders `Reference: £123.45 GBP`. A fiat amount
+with an explicit currency keeps that currency's conventions; that is this app's stated position and it is
+asserted in a test, so it reads as a decision rather than an oversight.
+
+One site needed a judgement a script should not make. `WalletExchangeScreen.tsx`'s `formatRateValue` uses
+`maximumSignificantDigits: 6` with no currency marker near it, so the classifier deferred it - correctly -
+and I decided it by hand: the function's own comment says "Customer rate display". An exchange rate is a
+measurement a customer reads, not somebody else's money, and only the grouping separators change; the
+precision does not. It now follows the reader, with that reasoning in the code.
+
+App-wide the hard-coded set went 59 → **37 sites in 26 files**, and the remaining ones are mostly
+contested files the other lane is editing.
+
+### The mistake, and the instrument that hid it
+
+**My migration script truncated every file it wrote.** It built its output as
+`out += src.slice(cursor, m.index) + replacement` per match and then - in this script only - never
+appended the remainder: the line `out += src.slice(cursor)` was missing. Every file therefore ended
+exactly at its last replaced site. 15 files lost their tails - **5,491 deleted lines** against a diff that
+should have added one import line each.
+
+Three things made it look like somebody else's in-flight work rather than mine: the files were far shorter
+than HEAD (`BalanceHistoryScreen` 25 lines against 324, `CoOwnPriceAlertsScreen` 47 against 502,
+`DistributionHistoryScreen` 61 against 788), each ended mid-expression, and `tsc` reported 57 errors -
+parse errors, `TS1003 Identifier expected` at import-block boundaries - in files I had only touched twice.
+The first thing I wrote in this round's reasoning blamed the shared tree. That was wrong.
+
+What proved it mine, in order:
+1. `git diff --numstat` showed **only my lines as additions** in all fifteen files (2–4 each). A foreign
+   edit would have contributed added lines; there were none. So no other lane's work was lost, and HEAD
+   was a safe restore point.
+2. `sellerAnalyticsAndHubUpgrade.test.ts` failed on `expected '…' to contain 'isRangeSheetVisible'`, and
+   `git grep` showed that string exists twice at HEAD and nowhere on disk. Restoring from HEAD brought it
+   back and the test passes.
+3. Reproducing the logic on an unmodified HEAD copy preserved 324 lines and the correct tail.
+
+That third check is the one to learn from, because **it gave the wrong answer**. The test script I wrote to
+check the slicing re-typed the logic from memory - and my memory contained the missing line. It faithfully
+tested the corrected version and reported "the slicing is fine", which was true of the code in the test
+file and false of the code that ran. An instrument that reproduces my recollection of a program is not an
+instrument that runs the program. The fix in the re-apply script is structural rather than careful: it
+restores each file from `git checkout HEAD -- <path>` first, and prints `head=N now=N+1` for every file, so
+an unintended deletion is visible in the same line as the change it came from.
+
+Two more script bugs found on the way, both mine: the inserted import line carried a stray `)` -
+`import { readerLocale } from '../utils/readerLocale');` - which alone stopped fifteen files parsing; and
+the insertion anchor was "the last line starting with `import`", which in a file whose last import is a
+block (`import type {\n  A,\n  B,\n} from '…';`) is the block's *opening* line, so the import landed
+inside it. The anchor is now the line that *closes* an import statement. A grep over the whole source tree
+for `readerLocale');` now returns nothing.
+
+### Verification
+
+- `npx tsc --noEmit`: **8 errors, all in `src/components/moodboard/*`** - the other lane's keys that are
+  not in the catalogues yet. None in any of the 15 files I touched. (57 → 8 as the truncation was undone.)
+- `eslint --quiet` over `src/screens`, `src/components/orders`, `src/utils`: no errors.
+- `npx vitest run` over the formatting suites plus the suites for every screen I touched: **26 files, 438
+  tests passing**, including `sellerAnalyticsAndHubUpgrade` (47 tests) which had been failing on my damage.
+- Correction to something I said earlier in this round: I reported that "most of these screens have no
+  tests". They do - `TradeConfirm`, `AssetDetail`, `WalletExchange`, `WriteReview`, `DistributionHistory`
+  and the rest have suites; my first pattern list simply did not match their filenames. A count produced by
+  a pattern that misses its targets is not a measurement of absence.
+
+### Not verified
+
+Nothing has been *seen* yet. Depop is installed but not launched or captured; the app's own APK has not
+built; and the emulator is an Android 15 x86_64 API-35 image, not the physical phone the reference
+captures were taken from - measurements here are real Android behaviour on an emulated 1080×2400 phone, and
+must be described that way. Grouped numbers beside RTL text are still unobserved.
+
+### Next, in order
+
+1. Get the Gradle failure named, fix it, produce `app-release.apk`, install it on `emulator-5554`, run the
+   backend so the app is talking to something real, and capture our own screens.
+2. Capture the reference surfaces - Depop's listings and seller identity, eBay's item and order detail,
+   Pinterest's grid - on this device, and turn what is seen into dimensions and typographic decisions in
+   Thryftverse, which is what the brief asks for and what 51 rounds have not had.
+3. The remaining 37 date/number sites, in the files that are quiet.
+4. `CoOwnTradeComposer`'s inline 1ZE formatting onto `formatCoOwnIze`.
