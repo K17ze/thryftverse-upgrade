@@ -29,11 +29,14 @@ const CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'];
 const PROBE_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 20, 21, 22, 24, 100, 101, 102, 111, 999, 1000];
 
 // Sentences whose surrounding feature is not localised yet. Each of these is English-only on the
-// screen that shows it: offers-to-likers, the saved-sizes toast, the support-request counters.
+// screen that shows it: offers-to-likers, the saved-sizes toast, the support-request counters, the
+// seller console's bid/queue counters (the whole liveSeller namespace ships with its screen).
 // Their plural forms arrive with the screen that owns them, not as isolated strings that would
 // still be surrounded by English. This list is asserted against what the catalogues actually hold.
 const AWAITING_THEIR_SCREEN = [
   'filters.sizes.savedCountToast',
+  'liveSeller.lot.bidCount',
+  'liveSeller.lot.queue',
   'offers.likers.sendCta',
   'offers.likers.subtitle',
   'settings.resolutionCentre.openCount',
@@ -89,11 +92,15 @@ describe('every plural sentence in this app has the forms its languages need', (
     const gaps: string[] = [];
     for (const base of EN_BASES) {
       if (AWAITING_THEIR_SCREEN.includes(base)) continue;
-      for (const category of reachable(lang)) {
-        if (typeof catalogue.get(base + '_' + category) !== 'string') gaps.push(base + '_' + category);
+      // `other` is required as the fallback whether or not this language's grammar ever selects it, and
+      // Intl.PluralRules does select it for some probe counts. Asking for it twice reported every
+      // missing fallback twice, which tripled the list and made eight real gaps look like twenty-four.
+      const required = new Set<string>([...reachable(lang), 'other']);
+      for (const form of required) {
+        if (typeof catalogue.get(base + '_' + form) !== 'string') gaps.push(base + '_' + form);
       }
-      if (typeof catalogue.get(base + '_other') !== 'string') gaps.push(base + '_other');
     }
+    gaps.sort();
     expect(gaps, lang + ' missing: ' + gaps.join(', ')).toEqual([]);
   });
 
