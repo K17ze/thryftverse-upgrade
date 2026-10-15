@@ -1668,3 +1668,158 @@ lines (246 lines, whitespace only); their part of that file was left unstaged.
 6. No native-device validation in this round: ADB and the device remain unavailable, and the 12
    visual-gate screenshot baselines are still placeholders, so the rendered result of any of this
    copy on a handset is unverified.
+## 15 October 2026 — round 34: the wallet state family stopped being an unused catalogue and became the wording three money screens actually use
+
+**Commit:** `98c261a5` — `feat(i18n) the wallet screens took their state wording out of themselves and into the family built for them` — 16 files, +282 / −22.
+
+### What this round looked at
+
+Round 33 left a measured inventory of money surfaces: six files, fifteen state elements, 23 English
+copy strings authored at the call sites. Three of them were the natural next step because the
+`stateCopy` catalogue already contained a family written for exactly those screens and nothing
+rendered it.
+
+```
+stateCopy.wallet.loading          "Loading your wallet"
+stateCopy.wallet.empty            "No transactions yet. Your earnings and payouts will appear here."
+stateCopy.wallet.emptyFiltered    "No transactions match this filter. Try a different type."
+stateCopy.wallet.error            "Couldn't load your wallet. Check your connection and try again."
+stateCopy.wallet.errorRecovery    "Check your connection and try again."
+stateCopy.wallet.offline          "You're offline. Your balance will sync when you reconnect."
+stateCopy.wallet.stale            "Your balance may be outdated. Refresh to see the latest."
+```
+
+Those seven strings are in `en.json`. They are in no other catalogue. No screen, component or
+registry reaches them. In parallel:
+
+- `screens/BalanceHistoryScreen.tsx` had no i18n hook of any kind. It authored
+  "Couldn't load history", "We couldn't load your transactions. Tap below to try again.",
+  "You are offline", "Check your connection and try again.", "Try again", "No orders yet",
+  "Your order history will appear here once you start buying, selling, or withdrawing."
+- `screens/SellerEarningsScreen.tsx` had no i18n hook. It authored `actionLabel="Try again"` and
+  relied on a component's English defaults for the rest.
+- `components/wallet/WalletStates.tsx` had the correct retry label in thirteen languages since
+  round 31 and, by its own comment, deliberately left the headline to a component's English
+  defaults because the shared vocabulary did not exist yet. It exists since round 33.
+
+### The defect that made this a correctness fix, not only a translation
+
+`BalanceHistoryScreen`'s header reads **"Payout history"**. Its empty state read **"No orders yet —
+your order history will appear here once you start buying, selling, or withdrawing."** The screen
+described one object in its chrome and a different object in its empty state. A user with no
+payouts is told to go buy and sell things; a user who came for a payout ledger is told they have
+no orders. On a money surface that is not a copy nicety — the screen is the user's only account of
+what happened to their money, and the mission treats balances and transactions as integrity-critical.
+
+The catalogue's `wallet.empty` sentence describes the correct object ("Your earnings and payouts
+will appear here") and was already sitting in the file. The fix was to use it.
+
+### The rule adopted, and where it does not fit
+
+`FlagshipState` and `CoOwnStateCanvas` take a headline and a body. The families in `stateCopy`
+(`wallet`, `search`, `sellerHub`, `profile`, `orders`, `analytics`, `inventory`, `conversations`,
+`messages`, `listings`) hold **one string per state**. That shape mismatch is why the families were
+never adopted: a family sentence has no slot to go into.
+
+The working rule this round, applied at the call site rather than hidden inside a component:
+
+1. the **headline** comes from `stateCopy.variants.*` — the vocabulary rounds 32 and 33 wrote and
+   translated for exactly this purpose ("Could not load this", "You are offline", "Nothing here
+   yet");
+2. the **body** comes from the domain family when the family says something the generic body does
+   not — i.e. it names the object (`wallet.error` says *your wallet*, the generic says *this*);
+3. where a family sentence only restates the headline, **the screen passes nothing** and takes the
+   shared pair. `wallet.offline` begins "You're offline." after a headline that already says
+   "You are offline." So the offline state on the payout screen renders the shared pair, not the
+   family. That is a deliberate non-adoption, recorded here instead of done to make a count look
+   better.
+
+This leaves a real design question open, stated in the commit message and repeated below: either
+the families are restructured into headline/body pairs (140 English strings, then 13× that again),
+or they are retired in favour of the `variants` vocabulary plus per-domain bodies. Choosing should
+be a decision with a written rationale, not another partial adoption.
+
+### The words, taken from what the app already translates
+
+`stateCopy.wallet.*` was written into the twelve languages that lacked it — 84 strings — in the
+terms the catalogues already use for those objects, collected before writing rather than guessed:
+
+| object | source key | es | fr | de | ja | ko | pt |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| wallet | `settings.rows.payoutAccountSubtitle` | billetera | portefeuille | Geldbörse | ウォレット | 지갑 | carteira |
+| balance | same | saldo | solde | Guthaben | 残高 | 잔액 | saldo |
+| payouts | `settings.sections.paymentsPayouts` | cobros | versements | Auszahlungen | 受け取り | 정산 | repasses |
+| refresh | `common.buttons.refresh` | Actualiza- | Actualise- | Aktualisie- | 更新 | 새로고침 | Atualize |
+
+Arabic (`محفظة`, `الرصيد`, `المبالغ المستلمة`), Hindi (`वॉलेट`, `शेष`, `पेआउट`), Russian
+(`кошелёк`, `баланс`, `выплаты`), Turkish (`cüzdan`, `bakiye`, `ödeme geçmişi`), Mandarin
+(`钱包`, `余额`, `收款`) and Indonesian (`dompet`, `saldo`, `pencairan`) follow the same sources.
+Transaction wording follows `messaging.safety.body`, which already carries the app's word for a
+transaction in all twelve.
+
+English was not rewritten. The seven strings the new test asserts for `en` are byte-for-byte the
+seven that were already in `en.json`; the writer only touched the twelve other files.
+
+### Verification
+
+| gate | result |
+| --- | --- |
+| `npx tsc --noEmit` | exit 0 |
+| `npx vitest run --dir src` | **212 files, 3,332 passed, 2 skipped** — no failures; 211/3,288 before this round, +44 cases here |
+| `npm run i18n:parity` | **10,380 → 10,296** missing keys across locales: exactly the 84 strings written, nothing else moved |
+| `node scripts/check-i18n-usage.mjs` | unchanged at 44 unresolved lookups — the new `stateCopy:wallet.*` and `common:buttons.retry` calls resolve |
+| `npm run lint:design-tokens` | pass |
+| `npm run check:domain-imports` | pass |
+| `npm run check:visual-gates` | unchanged: 14 P0 (12 placeholder screenshot baselines, 2 discovery a11y labels in the other lane) |
+| eslint on the three changed sources | 0 errors; 40 pre-existing `i18next/no-literal-string` warnings for content copy in those screens, untouched here |
+
+`walletStateFamilyWired.test.ts` (139 lines, 44 cases) asserts the seven keys exist in all thirteen
+catalogues; that the English half is the strings already there; that the other twelve are not the
+English strings; that no string carries a single-brace slot (which this runtime never interpolates)
+and none needs an interpolation; that `namespaceT('stateCopy')('wallet.error')` returns German,
+Japanese, Korean, Portuguese and Mandarin wording at call time, in the same key path the screens use;
+that the three consumer files resolve through the runtime; and that the removed English strings are
+gone from them. The prop path — a supplied body wins over a default — was proven in rounds 32 and
+33, so this file does not repeat it.
+
+### A defect this lane's own tooling caused, and fixed
+
+Round 33's catalogue writer located the `stateCopy` block by counting braces starting at depth 1
+instead of 0. It found the block's end one line late — the file's final brace — so its indentation
+pass treated the block's **own closing brace** as a member line and rewrote
+
+```
+  }        as      }
+```
+
+Valid JSON, so every gate passed. In all thirteen catalogues. It would have made every later edit
+into these blocks read as if the nesting were different. `fix-block-closer-indent.cjs` corrected all
+thirteen lines, with the parse compared before and after and every string value asserted unchanged.
+The detection in the new writer counts structure with string contents removed (`"…"` stripped before
+counting braces, because `{{timestamp}}` and copy containing braces otherwise move the count) and
+fails if the block never closes.
+
+### What this did not do
+
+- `AddBankAccountScreen` (9 strings) and `SyndicateOrderHistoryScreen` (6) still author English at
+  the call site, including the "Bank details are never entered here" explainer and its security
+  sentence. Those are next.
+- The headers of these money screens are hardcoded English: `title="Payout history"`,
+  `subtitle="Order ledger"`, `title="Seller earnings"`. Navigation labels are a different class of
+  copy and were deliberately not mixed into a state-copy commit.
+- `wallet.empty` duplicates `commerce.wallet.noBalanceYet`, which is translated and actually
+  rendered by `WalletStates.tsx`. Two sentences for one state; one should be removed rather than
+  both maintained.
+- `stateCopy.actions.*` duplicates `common.buttons.*`. The new call sites use `common:buttons.retry`
+  because that is the app's existing convention for a retry control; the `actions` family exists
+  only for registry fallbacks and should not become a second button vocabulary.
+- Eight state families (`conversations`, `messages`, `listings`, `inventory`, `orders`, `analytics`,
+  `search`, `sellerHub`, `profile`) remain English-only and unreferenced. The app has one state
+  vocabulary that is used and translated in thirteen languages, and a second, larger one that is
+  neither.
+- German formality is inconsistent across namespaces: `settings.*` and wallet a11y strings address
+  the user as *Sie*, state copy addresses the user as *du*. The new strings follow the state-copy
+  voice, which is the dominant one in the surfaces they render in. Flagged, not corrected.
+- 66 of the 106 `FlagshipState` call sites still author their own English headline and body.
+- No native-device validation. ADB and the device (`63b57c28`) remain unavailable; the twelve
+  visual-gate baselines are placeholders. Nothing in this round was seen on a screen.
