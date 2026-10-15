@@ -721,7 +721,11 @@
       "eta": "Livraison estimée {{window}}",
       "etaWindow": "{{min}}–{{max}} jours",
       "etaDay": "{{count}} jour",
-      "orderStatusAccessibility": "Commande {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Commande {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "Le vendeur a demandé {{count}} jour de délai d'expédition en plus.",
+      "extensionRequestedBody_other": "Le vendeur a demandé {{count}} jours de délai d'expédition en plus.",
+      "repeatBuyer_one": "Vous avez déjà vendu à cet acheteur.",
+      "repeatBuyer_other": "Vous avez vendu à cet acheteur {{count}} fois."
     },
     "safety": {
       "title": "Gardez les paiements sur ThryftVerse",
@@ -1278,7 +1282,6 @@
       "pastEvents": "Événements passés",
       "streaming": "{{count}} en stream",
       "scheduled": "{{count}} planifiés",
-      "replays": "{{count}} rediffusions",
       "replay_one": "{{count}} rediffusion",
       "replay_other": "{{count}} rediffusions"
     },

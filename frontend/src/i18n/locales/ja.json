@@ -721,7 +721,9 @@
       "eta": "到着予定 {{window}}",
       "etaWindow": "{{min}}〜{{max}} 日",
       "etaDay": "{{count}} 日",
-      "orderStatusAccessibility": "注文 {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "注文 {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_other": "出品者が発送までの期限を {{count}} 日延長するよう依頼しました。",
+      "repeatBuyer_other": "この購入者に {{count}} 回販売しました。"
     },
     "safety": {
       "title": "決済はThryftVerse内で行いましょう",
@@ -1278,8 +1280,6 @@
       "pastEvents": "過去のイベント",
       "streaming": "{{count}}件配信中",
       "scheduled": "{{count}}件予定",
-      "replays": "{{count}}件のリプレイ",
-      "replay_one": "{{count}}件のリプレイ",
       "replay_other": "{{count}}件のリプレイ"
     },
     "featured": {

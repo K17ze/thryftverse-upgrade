@@ -541,7 +541,7 @@ export default function LiveShoppingHomeScreen() {
               <View>
                 <SectionHeader
                   title={t('sections.pastEvents')}
-                  meta={t('sections.replays', { count: endedSessions.length })}
+                  meta={t('sections.replay', { count: endedSessions.length })}
                 />
                 <HorizontalRail
                   contentContainerStyle={styles.railContent}

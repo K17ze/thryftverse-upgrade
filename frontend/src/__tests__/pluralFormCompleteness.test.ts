@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import type { SupportedLocale } from '../i18n';
+
+/**
+ * An app-wide rule about plural copy, written after the round that found how badly it was being
+ * broken: a count-bearing sentence was reaching users as "1 replays" because the screen asked for
+ * a non-plural key while a plural pair sat unused beside it, and Arabic and Russian sentences were
+ * falling back to a form their own grammar does not use.
+ *
+ * What this holds:
+ *   - a plural sentence has a form for every category the language's grammar produces in the range
+ *     this app can produce, plus "_other", which is the fallback i18next reaches for
+ *     (its own fallback is English, not "_other");
+ *   - a language carries no form its grammar can never ask for - that is data that only misleads
+ *     the next reader;
+ *   - the set of sentences still waiting for their other languages is named here and measured
+ *     against the catalogues, so it can shrink but cannot silently grow.
+ */
+
+const LANGUAGES: SupportedLocale[] = ['en', 'es', 'fr', 'de', 'ar', 'hi', 'zh', 'pt', 'ja', 'ru', 'tr', 'ko', 'id'];
+const TRANSLATIONS = LANGUAGES.filter((l) => l !== 'en');
+
+const CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'];
+
+// Counts this app can actually ask about: item counts, likers, sizes, days, tickets, sessions.
+// "many" for Spanish/French/Portuguese/Hindi only appears at a million or more, so it is not
+// required of them - and a form written for a category a language never produces is dead data.
+const PROBE_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 20, 21, 22, 24, 100, 101, 102, 111, 999, 1000];
+
+// Sentences whose surrounding feature is not localised yet. Each of these is English-only on the
+// screen that shows it: offers-to-likers, the saved-sizes toast, the support-request counters.
+// Their plural forms arrive with the screen that owns them, not as isolated strings that would
+// still be surrounded by English. This list is asserted against what the catalogues actually hold.
+const AWAITING_THEIR_SCREEN = [
+  'filters.sizes.savedCountToast',
+  'offers.likers.sendCta',
+  'offers.likers.subtitle',
+  'settings.resolutionCentre.openCount',
+  'settings.resolutionCentre.totalCount',
+].sort();
+
+const readCatalogue = (lang: SupportedLocale) =>
+  JSON.parse(readFileSync(new URL(`../i18n/locales/${lang}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
+
+const flat = (node: unknown, prefix: string): [string, string][] => {
+  if (typeof node === 'string') return [[prefix, node]];
+  if (!node || typeof node !== 'object') return [];
+  return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) => flat(v, prefix ? prefix + '.' + k : k));
+};
+
+const catalogues = new Map<SupportedLocale, Map<string, string>>(
+  LANGUAGES.map((lang) => [lang, new Map(flat(readCatalogue(lang), ''))]),
+);
+
+const pluralBases = (lang: SupportedLocale) => {
+  const bases = new Set<string>();
+  for (const key of catalogues.get(lang)!.keys()) {
+    const match = key.match(/^(.*)_([a-z]+)$/);
+    if (match && CATEGORIES.includes(match[2])) bases.add(match[1]);
+  }
+  return [...bases].sort();
+};
+
+const reachable = (lang: SupportedLocale): Set<string> =>
+  new Set<string>(PROBE_COUNTS.map((n) => new Intl.PluralRules(lang).select(n)));
+
+const EN_BASES = pluralBases('en');
+
+describe('every plural sentence in this app has the forms its languages need', () => {
+  it('knows which sentences carry a count', () => {
+    // If a sentence appears here, this file is the place that decides whether it is complete.
+    expect(EN_BASES.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('names the incomplete ones rather than letting the list grow unseen', () => {
+    const incomplete = EN_BASES.filter((base) =>
+      TRANSLATIONS.some((lang) => {
+        const catalogue = catalogues.get(lang)!;
+        const hasFallback = typeof catalogue.get(base + '_other') === 'string';
+        const missingCategory = [...reachable(lang)].some((c) => typeof catalogue.get(base + '_' + c) !== 'string');
+        return !hasFallback || missingCategory;
+      })).sort();
+    expect(incomplete).toEqual(AWAITING_THEIR_SCREEN);
+  });
+
+  it.each(TRANSLATIONS)('%s has a form for every category its grammar produces', (lang) => {
+    const catalogue = catalogues.get(lang)!;
+    const gaps: string[] = [];
+    for (const base of EN_BASES) {
+      if (AWAITING_THEIR_SCREEN.includes(base)) continue;
+      for (const category of reachable(lang)) {
+        if (typeof catalogue.get(base + '_' + category) !== 'string') gaps.push(base + '_' + category);
+      }
+      if (typeof catalogue.get(base + '_other') !== 'string') gaps.push(base + '_other');
+    }
+    expect(gaps, lang + ' missing: ' + gaps.join(', ')).toEqual([]);
+  });
+
+  it.each(TRANSLATIONS)('%s carries no plural form its grammar can never ask for', (lang) => {
+    const catalogue = catalogues.get(lang)!;
+    const canOnly = reachable(lang);
+    const dead: string[] = [];
+    for (const key of catalogue.keys()) {
+      const match = key.match(/^(.*)_([a-z]+)$/);
+      if (!match || !CATEGORIES.includes(match[2])) continue;
+      if (match[2] === 'other') continue;
+      if (!canOnly.has(match[2])) dead.push(key);
+    }
+    expect(dead, lang + ' carries forms it cannot reach: ' + dead.join(', ')).toEqual([]);
+  });
+
+  it('no language holds a plural sentence English does not have', () => {
+    const extra: string[] = [];
+    for (const lang of TRANSLATIONS) {
+      for (const base of pluralBases(lang)) {
+        if (!EN_BASES.includes(base)) extra.push(lang + ': ' + base);
+      }
+    }
+    expect(extra, 'orphaned plural bases: ' + extra.join(', ')).toEqual([]);
+  });
+});
+
+describe('the one broken lookup this rule was written about stays fixed', () => {
+  const source = readFileSync(new URL('../screens/LiveShoppingHomeScreen.tsx', import.meta.url), 'utf8');
+
+  it('asks for the plural key, so a single replay is not rendered as a plural', () => {
+    expect(source).toContain("t('sections.replay', { count:");
+    expect(source).not.toContain("t('sections.replays'");
+  });
+
+  it.each(LANGUAGES)('%s no longer carries the non-plural twin that nothing asked for', (lang) => {
+    expect(catalogues.get(lang)!.has('liveShopping.sections.replays')).toBe(false);
+  });
+
+  it('and the plural key it now asks for answers in every language, for every number', () => {
+    for (const lang of LANGUAGES) {
+      const catalogue = catalogues.get(lang)!;
+      for (const n of [1, 2, 3, 7, 11, 25, 100, 101]) {
+        const category = new Intl.PluralRules(lang).select(n);
+        const value = catalogue.get('liveShopping.sections.replay_' + category)
+          ?? catalogue.get('liveShopping.sections.replay_other');
+        expect(typeof value, lang + ' at count ' + n).toBe('string');
+        expect((value as string).trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+});

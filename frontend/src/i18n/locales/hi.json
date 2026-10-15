@@ -721,7 +721,11 @@
       "eta": "अनुमानित समय {{window}}",
       "etaWindow": "{{min}}–{{max}} दिन",
       "etaDay": "{{count}} दिन",
-      "orderStatusAccessibility": "ऑर्डर {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "ऑर्डर {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "विक्रेता ने डिस्पैच के लिए {{count}} अतिरिक्त दिन माँगे हैं।",
+      "extensionRequestedBody_other": "विक्रेता ने डिस्पैच के लिए {{count}} दिन का अतिरिक्त समय माँगा है।",
+      "repeatBuyer_one": "आप इस खरीदार को पहले भी बेच चुके हैं।",
+      "repeatBuyer_other": "आपने इस खरीदार को {{count}} बार बेचा है।"
     },
     "safety": {
       "title": "भुगतान ThryftVerse पर रखें",
@@ -1278,7 +1282,6 @@
       "pastEvents": "पिछले कार्यक्रम",
       "streaming": "{{count}} स्ट्रीमिंग",
       "scheduled": "{{count}} शेड्यूल्ड",
-      "replays": "{{count}} रीप्ले",
       "replay_one": "{{count}} रीप्ले",
       "replay_other": "{{count}} रीप्ले"
     },

@@ -721,7 +721,15 @@
       "eta": "Срок {{window}}",
       "etaWindow": "{{min}}–{{max}} дней",
       "etaDay": "{{count}} день",
-      "orderStatusAccessibility": "Заказ {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Заказ {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "Продавец запросил {{count}} дополнительный день на отправку.",
+      "extensionRequestedBody_few": "Продавец запросил {{count}} дополнительных дня на отправку.",
+      "extensionRequestedBody_many": "Продавец запросил {{count}} дополнительных дней на отправку.",
+      "extensionRequestedBody_other": "Продавец запросил дополнительные дни на отправку ({{count}}).",
+      "repeatBuyer_one": "Вы уже продавали этому покупателю.",
+      "repeatBuyer_few": "Вы продавали этому покупателю {{count}} раза.",
+      "repeatBuyer_many": "Вы продавали этому покупателю {{count}} раз.",
+      "repeatBuyer_other": "Вы продавали этому покупателю в общей сложности {{count}} раз."
     },
     "safety": {
       "title": "Проводите платежи через ThryftVerse",
@@ -1278,9 +1286,10 @@
       "pastEvents": "Прошедшие эфиры",
       "streaming": "{{count}} в эфире",
       "scheduled": "{{count}} запланировано",
-      "replays": "{{count}} повторов",
       "replay_one": "{{count}} повтор",
-      "replay_other": "{{count}} повторов"
+      "replay_other": "{{count}} повторов",
+      "replay_few": "{{count}} повтора",
+      "replay_many": "{{count}} повторов"
     },
     "featured": {
       "currentBid": "Текущая ставка"

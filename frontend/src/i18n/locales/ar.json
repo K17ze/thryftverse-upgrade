@@ -721,7 +721,17 @@
       "eta": "الوصول المتوقع {{window}}",
       "etaWindow": "{{min}}–{{max}} يوم",
       "etaDay": "{{count}} يوم",
-      "orderStatusAccessibility": "الطلب {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "الطلب {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "طلب البائع {{count}} يومًا إضافيًا لتوسيع مدة الشحن.",
+      "extensionRequestedBody_two": "طلب البائع يومين إضافيين لتوسيع مدة الشحن.",
+      "extensionRequestedBody_few": "طلب البائع {{count}} أيام إضافية لتوسيع مدة الشحن.",
+      "extensionRequestedBody_many": "طلب البائع {{count}} يومًا إضافيًا لإطالة مدة الشحن.",
+      "extensionRequestedBody_other": "طلب البائع {{count}} يومًا لإطالة مدة الشحن.",
+      "repeatBuyer_one": "سبق أن بعت لهذا المشتري.",
+      "repeatBuyer_two": "سبق أن بعت لهذا المشتري مرتين.",
+      "repeatBuyer_few": "سبق أن بعت لهذا المشتري {{count}} مرات.",
+      "repeatBuyer_many": "سبق أن بعت لهذا المشتري {{count}} مرة.",
+      "repeatBuyer_other": "لقد بعت لهذا المشتري {{count}} مرات في المجموع."
     },
     "safety": {
       "title": "أبقِ المدفوعات على ThryftVerse",
@@ -1278,9 +1288,11 @@
       "pastEvents": "الفعاليات السابقة",
       "streaming": "{{count}} يبث الآن",
       "scheduled": "{{count}} مجدول",
-      "replays": "{{count}} إعادات",
       "replay_one": "{{count}} إعادة",
-      "replay_other": "{{count}} إعادات"
+      "replay_other": "{{count}} إعادات",
+      "replay_two": "إعادتان",
+      "replay_few": "{{count}} إعاداتٍ",
+      "replay_many": "{{count}} إعادةً"
     },
     "featured": {
       "currentBid": "المزايدة الحالية"

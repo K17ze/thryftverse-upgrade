@@ -721,7 +721,9 @@
       "eta": "预计送达 {{window}}",
       "etaWindow": "{{min}}–{{max}} 天",
       "etaDay": "{{count}} 天",
-      "orderStatusAccessibility": "订单 {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "订单 {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_other": "卖家请求将发货期限延长 {{count}} 天。",
+      "repeatBuyer_other": "你已向该买家售出 {{count}} 次。"
     },
     "safety": {
       "title": "请在 ThryftVerse 内完成支付",
@@ -1278,8 +1280,6 @@
       "pastEvents": "往期直播",
       "streaming": "{{count}} 场直播中",
       "scheduled": "{{count}} 场已排期",
-      "replays": "{{count}} 个回放",
-      "replay_one": "{{count}} 个回放",
       "replay_other": "{{count}} 个回放"
     },
     "featured": {

@@ -721,7 +721,11 @@
       "eta": "Previsão {{window}}",
       "etaWindow": "{{min}}–{{max}} dias",
       "etaDay": "{{count}} dia",
-      "orderStatusAccessibility": "Pedido {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Pedido {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "O vendedor pediu {{count}} dia a mais de prazo para enviar.",
+      "extensionRequestedBody_other": "O vendedor pediu {{count}} dias a mais de prazo para enviar.",
+      "repeatBuyer_one": "Você já vendeu para este comprador antes.",
+      "repeatBuyer_other": "Você vendeu para este comprador {{count}} vezes."
     },
     "safety": {
       "title": "Mantenha os pagamentos no ThryftVerse",
@@ -1278,7 +1282,6 @@
       "pastEvents": "Eventos passados",
       "streaming": "{{count}} transmitindo",
       "scheduled": "{{count}} agendadas",
-      "replays": "{{count}} reproduções",
       "replay_one": "{{count}} reprodução",
       "replay_other": "{{count}} reproduções"
     },

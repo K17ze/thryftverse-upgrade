@@ -721,7 +721,11 @@
       "eta": "Voraussichtlich {{window}}",
       "etaWindow": "{{min}}–{{max}} Tage",
       "etaDay": "{{count}} Tag",
-      "orderStatusAccessibility": "Bestellung {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Bestellung {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "Der Verkäufer hat {{count}} zusätzlichen Tag für den Versand erbeten.",
+      "extensionRequestedBody_other": "Der Verkäufer hat {{count}} zusätzliche Tage für den Versand erbeten.",
+      "repeatBuyer_one": "Du hast schon einmal an diesen Käufer verkauft.",
+      "repeatBuyer_other": "Du hast {{count}} Mal an diesen Käufer verkauft."
     },
     "safety": {
       "title": "Zahlungen auf ThryftVerse halten",
@@ -1278,7 +1282,6 @@
       "pastEvents": "Vergangene Events",
       "streaming": "{{count}} live",
       "scheduled": "{{count}} geplant",
-      "replays": "{{count}} Replays",
       "replay_one": "{{count}} Replay",
       "replay_other": "{{count}} Replays"
     },

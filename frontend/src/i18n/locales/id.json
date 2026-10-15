@@ -721,7 +721,9 @@
       "eta": "ETA {{window}}",
       "etaWindow": "{{min}}–{{max}} hari",
       "etaDay": "{{count}} hari",
-      "orderStatusAccessibility": "Pesanan {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Pesanan {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_other": "Penjual meminta tambahan {{count}} hari tenggat untuk mengirim.",
+      "repeatBuyer_other": "Anda telah {{count}} kali menjual ke pembeli ini."
     },
     "safety": {
       "title": "Pertahankan pembayaran di ThryftVerse",
@@ -1278,8 +1280,6 @@
       "pastEvents": "Acara Lampau",
       "streaming": "{{count}} sedang siaran",
       "scheduled": "{{count}} terjadwal",
-      "replays": "{{count}} tayangan ulang",
-      "replay_one": "{{count}} tayangan ulang",
       "replay_other": "{{count}} tayangan ulang"
     },
     "featured": {

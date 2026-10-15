@@ -1441,7 +1441,6 @@
       "pastEvents": "Past Events",
       "streaming": "{{count}} streaming",
       "scheduled": "{{count}} scheduled",
-      "replays": "{{count}} replays",
       "replay_one": "{{count}} replay",
       "replay_other": "{{count}} replays"
     },

@@ -721,7 +721,11 @@
       "eta": "Tahmini varış {{window}}",
       "etaWindow": "{{min}}–{{max}} gün",
       "etaDay": "{{count}} gün",
-      "orderStatusAccessibility": "Sipariş {{status}}{{deadline}}{{cta}}"
+      "orderStatusAccessibility": "Sipariş {{status}}{{deadline}}{{cta}}",
+      "extensionRequestedBody_one": "Satıcı gönderim için {{count}} ek gün istedi.",
+      "extensionRequestedBody_other": "Satıcı gönderimi için {{count}} gün ek süre istedi.",
+      "repeatBuyer_one": "Bu alıcıya daha önce satış yaptınız.",
+      "repeatBuyer_other": "Bu alıcıya {{count}} kez satış yaptınız."
     },
     "safety": {
       "title": "Ödemeleri ThryftVerse üzerinde tutun",
@@ -1278,7 +1282,6 @@
       "pastEvents": "Geçmiş Etkinlikler",
       "streaming": "{{count}} yayın yapıyor",
       "scheduled": "{{count}} planlandı",
-      "replays": "{{count}} tekrar",
       "replay_one": "{{count}} tekrar",
       "replay_other": "{{count}} tekrar"
     },
