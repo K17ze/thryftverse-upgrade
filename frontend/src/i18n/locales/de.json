@@ -839,6 +839,24 @@
       "winning": "Führend"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Aktivieren Sie das Sichtbarkeitssymbol, um Ihr verfügbares Guthaben anzuzeigen",
+      "addMoneyToWallet": "Geld zu Ihrer Geldbörse hinzufügen",
+      "convert1zeToFiat": "1ZE in Fiat konvertieren",
+      "opensAddMoneyFlow": "Öffnet den Vorgang zum Geld hinzufügen",
+      "opensConvertScreen": "Öffnet die Konvertierungsansicht",
+      "opensExternalBrowser": "Wird im externen Browser geöffnet",
+      "opensWithdrawFlow": "Öffnet den Auszahlungsvorgang",
+      "pendingAttention": "Ausstehend: {deposit} 1ZE Eingang, {unsettled} 1ZE noch nicht gutgeschriebene Erlöse",
+      "sellerEarnings": "Verkäufererlöse: {available} verfügbar, {pending} ausstehend",
+      "togglesPrivacy": "Schaltet die Sichtbarkeit Ihres Guthabens um",
+      "viewAllActivity": "Alle Aktivitäten anzeigen",
+      "viewAllWalletActivity": "Alle Aktivitäten Ihrer Geldbörse anzeigen",
+      "viewSafeguardingEvidence": "Nachweise zum Schutz anzeigen",
+      "viewSafeguardingTerms": "Bedingungen des Schutzes anzeigen",
+      "viewSellerEarnings": "Verkäufererlöse und Auszahlungszeitplan anzeigen",
+      "withdrawFromWallet": "Geld aus Ihrer Geldbörse auszahlen"
+    },
       "title": "Geldbörse",
       "balance": "Guthaben",
       "spendableNow": "Jetzt verfügbar",

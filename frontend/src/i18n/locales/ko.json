@@ -839,6 +839,24 @@
       "winning": "선두"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "눈 아이콘을 활성화하여 출금 가능 잔액을 표시하세요",
+      "addMoneyToWallet": "지갑에 충전",
+      "convert1zeToFiat": "1ZE를 법정 통화로 환전",
+      "opensAddMoneyFlow": "충전 화면을 엽니다",
+      "opensConvertScreen": "환전 화면을 엽니다",
+      "opensExternalBrowser": "외부 브라우저에서 열립니다",
+      "opensWithdrawFlow": "출금 흐름을 엽니다",
+      "pendingAttention": "확인 필요: 입금 {deposit} 1ZE, 미정산 {unsettled} 1ZE",
+      "sellerEarnings": "판매자 수익: 사용 가능 {available}, 대기자금 {pending}",
+      "togglesPrivacy": "지갑 잔액 표시 여부를 전환합니다",
+      "viewAllActivity": "모든 활동 보기",
+      "viewAllWalletActivity": "지갑의 모든 활동 보기",
+      "viewSafeguardingEvidence": "보호 증빙 보기",
+      "viewSafeguardingTerms": "보호 조건 보기",
+      "viewSellerEarnings": "판매자 수익과 정산 일정 보기",
+      "withdrawFromWallet": "지갑에서 출금"
+    },
       "title": "지갑",
       "balance": "잔액",
       "spendableNow": "지금 사용 가능",

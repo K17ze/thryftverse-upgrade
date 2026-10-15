@@ -839,6 +839,24 @@
       "winning": "الفائز"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "فعّل زر العين لإظهار رصيدك القابل للسحب",
+      "addMoneyToWallet": "إضافة أموال إلى المحفظة",
+      "convert1zeToFiat": "تحويل 1ZE إلى عملة ورقية",
+      "opensAddMoneyFlow": "يفتح تدفق إضافة الأموال",
+      "opensConvertScreen": "يفتح شاشة التحويل",
+      "opensExternalBrowser": "يفتح في متصفح خارجي",
+      "opensWithdrawFlow": "يفتح تدفق السحب",
+      "pendingAttention": "عناصر بحاجة إلى انتباه: إيداع {deposit} 1ZE، وعوائد غير مستقرة {unsettled} 1ZE",
+      "sellerEarnings": "أرباح البائع: {available} متاحة، {pending} معلّقة",
+      "togglesPrivacy": "يبدّل خصوصية رصيد المحفظة",
+      "viewAllActivity": "عرض كل النشاط",
+      "viewAllWalletActivity": "عرض كل نشاط المحفظة",
+      "viewSafeguardingEvidence": "عرض أدلة الحماية",
+      "viewSafeguardingTerms": "عرض شروط الحماية",
+      "viewSellerEarnings": "عرض أرباح البائع وجدول الإفراج",
+      "withdrawFromWallet": "سحب الأموال من المحفظة"
+    },
       "title": "المحفظة",
       "balance": "الرصيد",
       "spendableNow": "متاح للإنفاق الآن",

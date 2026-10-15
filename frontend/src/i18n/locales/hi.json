@@ -839,6 +839,24 @@
       "winning": "जीत रहे हैं"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "नेत्र नियंत्रण को सक्रिय करें ताकि आपकी निकालने योग्य राशि दिखे",
+      "addMoneyToWallet": "वॉलेट में पैसे जोड़ें",
+      "convert1zeToFiat": "1ZE को फिएट में बदलें",
+      "opensAddMoneyFlow": "पैसे जोड़ने का प्रवाह खोलता है",
+      "opensConvertScreen": "रूपांतरण स्क्रीन खोलता है",
+      "opensExternalBrowser": "बाहरी ब्राउज़र में खुलता है",
+      "opensWithdrawFlow": "निकासी का प्रवाह खोलता है",
+      "pendingAttention": "लंबित कार्रवाई: {deposit} 1ZE जमा, {unsettled} 1ZE अपरिवर्तित आय",
+      "sellerEarnings": "विक्रेता आय: {available} उपलब्ध, {pending} लंबित",
+      "togglesPrivacy": "वॉलेट बैलेंस की निजता बदलता है",
+      "viewAllActivity": "सभी गतिविधि देखें",
+      "viewAllWalletActivity": "वॉलेट की सभी गतिविधि देखें",
+      "viewSafeguardingEvidence": "सुरक्षा संबंधी प्रमाण देखें",
+      "viewSafeguardingTerms": "सुरक्षा की शर्तें देखें",
+      "viewSellerEarnings": "विक्रेता आय और रिलीज़ शेड्यूल देखें",
+      "withdrawFromWallet": "वॉलेट से पैसे निकालें"
+    },
       "title": "वॉलेट",
       "balance": "बैलेंस",
       "spendableNow": "अभी खर्च करने योग्य",

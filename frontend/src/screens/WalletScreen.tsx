@@ -220,7 +220,7 @@ export default function WalletScreen({ navigation }: Props) {
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={t('commerce:wallet.activity')}
-              accessibilityHint={legacyT('commerce.wallet.a11y.viewAllWalletActivity')}
+              accessibilityHint={t('commerce:wallet.a11y.viewAllWalletActivity')}
             >
               <Ionicons name="receipt-outline" size={IconGrammar.standard} color={colors.textPrimary} />
             </AnimatedPressable>
@@ -274,8 +274,8 @@ export default function WalletScreen({ navigation }: Props) {
             title={pendingAttentionTitle}
             onPress={handleViewEarnings}
             style={{ marginTop: Space.md }}
-            accessibilityLabel={legacyT('commerce.wallet.a11y.pendingAttention', { deposit: `${formatWalletBalance(balance.pendingDeposit)} 1ZE`, unsettled: `${formatWalletBalance(balance.unsettledSaleProceeds)} 1ZE` })}
-            accessibilityHint={legacyT('commerce.wallet.a11y.viewSellerEarnings')}
+            accessibilityLabel={t('commerce:wallet.a11y.pendingAttention', { deposit: `${formatWalletBalance(balance.pendingDeposit)} 1ZE`, unsettled: `${formatWalletBalance(balance.unsettledSaleProceeds)} 1ZE` })}
+            accessibilityHint={t('commerce:wallet.a11y.viewSellerEarnings')}
           />
         )}
 
@@ -287,8 +287,8 @@ export default function WalletScreen({ navigation }: Props) {
             title={t('commerce:wallet.sellerEarnings')}
             subtitle={legacyT('commerce.wallet.sellerEarningsSubtitle', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
             onPress={handleViewEarnings}
-            accessibilityLabel={legacyT('commerce.wallet.a11y.sellerEarnings', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
-            accessibilityHint={legacyT('commerce.wallet.a11y.viewSellerEarnings')}
+            accessibilityLabel={t('commerce:wallet.a11y.sellerEarnings', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
+            accessibilityHint={t('commerce:wallet.a11y.viewSellerEarnings')}
           />
         )}
 

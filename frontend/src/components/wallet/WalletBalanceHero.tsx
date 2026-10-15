@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { IconGrammar } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
-import { t as legacyT } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance } from './walletViewModels';
 import { walletScreenStyles as styles } from './walletScreenStyles';
@@ -42,7 +41,7 @@ export function WalletBalanceHero({
           style={styles.eyeToggle}
           accessibilityRole="button"
           accessibilityLabel={balanceHidden ? t('commerce:wallet.showBalance') : t('commerce:wallet.hideBalance')}
-          accessibilityHint={legacyT('commerce.wallet.a11y.togglesPrivacy')}
+          accessibilityHint={t('commerce:wallet.a11y.togglesPrivacy')}
         >
           <Ionicons
             name={balanceHidden ? 'eye-off-outline' : 'eye-outline'}
@@ -55,7 +54,7 @@ export function WalletBalanceHero({
         <Text
           style={[styles.balanceMasked, { color: colors.textMuted }]}
           accessibilityLabel={t('commerce:wallet.balanceHidden')}
-          accessibilityHint={legacyT('commerce.wallet.a11y.activateEyeToReveal')}
+          accessibilityHint={t('commerce:wallet.a11y.activateEyeToReveal')}
          maxFontSizeMultiplier={2}>
           ••••••
         </Text>

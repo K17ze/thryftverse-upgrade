@@ -839,6 +839,24 @@
       "winning": "领先"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "激活眼睛图标以显示可提现余额",
+      "addMoneyToWallet": "为钱包充值",
+      "convert1zeToFiat": "将 1ZE 兑换为法定货币",
+      "opensAddMoneyFlow": "打开充值流程",
+      "opensConvertScreen": "打开兑换页面",
+      "opensExternalBrowser": "将在外部浏览器中打开",
+      "opensWithdrawFlow": "打开提现流程",
+      "pendingAttention": "待处理：{deposit} 1ZE 充值，{unsettled} 1ZE 未结算收入",
+      "sellerEarnings": "卖家收入：可提现 {available}，待处理 {pending}",
+      "togglesPrivacy": "切换钱包余额的可见性",
+      "viewAllActivity": "查看全部活动",
+      "viewAllWalletActivity": "查看钱包全部活动",
+      "viewSafeguardingEvidence": "查看托管凭证",
+      "viewSafeguardingTerms": "查看托管条款",
+      "viewSellerEarnings": "查看卖家收入和释放时间表",
+      "withdrawFromWallet": "从钱包提现"
+    },
       "title": "钱包",
       "balance": "余额",
       "spendableNow": "当前可用",

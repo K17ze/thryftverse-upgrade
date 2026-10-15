@@ -839,6 +839,24 @@
       "winning": "Menang"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Aktifkan kontrol mata untuk menampilkan saldo yang dapat ditarik",
+      "addMoneyToWallet": "Tambah uang ke dompet Anda",
+      "convert1zeToFiat": "Konversi 1ZE ke mata uang fiat",
+      "opensAddMoneyFlow": "Membuka alur tambah uang",
+      "opensConvertScreen": "Membuka layar konversi",
+      "opensExternalBrowser": "Dibuka di browser eksternal",
+      "opensWithdrawFlow": "Membuka alur penarikan",
+      "pendingAttention": "Perlu perhatian: setoran {deposit} 1ZE, {unsettled} 1ZE hasil belum selesai",
+      "sellerEarnings": "Pendapatan penjual: {available} tersedia, {pending} tertunda",
+      "togglesPrivacy": "Mengubah privasi saldo dompet Anda",
+      "viewAllActivity": "Lihat semua aktivitas",
+      "viewAllWalletActivity": "Lihat semua aktivitas dompet",
+      "viewSafeguardingEvidence": "Lihat bukti pengamanan",
+      "viewSafeguardingTerms": "Lihat ketentuan pengamanan",
+      "viewSellerEarnings": "Lihat pendapatan penjual dan jadwal pencairan",
+      "withdrawFromWallet": "Tarik uang dari dompet Anda"
+    },
       "title": "Dompet",
       "balance": "Saldo",
       "spendableNow": "Bisa dibelanjakan sekarang",

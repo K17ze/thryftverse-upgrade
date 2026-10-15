@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { IconGrammar } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { t as legacyT } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
@@ -46,8 +45,8 @@ export function WalletActionRow({
         onPress={onAddMoney}
         disabled={!isWalletOperational}
         accessibilityRole="button"
-        accessibilityLabel={legacyT('commerce.wallet.a11y.addMoneyToWallet')}
-        accessibilityHint={legacyT('commerce.wallet.a11y.opensAddMoneyFlow')}
+        accessibilityLabel={t('commerce:wallet.a11y.addMoneyToWallet')}
+        accessibilityHint={t('commerce:wallet.a11y.opensAddMoneyFlow')}
       >
         <Ionicons name="add-circle-outline" size={IconGrammar.standard} color={colors.background} />
         <Text style={[styles.actionBtnLabel, { color: colors.background }]}>{t('commerce:wallet.addMoney')}</Text>
@@ -62,8 +61,8 @@ export function WalletActionRow({
         onPress={onWithdraw}
         disabled={!isWalletOperational}
         accessibilityRole="button"
-        accessibilityLabel={legacyT('commerce.wallet.a11y.withdrawFromWallet')}
-        accessibilityHint={legacyT('commerce.wallet.a11y.opensWithdrawFlow')}
+        accessibilityLabel={t('commerce:wallet.a11y.withdrawFromWallet')}
+        accessibilityHint={t('commerce:wallet.a11y.opensWithdrawFlow')}
       >
         <Ionicons name="arrow-down-circle-outline" size={IconGrammar.standard} color={colors.textPrimary} />
         <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]}>{t('commerce:wallet.withdraw')}</Text>
@@ -78,8 +77,8 @@ export function WalletActionRow({
         onPress={onConvert}
         disabled={available <= 0 || !isWalletOperational}
         accessibilityRole="button"
-        accessibilityLabel={legacyT('commerce.wallet.a11y.convert1zeToFiat')}
-        accessibilityHint={legacyT('commerce.wallet.a11y.opensConvertScreen')}
+        accessibilityLabel={t('commerce:wallet.a11y.convert1zeToFiat')}
+        accessibilityHint={t('commerce:wallet.a11y.opensConvertScreen')}
       >
         <Ionicons name="swap-horizontal-outline" size={IconGrammar.standard} color={colors.textPrimary} />
         <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]}>{t('commerce:wallet.convert')}</Text>

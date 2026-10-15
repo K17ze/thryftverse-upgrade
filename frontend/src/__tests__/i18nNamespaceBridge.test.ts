@@ -128,8 +128,15 @@ describe('the wallet balance labels', () => {
 const MID_MIGRATION = [
   { rel: 'src/hooks/listing/useEditListingSave.ts', ns: 'listing' },
   { rel: 'src/components/listing/EditListingDescriptionSection.tsx', ns: 'listing' },
-  { rel: 'src/components/wallet/WalletActivitySection.tsx', ns: 'commerce' },
 ];
+
+/**
+ * WalletActivitySection was in that list until this round. It left it when its one
+ * remaining flat-table ask - commerce.wallet.a11y.viewAllActivity - was given the copy
+ * that namespace now holds. That is what ending a mid-migration actually takes: the
+ * translation, not the rename. The rename is what makes the missing translation visible.
+ */
+const LEFT_MID_MIGRATION = ['src/components/wallet/WalletActivitySection.tsx'];
 
 describe('files part-way onto the maintained catalogues', () => {
   it('marks every call still reading the flat table', () => {
@@ -143,6 +150,15 @@ describe('files part-way onto the maintained catalogues', () => {
       expect(source, rel).toMatch(/\blegacyT\('[a-zA-Z0-9_]+\./);
       // And the converted form is the namespaced one.
       expect(source, rel).toMatch(new RegExp("\\bt\\('" + ns + ':'));
+    }
+  });
+
+  it('leaves the class only when the copy it was waiting for exists', () => {
+    for (const rel of LEFT_MID_MIGRATION) {
+      const source = readFileSync(fileURLToPath(new URL(rel, FRONTEND)), 'utf8');
+      expect(source, rel).not.toMatch(/\blegacyT\(/);
+      expect(source, rel).not.toMatch(/from '\.[./]*i18n'/);
+      expect(source, rel).toMatch(/\bt\('commerce:wallet\.a11y\./);
     }
   });
 });

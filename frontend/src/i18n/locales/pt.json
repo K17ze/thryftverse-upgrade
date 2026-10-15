@@ -839,6 +839,24 @@
       "winning": "Vencendo"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Ative o controle de olho para mostrar seu saldo disponível",
+      "addMoneyToWallet": "Adicionar dinheiro à sua carteira",
+      "convert1zeToFiat": "Converter 1ZE em moeda fiduciária",
+      "opensAddMoneyFlow": "Abre o fluxo de adição de dinheiro",
+      "opensConvertScreen": "Abre a tela de conversão",
+      "opensExternalBrowser": "Abre em um navegador externo",
+      "opensWithdrawFlow": "Abre o fluxo de saque",
+      "pendingAttention": "Atenção pendente: depósito de {deposit} 1ZE, {unsettled} 1ZE não liquidados",
+      "sellerEarnings": "Ganhos do vendedor: {available} disponível, {pending} pendente",
+      "togglesPrivacy": "Alterna a privacidade do saldo da sua carteira",
+      "viewAllActivity": "Ver toda a atividade",
+      "viewAllWalletActivity": "Ver toda a atividade da carteira",
+      "viewSafeguardingEvidence": "Ver a evidência de proteção",
+      "viewSafeguardingTerms": "Ver os termos de proteção",
+      "viewSellerEarnings": "Ver ganhos do vendedor e o calendário de liberação",
+      "withdrawFromWallet": "Sacar dinheiro da sua carteira"
+    },
       "title": "Carteira",
       "balance": "Saldo",
       "spendableNow": "Disponível agora",

@@ -839,6 +839,24 @@
       "winning": "En tête"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Activez l'icône Œil pour afficher votre solde disponible",
+      "addMoneyToWallet": "Ajouter de l'argent à votre portefeuille",
+      "convert1zeToFiat": "Convertir des 1ZE en monnaie fiduciaire",
+      "opensAddMoneyFlow": "Ouvre l'ajout d'argent",
+      "opensConvertScreen": "Ouvre l'écran de conversion",
+      "opensExternalBrowser": "S'ouvre dans un navigateur externe",
+      "opensWithdrawFlow": "Ouvre le flux de retrait",
+      "pendingAttention": "À traiter : dépôt de {deposit} 1ZE en attente, revenus non réglés de {unsettled} 1ZE",
+      "sellerEarnings": "Revenus du vendeur : {available} disponible, {pending} en attente",
+      "togglesPrivacy": "Active ou désactive la confidentialité du solde de votre portefeuille",
+      "viewAllActivity": "Voir toute l'activité",
+      "viewAllWalletActivity": "Voir toute l'activité du portefeuille",
+      "viewSafeguardingEvidence": "Voir les attestations de protection",
+      "viewSafeguardingTerms": "Voir les conditions de protection",
+      "viewSellerEarnings": "Voir les revenus du vendeur et le calendrier de versement",
+      "withdrawFromWallet": "Retirer de l'argent de votre portefeuille"
+    },
       "title": "Portefeuille",
       "balance": "Solde",
       "spendableNow": "Disponible maintenant",

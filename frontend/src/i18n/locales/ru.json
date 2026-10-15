@@ -839,6 +839,24 @@
       "winning": "Выигрываете"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Нажмите на значок глаза, чтобы показать доступный для вывода баланс",
+      "addMoneyToWallet": "Пополнить кошелёк",
+      "convert1zeToFiat": "Конвертировать 1ZE в фиатные деньги",
+      "opensAddMoneyFlow": "Открывает процесс пополнения",
+      "opensConvertScreen": "Открывает экран конвертации",
+      "opensExternalBrowser": "Открывается во внешнем браузере",
+      "opensWithdrawFlow": "Открывает процесс вывода",
+      "pendingAttention": "Требует внимания: депозит {deposit} 1ZE, нераспределённые поступления {unsettled} 1ZE",
+      "sellerEarnings": "Доход продавца: доступно {available}, в ожидании {pending}",
+      "togglesPrivacy": "Переключает скрытие баланса кошелька",
+      "viewAllActivity": "Показать всю активность",
+      "viewAllWalletActivity": "Показать всю активность кошелька",
+      "viewSafeguardingEvidence": "Показать подтверждения защиты",
+      "viewSafeguardingTerms": "Показать условия защиты",
+      "viewSellerEarnings": "Показать доход продавца и график выплат",
+      "withdrawFromWallet": "Вывести средства из кошелька"
+    },
       "title": "Кошелёк",
       "balance": "Баланс",
       "spendableNow": "Доступно сейчас",

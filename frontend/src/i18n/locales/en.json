@@ -952,6 +952,24 @@
       "winning": "Winning"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Activate the eye control to reveal your spendable balance",
+      "addMoneyToWallet": "Add money to your wallet",
+      "convert1zeToFiat": "Convert 1ZE to fiat",
+      "opensAddMoneyFlow": "Opens the add money flow",
+      "opensConvertScreen": "Opens the convert screen",
+      "opensExternalBrowser": "Opens in external browser",
+      "opensWithdrawFlow": "Opens the withdraw flow",
+      "pendingAttention": "Pending attention: {deposit} 1ZE deposit, {unsettled} 1ZE unsettled proceeds",
+      "sellerEarnings": "Seller earnings, {available} available, {pending} pending",
+      "togglesPrivacy": "Toggles privacy for your wallet balance",
+      "viewAllActivity": "View all activity",
+      "viewAllWalletActivity": "View all wallet activity",
+      "viewSafeguardingEvidence": "View safeguarding evidence",
+      "viewSafeguardingTerms": "View safeguarding terms",
+      "viewSellerEarnings": "View seller earnings and release schedule",
+      "withdrawFromWallet": "Withdraw from your wallet"
+    },
       "title": "Wallet",
       "balance": "Balance",
       "spendableNow": "Spendable now",

@@ -47,8 +47,8 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
             <AnimatedPressable
               onPress={() => Linking.openURL(balance.safeguardingEvidenceUrl!)}
               accessibilityRole="link"
-              accessibilityLabel={legacyT('commerce.wallet.a11y.viewSafeguardingEvidence')}
-              accessibilityHint={legacyT('commerce.wallet.a11y.opensExternalBrowser')}
+              accessibilityLabel={t('commerce:wallet.a11y.viewSafeguardingEvidence')}
+              accessibilityHint={t('commerce:wallet.a11y.opensExternalBrowser')}
             >
               <Text style={[styles.safeguardingLink, { color: colors.brand }]}>{t('commerce:wallet.evidence')}</Text>
             </AnimatedPressable>
@@ -57,8 +57,8 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
             <AnimatedPressable
               onPress={() => Linking.openURL(balance.safeguardingTermsUrl!)}
               accessibilityRole="link"
-              accessibilityLabel={legacyT('commerce.wallet.a11y.viewSafeguardingTerms')}
-              accessibilityHint={legacyT('commerce.wallet.a11y.opensExternalBrowser')}
+              accessibilityLabel={t('commerce:wallet.a11y.viewSafeguardingTerms')}
+              accessibilityHint={t('commerce:wallet.a11y.opensExternalBrowser')}
             >
               <Text style={[styles.safeguardingLink, { color: colors.brand }]}>{t('commerce:wallet.terms')}</Text>
             </AnimatedPressable>

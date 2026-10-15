@@ -839,6 +839,24 @@
       "winning": "Kazanıyorsunuz"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "Göz denetimini etkinleştirerek çekilebilir bakiyenizi görün",
+      "addMoneyToWallet": "Cüzdana para ekle",
+      "convert1zeToFiat": "1ZE'yi fiat para birimine dönüştür",
+      "opensAddMoneyFlow": "Para ekleme akışını açar",
+      "opensConvertScreen": "Dönüştürme ekranını açar",
+      "opensExternalBrowser": "Harici tarayıcıda açılır",
+      "opensWithdrawFlow": "Para çekme akışını açar",
+      "pendingAttention": "Bekleyen işlem: {deposit} 1ZE yatırma, {unsettled} 1ZE tahsil edilmemiş gelir",
+      "sellerEarnings": "Satıcı kazançları: {available} kullanılabilir, {pending} bekliyor",
+      "togglesPrivacy": "Cüzdan bakiyesinin görünürlüğünü değiştirir",
+      "viewAllActivity": "Tüm etkinlikleri görüntüle",
+      "viewAllWalletActivity": "Cüzdan etkinliğinin tümünü görüntüle",
+      "viewSafeguardingEvidence": "Koruma kanıtlarını görüntüle",
+      "viewSafeguardingTerms": "Koruma koşullarını görüntüle",
+      "viewSellerEarnings": "Satıcı kazançlarını ve ödeme takvimini görüntüle",
+      "withdrawFromWallet": "Cüzdandan para çek"
+    },
       "title": "Cüzdan",
       "balance": "Bakiye",
       "spendableNow": "Şimdi harcanabilir",

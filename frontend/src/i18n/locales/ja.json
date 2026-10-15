@@ -839,6 +839,24 @@
       "winning": "最高額"
     },
     "wallet": {
+    "a11y": {
+      "activateEyeToReveal": "目のアイコンを有効にして出金可能な残高を表示します",
+      "addMoneyToWallet": "ウォレットに資金を追加",
+      "convert1zeToFiat": "1ZEを法定通貨に換金",
+      "opensAddMoneyFlow": "資金を追加する画面を開きます",
+      "opensConvertScreen": "換金の画面を開きます",
+      "opensExternalBrowser": "外部ブラウザで開きます",
+      "opensWithdrawFlow": "出金のフローを開きます",
+      "pendingAttention": "要確認：入金 {deposit} 1ZE、未精算 {unsettled} 1ZE",
+      "sellerEarnings": "販売者収益：出金可能 {available}、保留中 {pending}",
+      "togglesPrivacy": "ウォレットの残高の表示を切り替えます",
+      "viewAllActivity": "すべてのアクティビティを表示",
+      "viewAllWalletActivity": "ウォレットのすべてのアクティビティを表示",
+      "viewSafeguardingEvidence": "保護に関する証跡を表示",
+      "viewSafeguardingTerms": "保護に関する条件を表示",
+      "viewSellerEarnings": "販売者収益と放出スケジュールを表示",
+      "withdrawFromWallet": "ウォレットから出金"
+    },
       "title": "ウォレット",
       "balance": "残高",
       "spendableNow": "今すぐ利用可能",
