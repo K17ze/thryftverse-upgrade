@@ -1129,3 +1129,89 @@ feels. (2) `SellScreen` (38/39) and `EditListingPricingSection` (2/9) are mechan
 available with the widened converter. (3) `editListingViewModels.ts` and `WalletStates.tsx`
 need a module-level namespaced mechanism (`i18next` instance access), which is a design
 decision rather than a mechanical rewrite.
+
+## 15 October 2026 — round 30: the money screen's spoken copy was written, and it is the copy that had never existed
+
+Commit: `5f91991d` (20 files, +442/−22).
+
+**What was found.** The previous round's mid-migration markers turned a number into a list.
+Counting the marked calls across the seven partially migrated files gave 24 distinct keys that
+still read the flat table, and **21 of them were wallet strings** - 16 accessibility labels and
+hints, 5 paragraph and subtitle strings. That is the shape of the defect: on the wallet, the
+copy a person sees has been translated for months, and the copy a screen reader says had never
+been written in any language but English. `commerce.wallet.a11y.viewAllWalletActivity`,
+`addMoneyToWallet`, `withdrawFromWallet`, `togglesPrivacy`, `activateEyeToReveal`,
+`viewSafeguardingTerms` and ten more lived only in `src/i18n/index.ts`, whose table is written
+for three locales and renders English in ten. A Japanese user saw 出金可能 over their balance
+and heard "Withdraw from your wallet".
+
+**How the wording was authored, which is the part that decides whether it is any good.**
+First the vocabulary the product already had was read out of all thirteen catalogues - each
+locale's own `wallet.title`, `addMoney`, `withdraw`, `convert`, `sellerEarnings`, `safeguarded`
+- and every new label was composed from those words, so the label names the object the way the
+screen names it: Geldbörse, portefeuille, ウォレット, 钱包, 지갑, المحفظة, Cüzdan, Dompet, carteira,
+billetera, वॉलेट, кошелёк. English is the legacy table's wording used verbatim. The test
+asserts that identity for all sixteen keys - namespaced lookup, flat lookup and `en.json` must
+return the same string - so a rename that quietly reworded the product would fail it. The group
+is placed as `commerce.wallet.a11y` because `walletFx.a11y` and `closet.a11y` already exist;
+the repository's own convention was followed rather than a fourth one invented.
+
+**The order that made the repoint honest.** The copy went into all thirteen catalogues first -
+16 keys × 13 locales, 208 strings - and only then did the calls move. The repoint script read
+its list of keys *from the catalogue it had just been written into* rather than from a guess
+about what was available, so it could not repoint a key into copy that did not exist. 18 call
+sites moved across `WalletActionRow`, `WalletBalanceHero`, `WalletActivitySection`,
+`WalletDisclosureSection` and `WalletScreen`; three of those files no longer carry a legacy
+import at all. `WalletActivitySection` was removed from the test's mid-migration list and the
+test now asserts it *left* that class: closing a mid-migration needs the translation, not the
+rename.
+
+**Two defects the change introduced, fixed rather than shipped.** The repoint emitted
+`t("commerce:wallet.a11y…")` with double quotes because the strings were produced through JSON,
+against the file's own quote style and eslint's rule; normalised. And the test's own literal
+array typed as `string[]` failed `tsc` against `setI18nLocale(locale: SupportedLocale)`; typed
+properly instead of casting the call.
+
+**What the new test actually refuses to claim.** It checks the catalogue holds all sixteen
+strings in all thirteen locales, that no supported locale echoes the key or falls back to
+English, that every interpolated label still carries `{available}`, `{pending}`, `{deposit}`,
+`{unsettled}`, and - for Korean, Japanese and Chinese only - that the label contains the word
+the screen itself uses for the wallet. For German, Russian, Arabic, Portuguese and Hindi that
+last check is deliberately not made: those languages decline or inflect the noun, so a substring
+comparison would report a finding that is not one, and the test says so in its own comment
+rather than pretending to have covered it.
+
+**Measured, with attribution.** Scoped to `src/components/wallet`, the audit now reports dead
+keys 0 and 11 remaining asks across 3 files: 4 one-character rewrites in `WalletStates.tsx`
+whose twins were already in the catalogue but whose copy is built in helpers rather than in a
+component body, 4 safeguarding paragraph strings in `WalletDisclosureSection.tsx`, 1 in
+`WalletScreen.tsx` and 2 in `walletViewModels.ts`, which is a plain module and cannot take a
+hook. Tree-wide the same run reports 47 duplicate-copy asks across 9 files, 536 asks across 50
+files, 43 files still blind to the namespaced catalogues, 489 asks whose key exists nowhere
+else. Some of that movement is not mine: the concurrent lane working in this tree has about 534
+uncommitted lines of new English-only filter and offer copy in `en.json`, which moved
+`i18n:parity` from 457 to 849 missing keys per locale (5,484 → 10,188) with entries like
+`settings.resolutionCentre.totalCount_one` and `offers.make.summary.total`. Their work was not
+committed under my message - `en.json` was staged as the committed file plus my sixteen strings,
+so their unfinished copy stays in their hands.
+
+**Gates.** `tsc` exit 0. 52 tests green across the three i18n suites (16 new in
+`i18nWalletA11yCopy.test.ts`, the mid-migration contract updated, the 12 audit-fixture tests
+unchanged). Full frontend suite green. Lint over the six files touched: 0 errors; the only
+react-hooks warning is on `WalletScreen`'s `biometricGate` effect, which predates this change -
+the only thing touched in that effect was a quoted key and the dependency array.
+design-tokens and domain-imports pass. Visual gates now 14 P0: the 12 placeholder screenshot
+baselines plus two new `missing-accessibility-label` findings at
+`src/components/discovery/DiscoverySearchResultsView.tsx:269` and `:280`, which are in the
+concurrent lane's uncommitted work and are named rather than closed or claimed. No native-device
+validation: device `63b57c28` is still disconnected, so "a screen reader now says this in
+Japanese" is verified at the catalogue and runtime-resolution level, not by hearing it.
+
+**Next, in the order the measurement supports.** (1) The five remaining wallet strings that
+need *written* copy: the safeguarding paragraphs and the seller-earnings subtitle - long-form
+translation in twelve languages, and the last thing standing between this screen and full
+parity. (2) `WalletStates.tsx` and `walletViewModels.ts`: copy built outside any component or
+hook, which needs a mechanism this campaign has not built yet - a namespaced helper a plain
+module can call. (3) `SellScreen` (38 convertible / 39 needing copy) and
+`EditListingPricingSection` (2 / 9), mechanically available. (4) The 21 remaining
+`a11y`-class gaps in the listing flow, found the same way.
