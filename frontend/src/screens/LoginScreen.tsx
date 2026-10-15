@@ -1,5 +1,5 @@
-import React, { useMemo, useCallback } from 'react';
-import { View, Text, StatusBar, Keyboard } from 'react-native';
+import React, { useMemo, useCallback, useRef } from 'react';
+import { View, Text, StatusBar, Keyboard, type TextInput } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,6 +35,7 @@ export default function LoginScreen() {
   const { colors, isDark } = useAppTheme();
   const canGoBack = navigation.canGoBack();
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
+  const passwordInputRef = useRef<TextInput>(null);
   const login = useStore(state => state.login);
   const setTwoFactorEnabled = useStore(state => state.setTwoFactorEnabled);
 
@@ -107,6 +108,8 @@ export default function LoginScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
                 value={form.email}
                 errorText={form.emailError || undefined}
                 onChangeText={form.onEmailChange}
@@ -123,6 +126,7 @@ export default function LoginScreen() {
               )}
 
               <AppInput
+                ref={passwordInputRef}
                 label="Password"
                 placeholder="Enter your password"
                 secureTextEntry
