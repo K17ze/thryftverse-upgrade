@@ -20,7 +20,7 @@ import Reanimated, {
   Easing } from 'react-native-reanimated';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius } from '../theme/designTokens';
+import { Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -35,7 +35,8 @@ export interface OfflineBannerProps {
   compact?: boolean;
 }
 
-const DEFAULT_MESSAGE = 'You are offline. Showing cached content.';
+// Connectivity alone cannot establish whether this screen has cached content.
+const DEFAULT_MESSAGE = 'You are offline. Check your connection.';
 
 export function OfflineBanner({
   message,
@@ -70,6 +71,7 @@ export function OfflineBanner({
           opacityStyle,
         ]}
         accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
         accessibilityLabel={text}
       >
         <Ionicons name="cloud-offline-outline" size={13} color={colors.warningText} />
@@ -83,11 +85,12 @@ export function OfflineBanner({
           <AnimatedPressable
             onPress={onRetry}
             activeOpacity={0.7}
-            scaleValue={0.95}
+            scaleValue={0.98}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel="Retry"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityHint="Tries loading this content again"
+            style={styles.retryBtn}
           >
             <Text style={[styles.retryText, { color: colors.warningText }]}>
               Retry
@@ -109,12 +112,12 @@ export function OfflineBanner({
         opacityStyle,
       ]}
       accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
       accessibilityLabel={text}
     >
       <Ionicons name="cloud-offline-outline" size={15} color={colors.warningText} />
       <Text
         style={[styles.text, { color: colors.textSecondary }]}
-        numberOfLines={2}
       >
         {text}
       </Text>
@@ -122,11 +125,11 @@ export function OfflineBanner({
         <AnimatedPressable
           onPress={onRetry}
           activeOpacity={0.7}
-          scaleValue={0.95}
+          scaleValue={0.98}
           hapticFeedback="light"
           accessibilityRole="button"
           accessibilityLabel="Retry"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityHint="Tries loading this content again"
           style={styles.retryBtn}
         >
           <Text style={[styles.retryText, { color: colors.warningText }]}>
@@ -154,6 +157,10 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing },
   retryBtn: {
+    minHeight: Control.hit,
+    minWidth: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs },
   retryText: {
