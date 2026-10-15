@@ -2990,3 +2990,114 @@ pass it while printing an English sentence. Derive the namespace union once, fro
 instead of maintaining it in two files. Then the liveSeller/live-stream seller keys that currently
 render as raw key names, and the standing migration order: `SellScreen` + `useSellScreenActions`,
 `ManageListingScreen`, and the 56 files on the legacy renderer.
+
+## 15 October 2026 — round 44: a change I reverted, and the legacy table's real size (3,081 declarations, 2,076 keys)
+
+### What I tried, measured, and undid
+
+`src/i18n/i18next.d.ts` is the type augmentation that makes a mistyped translation key a compile
+error instead of text on screen. It declares `interface CustomTypeOptions.resources` by writing out
+every namespace:
+
+```ts
+resources: {
+  translation: typeof EN_TRANSLATIONS;
+  common: (typeof flattenedResources)['common'];
+  home: (typeof flattenedResources)['home'];
+  … forty more lines …
+  liveSeller: (typeof flattenedResources)['liveSeller'];   // line 41
+  …
+  liveSeller: (typeof flattenedResources)['liveSeller'];   // line 59
+}
+```
+
+`locales/index.ts:65` already derives that set — `export type AppNamespace = keyof typeof enJson`,
+with `FlattenedResources` mapped over exactly those keys. So the augmentation is a hand-written copy
+of something the type system already has, it has to be edited every time a namespace is added, and the
+last time someone edited it they wrote `liveSeller` twice. That is worth knowing.
+
+I replaced the copy with a derived version and measured it against the untouched source tree, both
+variants seconds apart, only the `.d.ts` differing:
+
+| `i18next.d.ts` | tsc errors |
+|---|---|
+| HEAD's hand-written list | **32** |
+| my derived version | **102** |
+
+So the change made the app worse by 70 type errors and I reverted it. The reasoning that sold it — "a
+copy of a derived set will drift, so derive it" — is still true, but it was not enough: in this tree
+the derived form changed how i18next's own `ParseKeys`/`Namespace` inference behaved for callers, and
+70 files that compiled began to fail. I do not have a verified mechanism for why, and I am not going
+to assert one. The lesson is the one this session keeps relearning: **an argument for a change is not
+evidence for it.** Same tree, same command, two runs, one file differing — that is the smallest
+honest experiment, and it said no. The duplication finding stands; the fix is not finished.
+
+### The legacy table is a third duplicates
+
+`.flagship/w71/legacy-duplicate-keys.cjs` counts declarations in `src/i18n/index.ts` by key name:
+
+| | HEAD | staged/working copy |
+|---|---|---|
+| key declarations | **3,081** | 3,279 |
+| distinct keys | **2,076** | 2,247 |
+| keys declared more than once | **335** | 362 |
+| redundant declarations | **1,005 (32.6 % of the table)** | 1,032 |
+
+In a JavaScript object literal the **last** duplicate wins. Every earlier one is copy the app cannot
+reach while still looking, in the source, like copy that is in use. Under my parser 333 of the 335
+pairs carry identical text (harmless bloat); two do not (`listing.create.titlePlaceholder`,
+`commerce.bid.outbid`). TypeScript's own comparison is stricter than mine: the working tree produces
+**27 TS1117 errors** — "an object literal cannot have multiple properties with the same name" — which
+means 27 keys are declared twice with values that differ in type. For those, which sentence a user
+sees depends on the order the file happens to be written in. That is not a tidiness problem, it is a
+copy-integrity problem, and it is the concrete thing to fix next.
+
+Attribution is clean: `git status` shows `M frontend/src/i18n/index.ts`, HEAD has 335 duplicated keys
+with no TS1117 errors, and the working copy has 362 with exactly 27 conflicts — the 27 are the other
+lane's uncommitted additions, not the committed state, and not mine to rewrite. HEAD's 335 identical
+duplicates *are* mine to remove: 1,005 dead declarations, mechanical, and worth a changeset of its own
+with a guard test proving the reachable copy is unchanged.
+
+### Two of my own earlier numbers were wrong
+
+Round 42's log says the legacy table went "2,074 → 2,063". Both figures came from a grep that counted
+lines matching one shape of declaration. The measured truth at the same commit is **3,081 declarations
+covering 2,076 distinct keys**; before round 42's removal it was 3,092 / 2,087. The migration I did
+remove 11 declarations and 11 keys, which is exactly what I claimed it did — but every total I have
+quoted about the legacy table has been a line count, not a key count, and the gap is 1,005 entries.
+Any plan built on "2,074 strings" was built on a number 33 % too small. The `.flagship/w69/find-duplicated-copy.cjs`
+split (510 asked / 609 shadowed / 955 neither) summed to 2,074 and is measuring the same inflated
+set; its classes are still useful, its totals are not.
+
+The i18n core is red in both variants of the augmentation — `index.ts` (27 TS1117), `i18n.ts` (2),
+`useAppTranslation.ts` (1) — and `git grep notifications HEAD -- frontend/src/i18n/i18n.ts` finds
+nothing, so whatever union `i18n.ts:305` is passing to `getFixedT` includes a name that HEAD's
+`i18n.ts` does not contain. I could not attribute that in the time I had; it stays open. I also
+misread two earlier tsc outputs as showing two different namespace unions when the text was elided
+(`… 15 more …`) — that claim is withdrawn.
+
+### Standing state, measured this round
+
+Full suite as of the last complete run: **3,765 passing / 34 failing across 231 files**, all four
+failing files in the live-stream-seller area and all caused by code that renders key names as text.
+That finding is unchanged by this round. `i18next.d.ts` is back to HEAD's content in both the index
+and the working tree; nothing from this round is committed except this record.
+
+### Not verified
+
+No device, again. Nothing about rendering was observed this round. The 102-error measurement is a
+type-checker result on a tree that other work is actively changing — the two runs were minutes apart
+and only the `.d.ts` differed, which is the strongest form available here, but a tree under concurrent
+edit is not a stable baseline and the absolute counts should not be read as a property of the branch.
+
+### Next, in order
+
+1. Remove HEAD's 335 identical duplicate declarations (1,005 lines) from `src/i18n/index.ts` with a
+   guard test proving every distinct key keeps its reachable value. This is mechanical, safe, and it
+   makes every future count about the legacy table trustworthy.
+2. Then the 27 keys whose duplicate declarations disagree — those need a decision about which sentence
+   is correct, made with the other lane rather than unilaterally.
+3. Then the `i18next.d.ts` duplication, approached as "make the augmentation derive without changing
+   caller inference", with the same-tree A/B as the gate: it ships only if the error count goes down.
+4. Then the standing migration order: `SellScreen` + `useSellScreenActions`, `ManageListingScreen`, and
+   the 56 files calling the legacy renderer, which is where the raw-key rendering defects come from.
