@@ -17,6 +17,7 @@ import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export interface CoOwnDossierProvenanceEvent {
   event: string;
@@ -285,7 +286,7 @@ export function CoOwnAssetDossier({
             <View style={styles.infoRow}>
               <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Range</Text>
               <Text style={[styles.infoValue, { color: colors.textSecondary, fontVariant: ['tabular-nums'] as ['tabular-nums'] }]}>
-                {appraisal.rangeLow.toLocaleString('en-GB')} – {appraisal.rangeHigh.toLocaleString('en-GB')} {appraisal.currency}
+                {formatFullCount(appraisal.rangeLow)} – {formatFullCount(appraisal.rangeHigh)} {appraisal.currency}
               </Text>
             </View>
           )}

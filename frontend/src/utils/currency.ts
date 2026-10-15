@@ -3,7 +3,7 @@ import {
   DEFAULT_CURRENCY_CODE,
   type SupportedCurrencyCode,
 } from '../constants/currencies';
-import { getI18nLocale } from '../i18n/i18n';
+import { readerLocale } from './numberFormat';
 
 /**
  * Two separate decisions about formatting a number, and they are not the same decision.
@@ -17,17 +17,10 @@ import { getI18nLocale } from '../i18n/i18n';
  * language the user chose: a reader on Deutsch expects 1.234,50 and a reader on English expects
  * 1,234.50. Before this, three of these helpers used toFixed, which is dot-decimal and ungrouped for
  * every reader, and formatCoOwnIze defaulted to a hard-coded 'en-GB'.
- * Exported so the default can be asserted against the resolution rather than against a guessed locale.
- * The fallback to English is for a context where the i18n runtime is not initialised at all, such as a
- * bare script; inside the app and under the project's Vitest harness the language the user chose wins.
+ *
+ * readerLocale lives in ./numberFormat, next to formatFullCount, so "what language is this reader
+ * reading in" has one answer in this codebase rather than one per formatter.
  */
-export function readerLocale(): string {
-  try {
-    return getI18nLocale() || 'en';
-  } catch {
-    return 'en';
-  }
-}
 
 function grouped(value: number, fractionDigits: number, locale: string): string {
   return new Intl.NumberFormat(locale, {

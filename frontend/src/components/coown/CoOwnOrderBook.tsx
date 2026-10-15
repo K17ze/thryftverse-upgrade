@@ -18,6 +18,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, ExchangeLayout, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { buildDepthRows } from '../../utils/orderBookDepth';
+import { formatFullCount } from '../../utils/numberFormat';
 
 /**
  * Order-book row height = the canonical 44pt touch target — levels are
@@ -394,7 +395,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
               {level.price.toFixed(2)}
             </Text>
             <Text style={[styles.levelStackedMeta, { color: colors.textSecondary }]}>
-              {`${level.size.toLocaleString('en-GB')} units · ${cumulative.toLocaleString('en-GB')} total`}
+              {`${formatFullCount(level.size)} units · ${formatFullCount(cumulative)} total`}
             </Text>
           </View>
         </View>
@@ -428,12 +429,12 @@ const BookLevelRow = React.memo(function BookLevelRow({
         <Text
           style={[styles.levelSize, { color: colors.textPrimary }]}
         >
-          {level.size.toLocaleString('en-GB')}
+          {formatFullCount(level.size)}
         </Text>
         <Text
           style={[styles.levelTotal, { color: colors.textSecondary }]}
         >
-          {cumulative.toLocaleString('en-GB')}
+          {formatFullCount(cumulative)}
         </Text>
       </View>
     </Pressable>

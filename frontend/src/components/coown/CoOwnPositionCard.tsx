@@ -7,6 +7,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../data/coOwnModels';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export type CoOwnPositionStatus = 'open' | 'closed' | 'paused';
 
@@ -148,7 +149,7 @@ export function CoOwnPositionCard({
   // separate prop, then fall back to totalUnits
   const supply = positionState?.outstandingUnits ?? outstandingUnits ?? totalUnits;
   const ownershipLabel = supply > 0
-    ? `${settledUnits} of ${supply.toLocaleString('en-GB')} units · ${ownershipPct}%`
+    ? `${settledUnits} of ${formatFullCount(supply)} units · ${ownershipPct}%`
     : `${settledUnits} units`;
 
   // Lockup / holding period — only render a chip when the lockup is still

@@ -26,6 +26,7 @@ import { DIRECTION_COLORS } from '../../constants/colors';
 import { withAlpha } from '../poster/shared/colorUtils';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export type CoOwnCandleRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
@@ -235,7 +236,7 @@ export function CoOwnCandleChart({
     const direction = change >= 0 ? 'up' : 'down';
     const totalVolume = candles.reduce((sum, c) => sum + c.v, 0);
     const agePart = lastAgeSeconds != null ? `, last trade ${formatAge(lastAgeSeconds)}` : '';
-    return `1ZE ${range} chart: ${candles.length} candles, opened ${first.o.toFixed(2)}, high ${maxPrice.toFixed(2)}, low ${minPrice.toFixed(2)}, last close ${last.c.toFixed(2)}, ${direction} ${Math.abs(changePct).toFixed(1)}%, volume ${totalVolume.toLocaleString('en-GB')}${agePart}.`;
+    return `1ZE ${range} chart: ${candles.length} candles, opened ${first.o.toFixed(2)}, high ${maxPrice.toFixed(2)}, low ${minPrice.toFixed(2)}, last close ${last.c.toFixed(2)}, ${direction} ${Math.abs(changePct).toFixed(1)}%, volume ${formatFullCount(totalVolume)}${agePart}.`;
   }, [candles, range, lastAgeSeconds, minPrice, maxPrice]);
 
   const handleRangeChange = (r: CoOwnCandleRange) => {
@@ -461,7 +462,7 @@ export function CoOwnCandleChart({
           </Text>
           {showVolume && (
             <Text style={[styles.crosshairVol, { color: colors.textMuted }]}>
-              Vol {candles[crosshairIndex].v.toLocaleString('en-GB')}
+              Vol {formatFullCount(candles[crosshairIndex].v)}
             </Text>
           )}
         </View>

@@ -6,6 +6,7 @@ import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState } from '../../data/coOwnModels';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export type CoOwnSettlementMode = 'ONEZE';
 
@@ -86,7 +87,7 @@ export function CoOwnOwnershipPanel({
     <View
       style={[styles.root, { backgroundColor: colors.surface, borderColor: colors.border }]}
       accessibilityRole="summary"
-      accessibilityLabel={`Ownership panel. ${statusLabel}. ${allocatedPct}% allocated, ${availableUnits} units left. ${!viewerDataAvailable ? 'Your position is unavailable.' : viewerSettled > 0 ? `You own ${viewerSettled} settled units, ${computedViewerPct.toFixed(2)}% of ${outstandingDenom.toLocaleString('en-GB')} outstanding.` : ''}${rightsVersion ? ` Rights version ${rightsVersion}.` : ''}`}
+      accessibilityLabel={`Ownership panel. ${statusLabel}. ${allocatedPct}% allocated, ${availableUnits} units left. ${!viewerDataAvailable ? 'Your position is unavailable.' : viewerSettled > 0 ? `You own ${viewerSettled} settled units, ${computedViewerPct.toFixed(2)}% of ${formatFullCount(outstandingDenom)} outstanding.` : ''}${rightsVersion ? ` Rights version ${rightsVersion}.` : ''}`}
     >
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
@@ -190,7 +191,7 @@ export function CoOwnOwnershipPanel({
                   align="left"
                 />
                 <Text style={[styles.viewerDenomLabel, { color: colors.textMuted }]}>
-                  of {outstandingDenom.toLocaleString('en-GB')}
+                  of {formatFullCount(outstandingDenom)}
                 </Text>
               </View>
             </View>

@@ -30,6 +30,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FontFamily } from '../../theme/fontFamily';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export interface CoOwnDepthLevel {
   price: number;
@@ -81,7 +82,7 @@ function adjustAlpha(color: string, alpha: number): string {
 
 /** Format a cumulative depth value with tabular-friendly grouping. */
 function formatDepth(value: number): string {
-  return Math.round(value).toLocaleString('en-GB');
+  return formatFullCount(Math.round(value));
 }
 
 /** Build a closed area path + its top edge from cumulative depth points. */

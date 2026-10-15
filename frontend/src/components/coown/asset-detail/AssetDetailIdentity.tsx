@@ -30,6 +30,7 @@ import { formatCoOwnIze } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import type { SellerTrustSummary } from '../../../platform/product';
 import type { AssetLifecycleState } from './types';
+import { formatFullCount } from '../../../utils/numberFormat';
 
 export interface AssetDetailIdentityProps {
   asset: MarketCoOwnAsset;
@@ -91,7 +92,7 @@ export function AssetDetailIdentity({
   // own compact trust row below, so it is not duplicated in this line.
   const contextLabel = asset.conditionGrade ?? asset.legalVehicleName ?? null;
   const showUnits = asset.totalUnits > 0;
-  const unitsLabel = `${asset.totalUnits.toLocaleString('en-GB')} units`;
+  const unitsLabel = `${formatFullCount(asset.totalUnits)} units`;
   const hasContextLine = !!contextLabel || showUnits;
 
   // ── 24h move — three states (audit F13) ──

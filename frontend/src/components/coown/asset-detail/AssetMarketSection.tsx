@@ -19,6 +19,7 @@ import {
 } from '../../commerce/detail';
 import { CoOwnOrderBook, CoOwnDepthChart } from '../';
 import type { AssetLifecycleState } from './types';
+import { formatFullCount } from '../../../utils/numberFormat';
 
 type OrderBookView = 'ladder' | 'depth' | 'tape';
 
@@ -305,8 +306,8 @@ export function AssetMarketSection({
               accessibilityRole="text"
             >
               {[
-                bestBid ? `${bestBid.units.toLocaleString('en-GB')} units at best bid` : null,
-                bestAsk ? `${bestAsk.units.toLocaleString('en-GB')} units at best ask` : null,
+                bestBid ? `${formatFullCount(bestBid.units)} units at best bid` : null,
+                bestAsk ? `${formatFullCount(bestAsk.units)} units at best ask` : null,
               ].filter(Boolean).join(' · ') || 'No units resting at the top of the book'}
             </Text>
           </View>
@@ -332,9 +333,9 @@ export function AssetMarketSection({
               {bestBid ? (
                 <Text
                   style={[styles.topOfBookSize, { color: colors.textMuted }]}
-                  accessibilityLabel={`${bestBid.units.toLocaleString('en-GB')} units at bid`}
+                  accessibilityLabel={`${formatFullCount(bestBid.units)} units at bid`}
                 >
-                  {`${bestBid.units.toLocaleString('en-GB')} units`}
+                  {`${formatFullCount(bestBid.units)} units`}
                 </Text>
               ) : null}
             </View>
@@ -366,9 +367,9 @@ export function AssetMarketSection({
               {bestAsk ? (
                 <Text
                   style={[styles.topOfBookSize, { color: colors.textMuted }]}
-                  accessibilityLabel={`${bestAsk.units.toLocaleString('en-GB')} units at ask`}
+                  accessibilityLabel={`${formatFullCount(bestAsk.units)} units at ask`}
                 >
-                  {`${bestAsk.units.toLocaleString('en-GB')} units`}
+                  {`${formatFullCount(bestAsk.units)} units`}
                 </Text>
               ) : null}
             </View>

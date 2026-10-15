@@ -11,6 +11,7 @@ import { CoOwnDripToggle } from '../CoOwnDripToggle';
 import type { CoOwnDistributionCalendarEntry } from '../CoOwnDistributionCalendar';
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
 import { formatDayMonth, corporateActionAmountLabel } from './corporateActionHelpers';
+import { formatFullCount } from '../../../utils/numberFormat';
 
 export interface AssetOwnershipSectionProps {
   isHolder: boolean;
@@ -150,7 +151,7 @@ export function AssetOwnershipSection({
   const showEvents = corporateActionsLoading || corporateActionsFailed
     || (corporateActions?.length ?? 0) > 0;
   const owned = isHolder && yourUnits != null && yourUnits > 0;
-  const unitsLabel = (units: number) => `${units.toLocaleString('en-GB')} ${units === 1 ? 'unit' : 'units'}`;
+  const unitsLabel = (units: number) => `${formatFullCount(units)} ${units === 1 ? 'unit' : 'units'}`;
   const lockupLabel = lockupActive
     ? `Locked until ${new Date(lockupMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
     : 'Lockup ended';
@@ -279,7 +280,7 @@ export function AssetOwnershipSection({
           </Text>
         )}
         <CommerceDetailMetricRow label="Available to buy"
-          value={`${availableUnits.toLocaleString('en-GB')} of ${totalUnits.toLocaleString('en-GB')} units`} />
+          value={`${formatFullCount(availableUnits)} of ${formatFullCount(totalUnits)} units`} />
         {/* Stacked ownership bar — always visible breakdown of the asset
             supply. Replaces the collapsed disclosure as the primary
             ownership visualization. The disclosure below retains the
@@ -335,10 +336,10 @@ export function AssetOwnershipSection({
         {allocationExpanded ? (
           <View>
             {holderCount != null ? (
-              <CommerceDetailMetricRow label="Co-owners" value={holderCount.toLocaleString('en-GB')} />
+              <CommerceDetailMetricRow label="Co-owners" value={formatFullCount(holderCount)} />
             ) : null}
             <CommerceDetailMetricRow label="Allocated units"
-              value={Math.max(0, totalUnits - availableUnits).toLocaleString('en-GB')} />
+              value={formatFullCount(Math.max(0, totalUnits - availableUnits))} />
             {avgEntryPriceGbp != null && owned ? (
               <CommerceDetailMetricRow label="Average entry per unit" value={formatCoOwnIze(avgEntryPriceGbp)} />
             ) : null}

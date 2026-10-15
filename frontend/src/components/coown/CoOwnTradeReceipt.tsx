@@ -6,6 +6,7 @@ import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export type CoOwnReceiptStatus = 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected' | 'expired';
 
@@ -277,7 +278,7 @@ export function CoOwnTradeReceipt({
           <Text style={[styles.plainLanguageText, { color: colors.textSecondary }]}>
             You'll {isBuy ? 'own' : 'hold'} {postTradeUnits} units
             {postTradeOwnershipPct != null && ` (${postTradeOwnershipPct.toFixed(2)}% of outstanding)`}
-            {postTradeOutstanding != null && ` of ${postTradeOutstanding.toLocaleString('en-GB')}`}
+            {postTradeOutstanding != null && ` of ${formatFullCount(postTradeOutstanding)}`}
             {vehicleName ? `, settled in 1ZE. This is a beneficial interest in ${vehicleName}, not title to the underlying asset.` : '.'}
           </Text>
         </View>

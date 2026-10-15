@@ -8,6 +8,7 @@ import { formatCoOwnIze } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
 import type { DossierDocument } from './types';
+import { formatFullCount } from '../../../utils/numberFormat';
 
 interface Props {
   asset: MarketCoOwnAsset;
@@ -107,7 +108,7 @@ export function AssetOverviewDetails({
       : null,
     listedMonthYear ? { label: 'Listed', value: listedMonthYear } : null,
     asset.holders != null && Number.isFinite(asset.holders)
-      ? { label: 'Holders', value: asset.holders.toLocaleString('en-GB') }
+      ? { label: 'Holders', value: formatFullCount(asset.holders) }
       : null,
     asset.totalTradedValueGbp != null && Number.isFinite(asset.totalTradedValueGbp)
       ? { label: 'All-time traded', value: formatCoOwnIze(asset.totalTradedValueGbp) }

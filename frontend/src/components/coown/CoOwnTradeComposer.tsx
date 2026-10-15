@@ -6,6 +6,7 @@ import { Space, Radius, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export type CoOwnTradeSide = 'buy' | 'sell';
 export type CoOwnTradeMode = 'market' | 'limit';
@@ -305,7 +306,7 @@ export function CoOwnTradeComposer({
                 {postTradePreview.unitsAfter} units · {postTradePreview.ownershipPct.toFixed(2)}% of outstanding
               </Text>
               <Text style={[styles.postTradeDenom, { color: colors.textMuted }]}>
-                {postTradePreview.outstandingUnits.toLocaleString('en-GB')} outstanding
+                {formatFullCount(postTradePreview.outstandingUnits)} outstanding
               </Text>
             </View>
           )}

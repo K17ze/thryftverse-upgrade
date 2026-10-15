@@ -22,6 +22,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import type { MarketCoOwnAsset } from '../../services/marketApi';
 import { CoOwnFeeSchedule, type CoOwnFeeScheduleEntry } from './CoOwnFeeSchedule';
+import { formatFullCount } from '../../utils/numberFormat';
 
 export interface CoOwnAssetProspectusProps {
   asset: MarketCoOwnAsset;
@@ -197,10 +198,10 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
         <View style={styles.section}>
           <SectionTitle title="Economics" colors={colors} first={!hasIssuerBlock && !hasVehicleBlock} />
           {asset.totalUnits != null && (
-            <Row label="Total units" value={asset.totalUnits.toLocaleString('en-GB')} colors={colors} />
+            <Row label="Total units" value={formatFullCount(asset.totalUnits)} colors={colors} />
           )}
           {asset.availableUnits != null && (
-            <Row label="Available" value={asset.availableUnits.toLocaleString('en-GB')} colors={colors} />
+            <Row label="Available" value={formatFullCount(asset.availableUnits)} colors={colors} />
           )}
           {asset.unitPriceGbp != null && (
             <Row label="Unit price" value={formatCoOwnIze(asset.unitPriceGbp)} colors={colors} />
