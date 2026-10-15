@@ -146,3 +146,54 @@ describe('the one broken lookup this rule was written about stays fixed', () => 
     }
   });
 });
+
+/**
+ * Feature groups measured as whole. "Parity" counts keys per language; what a person sees is a
+ * screen. liveShopping.sections was measured and found complete in all thirteen catalogues - the
+ * only keys any language lacks are plural categories those four grammars do not have, which is a
+ * correct absence, not a gap. A round that "fixed" those by adding forms would put data back that
+ * can never be selected. This keeps a group that is finished finished, and refuses new English-only
+ * sentences inside it.
+ */
+const WHOLE_GROUPS = ['liveShopping.sections'];
+
+describe('feature groups that are finished stay finished in every language', () => {
+  it.each(WHOLE_GROUPS)('%s has no sentence an app user could be shown in English only', (group) => {
+    const english = [...catalogues.get('en')!.keys()].filter((k) => k.startsWith(group + '.')).sort();
+    expect(english.length).toBeGreaterThan(0);
+
+    for (const lang of TRANSLATIONS) {
+      const catalogue = catalogues.get(lang)!;
+      const canSelect = reachable(lang);
+      const missing = english.filter((key) => {
+        const category = key.match(/_(zero|one|two|few|many|other)$/)?.[1];
+        // A plural form is required only where this grammar selects that category for a number this
+        // app produces, or as the "_other" fallback. Its absence elsewhere is correct.
+        if (category && category !== 'other' && !canSelect.has(category)) return false;
+        return typeof catalogue.get(key) !== 'string';
+      });
+      expect(missing, lang + ' missing from ' + group + ': ' + missing.join(', ')).toEqual([]);
+    }
+  });
+
+  it('and the measured absence is only forms those grammars do not have', () => {
+    const absent = new Map<SupportedLocale, string[]>();
+    for (const group of WHOLE_GROUPS) {
+      const english = [...catalogues.get('en')!.keys()].filter((k) => k.startsWith(group + '.'));
+      for (const lang of TRANSLATIONS) {
+        const catalogue = catalogues.get(lang)!;
+        const gaps = english.filter((k) => !catalogue.has(k));
+        if (gaps.length) absent.set(lang, gaps);
+      }
+    }
+    for (const [lang, gaps] of absent) {
+      const canSelect = reachable(lang);
+      for (const key of gaps) {
+        const category = key.match(/_(zero|one|two|few|many|other)$/)?.[1];
+        expect(category, lang + ' is missing a sentence, not a plural form: ' + key).toBeTruthy();
+        expect(canSelect.has(category!), `${lang} cannot select "${category}" for any number this app produces: ${key}`).toBe(false);
+      }
+    }
+    expect([...absent.keys()].sort()).toEqual(['id', 'ja', 'ko', 'zh']);
+  });
+});
