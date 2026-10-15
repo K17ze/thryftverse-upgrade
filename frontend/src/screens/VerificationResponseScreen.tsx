@@ -28,6 +28,7 @@ import {
 import { uploadMedia } from '../services/mediaUpload';
 import { parseApiError } from '../lib/apiClient';
 import { RootStackParamList } from '../navigation/types';
+import { readerLocale } from '../utils/readerLocale';
 
 type RouteT = RouteProp<RootStackParamList, 'VerificationResponse'>;
 
@@ -253,7 +254,7 @@ export default function VerificationResponseScreen() {
                 </Text>
                 <Text style={[styles.evidenceDate, { color: colors.textSecondary }]}>
                   {demand.respondedAt
-                    ? new Date(demand.respondedAt).toLocaleDateString('en-GB', {
+                    ? new Date(demand.respondedAt).toLocaleDateString(readerLocale(), {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric' })

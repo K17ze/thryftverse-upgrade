@@ -21,6 +21,7 @@ import {
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnIze } from '../utils/currency';
+import { readerLocale } from '../utils/readerLocale';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -286,7 +287,7 @@ export default function AssetLeaderboardScreen() {
           newestListings,
           (asset) => ({
             primary: asset.createdAt
-              ? new Date(asset.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+              ? new Date(asset.createdAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' })
               : '—',
             secondary: 'issue date',
           }),

@@ -32,6 +32,7 @@ import { track } from '../analytics';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { uploadMedia } from '../services/mediaUpload';
+import { readerLocale } from '../utils/readerLocale';
 
 type RouteT = RouteProp<RootStackParamList, 'WriteReview'>;
 
@@ -291,7 +292,7 @@ export default function WriteReviewScreen() {
               <Text style={styles.existingTitle}>Review published</Text>
               <Text style={styles.existingSub}>
                 {existingReview.rating} star{existingReview.rating > 1 ? 's' : ''} ·{' '}
-                {new Date(existingReview.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {new Date(existingReview.createdAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}
               </Text>
               {existingReview.comment ? (
                 <Text style={styles.existingComment}>{existingReview.comment}</Text>

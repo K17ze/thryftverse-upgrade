@@ -26,6 +26,7 @@ import {
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useInvalidateCoOwnAsset } from '../platform/server';
 import { track } from '../analytics/track';
+import { readerLocale } from '../utils/readerLocale';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TradeConfirm'>;
@@ -193,7 +194,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   // commitment path is separately blocked by `commitBlocked`.
   const format1ze = React.useCallback((value: number) => (
     Number.isFinite(value)
-      ? `${value.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE`
+      ? `${value.toLocaleString(readerLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE`
       : '— 1ZE'
   ), []);
   const maxReservedLabel = isBuy
@@ -557,7 +558,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           settlementLabel={settlementLabel}
           status="pending"
           timestamp={marketDataTimestamp
-            ? `Quote ${secondsRemaining}s · market ${new Date(marketDataTimestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+            ? `Quote ${secondsRemaining}s · market ${new Date(marketDataTimestamp).toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
             : `Quote ${secondsRemaining}s · primary allocation price`}
           maxReservedLabel={maxReservedLabel}
           marketWarning={marketWarning}

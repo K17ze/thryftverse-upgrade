@@ -97,6 +97,7 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 // ── Corporate action row helpers ──
 // Extracted to corporateActionHelpers.ts — shared with AssetOwnershipSection.
 import { formatDayMonth, corporateActionDateLabel, corporateActionAmountLabel } from '../components/coown/asset-detail/corporateActionHelpers';
+import { readerLocale } from '../utils/readerLocale';
 
 export default function AssetDetailScreen() {
   useScreenCaptureProtection();
@@ -697,9 +698,9 @@ export default function AssetDetailScreen() {
     ? lastDistribution.amountGbpMinor / 100
     : null;
   const lastDistributionDate = lastDistribution?.settledAt
-    ? new Date(lastDistribution.settledAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(lastDistribution.settledAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
     : lastDistribution?.createdAt
-      ? new Date(lastDistribution.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+      ? new Date(lastDistribution.createdAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
       : null;
   const lastDistributionPerUnit = lastDistribution?.perUnitGbpMinor != null
     ? lastDistribution.perUnitGbpMinor / 100
@@ -760,7 +761,7 @@ export default function AssetDetailScreen() {
     ? asset.unitPriceGbp
     : lastExecutionPriceGbp;
   const dominantPriceTimestamp = hasTrades && !isInitialOffering && marketSnapshot?.lastExecutionAt
-    ? new Date(marketSnapshot.lastExecutionAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    ? new Date(marketSnapshot.lastExecutionAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' })
     : null;
 
   // ── Holder P&L (spec 09 upgrade) ──

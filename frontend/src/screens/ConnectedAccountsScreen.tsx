@@ -36,6 +36,7 @@ import {
   type ConnectedAccount,
 } from '../services/accountApi';
 import { RootStackParamList } from '../navigation/types';
+import { readerLocale } from '../utils/readerLocale';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ConnectedAccounts'>;
 
@@ -53,7 +54,7 @@ function getProviderMeta(provider: string, colors: ThemeColors): { label: string
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', {
+  return new Date(iso).toLocaleDateString(readerLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

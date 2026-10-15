@@ -8,6 +8,7 @@ import { haptics } from '../../utils/haptics';
 import { getStepInState, getReturnCaseStatusLabel } from '../../utils/returnCase';
 import type { ReturnCase } from '../../services/returnsApi';
 import { ReturnCaseActions, type ReturnCaseAction } from './ReturnCaseActions';
+import { readerLocale } from '../../utils/readerLocale';
 
 interface Props {
   returnCase: ReturnCase;
@@ -24,7 +25,7 @@ interface Props {
 }
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', {
+  return new Date(iso).toLocaleDateString(readerLocale(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

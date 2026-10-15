@@ -48,6 +48,7 @@ import {
 import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
 import { COPY } from '../constants/copy';
+import { readerLocale } from '../utils/readerLocale';
 
 // WalletExchangeScreen — the fiat↔fiat converter for the multi-currency
 // wallet. Mirrors the WalletConvertScreen decomposition: pocket hydration
@@ -84,7 +85,9 @@ function formatRateValue(rate: string): string {
   if (!Number.isFinite(value) || value <= 0) {
     return rate;
   }
-  return value.toLocaleString('en-GB', { maximumSignificantDigits: 6 });
+  // An exchange rate is a measurement a customer reads, not a currency amount carrying a currency's own
+  // conventions. Only the grouping separators change here; the precision does not.
+  return value.toLocaleString(readerLocale(), { maximumSignificantDigits: 6 });
 }
 
 /**
@@ -112,7 +115,7 @@ function formatTimestamp(iso: string): string {
   if (!Number.isFinite(ms)) {
     return '';
   }
-  return new Date(ms).toLocaleString('en-GB', {
+  return new Date(ms).toLocaleString(readerLocale(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -853,7 +856,7 @@ export default function WalletExchangeScreen() {
               <ConvertSummaryRow label={t('receiptTx')} value={result.txId} />
               <ConvertSummaryRow
                 label={t('receiptTimestamp')}
-                value={new Date(result.timestamp).toLocaleString('en-GB', {
+                value={new Date(result.timestamp).toLocaleString(readerLocale(), {
                   dateStyle: 'medium',
                   timeStyle: 'short' })}
                 total

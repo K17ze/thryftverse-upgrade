@@ -14,6 +14,7 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useToast } from '../context/ToastContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { readerLocale } from '../utils/readerLocale';
 
 const PAGE_SIZE = 50;
 
@@ -21,7 +22,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'BalanceHistory'>;
 
 function formatDateLabel(createdAt: string): string {
   const d = new Date(createdAt);
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
 }
 
 function iconForType(type: string, lineType: string): React.ComponentProps<typeof Ionicons>['name'] {

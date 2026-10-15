@@ -39,11 +39,12 @@ import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { CoOwnOfflineBanner } from '../components/coown';
+import { readerLocale } from '../utils/readerLocale';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CoOwnPriceAlerts'>;
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
 }
 
 export default function CoOwnPriceAlertsScreen({ navigation }: Props) {

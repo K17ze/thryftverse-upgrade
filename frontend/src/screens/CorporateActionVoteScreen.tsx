@@ -45,6 +45,7 @@ import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
+import { readerLocale } from '../utils/readerLocale';
 
 type RouteT = RouteProp<RootStackParamList, 'CorporateActionVote'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -76,14 +77,14 @@ function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '—';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Voting deadline label with an honest "closes in N days" suffix when the
  *  deadline is within 7 days, and "closed" once it has passed. */
 function formatDeadline(iso: string): string {
   const d = new Date(iso);
-  const formatted = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const formatted = d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   const diffDays = Math.ceil((d.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   if (diffDays <= 0) return `${formatted} · closed`;
   if (diffDays === 1) return `${formatted} · closes in 1 day`;

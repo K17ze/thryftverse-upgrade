@@ -20,6 +20,7 @@ import { Space, Radius, LetterSpacing, Stroke, Control } from '../theme/designTo
 import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { fetchReferralCode, fetchReferralHistory, fetchReferralStats } from '../services/referralsApi';
+import { readerLocale } from '../utils/readerLocale';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InviteFriends'>;
 
@@ -179,7 +180,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
   const renderReferralItem = useCallback<ListRenderItem<ReferralHistoryItem>>(
     ({ item, index }) => {
       const name = item.inviteeName || item.inviteeHandle || 'Anonymous';
-      const dateLabel = new Date(item.invitedAt).toLocaleDateString('en-GB', {
+      const dateLabel = new Date(item.invitedAt).toLocaleDateString(readerLocale(), {
         day: '2-digit',
         month: 'short' });
       const badgeStyle =

@@ -11,6 +11,7 @@ import type {
   SaleReceiptClipStatus,
   SaleReceiptTimelineEntry,
 } from '../../services/commerceApi';
+import { readerLocale } from '../../utils/readerLocale';
 
 interface Props {
   receipt: OrderSaleReceipt;
@@ -32,7 +33,7 @@ const CLIP_STATE_COPY: Record<Exclude<SaleReceiptClipStatus, 'available'>, strin
 const shortDate = (iso: string): string => {
   const parsed = Date.parse(iso);
   if (!Number.isFinite(parsed)) return '';
-  return new Date(parsed).toLocaleDateString('en-GB', {
+  return new Date(parsed).toLocaleDateString(readerLocale(), {
     day: 'numeric',
     month: 'short',
   });
@@ -41,7 +42,7 @@ const shortDate = (iso: string): string => {
 const clockTime = (iso: string): string => {
   const parsed = Date.parse(iso);
   if (!Number.isFinite(parsed)) return '';
-  return new Date(parsed).toLocaleTimeString('en-GB', {
+  return new Date(parsed).toLocaleTimeString(readerLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',

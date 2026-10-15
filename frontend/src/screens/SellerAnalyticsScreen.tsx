@@ -13,6 +13,7 @@ import { AnalyticsOverview } from '../components/seller/analytics/AnalyticsOverv
 import { AnalyticsPortfolio } from '../components/seller/analytics/AnalyticsPortfolio';
 import { AnalyticsListings } from '../components/seller/analytics/AnalyticsListings';
 import { AnalyticsListingScope } from '../components/seller/analytics/AnalyticsListingScope';
+import { readerLocale } from '../utils/readerLocale';
 export type { MetricDimension, ChartViewMode } from '../components/seller/analytics/useSellerAnalytics';
 
 /**
@@ -54,7 +55,7 @@ function isCustomPeriod(period: Period): period is { startDate: string; endDate:
 function formatCustomRangeLabel(period: { startDate: string; endDate: string }): string {
   const start = new Date(period.startDate + 'T00:00:00.000Z');
   const end = new Date(period.endDate + 'T00:00:00.000Z');
-  const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const fmt = (d: Date) => d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return `${fmt(start)} – ${fmt(end)}`;
 }
 
