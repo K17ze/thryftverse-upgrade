@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { formatAuctionIze, formatCoOwnIze, formatIzeAmount, formatUsd } from '../utils/currency';
-import { readerLocale } from '../utils/numberFormat';
+import { readerLocale } from '../utils/readerLocale';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {

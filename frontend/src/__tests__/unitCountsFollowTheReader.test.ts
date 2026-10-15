@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatFullCount, readerLocale } from '../utils/numberFormat';
+import { formatFullCount } from '../utils/numberFormat';
+import { readerLocale } from '../utils/readerLocale';
 
 const COOWN_DIRS = [
   fileURLToPath(new URL('../components/coown', import.meta.url)),

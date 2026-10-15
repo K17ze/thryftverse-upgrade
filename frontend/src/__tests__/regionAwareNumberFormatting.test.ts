@@ -12,7 +12,8 @@
  * below are testing a real path through the runtime, not a guess about it.
  */
 import { describe, expect, it } from 'vitest';
-import { formatFullCount, formattingLocaleFor, readerLocale } from '../utils/numberFormat';
+import { formatFullCount } from '../utils/numberFormat';
+import { formattingLocaleFor, readerLocale } from '../utils/readerLocale';
 
 describe('the region is used only when it belongs to the language being read', () => {
   it('lets an English reader keep their device region', () => {

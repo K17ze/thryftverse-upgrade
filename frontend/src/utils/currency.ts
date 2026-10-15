@@ -3,7 +3,7 @@ import {
   DEFAULT_CURRENCY_CODE,
   type SupportedCurrencyCode,
 } from '../constants/currencies';
-import { readerLocale } from './numberFormat';
+import { readerLocale } from './readerLocale';
 
 /**
  * Two separate decisions about formatting a number, and they are not the same decision.

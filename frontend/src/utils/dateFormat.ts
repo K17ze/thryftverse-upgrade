@@ -1,15 +1,16 @@
 // Centralised date formatting utilities.
-// Each function accepts an optional `locale` parameter so callers can render
-// dates in the user's active locale. The default locale is 'en-GB' (the app's
-// canonical locale) but callers should pass the i18n locale from `getI18nLocale()`
-// or `useTranslation().i18n.language` for user-facing surfaces.
+// The locale is resolved from the reader: the language they chose, plus their device's region when that
+// region belongs to the language being read (see utils/readerLocale). A date is read, not owned - a
+// reader on Deutsch writes 15.10.2026 and a reader on US English writes 10/15/2026, and neither is a
+// setting to be overridden by the app's country of origin. Callers may still pass an explicit locale for
+// a fixed-format artefact such as a receipt or an export.
 //
 // Relative-time strings ("Just now", "5m ago", "Today", "Yesterday") use
 // `Intl.RelativeTimeFormat` when available, falling back to English for
 // older runtimes. This ensures locale-correct pluralisation and phrasing
 // without hardcoded English strings.
 
-const DEFAULT_LOCALE = 'en-GB';
+import { readerLocale } from './readerLocale';
 
 // Cache RelativeTimeFormat instances per locale — construction is expensive.
 // On Hermes (React Native's JS engine), Intl.RelativeTimeFormat may not
@@ -81,7 +82,7 @@ function toDate(value: string | Date | number): Date | null {
  * "12 Aug" — day + short month. Omits year when same year as now.
  * Use for list rows, timestamps, and compact metadata.
  */
-export function formatShortDate(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatShortDate(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   const now = new Date();
@@ -95,7 +96,7 @@ export function formatShortDate(value: string | Date | number, locale: string = 
  * "12 Aug 2026" — day + short month + full year.
  * Use for receipts, order details, and formal records.
  */
-export function formatFullDate(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatFullDate(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -118,7 +119,7 @@ export function formatFullDate(value: string | Date | number, locale: string = D
  * this for actual instants (message timestamps, "last updated") — those
  * belong to the local-time formatters above.
  */
-export function formatBusinessDate(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatBusinessDate(value: string | Date | number, locale: string = readerLocale()): string {
   let d: Date | null = null;
   if (typeof value === 'string') {
     const datePart = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -142,7 +143,7 @@ export function formatBusinessDate(value: string | Date | number, locale: string
  * "12 August 2026" — day + long month + full year.
  * Use for section headers and prominent date labels.
  */
-export function formatLongDate(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatLongDate(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -152,7 +153,7 @@ export function formatLongDate(value: string | Date | number, locale: string = D
  * "14:30" — 24-hour time without seconds.
  * Use for message timestamps and time-of-day metadata.
  */
-export function formatTime(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatTime(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -162,7 +163,7 @@ export function formatTime(value: string | Date | number, locale: string = DEFAU
  * "12 Aug · 14:30" — short date + time.
  * Use for trade history, ledger rows, and inline timestamps.
  */
-export function formatShortDateTime(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatShortDateTime(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   return `${formatShortDate(d, locale)} · ${formatTime(d, locale)}`;
@@ -172,7 +173,7 @@ export function formatShortDateTime(value: string | Date | number, locale: strin
  * "12 Aug 2026, 14:30" — full date + time.
  * Use for detailed records, receipts, and audit trails.
  */
-export function formatFullDateTime(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatFullDateTime(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   return d.toLocaleString(locale, {
@@ -191,7 +192,7 @@ export function formatFullDateTime(value: string | Date | number, locale: string
  * than 7 days.
  * Use for conversation lists, notifications, and activity feeds.
  */
-export function formatRelativeTime(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatRelativeTime(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   const now = new Date();
@@ -214,7 +215,7 @@ export function formatRelativeTime(value: string | Date | number, locale: string
  * Intl.RelativeTimeFormat for the day-level labels.
  * Use for section headers in grouped lists.
  */
-export function formatDayLabel(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatDayLabel(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   const today = new Date();
@@ -232,7 +233,7 @@ export function formatDayLabel(value: string | Date | number, locale: string = D
  * Time if today, otherwise short date.
  * Use for conversation list timestamps and activity indicators.
  */
-export function formatActivityTimestamp(value: string | Date | number, locale: string = DEFAULT_LOCALE): string {
+export function formatActivityTimestamp(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
   const today = new Date();
@@ -256,7 +257,7 @@ export function formatActivityTimestamp(value: string | Date | number, locale: s
 export function formatDateRange(
   from: string | Date | number | null | undefined,
   to: string | Date | number | null | undefined,
-  locale: string = DEFAULT_LOCALE,
+  locale: string = readerLocale(),
 ): string {
   const a = from != null ? formatShortDate(from, locale) : '';
   const b = to != null ? formatShortDate(to, locale) : '';
