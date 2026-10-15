@@ -8,16 +8,17 @@
 
 import { formatCoOwnIze } from '../../../utils/currency';
 import type { CoOwnCorporateAction } from '../../../services/marketApi';
+import { readerLocale } from '../../../utils/readerLocale';
 
 /** Format an ISO date as "12 Mar" (en-GB). */
 export function formatDayMonth(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** Format an ISO date as "12 Mar 2025" (en-GB). */
 export function corporateActionDateLabel(action: CoOwnCorporateAction): string {
   const source = action.payableDate ?? action.recordDate ?? action.exDate ?? action.createdAt;
-  return new Date(source).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(source).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Format the per-unit value as a signed GBP label, or undefined when not set. */

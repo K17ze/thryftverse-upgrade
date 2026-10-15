@@ -9,6 +9,7 @@ import { fetchCoOwnPriceHistory, type MarketCoOwnAsset, type PriceCandle } from 
 import { CoOwnCandleChart, type CoOwnCandleRange, type CoOwnChartType } from '../';
 import { CoOwnDossierRibbon } from './CoOwnDossierRibbon';
 import type { AssetLifecycleState, CandleDataPoint } from './types';
+import { readerLocale } from '../../../utils/readerLocale';
 
 export interface AssetOverviewSectionProps {
   asset: MarketCoOwnAsset;
@@ -160,7 +161,7 @@ export function AssetOverviewSection({
   const usingSavedHistory = historyFailed && candleRange === '1W' && chartCandles === candleData;
 
   const appraisalDateLabel = asset.appraisalValuedAt
-    ? `Valuation updated ${new Date(asset.appraisalValuedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+    ? `Valuation updated ${new Date(asset.appraisalValuedAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`
     : null;
 
   // ── Wave A: "What you own" — the legal wrapper stated plainly ──

@@ -5,6 +5,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Radius, Space } from '../../../theme/designTokens';
 import type { Syndicate, SyndicateExecution } from '../../../services/marketApi';
+import { readerLocale } from '../../../utils/readerLocale';
 
 const KIND_ICON: Record<SyndicateExecution['kind'], keyof typeof Ionicons.glyphMap> = {
   contribution: 'cash-outline',
@@ -90,7 +91,7 @@ function formatTimeAgo(iso: string): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
 }
 
 const styles = StyleSheet.create({

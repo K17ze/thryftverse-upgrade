@@ -39,6 +39,7 @@ import {
   type ChartPadding,
   type ChartTheme } from './types';
 import { ChartTooltip, buildCandleTooltipLines } from './ChartTooltip';
+import { readerLocale } from '../../utils/readerLocale';
 
 // ============================================================================
 // TYPES
@@ -110,7 +111,7 @@ function useChartTheme(): ChartTheme {
 
 function defaultPriceFormat(value: number): string {
   if (Math.abs(value) >= 1000) {
-    return value.toLocaleString('en-GB', {
+    return value.toLocaleString(readerLocale(), {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0 });
   }
@@ -122,11 +123,11 @@ function defaultTimeFormat(timestamp: number): string {
   const now = new Date();
   const sameDay = date.toDateString() === now.toDateString();
   if (sameDay) {
-    return date.toLocaleTimeString('en-GB', {
+    return date.toLocaleTimeString(readerLocale(), {
       hour: '2-digit',
       minute: '2-digit' });
   }
-  return date.toLocaleDateString('en-GB', {
+  return date.toLocaleDateString(readerLocale(), {
     day: '2-digit',
     month: 'short' });
 }

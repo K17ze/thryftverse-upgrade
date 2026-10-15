@@ -8,6 +8,7 @@ import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../data/coOwnModels';
 import { formatFullCount } from '../../utils/numberFormat';
+import { readerLocale } from '../../utils/readerLocale';
 
 export type CoOwnPositionStatus = 'open' | 'closed' | 'paused';
 
@@ -156,10 +157,10 @@ export function CoOwnPositionCard({
   // in the future. Past lockups are not shown (no chrome for resolved state).
   const lockupActive = lockupEndDate ? new Date(lockupEndDate).getTime() > Date.now() : false;
   const lockupLabel = lockupActive
-    ? `Locked until ${new Date(lockupEndDate!).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`
+    ? `Locked until ${new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'short', year: 'numeric' })}`
     : null;
   const lockupA11y = lockupActive
-    ? `Position locked until ${new Date(lockupEndDate!).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`
+    ? `Position locked until ${new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'long', year: 'numeric' })}`
     : '';
 
   return (

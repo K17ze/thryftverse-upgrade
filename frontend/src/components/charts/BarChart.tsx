@@ -39,6 +39,7 @@ import {
   type ChartPadding,
   type ChartTheme } from './types';
 import { ChartTooltip, buildSingleTooltipLines } from './ChartTooltip';
+import { readerLocale } from '../../utils/readerLocale';
 
 // ============================================================================
 // TYPES
@@ -113,7 +114,7 @@ function useChartTheme(): ChartTheme {
 
 function defaultValueFormat(value: number): string {
   if (Math.abs(value) >= 1000) {
-    return value.toLocaleString('en-GB', {
+    return value.toLocaleString(readerLocale(), {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0 });
   }

@@ -20,6 +20,7 @@ import {
 import { CoOwnOrderBook, CoOwnDepthChart } from '../';
 import type { AssetLifecycleState } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
+import { readerLocale } from '../../../utils/readerLocale';
 
 type OrderBookView = 'ladder' | 'depth' | 'tape';
 
@@ -212,8 +213,8 @@ export function AssetMarketSection({
       if (Number.isFinite(stamp.getTime())) {
         const sameDay = stamp.toDateString() === new Date().toDateString();
         const formatted = sameDay
-          ? stamp.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-          : stamp.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+          ? stamp.toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          : stamp.toLocaleString(readerLocale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
         return `Updated ${formatted}`;
       }
     }
@@ -569,7 +570,7 @@ export function AssetMarketSection({
                       style={[styles.tapeRow, idx > 0 && { borderTopColor: colors.borderSubtle }]}
                     >
                       <Text style={[styles.tapeTime, { color: colors.textMuted }]}>
-                        {new Date(execution.executedAt).toLocaleTimeString('en-GB', {
+                        {new Date(execution.executedAt).toLocaleTimeString(readerLocale(), {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}

@@ -31,6 +31,7 @@ import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import type { SellerTrustSummary } from '../../../platform/product';
 import type { AssetLifecycleState } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
+import { readerLocale } from '../../../utils/readerLocale';
 
 export interface AssetDetailIdentityProps {
   asset: MarketCoOwnAsset;
@@ -82,7 +83,7 @@ export function AssetDetailIdentity({
       ? 'Last trade'
       : 'Reference';
   const lastTradeTimestamp = hasSettledTrade && !isInitialOffering && marketSnapshot?.lastExecutionAt
-    ? new Date(marketSnapshot.lastExecutionAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    ? new Date(marketSnapshot.lastExecutionAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' })
     : null;
 
   // ── Compact context line ──

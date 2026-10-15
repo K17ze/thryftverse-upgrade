@@ -27,6 +27,7 @@ import { withAlpha } from '../poster/shared/colorUtils';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { formatFullCount } from '../../utils/numberFormat';
+import { readerLocale } from '../../utils/readerLocale';
 
 export type CoOwnCandleRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
@@ -653,7 +654,7 @@ function formatAge(ageSeconds: number): string {
 function formatCandleTimestamp(timestampMs: number): string {
   const date = new Date(timestampMs);
   if (!Number.isFinite(date.getTime())) return 'Unknown time';
-  return date.toLocaleString('en-GB', {
+  return date.toLocaleString(readerLocale(), {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -667,12 +668,12 @@ function formatCandleDate(timestampMs: number, range: CoOwnCandleRange): string 
   if (!Number.isFinite(date.getTime())) return '—';
   // For 1D, show time. For 1W/1M, show day + month. For longer, show month + year.
   if (range === '1D') {
-    return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(readerLocale(), { hour: '2-digit', minute: '2-digit' });
   }
   if (range === '1Y' || range === 'ALL') {
-    return date.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+    return date.toLocaleDateString(readerLocale(), { month: 'short', year: '2-digit' });
   }
-  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+  return date.toLocaleDateString(readerLocale(), { day: '2-digit', month: 'short' });
 }
 
 const styles = StyleSheet.create({

@@ -6,6 +6,7 @@ import { Radius, Space } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
 import { sharePctOfPool } from './syndicateDomain';
+import { readerLocale } from '../../../utils/readerLocale';
 
 /** Pool members — avatar, name, commitment and share of the pooled buy.
  * Organizer first, then by contribution size. */
@@ -78,7 +79,7 @@ export function MemberList({
 function formatJoined(iso: string): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 const styles = StyleSheet.create({

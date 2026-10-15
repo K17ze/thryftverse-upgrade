@@ -7,6 +7,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
 import { formatFullCount } from '../../utils/numberFormat';
+import { readerLocale } from '../../utils/readerLocale';
 
 export type CoOwnTradeSide = 'buy' | 'sell';
 export type CoOwnTradeMode = 'market' | 'limit';
@@ -135,7 +136,7 @@ export function CoOwnTradeComposer({
   // by this local calculation.
   const reservationLine = reservation
     ? isBuy
-      ? `Est. ${reservation.totalReserve1ZE.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE required (confirmed at review)`
+      ? `Est. ${reservation.totalReserve1ZE.toLocaleString(readerLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE required (confirmed at review)`
       : `Est. ${reservation.totalReserveUnits} units to sell (confirmed at review)`
     : null;
 

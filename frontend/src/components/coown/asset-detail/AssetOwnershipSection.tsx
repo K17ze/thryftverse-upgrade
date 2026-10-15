@@ -12,6 +12,7 @@ import type { CoOwnDistributionCalendarEntry } from '../CoOwnDistributionCalenda
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
 import { formatDayMonth, corporateActionAmountLabel } from './corporateActionHelpers';
 import { formatFullCount } from '../../../utils/numberFormat';
+import { readerLocale } from '../../../utils/readerLocale';
 
 export interface AssetOwnershipSectionProps {
   isHolder: boolean;
@@ -153,7 +154,7 @@ export function AssetOwnershipSection({
   const owned = isHolder && yourUnits != null && yourUnits > 0;
   const unitsLabel = (units: number) => `${formatFullCount(units)} ${units === 1 ? 'unit' : 'units'}`;
   const lockupLabel = lockupActive
-    ? `Locked until ${new Date(lockupMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+    ? `Locked until ${new Date(lockupMs).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`
     : 'Lockup ended';
   // ── Ownership bar segments ──
   const hasOwnershipSegments = yourSegmentPct > 0

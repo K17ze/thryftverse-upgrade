@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Control, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
+import { readerLocale } from '../../utils/readerLocale';
 
 export interface CoOwnRightsRow {
   label: string;
@@ -54,7 +55,7 @@ function formatTbcEta(iso: string | null | undefined): string | null {
     const quarter = Math.floor(month / 3) + 1;
     return `Expected: Q${quarter} ${d.getFullYear()}`;
   }
-  const formatted = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const formatted = d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   return `Expected: ${formatted}`;
 }
 

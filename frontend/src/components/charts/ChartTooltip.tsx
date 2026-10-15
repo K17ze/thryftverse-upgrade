@@ -16,6 +16,7 @@ import { RoundedRect, Text as SkiaText, type SkFont } from '@shopify/react-nativ
 import { type ChartBounds } from 'victory-native';
 import { Radius } from '../../theme/designTokens';
 import { type ChartTheme } from './types';
+import { readerLocale } from '../../utils/readerLocale';
 
 // ============================================================================
 // TYPES
@@ -191,7 +192,7 @@ export function buildSingleTooltipLines(
 
 function formatPrice(value: number): string {
   if (Math.abs(value) >= 1000) {
-    return value.toLocaleString('en-GB', {
+    return value.toLocaleString(readerLocale(), {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -202,5 +203,5 @@ function formatPrice(value: number): string {
 function formatVolume(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return value.toLocaleString('en-GB');
+  return value.toLocaleString(readerLocale());
 }

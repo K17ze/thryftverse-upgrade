@@ -9,6 +9,7 @@ import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
 import type { DossierDocument } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
+import { readerLocale } from '../../../utils/readerLocale';
 
 interface Props {
   asset: MarketCoOwnAsset;
@@ -23,7 +24,7 @@ function dateLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? date.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
 }
 
@@ -32,7 +33,7 @@ function monthYearLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+    ? date.toLocaleDateString(readerLocale(), { month: 'short', year: 'numeric' })
     : null;
 }
 
