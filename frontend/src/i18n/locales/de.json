@@ -21,7 +21,8 @@
       "bid": "Bieten",
       "sell": "Verkaufen",
       "ok": "OK",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "verify": "Bestätigen"
     },
     "states": {
       "loading": "Laden…",
@@ -1981,6 +1982,59 @@
       "processing": "Verarbeitung",
       "loadError": "Dieses Bild konnte nicht geladen werden.",
       "retry": "Erneut versuchen"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Mit Apple fortfahren",
+      "continueWithGoogle": "Mit Google fortfahren",
+      "appleHint": "Mit Ihrer Apple-ID anmelden",
+      "googleHint": "Mit Ihrem Google-Konto anmelden",
+      "orContinueWith": "oder fortfahren mit",
+      "passkeyAction": "Passkey verwenden",
+      "passkeyLabel": "Mit Passkey anmelden",
+      "passkeyHint": "Mit Face ID, Touch ID oder einem Sicherheitsschlüssel anmelden",
+      "signUpWithEmail": "Mit E-Mail registrieren",
+      "signUpHint": "Öffnet die Registrierungsseite",
+      "loginExisting": "Sie haben schon ein Konto? Anmelden",
+      "loginExistingLabel": "Bei einem vorhandenen Konto anmelden",
+      "loginHint": "Öffnet den Anmeldebildschirm",
+      "createAccount": "Konto erstellen",
+      "newToApp": "Neu bei Thryftverse?",
+      "magicLinkLoading": "Anmeldung über Ihren E-Mail-Link…",
+      "sessionExpired": "Sie wurden abgemeldet — Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
+      "dismissError": "Fehler schließen",
+      "dismissErrorHint": "Entfernt den Anmeldefehler, damit Sie es erneut versuchen können."
+    },
+    "legal": {
+      "terms": "Nutzungsbedingungen",
+      "privacy": "Datenschutzrichtlinie",
+      "line": "mit Fortfahren akzeptieren Sie unsere {{terms}} und unsere {{privacy}}."
+    },
+    "twoFactor": {
+      "title": "Zwei-Faktor-Authentifizierung erforderlich",
+      "body": "Geben Sie den Code aus Ihrer Authenticator-App ein, um die Anmeldung fortzusetzen.",
+      "recoveryLabel": "Wiederherstellungscode",
+      "authenticatorLabel": "Authenticator-Code",
+      "useRecovery": "Wiederherstellungscode verwenden",
+      "useRecoveryHint": "Stattdessen Wiederherstellungscode verwenden",
+      "useAuthenticator": "Authenticator-Code verwenden",
+      "useAuthenticatorHint": "Stattdessen Authenticator-Code verwenden",
+      "verifyLabel": "Zwei-Faktor-Code bestätigen",
+      "verifyHint": "Sendet Ihren Zwei-Faktor-Code und setzt die Anmeldung fort",
+      "cancelHint": "Schließt die Zwei-Faktor-Abfrage und kehrt zum Anmeldebildschirm zurück",
+      "recoveryRequired": "Geben Sie Ihren Wiederherstellungscode ein.",
+      "authenticatorRequired": "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.",
+      "verifyFailed": "Zwei-Faktor-Code konnte nicht bestätigt werden."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Google-Identitätstoken konnte nicht abgerufen werden.",
+      "googleNotConfigured": "Anmeldung mit Google nicht verfügbar. Legen Sie Google-OAuth-Client-IDs in Ihrer Expo-Umgebung fest.",
+      "appleUnavailable": "Anmeldung mit Apple ist nur auf unterstützten iOS-Geräten verfügbar.",
+      "appleTokenMissing": "Apple-Identitätstoken fehlt",
+      "appleFailed": "Anmeldung mit Apple fehlgeschlagen: {{message}}",
+      "googleFailed": "Anmeldung mit Google fehlgeschlagen: {{message}}",
+      "magicLinkFailed": "Magic-Link-Anmeldung fehlgeschlagen: {{message}}"
     }
   }
 }

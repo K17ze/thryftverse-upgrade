@@ -10,9 +10,11 @@ import { AppInput } from '../components/ui/AppInput';
 import { loginWithPassword } from '../services/authApi';
 import { useAuthLanding } from '../hooks/authlanding/useAuthLanding';
 import { createAuthLandingStyles } from '../components/login/authLandingStyles';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 export default function AuthLandingScreen() {
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createAuthLandingStyles(colors), [colors]);
   const {
     navigation,
@@ -44,6 +46,10 @@ export default function AuthLandingScreen() {
     handlePasskeySignIn,
     handleAppleSignIn,
   } = useAuthLanding();
+  // The legal line is one translated sentence with two link slots, so every language keeps
+  // its own word order instead of being assembled from English fragments.
+  const legalParts = t('legal.line').split(/(\{\{terms\}\}|\{\{privacy\}\})/);
+  const openLegalLink = (url: string) => void Linking.openURL(url);
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
@@ -69,7 +75,8 @@ export default function AuthLandingScreen() {
               onPress={() => setAuthError(null)}
               hitSlop={Control.hit / 2}
               accessibilityRole="button"
-              accessibilityLabel="Dismiss error"
+              accessibilityLabel={t('signIn.dismissError')}
+              accessibilityHint={t('signIn.dismissErrorHint')}
             >
               <Ionicons name="close" size={18} color={colors.textMuted} />
             </Pressable>
@@ -91,17 +98,17 @@ export default function AuthLandingScreen() {
                 <Ionicons name="lock-closed-outline" size={18} color={colors.commerceTrust} />
               </View>
               <Text style={styles.twoFactorNoticeTitle} maxFontSizeMultiplier={1.3}>
-                Two-factor authentication required
+                {t('twoFactor.title')}
               </Text>
             </View>
             <Text style={styles.twoFactorNoticeBody} maxFontSizeMultiplier={1.3}>
-              Enter the code from your authenticator app to continue signing in.
+              {t('twoFactor.body')}
             </Text>
 
             {magicLinkUseRecovery ? (
               <AppInput
                 appearance="outline"
-                label="Recovery code"
+                label={t('twoFactor.recoveryLabel')}
                 placeholder="XXXX-XXXX-XXXX-XXXX"
                 autoCapitalize="characters"
                 autoCorrect={false}
@@ -117,7 +124,7 @@ export default function AuthLandingScreen() {
             ) : (
               <AppInput
                 appearance="outline"
-                label="Authenticator code"
+                label={t('twoFactor.authenticatorLabel')}
                 placeholder="000000"
                 keyboardType="numeric"
                 autoCapitalize="none"
@@ -142,11 +149,12 @@ export default function AuthLandingScreen() {
               }}
               hitSlop={Control.hit / 2}
               accessibilityRole="button"
-              accessibilityLabel={magicLinkUseRecovery ? 'Use authenticator code instead' : 'Use recovery code instead'}
+              accessibilityLabel={magicLinkUseRecovery ? t('twoFactor.useAuthenticator') : t('twoFactor.useRecovery')}
+              accessibilityHint={magicLinkUseRecovery ? t('twoFactor.useAuthenticatorHint') : t('twoFactor.useRecoveryHint')}
               style={styles.twoFactorNoticeToggle}
             >
               <Text style={styles.twoFactorNoticeToggleText} maxFontSizeMultiplier={1.3}>
-                {magicLinkUseRecovery ? 'Use authenticator code' : 'Use recovery code'}
+                {magicLinkUseRecovery ? t('twoFactor.useAuthenticator') : t('twoFactor.useRecovery')}
               </Text>
             </Pressable>
 
@@ -166,14 +174,14 @@ export default function AuthLandingScreen() {
               onPress={handleVerifyMagicLinkTwoFactor}
               disabled={isMagicLinkTwoFactorVerifying}
               accessibilityRole="button"
-              accessibilityLabel="Verify two-factor code"
-              accessibilityHint="Submits your two-factor code and continues signing in"
+              accessibilityLabel={t('twoFactor.verifyLabel')}
+              accessibilityHint={t('twoFactor.verifyHint')}
             >
               {isMagicLinkTwoFactorVerifying ? (
                 <ActivityIndicator color={colors.textInverse} size="small" />
               ) : (
                 <Text style={styles.twoFactorNoticePrimaryText} maxFontSizeMultiplier={1.2}>
-                  Verify
+                  {t('common:buttons.verify')}
                 </Text>
               )}
             </AnimatedPressable>
@@ -182,12 +190,12 @@ export default function AuthLandingScreen() {
               onPress={cancelMagicLinkTwoFactor}
               hitSlop={Control.hit / 2}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
-              accessibilityHint="Dismisses the two-factor prompt and returns to the sign-in screen"
+              accessibilityLabel={t('common:buttons.cancel')}
+              accessibilityHint={t('twoFactor.cancelHint')}
               style={styles.twoFactorNoticeCancel}
             >
               <Text style={styles.twoFactorNoticeCancelText} maxFontSizeMultiplier={1.3}>
-                Cancel
+                {t('common:buttons.cancel')}
               </Text>
             </Pressable>
           </View>
@@ -195,7 +203,7 @@ export default function AuthLandingScreen() {
 
         {isMagicLinkLoading && (
           <Text style={styles.magicLinkLoadingText} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
-            Signing you in from your email link...
+            {t('signIn.magicLinkLoading')}
           </Text>
         )}
 
@@ -210,15 +218,15 @@ export default function AuthLandingScreen() {
             onPress={handleAppleSignIn}
             disabled={!!socialLoading || isMagicLinkLoading}
             accessibilityRole="button"
-            accessibilityLabel="Continue with Apple"
-            accessibilityHint="Authenticate using your Apple ID"
+            accessibilityLabel={t('signIn.continueWithApple')}
+            accessibilityHint={t('signIn.appleHint')}
           >
             {socialLoading === 'apple' ? (
               <ActivityIndicator color={colors.textPrimary} size="small" />
             ) : (
               <>
                 <Ionicons name="logo-apple" size={20} color={colors.textPrimary} />
-                <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Continue with Apple</Text>
+                <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithApple')}</Text>
               </>
             )}
           </AnimatedPressable> : null}
@@ -230,15 +238,15 @@ export default function AuthLandingScreen() {
               onPress={handleGoogleSignIn}
               disabled={!!socialLoading || isMagicLinkLoading}
               accessibilityRole="button"
-              accessibilityLabel="Continue with Google"
-              accessibilityHint="Authenticate using your Google account"
+              accessibilityLabel={t('signIn.continueWithGoogle')}
+              accessibilityHint={t('signIn.googleHint')}
             >
               {socialLoading === 'google' ? (
                 <ActivityIndicator color={colors.textPrimary} size="small" />
               ) : (
                 <>
                   <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
-                  <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Continue with Google</Text>
+                  <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithGoogle')}</Text>
                 </>
               )}
             </AnimatedPressable>
@@ -250,14 +258,14 @@ export default function AuthLandingScreen() {
             disabled={!!socialLoading || isMagicLinkLoading}
             style={styles.textLinkBtn}
             accessibilityRole="button"
-            accessibilityLabel="Sign in with passkey"
-            accessibilityHint="Use Face ID, Touch ID, or a security key to sign in"
+            accessibilityLabel={t('signIn.passkeyLabel')}
+            accessibilityHint={t('signIn.passkeyHint')}
           >
             {socialLoading === 'passkey' ? (
               <ActivityIndicator color={colors.textSecondary} size="small" />
             ) : (
               <Text style={styles.textLinkText} maxFontSizeMultiplier={1.3}>
-                Use passkey
+                {t('signIn.passkeyAction')}
               </Text>
             )}
           </Pressable> : null}
@@ -266,11 +274,11 @@ export default function AuthLandingScreen() {
             onPress={() => navigation.navigate('SignUp')}
             style={[styles.textLinkBtn, !hasAppleSignIn && !hasGoogleOAuth && styles.primaryEmailButton]}
             accessibilityRole="button"
-            accessibilityLabel="Sign up with email"
-            accessibilityHint="Opens the sign-up screen"
+            accessibilityLabel={t('signIn.signUpWithEmail')}
+            accessibilityHint={t('signIn.signUpHint')}
           >
             <Text style={[styles.textLinkText, !hasAppleSignIn && !hasGoogleOAuth && { color: colors.textInverse }]} maxFontSizeMultiplier={1.3}>
-              Sign up with email
+              {t('signIn.signUpWithEmail')}
             </Text>
           </Pressable>
 
@@ -278,31 +286,33 @@ export default function AuthLandingScreen() {
             onPress={() => navigation.navigate('Login')}
             style={styles.textLinkBtn}
             accessibilityRole="button"
-            accessibilityLabel="Log in to existing account"
-            accessibilityHint="Opens the login screen"
+            accessibilityLabel={t('signIn.loginExistingLabel')}
+            accessibilityHint={t('signIn.loginHint')}
           >
             <Text style={styles.textLinkText} maxFontSizeMultiplier={1.3}>
-              Already have an account? Log in
+              {t('signIn.loginExisting')}
             </Text>
           </Pressable>
 
           {/* Legal links remain separate from authentication actions. */}
           <Text style={styles.termsText} maxFontSizeMultiplier={1.3}>
-            by continuing, you agree to our{' '}
-            <Text
-              style={styles.termsLink}
-              onPress={() => void Linking.openURL('https://thryftverse.com/terms')}
-            >
-              terms
-            </Text>
-            {' '}and{' '}
-            <Text
-              style={styles.termsLink}
-              onPress={() => void Linking.openURL('https://thryftverse.com/privacy')}
-            >
-              privacy policy
-            </Text>
-            .
+            {legalParts.map((part, index) => {
+              if (part === '{{terms}}') {
+                return (
+                  <Text key="legal-terms" style={styles.termsLink} onPress={() => openLegalLink('https://thryftverse.com/terms')}>
+                    {t('legal.terms')}
+                  </Text>
+                );
+              }
+              if (part === '{{privacy}}') {
+                return (
+                  <Text key="legal-privacy" style={styles.termsLink} onPress={() => openLegalLink('https://thryftverse.com/privacy')}>
+                    {t('legal.privacy')}
+                  </Text>
+                );
+              }
+              return part ? <Text key={'legal-text-' + index}>{part}</Text> : null;
+            })}
           </Text>
 
           {__DEV__ && (
@@ -330,7 +340,7 @@ export default function AuthLandingScreen() {
                   // so downstream screens that read currentUser look correct.
                   void fetchMyProfile();
                   navigation.replace('MainTabs');
-                } catch (err) {
+                } catch {
                   // Backend not running or DB not seeded. Stay on the auth
                   // screen with a clear, actionable error so the user knows
                   // exactly what to do — navigating into an unpersonalised

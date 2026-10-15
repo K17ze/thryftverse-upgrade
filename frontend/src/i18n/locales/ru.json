@@ -21,7 +21,8 @@
       "bid": "Ставка",
       "sell": "Продать",
       "ok": "ОК",
-      "confirm": "Подтвердить"
+      "confirm": "Подтвердить",
+      "verify": "Подтвердить"
     },
     "states": {
       "loading": "Загрузка...",
@@ -1981,6 +1982,59 @@
       "processing": "Обработка",
       "loadError": "Не удалось загрузить это изображение.",
       "retry": "Повторить попытку"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Продолжить с Apple",
+      "continueWithGoogle": "Продолжить с Google",
+      "appleHint": "Войти с помощью Apple ID",
+      "googleHint": "Войти с помощью аккаунта Google",
+      "orContinueWith": "или продолжить с",
+      "passkeyAction": "Использовать ключ доступа",
+      "passkeyLabel": "Войти с помощью ключа доступа",
+      "passkeyHint": "Войти с помощью Face ID, Touch ID или ключа безопасности",
+      "signUpWithEmail": "Зарегистрироваться по электронной почте",
+      "signUpHint": "Открывает экран регистрации",
+      "loginExisting": "Уже есть аккаунт? Войти",
+      "loginExistingLabel": "Войти в существующий аккаунт",
+      "loginHint": "Открывает экран входа",
+      "createAccount": "Создать аккаунт",
+      "newToApp": "Впервые в Thryftverse?",
+      "magicLinkLoading": "Вход по ссылке из письма…",
+      "sessionExpired": "Вы вышли — срок сессии истёк. Войдите снова, чтобы продолжить.",
+      "dismissError": "Закрыть ошибку",
+      "dismissErrorHint": "Убирает ошибку входа, чтобы вы могли попробовать снова."
+    },
+    "legal": {
+      "terms": "условия",
+      "privacy": "политика конфиденциальности",
+      "line": "продолжая, вы принимаете наши {{terms}} и {{privacy}}."
+    },
+    "twoFactor": {
+      "title": "Требуется двухфакторная аутентификация",
+      "body": "Введите код из приложения-аутентификатора, чтобы продолжить вход.",
+      "recoveryLabel": "Код восстановления",
+      "authenticatorLabel": "Код аутентификатора",
+      "useRecovery": "Использовать код восстановления",
+      "useRecoveryHint": "Использовать вместо этого код восстановления",
+      "useAuthenticator": "Использовать код аутентификатора",
+      "useAuthenticatorHint": "Использовать вместо этого код аутентификатора",
+      "verifyLabel": "Проверить двухфакторный код",
+      "verifyHint": "Отправляет двухфакторный код и продолжает вход",
+      "cancelHint": "Закрывает запрос двухфакторной проверки и возвращает к экрану входа",
+      "recoveryRequired": "Введите код восстановления.",
+      "authenticatorRequired": "Введите 6-значный код из приложения-аутентификатора.",
+      "verifyFailed": "Не удалось проверить двухфакторный код."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Не удалось получить токен личности Google.",
+      "googleNotConfigured": "Вход через Google недоступен. Настройте идентификаторы клиентов Google OAuth в среде Expo.",
+      "appleUnavailable": "Вход через Apple доступен только на поддерживаемых устройствах iOS.",
+      "appleTokenMissing": "Отсутствует токен личности Apple",
+      "appleFailed": "Не удалось войти через Apple: {{message}}",
+      "googleFailed": "Не удалось войти через Google: {{message}}",
+      "magicLinkFailed": "Не удалось войти по ссылке из письма: {{message}}"
     }
   }
 }

@@ -21,7 +21,8 @@
       "bid": "入札",
       "sell": "出品",
       "ok": "OK",
-      "confirm": "確認"
+      "confirm": "確認",
+      "verify": "確認"
     },
     "states": {
       "loading": "読み込み中...",
@@ -1981,6 +1982,59 @@
       "processing": "処理しています",
       "loadError": "この画像を読み込めませんでした。",
       "retry": "もう一度試す"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Apple で続行",
+      "continueWithGoogle": "Google で続行",
+      "appleHint": "Apple IDで認証します",
+      "googleHint": "Google アカウントで認証します",
+      "orContinueWith": "または次で続行",
+      "passkeyAction": "パスキーを使う",
+      "passkeyLabel": "パスキーでサインイン",
+      "passkeyHint": "Face ID、Touch ID またはセキュリティキーでサインイン",
+      "signUpWithEmail": "メールで登録",
+      "signUpHint": "登録画面を開きます",
+      "loginExisting": "すでにアカウントをお持ちですか？サインイン",
+      "loginExistingLabel": "既存のアカウントにサインイン",
+      "loginHint": "サインイン画面を開きます",
+      "createAccount": "アカウント作成",
+      "newToApp": "Thryftverse は初めてですか？",
+      "magicLinkLoading": "メールのリンクからサインインしています…",
+      "sessionExpired": "サインアウトされました — セッションの有効期限が切れました。続行するにはもう一度サインインしてください。",
+      "dismissError": "エラーを閉じる",
+      "dismissErrorHint": "サインインのエラーを消して、もう一度試せるようにします。"
+    },
+    "legal": {
+      "terms": "利用規約",
+      "privacy": "プライバシーポリシー",
+      "line": "続行すると、{{terms}}と{{privacy}}に同意したことになります。"
+    },
+    "twoFactor": {
+      "title": "2段階認証が必要です",
+      "body": "認証アプリのコードを入力して、サインインを続けてください。",
+      "recoveryLabel": "リカバリーコード",
+      "authenticatorLabel": "認証コード",
+      "useRecovery": "リカバリーコードを使う",
+      "useRecoveryHint": "代わりにリカバリーコードを使う",
+      "useAuthenticator": "認証コードを使う",
+      "useAuthenticatorHint": "代わりに認証コードを使う",
+      "verifyLabel": "2段階認証コードを確認",
+      "verifyHint": "2段階認証コードを送信してサインインを続けます",
+      "cancelHint": "2段階認証のプロンプトを閉じてサインイン画面に戻ります",
+      "recoveryRequired": "リカバリーコードを入力してください。",
+      "authenticatorRequired": "認証アプリの6桁のコードを入力してください。",
+      "verifyFailed": "2段階認証コードを確認できませんでした。"
+    },
+    "errors": {
+      "googleTokenUnavailable": "Google ID トークンを取得できません。",
+      "googleNotConfigured": "Google でのサインインは利用できません。Expo 環境で Google OAuth クライアント ID を設定してください。",
+      "appleUnavailable": "Apple でのサインインは対応済みの iOS 端末でのみ利用できます。",
+      "appleTokenMissing": "Apple ID トークンがありません",
+      "appleFailed": "Apple でのサインインに失敗しました: {{message}}",
+      "googleFailed": "Google でのサインインに失敗しました: {{message}}",
+      "magicLinkFailed": "マジックリンクに失敗しました: {{message}}"
     }
   }
 }

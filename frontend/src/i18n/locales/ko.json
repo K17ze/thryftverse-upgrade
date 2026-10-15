@@ -21,7 +21,8 @@
       "bid": "입찰",
       "sell": "판매",
       "ok": "확인",
-      "confirm": "확인"
+      "confirm": "확인",
+      "verify": "확인"
     },
     "states": {
       "loading": "불러오는 중...",
@@ -1981,6 +1982,59 @@
       "processing": "처리 중",
       "loadError": "이 이미지를 불러올 수 없습니다.",
       "retry": "다시 시도"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Apple로 계속",
+      "continueWithGoogle": "Google로 계속",
+      "appleHint": "Apple ID로 인증",
+      "googleHint": "Google 계정으로 인증",
+      "orContinueWith": "또는 다음으로 계속",
+      "passkeyAction": "패스키 사용",
+      "passkeyLabel": "패스키로 로그인",
+      "passkeyHint": "Face ID, Touch ID 또는 보안 키로 로그인",
+      "signUpWithEmail": "이메일로 가입",
+      "signUpHint": "가입 화면을 열습니다",
+      "loginExisting": "이미 계정이 있으신가요? 로그인",
+      "loginExistingLabel": "기존 계정에 로그인",
+      "loginHint": "로그인 화면을 열습니다",
+      "createAccount": "계정 만들기",
+      "newToApp": "Thryftverse가 처음이신가요?",
+      "magicLinkLoading": "이메일 링크로 로그인하는 중…",
+      "sessionExpired": "로그아웃되었습니다 — 세션이 만료되었습니다. 계속하려면 다시 로그인하세요.",
+      "dismissError": "오류 닫기",
+      "dismissErrorHint": "로그인 오류를 지워 다시 시도할 수 있게 합니다."
+    },
+    "legal": {
+      "terms": "약관",
+      "privacy": "개인정보 처리방침",
+      "line": "계속하면 {{terms}} 및 {{privacy}}에 동의하는 것입니다."
+    },
+    "twoFactor": {
+      "title": "2단계 인증이 필요합니다",
+      "body": "로그인을 계속하려면 인증 앱의 코드를 입력하세요.",
+      "recoveryLabel": "복구 코드",
+      "authenticatorLabel": "인증 코드",
+      "useRecovery": "복구 코드 사용",
+      "useRecoveryHint": "대신 복구 코드 사용",
+      "useAuthenticator": "인증 코드 사용",
+      "useAuthenticatorHint": "대신 인증 코드 사용",
+      "verifyLabel": "2단계 인증 코드 확인",
+      "verifyHint": "2단계 인증 코드를 보내 로그인을 계속합니다",
+      "cancelHint": "2단계 인증 요청을 닫고 로그인 화면으로 돌아갑니다",
+      "recoveryRequired": "복구 코드를 입력하세요.",
+      "authenticatorRequired": "인증 앱의 6자리 코드를 입력하세요.",
+      "verifyFailed": "2단계 인증 코드를 확인하지 못했습니다."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Google 신원 토큰을 가져올 수 없습니다.",
+      "googleNotConfigured": "Google 로그인을 사용할 수 없습니다. Expo 환경에서 Google OAuth 클라이언트 ID를 구성하세요.",
+      "appleUnavailable": "Apple 로그인은 지원되는 iOS 기기에서만 사용할 수 있습니다.",
+      "appleTokenMissing": "Apple 신원 토큰 없음",
+      "appleFailed": "Apple 로그인 실패: {{message}}",
+      "googleFailed": "Google 로그인 실패: {{message}}",
+      "magicLinkFailed": "매직 링크 실패: {{message}}"
     }
   }
 }

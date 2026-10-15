@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
+import { namespaceT } from '../../i18n/i18n';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -55,7 +56,8 @@ export function useAuthLanding() {
   // clear the flag so a manual visit doesn't re-announce it.
   useEffect(() => {
     if (sessionExpiredNotice) {
-      setAuthError('You were signed out — your session expired. Sign in again to continue.');
+      const t = namespaceT('auth');
+      setAuthError(t('signIn.sessionExpired'));
       clearSessionExpiredNotice();
     }
   }, [sessionExpiredNotice, clearSessionExpiredNotice]);
@@ -111,6 +113,7 @@ export function useAuthLanding() {
         // TWO_FACTOR_REQUIRED is returned (the transaction rolls back), so
         // the same token can be retried with a 2FA code. Show an inline
         // 2FA challenge instead of redirecting to password login.
+        const t = namespaceT('auth');
         const magicLinkError = error as MagicLinkConsumeError;
         if (magicLinkError.code === 'TWO_FACTOR_REQUIRED') {
           setMagicLinkTwoFactorRequired(true);
@@ -119,7 +122,7 @@ export function useAuthLanding() {
           setMagicLinkRecoveryCode('');
           setMagicLinkUseRecovery(false);
         } else {
-          setAuthError(`Magic link failed: ${(error as Error).message}`);
+          setAuthError(t('errors.magicLinkFailed', { message: (error as Error).message }));
         }
       } finally {
         setIsMagicLinkLoading(false);
@@ -134,17 +137,18 @@ export function useAuthLanding() {
       return;
     }
 
+    const t = namespaceT('auth');
     const twoFactorCode = magicLinkTwoFactorCode.trim();
     const recoveryCode = magicLinkRecoveryCode.trim();
 
     if (magicLinkUseRecovery) {
       if (!recoveryCode) {
-        setMagicLinkTwoFactorError('Enter your recovery code.');
+        setMagicLinkTwoFactorError(t('twoFactor.recoveryRequired'));
         return;
       }
     } else {
       if (twoFactorCode.length < 6) {
-        setMagicLinkTwoFactorError('Enter the 6-digit code from your authenticator app.');
+        setMagicLinkTwoFactorError(t('twoFactor.authenticatorRequired'));
         return;
       }
     }
@@ -164,7 +168,7 @@ export function useAuthLanding() {
     } catch (error) {
       // Token is not consumed on TWO_FACTOR_REQUIRED — keep it so the
       // user can retry with a corrected code.
-      setMagicLinkTwoFactorError((error as Error).message || 'Unable to verify two-factor code.');
+      setMagicLinkTwoFactorError((error as Error).message || t('twoFactor.verifyFailed'));
     } finally {
       setIsMagicLinkTwoFactorVerifying(false);
     }
@@ -219,9 +223,10 @@ export function useAuthLanding() {
       : null;
     const idToken = tokenFromAuth ?? tokenFromParams;
 
+    const t = namespaceT('auth');
     if (!idToken) {
       setSocialLoading(null);
-      setAuthError('Google sign-in failed: Unable to get Google identity token.');
+      setAuthError(t('errors.googleFailed', { message: t('errors.googleTokenUnavailable') }));
       return;
     }
 
@@ -232,7 +237,7 @@ export function useAuthLanding() {
         setTwoFactorEnabled(result.user.twoFactorEnabled);
         navigation.replace('MainTabs');
       } catch (error) {
-        setAuthError(`Google sign-in failed: ${(error as Error).message}`);
+        setAuthError(t('errors.googleFailed', { message: (error as Error).message }));
       } finally {
         setSocialLoading(null);
       }
@@ -244,8 +249,9 @@ export function useAuthLanding() {
       return;
     }
 
+    const t = namespaceT('auth');
     if (!googleRequest) {
-      setAuthError('Google sign-in unavailable. Configure Google OAuth client IDs in your Expo environment.');
+      setAuthError(t('errors.googleNotConfigured'));
       return;
     }
 
@@ -258,7 +264,7 @@ export function useAuthLanding() {
       }
     } catch (error) {
       setSocialLoading(null);
-      setAuthError(`Google sign-in failed: ${(error as Error).message}`);
+      setAuthError(t('errors.googleFailed', { message: (error as Error).message }));
     }
   };
 
@@ -287,9 +293,10 @@ export function useAuthLanding() {
       return;
     }
 
+    const t = namespaceT('auth');
     const available = await AppleAuthentication.isAvailableAsync();
     if (!available) {
-      setAuthError('Apple sign-in is only available on supported iOS devices.');
+      setAuthError(t('errors.appleUnavailable'));
       return;
     }
 
@@ -303,7 +310,7 @@ export function useAuthLanding() {
         ] });
 
       if (!credential.identityToken) {
-        throw new Error('Missing Apple identity token');
+        throw new Error(t('errors.appleTokenMissing'));
       }
 
       const result = await loginWithAppleIdentityToken(credential.identityToken);
@@ -313,7 +320,7 @@ export function useAuthLanding() {
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code !== 'ERR_REQUEST_CANCELED') {
-        setAuthError(`Apple sign-in failed: ${(error as Error).message}`);
+        setAuthError(t('errors.appleFailed', { message: (error as Error).message }));
       }
     } finally {
       setSocialLoading(null);

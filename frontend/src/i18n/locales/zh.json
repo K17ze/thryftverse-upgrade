@@ -21,7 +21,8 @@
       "bid": "出价",
       "sell": "出售",
       "ok": "确定",
-      "confirm": "确认"
+      "confirm": "确认",
+      "verify": "验证"
     },
     "states": {
       "loading": "加载中…",
@@ -1981,6 +1982,59 @@
       "processing": "处理中",
       "loadError": "无法加载此图片。",
       "retry": "重试"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "使用 Apple 继续",
+      "continueWithGoogle": "使用 Google 继续",
+      "appleHint": "使用你的 Apple 身份验证",
+      "googleHint": "使用你的 Google 账户验证",
+      "orContinueWith": "或使用以下方式继续",
+      "passkeyAction": "使用通行密钥",
+      "passkeyLabel": "使用通行密钥登录",
+      "passkeyHint": "使用 Face ID、Touch ID 或安全密钥登录",
+      "signUpWithEmail": "使用电子邮件注册",
+      "signUpHint": "打开注册屏幕",
+      "loginExisting": "已经有账户？登录",
+      "loginExistingLabel": "登录到现有账户",
+      "loginHint": "打开登录屏幕",
+      "createAccount": "创建账户",
+      "newToApp": "第一次使用 Thryftverse？",
+      "magicLinkLoading": "正在通过您的邮件链接登录…",
+      "sessionExpired": "您已退出——您的会话已过期。请重新登录以继续。",
+      "dismissError": "忽略错误",
+      "dismissErrorHint": "清除登录错误，以便你重新尝试。"
+    },
+    "legal": {
+      "terms": "条款",
+      "privacy": "隐私政策",
+      "line": "继续即表示您同意我们的{{terms}}和{{privacy}}。"
+    },
+    "twoFactor": {
+      "title": "需要双重验证",
+      "body": "请输入验证器应用中的代码以继续登录。",
+      "recoveryLabel": "恢复代码",
+      "authenticatorLabel": "验证器代码",
+      "useRecovery": "使用恢复代码",
+      "useRecoveryHint": "改用恢复代码",
+      "useAuthenticator": "使用验证器代码",
+      "useAuthenticatorHint": "改用验证器代码",
+      "verifyLabel": "验证双重验证码",
+      "verifyHint": "提交您的双重验证码并继续登录",
+      "cancelHint": "关闭双重验证提示并返回登录屏幕",
+      "recoveryRequired": "请输入您的恢复代码。",
+      "authenticatorRequired": "请输入验证器应用中的 6 位数字代码。",
+      "verifyFailed": "无法验证双重验证码。"
+    },
+    "errors": {
+      "googleTokenUnavailable": "无法获取 Google 身份令牌。",
+      "googleNotConfigured": "Google 登录不可用。请在您的 Expo 环境中配置 Google OAuth 客户端 ID。",
+      "appleUnavailable": "Apple 登录仅在受支持的 iOS 设备上可用。",
+      "appleTokenMissing": "缺少 Apple 身份令牌",
+      "appleFailed": "Apple 登录失败：{{message}}",
+      "googleFailed": "Google 登录失败：{{message}}",
+      "magicLinkFailed": "邮件链接失败：{{message}}"
     }
   }
 }

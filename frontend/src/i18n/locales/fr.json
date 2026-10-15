@@ -21,7 +21,8 @@
       "bid": "Enchérir",
       "sell": "Vendre",
       "ok": "OK",
-      "confirm": "Confirmer"
+      "confirm": "Confirmer",
+      "verify": "Vérifier"
     },
     "states": {
       "loading": "Chargement…",
@@ -1981,6 +1982,59 @@
       "processing": "Traitement",
       "loadError": "Impossible de charger cette image.",
       "retry": "Réessayer"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Continuer avec Apple",
+      "continueWithGoogle": "Continuer avec Google",
+      "appleHint": "S’authentifier avec votre identifiant Apple",
+      "googleHint": "S’authentifier avec votre compte Google",
+      "orContinueWith": "ou continuer avec",
+      "passkeyAction": "Utiliser une clé d’accès",
+      "passkeyLabel": "Se connecter avec une clé d’accès",
+      "passkeyHint": "Utilisez Face ID, Touch ID ou une clé de sécurité pour vous connecter",
+      "signUpWithEmail": "S’inscrire avec un e-mail",
+      "signUpHint": "Ouvre l’écran d’inscription",
+      "loginExisting": "Vous avez déjà un compte ? Connectez-vous",
+      "loginExistingLabel": "Se connecter à un compte existant",
+      "loginHint": "Ouvre l’écran de connexion",
+      "createAccount": "Créer un compte",
+      "newToApp": "Nouveau sur Thryftverse ?",
+      "magicLinkLoading": "Connexion depuis votre lien e-mail…",
+      "sessionExpired": "Vous avez été déconnecté — votre session a expiré. Connectez-vous de nouveau pour continuer.",
+      "dismissError": "Ignorer l’erreur",
+      "dismissErrorHint": "Efface l'erreur de connexion pour que vous puissiez réessayer."
+    },
+    "legal": {
+      "terms": "conditions",
+      "privacy": "politique de confidentialité",
+      "line": "en continuant, vous acceptez nos {{terms}} et notre {{privacy}}."
+    },
+    "twoFactor": {
+      "title": "Authentification à deux facteurs requise",
+      "body": "Saisissez le code de votre application d’authentification pour continuer la connexion.",
+      "recoveryLabel": "Code de récupération",
+      "authenticatorLabel": "Code de l’authentificateur",
+      "useRecovery": "Utiliser le code de récupération",
+      "useRecoveryHint": "Utiliser plutôt le code de récupération",
+      "useAuthenticator": "Utiliser le code de l’authentificateur",
+      "useAuthenticatorHint": "Utiliser plutôt le code de l’authentificateur",
+      "verifyLabel": "Vérifier le code à deux facteurs",
+      "verifyHint": "Envoie votre code à deux facteurs et poursuit la connexion",
+      "cancelHint": "Ferme la demande d’authentification à deux facteurs et revient à l’écran de connexion",
+      "recoveryRequired": "Saisissez votre code de récupération.",
+      "authenticatorRequired": "Saisissez le code à 6 chiffres de votre application d’authentification.",
+      "verifyFailed": "Impossible de vérifier le code à deux facteurs."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Impossible d’obtenir le jeton d’identité Google.",
+      "googleNotConfigured": "Connexion avec Google indisponible. Configurez les identifiants client OAuth Google dans votre environnement Expo.",
+      "appleUnavailable": "La connexion avec Apple n’est disponible que sur les appareils iOS pris en charge.",
+      "appleTokenMissing": "Jeton d’identité Apple manquant",
+      "appleFailed": "Échec de connexion avec Apple : {{message}}",
+      "googleFailed": "Échec de connexion avec Google : {{message}}",
+      "magicLinkFailed": "Échec du lien par e-mail : {{message}}"
     }
   }
 }

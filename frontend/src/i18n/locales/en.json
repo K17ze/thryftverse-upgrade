@@ -21,7 +21,8 @@
       "bid": "Bid",
       "sell": "Sell",
       "ok": "OK",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "verify": "Verify"
     },
     "states": {
       "loading": "Loading...",
@@ -2440,6 +2441,59 @@
       "refreshRate": "Refresh exchange rate",
       "retryAuth": "Retry biometric authentication",
       "cancelAuth": "Cancel authentication"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Continue with Apple",
+      "continueWithGoogle": "Continue with Google",
+      "appleHint": "Authenticate using your Apple ID",
+      "googleHint": "Authenticate using your Google account",
+      "orContinueWith": "or continue with",
+      "passkeyAction": "Use passkey",
+      "passkeyLabel": "Sign in with passkey",
+      "passkeyHint": "Use Face ID, Touch ID, or a security key to sign in",
+      "signUpWithEmail": "Sign up with email",
+      "signUpHint": "Opens the sign-up screen",
+      "loginExisting": "Already have an account? Log in",
+      "loginExistingLabel": "Log in to existing account",
+      "loginHint": "Opens the login screen",
+      "createAccount": "Create account",
+      "newToApp": "New to Thryftverse?",
+      "magicLinkLoading": "Signing you in from your email link...",
+      "sessionExpired": "You were signed out — your session expired. Sign in again to continue.",
+      "dismissError": "Dismiss error",
+      "dismissErrorHint": "Clears the sign-in error so you can try again."
+    },
+    "legal": {
+      "terms": "terms",
+      "privacy": "privacy policy",
+      "line": "by continuing, you agree to our {{terms}} and {{privacy}}."
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication required",
+      "body": "Enter the code from your authenticator app to continue signing in.",
+      "recoveryLabel": "Recovery code",
+      "authenticatorLabel": "Authenticator code",
+      "useRecovery": "Use recovery code",
+      "useRecoveryHint": "Use recovery code instead",
+      "useAuthenticator": "Use authenticator code",
+      "useAuthenticatorHint": "Use authenticator code instead",
+      "verifyLabel": "Verify two-factor code",
+      "verifyHint": "Submits your two-factor code and continues signing in",
+      "cancelHint": "Dismisses the two-factor prompt and returns to the sign-in screen",
+      "recoveryRequired": "Enter your recovery code.",
+      "authenticatorRequired": "Enter the 6-digit code from your authenticator app.",
+      "verifyFailed": "Unable to verify two-factor code."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Unable to get Google identity token.",
+      "googleNotConfigured": "Google sign-in unavailable. Configure Google OAuth client IDs in your Expo environment.",
+      "appleUnavailable": "Apple sign-in is only available on supported iOS devices.",
+      "appleTokenMissing": "Missing Apple identity token",
+      "appleFailed": "Apple sign-in failed: {{message}}",
+      "googleFailed": "Google sign-in failed: {{message}}",
+      "magicLinkFailed": "Magic link failed: {{message}}"
     }
   }
 }

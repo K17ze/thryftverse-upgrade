@@ -21,7 +21,8 @@
       "bid": "बोली लगाएँ",
       "sell": "बेचें",
       "ok": "ठीक है",
-      "confirm": "पुष्टि करें"
+      "confirm": "पुष्टि करें",
+      "verify": "सत्यापित करें"
     },
     "states": {
       "loading": "लोड हो रहा है...",
@@ -1981,6 +1982,59 @@
       "processing": "प्रोसेस हो रहा है",
       "loadError": "यह छवि लोड नहीं हो सकी।",
       "retry": "फिर कोशिश करें"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Apple के साथ जारी रखें",
+      "continueWithGoogle": "Google के साथ जारी रखें",
+      "appleHint": "अपने Apple ID से सत्यापित करें",
+      "googleHint": "अपने Google खाते से सत्यापित करें",
+      "orContinueWith": "या इसके साथ जारी रखें",
+      "passkeyAction": "पासकी उपयोग करें",
+      "passkeyLabel": "पासकी से साइन इन करें",
+      "passkeyHint": "साइन इन करने के लिए Face ID, Touch ID या सुरक्षा कुंजी उपयोग करें",
+      "signUpWithEmail": "ईमेल से साइन अप करें",
+      "signUpHint": "साइन अप स्क्रीन खोलता है",
+      "loginExisting": "पहले से खाता है? साइन इन करें",
+      "loginExistingLabel": "मौजूदा खाते में साइन इन करें",
+      "loginHint": "साइन इन स्क्रीन खोलता है",
+      "createAccount": "खाता बनाएँ",
+      "newToApp": "Thryftverse पर नए हैं?",
+      "magicLinkLoading": "आपके ईमेल लिंक से साइन इन किया जा रहा है…",
+      "sessionExpired": "आप साइन आउट हो गए — आपका सत्र समाप्त हो गया। जारी रखने के लिए फिर से साइन इन करें।",
+      "dismissError": "त्रुटि हटाएँ",
+      "dismissErrorHint": "साइन-इन त्रुटि हटाता है ताकि आप दोबारा कोशिश कर सकें।"
+    },
+    "legal": {
+      "terms": "नियम",
+      "privacy": "गोपनीयता नीति",
+      "line": "जारी रखकर आप हमारे {{terms}} और {{privacy}} स्वीकार करते हैं।"
+    },
+    "twoFactor": {
+      "title": "दो-कारक प्रमाणीकरण आवश्यक है",
+      "body": "साइन इन जारी रखने के लिए अपने प्रमाणीकरण ऐप का कोड दर्ज करें।",
+      "recoveryLabel": "पुनर्प्राप्ति कोड",
+      "authenticatorLabel": "प्रमाणीकरण कोड",
+      "useRecovery": "पुनर्प्राप्ति कोड उपयोग करें",
+      "useRecoveryHint": "इसके बजाय पुनर्प्राप्ति कोड उपयोग करें",
+      "useAuthenticator": "प्रमाणीकरण कोड उपयोग करें",
+      "useAuthenticatorHint": "इसके बजाय प्रमाणीकरण कोड उपयोग करें",
+      "verifyLabel": "दो-कारक कोड सत्यापित करें",
+      "verifyHint": "आपका दो-कारक कोड भेजता है और साइन इन जारी रखता है",
+      "cancelHint": "दो-कारक अनुरोध हटाता है और साइन इन स्क्रीन पर लौटता है",
+      "recoveryRequired": "अपना पुनर्प्राप्ति कोड दर्ज करें।",
+      "authenticatorRequired": "अपने प्रमाणीकरण ऐप का 6-अंकीय कोड दर्ज करें।",
+      "verifyFailed": "दो-कारक कोड सत्यापित नहीं किया जा सका।"
+    },
+    "errors": {
+      "googleTokenUnavailable": "Google पहचान टोकन प्राप्त नहीं हो सका।",
+      "googleNotConfigured": "Google साइन इन उपलब्ध नहीं। अपने Expo वातावरण में Google OAuth क्लाइंट ID कॉन्फ़िगर करें।",
+      "appleUnavailable": "Apple साइन इन केवल समर्थित iOS उपकरणों पर उपलब्ध है।",
+      "appleTokenMissing": "Apple पहचान टोकन अनुपलब्ध",
+      "appleFailed": "Apple साइन इन विफल: {{message}}",
+      "googleFailed": "Google साइन इन विफल: {{message}}",
+      "magicLinkFailed": "मैजिक लिंक विफल: {{message}}"
     }
   }
 }

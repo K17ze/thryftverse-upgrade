@@ -21,7 +21,8 @@
       "bid": "Tawar",
       "sell": "Jual",
       "ok": "OK",
-      "confirm": "Konfirmasi"
+      "confirm": "Konfirmasi",
+      "verify": "Verifikasi"
     },
     "states": {
       "loading": "Memuat...",
@@ -1981,6 +1982,59 @@
       "processing": "Memproses",
       "loadError": "Gambar ini tidak dapat dimuat.",
       "retry": "Coba lagi"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Lanjutkan dengan Apple",
+      "continueWithGoogle": "Lanjutkan dengan Google",
+      "appleHint": "Autentikasi dengan Apple ID Anda",
+      "googleHint": "Autentikasi dengan akun Google Anda",
+      "orContinueWith": "atau lanjutkan dengan",
+      "passkeyAction": "Gunakan passkey",
+      "passkeyLabel": "Masuk dengan passkey",
+      "passkeyHint": "Masuk dengan Face ID, Touch ID, atau kunci keamanan",
+      "signUpWithEmail": "Daftar dengan email",
+      "signUpHint": "Membuka layar pendaftaran",
+      "loginExisting": "Sudah punya akun? Masuk",
+      "loginExistingLabel": "Masuk ke akun yang sudah ada",
+      "loginHint": "Membuka layar masuk",
+      "createAccount": "Buat akun",
+      "newToApp": "Baru di Thryftverse?",
+      "magicLinkLoading": "Masuk dari tautan email Anda…",
+      "sessionExpired": "Anda keluar — sesi Anda berakhir. Masuk lagi untuk melanjutkan.",
+      "dismissError": "Tutup error",
+      "dismissErrorHint": "Menghapus error masuk sehingga Anda bisa mencoba lagi."
+    },
+    "legal": {
+      "terms": "ketentuan",
+      "privacy": "kebijakan privasi",
+      "line": "dengan melanjutkan, Anda menyetujui {{terms}} dan {{privacy}} kami."
+    },
+    "twoFactor": {
+      "title": "Perlu autentikasi dua faktor",
+      "body": "Masukkan kode dari aplikasi autentikator Anda untuk melanjutkan.",
+      "recoveryLabel": "Kode pemulihan",
+      "authenticatorLabel": "Kode autentikator",
+      "useRecovery": "Gunakan kode pemulihan",
+      "useRecoveryHint": "Sebagai gantinya, gunakan kode pemulihan",
+      "useAuthenticator": "Gunakan kode autentikator",
+      "useAuthenticatorHint": "Sebagai gantinya, gunakan kode autentikator",
+      "verifyLabel": "Verifikasi kode dua faktor",
+      "verifyHint": "Mengirim kode dua faktor Anda dan melanjutkan masuk",
+      "cancelHint": "Menutup permintaan dua faktor dan kembali ke layar masuk",
+      "recoveryRequired": "Masukkan kode pemulihan Anda.",
+      "authenticatorRequired": "Masukkan kode 6 digit dari aplikasi autentikator Anda.",
+      "verifyFailed": "Kode dua faktor tidak dapat diverifikasi."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Token identitas Google tidak dapat diambil.",
+      "googleNotConfigured": "Masuk dengan Google tidak tersedia. Konfigurasikan ID klien Google OAuth di lingkungan Expo Anda.",
+      "appleUnavailable": "Masuk dengan Apple hanya tersedia di perangkat iOS yang didukung.",
+      "appleTokenMissing": "Token identitas Apple tidak ada",
+      "appleFailed": "Masuk dengan Apple gagal: {{message}}",
+      "googleFailed": "Masuk dengan Google gagal: {{message}}",
+      "magicLinkFailed": "Tautan ajaib gagal: {{message}}"
     }
   }
 }

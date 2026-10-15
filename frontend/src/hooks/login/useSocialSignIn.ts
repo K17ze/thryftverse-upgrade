@@ -3,6 +3,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAppleSignInAvailability } from './useAppleSignInAvailability';
 import * as Google from 'expo-auth-session/providers/google';
 import { loginWithAppleIdentityToken, loginWithGoogleIdToken } from '../../services/authApi';
+import { namespaceT } from '../../i18n/i18n';
 import {
   hasGoogleOAuthConfig,
   type LoginAuthSuccessHandler,
@@ -39,11 +40,12 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
       setSocialLoading(null);
       return;
     }
+    const t = namespaceT('auth');
     const idToken = googleResponse.authentication?.idToken
       ?? (typeof googleResponse.params?.id_token === 'string' ? googleResponse.params.id_token : null);
     if (!idToken) {
       setSocialLoading(null);
-      setErrorMsg('Google sign-in failed: Unable to get identity token.');
+      setErrorMsg(t('errors.googleFailed', { message: t('errors.googleTokenUnavailable') }));
       return;
     }
     void (async () => {
@@ -51,7 +53,7 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
         const result = await loginWithGoogleIdToken(idToken);
         onAuthSuccess(result, 'google', 'login_complete_google');
       } catch (error) {
-        setErrorMsg(`Google sign-in failed: ${(error as Error).message}`);
+        setErrorMsg(t('errors.googleFailed', { message: (error as Error).message }));
       } finally {
         setSocialLoading(null);
       }
@@ -60,8 +62,9 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
 
   const handleGoogleSignIn = async () => {
     if (socialLoading || isSubmitting) return;
+    const t = namespaceT('auth');
     if (!googleRequest) {
-      setErrorMsg('Google sign-in unavailable. Configure Google OAuth client IDs.');
+      setErrorMsg(t('errors.googleNotConfigured'));
       return;
     }
     setSocialLoading('google');
@@ -71,15 +74,16 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
       if (response.type !== 'success') setSocialLoading(null);
     } catch (error) {
       setSocialLoading(null);
-      setErrorMsg(`Google sign-in failed: ${(error as Error).message}`);
+      setErrorMsg(t('errors.googleFailed', { message: (error as Error).message }));
     }
   };
 
   const handleAppleSignIn = async () => {
     if (socialLoading || isSubmitting) return;
+    const t = namespaceT('auth');
     const available = await AppleAuthentication.isAvailableAsync();
     if (!available) {
-      setErrorMsg('Apple sign-in is only available on supported iOS devices.');
+      setErrorMsg(t('errors.appleUnavailable'));
       return;
     }
     setSocialLoading('apple');
@@ -90,13 +94,13 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ] });
-      if (!credential.identityToken) throw new Error('Missing Apple identity token');
+      if (!credential.identityToken) throw new Error(t('errors.appleTokenMissing'));
       const result = await loginWithAppleIdentityToken(credential.identityToken);
       onAuthSuccess(result, 'apple', 'login_complete_apple');
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code !== 'ERR_REQUEST_CANCELED') {
-        setErrorMsg(`Apple sign-in failed: ${(error as Error).message}`);
+        setErrorMsg(t('errors.appleFailed', { message: (error as Error).message }));
       }
     } finally {
       setSocialLoading(null);

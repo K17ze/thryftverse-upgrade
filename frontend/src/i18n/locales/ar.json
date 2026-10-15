@@ -21,7 +21,8 @@
       "bid": "مزايدة",
       "sell": "بيع",
       "ok": "حسناً",
-      "confirm": "تأكيد"
+      "confirm": "تأكيد",
+      "verify": "تحقّق"
     },
     "states": {
       "loading": "جارٍ التحميل...",
@@ -1981,6 +1982,59 @@
       "processing": "جارٍ المعالجة",
       "loadError": "تعذّر تحميل هذه الصورة.",
       "retry": "حاول مرة أخرى"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "المتابعة عبر Apple",
+      "continueWithGoogle": "المتابعة عبر Google",
+      "appleHint": "المصادقة باستخدام معرّف Apple الخاص بك",
+      "googleHint": "المصادقة باستخدام حساب Google الخاص بك",
+      "orContinueWith": "أو المتابعة عبر",
+      "passkeyAction": "استخدام مفتاح المرور",
+      "passkeyLabel": "تسجيل الدخول باستخدام مفتاح المرور",
+      "passkeyHint": "استخدم Face ID أو Touch ID أو مفتاح أمان لتسجيل الدخول",
+      "signUpWithEmail": "التسجيل باستخدام البريد الإلكتروني",
+      "signUpHint": "يفتح شاشة التسجيل",
+      "loginExisting": "لديك حساب بالفعل؟ سجّل الدخول",
+      "loginExistingLabel": "تسجيل الدخول إلى حساب موجود",
+      "loginHint": "يفتح شاشة تسجيل الدخول",
+      "createAccount": "إنشاء حساب",
+      "newToApp": "جديد على Thryftverse؟",
+      "magicLinkLoading": "جارٍ تسجيل دخولك من رابط البريد الإلكتروني…",
+      "sessionExpired": "تم تسجيل خروجك — انتهت صلاحية جلستك. سجّل الدخول مجددًا للمتابعة.",
+      "dismissError": "تجاهل الخطأ",
+      "dismissErrorHint": "يمسح خطأ تسجيل الدخول لتتمكن من المحاولة مرة أخرى."
+    },
+    "legal": {
+      "terms": "الشروط",
+      "privacy": "سياسة الخصوصية",
+      "line": "بالمتابعة، أنت توافق على {{terms}} و{{privacy}} لدينا."
+    },
+    "twoFactor": {
+      "title": "مطلوب المصادقة ثنائية العوامل",
+      "body": "أدخل الرمز من تطبيق المصادقة لديك لإكمال تسجيل الدخول.",
+      "recoveryLabel": "رمز الاستعادة",
+      "authenticatorLabel": "رمز المصادقة",
+      "useRecovery": "استخدام رمز الاستعادة",
+      "useRecoveryHint": "استخدام رمز الاستعادة بدلاً من ذلك",
+      "useAuthenticator": "استخدام رمز المصادقة",
+      "useAuthenticatorHint": "استخدام رمز المصادقة بدلاً من ذلك",
+      "verifyLabel": "التحقق من رمز العاملين",
+      "verifyHint": "يرسل رمز العاملين لديك ويكمل تسجيل الدخول",
+      "cancelHint": "يغلق طلب العاملين ويعيدك إلى شاشة تسجيل الدخول",
+      "recoveryRequired": "أدخل رمز الاستعادة الخاص بك.",
+      "authenticatorRequired": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة لديك.",
+      "verifyFailed": "تعذّر التحقق من رمز العاملين."
+    },
+    "errors": {
+      "googleTokenUnavailable": "تعذّر الحصول على رمز هوية Google.",
+      "googleNotConfigured": "تسجيل الدخول عبر Google غير متاح. اضبط معرّفات عميل Google OAuth في بيئة Expo لديك.",
+      "appleUnavailable": "تسجيل الدخول عبر Apple متاح فقط على أجهزة iOS المدعومة.",
+      "appleTokenMissing": "رمز هوية Apple مفقود",
+      "appleFailed": "فشل تسجيل الدخول عبر Apple: {{message}}",
+      "googleFailed": "فشل تسجيل الدخول عبر Google: {{message}}",
+      "magicLinkFailed": "فشل رابط البريد: {{message}}"
     }
   }
 }

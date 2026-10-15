@@ -21,7 +21,8 @@
       "bid": "Dar lance",
       "sell": "Vender",
       "ok": "OK",
-      "confirm": "Confirmar"
+      "confirm": "Confirmar",
+      "verify": "Verificar"
     },
     "states": {
       "loading": "Carregando...",
@@ -1981,6 +1982,59 @@
       "processing": "Processando",
       "loadError": "Não foi possível carregar esta imagem.",
       "retry": "Tentar novamente"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Continuar com a Apple",
+      "continueWithGoogle": "Continuar com o Google",
+      "appleHint": "Autenticar com o seu ID Apple",
+      "googleHint": "Autenticar com a sua conta Google",
+      "orContinueWith": "ou continuar com",
+      "passkeyAction": "Usar chave de acesso",
+      "passkeyLabel": "Entrar com uma chave de acesso",
+      "passkeyHint": "Use Face ID, Touch ID ou uma chave de segurança para entrar",
+      "signUpWithEmail": "Criar conta com e-mail",
+      "signUpHint": "Abre a tela de cadastro",
+      "loginExisting": "Já tem uma conta? Entre",
+      "loginExistingLabel": "Entrar em uma conta existente",
+      "loginHint": "Abre a tela de entrada",
+      "createAccount": "Criar conta",
+      "newToApp": "Novo no Thryftverse?",
+      "magicLinkLoading": "Entrando pelo link do seu e-mail…",
+      "sessionExpired": "Você saiu — sua sessão expirou. Entre novamente para continuar.",
+      "dismissError": "Descartar erro",
+      "dismissErrorHint": "Remove o erro de entrada para que você possa tentar novamente."
+    },
+    "legal": {
+      "terms": "termos",
+      "privacy": "política de privacidade",
+      "line": "ao continuar, você aceita nossos {{terms}} e nossa {{privacy}}."
+    },
+    "twoFactor": {
+      "title": "Autenticação de dois fatores necessária",
+      "body": "Digite o código do seu aplicativo de autenticação para continuar.",
+      "recoveryLabel": "Código de recuperação",
+      "authenticatorLabel": "Código do autenticador",
+      "useRecovery": "Usar código de recuperação",
+      "useRecoveryHint": "Usar o código de recuperação em vez disso",
+      "useAuthenticator": "Usar código do autenticador",
+      "useAuthenticatorHint": "Usar o código do autenticador em vez disso",
+      "verifyLabel": "Verificar o código de dois fatores",
+      "verifyHint": "Envia seu código de dois fatores e continua o login",
+      "cancelHint": "Descarta o pedido de dois fatores e volta para a tela de entrada",
+      "recoveryRequired": "Digite seu código de recuperação.",
+      "authenticatorRequired": "Digite o código de 6 dígitos do seu aplicativo de autenticação.",
+      "verifyFailed": "Não foi possível verificar o código de dois fatores."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Não foi possível obter o token de identidade do Google.",
+      "googleNotConfigured": "Entrada com o Google indisponível. Configure os IDs de cliente OAuth do Google no seu ambiente Expo.",
+      "appleUnavailable": "A entrada com a Apple está disponível apenas em dispositivos iOS compatíveis.",
+      "appleTokenMissing": "Token de identidade da Apple ausente",
+      "appleFailed": "Falha ao entrar com a Apple: {{message}}",
+      "googleFailed": "Falha ao entrar com o Google: {{message}}",
+      "magicLinkFailed": "O link mágico falhou: {{message}}"
     }
   }
 }

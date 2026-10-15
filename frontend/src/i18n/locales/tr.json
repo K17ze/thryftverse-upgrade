@@ -21,7 +21,8 @@
       "bid": "Teklif ver",
       "sell": "Sat",
       "ok": "Tamam",
-      "confirm": "Onayla"
+      "confirm": "Onayla",
+      "verify": "Doğrula"
     },
     "states": {
       "loading": "Yükleniyor...",
@@ -1981,6 +1982,59 @@
       "processing": "İşleniyor",
       "loadError": "Bu görüntü yüklenemedi.",
       "retry": "Yeniden dene"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "continueWithApple": "Apple ile devam et",
+      "continueWithGoogle": "Google ile devam et",
+      "appleHint": "Apple Kimliğinizle doğrulayın",
+      "googleHint": "Google hesabınızla doğrulayın",
+      "orContinueWith": "ya da şununla devam et",
+      "passkeyAction": "Geçiş anahtarı kullan",
+      "passkeyLabel": "Geçiş anahtarıyla oturum aç",
+      "passkeyHint": "Oturum açmak için Face ID, Touch ID veya güvenlik anahtarı kullanın",
+      "signUpWithEmail": "E-posta ile kaydol",
+      "signUpHint": "Kayıt ekranını açar",
+      "loginExisting": "Zaten bir hesabınız var mı? Oturum açın.",
+      "loginExistingLabel": "Mevcut hesaba giriş yap",
+      "loginHint": "Giriş ekranını açar",
+      "createAccount": "Hesap oluştur",
+      "newToApp": "Thryftverse’de yeni misiniz?",
+      "magicLinkLoading": "E-posta bağlantınız üzerinden oturum açılıyor…",
+      "sessionExpired": "Oturumunuz kapandı — oturum süresi doldu. Devam etmek için yeniden giriş yapın.",
+      "dismissError": "Hatayı kapat",
+      "dismissErrorHint": "Giriş hatasını kaldırır, böylece yeniden deneyebilirsiniz."
+    },
+    "legal": {
+      "terms": "şartlar",
+      "privacy": "gizlilik politikası",
+      "line": "devam ederek {{terms}} ve {{privacy}} kabul etmiş olursunuz."
+    },
+    "twoFactor": {
+      "title": "İki adımlı doğrulama gerekli",
+      "body": "Oturum açmayı sürdürmek için doğrulayıcı uygulamanızdaki kodu girin.",
+      "recoveryLabel": "Kurtarma kodu",
+      "authenticatorLabel": "Doğrulayıcı kodu",
+      "useRecovery": "Kurtarma kodu kullan",
+      "useRecoveryHint": "Bunun yerine kurtarma kodunu kullan",
+      "useAuthenticator": "Doğrulayıcı kodu kullan",
+      "useAuthenticatorHint": "Bunun yerine doğrulayıcı kodunu kullan",
+      "verifyLabel": "İki adımlı kodu doğrula",
+      "verifyHint": "İki adımlı kodunuzu gönderir ve oturum açmayı sürdürür",
+      "cancelHint": "İki adımlı istemini kapatır ve giriş ekranına döner",
+      "recoveryRequired": "Kurtarma kodunuzu girin.",
+      "authenticatorRequired": "Doğrulayıcı uygulamanızdaki 6 haneli kodu girin.",
+      "verifyFailed": "İki adımlı kod doğrulanamadı."
+    },
+    "errors": {
+      "googleTokenUnavailable": "Google kimlik belirteci alınamadı.",
+      "googleNotConfigured": "Google ile oturum açma kullanılamıyor. Expo ortamınızda Google OAuth istemci Kimliklerini yapılandırın.",
+      "appleUnavailable": "Apple ile oturum açma yalnızca desteklenen iOS cihazlarda kullanılabilir.",
+      "appleTokenMissing": "Apple kimlik belirteci eksik",
+      "appleFailed": "Apple ile oturum açma başarısız: {{message}}",
+      "googleFailed": "Google ile oturum açma başarısız: {{message}}",
+      "magicLinkFailed": "Sihirli bağlantı başarısız: {{message}}"
     }
   }
 }

@@ -21,10 +21,15 @@ declare module 'i18next' {
       translation: typeof EN_TRANSLATIONS;
       common: (typeof flattenedResources)['common'];
       home: (typeof flattenedResources)['home'];
+      feed: (typeof flattenedResources)['feed'];
+      share: (typeof flattenedResources)['share'];
+      browse: (typeof flattenedResources)['browse'];
+      filters: (typeof flattenedResources)['filters'];
       search: (typeof flattenedResources)['search'];
       profile: (typeof flattenedResources)['profile'];
       listing: (typeof flattenedResources)['listing'];
       messaging: (typeof flattenedResources)['messaging'];
+      offers: (typeof flattenedResources)['offers'];
       settings: (typeof flattenedResources)['settings'];
       commerce: (typeof flattenedResources)['commerce'];
       myProfile: (typeof flattenedResources)['myProfile'];
@@ -44,6 +49,8 @@ declare module 'i18next' {
       creator: (typeof flattenedResources)['creator'];
       visualSearch: (typeof flattenedResources)['visualSearch'];
       walletFx: (typeof flattenedResources)['walletFx'];
+      closet: (typeof flattenedResources)['closet'];
+      auth: (typeof flattenedResources)['auth'];
     };
   }
 }

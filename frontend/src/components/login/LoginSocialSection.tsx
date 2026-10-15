@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { createLoginScreenStyles } from './loginScreenStyles';
 
@@ -27,6 +28,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
   onGoogleSignIn,
 }) => {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   const disabled = !!socialLoading || isSubmitting;
 
@@ -39,7 +41,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
           alternative. Full-width labeled buttons, not icon circles. */}
       <View style={styles.socialDivider}>
         <View style={styles.socialDividerLine} />
-        <Text style={styles.socialDividerText} maxFontSizeMultiplier={1.3}>or continue with</Text>
+        <Text style={styles.socialDividerText} maxFontSizeMultiplier={1.3}>{t('signIn.orContinueWith')}</Text>
         <View style={styles.socialDividerLine} />
       </View>
 
@@ -50,15 +52,15 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
           onPress={onAppleSignIn}
           disabled={disabled}
           accessibilityRole="button"
-          accessibilityLabel="Continue with Apple"
-          accessibilityHint="Sign in using your Apple ID"
+          accessibilityLabel={t('signIn.continueWithApple')}
+          accessibilityHint={t('signIn.appleHint')}
         >
           {socialLoading === 'apple' ? (
             <ActivityIndicator color={colors.textPrimary} size="small" />
           ) : (
             <>
               <Ionicons name="logo-apple" size={20} color={colors.textPrimary} />
-              <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Continue with Apple</Text>
+              <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithApple')}</Text>
             </>
           )}
         </AnimatedPressable> : null}
@@ -70,15 +72,15 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
             onPress={onGoogleSignIn}
             disabled={disabled}
             accessibilityRole="button"
-            accessibilityLabel="Continue with Google"
-            accessibilityHint="Sign in using your Google account"
+            accessibilityLabel={t('signIn.continueWithGoogle')}
+            accessibilityHint={t('signIn.googleHint')}
           >
             {socialLoading === 'google' ? (
               <ActivityIndicator color={colors.textPrimary} size="small" />
             ) : (
               <>
                 <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
-                <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Continue with Google</Text>
+                <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithGoogle')}</Text>
               </>
             )}
           </AnimatedPressable>

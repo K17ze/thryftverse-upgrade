@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import Reanimated, { FadeInUp, FadeOutUp, Layout } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { createLoginScreenStyles } from './loginScreenStyles';
@@ -23,6 +24,7 @@ export const LoginStatusFooter: React.FC<LoginStatusFooterProps> = ({
   onSignUpPress,
 }) => {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   const reducedMotionEnabled = useReducedMotion();
 
@@ -61,16 +63,16 @@ export const LoginStatusFooter: React.FC<LoginStatusFooterProps> = ({
       )}
 
       <View style={styles.switchRow}>
-        <Text style={styles.switchText} maxFontSizeMultiplier={1.3}>New to Thryftverse?</Text>
+        <Text style={styles.switchText} maxFontSizeMultiplier={1.3}>{t('signIn.newToApp')}</Text>
         <AnimatedPressable
           style={styles.switchLinkTarget}
           onPress={onSignUpPress}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Create account"
-          accessibilityHint="Opens the sign-up screen"
+          accessibilityLabel={t('signIn.createAccount')}
+          accessibilityHint={t('signIn.signUpHint')}
         >
-          <Text style={styles.switchLink} maxFontSizeMultiplier={1.3}>Create account</Text>
+          <Text style={styles.switchLink} maxFontSizeMultiplier={1.3}>{t('signIn.createAccount')}</Text>
         </AnimatedPressable>
       </View>
     </View>
