@@ -2333,3 +2333,151 @@ rendered-component tests in thirteen languages, and it has **not been seen on a 
 any language, at any font scale, or right-to-left in Arabic**. German and Russian labels
 on the OTP and magic-link request buttons, and the two-line `twoFactorContinue` message,
 are the places a real device would be checked first.
+
+## 15 October 2026 — round 39: what a shipped resource table actually contains, and the password-reset journey
+
+Two changesets shipped. The first is a research result that changes what several later rounds
+should be aiming at. The second is the last screen in the sign-in path that had no translation
+wiring at all.
+
+### A. The REA thread went past the file tree, into `resources.arsc`
+
+The October-13 pass read the extracted APK trees. That method has a wall, and this pass found it:
+**a shipped Android app contains no `values/` directory.** Every string, colour, dimension and
+plural is compiled into one binary table. Reading trees can therefore never see an app's language
+footprint — which is exactly why that pass reported `values-* variants: 0` for Depop, Pinterest and
+eBay. It was true of the tree and false of the app.
+
+Three measurement defects had to be found before anything could be read:
+
+| what it looked like | what it actually was |
+| --- | --- |
+| "0 resource directories, 0 files" for all five targets | the evidence JSONs were written by a PowerShell redirect and are UTF‑16LE with a BOM |
+| 0 typed resource blocks; a package count equal to the file size | the table chunk's `size` spans the whole file. The record count sits after the chunk header, and packages are *sub*-chunks walked from `tableHeaderSize` |
+| locale fields decoded as UTF‑16, no locales found | a `ResTable_type` block is header(8) id(1) flags(1) reserved(2) entryCount(4) entriesStart(4), then a **64-byte configuration at offset 20**. Language and region are 4 raw ASCII bytes at +8/+10; density is a uint16 at +14 |
+
+The offsets were established by prediction rather than guessing. The `split_config.en` table had to
+contain exactly one language, and did. The `split_config.xxhdpi` table had to contain density
+buckets, and did (240/320/480/640). The remaining fields were then corroborated against a second,
+independent reading of the same artifacts — the `-vNN`, `-swNNNdp` and `-wNNNdp` directory names —
+which agreed on specific unusual numbers (444, 840, 720). One field mapping was wrong at first and
+was corrected: the byte at +24 is the API level (Android 24–36 across these apps), not an
+orientation. The orientation and layout-direction fields around +22/+25 remain unresolved, so the
+document makes no claim about which tables carry landscape or RTL configurations.
+
+What was measured (`docs/research/uiux-parity-2026-10/119-rea-shipped-resource-configuration-2026-10-15.md`,
+records in `.flagship/oct13-rea/arsc-measurements-2026-10-15.json`):
+
+- **An app's languages are not in the app.** No base table contains a single language-qualified
+  resource. Depop's English split carries nine English variants (en, en-AU, en-CA, **en-GB**, en-IN,
+  en-NZ, en-SG, en-US, en-XC), eBay's seven (including en-GB, en-IE, en-CA), Pinterest's three.
+  Thryftverse ships one `en`, and its i18n runtime is configured `load: 'languageOnly'`, which
+  discards the region a device reports — in an app whose core screens are money, bids and shipping.
+- **Parameterised copy is what the references actually do.** Substitution-bearing share of
+  sentence-like strings: eBay 15.8%, Pinterest 18.8%, Depop 19.1%. Ours: 302 of 2,400 English
+  catalogue leaves, **12.6%**, and only 84 carry a count. This is the same defect the plural
+  measurement found this week, seen from the other side.
+- **Adaptation is expressed as named size bands.** eBay ships eleven layout variants
+  (`w444dp`, `w480dp`, `w600dp`, `w600dp-h900dp`, `w840dp`, `sw600dp`, `sw720dp`, `land`,
+  `watch`) and the same numbers appear inside its compiled table. Pinterest ships `sw600dp-land`,
+  `sw600dp-port` and **`layout-ldrtl-v17`** — an RTL-specific layout. Our app ships no layout
+  variant of any kind: 145 files read `useWindowDimensions`, 92 declare a `maxWidth`, and
+  right-to-left is one process-wide flag whose own comment says it needs an app restart. No test in
+  the suite renders anything right-to-left.
+- **Our own resource table is heavier than theirs and none of it is ours.** Our debug APK's
+  `resources.arsc` is 6,298,160 bytes with 424 typed configuration blocks and about 120
+  language-qualified configurations — every one of them belonging to React Native, Expo or an
+  Android library. Not one of our 2,400 English sentences is in it. Pinterest's base table is
+  6,221,040 bytes; eBay's 3,042,748 with 109 blocks.
+
+Directives taken from it, in order: region-aware money and date formatting; finish the plural
+repair; one named width-band module shared by the grid, detail and editor surfaces; treat
+right-to-left as a designed case with a test rather than a global flag; and measure the resource
+weight we carry (`check:bundle-size` was already an open operator item — this explains why it
+matters).
+
+### B. The password-reset screen
+
+`ForgotPasswordScreen.tsx` (225 lines) had no translation hook and wrote every sentence it could
+show as a literal: the display heading, the instruction, both validation errors, the send failure,
+the resend confirmation and failure, both button labels, both busy states, the field label and
+placeholder, and an accessibility label duplicating the visible button title.
+
+The measuring script ran thirteen passes over it and found 8 distinct findings. It also produced a
+finding about itself: the pass written as `set[A-Za-z]*Error(` matched a hypothetical
+`setPasswordError(` and silently missed `setErrorMsg(`, which is the name this file actually uses.
+That is the fifth time in this lane that a measurement narrower than the defect class under-reported
+it, and the test written afterwards states that in its own comment.
+
+Catalogue work:
+
+| | count |
+| --- | --- |
+| new keys (`auth.reset.*`) | 13 |
+| languages | 13 |
+| strings written | 169 |
+| sentences reused instead of translated again | 3 (`login.emailLabel`, `login.emailPlaceholder`, `validation.emailInvalid` — identical wording already in the catalogue) |
+| deliberate unification | 1 |
+
+The unification is the one place where this round changed English wording, so it is named rather
+than allowed through. An empty email on this screen said "Enter your email address." while the
+sign-in screen directly in front of it said "Email is required." — same field, same failure, two
+sentences inside one flow. It now says what the flow says, which is also a text suggestion rather
+than a bare statement (WCAG 2.2 SC 3.3.3). `passwordResetCopy.test.ts` asserts the old wording is
+absent and the new one present, so the decision cannot later be read as drift.
+
+Accessibility changes on this screen, all of them attributable to a named rule:
+
+- the resend button's `accessibilityLabel` override removed — `AppButton` already labels from the
+  visible title, and a label that differs from it is what WCAG 2.5.3 Label in Name exists to
+  prevent. The hint stays.
+- the "we have sent it to `{{email}}`" confirmation became a polite live region, so the result of
+  the action is announced (SC 4.1.3), matching the resend message beside it.
+- the heading no longer carries a break chosen for English (`Reset{'\n'}Password`). A break
+  position is a layout decision no other language shares, and every other heading in this flow is
+  one translated string that wraps naturally. It takes a header role and a font-scale cap like the
+  sign-in heading instead. **This changes the screen's appearance in English** — the reset title is
+  now one line where it was two. It is recorded as a consequence, not presented as an improvement.
+
+One defect found and deliberately not fixed: the Chinese catalogue mixes registers —
+`login.emailPlaceholder` says 你, `login.otpSent` says 您, in the same screen the user reaches from
+this one. New copy standardises on 你 to match the field labels in this flow. The older string was
+left alone rather than edited inside a round that is about a different screen; it is on the list.
+
+### Gates
+
+| gate | result |
+| --- | --- |
+| `tsc --noEmit` | exit 0 |
+| full suite | 221 files, 3,517 passed, 2 skipped (100 of them new) |
+| `check-i18n-usage` | PASSED; this screen is not in its 194-item hardcoded-copy class |
+| `i18n:parity` | unchanged at 9,868 missing lookups across the twelve non-English catalogues. The 13 new keys land in all 13 and add nothing to the gap |
+| staged catalogue diff | +15 / −0 for each of the thirteen files: nothing existing was modified anywhere |
+| `lint:design-tokens` | passes (one pre-existing warning in `DrawingWorkspaceAdapter.tsx:113`) |
+| `check:visual-gates` | P0 14 — unchanged, pre-existing |
+| `check:domain-imports` | OK |
+| eslint | clean on the new test file; in the screen only prop tokens (`variant`, `size`, `keyboardType`, `autoCapitalize`, live-region attributes) and the pre-existing `useNavigation<any>` |
+
+### Not verified anywhere
+
+No device is connected and none was used. The Arabic, Cyrillic, CJK, Devanagari and Indic rendering
+of this screen has not been seen. Its behaviour under right-to-left has not been seen. Its layout
+at large font scales, and whether the now-single-line heading fits at display size on a narrow
+phone, have not been seen. The suite proves the strings resolve; it does not prove the screen looks
+right.
+
+### What this round's tooling found for later rounds
+
+- The plural inventory is worse than the earlier count said. Nine plural bases exist in the English
+  catalogue. Seven are absent from all twelve other catalogues. `liveShopping.sections.replay`
+  ("`{{count}}` replays") is present in Arabic only for `one`/`other` when Arabic can ask for
+  `one`, `two`, `few`, `many`, `other`, and in Russian only for `one` when Russian needs
+  `one`/`few`/`many`.
+- `measure-reset-and-plurals.cjs` reports a missing `_other` fallback for languages whose grammar
+  never produces `other` (Russian for `passwordMin`): it filters the categories it checks down to
+  the reachable set, so it cannot see the fallback it is looking for. The claim it makes about
+  `auth.validation.passwordMin` in Russian is wrong; that catalogue does have the fallback. The tool
+  needs that corrected before its output is quoted again.
+- Next screens in the same journey: `SignUpScreen.tsx` (766 lines, no translation hook) and
+  `SignupWallSheet.tsx` / `useSignupWall.tsx`, which is the sign-in wall the reference apps all
+  ship and which is reached from many places at once.
