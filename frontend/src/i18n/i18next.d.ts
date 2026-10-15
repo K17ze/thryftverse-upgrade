@@ -42,6 +42,9 @@ declare module 'i18next' {
       aiAgent: (typeof flattenedResources)['aiAgent'];
       algorithm: (typeof flattenedResources)['algorithm'];
       aiListing: (typeof flattenedResources)['aiListing'];
+      notifications: (typeof flattenedResources)['notifications'];
+      liveSeller: (typeof flattenedResources)['liveSeller'];
+      support: (typeof flattenedResources)['support'];
       report: (typeof flattenedResources)['report'];
       appeal: (typeof flattenedResources)['appeal'];
       coOwn: (typeof flattenedResources)['coOwn'];
