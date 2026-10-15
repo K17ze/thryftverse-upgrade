@@ -154,22 +154,20 @@ function isTitleDescriptive(title: string): boolean {
 }
 
 /**
- * Strips a leading brand name from a title to avoid duplication.
- * e.g. brand="Yves Saint Laurent", title="Yves Saint Laurent Sweater" → "Sweater"
+ * Finds the brand as complete words, including after an authored qualifier
+ * such as "Vintage". Substrings such as Gap in "Gaping" are not matches.
  */
-function stripLeadingBrand(title: string, brand: string): string {
-  const trimmedTitle = title.trim();
-  const trimmedBrand = brand.trim();
-  if (!trimmedBrand) return trimmedTitle;
-
-  // Check if title starts with brand (case-insensitive)
-  const lowerTitle = trimmedTitle.toLowerCase();
-  const lowerBrand = trimmedBrand.toLowerCase();
-  if (lowerTitle.startsWith(lowerBrand)) {
-    const remainder = trimmedTitle.slice(trimmedBrand.length).trim();
-    return remainder || trimmedTitle; // If remainder is empty, keep full title
+function titleContainsBrand(title: string, brand: string): boolean {
+  const normalizedTitle = title.toLowerCase().replace(/\s+/g, ' ');
+  const normalizedBrand = brand.toLowerCase().replace(/\s+/g, ' ');
+  let index = normalizedTitle.indexOf(normalizedBrand);
+  while (index !== -1) {
+    const before = normalizedTitle.slice(0, index).at(-1) ?? '';
+    const after = normalizedTitle.slice(index + normalizedBrand.length, index + normalizedBrand.length + 1);
+    if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) return true;
+    index = normalizedTitle.indexOf(normalizedBrand, index + 1);
   }
-  return trimmedTitle;
+  return false;
 }
 
 /**
@@ -190,18 +188,10 @@ export function synthesizeListingIdentity(listing: Listing): { primary: string; 
 
   // Strategy 1: brand + title (deduplicated)
   if (brand && isTitleDescriptive(title)) {
-    const productPart = stripLeadingBrand(title, brand);
-    // If the title IS just the brand name (no product part after stripping),
-    // use category noun as the product description
-    if (productPart === title) {
-      // Title doesn't start with brand — combine them
-      return { primary: `${brand} ${productPart}` };
+    if (title.toLowerCase() === brand.toLowerCase()) {
+      return { primary: `${brand} ${categoryNoun(subcategory, category)}` };
     }
-    if (productPart.length > 0) {
-      return { primary: `${brand} ${productPart}` };
-    }
-    // Title was just the brand name — add category noun
-    return { primary: `${brand} ${categoryNoun(subcategory, category)}` };
+    return { primary: titleContainsBrand(title, brand) ? title : `${brand} ${title}` };
   }
 
   // Strategy 2: brand exists but title is generic — brand + category noun
