@@ -440,6 +440,7 @@ const audit = {
   wrongNamespace: [],
   hardcodedA11y: [],
   hardcodedVisible: [],
+  unbackedNamespace: [],
   assembledA11y: [],
 };
 
@@ -477,6 +478,19 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
   if (!literalCall.test(src)) continue;
   audit.filesRead += 1;
   const reachable = reachableNamespaces(src);
+
+  /**
+   * A file whose translation scope names a namespace no catalogue provides. This is the cause behind
+   * a whole class of symptoms that have been reported as missing strings: when the scope itself is
+   * absent, *every* key call in it resolves to its own name, so the UI prints `liveSeller.lotPanel`
+   * and the tests fail on rendered key names. Counting it per key describes a thousand defects;
+   * counting it per (file, namespace) names one. It is also what made the audit throw last round -
+   * the lookup asked a namespace set derived from the source for a table derived from en.json, and
+   * the two disagreed.
+   */
+  for (const ns of reachable) {
+    if (!namespaceNames.has(ns)) audit.unbackedNamespace.push({ file: rel, ns });
+  }
   if (reachable.size === 0) audit.noNamespaceInScope.push(rel);
   // A file that reaches only the legacy namespace resolves its keys against the
   // flat table in src/i18n/index.ts. That is not a broken lookup, but the
@@ -664,6 +678,12 @@ const a11yAssembled = uniqueBy(audit.assembledA11y, (r) => `${r.file}:${r.line}:
 const visibleCopyFindings = uniqueBy(audit.hardcodedVisible, (r) => `${r.file}:${r.line}:${r.prop}:${r.text}`);
 const visibleFiles = new Set(visibleCopyFindings.map((r) => r.file));
 const visibleCallable = visibleCopyFindings.filter((r) => r.key && !r.unreachable);
+const unbacked = uniqueBy(audit.unbackedNamespace, (r) => `${r.file}|${r.ns}`);
+const unbackedByName = new Map();
+for (const item of unbacked) {
+  if (!unbackedByName.has(item.ns)) unbackedByName.set(item.ns, []);
+  unbackedByName.get(item.ns).push(item.file);
+}
 const a11yFiles = new Set(a11yCopy.map((r) => r.file));
 const a11yCallable = a11yCopy.filter((r) => r.key && !r.unreachable);
 const a11yMisplaced = a11yCopy.filter((r) => r.key && r.unreachable);
@@ -720,6 +740,7 @@ if (process.argv.includes('--json')) {
     dynamic: audit.dynamic,
     hardcodedAccessibilityCopy: a11yCopy,
     hardcodedVisibleCopy: visibleCopyFindings,
+    unbackedNamespaces: unbacked,
     assembledAccessibilityCopy: a11yAssembled,
     filesReadingOnlyTheLegacyCatalogue: [...new Set(audit.legacyOnly)].sort(),
     filesWithNoNamespaceInScope: audit.noNamespaceInScope,
@@ -742,6 +763,10 @@ try {
   console.log(`measured: the working tree, ${dirty.length} paths differ from HEAD` + (touched.length ? ', including the English catalogue itself - counts here are transient' : ''));
 } catch {
   console.log('measured: the working tree (git status unavailable)');
+}
+console.log('unbacked-namespace - the file reaches a namespace no catalogue provides, so every key call in it resolves to its own name: ' + unbacked.length + ' (file, namespace) pairs across ' + unbackedByName.size + ' namespaces');
+for (const [ns, files] of [...unbackedByName.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 8)) {
+  console.log(`  ${ns}  ${files.length} ${files.length === 1 ? 'file' : 'files'}` + (files.length > 6 ? '' : ': ') + files.slice(0, 6).join(', ') + (files.length > 6 ? ', …' : ''));
 }
 console.log('  of which ' + legacyCount + " in the legacy '" + DEFAULT_NS + "' namespace from src/i18n/index.ts");
 console.log('Scanned ' + audit.filesRead + ' source files: ' + audit.staticReferences + ' static key references, ' + audit.dynamic.length + ' built at runtime.');
