@@ -1823,3 +1823,118 @@ fails if the block never closes.
 - 66 of the 106 `FlagshipState` call sites still author their own English headline and body.
 - No native-device validation. ADB and the device (`63b57c28`) remain unavailable; the twelve
   visual-gate baselines are placeholders. Nothing in this round was seen on a screen.
+## 15 October 2026 — round 35: the publish review screen was printing its own internal key names, in every language, to every user
+
+**Commit:** `0c05dfdc` — `feat(i18n) the publish review screen was asking for 44 strings that
+existed nowhere, so it printed its own key names` — 14 files, +768 / −1.
+
+### The measurement that changed the target
+
+Rounds 32–34 worked on state-copy wording, and the round-33 log carried a figure forward: "44
+unresolved `t()` lookups tree-wide (PaymentsScreen 41, PostageScreen 24, MyListingsScreen 21,
+TradeScreen 18)". Taken at face value that points at four commerce screens. Capturing the gate's
+own report (`capture-dead-lookups.cjs`, `dead-lookups.txt`, `dead-lookups-raw.txt`) says something
+different and worse:
+
+```
+dead - no namespace in scope resolves it, and the call has no fallback: 44
+  - publish.review.captionErrorRequired   src/creator/publish/CreatorPublishReview.tsx
+  - publish.review.audienceLabel          src/creator/publish/CreatorPublishReview.tsx
+  … all 44, one file, one group, none of them present in any catalogue
+```
+
+The other numbers in that summary were a different column of the same report (`asks / repoint /
+write`, an advice table), not dead lookups ✓ Carrying them forward as "unresolved lookups" was
+wrong, and the log said so rather than keeping the tidier story.
+
+Why it matters more than English copy: with `fallbackLng: 'en'` there is nothing to fall back to
+when the key is absent in English too, so i18next returns the key. `PublishReview` — the last step
+before a creator publishes a Look, mounted by `CreatorPublishSheet` — rendered on screen:
+
+`publish.review.captionRequired` · `publish.review.captionCountLabel` ·
+`publish.review.audienceLabel` · `publish.review.audiencePublic` · `publish.review.publishTime` ·
+`publish.review.now` / `later` · `publish.review.saveDraft` · `publish.review.goesLive` ·
+`publish.review.offlineBanner`
+
+Every control on that step — caption, character counter, cover page selection, page preview,
+audience, replies, reactions, scheduling, draft saving, the offline notice. In **all** languages,
+including English. This is the clearest "not a finished product" signal found so far in this work,
+and it was invisible to `tsc`, to the test suite, and to every visual gate.
+
+### What was written
+
+44 strings authored in English, plus 12 translations: 572 strings. Twelve catalogues had no
+`creator` namespace at all — it exists in English only, 99 strings — so the group was created at the
+end of each file rather than appended to something existing. en.json's `creator` group is itself
+misindented as a top-level object at four spaces; the writer follows each file's own indentation
+instead of copying that defect or reformatting another lane's work.
+
+The copy was decided against evidence, not taste:
+
+| decision | source |
+| --- | --- |
+| Voice | the same namespace's existing strings: `publish.saveAsDraftHint` ("Keeps your work in the studio so you can publish it later"), `publish.publishNow`, `publish.lookIsScheduled` ("Your Look is scheduled and will go live at the time you chose") |
+| Caption placeholder | `messaging.captionPlaceholder` ("Add a caption…") — the app already had this wording elsewhere |
+| "Only you can see this Look." | `backend/api/src/routes/looks.ts` → `canViewerAccessLook`: the creator always; everyone else only when `status='published' && visibility='public'` |
+| "Anyone can see this Look once it's published." | the same gate — public is not enough on its own, the look has to be published |
+| "Choose a time at least five minutes from now." | the component's own `AppDatePicker minDate={new Date(Date.now() + 5 * 60 * 1000)}` |
+| "You're offline. Publishing needs a connection." | the control is `disabled={isOffline}`, so the banner states what the disabled control means |
+| Keeping "Look" as the noun | the catalogues already do this: es "Crea tu primer Look", fr "Créez votre premier Look", pt "Nenhum Look ainda". ja/ko/ar/hi use their established loanwords (ルック, 룩, لوك, लुक); ru keeps the Latin term because "лук" is onion |
+
+### The gate that this closed
+
+```
+before:  i18n usage FAILED: 44 call(s) ask for a string the app cannot resolve.  [exit 1]
+after:   i18n usage PASSED: every key the app asks for resolves in a namespace it can reach.  [exit 0]
+```
+
+That gate has been failing at 44 across rounds 32–34 and is now green for the first time in this
+line of work.
+
+| gate | result |
+| --- | --- |
+| `node scripts/check-i18n-usage.mjs` | **44 → 0, PASSED** |
+| `npx tsc --noEmit` | exit 0 |
+| `npx vitest run --dir src` | 215 files, 3,360 passed, 2 skipped — includes two test files the concurrent lane added between my commits; this round adds 1 file and 16 cases |
+| `npm run i18n:parity` | unchanged at 10,296 — see below |
+| `npm run lint:design-tokens`, `check:domain-imports` | pass |
+| `npm run check:visual-gates` | unchanged at 14 P0 (12 placeholder baselines, 2 discovery a11y labels in the other lane) |
+
+Parity staying at 10,296 is not a failure to translate: these 44 strings did not exist in English
+either, so English gained them at the same moment as the twelve other languages. The gap that
+remains in this namespace is the 99 strings that already existed — roughly 1,188 of the 10,296
+missing keys, the largest single untranslated area measured so far.
+
+### A runtime fact worth knowing
+
+Three of these calls pass `{ count: … }`, which i18next treats as a plural request: it looks for
+`key_one` / `key_other` before the base key. The test proves the fallback works — `t('…
+captionCountLabel', { count: 7 })` returns "7 of 2,200 characters used" in English, German and
+Japanese, and `previewPage` with `{ index: 2, count: 5 }` returns real sentences in Mandarin and
+Spanish — so a base-only key is safe here. It is **not** correct plural *form* for Arabic or
+Russian, where "one page" and "five pages" take different wording. Plural variants are the next step
+for any counted string; this round records the boundary rather than pretending it was crossed.
+
+### Concurrency, stated plainly
+
+The concurrent lane is editing the same area right now — `CreatorPublishReview.tsx`,
+`CreatorPublishSheet.tsx`, `CreatorPublishStates.tsx`, the cutout renderer, and ~768 lines of new
+copy in `en.json`. `en.json` was therefore staged partially: `stage-my-part-of-en.cjs` rebuilds HEAD
+plus exactly this lane's 46 lines, asserts all 1,853 already-committed strings are unchanged, and
+asserts the other lane's entry is not included. Their work stays unstaged and theirs.
+
+### Still open, in priority order
+
+1. The creator namespace's 99 existing English-only strings — the largest untranslated block, and
+   now the reason the creator studio is English for twelve of thirteen languages.
+2. The same gate's other category: **194 hardcoded accessibility labels across 53 files**, of which
+   179 are wording no catalogue has and 14 exist only in a namespace the file cannot reach. Those
+   are screen-reader-only defects, invisible to every screenshot gate.
+3. Plural variants for counted strings (`_one` / `_other` / `_few`) where a language needs them.
+4. State-copy families still English-only and reached by nothing (conversations, messages, listings,
+   inventory, analytics, search, sellerHub, profile), the `wallet.empty` /
+   `commerce.wallet.noBalanceYet` duplicate, and the headline/body shape mismatch named in round 34.
+5. `AddBankAccountScreen` (9 authored strings) and `SyndicateOrderHistoryScreen` (6) still author
+   English at the call site.
+6. No native-device verification of any of this. ADB and the device are unavailable; the visual-gate
+   baselines are placeholders; nothing written here was looked at on a screen.
