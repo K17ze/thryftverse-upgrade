@@ -2481,3 +2481,151 @@ right.
 - Next screens in the same journey: `SignUpScreen.tsx` (766 lines, no translation hook) and
   `SignupWallSheet.tsx` / `useSignupWall.tsx`, which is the sign-in wall the reference apps all
   ship and which is reached from many places at once.
+
+## 15 October 2026 — round 40: a count reaching a user in the form their grammar uses, and the nine sentences that turned out to be a system
+
+### What was looked at
+
+Round 39's measurement pass produced an exact inventory of count-bearing sentences in the English
+catalogue: nine plural bases, seven of them absent from all twelve other languages. Before writing
+anything, each base was traced to the code that asks for it — because a plural form is only
+meaningful together with the number that reaches it.
+
+That trace found a defect none of the earlier auditing had described.
+
+`frontend/src/screens/LiveShoppingHomeScreen.tsx:544` asked for `t('sections.replays', { count })`.
+The catalogue holds a **non-plural** key at that name *and* a plural pair at `sections.replay_one` /
+`sections.replay_other`, in all thirteen languages. i18next resolves the exact name first, so the
+non-plural string was what rendered, at every count: one finished live event reads **"1 replays"** in
+English, "1 rediffusions" in French, "1 повторов" in Russian — and Russian is wrong twice there, in
+number agreement and in case. The correct forms had been sitting beside it, unused, in thirteen
+catalogues. A gate that checks "every key the app asks for resolves" passed it, because it did
+resolve. Nothing checked whether it resolved to the right form.
+
+### What was changed
+
+- The call site now asks for `t('sections.replay', { count })`, so i18next selects the category the
+  language's own plural rules produce.
+- `liveShopping.sections.replays` removed from all thirteen catalogues. It is not reachable any more
+  and would only mislead the next reader into re-creating the same bug.
+- `liveShopping.sections.replay_one` removed from zh, ja, ko, id. Those grammars have one category;
+  a form they can never select is dead data.
+- Five forms added for the replay rail: Arabic `two` (dual), `few` (3–10), `many` (11–99), and
+  Russian `few` (2–4) and `many` (5–20).
+- 50 authored forms for two sentences that are already localised everywhere else —
+  `messaging.orders.extensionRequestedBody` (a dispatch extension in a chat) and
+  `messaging.orders.repeatBuyer` (a seller-context chip) — across the twelve other languages,
+  including the Russian one/few/many noun agreements. English `repeatBuyer_one` carries no number
+  ("You've sold to this buyer before"); the translations follow the source rather than inserting a
+  count the source does not use.
+
+Total written: 55 strings. Total removed: 26 leaves (13 × `replays`, 4 × `replay_one`, plus the
+lines that carry a trailing comma when the last entry in an object goes — visible in the diff shape
+for zh/ja/ko/id as +3/−3).
+
+### The five that were deliberately not written
+
+`filters.sizes.savedCountToast`, `offers.likers.sendCta`, `offers.likers.subtitle`,
+`settings.resolutionCentre.openCount`, `settings.resolutionCentre.totalCount`. Each belongs to a
+feature that exists only in English on the screen that shows it: `offers.likers` has no group in the
+German catalogue at all; neither has the saved-sizes section; the Resolution Centre has a translated
+settings row and a translated screen title, and an untranslated body. Writing isolated plural forms
+there would move a parity number while a person still reads English across the rest of that screen.
+They are recorded as waiting for their screen, and the screen is the unit they will be done in.
+That is the second time this round's measurement reframed the obvious next task; the first was the
+lookup.
+
+### What was found about plural grammar, not about this repo
+
+- Arabic asks for five categories (1, 2, 3–10, 11–99, 100+ and 0). Russian asks for one, few (2–4)
+  and many (5–20), and 21 selects `one` — so the `_one` form must be correct at 21 and 101 too.
+  Spanish, French, Portuguese, Hindi and Turkish have `many` only from a million, which no count in
+  this app can reach, so requiring it would be writing dead data.
+- With a number as a placeholder rather than a spelled-out numeral, Arabic `few`/`many`/`other`
+  differ only in the agreement they imply. `{{count}} إعاداتٍ` (plural, 3–10) and
+  `{{count}} إعادةً` (singular accusative, 11–99 and 100+) are the two distinct forms the
+  distinction actually produces. The existing Arabic `_other` uses the plural form, which is not
+  what 100+ takes — recorded, not rewritten here, because changing an already-translated value is a
+  different decision from filling a gap, and it should be made with a correction tool rather than as
+  a side effect.
+- Russian `many` and `other` genuinely coincide for a placeholder count, and Turkish keeps the noun
+  singular after a number, so `_one` and `_other` can legitimately be the same string. A test that
+  demanded distinct strings per category would be measuring the wrong thing.
+
+### The durable gate this produced
+
+`frontend/src/__tests__/pluralFormCompleteness.test.ts` (42 assertions) turns the rule into an
+app-wide check rather than a fix for one screen:
+
+- for every count-bearing sentence, each language must hold a form for every category its own
+  `Intl.PluralRules` produces over the counts this app can produce (1, 2, 3–8, 10–12, 20–24, 100,
+  101, 102, 111, 999, 1000), plus `_other` — the fallback i18next actually reaches, since its own
+  fallback is English, not `_other`;
+- no language may hold a form its grammar cannot select;
+- no language may hold a plural sentence English does not have;
+- the sentences still incomplete are **named in the test** and compared against what the catalogues
+  actually hold, so that list can shrink but cannot grow unseen.
+
+Four of the nine bases now pass in every language. The named list holds the other five.
+
+### Measurement and tool defects in this round's own tooling
+
+1. `.flagship/w65/add-keys.cjs` threw `Error: en: messaging.orders.extensionRequestedBody_one did
+   not land`. It verified that every key had landed in all thirteen languages, including languages a
+   `langs`-scoped item was never asked to write to, where the key already existed in English. Now it
+   verifies the languages it was told to write.
+2. `.flagship/w67/stage-en-40.cjs` reported "HEAD leaf dropped: replays.sections.liveShopping". Its
+   own flattener built paths child-first. The guard caught its own tool before any file was written;
+   the builder was fixed and the run re-done.
+3. The repo's `i18n:parity` reports a required grammatical form as an orphan. Arabic went from 14
+   "keys not in English" to 26 the moment `extensionRequestedBody_two/_few/_many` and
+   `repeatBuyer_two/_few/_many` were written — those keys are not orphans, they are what Arabic
+   requires and English does not have. English has two categories; Arabic has five. The script is
+   another lane's, so it is recorded here rather than edited mid-flight, and any parity number that
+   counts plural categories per language should be read with that in mind.
+
+### Verification
+
+- `npx tsc --noEmit` exits 0.
+- `npx vitest run --dir src`: **222 files, 3,559 tests passed, 2 skipped**, measured twice — once
+  before and once after the type-level fix in the new test file.
+- The three plural-related files together: `pluralFormCompleteness`, `chatRepeatBuyerContext`,
+  `offersLifecycleSurface` — 140 assertions pass, including the existing tests that assert the
+  singular and plural English strings for the repeat-buyer chip.
+- `node scripts/check-i18n-usage.mjs` PASSED: every key the app asks for resolves, and the touched
+  screen added no new finding to its 194-item / 53-file hardcoded-copy list.
+- `npm run i18n:parity` moved 9,868 → 9,832. The part this round owns: −50 for the two completed
+  sentences, +4 for removing forms four grammars cannot reach. The remainder belongs to another
+  lane's uncommitted work on the English catalogue in the same working tree, and was not measured
+  separately.
+- Staged English catalogue diff is **0 insertions, 1 deletion** — HEAD plus this lane's removal, with
+  that other lane's uncommitted copy left alone. Other twelve catalogues: +15/−3 (ar), +12/−3 (ru),
+  +5/−2 (es/fr/de/hi/pt/tr), +3/−3 (zh/ja/ko/id).
+- `lint:design-tokens`, `check:visual-gates`, `check:domain-imports` unchanged: 14 pre-existing P0.
+- eslint on the touched screen: nothing introduced by this change. Its existing findings — one unused
+  import, five labels without hints, nine literal attributes — are on the queue, and the literal
+  `accessibilityLabel="Past event replays"` next to the line this round touched is part of the
+  screen's whole untranslated surface rather than a single string to translate on its own.
+
+Commit `479c9b7a` — 15 files, +218/−32.
+
+### Not verified, stated plainly
+
+No device is connected. "1 replay", "3 replays", "11 replays", "101 replays" were verified against
+the compiled resource tables, `Intl.PluralRules` and the i18next runtime in thirteen languages — not
+seen on a phone. The Arabic dual and the Russian agreements have not been read in their own script by
+a person, and the live-shopping rail has never been rendered right-to-left. That gap is the same one
+recorded in every round since 37, and it is the reason the format and RTL work named below is queued
+rather than assumed.
+
+### Next
+
+1. The five deferred plural sentences, done together with the screens that own them: offer-to-likers,
+   saved sizes, Resolution Centre body.
+2. `SignUpScreen.tsx` (766 lines, no translation hook) and the signup wall sheet — the last
+   first-run journey with no localisation at all.
+3. Region-aware formatting as its own round: the reference apps carry en-GB/en-IN/en-AU/en-CA
+   variants because money and dates differ between them, and this app discards the region tag.
+4. The parity script's plural handling, and `check:bundle-size` — still unmeasured, now with evidence
+   for why it matters: this app's own resource table is larger than Pinterest's base table, and every
+   language in it belongs to a dependency.
