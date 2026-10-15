@@ -2629,3 +2629,88 @@ rather than assumed.
 4. The parity script's plural handling, and `check:bundle-size` — still unmeasured, now with evidence
    for why it matters: this app's own resource table is larger than Pinterest's base table, and every
    language in it belongs to a dependency.
+
+## 15 October 2026 — round 41: the namespace nobody is translating, and the number that took two measurements to get right
+
+No feature shipped this round. What shipped is the measurement that decides the next twelve, because
+the obvious next task turned out to be the small one.
+
+### What was looked for
+
+Round 40 left five plural sentences "waiting for their screens": offer-to-likers (26 keys), saved
+sizes (11), the Resolution Centre (27). Before authoring ~360 strings for them, each feature was
+measured properly - and all three are English-only only *in the system the parity report looks at*.
+The app has a second copy system, and it is the larger one.
+
+### What was found
+
+`.flagship/w68/measure-legacy-copy.cjs` parses `export const EN_TRANSLATIONS` in
+[frontend/src/i18n/index.ts](../../frontend/src/i18n/index.ts) and scans every non-test source file.
+The repository's own gate, `scripts/check-i18n-usage.mjs`, loads the same table as a namespace. They
+agree exactly: **2,074 keys** in a legacy `translation` namespace, out of **4,486 resolvable keys
+across 33 namespaces** - 46% of the app's vocabulary in one English-only table. The gate scanned
+246 files and 2,731 static key references, and reports 0 unresolved lookups: everything resolves.
+Half of what it resolves to has no other language.
+
+Twelve files call `t('literal-key')` whose keys exist only in that table, and they are the
+marketplace core: ManageListingScreen (87), SellScreen (66, of which 39 are legacy), PaymentsScreen
+(41), ModelRegistryScreen (34), PostageScreen (24), MyListingsScreen (21), TradeScreen (18),
+CreateAuctionScreen (11), MoodboardEditorScreen (6), LiveStreamSellerScreen (4),
+`hooks/sell/useSellScreenActions` (4), ItemDetailScreen (1). Selling, bulk listing, auctions, listing
+management, orders, order support, trades, postage, payments, saved addresses, wallet history, bids,
+seller verification and item detail are English for twelve of thirteen languages, and the parity
+number - 9,832 missing lookups - cannot see any of it, because a legacy key is absent from
+`en.json` and so is never counted as missing anywhere.
+
+The gate already names the boundary case by case: `CreateAuctionScreen.tsx:298` "Go back" exists only
+in `[common]`; the file reaches `[translation]`. There is a translated `common.buttons.goBack` that
+screen cannot use, and an English duplicate it must. Until the boundary closes, "one idea, one
+string" cannot be a whole-app rule: two halves of the app reach two different vocabularies.
+
+Full detail, the ranked migration order, and what this pass did *not* measure:
+[docs/research/uiux-parity-2026-10/120-legacy-translation-namespace-2026-10-15.md](../research/uiux-parity-2026-10/120-legacy-translation-namespace-2026-10-15.md).
+Artifacts: `.flagship/oct13-rea/legacy-copy-surface-2026-10-15.json`,
+`.flagship/w68/measure-legacy-copy.cjs`, `.flagship/w68/probe-flat-parse.cjs`.
+
+### Why the next unit is not the one I had queued
+
+Two things changed the plan. A sheet must be translated whole: a filter sheet with a translated header
+and an English body is worse than an all-English one, so `filters.*` (its whole namespace) travels
+together, and the five deferred plural sentences travel with their screens rather than as isolated
+keys. And a screen on the legacy path cannot reach a maintained namespace at all, so localising a
+maintained feature while twelve screens read a 2,074-string English table is polishing one half of a
+split system. Migration order now runs by journey value: CreateAuctionScreen first (11 keys - small
+enough to establish the method end to end, and the benchmark-critical flow), then the sell journey as
+one unit, then ManageListing, the trade loop, the payment loop, the after-sale loop.
+
+### Measurement defects in this pass, all in this lane's own scripts
+
+1. `matchAll(/^\s*'key':\s*'value'/g)` returned **0** against a file holding 2,074 such lines. `^`
+   without the `m` flag matches only the start of the string. The script printed "flat table entries:
+   0" and, downstream, "distinct sentences that exist only in the flat table: 0" and "unresolvable:
+   87" - three wrong numbers from one missing flag, none of them an error. Found by probing the same
+   pattern three ways.
+2. `from '(\.\.)+i18n'` was used as "reads legacy copy". It also matches type-only imports. The
+   defensible claim is the twelve files above, not 46.
+3. `\bt\(\s*'key'` misses double-quoted and backtick calls and computed keys. Ten files import `t`
+   and contain no literal call; they reach copy through some other mechanism this scan cannot resolve
+   - probably `t` passed into a plain-module helper, which this repo already does in
+   `withdrawViewModels`, `orderDetailLogic`, `checkoutFlow`. They are recorded as unmeasured.
+
+That is the third measurement in this lane whose instrument was correct and whose scope was not: a
+parity report that counts required Arabic plural categories as orphans; a resource-tree walk that
+reported "no locale variants" in an app whose translations are in splits; and a key-coverage report
+that cannot see a namespace because it is not in the catalogue it compares. The rule this keeps
+producing is not "measure more carefully" but "state what the instrument cannot see".
+
+### Verification
+
+No source, catalogue or gate state changed this round: `tsc` 0, suite 222 files / 3,561 passed
+2 skipped, i18n usage gate PASSED, parity unchanged at 9,832 - all measured before this round began,
+at commit `1c41446a`. The new files are measurement scripts and a research document.
+
+### Not verified, unchanged
+
+No device is connected. Whether a Spanish or Japanese user is *currently* shown English on
+ManageListingScreen is inferred from which namespace the file reaches and which languages that
+namespace has. That is a strong inference and it is not a screenshot.
