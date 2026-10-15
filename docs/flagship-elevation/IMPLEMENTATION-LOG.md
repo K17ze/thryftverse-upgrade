@@ -1938,3 +1938,120 @@ asserts the other lane's entry is not included. Their work stays unstaged and th
    English at the call site.
 6. No native-device verification of any of this. ADB and the device are unavailable; the visual-gate
    baselines are placeholders; nothing written here was looked at on a screen.
+## 15 October 2026 — round 36: the creator studio's own tools were speaking English to twelve of the thirteen languages the app ships
+
+**Commit:** `db374038` — `feat(i18n) the drawing and cropping tools stop speaking English to twelve
+of the thirteen languages the app ships` — 14 files, +613 / −2.
+
+### What was measured first
+
+The creator namespace counted by group (`dump-creator-strings.cjs`):
+
+| group | strings | state before this round |
+| --- | --- | --- |
+| `publish` | 107 | 44 written yesterday (round 35) + 63 English-only |
+| `drawing` | 25 | English-only |
+| `crop` | 11 | English-only |
+
+99 strings existed in English and in no other catalogue. Before round 35 the *whole namespace* was
+absent from twelve catalogues; it is not that translations were wrong, it is that the product's
+creative tools had never been said in another language. A German, Japanese or Portuguese user opening
+the studio saw "Preparing canvas", "Flip horizontally", "Hidden preview", "Discard drawing changes?",
+"Last discard save failed", "Finish your stroke first".
+
+This round took the two tool groups: 36 keys × 12 languages = 432 strings. The 63 older
+`publish` strings are still open.
+
+### English was made un-changeable, not just careful
+
+The writer reads the English values **out of en.json at run time** and refuses any translation equal
+to them, so the pass is structurally incapable of rewording the source it translates. The test
+carries the 36 English strings as a frozen `ENGLISH_ALREADY` list and asserts the catalogue still
+holds them byte-for-byte, which catches a later pass that quietly "improves" English wording while
+pretending to translate it. `creatorToolCopy.test.ts` also asserts non-English values differ from
+English in all 36 keys × 12 locales, rejects single-brace interpolation, and resolves eight strings
+through the real runtime in German, Japanese, Korean, Mandarin, Portuguese and Arabic — including
+`setI18nLocale('fr')` returning the full French sentence for the hidden-layer explanation, which is
+the kind of long explanatory string that gets flattened into English by lazy work.
+
+### The vocabulary this had to establish
+
+The app had translated *save* ("Guardado", "Enregistré", "Gespeichert") but never a canvas, a layer,
+a frame or a stroke. Choosing these words is a product decision, so they are written down:
+
+| concept | es | fr | de | ar | hi | zh | pt | ja | ru | tr | ko | id |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| canvas | lienzo | canevas | Leinwand | لوحة | कैनवस | 画布 | tela | キャンバス | холст | tuval | 캔버스 | kanvas |
+| layer | capa | calque | Ebene | طبقة | लेयर | 图层 | camada | レイヤー | слой | katman | 레이어 | lapisan |
+| frame | fotograma | image | Frame | إطار | फ़्रेम | 帧 | quadro | フレーム | кадр | kare | 프레임 | bingkai |
+| stroke | trazo | trait | Strich | خط | रेखा | 笔迹 | traço | 線 | линия | çizgi | 선 | goresan |
+| composition | composición | composition | Komposition | التكوين | रचना | 构图 | composição | 構成 | композиция | kompozisyon | 작업 | komposisi |
+
+Not chosen by dictionary but by what each language's own tools say: French uses *image* for a frame in
+moving pictures; German keeps *Frame* because German creative tooling does; Russian cannot use *лук*
+for "Look" because it means onion; Japanese uses *描画* for the drawing act rather than a transliteration.
+Retry and save wording follows the shapes the app already has (`stateCopy.actions.tryAgain`,
+`common.buttons.retry`, `common.buttons.save`) instead of inventing a third phrasing for the same act.
+
+### Gate results, including the prediction
+
+| gate | before | after |
+| --- | --- | --- |
+| `npm run i18n:parity` | 10,296 missing keys | **9,864** — the predicted 432 |
+| `node scripts/check-i18n-usage.mjs` | passing since round 35 | still passing |
+| `npx tsc --noEmit` | 0 | 0 |
+| `npx vitest run --dir src` | 215 files / 3,360 passed | 216 files / 3,378 passed, 2 skipped |
+| `lint:design-tokens`, `check:domain-imports` | pass | pass |
+| `check:visual-gates` | 14 P0 | 14 P0 |
+
+The parity number was written down as 432 before the run — 36 keys × 12 locales — and matched. A
+predicted number that matches is a different kind of evidence from a number noticed afterwards.
+
+### The failure worth keeping
+
+The first full-suite run after this change failed one test: `DrawingWorkspaceHeader.test.tsx`
+(committed earlier on this branch by the concurrent lane) renders the header with `lng: 'de'` and
+asserted the accessibility label contained `"Last discard save failed"` and `"Retry save"`.
+
+```
+AssertionError: expected 'Das Speichern des Verwerfens ist fehl…' to contain 'Last discard save failed'
+```
+
+The test was not wrong about the product — the product was wrong before, and the test had recorded the
+limitation as if it were the behaviour. Its own title asks for "a **localized** actionable discard
+failure"; the English strings were what it could assert while no German copy existed. The two
+assertions now read through the same i18n instance the test already builds, which is the pattern used
+a few lines below in the same file (`instance.t('drawing.snapshotFailed', { ns: 'creator' })`), so the
+test verifies localization instead of its absence. Two lines, in that lane's file, included in this
+commit because without them the commit carried a red test.
+
+The general lesson for the rest of this work: **adding copy will break tests that asserted the
+absence of copy.** Those failures are evidence about which tests were pinning a limitation, and they
+should be repointed to the language the test itself claims to support — not "fixed" by making the copy
+English again.
+
+### Stated gaps, not smoothed over
+
+- Full-suite green was measured against the **working tree**, which contains the concurrent lane's
+  uncommitted 769 lines of copy in `en.json`. The commit tree alone (their copy absent) was not
+  re-run in isolation; their in-flight tests may read copy that is not committed yet. With two lanes
+  on the same files this is the honest boundary, not a clean one.
+- `visual-gates` still reports 14 P0, and its list now names a hardcoded padding of 24 in
+  `creator/tools/drawing/DrawingWorkspaceAdapter.tsx` — that file belongs to the concurrent lane and
+  was not touched here; it is recorded because it is in the shared measurement.
+- No device was used. Not one of these screens was looked at on a phone. The 12 visual-gate
+  baselines are placeholders.
+- The established vocabulary is now a commitment: if a later round renames "composition" or "frame" in
+  English, twelve languages have to move with it. That is the cost of translating early, and it is
+  worth paying, but it should be decided deliberately rather than discovered in a diff.
+
+### Next, in order
+
+1. The 63 remaining English-only `creator.publish` strings.
+2. The same gate's other category: 194 hardcoded accessibility labels across 53 files, 179 of them
+   wording no catalogue has — screen-reader-only defects that no screenshot gate can see.
+3. Plural forms (`_one` / `_other` / `_few`) for counted strings in languages that need them.
+4. `AddBankAccountScreen` and `SyndicateOrderHistoryScreen`, which still author English at the call
+   site and need the state families translated to be reachable.
+5. ADB is still unavailable and the device is still disconnected; the reference-app comparison for
+   this area is being carried from the pulled APKs under `.flagship/oct13-rea` instead.
