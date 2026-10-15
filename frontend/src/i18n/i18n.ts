@@ -125,6 +125,36 @@ export function detectDeviceLocale(): SupportedLocale {
 }
 
 /**
+ * The device's full language tag, region included.
+ *
+ * detectDeviceLocale() above reads `languageCode` and returns a bare SupportedLocale, which is right for
+ * choosing copy and wrong for formatting: a reader in Birmingham, one in Dublin and one in Mumbai all
+ * pick "English" and their numbers group differently. The region is already in the object this call
+ * returns; until now nothing downstream was allowed to see it.
+ *
+ * eBay's shipped APK carries locale-qualified string tables for en-AU, en-CA, en-GB, en-IE, en-IN,
+ * en-MY and en-SG, and Depop's carries nine. That is what honouring the region looks like in practice.
+ *
+ * Returns null when there is no usable tag, which is the honest answer rather than a guessed one.
+ */
+export function getDeviceLanguageTag(): string | null {
+  try {
+    const [first] = Localization.getLocales() as Array<
+      Partial<{ languageCode: string; regionCode: string; languageTag: string }>
+    >;
+    if (!first) return null;
+    const tag = typeof first.languageTag === 'string' ? first.languageTag.trim() : '';
+    if (tag) return tag;
+    const lang = typeof first.languageCode === 'string' ? first.languageCode.trim().toLowerCase() : '';
+    const region = typeof first.regionCode === 'string' ? first.regionCode.trim().toUpperCase() : '';
+    if (lang && region) return `${lang}-${region}`;
+    return lang || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Check if a locale is right-to-left.
  */
 export function isRTL(locale: string): boolean {

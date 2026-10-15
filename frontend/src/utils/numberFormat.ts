@@ -17,7 +17,7 @@
  * while sighted users get the scannable compact form.
  */
 
-import { getI18nLocale } from '../i18n/i18n';
+import { getI18nLocale, getDeviceLanguageTag } from '../i18n/i18n';
 
 /**
  * Format a count using compact notation (K, M, B).
@@ -50,18 +50,45 @@ export function formatCompactCount(value: number): string {
 }
 
 /**
- * The language the reader is reading in. This is the one place that answers it for formatting.
+ * Which locale a number should be written in.
  *
- * A device reports a region as well as a language, and this app resolves copy with i18next's
- * `load: 'languageOnly'`, so what reaches formatting is a language. Grouping still differs between
- * languages that share a script - de writes 1.234 and en writes 1,234 - so a hard-coded default is
- * somebody else's convention imposed on the reader. The fallback to English covers a context where the
- * i18n runtime is not initialised at all, such as a bare script; in the app and under the project's
- * Vitest harness, the language the user chose wins.
+ * The language the reader chose decides what they read. The device's region decides how a number is
+ * written - and only when that region belongs to the language being read. A reader who picks Deutsch on
+ * a de-AT phone writes 1.234 like the person next to them. A reader who picks English on the same
+ * phone does not borrow Austria's conventions, because English is what they are reading.
+ *
+ * This is the whole reason it exists: eBay's shipped APK carries locale-qualified string tables for
+ * en-AU, en-CA, en-GB, en-IE, en-IN, en-MY and en-SG and Depop's carries nine, while this app resolves
+ * copy with i18next's `load: 'languageOnly'` and had no path from the device to a number at all.
+ * Copy lookup stays language-only on purpose - there is no en-IN translation to fall into. Formatting
+ * is where the region belongs.
+ */
+export function formattingLocaleFor(chosenLanguage: string, deviceTag: string | null): string {
+  const language = (chosenLanguage || 'en').trim().toLowerCase();
+  if (!deviceTag) return language;
+
+  const tag = deviceTag.trim();
+  // Anything Intl would reject outright, and anything whose language is not the one being read.
+  if (!/^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?(?:-[A-Za-z]{2}|\d{3})?(?:-[A-Za-z0-9]{1,8})*$/.test(tag)) {
+    return language;
+  }
+  if (tag.split('-')[0].toLowerCase() !== language.split('-')[0].toLowerCase()) return language;
+  return tag;
+}
+
+/**
+ * The language the reader is reading in, with its region when the device supplies one that belongs to
+ * it. This is the one place that answers it for formatting.
+ *
+ * Grouping differs between locales that share a language, not just between languages: en-GB writes
+ * 123,456, en-IN writes 1,23,456, pt-BR writes 1.234.567. A hard-coded default is somebody else's
+ * convention imposed on the reader. The fallback to a bare language covers a context where the i18n
+ * runtime or the device is unavailable at all, such as a bare script; in the app and under the
+ * project's Vitest harness, the reader's language plus their region wins.
  */
 export function readerLocale(): string {
   try {
-    return getI18nLocale() || 'en';
+    return formattingLocaleFor(getI18nLocale(), getDeviceLanguageTag());
   } catch {
     return 'en';
   }

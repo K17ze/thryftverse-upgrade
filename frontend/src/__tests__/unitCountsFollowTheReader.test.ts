@@ -11,8 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatFullCount } from '../utils/numberFormat';
-import { getI18nLocale } from '../i18n/i18n';
+import { formatFullCount, readerLocale } from '../utils/numberFormat';
 
 const COOWN_DIRS = [
   fileURLToPath(new URL('../components/coown', import.meta.url)),
@@ -39,8 +38,8 @@ describe('a count of ownership units groups the way the reader reads it', () => 
     expect(formatFullCount(12345, 'es')).toBe('12.345');
   });
 
-  it('defaults to the language the reader chose', () => {
-    const locale = getI18nLocale();
+  it('defaults to the locale the reader is actually reading in', () => {
+    const locale = readerLocale();
     expect(formatFullCount(12345)).toBe(formatFullCount(12345, locale));
   });
 

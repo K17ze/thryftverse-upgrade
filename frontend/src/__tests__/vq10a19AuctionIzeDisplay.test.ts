@@ -35,9 +35,13 @@ describe('VQ-10A19: Auction 1ZE display helper', () => {
       expect(result).toBe('0.00 1ZE');
     });
 
-    it('formats large values correctly', () => {
-      const result = formatAuctionIze(1234567.89);
-      expect(result).toBe('1234567.89 1ZE');
+    it('formats large values the way the reader groups them', () => {
+      // The contract changed on purpose. formatAuctionIze used to be `toFixed`, which produced an
+      // ungrouped number for every reader in every language. Its three consumers - SellerAuctionSummary,
+      // SellerAuctionRow and BuyNowSheet - all render this as text and nothing parses it, so the old
+      // "no separators" shape was an accident of the implementation rather than a requirement.
+      expect(formatAuctionIze(1234567.89, 'en-GB')).toBe('1,234,567.89 1ZE');
+      expect(formatAuctionIze(1234567.89, 'de')).toBe('1.234.567,89 1ZE');
     });
 
     it('rounds to two decimals from full precision', () => {
@@ -49,15 +53,19 @@ describe('VQ-10A19: Auction 1ZE display helper', () => {
       const izeAmount = toIze(99.99, 'GBP', DEFAULT_FX_RATES);
       // The helper should receive the full-precision value
       // and display only 2 decimals without altering the input
-      const result = formatAuctionIze(izeAmount);
-      const numericPart = parseFloat(result.split(' ')[0]);
+      const result = formatAuctionIze(izeAmount, 'en-GB');
+      // Grouping is expected now, so separators are removed before parsing. Without that, a grouped
+      // value would parse as its first group and this test would pass by luck of the number being small.
+      const numericPart = parseFloat(result.split(' ')[0].replace(/,/g, ''));
       expect(numericPart).toBeCloseTo(izeAmount, 1);
     });
 
-    it('produces tabular-numeral compatible output (numeric string)', () => {
-      const result = formatAuctionIze(1234.56);
-      // The numeric part should be a clean decimal string
-      expect(result).toMatch(/^\d+\.\d{2} 1ZE$/);
+    it('produces display text with two decimals and exactly one uppercase suffix', () => {
+      const result = formatAuctionIze(1234.56, 'en-GB');
+      // What this helper actually owes the app: two display decimals, one suffix, and grouping that
+      // follows the reader. It is not a machine-readable numeric string and was never used as one.
+      expect(result).toMatch(/^[\d,]+\.56 1ZE$/);
+      expect(result.match(/1ZE/g)).toHaveLength(1);
     });
   });
 

@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { formatAuctionIze, formatCoOwnIze, formatIzeAmount, formatUsd } from '../utils/currency';
-import { getI18nLocale } from '../i18n/i18n';
+import { readerLocale } from '../utils/numberFormat';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -54,9 +54,9 @@ describe('1ZE amounts group the way the reader reads them', () => {
     expect(formatCoOwnIze(Number.NaN)).toBe('— 1ZE');
   });
 
-  it('defaults to the language the reader chose, whatever that language is', () => {
+  it('defaults to the locale the reader is actually reading in', () => {
     // Asserted against the runtime's own resolution, not against a guessed locale.
-    const locale = getI18nLocale();
+    const locale = readerLocale();
     expect(typeof locale).toBe('string');
     expect(locale.length).toBeGreaterThan(1);
     expect(formatAuctionIze(1234.5)).toBe(formatAuctionIze(1234.5, locale));
