@@ -3498,3 +3498,92 @@ not a rendering measurement.
 3. The six namespaces asserted by the type and absent from the catalogues.
 4. The 37 visible literals whose translations already exist.
 5. The legacy table's duplicate declarations, and device verification, which still has not happened.
+
+## 15 October 2026 — round 49: the Co-Own ownership counts stopped deciding their own grouping
+
+### What was measured
+
+`grep "\.toLocaleString\('en-GB'"` over `frontend/src/components/coown` returns **31 call sites**.
+`git status` over `components/coown` and `components/wallet` returns seven modified files
+(`CoOwnEducationCard`, `CoOwnPortfolioStorytelling`, `CoOwnRiskDisclosure`, `ConvertAmountStep`,
+`ConvertRateTimestamp`, `ConvertReviewStep`, `WalletTransactionHistory`, `ledgerViewModels`) - and **not
+one of the 31 sites is in any of them** ✓. The whole set belonged to this lane.
+
+Of the 31, **29 are counts of things**: ownership units, order-book sizes and cumulative depth, holder
+counts, chart axis values, chart volume, an appraisal range. Five are a date or a currency amount, and
+those were left alone on purpose - `CoOwnCandleChart:655`, `AssetMarketSection:215`,
+`CoOwnDistributionCalendar:58`, `CoOwnFeeSchedule:38`, `CoOwnTradeComposer:137`. A moment and a GBP
+amount are different decisions from grouping a count, and mixing them into one changeset is how
+formatting migrations usually break something.
+
+`frontend/src/utils/numberFormat.ts` already had the right function: `formatFullCount(value, locale)`,
+documented as "grouped thousands… used in accessibilityLabel so screen readers announce the exact
+number" - and its default was `'en-GB'`. That is where the fix went, not into thirteen files.
+
+### What shipped — `0f5f184c`, 16 files, +151/−39
+
+`formatFullCount` now defaults to `readerLocale()`, and `readerLocale` moved into `numberFormat.ts` as
+the single place that answers "what language is this reader reading in". `utils/currency.ts` imports it
+from there. That removes a duplication **I created one round ago**: last round I wrote a second copy of
+the same helper into `currency.ts`, and one round later it had to be collapsed. The lesson is that a new
+helper should be placed where the next consumer will look for it, not where the first consumer happens
+to live.
+
+29 call sites across 13 files now read `formatFullCount(level.size)` instead of
+`level.size.toLocaleString('en-GB')`, done by a script that parses the value expression to the left of
+each call (balanced parens, brackets, member chains) rather than doing a blind textual replace, skips any
+file that is dirty at run time, prints every replacement, and reports the count. The diff is +2/−1 or
++3/−2 per file, which is what a mechanical migration should look like in review.
+
+Two deliberate consequences, stated rather than discovered later:
+- A count that is not a count renders `0` instead of `NaN` or `-1`. `formatFullCount` already guarded
+  that; routing the call sites through it inherits the guard.
+- Fractional counts are floored. A quantity of ownership units is a whole thing; the places in this app
+  that genuinely carry fractions are 1ZE amounts, and those go through `formatCoOwnIze` with explicit
+  digit counts. `CoOwnDepthChart` already floored with `Math.round`, so this is the existing intent
+  made consistent rather than a new rule.
+
+### Verification
+
+- `npx tsc --noEmit`: **156 errors, unchanged from the previous measurement**, and **none of them in the
+  13 changed files or in either util**. (The apparent coown matches in the error text are the string
+  `"tradeHub.snapshot.coOwnValue"` inside a key union, not my files.)
+- `npx eslint … --quiet`: **no errors in any of the 16 paths.** The ten remaining findings are
+  `i18next/no-literal-string` on the text *around* the numbers, which were there before this change.
+  They also enumerate real untranslated Co-Own copy - `Vol `, `of `, ` outstanding`,
+  `{units} units × {unitPriceLabel}`, `(N filled)`, `ref <executionRef>`, the `–` between an appraisal
+  range - which goes on the copy queue with file and line attached.
+- `npx vitest run unitCountsFollowTheReader currencyFormattingFollowsReaderLanguage coOwn coown`:
+  **23 files, 374 tests passed**. That set includes `coownAssetDetailRuntime` and
+  `coownGovernanceVote`, which render `AssetOwnershipSection`, `AssetMarketSection`, the open-orders
+  panel and the fail-visible states, and assert their text. Those are the strongest available evidence
+  that the migration did not change what these surfaces say to a reader or to a screen reader.
+- `src/__tests__/unitCountsFollowTheReader.test.ts` (8 tests, new) adds two **source gates**: no Co-Own
+  file may pass a hand-picked locale to group a count, and no Co-Own file may call `formatFullCount`
+  without importing it. A script-written migration across thirteen files fails in exactly those two
+  ways, so the gate asserts the failure modes rather than the happy path. It also asserts that the date
+  and currency call sites are *still* there, so the boundary this changeset drew is not quietly erased
+  by the next one.
+
+### Not verified
+
+Still no device, and this round makes that gap sharper than usual. Every grouping claim here is `Intl`
+output measured under Node's ICU. Two things have not been observed anywhere: what a grouped unit count
+looks like in a right-to-left layout, where the number sits next to Arabic or Hebrew text and an English
+comma-grouped number can read in the wrong order; and what a device's **region** would change, since
+`load: 'languageOnly'` discards it - `en-IN` groups in lakhs and `en-GB` does not, and this app cannot
+currently tell them apart. eBay ships seven regional English variants and Depop nine. That is the next
+unit of work, and it needs the device or at least a locale matrix, not another grep.
+
+### Next, in order
+
+1. Region-aware formatting for the case where the chosen language matches the device language - keep
+   `languageOnly` for copy lookup, use the full device locale for numbers and dates. This is the
+   reference apps' behaviour, evidenced by their locale-qualified resource tables.
+2. The remaining `'en-GB'` call sites outside Co-Own — `git grep -l` measures **63 files at HEAD** —
+   taken only from files that are quiet at the time of the edit, with date and currency formatting kept
+   as their own changesets.
+3. The untranslated Co-Own literals that eslint names, and the six namespaces the type asserts and the
+   catalogues lack.
+4. The 37 visible literals whose translations already exist.
+5. Device verification, which has still not happened in forty-nine rounds.
