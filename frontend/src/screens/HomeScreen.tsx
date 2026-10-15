@@ -607,7 +607,7 @@ export default function HomeScreen() {
 
   const handleViewableItemsChanged = React.useCallback((info: { changed: import('react-native').ViewToken[]; viewableItems: import('react-native').ViewToken[] }) => {
     onPlaybackViewableItemsChanged(info);
-    onImpressionViewableItemsChanged(info);
+    if (feedMode === 'foryou') onImpressionViewableItemsChanged(info);
     const maxVisibleIndex = info.viewableItems.reduce((max, token) => {
       const idx = typeof token.index === 'number' ? token.index : -1;
       return idx > max ? idx : max;
@@ -623,7 +623,7 @@ export default function HomeScreen() {
     if (uris.length > 0) {
       void preloadCriticalImages(uris, { priority: 'normal', cachePolicy: 'disk' });
     }
-  }, [onPlaybackViewableItemsChanged, onImpressionViewableItemsChanged, feedGridData]);
+  }, [onPlaybackViewableItemsChanged, onImpressionViewableItemsChanged, feedGridData, feedMode]);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>

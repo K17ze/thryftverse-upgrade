@@ -17,6 +17,14 @@ const FLUSH_DELAY_MS = 500;
 function viewTokenListingId(token: ViewToken): string | null {
   const item = token.item as unknown;
   if (item && typeof item === 'object') {
+    // Home's heterogeneous grid has rendering keys such as item_<id>.
+    // Only the canonical listing identity can match a persisted impression.
+    if ((item as { type?: unknown }).type === 'looks') return null;
+    if ('routeId' in item) {
+      return typeof item.routeId === 'string' && item.routeId.trim().length > 0
+        ? item.routeId
+        : null;
+    }
     const listing = (item as { listing?: { id?: unknown } }).listing;
     if (listing && typeof listing === 'object' && typeof listing.id === 'string') {
       return listing.id;

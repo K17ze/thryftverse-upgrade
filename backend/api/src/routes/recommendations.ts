@@ -860,11 +860,11 @@ export function registerRecommendationRoutes({
              SET status = $1,
                  rendered_at = COALESCE(
                    rendered_at,
-                   CASE WHEN $1 IN ('rendered','viewable') THEN $2 END
+                   CASE WHEN $1 IN ('rendered','viewable') THEN $2::timestamptz END
                  ),
                  viewable_at = COALESCE(
                    viewable_at,
-                   CASE WHEN $1 = 'viewable' THEN $2 END
+                   CASE WHEN $1 = 'viewable' THEN $2::timestamptz END
                  ),
                  viewability = COALESCE($3, viewability)
            WHERE request_id = $4
@@ -886,7 +886,6 @@ export function registerRecommendationRoutes({
             payload.requestId,
             userId,
             entry.listingId,
-            entry.status,
           ],
         );
         updated += result.rowCount ?? 0;
