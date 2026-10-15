@@ -3708,3 +3708,102 @@ region tag, which may or may not be what a reader expects.
    translations already exist.
 5. A device, or a screenshot, for the region and RTL behaviour above. Fifty rounds of reasoning about
    typography and grouping have not been looked at on a screen.
+
+## 15–16 October 2026 — round 51: the app's central date library defaulted to one country, and its own header said not to
+
+### The measurement
+
+`src/components` + `src/screens` contain **87 `toLocaleString/DateString/TimeString('en-GB'…)` call sites
+across 57 files**, and `utils/dateFormat.ts` - the shared library those surfaces are supposed to use -
+carried `const DEFAULT_LOCALE = 'en-GB'` as the default of nine formatters while its header comment said
+"callers should pass the i18n locale from `getI18nLocale()`". A documented convention with nothing
+enforcing it: 87 call sites ignored it.
+
+The split that mattered (which files are safe to touch today) came out wrong at first: the script compared
+git's repository-rooted paths against paths rooted at `frontend/`, so **every file looked clean**. Fixed,
+and the honest picture is `src/screens` 13 clean / 7 contested, `coown` and `coown/asset-detail` 20 sites
+all clean, `charts` 8 sites all clean. A working area now exists; the screens half is partly someone
+else's.
+
+### What shipped
+
+**`787f448e` — one module answers the question.** `src/utils/readerLocale.ts` now owns
+`formattingLocaleFor()` and `readerLocale()`, and `numberFormat.ts`, `currency.ts` and `dateFormat.ts`
+import it. The reason is the one this log argued for two rounds ago: three formatters were asking "what
+locale is the reader in" and getting three different answers, and the helper I created for numbers had
+accidentally become the home for dates and money too. One question, one place.
+
+The shared date library's nine defaults are now `readerLocale()` rather than a constant, and its header
+says what is actually true. `parseServerDate`'s Postgres-timestamp normalisation and
+`formatBusinessDate`'s UTC civil-day contract are untouched, and a test now asserts that the civil-day
+contract survives four different locales - a record date is not an instant, and changing the reader must
+not move it to the previous day.
+
+**`9749073d` — market data asks the reader (17 files, +152/−28).** 28 date and axis-number call sites in
+Co-Own (asset detail, order tape, candle/depth charts, position cards, lockup notices, rights sheets,
+syndicate member and execution lists) and in the shared chart components (axis tick labels, tooltips) now
+resolve the reader's locale instead of being told `en-GB`. **Option sets were left exactly as they
+were** - this changes who decides the locale, not the shape of the string - which is why the migration is
+safe and why the existing rendering tests still pass.
+
+Two things were deliberately *not* changed, and the reason is a position rather than an oversight:
+`CoOwnDistributionCalendar:58` and `CoOwnFeeSchedule:38` format amounts prefixed with £. This app's
+stated rule is that a currency's convention belongs to the currency (JPY has no minor unit, INR groups in
+lakhs, GBP writes £1,234.56), so a GBP amount keeps GBP conventions for every reader. The test suite
+encodes that: the source gate in `marketDatesFollowTheReader.test.ts` fails on any remaining locale
+assumption in market data *unless* it is a currency amount, so the exception is written down rather than
+left to be rediscovered as a bug. App-wide the hard-coded set went **87 → 59 sites in 41 files**.
+
+### Verification
+
+- New `marketDatesFollowTheReader.test.ts` (8 tests): the same instant renders as `15 Oct 2026` under
+  en-GB and `Oct 15, 2026` under en-US - the day/month order is the visible difference - and as
+  `15. Okt. 2026` under Deutsch; a clock reads `21:05` under en-GB and carries `pm` under en-US; German
+  relative time says "vor"; the default equals `readerLocale()`; the business-date civil-day contract
+  holds in `en-GB`, `en-US`, `de` and `ja`; the library contains no `DEFAULT_LOCALE` and no hard-coded
+  locale; and the Co-Own/chart scan names every remaining assumption.
+- `npx vitest run` across the new file plus region, unit-count, currency, all `coOwn`/`coown` and `chart`
+  suites: **25 files, 391 tests passed**. Those suites render `AssetOwnershipSection`,
+  `AssetMarketSection`, the open-orders panel and the fail-visible states and assert their text - so
+  "no change under the current device model" is a measured claim, not an assumption.
+- `npx tsc --noEmit`: **8 errors, none in any file I touched** (measured by filtering raw output lines
+  this time, not match objects). The eight are the other lane's: `moodboard/useMoodboardBoard.ts` and
+  friends referencing `moodboard.hooks.*` keys that are not in the catalogues yet - the same in-flight
+  namespace work the plural gate reported.
+- `eslint --quiet` over `src/utils`, `src/components/coown`, `src/components/charts`: no errors.
+
+### Three mistakes of mine this round, each one found
+
+1. The clean/contested instrument compared `frontend/src/...` against `src/...` and reported everything as
+   safe. Had I used it as it was, I would have edited contested files believing they were quiet.
+2. `git add frontend/src/components/coown` swept in `CoOwnEducationCard.tsx`,
+   `CoOwnPortfolioStorytelling.tsx` and `CoOwnRiskDisclosure.tsx` - the other lane's uncommitted work -
+   into my commit. `git reset --soft HEAD~1`, unstage those three, commit again: **17 files, only mine**,
+   their edits left sitting in the tree exactly as they were. The rule is in this log already; the
+   directory-wide add is how it gets broken in practice.
+3. I truncated vitest output with `Select-Object -First 6` and the summary lines fell past the cut - the
+   exact failure that hid one of my regressions last round. Captured to a file and read from the tail
+   instead. It is the third round in a row this has been the way I find something I missed.
+
+Also mine and caught immediately: I repointed three test files' imports to the new module and missed the
+fourth, which showed up as `TS2459 … declares 'readerLocale' locally, but it is not exported` and one
+failing test. Fixed, re-run, green.
+
+### Not verified
+
+No device, and the gap is now specifically about regions. The en-US, Deutsch, Japanese and pt-BR
+behaviours here are `Intl` under Node's ICU - real CLDR behaviour, measured - but this app has never been
+seen rendering any of it on a screen. `src/__tests__/setup.ts` mocks one device (`en-GB`), so every
+integration claim in this round is a measurement through that mock. A phone in Ahmedabad, one in São Paulo,
+and a right-to-left layout with grouped numbers beside Arabic text remain unobserved.
+
+### Next, in order
+
+1. `src/screens`: 20 clean sites in 13 quiet files, then the 12 in contested ones when they go quiet.
+2. Unify the *vocabulary* of dates rather than only their locale - these surfaces hand-roll option sets
+   while `utils/dateFormat.ts` has considered ones (`formatShortDateTime`, `formatDayLabel`,
+   `formatBusinessDate`). That changes rendered strings, so it belongs in its own changeset with the
+   affected tests moved deliberately, not smuggled into a locale fix.
+3. Consolidate the inline 1ZE formatting (`CoOwnTradeComposer`) onto `formatCoOwnIze`.
+4. The nine new plural sentences and the `moodboard`/`notifications`/`support` keys once they stop moving.
+5. A device or a screenshot, for the region and RTL behaviour above.
