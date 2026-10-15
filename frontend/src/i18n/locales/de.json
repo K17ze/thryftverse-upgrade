@@ -1892,5 +1892,55 @@
       "offline": "Du bist offline. Dein Guthaben wird synchronisiert, sobald die Verbindung wiederhergestellt ist.",
       "stale": "Dein Guthaben ist möglicherweise veraltet. Aktualisieren, um den neuesten Stand zu sehen."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "Füge eine Beschreibung hinzu, bevor du diesen Look veröffentlichst.",
+        "captionOptional": "Beschreibung",
+        "captionRequired": "Beschreibung erforderlich",
+        "captionPlaceholder": "Beschreibung hinzufügen…",
+        "captionA11yOptional": "Beschreibung, optional",
+        "captionA11yRequired": "Beschreibung, erforderlich",
+        "captionLimitHint": "Bis zu 2.200 Zeichen",
+        "captionCountHint": "Beschreibungen können bis zu 2.200 Zeichen lang sein",
+        "captionCountLabel": "{{count}} von 2.200 Zeichen verwendet",
+        "previewPage": "Seite {{index}} von {{count}}",
+        "previewComposition": "Look-Vorschau",
+        "previewOpenHint": "Öffnet die vollständige Vorschau dieses Looks",
+        "coverPage": "Seite {{index}} von {{count}} ist das Titelbild",
+        "usePageAsCover": "Seite {{index}} als Titelbild verwenden",
+        "setAsCoverHint": "Öffnet diesen Look auf dieser Seite",
+        "audienceLabel": "Wer diesen Look sehen kann",
+        "audienceHint": "Wähle, ob dieser Look öffentlich oder privat ist",
+        "audiencePublic": "Öffentlich",
+        "audiencePrivate": "Privat",
+        "audienceOptionHint": "Ändert, wer diesen Look sehen kann",
+        "audiencePublicHint": "Nach der Veröffentlichung kann jeder diesen Look sehen.",
+        "audiencePrivateHint": "Nur du kannst diesen Look sehen.",
+        "allowReplies": "Antworten zulassen",
+        "allowRepliesHint": "Andere können auf diesen Look antworten.",
+        "allowReactions": "Reaktionen zulassen",
+        "allowReactionsHint": "Andere können auf diesen Look reagieren.",
+        "publishTime": "Wann veröffentlichen",
+        "publishTimeHint": "Wähle, ob du jetzt veröffentlichst oder planst",
+        "shareNow": "Jetzt veröffentlichen",
+        "scheduleForLater": "Für später planen",
+        "timingHint": "Ändert, wann dieser Look erscheint",
+        "now": "Jetzt",
+        "later": "Später",
+        "publishAt": "Veröffentlichen am",
+        "goesLive": "Dieser Look erscheint am {{time}}",
+        "offlineBanner": "Du bist offline. Zum Veröffentlichen brauchst du eine Verbindung.",
+        "schedulePost": "Diesen Look planen",
+        "schedulePostHint": "Plantet diesen Look für {{time}}",
+        "schedule": "Planen",
+        "sharePublicHint": "Veröffentlicht diesen Look für alle",
+        "sharePrivateHint": "Veröffentlicht diesen Look, sodass nur du ihn siehst",
+        "saveDraft": "Als Entwurf speichern",
+        "saveDraftHint": "Behält deine Arbeit im Studio, damit du sie später veröffentlichen kannst",
+        "pickFutureTime": "Wähle eine Zeit, die mindestens fünf Minuten in der Zukunft liegt."
+      }
+    }
   }
 }

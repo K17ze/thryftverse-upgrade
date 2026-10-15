@@ -1892,5 +1892,55 @@
       "offline": "Вы офлайн. Баланс синхронизируется после восстановления подключения.",
       "stale": "Баланс мог устареть. Обновите, чтобы увидеть последние операции."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "Добавьте подпись, прежде чем опубликовать этот Look.",
+        "captionOptional": "Подпись",
+        "captionRequired": "Подпись обязательна",
+        "captionPlaceholder": "Добавьте подпись…",
+        "captionA11yOptional": "Подпись, необязательно",
+        "captionA11yRequired": "Подпись, обязательна",
+        "captionLimitHint": "До 2 200 символов",
+        "captionCountHint": "Подписи могут содержать до 2 200 символов",
+        "captionCountLabel": "использовано {{count}} из 2 200 символов",
+        "previewPage": "Страница {{index}} из {{count}}",
+        "previewComposition": "Предпросмотр Look",
+        "previewOpenHint": "Открывает полный предпросмотр этого Look",
+        "coverPage": "Страница {{index}} из {{count}} — обложка",
+        "usePageAsCover": "Сделать страницу {{index}} обложкой",
+        "setAsCoverHint": "Открывает этот Look с этой страницы",
+        "audienceLabel": "Кто может видеть этот Look",
+        "audienceHint": "Выберите, будет ли этот Look публичным или приватным",
+        "audiencePublic": "Публично",
+        "audiencePrivate": "Приватно",
+        "audienceOptionHint": "Меняет круг людей, видящих этот Look",
+        "audiencePublicHint": "После публикации этот Look смогут видеть все.",
+        "audiencePrivateHint": "Этот Look видите только вы.",
+        "allowReplies": "Разрешить ответы",
+        "allowRepliesHint": "Пользователи могут отвечать на этот Look.",
+        "allowReactions": "Разрешить реакции",
+        "allowReactionsHint": "Пользователи могут реагировать на этот Look.",
+        "publishTime": "Когда публиковать",
+        "publishTimeHint": "Выберите: опубликовать сейчас или запланировать",
+        "shareNow": "Опубликовать сейчас",
+        "scheduleForLater": "Запланировать на позже",
+        "timingHint": "Меняет время публикации этого Look",
+        "now": "Сейчас",
+        "later": "Позже",
+        "publishAt": "Опубликовать в",
+        "goesLive": "Этот Look будет опубликован в {{time}}",
+        "offlineBanner": "Вы офлайн. Для публикации нужно подключение.",
+        "schedulePost": "Запланировать этот Look",
+        "schedulePostHint": "Планирует публикацию этого Look на {{time}}",
+        "schedule": "Запланировать",
+        "sharePublicHint": "Публикует этот Look для всех",
+        "sharePrivateHint": "Публикует этот Look так, что видите только вы",
+        "saveDraft": "Сохранить как черновик",
+        "saveDraftHint": "Сохраняет вашу работу в студии, чтобы опубликовать её позже",
+        "pickFutureTime": "Выберите время не менее чем через пять минут после текущего."
+      }
+    }
   }
 }

@@ -1892,5 +1892,55 @@
       "offline": "أنت غير متصل. سيتم تحديث رصيدك عند استئناف الاتصال.",
       "stale": "قد يكون رصيدك قديمًا. حدّث لترى أحدث المعاملات."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "أضف وصفًا قبل نشر هذا الـ Look.",
+        "captionOptional": "الوصف",
+        "captionRequired": "الوصف مطلوب",
+        "captionPlaceholder": "أضف وصفًا…",
+        "captionA11yOptional": "الوصف، اختياري",
+        "captionA11yRequired": "الوصف، مطلوب",
+        "captionLimitHint": "حتى 2,200 حرف",
+        "captionCountHint": "يمكن أن تصل الأوصاف إلى 2,200 حرف",
+        "captionCountLabel": "استُخدم {{count}} من 2,200 حرف",
+        "previewPage": "الصفحة {{index}} من {{count}}",
+        "previewComposition": "معاينة الـ Look",
+        "previewOpenHint": "يفتح المعاينة الكاملة لهذا الـ Look",
+        "coverPage": "الصفحة {{index}} من {{count}} هي الغلاف",
+        "usePageAsCover": "استخدم الصفحة {{index}} كغلاف",
+        "setAsCoverHint": "يفتح هذا الـ Look على هذه الصفحة",
+        "audienceLabel": "من يمكنه رؤية هذا الـ Look",
+        "audienceHint": "اختر ما إذا كان هذا الـ Look عامًا أم خاصًا",
+        "audiencePublic": "عام",
+        "audiencePrivate": "خاص",
+        "audienceOptionHint": "يغيّر من يمكنه رؤية هذا الـ Look",
+        "audiencePublicHint": "يمكن للجميع رؤية هذا الـ Look بعد نشره.",
+        "audiencePrivateHint": "أنت فقط يمكنك رؤية هذا الـ Look.",
+        "allowReplies": "السماح بالردود",
+        "allowRepliesHint": "يمكن للأشخاص الرد على هذا الـ Look.",
+        "allowReactions": "السماح بالتفاعلات",
+        "allowReactionsHint": "يمكن للأشخاص التفاعل مع هذا الـ Look.",
+        "publishTime": "متى النشر",
+        "publishTimeHint": "اختر بين النشر الآن أو جدولته",
+        "shareNow": "النشر الآن",
+        "scheduleForLater": "الجدولة لوقت لاحق",
+        "timingHint": "يغيّر وقت نشر هذا الـ Look",
+        "now": "الآن",
+        "later": "لاحقًا",
+        "publishAt": "النشر في",
+        "goesLive": "سيُنشر هذا الـ Look في {{time}}",
+        "offlineBanner": "أنت غير متصل. النشر يحتاج إلى اتصال.",
+        "schedulePost": "جدولة هذا الـ Look",
+        "schedulePostHint": "يجدول هذا الـ Look في {{time}}",
+        "schedule": "جدولة",
+        "sharePublicHint": "ينشر هذا الـ Look ليراه الجميع",
+        "sharePrivateHint": "ينشر هذا الـ Look بحيث لا يراه سواك",
+        "saveDraft": "حفظ كمسودة",
+        "saveDraftHint": "يحفظ عملك في الاستوديو لتتمكن من نشره لاحقًا",
+        "pickFutureTime": "اختر وقتًا لا يقل عن خمس دقائق من الآن."
+      }
+    }
   }
 }

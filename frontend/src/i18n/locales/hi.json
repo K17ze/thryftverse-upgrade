@@ -1892,5 +1892,55 @@
       "offline": "आप ऑफ़लाइन हैं। दोबड़ा जुड़ने पर आपका शेष सिंक हो जाएगा।",
       "stale": "आपका शेष पुराना हो सकता है। नवीनतम जानकारी के लिए रिफ़्रेश करें।"
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "यह लुक पोस्ट करने से पहले कैप्शन जोड़ें।",
+        "captionOptional": "कैप्शन",
+        "captionRequired": "कैप्शन आवश्यक है",
+        "captionPlaceholder": "कैप्शन जोड़ें…",
+        "captionA11yOptional": "कैप्शन, वैकल्पिक",
+        "captionA11yRequired": "कैप्शन, आवश्यक",
+        "captionLimitHint": "अधिकतम 2,200 अक्षर",
+        "captionCountHint": "कैप्शन 2,200 अक्षरों तक के हो सकते हैं",
+        "captionCountLabel": "2,200 अक्षरों में से {{count}} का उपयोग हुआ",
+        "previewPage": "पृष्ठ {{index}} / {{count}}",
+        "previewComposition": "लुक का पूर्वावलोकन",
+        "previewOpenHint": "इस लुक का पूर्ण पूर्वावलोकन खोलता है",
+        "coverPage": "पृष्ठ {{index}} / {{count}} कवर है",
+        "usePageAsCover": "पृष्ठ {{index}} को कवर के रूप में उपयोग करें",
+        "setAsCoverHint": "यह लुक इस पृष्ठ से खोलता है",
+        "audienceLabel": "यह लुक कौन देख सकता है",
+        "audienceHint": "चुनें कि यह लुक सार्वजनिक है या निजी",
+        "audiencePublic": "सार्वजनिक",
+        "audiencePrivate": "निजी",
+        "audienceOptionHint": "यह बदलता है कि यह लुक कौन देख सकता है",
+        "audiencePublicHint": "प्रकाशित होने के बाद यह लुक कोई भी देख सकता है।",
+        "audiencePrivateHint": "केवल आप ही यह लुक देख सकते हैं।",
+        "allowReplies": "उत्तरों की अनुमति दें",
+        "allowRepliesHint": "लोग इस लुक पर उत्तर दे सकते हैं।",
+        "allowReactions": "प्रतिक्रियाओं की अनुमति दें",
+        "allowReactionsHint": "लोग इस लुक पर प्रतिक्रिया दे सकते हैं।",
+        "publishTime": "कब पोस्ट करें",
+        "publishTimeHint": "चुनें कि अभी पोस्ट करें या समय तय करें",
+        "shareNow": "अभी पोस्ट करें",
+        "scheduleForLater": "बाद के लिए समय तय करें",
+        "timingHint": "यह बदलता है कि यह लुक कब प्रकाशित होगा",
+        "now": "अभी",
+        "later": "बाद में",
+        "publishAt": "इस समय पोस्ट करें",
+        "goesLive": "यह लुक {{time}} पर प्रकाशित होगा",
+        "offlineBanner": "आप ऑफ़लाइन हैं। पोस्ट करने के लिए कनेक्शन चाहिए।",
+        "schedulePost": "इस लुक को शेड्यूल करें",
+        "schedulePostHint": "इस लुक को {{time}} के लिए शेड्यूल करता है",
+        "schedule": "शेड्यूल",
+        "sharePublicHint": "इस लुक को प्रकाशित करता है ताकि कोई भी इसे देख सके",
+        "sharePrivateHint": "इस लुक को प्रकाशित करता है ताकि केवल आप इसे देख सकें",
+        "saveDraft": "ड्राफ़ के रूप में सहेजें",
+        "saveDraftHint": "आपका काम स्टूडियो में सुरक्षित रखता है ताकि आप बाद में पोस्ट कर सकें",
+        "pickFutureTime": "अभी से कम से कम पाँच मिनट बाद का समय चुनें।"
+      }
+    }
   }
 }

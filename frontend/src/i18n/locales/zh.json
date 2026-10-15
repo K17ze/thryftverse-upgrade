@@ -1892,5 +1892,55 @@
       "offline": "您已离线。重新连接后，您的余额将同步。",
       "stale": "您的余额可能已过期。请刷新以查看最新记录。"
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "发布这个 Look 前请先写文字说明。",
+        "captionOptional": "文字说明",
+        "captionRequired": "必须填写文字说明",
+        "captionPlaceholder": "添加文字说明…",
+        "captionA11yOptional": "文字说明（可选）",
+        "captionA11yRequired": "文字说明（必填）",
+        "captionLimitHint": "最多 2,200 个字符",
+        "captionCountHint": "文字说明最多可写 2,200 个字符",
+        "captionCountLabel": "已使用 {{count}}/2,200 个字符",
+        "previewPage": "第 {{index}} 页，共 {{count}} 页",
+        "previewComposition": "Look 预览",
+        "previewOpenHint": "打开此 Look 的完整预览",
+        "coverPage": "第 {{index}} 页（共 {{count}} 页）是封面",
+        "usePageAsCover": "将第 {{index}} 页用作封面",
+        "setAsCoverHint": "从这一页打开此 Look",
+        "audienceLabel": "谁可以看到此 Look",
+        "audienceHint": "选择此 Look 是公开还是私密",
+        "audiencePublic": "公开",
+        "audiencePrivate": "私密",
+        "audienceOptionHint": "更改可以查看此 Look 的人",
+        "audiencePublicHint": "发布后，任何人都可以看到此 Look。",
+        "audiencePrivateHint": "只有您自己可以看到此 Look。",
+        "allowReplies": "允许回复",
+        "allowRepliesHint": "其他人可以回复此 Look。",
+        "allowReactions": "允许回应",
+        "allowReactionsHint": "其他人可以对此 Look 作出回应。",
+        "publishTime": "发布时间",
+        "publishTimeHint": "选择立即发布还是定时发布",
+        "shareNow": "立即发布",
+        "scheduleForLater": "定时发布",
+        "timingHint": "更改此 Look 的发布时间",
+        "now": "立即",
+        "later": "稍后",
+        "publishAt": "发布时间为",
+        "goesLive": "此 Look 将于 {{time}} 发布",
+        "offlineBanner": "您已离线。发布需要网络连接。",
+        "schedulePost": "定时发布此 Look",
+        "schedulePostHint": "将此 Look 定时发布于 {{time}}",
+        "schedule": "定时发布",
+        "sharePublicHint": "发布此 Look，所有人都可以看到",
+        "sharePrivateHint": "发布此 Look，只有您可以看到",
+        "saveDraft": "保存为草稿",
+        "saveDraftHint": "将您的作品保留在工作室中，以便稍后发布",
+        "pickFutureTime": "请选择至少为当前时间五分钟后的时间。"
+      }
+    }
   }
 }

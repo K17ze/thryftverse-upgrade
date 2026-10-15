@@ -1892,5 +1892,55 @@
       "offline": "Anda sedang offline. Saldo Anda akan disinkronkan setelah terhubung kembali.",
       "stale": "Saldo Anda mungkin sudah usang. Segarkan untuk melihat aktivitas terbaru."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "Tambahkan keterangan sebelum mempublikasikan Look ini.",
+        "captionOptional": "Keterangan",
+        "captionRequired": "Keterangan wajib",
+        "captionPlaceholder": "Tambahkan keterangan…",
+        "captionA11yOptional": "Keterangan, opsional",
+        "captionA11yRequired": "Keterangan, wajib",
+        "captionLimitHint": "Maksimum 2.200 karakter",
+        "captionCountHint": "Keterangan dapat berisi hingga 2.200 karakter",
+        "captionCountLabel": "{{count}} dari 2.200 karakter digunakan",
+        "previewPage": "Halaman {{index}} dari {{count}}",
+        "previewComposition": "Pratinjau Look",
+        "previewOpenHint": "Membuka pratinjau penuh Look ini",
+        "coverPage": "Halaman {{index}} dari {{count}} adalah sampul",
+        "usePageAsCover": "Jadikan halaman {{index}} sebagai sampul",
+        "setAsCoverHint": "Membuka Look ini dari halaman ini",
+        "audienceLabel": "Siapa yang dapat melihat Look ini",
+        "audienceHint": "Pilih apakah Look ini publik atau privat",
+        "audiencePublic": "Publik",
+        "audiencePrivate": "Privat",
+        "audienceOptionHint": "Mengubah siapa yang dapat melihat Look ini",
+        "audiencePublicHint": "Setelah dipublikasikan, siapa pun dapat melihat Look ini.",
+        "audiencePrivateHint": "Hanya Anda yang dapat melihat Look ini.",
+        "allowReplies": "Izinkan balasan",
+        "allowRepliesHint": "Orang lain dapat membalas Look ini.",
+        "allowReactions": "Izinkan reaksi",
+        "allowReactionsHint": "Orang lain dapat memberikan reaksi pada Look ini.",
+        "publishTime": "Kapan mempublikasikan",
+        "publishTimeHint": "Pilih apakah akan mempublikasikan sekarang atau menjadwalkannya",
+        "shareNow": "Publikasikan sekarang",
+        "scheduleForLater": "Jadwalkan untuk nanti",
+        "timingHint": "Mengubah kapan Look ini tayang",
+        "now": "Sekarang",
+        "later": "Nanti",
+        "publishAt": "Publikasikan pada",
+        "goesLive": "Look ini akan tayang pada {{time}}",
+        "offlineBanner": "Anda sedang offline. Membutuhkan koneksi untuk mempublikasikan.",
+        "schedulePost": "Jadwalkan Look ini",
+        "schedulePostHint": "Menjadwalkan Look ini pada {{time}}",
+        "schedule": "Jadwalkan",
+        "sharePublicHint": "Mempublikasikan Look ini agar semua orang dapat melihatnya",
+        "sharePrivateHint": "Mempublikasikan Look ini sehingga hanya Anda yang dapat melihatnya",
+        "saveDraft": "Simpan sebagai draf",
+        "saveDraftHint": "Menyimpan karya Anda di studio sehingga dapat Anda publikasikan nanti",
+        "pickFutureTime": "Pilih waktu minimal lima menit dari sekarang."
+      }
+    }
   }
 }

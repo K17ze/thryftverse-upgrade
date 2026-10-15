@@ -1892,5 +1892,55 @@
       "offline": "オフラインです。接続が戻ると残高が同期されます。",
       "stale": "残高が最新でない可能性があります。更新して最新の明細を確認してください。"
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "このルックを投稿する前にキャプションを入力してください。",
+        "captionOptional": "キャプション",
+        "captionRequired": "キャプションは必須です",
+        "captionPlaceholder": "キャプションを入力…",
+        "captionA11yOptional": "キャプション（任意）",
+        "captionA11yRequired": "キャプション（必須）",
+        "captionLimitHint": "最大2,200文字",
+        "captionCountHint": "キャプションは最大2,200文字まで入力できます",
+        "captionCountLabel": "{{count}}/2,200文字を使用しています",
+        "previewPage": "{{index}}ページ目（全{{count}}ページ）",
+        "previewComposition": "ルックのプレビュー",
+        "previewOpenHint": "このルックのプレビューを大きく表示します",
+        "coverPage": "{{index}}ページ目（全{{count}}ページ）が表紙です",
+        "usePageAsCover": "{{index}}ページを表紙にする",
+        "setAsCoverHint": "このルックをこのページから表示します",
+        "audienceLabel": "このルックを見られる人",
+        "audienceHint": "このルックを公開するか非公開にするかを選びます",
+        "audiencePublic": "公開",
+        "audiencePrivate": "非公開",
+        "audienceOptionHint": "このルックを見られる人を変更します",
+        "audiencePublicHint": "公開すると、すべての人がこのルックを見られるようになります。",
+        "audiencePrivateHint": "このルックを見られるのはあなただけです。",
+        "allowReplies": "返信を許可",
+        "allowRepliesHint": "他の人がこのルックに返信できます。",
+        "allowReactions": "リアクションを許可",
+        "allowReactionsHint": "他の人がこのルックにリアクションできます。",
+        "publishTime": "投稿する時期",
+        "publishTimeHint": "今投稿するか、後日投稿するように設定するかを選びます",
+        "shareNow": "今投稿する",
+        "scheduleForLater": "後で投稿する",
+        "timingHint": "このルックが投稿される時期を変更します",
+        "now": "今",
+        "later": "後で",
+        "publishAt": "投稿日時",
+        "goesLive": "このルックは{{time}}に投稿されます",
+        "offlineBanner": "オフラインです。投稿には接続が必要です。",
+        "schedulePost": "このルックを投稿予約する",
+        "schedulePostHint": "このルックを{{time}}に投稿するよう設定します",
+        "schedule": "投稿予約",
+        "sharePublicHint": "このルックをすべての人が見られるように投稿します",
+        "sharePrivateHint": "このルックをあなただけが見られるように投稿します",
+        "saveDraft": "下書きとして保存",
+        "saveDraftHint": "制作物はスタジオに保存され、後で投稿できます",
+        "pickFutureTime": "現在から5分以上後の時刻を選んでください。"
+      }
+    }
   }
 }

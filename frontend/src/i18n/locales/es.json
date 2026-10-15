@@ -1892,5 +1892,55 @@
       "offline": "Estás sin conexión. Tu saldo se sincronizará al reconectar.",
       "stale": "Tu saldo puede estar desactualizado. Actualiza para ver lo más reciente."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "Añade un pie de texto antes de publicar este Look.",
+        "captionOptional": "Pie de texto",
+        "captionRequired": "Pie de texto obligatorio",
+        "captionPlaceholder": "Añade un pie de texto…",
+        "captionA11yOptional": "Pie de texto, opcional",
+        "captionA11yRequired": "Pie de texto, obligatorio",
+        "captionLimitHint": "Hasta 2.200 caracteres",
+        "captionCountHint": "Los pies de texto pueden tener hasta 2.200 caracteres",
+        "captionCountLabel": "{{count}} de 2.200 caracteres utilizados",
+        "previewPage": "Página {{index}} de {{count}}",
+        "previewComposition": "Vista previa del Look",
+        "previewOpenHint": "Abre la vista previa completa de este Look",
+        "coverPage": "La página {{index}} de {{count}} es la portada",
+        "usePageAsCover": "Usa la página {{index}} como portada",
+        "setAsCoverHint": "Abre este Look en esta página",
+        "audienceLabel": "Quién puede ver este Look",
+        "audienceHint": "Elige si este Look es público o privado",
+        "audiencePublic": "Público",
+        "audiencePrivate": "Privado",
+        "audienceOptionHint": "Cambia quién puede ver este Look",
+        "audiencePublicHint": "Cualquiera puede ver este Look cuando está publicado.",
+        "audiencePrivateHint": "Solo tú puedes ver este Look.",
+        "allowReplies": "Permitir respuestas",
+        "allowRepliesHint": "Las personas pueden responder a este Look.",
+        "allowReactions": "Permitir reacciones",
+        "allowReactionsHint": "Las personas pueden reaccionar ante este Look.",
+        "publishTime": "Cuándo publicar",
+        "publishTimeHint": "Elige si publicar ahora o programarlo",
+        "shareNow": "Publicar ahora",
+        "scheduleForLater": "Programar para más tarde",
+        "timingHint": "Cambia cuándo se publica este Look",
+        "now": "Ahora",
+        "later": "Más tarde",
+        "publishAt": "Fecha y hora de publicación",
+        "goesLive": "Este Look se publicará a las {{time}}",
+        "offlineBanner": "Estás sin conexión. Publicar necesita conexión.",
+        "schedulePost": "Programar este Look",
+        "schedulePostHint": "Programa este Look para {{time}}",
+        "schedule": "Programar",
+        "sharePublicHint": "Publica este Look para que cualquiera lo vea",
+        "sharePrivateHint": "Publica este Look solo para que tú lo veas",
+        "saveDraft": "Guardar como borrador",
+        "saveDraftHint": "Guarda tu trabajo en el estudio para que puedas publicarlo más tarde",
+        "pickFutureTime": "Elige una hora al menos cinco minutos después de ahora."
+      }
+    }
   }
 }

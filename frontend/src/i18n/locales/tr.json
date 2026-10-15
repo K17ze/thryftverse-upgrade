@@ -1892,5 +1892,55 @@
       "offline": "Çevrim dışısınız. Bağlantı geri geldiğinde bakiyeniz eşitlenecek.",
       "stale": "Bakiyeniz güncel olmayabilir. En son işlemleri görmek için yenileyin."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "Bu Look’u yayınlamadan önce bir açıklama ekleyin.",
+        "captionOptional": "Açıklama",
+        "captionRequired": "Açıklama zorunlu",
+        "captionPlaceholder": "Açıklama ekleyin…",
+        "captionA11yOptional": "Açıklama, isteğe bağlı",
+        "captionA11yRequired": "Açıklama, zorunlu",
+        "captionLimitHint": "En fazla 2.200 karakter",
+        "captionCountHint": "Açıklamalar en fazla 2.200 karakter olabilir",
+        "captionCountLabel": "2.200 karakterden {{count}} karakter kullanıldı",
+        "previewPage": "Sayfa {{index}} / {{count}}",
+        "previewComposition": "Look önizlemesi",
+        "previewOpenHint": "Bu Look’ün tam önizlemesini açar",
+        "coverPage": "Kapak: {{count}} sayfa içinden {{index}}. sayfa",
+        "usePageAsCover": "{{index}}. sayfayı kapak yap",
+        "setAsCoverHint": "Bu Look’ü bu sayfadan açar",
+        "audienceLabel": "Bu Look’ü kim görebilir",
+        "audienceHint": "Bu Look’ün herkese açık mı yoksa gizli mi olacağını seçin",
+        "audiencePublic": "Herkese açık",
+        "audiencePrivate": "Gizli",
+        "audienceOptionHint": "Bu Look’ü kimin görebileceğini değiştirir",
+        "audiencePublicHint": "Yayınlandıktan sonra bu Look’ü herkes görebilir.",
+        "audiencePrivateHint": "Bu Look’ü yalnızca siz görebilirsiniz.",
+        "allowReplies": "Yanıtlara izin ver",
+        "allowRepliesHint": "Diğer kullanıcılar bu Look’e yanıt verebilir.",
+        "allowReactions": "Tepkilere izin ver",
+        "allowReactionsHint": "Diğer kullanıcılar bu Look’e tepki verebilir.",
+        "publishTime": "Ne zaman yayınlanacağı",
+        "publishTimeHint": "Şimdi mi yayınlayacağınızı yoksa sonra mı yayınlayacağınızı seçin",
+        "shareNow": "Şimdi yayınla",
+        "scheduleForLater": "Sonraya planla",
+        "timingHint": "Bu Look’ün yayınlanma zamanını değiştirir",
+        "now": "Şimdi",
+        "later": "Sonra",
+        "publishAt": "Yayınlanma zamanı",
+        "goesLive": "Bu Look {{time}} tarihinde yayınlanacak",
+        "offlineBanner": "Çevrim dışısınız. Yayınlamak için bağlantı gerekir.",
+        "schedulePost": "Bu Look’ü planla",
+        "schedulePostHint": "Bu Look’ü {{time}} tarihi için planlar",
+        "schedule": "Planla",
+        "sharePublicHint": "Bu Look’ü herkesin görebilmesi için yayınlar",
+        "sharePrivateHint": "Bu Look’ü yalnızca sizin görebileceğiniz şekilde yayınlar",
+        "saveDraft": "Taslak olarak kaydet",
+        "saveDraftHint": "Çalışmanızı stüdyoda saklar, böylece daha sonra yayınlayabilirsiniz",
+        "pickFutureTime": "Şu andan en az beş dakika sonraki bir zamanı seçin."
+      }
+    }
   }
 }

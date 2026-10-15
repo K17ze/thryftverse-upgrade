@@ -1892,5 +1892,55 @@
       "offline": "Você está sem conexão. Seu saldo será sincronizado ao reconectar.",
       "stale": "Seu saldo pode estar desatualizado. Atualize para ver as movimentações mais recentes."
     }
+  },
+  "creator": {
+    "publish": {
+      "review": {
+        "captionErrorRequired": "Adicione uma legenda antes de publicar este Look.",
+        "captionOptional": "Legenda",
+        "captionRequired": "Legenda obrigatória",
+        "captionPlaceholder": "Adicione uma legenda…",
+        "captionA11yOptional": "Legenda, opcional",
+        "captionA11yRequired": "Legenda, obrigatória",
+        "captionLimitHint": "Até 2.200 caracteres",
+        "captionCountHint": "Legendas podem ter até 2.200 caracteres",
+        "captionCountLabel": "{{count}} de 2.200 caracteres usados",
+        "previewPage": "Página {{index}} de {{count}}",
+        "previewComposition": "Pré-visualização do Look",
+        "previewOpenHint": "Abre a pré-visualização completa deste Look",
+        "coverPage": "A página {{index}} de {{count}} é a capa",
+        "usePageAsCover": "Usar a página {{index}} como capa",
+        "setAsCoverHint": "Abre este Look nesta página",
+        "audienceLabel": "Quem pode ver este Look",
+        "audienceHint": "Escolha se este Look é público ou privado",
+        "audiencePublic": "Público",
+        "audiencePrivate": "Privado",
+        "audienceOptionHint": "Altera quem pode ver este Look",
+        "audiencePublicHint": "Qualquer pessoa pode ver este Look depois de publicado.",
+        "audiencePrivateHint": "Só você pode ver este Look.",
+        "allowReplies": "Permitir respostas",
+        "allowRepliesHint": "As pessoas podem responder a este Look.",
+        "allowReactions": "Permitir reações",
+        "allowReactionsHint": "As pessoas podem reagir a este Look.",
+        "publishTime": "Quando publicar",
+        "publishTimeHint": "Escolha entre publicar agora ou agendar",
+        "shareNow": "Publicar agora",
+        "scheduleForLater": "Agendar para depois",
+        "timingHint": "Altera quando este Look será publicado",
+        "now": "Agora",
+        "later": "Depois",
+        "publishAt": "Publicar em",
+        "goesLive": "Este Look será publicado às {{time}}",
+        "offlineBanner": "Você está sem conexão. Publicar precisa de conexão.",
+        "schedulePost": "Agendar este Look",
+        "schedulePostHint": "Agenda este Look para {{time}}",
+        "schedule": "Agendar",
+        "sharePublicHint": "Publica este Look para que qualquer pessoa veja",
+        "sharePrivateHint": "Publica este Look para que só você veja",
+        "saveDraft": "Salvar como rascunho",
+        "saveDraftHint": "Mantém seu trabalho no estúdio para você publicar depois",
+        "pickFutureTime": "Escolha um horário pelo menos cinco minutos após agora."
+      }
+    }
   }
 }
