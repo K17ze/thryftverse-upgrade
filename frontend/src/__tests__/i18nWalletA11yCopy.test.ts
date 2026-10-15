@@ -37,6 +37,12 @@ const catalogue = (locale: string) => JSON.parse(read('src/i18n/locales/' + loca
 const walletA11y = (locale: string) =>
   (catalogue(locale).commerce as Record<string, Record<string, Record<string, string>>>).wallet.a11y;
 
+/**
+ * Compare two strings as the same words regardless of which slot syntax they carry.
+ * The flat table's helper fills {name}; the namespaced renderer fills {{name}}.
+ */
+const slotsBlinded = (value: string) => value.replace(/\{\{?[A-Za-z0-9_]+\}\}?/g, '\u00a7');
+
 const A11Y = [
   'addMoneyToWallet',
   'withdrawFromWallet',
@@ -78,8 +84,12 @@ describe('the wallet screen-reader strings are the wording the app already had',
       expect(throughNamespace, key).not.toBe(key);
       // A rename writes no copy. Whatever the product already said is what resolves now,
       // so the namespace value must be the same string the legacy table already renders.
-      expect(throughNamespace).toBe(translate('commerce.wallet.a11y.' + name));
-      expect(throughNamespace).toBe(english[name]);
+      // The comparison ignores the slot markers on purpose: the flat table's own helper fills
+      // {available} and the namespaced renderer fills {{available}}, and a string that reached
+      // the screen with its braces showing was filling nothing at all. The words have to match;
+      // the markers have to suit the renderer that is reading them.
+      expect(slotsBlinded(throughNamespace), key).toBe(slotsBlinded(translate('commerce.wallet.a11y.' + name)));
+      expect(slotsBlinded(throughNamespace), key).toBe(slotsBlinded(english[name]));
     }
   });
 });

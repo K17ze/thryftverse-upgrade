@@ -4,7 +4,7 @@ import { FlagshipScreen, FlagshipHeader } from '../flagship';
 import { CoOwnStateCanvas } from '../coown';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { Space, Radius } from '../../theme/designTokens';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
 interface WalletScaffoldProps {
@@ -15,11 +15,12 @@ interface WalletScaffoldProps {
 /** Shared scaffold for the non-populated wallet states — same screen
  *  chrome (header, no scroll) as the populated surface. */
 function WalletScaffold({ onBack, children }: WalletScaffoldProps) {
+  const { t } = useAppTranslation('commerce');
   return (
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title={t('commerce.wallet.title')}
+          title={t('commerce:wallet.title')}
           onBack={onBack}
         />
       }
@@ -69,13 +70,27 @@ export function WalletLoadingScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** Error state — full-canvas retry. */
-export function WalletErrorScreen({ onBack, onRetry }: { onBack: () => void; onRetry: () => void }) {
+export interface WalletErrorScreenProps {
+  onBack: () => void;
+  onRetry: () => void;
+}
+
+/** Error state — full-canvas retry.
+ *
+ *  The retry label is the one the app already uses for every other failed load, in every
+ *  language it ships: common:buttons.retry, the label ClosetListingSection, BrowseResults,
+ *  CreatorPublishStates and DiscoverySearchResultsView all use. The wallet had its own wording
+ *  for the same action in a table only three locales were ever written into. The title still
+ *  comes from the state canvas's own defaults, which are English literals - that is a separate
+ *  gap, named in the log rather than half-fixed here so the wallet does not diverge from the
+ *  fourteen other screens that share this canvas. */
+export function WalletErrorScreen({ onBack, onRetry }: WalletErrorScreenProps) {
+  const { t } = useAppTranslation('commerce');
   return (
     <WalletScaffold onBack={onBack}>
       <CoOwnStateCanvas
         variant="error"
-        actionLabel={t('commerce.wallet.action.tryAgain')}
+        actionLabel={t('common:buttons.retry')}
         onAction={onRetry}
       />
     </WalletScaffold>
@@ -92,13 +107,14 @@ export interface WalletEmptyScreenProps {
 
 /** Empty state — no available or reserved balance. */
 export function WalletEmptyScreen({ onBack, onAddMoney, children }: WalletEmptyScreenProps) {
+  const { t } = useAppTranslation('commerce');
   return (
     <WalletScaffold onBack={onBack}>
       <CoOwnStateCanvas
         variant="empty"
-        title={t('commerce.wallet.noBalanceYet')}
-        subtitle={t('commerce.wallet.addMoneyToStart')}
-        actionLabel={t('commerce.wallet.addMoney')}
+        title={t('commerce:wallet.noBalanceYet')}
+        subtitle={t('commerce:wallet.addMoneyToStart')}
+        actionLabel={t('commerce:wallet.addMoney')}
         onAction={onAddMoney}
         emptyGraphicVariant="bag"
       />

@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Looks à acheter",
-      "itemsCount": "{count} articles"
+      "itemsCount": "{{count}} articles"
     },
     "poster": {
       "fallback": "Poster"
     },
     "newListings": {
-      "bannerSingular": "{count} nouveau drop prêt",
-      "bannerPlural": "{count} nouveaux drops prêts",
-      "badgeNew": "{count} nouveau"
+      "bannerSingular": "{{count}} nouveau drop prêt",
+      "bannerPlural": "{{count}} nouveaux drops prêts",
+      "badgeNew": "{{count}} nouveau"
     },
     "sync": {
       "unavailableCached": "La synchronisation est indisponible. Affichage des articles en cache."
@@ -115,8 +115,8 @@
       "people": "Personnes"
     },
     "resultCount": {
-      "singular": "{count} résultat",
-      "plural": "{count} résultats"
+      "singular": "{{count}} résultat",
+      "plural": "{{count}} résultats"
     },
     "sort": {
       "title": "Trier par",
@@ -142,8 +142,8 @@
       "search": "Rechercher"
     },
     "typeahead": {
-      "searchFor": "Rechercher “{query}”",
-      "viewAllResults": "Voir tous les résultats pour {query}",
+      "searchFor": "Rechercher “{{query}}”",
+      "viewAllResults": "Voir tous les résultats pour {{query}}",
       "suggestionsUnavailable": "Les suggestions sont indisponibles. Appuyez sur Rechercher pour continuer.",
       "noCloseSuggestions": "Aucune suggestion proche. Appuyez sur Rechercher pour voir toutes les correspondances.",
       "showingLocalMatches": "Affichage des correspondances disponibles sur cet appareil"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Alertes activées",
       "alertsOff": "Alertes désactivées",
-      "newMatches": "· {count} nouveau"
+      "newMatches": "· {{count}} nouveau"
     },
     "status": {
       "refreshingIndex": "Actualisation de l'index",
@@ -164,13 +164,13 @@
       "retrySearch": "Réessayer la recherche",
       "peopleSearchUnavailable": "Recherche de personnes indisponible",
       "searchIndexDelayed": "L'index de recherche est retardé. Affichage des résultats en cache.",
-      "noPeopleFound": "Aucune personne trouvée pour “{query}”",
+      "noPeopleFound": "Aucune personne trouvée pour “{{query}}”",
       "tryDifferentName": "Essayez un autre nom ou nom d'utilisateur.",
-      "noMatches": "Aucune correspondance pour “{query}”",
-      "noMatchesWithFilters": "Aucune correspondance pour “{query}” avec ces filtres",
+      "noMatches": "Aucune correspondance pour “{{query}}”",
+      "noMatchesWithFilters": "Aucune correspondance pour “{{query}}” avec ces filtres",
       "searchingIndex": "Recherche dans l'index…",
       "tryClearingFilters": "Essayez d'effacer vos filtres ou d'élargir votre recherche.",
-      "tryBroadened": "Essayez {suggestions} — ou parcourez toutes les catégories.",
+      "tryBroadened": "Essayez {{suggestions}} — ou parcourez toutes les catégories.",
       "noPicksWithFilters": "Aucune sélection ne correspond à vos filtres actuels. Ajustez-les ou effacez-les.",
       "noPicksNoResults": "Pas encore de résultats classés. Essayez un mot-clé plus court."
     },
@@ -255,7 +255,7 @@
       "dataPrivacy": "Données & confidentialité",
       "dataPrivacySubtitle": "Contrôles de confidentialité et conservation",
       "blockedUsers": "Utilisateurs bloqués",
-      "blockedCount": "{count} bloqués",
+      "blockedCount": "{{count}} bloqués",
       "savedAddresses": "Adresses enregistrées",
       "oneSaved": "1 enregistrée",
       "noneSaved": "Aucune enregistrée",
@@ -328,7 +328,7 @@
       "blockedUsersSubtitle": "Gérer les comptes bloqués"
     },
     "toast": {
-      "themeApplying": "Application du thème {theme}…",
+      "themeApplying": "Application du thème {{theme}}…",
       "pushEnabled": "Notifications push activées",
       "pushDenied": "Les notifications push ont été refusées. Activez-les dans les paramètres de l'appareil.",
       "pushUpdateFailed": "Impossible de mettre à jour l'autorisation des notifications push.",
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "Impossible d'effacer l'historique de recherche",
       "unableOpenLink": "Impossible d'ouvrir le lien. Réessayez dans un moment."
     },
-    "notificationSummary": "{enabled}/{total} catégories",
+    "notificationSummary": "{{enabled}}/{{total}} catégories",
     "accessibility": {
       "editProfileAccount": "Modifier le profil et le compte",
       "editProfileAccountHint": "Ouvre l'éditeur de profil, détails privés, sécurité et compte",
@@ -839,6 +839,8 @@
       "winning": "En tête"
     },
     "wallet": {
+      "depositPending": "Dépôt de {{amount}} 1ZE en attente",
+      "proceedsUnsettled": "Revenus non réglés de {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "Activez l'icône Œil pour afficher votre solde disponible",
       "addMoneyToWallet": "Ajouter de l'argent à votre portefeuille",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Ouvre l'écran de conversion",
       "opensExternalBrowser": "S'ouvre dans un navigateur externe",
       "opensWithdrawFlow": "Ouvre le flux de retrait",
-      "pendingAttention": "À traiter : dépôt de {deposit} 1ZE en attente, revenus non réglés de {unsettled} 1ZE",
-      "sellerEarnings": "Revenus du vendeur : {available} disponible, {pending} en attente",
+      "pendingAttention": "À traiter : dépôt de {{deposit}} 1ZE en attente, revenus non réglés de {{unsettled}} 1ZE",
+      "sellerEarnings": "Revenus du vendeur : {{available}} disponible, {{pending}} en attente",
       "togglesPrivacy": "Active ou désactive la confidentialité du solde de votre portefeuille",
       "viewAllActivity": "Voir toute l'activité",
       "viewAllWalletActivity": "Voir toute l'activité du portefeuille",

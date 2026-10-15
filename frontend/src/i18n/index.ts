@@ -3197,5 +3197,6 @@ export {
   hydratePersistedLocale,
   LOCALE_STORAGE_KEY,
   useTranslation,
+  namespaceT,
   mapLocaleToLanguageOption,
 } from './i18n';

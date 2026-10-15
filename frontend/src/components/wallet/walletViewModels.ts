@@ -1,6 +1,6 @@
 import type { CoOwn1ZeBalance } from '../coown';
 import { izeToUsd, formatUsd } from '../../utils/currency';
-import { t } from '../../i18n';
+import { namespaceT } from '../../i18n';
 
 /**
  * Pure derivation/formatting view-models for the Wallet surface.
@@ -32,14 +32,20 @@ export function hasPendingWalletAttention(balance: CoOwn1ZeBalance): boolean {
 }
 
 /** "X 1ZE deposit pending · Y 1ZE proceeds unsettled" summary line
- *  (spec 17 viewport 1). */
+ *  (spec 17 viewport 1).
+ *
+ *  The translator is resolved here, inside the function, rather than captured beside it: a
+ *  module-level translator is evaluated when this file is first imported and then answers in
+ *  whatever language that happened to be, so a person who changes the language in Settings
+ *  would keep seeing the previous one until the app restarted. */
 export function getPendingAttentionTitle(balance: CoOwn1ZeBalance): string {
+  const t = namespaceT('commerce');
   return [
     balance.pendingDeposit > 0
-      ? t('commerce.wallet.depositPending', { amount: formatWalletBalance(balance.pendingDeposit) })
+      ? t('commerce:wallet.depositPending', { amount: formatWalletBalance(balance.pendingDeposit) })
       : null,
     balance.unsettledSaleProceeds > 0
-      ? t('commerce.wallet.proceedsUnsettled', { amount: formatWalletBalance(balance.unsettledSaleProceeds) })
+      ? t('commerce:wallet.proceedsUnsettled', { amount: formatWalletBalance(balance.unsettledSaleProceeds) })
       : null,
   ].filter(Boolean).join(' · ');
 }

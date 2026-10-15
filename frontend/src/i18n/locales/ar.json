@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "إطلالات للتسوق",
-      "itemsCount": "{count} عناصر"
+      "itemsCount": "{{count}} عناصر"
     },
     "poster": {
       "fallback": "الملصق"
     },
     "newListings": {
-      "bannerSingular": "{count} إصدار جديد جاهز",
-      "bannerPlural": "{count} إصدارات جديدة جاهزة",
-      "badgeNew": "{count} جديد"
+      "bannerSingular": "{{count}} إصدار جديد جاهز",
+      "bannerPlural": "{{count}} إصدارات جديدة جاهزة",
+      "badgeNew": "{{count}} جديد"
     },
     "sync": {
       "unavailableCached": "المزامنة غير متاحة. جارٍ عرض العناصر المخزّنة مؤقتاً."
@@ -115,8 +115,8 @@
       "people": "الأشخاص"
     },
     "resultCount": {
-      "singular": "{count} نتيجة",
-      "plural": "{count} نتائج"
+      "singular": "{{count}} نتيجة",
+      "plural": "{{count}} نتائج"
     },
     "sort": {
       "title": "الترتيب حسب",
@@ -142,8 +142,8 @@
       "search": "بحث"
     },
     "typeahead": {
-      "searchFor": "ابحث عن «{query}»",
-      "viewAllResults": "عرض جميع النتائج لـ {query}",
+      "searchFor": "ابحث عن «{{query}}»",
+      "viewAllResults": "عرض جميع النتائج لـ {{query}}",
       "suggestionsUnavailable": "الاقتراحات غير متاحة. اضغط بحث للمتابعة.",
       "noCloseSuggestions": "لا توجد اقتراحات قريبة. اضغط بحث لرؤية جميع التطابقات.",
       "showingLocalMatches": "جارٍ عرض التطابقات المتاحة على هذا الجهاز"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "التنبيهات مفعّلة",
       "alertsOff": "التنبيهات معطّلة",
-      "newMatches": "· {count} جديد"
+      "newMatches": "· {{count}} جديد"
     },
     "status": {
       "refreshingIndex": "جارٍ تحديث الفهرس",
@@ -164,13 +164,13 @@
       "retrySearch": "إعادة محاولة البحث",
       "peopleSearchUnavailable": "بحث الأشخاص غير متاح",
       "searchIndexDelayed": "فهرس البحث متأخر. جارٍ عرض النتائج المخزّنة مؤقتاً.",
-      "noPeopleFound": "لم يتم العثور على أشخاص لـ «{query}»",
+      "noPeopleFound": "لم يتم العثور على أشخاص لـ «{{query}}»",
       "tryDifferentName": "جرّب اسماً أو اسم مستخدم مختلفاً.",
-      "noMatches": "لا تطابقات لـ «{query}»",
-      "noMatchesWithFilters": "لا تطابقات لـ «{query}» مع عوامل التصفية هذه",
+      "noMatches": "لا تطابقات لـ «{{query}}»",
+      "noMatchesWithFilters": "لا تطابقات لـ «{{query}}» مع عوامل التصفية هذه",
       "searchingIndex": "جارٍ البحث في الفهرس…",
       "tryClearingFilters": "جرّب مسح عوامل التصفية أو توسيع نطاق البحث.",
-      "tryBroadened": "جرّب {suggestions} — أو تصفح جميع الفئات.",
+      "tryBroadened": "جرّب {{suggestions}} — أو تصفح جميع الفئات.",
       "noPicksWithFilters": "لا اختيارات تطابق عوامل التصفية الحالية. عدّلها أو امسحها.",
       "noPicksNoResults": "لا نتائج مرتّبة بعد. جرّب كلمة مفتاحية أقصر."
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "تعذّر مسح سجل البحث",
       "unableOpenLink": "تعذّر فتح الرابط. حاول مرة أخرى بعد لحظات."
     },
-    "notificationSummary": "{enabled}/{total} فئات",
+    "notificationSummary": "{{enabled}}/{{total}} فئات",
     "accessibility": {
       "editProfileAccount": "تعديل الملف الشخصي والحساب",
       "editProfileAccountHint": "يفتح محرّر الملف الشخصي والتفاصيل الخاصة والأمان والحساب",
@@ -839,6 +839,8 @@
       "winning": "الفائز"
     },
     "wallet": {
+      "depositPending": "إيداع {{amount}} 1ZE معلّق",
+      "proceedsUnsettled": "عوائد غير مستقرة {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "فعّل زر العين لإظهار رصيدك القابل للسحب",
       "addMoneyToWallet": "إضافة أموال إلى المحفظة",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "يفتح شاشة التحويل",
       "opensExternalBrowser": "يفتح في متصفح خارجي",
       "opensWithdrawFlow": "يفتح تدفق السحب",
-      "pendingAttention": "عناصر بحاجة إلى انتباه: إيداع {deposit} 1ZE، وعوائد غير مستقرة {unsettled} 1ZE",
-      "sellerEarnings": "أرباح البائع: {available} متاحة، {pending} معلّقة",
+      "pendingAttention": "عناصر بحاجة إلى انتباه: إيداع {{deposit}} 1ZE، وعوائد غير مستقرة {{unsettled}} 1ZE",
+      "sellerEarnings": "أرباح البائع: {{available}} متاحة، {{pending}} معلّقة",
       "togglesPrivacy": "يبدّل خصوصية رصيد المحفظة",
       "viewAllActivity": "عرض كل النشاط",
       "viewAllWalletActivity": "عرض كل نشاط المحفظة",

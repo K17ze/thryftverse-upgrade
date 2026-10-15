@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Образы для покупки",
-      "itemsCount": "{count} товаров"
+      "itemsCount": "{{count}} товаров"
     },
     "poster": {
       "fallback": "Постер"
     },
     "newListings": {
-      "bannerSingular": "{count} новый дроп готов",
-      "bannerPlural": "{count} новых дропов готово",
-      "badgeNew": "{count} новых"
+      "bannerSingular": "{{count}} новый дроп готов",
+      "bannerPlural": "{{count}} новых дропов готово",
+      "badgeNew": "{{count}} новых"
     },
     "sync": {
       "unavailableCached": "Синхронизация недоступна. Показаны кэшированные товары."
@@ -115,8 +115,8 @@
       "people": "Люди"
     },
     "resultCount": {
-      "singular": "{count} результат",
-      "plural": "{count} результатов"
+      "singular": "{{count}} результат",
+      "plural": "{{count}} результатов"
     },
     "sort": {
       "title": "Сортировка",
@@ -142,8 +142,8 @@
       "search": "Поиск"
     },
     "typeahead": {
-      "searchFor": "Искать «{query}»",
-      "viewAllResults": "Все результаты для {query}",
+      "searchFor": "Искать «{{query}}»",
+      "viewAllResults": "Все результаты для {{query}}",
       "suggestionsUnavailable": "Подсказки недоступны. Нажмите «Поиск», чтобы продолжить.",
       "noCloseSuggestions": "Близких подсказок нет. Нажмите «Поиск», чтобы увидеть все совпадения.",
       "showingLocalMatches": "Показаны совпадения, доступные на этом устройстве"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Уведомления вкл",
       "alertsOff": "Уведомления выкл",
-      "newMatches": "· {count} новых"
+      "newMatches": "· {{count}} новых"
     },
     "status": {
       "refreshingIndex": "Обновление индекса",
@@ -164,13 +164,13 @@
       "retrySearch": "Повторить поиск",
       "peopleSearchUnavailable": "Поиск людей недоступен",
       "searchIndexDelayed": "Индекс поиска задерживается. Показаны кэшированные результаты.",
-      "noPeopleFound": "Люди по запросу «{query}» не найдены",
+      "noPeopleFound": "Люди по запросу «{{query}}» не найдены",
       "tryDifferentName": "Попробуйте другое имя или имя пользователя.",
-      "noMatches": "Нет совпадений по запросу «{query}»",
-      "noMatchesWithFilters": "Нет совпадений по запросу «{query}» с этими фильтрами",
+      "noMatches": "Нет совпадений по запросу «{{query}}»",
+      "noMatchesWithFilters": "Нет совпадений по запросу «{{query}}» с этими фильтрами",
       "searchingIndex": "Поиск по индексу…",
       "tryClearingFilters": "Попробуйте сбросить фильтры или расширить поиск.",
-      "tryBroadened": "Попробуйте {suggestions} — или просмотрите все категории.",
+      "tryBroadened": "Попробуйте {{suggestions}} — или просмотрите все категории.",
       "noPicksWithFilters": "Нет подборок под текущие фильтры. Измените или сбросьте их.",
       "noPicksNoResults": "Ранжированных результатов пока нет. Попробуйте более короткое ключевое слово."
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "Не удалось очистить историю поиска",
       "unableOpenLink": "Не удалось открыть ссылку. Попробуйте позже."
     },
-    "notificationSummary": "{enabled}/{total} категорий",
+    "notificationSummary": "{{enabled}}/{{total}} категорий",
     "accessibility": {
       "editProfileAccount": "Изменить профиль и аккаунт",
       "editProfileAccountHint": "Открывает редактор профиля, личных данных, безопасности и аккаунта",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "Профиль {name}"
+    "userProfile": "Профиль {{name}}"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "Выигрываете"
     },
     "wallet": {
+      "depositPending": "Ожидаемый депозит {{amount}} 1ZE",
+      "proceedsUnsettled": "Нераспределённые поступления {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "Нажмите на значок глаза, чтобы показать доступный для вывода баланс",
       "addMoneyToWallet": "Пополнить кошелёк",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Открывает экран конвертации",
       "opensExternalBrowser": "Открывается во внешнем браузере",
       "opensWithdrawFlow": "Открывает процесс вывода",
-      "pendingAttention": "Требует внимания: депозит {deposit} 1ZE, нераспределённые поступления {unsettled} 1ZE",
-      "sellerEarnings": "Доход продавца: доступно {available}, в ожидании {pending}",
+      "pendingAttention": "Требует внимания: депозит {{deposit}} 1ZE, нераспределённые поступления {{unsettled}} 1ZE",
+      "sellerEarnings": "Доход продавца: доступно {{available}}, в ожидании {{pending}}",
       "togglesPrivacy": "Переключает скрытие баланса кошелька",
       "viewAllActivity": "Показать всю активность",
       "viewAllWalletActivity": "Показать всю активность кошелька",

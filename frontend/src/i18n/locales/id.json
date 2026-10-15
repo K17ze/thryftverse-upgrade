@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Tampilan untuk dibeli",
-      "itemsCount": "{count} item"
+      "itemsCount": "{{count}} item"
     },
     "poster": {
       "fallback": "Poster"
     },
     "newListings": {
-      "bannerSingular": "{count} drop baru siap",
-      "bannerPlural": "{count} drop baru siap",
-      "badgeNew": "{count} baru"
+      "bannerSingular": "{{count}} drop baru siap",
+      "bannerPlural": "{{count}} drop baru siap",
+      "badgeNew": "{{count}} baru"
     },
     "sync": {
       "unavailableCached": "Sinkronisasi tidak tersedia. Menampilkan item dari cache."
@@ -115,8 +115,8 @@
       "people": "Orang"
     },
     "resultCount": {
-      "singular": "{count} hasil",
-      "plural": "{count} hasil"
+      "singular": "{{count}} hasil",
+      "plural": "{{count}} hasil"
     },
     "sort": {
       "title": "Urutkan berdasarkan",
@@ -142,8 +142,8 @@
       "search": "Cari"
     },
     "typeahead": {
-      "searchFor": "Cari “{query}”",
-      "viewAllResults": "Lihat semua hasil untuk {query}",
+      "searchFor": "Cari “{{query}}”",
+      "viewAllResults": "Lihat semua hasil untuk {{query}}",
       "suggestionsUnavailable": "Saran tidak tersedia. Tekan Cari untuk melanjutkan.",
       "noCloseSuggestions": "Tidak ada saran yang cocok. Tekan Cari untuk melihat semua hasil.",
       "showingLocalMatches": "Menampilkan hasil yang tersedia di perangkat ini"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Notifikasi aktif",
       "alertsOff": "Notifikasi nonaktif",
-      "newMatches": "· {count} baru"
+      "newMatches": "· {{count}} baru"
     },
     "status": {
       "refreshingIndex": "Menyegarkan indeks",
@@ -164,13 +164,13 @@
       "retrySearch": "Coba cari lagi",
       "peopleSearchUnavailable": "Pencarian orang tidak tersedia",
       "searchIndexDelayed": "Indeks pencarian tertunda. Menampilkan hasil dari cache.",
-      "noPeopleFound": "Tidak ada orang ditemukan untuk “{query}”",
+      "noPeopleFound": "Tidak ada orang ditemukan untuk “{{query}}”",
       "tryDifferentName": "Coba nama atau nama pengguna lain.",
-      "noMatches": "Tidak ada hasil untuk “{query}”",
-      "noMatchesWithFilters": "Tidak ada hasil untuk “{query}” dengan filter ini",
+      "noMatches": "Tidak ada hasil untuk “{{query}}”",
+      "noMatchesWithFilters": "Tidak ada hasil untuk “{{query}}” dengan filter ini",
       "searchingIndex": "Mencari indeks…",
       "tryClearingFilters": "Coba hapus filter atau perluas pencarian Anda.",
-      "tryBroadened": "Coba {suggestions} — atau jelajahi semua kategori.",
+      "tryBroadened": "Coba {{suggestions}} — atau jelajahi semua kategori.",
       "noPicksWithFilters": "Tidak ada pilihan yang cocok dengan filter saat ini. Sesuaikan atau hapus filter.",
       "noPicksNoResults": "Belum ada hasil yang diperingkat. Coba kata kunci yang lebih pendek."
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "Tidak dapat menghapus riwayat pencarian",
       "unableOpenLink": "Tidak dapat membuka tautan. Coba lagi sebentar."
     },
-    "notificationSummary": "{enabled}/{total} kategori",
+    "notificationSummary": "{{enabled}}/{{total}} kategori",
     "accessibility": {
       "editProfileAccount": "Edit profil dan akun",
       "editProfileAccountHint": "Membuka editor profil, detail pribadi, keamanan, dan akun",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "Profil {name}"
+    "userProfile": "Profil {{name}}"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "Menang"
     },
     "wallet": {
+      "depositPending": "Deposit tertunda {{amount}} 1ZE",
+      "proceedsUnsettled": "Hasil belum selesai {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "Aktifkan kontrol mata untuk menampilkan saldo yang dapat ditarik",
       "addMoneyToWallet": "Tambah uang ke dompet Anda",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Membuka layar konversi",
       "opensExternalBrowser": "Dibuka di browser eksternal",
       "opensWithdrawFlow": "Membuka alur penarikan",
-      "pendingAttention": "Perlu perhatian: setoran {deposit} 1ZE, {unsettled} 1ZE hasil belum selesai",
-      "sellerEarnings": "Pendapatan penjual: {available} tersedia, {pending} tertunda",
+      "pendingAttention": "Perlu perhatian: setoran {{deposit}} 1ZE, {{unsettled}} 1ZE hasil belum selesai",
+      "sellerEarnings": "Pendapatan penjual: {{available}} tersedia, {{pending}} tertunda",
       "togglesPrivacy": "Mengubah privasi saldo dompet Anda",
       "viewAllActivity": "Lihat semua aktivitas",
       "viewAllWalletActivity": "Lihat semua aktivitas dompet",

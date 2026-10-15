@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Looks zum Shoppen",
-      "itemsCount": "{count} Artikel"
+      "itemsCount": "{{count}} Artikel"
     },
     "poster": {
       "fallback": "Poster"
     },
     "newListings": {
-      "bannerSingular": "{count} neuer Drop bereit",
-      "bannerPlural": "{count} neue Drops bereit",
-      "badgeNew": "{count} neu"
+      "bannerSingular": "{{count}} neuer Drop bereit",
+      "bannerPlural": "{{count}} neue Drops bereit",
+      "badgeNew": "{{count}} neu"
     },
     "sync": {
       "unavailableCached": "Synchronisierung ist nicht verfügbar. Zwischengespeicherte Artikel werden angezeigt."
@@ -115,8 +115,8 @@
       "people": "Personen"
     },
     "resultCount": {
-      "singular": "{count} Ergebnis",
-      "plural": "{count} Ergebnisse"
+      "singular": "{{count}} Ergebnis",
+      "plural": "{{count}} Ergebnisse"
     },
     "sort": {
       "title": "Sortieren nach",
@@ -142,8 +142,8 @@
       "search": "Suchen"
     },
     "typeahead": {
-      "searchFor": "“{query}” suchen",
-      "viewAllResults": "Alle Ergebnisse für {query} ansehen",
+      "searchFor": "“{{query}}” suchen",
+      "viewAllResults": "Alle Ergebnisse für {{query}} ansehen",
       "suggestionsUnavailable": "Vorschläge sind nicht verfügbar. Tippe auf Suchen, um fortzufahren.",
       "noCloseSuggestions": "Keine nahen Vorschläge. Tippe auf Suchen, um alle Treffer zu sehen.",
       "showingLocalMatches": "Treffer auf diesem Gerät werden angezeigt"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Benachrichtigungen an",
       "alertsOff": "Benachrichtigungen aus",
-      "newMatches": "· {count} neu"
+      "newMatches": "· {{count}} neu"
     },
     "status": {
       "refreshingIndex": "Index wird aktualisiert",
@@ -164,13 +164,13 @@
       "retrySearch": "Suche wiederholen",
       "peopleSearchUnavailable": "Personensuche nicht verfügbar",
       "searchIndexDelayed": "Suchindex ist verzögert. Zwischengespeicherte Ergebnisse werden angezeigt.",
-      "noPeopleFound": "Keine Personen für “{query}” gefunden",
+      "noPeopleFound": "Keine Personen für “{{query}}” gefunden",
       "tryDifferentName": "Versuche einen anderen Namen oder Benutzernamen.",
-      "noMatches": "Keine Treffer für “{query}”",
-      "noMatchesWithFilters": "Keine Treffer für “{query}” mit diesen Filtern",
+      "noMatches": "Keine Treffer für “{{query}}”",
+      "noMatchesWithFilters": "Keine Treffer für “{{query}}” mit diesen Filtern",
       "searchingIndex": "Index wird durchsucht…",
       "tryClearingFilters": "Versuche, deine Filter zu löschen oder die Suche zu erweitern.",
-      "tryBroadened": "Versuche {suggestions} — oder durchsuche alle Kategorien.",
+      "tryBroadened": "Versuche {{suggestions}} — oder durchsuche alle Kategorien.",
       "noPicksWithFilters": "Keine Auswahl passt zu deinen aktuellen Filtern. Passe sie an oder lösche sie.",
       "noPicksNoResults": "Noch keine Ranglisten-Ergebnisse. Versuche ein kürzeres Schlagwort."
     },
@@ -255,7 +255,7 @@
       "dataPrivacy": "Daten & Privatsphäre",
       "dataPrivacySubtitle": "Privatsphäre-Einstellungen und Aufbewahrung",
       "blockedUsers": "Blockierte Nutzer",
-      "blockedCount": "{count} blockiert",
+      "blockedCount": "{{count}} blockiert",
       "savedAddresses": "Gespeicherte Adressen",
       "oneSaved": "1 gespeichert",
       "noneSaved": "Keine gespeichert",
@@ -328,7 +328,7 @@
       "blockedUsersSubtitle": "Blockierte Konten verwalten"
     },
     "toast": {
-      "themeApplying": "Design {theme} wird angewendet…",
+      "themeApplying": "Design {{theme}} wird angewendet…",
       "pushEnabled": "Push-Benachrichtigungen aktiviert",
       "pushDenied": "Push-Benachrichtigungen wurden abgelehnt. Aktiviere sie in den Geräteeinstellungen.",
       "pushUpdateFailed": "Push-Benachrichtigungsberechtigung konnte nicht aktualisiert werden.",
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "Suchverlauf konnte nicht gelöscht werden",
       "unableOpenLink": "Link konnte nicht geöffnet werden. Versuche es gleich noch einmal."
     },
-    "notificationSummary": "{enabled}/{total} Kategorien",
+    "notificationSummary": "{{enabled}}/{{total}} Kategorien",
     "accessibility": {
       "editProfileAccount": "Profil und Konto bearbeiten",
       "editProfileAccountHint": "Öffnet Profil-, Privatsphäre-, Sicherheits- und Konto-Editor",
@@ -839,6 +839,8 @@
       "winning": "Führend"
     },
     "wallet": {
+      "depositPending": "Eingang über {{amount}} 1ZE ausstehend",
+      "proceedsUnsettled": "{{amount}} 1ZE noch nicht gutgeschriebene Erlöse",
     "a11y": {
       "activateEyeToReveal": "Aktivieren Sie das Sichtbarkeitssymbol, um Ihr verfügbares Guthaben anzuzeigen",
       "addMoneyToWallet": "Geld zu Ihrer Geldbörse hinzufügen",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Öffnet die Konvertierungsansicht",
       "opensExternalBrowser": "Wird im externen Browser geöffnet",
       "opensWithdrawFlow": "Öffnet den Auszahlungsvorgang",
-      "pendingAttention": "Ausstehend: {deposit} 1ZE Eingang, {unsettled} 1ZE noch nicht gutgeschriebene Erlöse",
-      "sellerEarnings": "Verkäufererlöse: {available} verfügbar, {pending} ausstehend",
+      "pendingAttention": "Ausstehend: {{deposit}} 1ZE Eingang, {{unsettled}} 1ZE noch nicht gutgeschriebene Erlöse",
+      "sellerEarnings": "Verkäufererlöse: {{available}} verfügbar, {{pending}} ausstehend",
       "togglesPrivacy": "Schaltet die Sichtbarkeit Ihres Guthabens um",
       "viewAllActivity": "Alle Aktivitäten anzeigen",
       "viewAllWalletActivity": "Alle Aktivitäten Ihrer Geldbörse anzeigen",

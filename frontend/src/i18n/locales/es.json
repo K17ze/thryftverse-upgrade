@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Looks para comprar",
-      "itemsCount": "{count} artículos"
+      "itemsCount": "{{count}} artículos"
     },
     "poster": {
       "fallback": "Póster"
     },
     "newListings": {
-      "bannerSingular": "{count} nuevo drop listo",
-      "bannerPlural": "{count} nuevos drops listos",
-      "badgeNew": "{count} nuevo"
+      "bannerSingular": "{{count}} nuevo drop listo",
+      "bannerPlural": "{{count}} nuevos drops listos",
+      "badgeNew": "{{count}} nuevo"
     },
     "sync": {
       "unavailableCached": "La sincronización no está disponible. Mostrando artículos en caché."
@@ -115,8 +115,8 @@
       "people": "Personas"
     },
     "resultCount": {
-      "singular": "{count} resultado",
-      "plural": "{count} resultados"
+      "singular": "{{count}} resultado",
+      "plural": "{{count}} resultados"
     },
     "sort": {
       "title": "Ordenar por",
@@ -142,8 +142,8 @@
       "search": "Buscar"
     },
     "typeahead": {
-      "searchFor": "Buscar “{query}”",
-      "viewAllResults": "Ver todos los resultados de {query}",
+      "searchFor": "Buscar “{{query}}”",
+      "viewAllResults": "Ver todos los resultados de {{query}}",
       "suggestionsUnavailable": "Las sugerencias no están disponibles. Pulsa Buscar para continuar.",
       "noCloseSuggestions": "No hay sugerencias cercanas. Pulsa Buscar para ver todas las coincidencias.",
       "showingLocalMatches": "Mostrando coincidencias disponibles en este dispositivo"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Alertas activadas",
       "alertsOff": "Alertas desactivadas",
-      "newMatches": "· {count} nuevo"
+      "newMatches": "· {{count}} nuevo"
     },
     "status": {
       "refreshingIndex": "Actualizando índice",
@@ -164,13 +164,13 @@
       "retrySearch": "Reintentar búsqueda",
       "peopleSearchUnavailable": "Búsqueda de personas no disponible",
       "searchIndexDelayed": "El índice de búsqueda está retrasado. Mostrando resultados en caché.",
-      "noPeopleFound": "No se encontraron personas para “{query}”",
+      "noPeopleFound": "No se encontraron personas para “{{query}}”",
       "tryDifferentName": "Prueba con un nombre o usuario diferente.",
-      "noMatches": "Sin coincidencias para “{query}”",
-      "noMatchesWithFilters": "Sin coincidencias para “{query}” con estos filtros",
+      "noMatches": "Sin coincidencias para “{{query}}”",
+      "noMatchesWithFilters": "Sin coincidencias para “{{query}}” con estos filtros",
       "searchingIndex": "Buscando en el índice…",
       "tryClearingFilters": "Prueba a borrar tus filtros o ampliar tu búsqueda.",
-      "tryBroadened": "Prueba {suggestions} — o explora todas las categorías.",
+      "tryBroadened": "Prueba {{suggestions}} — o explora todas las categorías.",
       "noPicksWithFilters": "Ninguna selección coincide con tus filtros actuales. Ajusta o bórralos.",
       "noPicksNoResults": "Aún no hay resultados clasificados. Prueba una palabra clave más corta."
     },
@@ -255,7 +255,7 @@
       "dataPrivacy": "Datos y privacidad",
       "dataPrivacySubtitle": "Controles de privacidad y retención",
       "blockedUsers": "Usuarios bloqueados",
-      "blockedCount": "{count} bloqueados",
+      "blockedCount": "{{count}} bloqueados",
       "savedAddresses": "Direcciones guardadas",
       "oneSaved": "1 guardada",
       "noneSaved": "Ninguna guardada",
@@ -328,7 +328,7 @@
       "blockedUsersSubtitle": "Gestionar cuentas bloqueadas"
     },
     "toast": {
-      "themeApplying": "Aplicando tema {theme}…",
+      "themeApplying": "Aplicando tema {{theme}}…",
       "pushEnabled": "Notificaciones push activadas",
       "pushDenied": "Se denegaron las notificaciones push. Actívalas en los ajustes del dispositivo.",
       "pushUpdateFailed": "No se pudo actualizar el permiso de notificaciones push.",
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "No se pudo borrar el historial de búsqueda",
       "unableOpenLink": "No se pudo abrir el enlace. Inténtalo de nuevo en un momento."
     },
-    "notificationSummary": "{enabled}/{total} categorías",
+    "notificationSummary": "{{enabled}}/{{total}} categorías",
     "accessibility": {
       "editProfileAccount": "Editar perfil y cuenta",
       "editProfileAccountHint": "Abre el editor de perfil, detalles privados, seguridad y cuenta",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "Perfil de {name}"
+    "userProfile": "Perfil de {{name}}"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "Ganando"
     },
     "wallet": {
+      "depositPending": "Depósito de {{amount}} 1ZE pendiente",
+      "proceedsUnsettled": "{{amount}} 1ZE sin liquidar",
     "a11y": {
       "activateEyeToReveal": "Activa el control de ojo para mostrar tu saldo disponible",
       "addMoneyToWallet": "Añadir dinero a tu billetera",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Abre la pantalla de conversión",
       "opensExternalBrowser": "Se abre en un navegador externo",
       "opensWithdrawFlow": "Abre el flujo de retirada",
-      "pendingAttention": "Atención pendiente: depósito de {deposit} 1ZE, {unsettled} 1ZE sin liquidar",
-      "sellerEarnings": "Ingresos del vendedor: {available} disponible, {pending} pendiente",
+      "pendingAttention": "Atención pendiente: depósito de {{deposit}} 1ZE, {{unsettled}} 1ZE sin liquidar",
+      "sellerEarnings": "Ingresos del vendedor: {{available}} disponible, {{pending}} pendiente",
       "togglesPrivacy": "Cambia la privacidad del saldo de tu billetera",
       "viewAllActivity": "Ver toda la actividad",
       "viewAllWalletActivity": "Ver toda la actividad de la billetera",

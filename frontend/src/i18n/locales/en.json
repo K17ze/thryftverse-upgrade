@@ -90,15 +90,15 @@
     },
     "looks": {
       "shopLabel": "Looks to shop",
-      "itemsCount": "{count} items"
+      "itemsCount": "{{count}} items"
     },
     "poster": {
       "fallback": "Poster"
     },
     "newListings": {
-      "bannerSingular": "{count} new drop ready",
-      "bannerPlural": "{count} new drops ready",
-      "badgeNew": "{count} new"
+      "bannerSingular": "{{count}} new drop ready",
+      "bannerPlural": "{{count}} new drops ready",
+      "badgeNew": "{{count}} new"
     },
     "sync": {
       "unavailableCached": "Sync is unavailable. Showing cached items."
@@ -128,8 +128,8 @@
       "people": "People"
     },
     "resultCount": {
-      "singular": "{count} result",
-      "plural": "{count} results"
+      "singular": "{{count}} result",
+      "plural": "{{count}} results"
     },
     "sort": {
       "title": "Sort by",
@@ -155,8 +155,8 @@
       "search": "Search"
     },
     "typeahead": {
-      "searchFor": "Search for “{query}”",
-      "viewAllResults": "View all results for {query}",
+      "searchFor": "Search for “{{query}}”",
+      "viewAllResults": "View all results for {{query}}",
       "suggestionsUnavailable": "Suggestions are unavailable. Press Search to continue.",
       "noCloseSuggestions": "No close suggestions. Press Search to see all matches.",
       "showingLocalMatches": "Showing matches available on this device"
@@ -164,7 +164,7 @@
     "savedSearch": {
       "alertsOn": "New-match flags on",
       "alertsOff": "New-match flags off",
-      "newMatches": "· {count} new"
+      "newMatches": "· {{count}} new"
     },
     "status": {
       "refreshingIndex": "Refreshing index",
@@ -177,13 +177,13 @@
       "retrySearch": "Retry search",
       "peopleSearchUnavailable": "People search unavailable",
       "searchIndexDelayed": "Search index is delayed. Showing cached results.",
-      "noPeopleFound": "No people found for “{query}”",
+      "noPeopleFound": "No people found for “{{query}}”",
       "tryDifferentName": "Try a different name or username.",
-      "noMatches": "No matches for “{query}”",
-      "noMatchesWithFilters": "No matches for “{query}” with these filters",
+      "noMatches": "No matches for “{{query}}”",
+      "noMatchesWithFilters": "No matches for “{{query}}” with these filters",
       "searchingIndex": "Searching the index…",
       "tryClearingFilters": "Try clearing your filters or broadening your search.",
-      "tryBroadened": "Try {suggestions} — or browse all categories.",
+      "tryBroadened": "Try {{suggestions}} — or browse all categories.",
       "noPicksWithFilters": "No picks match your current filters. Adjust or clear them.",
       "noPicksNoResults": "No ranked results yet. Try a shorter keyword."
     },
@@ -255,14 +255,14 @@
     "sync": {
       "title": "Sync issues",
       "pendingOnlyBody": "Actions you took while offline will sync when you're back online.",
-      "failedBody": "{count} action(s) couldn't be synced after several attempts. Retry them or discard them — discarding permanently drops the change.",
+      "failedBody": "{{count}} action(s) couldn't be synced after several attempts. Retry them or discard them — discarding permanently drops the change.",
       "retry": "Retry failed",
       "discard": "Discard failed",
       "discardConfirmTitle": "Discard failed actions?",
-      "discardConfirmBody": "{count} action(s) will be permanently dropped. This can't be undone.",
+      "discardConfirmBody": "{{count}} action(s) will be permanently dropped. This can't be undone.",
       "discardConfirm": "Discard",
       "dismiss": "Not now",
-      "deadLetterToast": "{count} offline action(s) couldn't be synced",
+      "deadLetterToast": "{{count}} offline action(s) couldn't be synced",
       "review": "Review"
     },
     "rows": {
@@ -341,8 +341,8 @@
       "runtimeSmokeTest": "Runtime smoke test",
       "runtimeSmokeTestSubtitle": "Diagnostic checks for local runtime",
       "syncTitle": "Offline actions",
-      "syncPending": "{count} waiting to sync",
-      "syncFailed": "{count} failed",
+      "syncPending": "{{count}} waiting to sync",
+      "syncFailed": "{{count}} failed",
       "deleteAccount": "Delete account",
       "deleteAccountSubtitle": "Permanently remove your account and data",
       "editProfileAccount": "Edit profile & account",
@@ -369,7 +369,7 @@
       "searchHistoryClearFailed": "Unable to clear search history",
       "unableOpenLink": "Unable to open link. Try again in a moment."
     },
-    "notificationSummary": "{enabled}/{total} categories",
+    "notificationSummary": "{{enabled}}/{{total}} categories",
     "accessibility": {
       "editProfileAccount": "Edit profile and account",
       "editProfileAccountHint": "Opens profile, private details, security and account editor",
@@ -415,7 +415,7 @@
     }
   },
   "profile": {
-    "userProfile": "{name}'s profile"
+    "userProfile": "{{name}}'s profile"
   },
   "listing": {
     "edit": {
@@ -952,6 +952,8 @@
       "winning": "Winning"
     },
     "wallet": {
+    "proceedsUnsettled": "{{amount}} 1ZE proceeds unsettled",
+    "depositPending": "{{amount}} 1ZE deposit pending",
     "a11y": {
       "activateEyeToReveal": "Activate the eye control to reveal your spendable balance",
       "addMoneyToWallet": "Add money to your wallet",
@@ -960,8 +962,8 @@
       "opensConvertScreen": "Opens the convert screen",
       "opensExternalBrowser": "Opens in external browser",
       "opensWithdrawFlow": "Opens the withdraw flow",
-      "pendingAttention": "Pending attention: {deposit} 1ZE deposit, {unsettled} 1ZE unsettled proceeds",
-      "sellerEarnings": "Seller earnings, {available} available, {pending} pending",
+      "pendingAttention": "Pending attention: {{deposit}} 1ZE deposit, {{unsettled}} 1ZE unsettled proceeds",
+      "sellerEarnings": "Seller earnings, {{available}} available, {{pending}} pending",
       "togglesPrivacy": "Toggles privacy for your wallet balance",
       "viewAllActivity": "View all activity",
       "viewAllWalletActivity": "View all wallet activity",

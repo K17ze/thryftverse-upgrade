@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "खरीदने योग्य लुक",
-      "itemsCount": "{count} आइटम"
+      "itemsCount": "{{count}} आइटम"
     },
     "poster": {
       "fallback": "पोस्टर"
     },
     "newListings": {
-      "bannerSingular": "{count} नया ड्रॉप तैयार",
-      "bannerPlural": "{count} नए ड्रॉप तैयार",
-      "badgeNew": "{count} नया"
+      "bannerSingular": "{{count}} नया ड्रॉप तैयार",
+      "bannerPlural": "{{count}} नए ड्रॉप तैयार",
+      "badgeNew": "{{count}} नया"
     },
     "sync": {
       "unavailableCached": "सिंक अनुपलब्ध है। कैश किए गए आइटम दिखाए जा रहे हैं।"
@@ -115,8 +115,8 @@
       "people": "लोग"
     },
     "resultCount": {
-      "singular": "{count} परिणाम",
-      "plural": "{count} परिणाम"
+      "singular": "{{count}} परिणाम",
+      "plural": "{{count}} परिणाम"
     },
     "sort": {
       "title": "क्रमबद्ध करें",
@@ -142,8 +142,8 @@
       "search": "खोज"
     },
     "typeahead": {
-      "searchFor": "“{query}” खोजें",
-      "viewAllResults": "{query} के सभी परिणाम देखें",
+      "searchFor": "“{{query}}” खोजें",
+      "viewAllResults": "{{query}} के सभी परिणाम देखें",
       "suggestionsUnavailable": "सुझाव अनुपलब्ध हैं। जारी रखने के लिए खोज दबाएँ।",
       "noCloseSuggestions": "कोई निकट सुझाव नहीं। सभी मिलान देखने के लिए खोज दबाएँ।",
       "showingLocalMatches": "इस डिवाइस पर उपलब्ध मिलान दिखाए जा रहे हैं"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "अलर्ट चालू",
       "alertsOff": "अलर्ट बंद",
-      "newMatches": "· {count} नया"
+      "newMatches": "· {{count}} नया"
     },
     "status": {
       "refreshingIndex": "इंडेक्स रिफ़्रेश हो रहा है",
@@ -164,13 +164,13 @@
       "retrySearch": "खोज पुनः प्रयास करें",
       "peopleSearchUnavailable": "लोग खोज अनुपलब्ध",
       "searchIndexDelayed": "खोज इंडेक्स में देरी है। कैश किए गए परिणाम दिखाए जा रहे हैं।",
-      "noPeopleFound": "“{query}” के लिए कोई लोग नहीं मिले",
+      "noPeopleFound": "“{{query}}” के लिए कोई लोग नहीं मिले",
       "tryDifferentName": "कोई भिन्न नाम या उपयोगकर्ता नाम आज़माएँ।",
-      "noMatches": "“{query}” के लिए कोई मिलान नहीं",
-      "noMatchesWithFilters": "इन फ़िल्टर के साथ “{query}” के लिए कोई मिलान नहीं",
+      "noMatches": "“{{query}}” के लिए कोई मिलान नहीं",
+      "noMatchesWithFilters": "इन फ़िल्टर के साथ “{{query}}” के लिए कोई मिलान नहीं",
       "searchingIndex": "इंडेक्स खोजा जा रहा है…",
       "tryClearingFilters": "अपने फ़िल्टर साफ़ करने या खोज व्यापक बनाने का प्रयास करें।",
-      "tryBroadened": "{suggestions} आज़माएँ — या सभी श्रेणियाँ ब्राउज़ करें।",
+      "tryBroadened": "{{suggestions}} आज़माएँ — या सभी श्रेणियाँ ब्राउज़ करें।",
       "noPicksWithFilters": "आपके वर्तमान फ़िल्टर से कोई चयन मेल नहीं खाता। उन्हें समायोजित या साफ़ करें।",
       "noPicksNoResults": "अभी कोई क्रमित परिणाम नहीं। कोई छोटा कीवर्ड आज़माएँ।"
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "खोज इतिहास साफ़ करने में असमर्थ",
       "unableOpenLink": "लिंक खोलने में असमर्थ। कुछ क्षण में पुनः प्रयास करें।"
     },
-    "notificationSummary": "{enabled}/{total} श्रेणियाँ",
+    "notificationSummary": "{{enabled}}/{{total}} श्रेणियाँ",
     "accessibility": {
       "editProfileAccount": "प्रोफ़ाइल और खाता संपादित करें",
       "editProfileAccountHint": "प्रोफ़ाइल, निजी विवरण, सुरक्षा और खाता संपादक खोलता है",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "{name} की प्रोफ़ाइल"
+    "userProfile": "{{name}} की प्रोफ़ाइल"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "जीत रहे हैं"
     },
     "wallet": {
+      "depositPending": "{{amount}} 1ZE जमा लंबित",
+      "proceedsUnsettled": "{{amount}} 1ZE अपरिवर्तित आय लंबित",
     "a11y": {
       "activateEyeToReveal": "नेत्र नियंत्रण को सक्रिय करें ताकि आपकी निकालने योग्य राशि दिखे",
       "addMoneyToWallet": "वॉलेट में पैसे जोड़ें",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "रूपांतरण स्क्रीन खोलता है",
       "opensExternalBrowser": "बाहरी ब्राउज़र में खुलता है",
       "opensWithdrawFlow": "निकासी का प्रवाह खोलता है",
-      "pendingAttention": "लंबित कार्रवाई: {deposit} 1ZE जमा, {unsettled} 1ZE अपरिवर्तित आय",
-      "sellerEarnings": "विक्रेता आय: {available} उपलब्ध, {pending} लंबित",
+      "pendingAttention": "लंबित कार्रवाई: {{deposit}} 1ZE जमा, {{unsettled}} 1ZE अपरिवर्तित आय",
+      "sellerEarnings": "विक्रेता आय: {{available}} उपलब्ध, {{pending}} लंबित",
       "togglesPrivacy": "वॉलेट बैलेंस की निजता बदलता है",
       "viewAllActivity": "सभी गतिविधि देखें",
       "viewAllWalletActivity": "वॉलेट की सभी गतिविधि देखें",

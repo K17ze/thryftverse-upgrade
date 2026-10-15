@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "쇼핑할 룩",
-      "itemsCount": "{count}개"
+      "itemsCount": "{{count}}개"
     },
     "poster": {
       "fallback": "포스터"
     },
     "newListings": {
-      "bannerSingular": "{count}개의 신규 드롭 준비됨",
-      "bannerPlural": "{count}개의 신규 드롭 준비됨",
-      "badgeNew": "{count}개 신규"
+      "bannerSingular": "{{count}}개의 신규 드롭 준비됨",
+      "bannerPlural": "{{count}}개의 신규 드롭 준비됨",
+      "badgeNew": "{{count}}개 신규"
     },
     "sync": {
       "unavailableCached": "동기화를 사용할 수 없습니다. 캐시된 항목을 표시합니다."
@@ -115,8 +115,8 @@
       "people": "사람"
     },
     "resultCount": {
-      "singular": "{count}개 결과",
-      "plural": "{count}개 결과"
+      "singular": "{{count}}개 결과",
+      "plural": "{{count}}개 결과"
     },
     "sort": {
       "title": "정렬 기준",
@@ -142,8 +142,8 @@
       "search": "검색"
     },
     "typeahead": {
-      "searchFor": "“{query}” 검색",
-      "viewAllResults": "{query}의 모든 결과 보기",
+      "searchFor": "“{{query}}” 검색",
+      "viewAllResults": "{{query}}의 모든 결과 보기",
       "suggestionsUnavailable": "추천 검색어를 사용할 수 없습니다. 계속하려면 검색을 누르세요.",
       "noCloseSuggestions": "유사한 추천이 없습니다. 모든 결과를 보려면 검색을 누르세요.",
       "showingLocalMatches": "이 기기에서 사용 가능한 일치 항목을 표시합니다"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "알림 켜짐",
       "alertsOff": "알림 꺼짐",
-      "newMatches": "· {count}개 신규"
+      "newMatches": "· {{count}}개 신규"
     },
     "status": {
       "refreshingIndex": "인덱스 새로고침 중",
@@ -164,13 +164,13 @@
       "retrySearch": "검색 다시 시도",
       "peopleSearchUnavailable": "사용자 검색을 사용할 수 없습니다",
       "searchIndexDelayed": "검색 인덱스가 지연되고 있습니다. 캐시된 결과를 표시합니다.",
-      "noPeopleFound": "“{query}”에 해당하는 사용자가 없습니다",
+      "noPeopleFound": "“{{query}}”에 해당하는 사용자가 없습니다",
       "tryDifferentName": "다른 이름이나 사용자명을 입력해 보세요.",
-      "noMatches": "“{query}”에 일치하는 결과가 없습니다",
-      "noMatchesWithFilters": "현재 필터에서 “{query}”에 일치하는 결과가 없습니다",
+      "noMatches": "“{{query}}”에 일치하는 결과가 없습니다",
+      "noMatchesWithFilters": "현재 필터에서 “{{query}}”에 일치하는 결과가 없습니다",
       "searchingIndex": "인덱스 검색 중…",
       "tryClearingFilters": "필터를 지우거나 검색 범위를 넓혀 보세요.",
-      "tryBroadened": "{suggestions} 시도 — 또는 모든 카테고리를 둘러보세요.",
+      "tryBroadened": "{{suggestions}} 시도 — 또는 모든 카테고리를 둘러보세요.",
       "noPicksWithFilters": "현재 필터와 일치하는 추천이 없습니다. 필터를 조정하거나 지워 보세요.",
       "noPicksNoResults": "아직 순위 결과가 없습니다. 더 짧은 키워드를 시도해 보세요."
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "검색 기록을 지울 수 없습니다",
       "unableOpenLink": "링크를 열 수 없습니다. 잠시 후 다시 시도하세요."
     },
-    "notificationSummary": "{enabled}/{total}개 카테고리",
+    "notificationSummary": "{{enabled}}/{{total}}개 카테고리",
     "accessibility": {
       "editProfileAccount": "프로필 및 계정 편집",
       "editProfileAccountHint": "프로필, 개인 정보, 보안 및 계정 편집기 열기",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "{name}님의 프로필"
+    "userProfile": "{{name}}님의 프로필"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "선두"
     },
     "wallet": {
+      "depositPending": "입금 대기 중 {{amount}} 1ZE",
+      "proceedsUnsettled": "미정산 {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "눈 아이콘을 활성화하여 출금 가능 잔액을 표시하세요",
       "addMoneyToWallet": "지갑에 충전",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "환전 화면을 엽니다",
       "opensExternalBrowser": "외부 브라우저에서 열립니다",
       "opensWithdrawFlow": "출금 흐름을 엽니다",
-      "pendingAttention": "확인 필요: 입금 {deposit} 1ZE, 미정산 {unsettled} 1ZE",
-      "sellerEarnings": "판매자 수익: 사용 가능 {available}, 대기자금 {pending}",
+      "pendingAttention": "확인 필요: 입금 {{deposit}} 1ZE, 미정산 {{unsettled}} 1ZE",
+      "sellerEarnings": "판매자 수익: 사용 가능 {{available}}, 대기자금 {{pending}}",
       "togglesPrivacy": "지갑 잔액 표시 여부를 전환합니다",
       "viewAllActivity": "모든 활동 보기",
       "viewAllWalletActivity": "지갑의 모든 활동 보기",

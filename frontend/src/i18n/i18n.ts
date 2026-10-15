@@ -43,7 +43,7 @@ import {
   type SupportedLocale,
   type TranslationKey,
 } from './index';
-import { localeResources } from './locales';
+import { localeResources, type AppNamespace } from './locales';
 
 // ── Locale constants ───────────────────────────────────────────────
 
@@ -182,6 +182,11 @@ export function initI18n(initialLocale?: SupportedLocale): void {
     // Disable HTML escaping — React handles XSS prevention
     interpolation: {
       escapeValue: false,
+      // The markers stay i18next's defaults. The catalogues are written with them: 1,845
+      // strings across thirteen languages use {{value}}, and only fifteen use the flat table's
+      // single-brace style — which is the style the legacy t() in src/i18n/index.ts substitutes
+      // on its own. Changing the engine here would break the many to serve the few; the few are
+      // corrected in the copy instead, where the mistake was made.
       // Support ICU-style plural syntax: {count, plural, one {item} other {items}}
       // i18next handles this natively when the polyfill is loaded
     },
@@ -270,6 +275,35 @@ export function t(key: TranslationKey, params?: TranslationParams): string {
   // i18next's t() returns the key itself if not found, which matches
   // the legacy fallback behavior.
   return i18next.t(key, params as Record<string, unknown>);
+}
+
+// ── Namespace translation for code that is not a component ─────────
+
+type NamespaceTranslator = (key: string, params?: TranslationParams) => string;
+
+/**
+ * Resolve copy from one maintained namespace, in code that cannot call a hook.
+ *
+ * A view model or a pure helper lives in a plain module: it has no component body to put
+ * `useAppTranslation` in, so until now its only way to get words was the flat table in
+ * src/i18n/index.ts - which is English for ten of the thirteen languages this app ships.
+ * This binds the namespace instead, and resolves through the same catalogues the components
+ * read.
+ *
+ * Call it where the copy is needed, not at module scope. A translator captured by a
+ * module-level constant is evaluated once, when the module is first imported, and then keeps
+ * answering in whatever language that happened to be - so a person who changes the language in
+ * Settings would still be shown the old one until the app restarted.
+ *
+ * @example
+ * // inside a function, not beside it:
+ * const t = namespaceT('commerce');
+ * t('wallet.depositPending', { amount: '12.50' });
+ */
+export function namespaceT(namespace: AppNamespace): NamespaceTranslator {
+  if (!initialized) initI18n();
+  const fixed = i18next.getFixedT(null, namespace);
+  return (key, params) => fixed(key, params as Record<string, unknown>);
 }
 
 // ── React hook (for components that need reactivity) ───────────────

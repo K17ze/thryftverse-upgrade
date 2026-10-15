@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Looks para comprar",
-      "itemsCount": "{count} itens"
+      "itemsCount": "{{count}} itens"
     },
     "poster": {
       "fallback": "Pôster"
     },
     "newListings": {
-      "bannerSingular": "{count} novo drop pronto",
-      "bannerPlural": "{count} novos drops prontos",
-      "badgeNew": "{count} novo"
+      "bannerSingular": "{{count}} novo drop pronto",
+      "bannerPlural": "{{count}} novos drops prontos",
+      "badgeNew": "{{count}} novo"
     },
     "sync": {
       "unavailableCached": "A sincronização está indisponível. Mostrando itens em cache."
@@ -115,8 +115,8 @@
       "people": "Pessoas"
     },
     "resultCount": {
-      "singular": "{count} resultado",
-      "plural": "{count} resultados"
+      "singular": "{{count}} resultado",
+      "plural": "{{count}} resultados"
     },
     "sort": {
       "title": "Ordenar por",
@@ -142,8 +142,8 @@
       "search": "Pesquisar"
     },
     "typeahead": {
-      "searchFor": "Pesquisar por “{query}”",
-      "viewAllResults": "Ver todos os resultados para {query}",
+      "searchFor": "Pesquisar por “{{query}}”",
+      "viewAllResults": "Ver todos os resultados para {{query}}",
       "suggestionsUnavailable": "Sugestões indisponíveis. Pressione Pesquisar para continuar.",
       "noCloseSuggestions": "Sem sugestões próximas. Pressione Pesquisar para ver todas as correspondências.",
       "showingLocalMatches": "Mostrando correspondências disponíveis neste dispositivo"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Alertas ativados",
       "alertsOff": "Alertas desativados",
-      "newMatches": "· {count} novo"
+      "newMatches": "· {{count}} novo"
     },
     "status": {
       "refreshingIndex": "Atualizando índice",
@@ -164,13 +164,13 @@
       "retrySearch": "Tentar pesquisar novamente",
       "peopleSearchUnavailable": "Pesquisa de pessoas indisponível",
       "searchIndexDelayed": "O índice de pesquisa está atrasado. Mostrando resultados em cache.",
-      "noPeopleFound": "Nenhuma pessoa encontrada para “{query}”",
+      "noPeopleFound": "Nenhuma pessoa encontrada para “{{query}}”",
       "tryDifferentName": "Tente um nome ou nome de usuário diferente.",
-      "noMatches": "Nenhuma correspondência para “{query}”",
-      "noMatchesWithFilters": "Nenhuma correspondência para “{query}” com estes filtros",
+      "noMatches": "Nenhuma correspondência para “{{query}}”",
+      "noMatchesWithFilters": "Nenhuma correspondência para “{{query}}” com estes filtros",
       "searchingIndex": "Pesquisando o índice…",
       "tryClearingFilters": "Tente limpar seus filtros ou ampliar sua pesquisa.",
-      "tryBroadened": "Tente {suggestions} — ou navegue por todas as categorias.",
+      "tryBroadened": "Tente {{suggestions}} — ou navegue por todas as categorias.",
       "noPicksWithFilters": "Nenhuma recomendação corresponde aos seus filtros atuais. Ajuste ou limpe-os.",
       "noPicksNoResults": "Nenhum resultado classificado ainda. Tente uma palavra-chave mais curta."
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "Não foi possível limpar o histórico de pesquisa",
       "unableOpenLink": "Não foi possível abrir o link. Tente novamente em instantes."
     },
-    "notificationSummary": "{enabled}/{total} categorias",
+    "notificationSummary": "{{enabled}}/{{total}} categorias",
     "accessibility": {
       "editProfileAccount": "Editar perfil e conta",
       "editProfileAccountHint": "Abre o editor de perfil, detalhes privados, segurança e conta",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "Perfil de {name}"
+    "userProfile": "Perfil de {{name}}"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "Vencendo"
     },
     "wallet": {
+      "depositPending": "Depósito de {{amount}} 1ZE pendente",
+      "proceedsUnsettled": "{{amount}} 1ZE não liquidados",
     "a11y": {
       "activateEyeToReveal": "Ative o controle de olho para mostrar seu saldo disponível",
       "addMoneyToWallet": "Adicionar dinheiro à sua carteira",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Abre a tela de conversão",
       "opensExternalBrowser": "Abre em um navegador externo",
       "opensWithdrawFlow": "Abre o fluxo de saque",
-      "pendingAttention": "Atenção pendente: depósito de {deposit} 1ZE, {unsettled} 1ZE não liquidados",
-      "sellerEarnings": "Ganhos do vendedor: {available} disponível, {pending} pendente",
+      "pendingAttention": "Atenção pendente: depósito de {{deposit}} 1ZE, {{unsettled}} 1ZE não liquidados",
+      "sellerEarnings": "Ganhos do vendedor: {{available}} disponível, {{pending}} pendente",
       "togglesPrivacy": "Alterna a privacidade do saldo da sua carteira",
       "viewAllActivity": "Ver toda a atividade",
       "viewAllWalletActivity": "Ver toda a atividade da carteira",

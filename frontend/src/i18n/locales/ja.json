@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "ショッピングできるルック",
-      "itemsCount": "{count} 件"
+      "itemsCount": "{{count}} 件"
     },
     "poster": {
       "fallback": "ポスター"
     },
     "newListings": {
-      "bannerSingular": "{count} 件の新着ドロップが公開済み",
-      "bannerPlural": "{count} 件の新着ドロップが公開済み",
-      "badgeNew": "新着 {count}"
+      "bannerSingular": "{{count}} 件の新着ドロップが公開済み",
+      "bannerPlural": "{{count}} 件の新着ドロップが公開済み",
+      "badgeNew": "新着 {{count}}"
     },
     "sync": {
       "unavailableCached": "同期は利用できません。キャッシュされたアイテムを表示しています。"
@@ -115,8 +115,8 @@
       "people": "ユーザー"
     },
     "resultCount": {
-      "singular": "{count} 件の結果",
-      "plural": "{count} 件の結果"
+      "singular": "{{count}} 件の結果",
+      "plural": "{{count}} 件の結果"
     },
     "sort": {
       "title": "並び順",
@@ -142,8 +142,8 @@
       "search": "検索"
     },
     "typeahead": {
-      "searchFor": "「{query}」を検索",
-      "viewAllResults": "{query} のすべての結果を見る",
+      "searchFor": "「{{query}}」を検索",
+      "viewAllResults": "{{query}} のすべての結果を見る",
       "suggestionsUnavailable": "サジェストは利用できません。検索ボタンを押して続行してください。",
       "noCloseSuggestions": "近いサジェストはありません。検索ボタンを押してすべての一致を表示してください。",
       "showingLocalMatches": "この端末で利用可能な一致を表示しています"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "アラートオン",
       "alertsOff": "アラートオフ",
-      "newMatches": "· 新着 {count}"
+      "newMatches": "· 新着 {{count}}"
     },
     "status": {
       "refreshingIndex": "インデックスを更新中",
@@ -164,13 +164,13 @@
       "retrySearch": "検索を再試行",
       "peopleSearchUnavailable": "ユーザー検索は利用できません",
       "searchIndexDelayed": "検索インデックスが遅延しています。キャッシュされた結果を表示しています。",
-      "noPeopleFound": "「{query}」に一致するユーザーは見つかりませんでした",
+      "noPeopleFound": "「{{query}}」に一致するユーザーは見つかりませんでした",
       "tryDifferentName": "別の名前またはユーザー名を試してください。",
-      "noMatches": "「{query}」に一致する結果はありません",
-      "noMatchesWithFilters": "これらのフィルターでは「{query}」に一致する結果はありません",
+      "noMatches": "「{{query}}」に一致する結果はありません",
+      "noMatchesWithFilters": "これらのフィルターでは「{{query}}」に一致する結果はありません",
       "searchingIndex": "インデックスを検索しています…",
       "tryClearingFilters": "フィルターを消去するか検索範囲を広げてみてください。",
-      "tryBroadened": "{suggestions} を試す — またはすべてのカテゴリーを見る。",
+      "tryBroadened": "{{suggestions}} を試す — またはすべてのカテゴリーを見る。",
       "noPicksWithFilters": "現在のフィルターに一致するおすすめはありません。調整または消去してください。",
       "noPicksNoResults": "まだランキング結果がありません。より短いキーワードを試してください。"
     },
@@ -839,6 +839,8 @@
       "winning": "最高額"
     },
     "wallet": {
+      "depositPending": "入金保留中 {{amount}} 1ZE",
+      "proceedsUnsettled": "未精算 {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "目のアイコンを有効にして出金可能な残高を表示します",
       "addMoneyToWallet": "ウォレットに資金を追加",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "換金の画面を開きます",
       "opensExternalBrowser": "外部ブラウザで開きます",
       "opensWithdrawFlow": "出金のフローを開きます",
-      "pendingAttention": "要確認：入金 {deposit} 1ZE、未精算 {unsettled} 1ZE",
-      "sellerEarnings": "販売者収益：出金可能 {available}、保留中 {pending}",
+      "pendingAttention": "要確認：入金 {{deposit}} 1ZE、未精算 {{unsettled}} 1ZE",
+      "sellerEarnings": "販売者収益：出金可能 {{available}}、保留中 {{pending}}",
       "togglesPrivacy": "ウォレットの残高の表示を切り替えます",
       "viewAllActivity": "すべてのアクティビティを表示",
       "viewAllWalletActivity": "ウォレットのすべてのアクティビティを表示",

@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "可购穿搭",
-      "itemsCount": "{count} 件商品"
+      "itemsCount": "{{count}} 件商品"
     },
     "poster": {
       "fallback": "海报"
     },
     "newListings": {
-      "bannerSingular": "{count} 个新上架商品已就绪",
-      "bannerPlural": "{count} 个新上架商品已就绪",
-      "badgeNew": "{count} 个新品"
+      "bannerSingular": "{{count}} 个新上架商品已就绪",
+      "bannerPlural": "{{count}} 个新上架商品已就绪",
+      "badgeNew": "{{count}} 个新品"
     },
     "sync": {
       "unavailableCached": "同步不可用。正在显示缓存商品。"
@@ -115,8 +115,8 @@
       "people": "用户"
     },
     "resultCount": {
-      "singular": "{count} 个结果",
-      "plural": "{count} 个结果"
+      "singular": "{{count}} 个结果",
+      "plural": "{{count}} 个结果"
     },
     "sort": {
       "title": "排序方式",
@@ -142,8 +142,8 @@
       "search": "搜索"
     },
     "typeahead": {
-      "searchFor": "搜索“{query}”",
-      "viewAllResults": "查看 {query} 的全部结果",
+      "searchFor": "搜索“{{query}}”",
+      "viewAllResults": "查看 {{query}} 的全部结果",
       "suggestionsUnavailable": "联想建议不可用。按搜索键继续。",
       "noCloseSuggestions": "没有相近的建议。按搜索键查看所有匹配。",
       "showingLocalMatches": "正在显示本设备上的匹配结果"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "提醒已开启",
       "alertsOff": "提醒已关闭",
-      "newMatches": "· {count} 条新匹配"
+      "newMatches": "· {{count}} 条新匹配"
     },
     "status": {
       "refreshingIndex": "正在刷新索引",
@@ -164,13 +164,13 @@
       "retrySearch": "重试搜索",
       "peopleSearchUnavailable": "用户搜索不可用",
       "searchIndexDelayed": "搜索索引延迟。正在显示缓存结果。",
-      "noPeopleFound": "未找到与“{query}”相关的用户",
+      "noPeopleFound": "未找到与“{{query}}”相关的用户",
       "tryDifferentName": "尝试其他姓名或用户名。",
-      "noMatches": "未找到与“{query}”匹配的结果",
-      "noMatchesWithFilters": "在当前筛选条件下未找到与“{query}”匹配的结果",
+      "noMatches": "未找到与“{{query}}”匹配的结果",
+      "noMatchesWithFilters": "在当前筛选条件下未找到与“{{query}}”匹配的结果",
       "searchingIndex": "正在搜索索引…",
       "tryClearingFilters": "尝试清除筛选条件或扩大搜索范围。",
-      "tryBroadened": "尝试 {suggestions} — 或浏览所有分类。",
+      "tryBroadened": "尝试 {{suggestions}} — 或浏览所有分类。",
       "noPicksWithFilters": "没有推荐符合当前筛选条件。请调整或清除筛选。",
       "noPicksNoResults": "暂无排名结果。尝试更短的关键词。"
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "无法清除搜索历史",
       "unableOpenLink": "无法打开链接。请稍后重试。"
     },
-    "notificationSummary": "{enabled}/{total} 个类别",
+    "notificationSummary": "{{enabled}}/{{total}} 个类别",
     "accessibility": {
       "editProfileAccount": "编辑个人资料和账户",
       "editProfileAccountHint": "打开个人资料、私密信息、安全和账户编辑器",
@@ -839,6 +839,8 @@
       "winning": "领先"
     },
     "wallet": {
+      "depositPending": "{{amount}} 1ZE 充值处理中",
+      "proceedsUnsettled": "{{amount}} 1ZE 未结算收入",
     "a11y": {
       "activateEyeToReveal": "激活眼睛图标以显示可提现余额",
       "addMoneyToWallet": "为钱包充值",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "打开兑换页面",
       "opensExternalBrowser": "将在外部浏览器中打开",
       "opensWithdrawFlow": "打开提现流程",
-      "pendingAttention": "待处理：{deposit} 1ZE 充值，{unsettled} 1ZE 未结算收入",
-      "sellerEarnings": "卖家收入：可提现 {available}，待处理 {pending}",
+      "pendingAttention": "待处理：{{deposit}} 1ZE 充值，{{unsettled}} 1ZE 未结算收入",
+      "sellerEarnings": "卖家收入：可提现 {{available}}，待处理 {{pending}}",
       "togglesPrivacy": "切换钱包余额的可见性",
       "viewAllActivity": "查看全部活动",
       "viewAllWalletActivity": "查看钱包全部活动",

@@ -77,15 +77,15 @@
     },
     "looks": {
       "shopLabel": "Satın alınacak stiller",
-      "itemsCount": "{count} ürün"
+      "itemsCount": "{{count}} ürün"
     },
     "poster": {
       "fallback": "Poster"
     },
     "newListings": {
-      "bannerSingular": "{count} yeni ürün hazır",
-      "bannerPlural": "{count} yeni ürün hazır",
-      "badgeNew": "{count} yeni"
+      "bannerSingular": "{{count}} yeni ürün hazır",
+      "bannerPlural": "{{count}} yeni ürün hazır",
+      "badgeNew": "{{count}} yeni"
     },
     "sync": {
       "unavailableCached": "Senkronizasyon kullanılamıyor. Önbelleğe alınan ürünler gösteriliyor."
@@ -115,8 +115,8 @@
       "people": "Kişiler"
     },
     "resultCount": {
-      "singular": "{count} sonuç",
-      "plural": "{count} sonuç"
+      "singular": "{{count}} sonuç",
+      "plural": "{{count}} sonuç"
     },
     "sort": {
       "title": "Sırala",
@@ -142,8 +142,8 @@
       "search": "Ara"
     },
     "typeahead": {
-      "searchFor": "“{query}” ara",
-      "viewAllResults": "{query} için tüm sonuçları görüntüle",
+      "searchFor": "“{{query}}” ara",
+      "viewAllResults": "{{query}} için tüm sonuçları görüntüle",
       "suggestionsUnavailable": "Öneriler kullanılamıyor. Devam etmek için Ara'ya basın.",
       "noCloseSuggestions": "Yakın öneri yok. Tüm eşleşmeleri görmek için Ara'ya basın.",
       "showingLocalMatches": "Bu cihazda bulunan eşleşmeler gösteriliyor"
@@ -151,7 +151,7 @@
     "savedSearch": {
       "alertsOn": "Uyarılar açık",
       "alertsOff": "Uyarılar kapalı",
-      "newMatches": "· {count} yeni"
+      "newMatches": "· {{count}} yeni"
     },
     "status": {
       "refreshingIndex": "Dizin yenileniyor",
@@ -164,13 +164,13 @@
       "retrySearch": "Aramayı yeniden dene",
       "peopleSearchUnavailable": "Kişi araması kullanılamıyor",
       "searchIndexDelayed": "Arama dizini gecikmiş. Önbelleğe alınan sonuçlar gösteriliyor.",
-      "noPeopleFound": "“{query}” için kişi bulunamadı",
+      "noPeopleFound": "“{{query}}” için kişi bulunamadı",
       "tryDifferentName": "Farklı bir ad veya kullanıcı adı deneyin.",
-      "noMatches": "“{query}” için eşleşme yok",
-      "noMatchesWithFilters": "“{query}” için bu filtrelerle eşleşme yok",
+      "noMatches": "“{{query}}” için eşleşme yok",
+      "noMatchesWithFilters": "“{{query}}” için bu filtrelerle eşleşme yok",
       "searchingIndex": "Dizin aranıyor…",
       "tryClearingFilters": "Filtrelerinizi temizlemeyi veya aramanızı genişletmeyi deneyin.",
-      "tryBroadened": "{suggestions} deneyin — veya tüm kategorilere göz atın.",
+      "tryBroadened": "{{suggestions}} deneyin — veya tüm kategorilere göz atın.",
       "noPicksWithFilters": "Mevcut filtrelerinizle hiçbir seçim eşleşmiyor. Düzeltin veya temizleyin.",
       "noPicksNoResults": "Henüz sıralı sonuç yok. Daha kısa bir anahtar kelime deneyin."
     },
@@ -337,7 +337,7 @@
       "searchHistoryClearFailed": "Arama geçmişi temizlenemedi",
       "unableOpenLink": "Bağlantı açılamadı. Biraz sonra tekrar deneyin."
     },
-    "notificationSummary": "{enabled}/{total} kategori",
+    "notificationSummary": "{{enabled}}/{{total}} kategori",
     "accessibility": {
       "editProfileAccount": "Profili ve hesabı düzenle",
       "editProfileAccountHint": "Profil, özel bilgiler, güvenlik ve hesap düzenleyicisini açar",
@@ -354,7 +354,7 @@
     }
   },
   "profile": {
-    "userProfile": "{name} profili"
+    "userProfile": "{{name}} profili"
   },
   "listing": {
     "create": {
@@ -839,6 +839,8 @@
       "winning": "Kazanıyorsunuz"
     },
     "wallet": {
+      "depositPending": "Bekleyen para yatırma: {{amount}} 1ZE",
+      "proceedsUnsettled": "Tahsil edilmemiş gelir: {{amount}} 1ZE",
     "a11y": {
       "activateEyeToReveal": "Göz denetimini etkinleştirerek çekilebilir bakiyenizi görün",
       "addMoneyToWallet": "Cüzdana para ekle",
@@ -847,8 +849,8 @@
       "opensConvertScreen": "Dönüştürme ekranını açar",
       "opensExternalBrowser": "Harici tarayıcıda açılır",
       "opensWithdrawFlow": "Para çekme akışını açar",
-      "pendingAttention": "Bekleyen işlem: {deposit} 1ZE yatırma, {unsettled} 1ZE tahsil edilmemiş gelir",
-      "sellerEarnings": "Satıcı kazançları: {available} kullanılabilir, {pending} bekliyor",
+      "pendingAttention": "Bekleyen işlem: {{deposit}} 1ZE yatırma, {{unsettled}} 1ZE tahsil edilmemiş gelir",
+      "sellerEarnings": "Satıcı kazançları: {{available}} kullanılabilir, {{pending}} bekliyor",
       "togglesPrivacy": "Cüzdan bakiyesinin görünürlüğünü değiştirir",
       "viewAllActivity": "Tüm etkinlikleri görüntüle",
       "viewAllWalletActivity": "Cüzdan etkinliğinin tümünü görüntüle",
