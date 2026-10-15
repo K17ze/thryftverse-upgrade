@@ -3216,3 +3216,97 @@ is a property of the committed branch.
    mid-edit.
 5. Then the standing migration order: `SellScreen` + `useSellScreenActions`, `ManageListingScreen`, and
    the 56 files on the legacy renderer.
+
+## 15 October 2026 — round 46: nine translation scopes the source reaches that no catalogue provides, and a migration running ahead of its copy
+
+### What shipped — `3bdbf63e`, +25/−0, `frontend/scripts/check-i18n-usage.mjs`
+
+A new class in the copy audit: **unbacked-namespace** - a file whose translation scope names a
+namespace no catalogue provides. The reason it is a separate class is that the alternative description
+is meaningless. When the scope itself is absent, *every* key call in that file resolves to its own
+name, so counted per key it is a thousand defects and counted per (file, namespace) it is one. It is
+also the thing that made the audit throw last round: the lookup was asking a namespace set derived
+from the source for a table derived from `en.json`, and the two disagreed.
+
+Measured against the working tree:
+
+> **45 (file, namespace) pairs across 9 namespaces.**
+> `offers` 13 files · `filters` 11 · `browse` 6 · `closet` 5 · `feed` 5 · `pulseFeed` 2 · `looks` 1 · `share` 1
+
+### The measurement I nearly got wrong
+
+My first reading was "these areas render raw key names". That was an inference from the scope being
+absent, and it needed two more instruments before it was true or false.
+
+First: is this a half-finished edit or the committed app? `.flagship/w72/head-namespaces.cjs` lists the
+top-level namespace set of every catalogue at HEAD and in the working copy:
+
+```
+HEAD     en: 26 namespaces    reached-but-absent: offers, filters, browse, closet, feed, pulseFeed, looks, share
+WORKTREE en: 29 namespaces    reached-but-absent: offers, filters, browse, closet, feed, pulseFeed, looks, share
+across all thirteen: offers 0/13 | filters 0/13 | browse 0/13 | closet 0/13 | feed 0/13 | pulseFeed 0/13 | looks 0/13 | share 0/13
+en.json delta (HEAD -> working copy)  added: notifications, liveSeller, support
+```
+
+So those eight names are absent in **all thirteen languages at HEAD** - not an artifact of the tree
+being mid-edit. Second: do the keys fall back into the legacy English table? `git show
+HEAD:frontend/src/i18n/index.ts` declares **55** entries with those prefixes, against hundreds of call
+sites - a handful resolve, the rest have nowhere to go.
+
+Third, and this is where the inference broke: `git grep -E "useAppTranslation|namespaceT" HEAD --
+components/filters/FilterFooter.tsx screens/BrowseScreen.tsx` returns **nothing** (exit 1). At HEAD
+those files have no namespaced hook at all - they are on the legacy renderer or on no translation
+path. So the calls into `offers`, `filters`, `browse`, `closet`, `feed` are **new in the working
+tree**: the migration onto namespaced hooks is in progress and has run ahead of the copy that has to
+sit under them. The raw-key rendering is real, but it is a risk being created right now, not a
+long-standing state of the branch. `share` is the clearest case - `components/share/ShareCard.tsx` is
+`??` untracked, calls `useAppTranslation('share')`, and asks for `card.shopA11y`, `card.listingA11y`,
+`card.soldCount`, which exist in no language.
+
+That is worth stating plainly because it is the failure mode this mission is most exposed to: a
+migration that changes the call sites before the copy exists *compiles green and renders key names*.
+The audit now measures it directly, in every run.
+
+### What I did not do, and why
+
+No copy was written and no call site was edited this round. Every file in those nine areas is ` M` -
+`components/filters/` (11 modified), `components/offers/` (10 modified plus a new `offerChains.ts`),
+`components/browse/`, `components/closet/`, `components/home/` (three untracked feed files),
+`BrowseScreen.tsx`, `ClosetScreen.tsx`, `HomeScreen.tsx` - and `ShareCard.tsx` is untracked. The key
+names those files request are still moving, so authoring a namespace against them today would be
+writing copy against a moving target and colliding with the lane that is moving it. The three copy-fix
+candidates from last round (`ui/BidSheet.tsx:893 title "Done" -> common.buttons.done`, verified
+13/13, `BidSheet.tsx:954`, `PrivacySettingsScreen.tsx:134 -> settings.rows.privacySafety`) are still
+` M` and still wait.
+
+The next implementation unit is now sharper than it was yesterday: when `components/filters/` and
+`components/offers/` settle, the namespaces those files already reach have to be authored - and where
+the wording already exists in a maintained group, that is a move, not new writing.
+
+### Standing state, measured this round
+
+458 paths differ from HEAD. The gate's own counts in that tree are transient by its own
+announcement (`measured: the working tree, 458 paths differ from HEAD, including the English catalogue
+itself`): 638 dead, 21 wrong-namespace, 323 visible literals across 46 files with 37 already holding
+translated keys, 30 namespaces / 5,044 resolvable keys. Two rounds ago the same gate read 38
+namespaces / 5,344 keys with nobody editing the gate between the runs. The `holds` guard I added
+last round is still a guard, not a fix - a namespace present in one language is still collapsed to
+"absent", which is why `dead` swings.
+
+### Not verified
+
+No device, still. Nothing in this entry is a screenshot or a rendered observation: "renders key names"
+is a statement about i18next resolution rules applied to measured key sets and measured call sites, not
+about pixels. The 45-pair figure is a property of the working tree; the 0/13 namespace absence is a
+property of HEAD; the fact that HEAD had no namespaced hook in those files is a `git grep` result.
+
+### Next, in order
+
+1. Namespace tables per language in the gate, so a namespace in one language measures as partial
+   instead of collapsing the `dead` count.
+2. When `components/filters/` and `components/offers/` are quiet: author the `filters` and `offers`
+   namespaces for the keys those 24 files already call, preferring wording that already exists in a
+   maintained group over new writing, in all thirteen languages.
+3. The 37 visible literals that already have translated keys, in files clean at the time of the edit.
+4. The legacy table's 335 duplicate declarations (1,005 redundant lines) when `index.ts` is quiet.
+5. Device verification, which has not happened for any of this work.
