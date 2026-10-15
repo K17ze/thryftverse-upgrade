@@ -3101,3 +3101,118 @@ edit is not a stable baseline and the absolute counts should not be read as a pr
    caller inference", with the same-tree A/B as the gate: it ships only if the error count goes down.
 4. Then the standing migration order: `SellScreen` + `useSellScreenActions`, `ManageListingScreen`, and
    the 56 files calling the legacy renderer, which is where the raw-key rendering defects come from.
+
+## 15 October 2026 — round 45: the copy gate could only see what a screen reader is told, not what a person reads
+
+### What shipped — `0c8af20c`, +108/−2, `frontend/scripts/check-i18n-usage.mjs`
+
+The gate's own header declares its scope: `A11Y_PROPS = ['accessibilityLabel', 'accessibilityHint',
+'accessibilityValue']` ([check-i18n-usage.mjs:290](frontend/scripts/check-i18n-usage.mjs)). It had
+never looked at visible text. That is how round 43 found `message="You are offline. Messages will be
+sent when you reconnect."` at [ChatComposer.tsx:319](frontend/src/components/chat/ChatComposer.tsx:319)
+through lint instead of through the gate: a file that localises its labels can print an English
+sentence and pass.
+
+The gate now has a second class, `visible-copy`, covering the three ways text reaches a sighted user:
+
+- `<Text>a sentence</Text>` - plain literals only; anything with a brace or a nested element is
+  assembled at runtime and belongs to the existing assembled class, not this one.
+- The fifteen props whose string value is rendered: `placeholder`, `title`, `alt`,
+  `contentDescription`, `message`, `helperText`, `errorText`, `emptyMessage`, `ctaLabel`,
+  `actionLabel`, `confirmLabel`, `cancelLabel`, `submitLabel`, `dismissLabel`, `description` - both
+  `prop="…"` and `prop={ … }`, with the same stripping of translate calls the a11y class uses.
+- Sentences pushed straight to a surface: `Toast.show`, `ToastAndroid.show`,
+  `announceForAccessibility`, `show`, `alert`.
+
+Everything that makes the class trustworthy was reused rather than invented: the house's own
+`isCopyWording` filter (the same exclusions the lint rule is configured with, so `'editBanner'`,
+`'search'`, colours and dotted identifiers are not treated as copy), the same actionability scope -
+only files that already translate some of their copy - and the same `keyForWording` lookup, so a
+finding says *call the key you already have* rather than *write more copy*.
+
+### What it found, and why the numbers are transient
+
+Run against the working tree, which is what the gate reads:
+
+> **323 visible literals across 46 files; 37 of them already have a translated key that the code does
+> not call.**
+
+Top of the list: `CreateAuctionScreen.tsx` 52, `ui/BidSheet.tsx` 33, `PrivacySettingsScreen.tsx` 27,
+`TradeScreen.tsx` 23, `ListingAnalyticsDetail.tsx` 22. Examples the gate can already resolve:
+
+```
+- src/components/ui/BidSheet.tsx:893 title "Done" -> t('common:buttons.done')
+- src/components/ui/BidSheet.tsx:954 title "Try again" -> t('checkout.tryAgain')
+- src/screens/PrivacySettingsScreen.tsx:134 title "Privacy & safety" -> t('settings:rows.privacySafety')
+```
+
+`common.buttons.done` was verified present in 13/13. `checkout.tryAgain` is a **legacy-table** key -
+present in 1/13 - so wiring it would be a lateral move, not a translation; that distinction is the one
+this session keeps having to make, and the gate now prints it.
+
+**No copy was changed this round.** `git status` shows `M BidSheet.tsx` and `M PrivacySettingsScreen.tsx`
+- both are in the other lane's in-progress work, and the rule that kept me out of `index.ts` last
+round applies here: a literal fix in a file someone else is mid-edit through is a collision waiting to
+happen. The class exists now; the fixing is sequenced.
+
+### A namespace in one language, and an instrument that could not represent it
+
+`grep '^  "(notifications|listingSuccess)": \{'` across the thirteen catalogues returns one match:
+**`notifications` exists in `en.json` and in no other language.** A whole new namespace, English-only,
+uncommitted. It also broke the audit:
+
+```
+TypeError: Cannot use 'in' operator to search for 'error.loadFailed' in undefined
+    at holds (frontend/scripts/check-i18n-usage.mjs:520)
+```
+
+The gate models namespaces as a single table set and assumes every namespace exists everywhere. I made
+the lookup tolerate a missing table, which stops the crash and produces a *wrong* number: in the same
+run, `dead` went from 1 to **720** and the namespace count from 38 to 30, because keys that live only
+in the tables my guard now treats as absent get reported as unresolvable. **720 is not a property of
+the app.** The correct fix - namespace tables per language, so a half-added namespace is reported as
+half-added instead of collapsing eight namespaces - is the next item, and the guard is labelled as a
+guard, not a fix.
+
+### The gate now says which tree it measured
+
+Third time this session a count turned out to describe a half-finished edit rather than the branch:
+`missing-in-group` in round 42, `git diff` without `HEAD` in round 43, and now the gate's own
+catalogues - it printed 38 namespaces / 5,344 keys in one run and 30 / 4,786 minutes later, with
+nobody editing the gate in between. So the run begins with:
+
+> `measured: the working tree, 441 paths differ from HEAD, including the English catalogue itself -
+> counts here are transient`
+
+Two smaller things worth recording: my per-file grouping printed `file,file 0` because
+`Set.prototype.entries()` yields `[value, value]`, caught on the first run and rebuilt with a `Map`;
+and `execSync` was used before it was imported. The class was only correct after both were fixed.
+
+### Cross-lane state, for the record
+
+441 paths differ from HEAD, and the front of that list is backend work: `routes/auctions.ts`,
+`routes/coOwn.ts`, `routes/chat.ts`, `routes/feed.ts`, `lib/ledgerKindContract` tests,
+`coownVerificationDemands`, `auctionLifecycleClosure`, `notificationEventRegistry`, `savedLists`. That
+is the integrity-critical half of the mission being worked on, uncommitted. `frontend/src/i18n/index.ts`
+still carries the other lane's additions (3,279 declarations / 2,247 distinct keys against HEAD's 3,081 /
+2,076), so the 1,005-line duplicate removal described in round 44 still has to wait for that file to be
+quiet.
+
+### Not verified
+
+No device. The visible-copy class is a static claim about source text: that these strings are rendered,
+from the shape of JSX and props, not from pixels. Nothing was screenshotted, and no count in this entry
+is a property of the committed branch.
+
+### Next, in order
+
+1. Namespace tables per language in the gate, so a partial namespace is measured as partial and the
+   `dead` count stops lying when one appears.
+2. The 37 visible literals that already have translated keys, taken in files that are clean at the time
+   of the edit - starting with `ui/BidSheet.tsx:893` once it is quiet.
+3. `ListingSuccessScreen.tsx:192` and `:198` ask for an icon named `clock`, which the 1,339-name icon
+   union does not contain - a control whose icon cannot render. Their file; recorded, not edited.
+4. The legacy table's 335 duplicate declarations (1,005 redundant lines) as soon as `index.ts` is not
+   mid-edit.
+5. Then the standing migration order: `SellScreen` + `useSellScreenActions`, `ManageListingScreen`, and
+   the 56 files on the legacy renderer.
