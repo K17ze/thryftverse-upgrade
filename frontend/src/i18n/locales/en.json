@@ -80,7 +80,9 @@
     },
     "accessibility": {
       "closePicker": "Close picker",
-      "closePickerHint": "Close the picker sheet"
+      "closePickerHint": "Close the picker sheet",
+      "goBack": "Go back",
+      "backHint": "Returns to the previous screen"
     }
   },
   "home": {
@@ -953,26 +955,26 @@
       "winning": "Winning"
     },
     "wallet": {
-    "proceedsUnsettled": "{{amount}} 1ZE proceeds unsettled",
-    "depositPending": "{{amount}} 1ZE deposit pending",
-    "a11y": {
-      "activateEyeToReveal": "Activate the eye control to reveal your spendable balance",
-      "addMoneyToWallet": "Add money to your wallet",
-      "convert1zeToFiat": "Convert 1ZE to fiat",
-      "opensAddMoneyFlow": "Opens the add money flow",
-      "opensConvertScreen": "Opens the convert screen",
-      "opensExternalBrowser": "Opens in external browser",
-      "opensWithdrawFlow": "Opens the withdraw flow",
-      "pendingAttention": "Pending attention: {{deposit}} 1ZE deposit, {{unsettled}} 1ZE unsettled proceeds",
-      "sellerEarnings": "Seller earnings, {{available}} available, {{pending}} pending",
-      "togglesPrivacy": "Toggles privacy for your wallet balance",
-      "viewAllActivity": "View all activity",
-      "viewAllWalletActivity": "View all wallet activity",
-      "viewSafeguardingEvidence": "View safeguarding evidence",
-      "viewSafeguardingTerms": "View safeguarding terms",
-      "viewSellerEarnings": "View seller earnings and release schedule",
-      "withdrawFromWallet": "Withdraw from your wallet"
-    },
+      "proceedsUnsettled": "{{amount}} 1ZE proceeds unsettled",
+      "depositPending": "{{amount}} 1ZE deposit pending",
+      "a11y": {
+        "activateEyeToReveal": "Activate the eye control to reveal your spendable balance",
+        "addMoneyToWallet": "Add money to your wallet",
+        "convert1zeToFiat": "Convert 1ZE to fiat",
+        "opensAddMoneyFlow": "Opens the add money flow",
+        "opensConvertScreen": "Opens the convert screen",
+        "opensExternalBrowser": "Opens in external browser",
+        "opensWithdrawFlow": "Opens the withdraw flow",
+        "pendingAttention": "Pending attention: {{deposit}} 1ZE deposit, {{unsettled}} 1ZE unsettled proceeds",
+        "sellerEarnings": "Seller earnings, {{available}} available, {{pending}} pending",
+        "togglesPrivacy": "Toggles privacy for your wallet balance",
+        "viewAllActivity": "View all activity",
+        "viewAllWalletActivity": "View all wallet activity",
+        "viewSafeguardingEvidence": "View safeguarding evidence",
+        "viewSafeguardingTerms": "View safeguarding terms",
+        "viewSellerEarnings": "View seller earnings and release schedule",
+        "withdrawFromWallet": "Withdraw from your wallet"
+      },
       "title": "Wallet",
       "balance": "Balance",
       "spendableNow": "Spendable now",
@@ -2484,7 +2486,12 @@
       "cancelHint": "Dismisses the two-factor prompt and returns to the sign-in screen",
       "recoveryRequired": "Enter your recovery code.",
       "authenticatorRequired": "Enter the 6-digit code from your authenticator app.",
-      "verifyFailed": "Unable to verify two-factor code."
+      "verifyFailed": "Unable to verify two-factor code.",
+      "panelTitle": "Two-factor authentication",
+      "recoveryLabelOptional": "Recovery code (optional)",
+      "lostAccessHint": "Lost access? Use a recovery code below instead.",
+      "cancelLabel": "Cancel two-factor",
+      "cancelToOtpHint": "Returns to the OTP input"
     },
     "errors": {
       "googleTokenUnavailable": "Unable to get Google identity token.",
@@ -2494,6 +2501,49 @@
       "appleFailed": "Apple sign-in failed: {{message}}",
       "googleFailed": "Google sign-in failed: {{message}}",
       "magicLinkFailed": "Magic link failed: {{message}}"
+    },
+    "login": {
+      "title": "Sign in",
+      "emailLabel": "Email",
+      "emailPlaceholder": "Enter your email",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "forgotPassword": "Forgot password?",
+      "forgotPasswordHint": "Opens password recovery flow",
+      "action": "Log In",
+      "actionInProgress": "Signing in...",
+      "moreOptions": "more options",
+      "otpAction": "Send OTP to Email",
+      "otpActionInProgress": "Sending OTP...",
+      "otpActionHint": "Sends a one-time code to your email so you can sign in without a password",
+      "magicAction": "Send Magic Link Instead",
+      "magicActionInProgress": "Sending magic link...",
+      "magicActionHint": "Sends a sign-in link to your email instead of a code",
+      "otpFieldLabel": "One-time code",
+      "otpPlaceholder": "Enter OTP",
+      "verifyOtpAction": "Verify OTP & Log In",
+      "verifying": "Verifying...",
+      "otpRequired": "Enter the OTP code from your email.",
+      "otpSent": "OTP sent to your email. Enter the code below.",
+      "otpVerifyFailed": "Unable to verify OTP right now.",
+      "failedWithAttempts": "{{message}} Attempts left: {{count}}.",
+      "sendOtpFailed": "Unable to send OTP right now.",
+      "sendMagicFailed": "Unable to send magic link right now.",
+      "loginFailed": "Unable to log in right now.",
+      "twoFactorContinue": "Enter your authenticator code (or a recovery code) to continue.",
+      "twoFactorRequired": "Two-factor authentication is required. Enter the code from your authenticator app to continue."
+    },
+    "validation": {
+      "fillBoth": "Fill in both email and password.",
+      "emailRequired": "Email is required.",
+      "passwordRequired": "Password is required.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordMin_one": "Password must be at least {{count}} character.",
+      "passwordMin_other": "Password must be at least {{count}} characters.",
+      "emailFirstForOtp": "Enter your email first to receive an OTP code.",
+      "emailInvalidForOtp": "Enter a valid email address before requesting OTP.",
+      "emailFirstForMagic": "Enter your email first to request a magic link.",
+      "emailInvalidForMagic": "Enter a valid email address before requesting a magic link."
     }
   }
 }

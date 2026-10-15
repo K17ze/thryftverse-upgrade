@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control } from '../../theme/designTokens';
 import { AppInput } from '../ui/AppInput';
 import { AppButton } from '../ui/AppButton';
@@ -11,13 +12,14 @@ import { createLoginScreenStyles } from './loginScreenStyles';
  *  the original screen, extracted once to keep the two blocks in sync. */
 function TwoFactorHeader() {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   return (
     <View style={styles.twoFactorHeader}>
       <View style={[styles.twoFactorIcon, { backgroundColor: colors.commerceTrustSubtle }]}>
         <Ionicons name="checkmark-circle-outline" size={16} color={colors.commerceTrust} />
       </View>
-      <Text style={styles.twoFactorTitle} maxFontSizeMultiplier={1.3}>Two-factor authentication</Text>
+      <Text style={styles.twoFactorTitle} maxFontSizeMultiplier={1.3}>{t('twoFactor.panelTitle')}</Text>
     </View>
   );
 }
@@ -41,12 +43,13 @@ export const LoginTwoFactorFields: React.FC<LoginTwoFactorFieldsProps> = ({
   onRecoveryCodeChange,
 }) => {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   return (
     <View style={styles.twoFactorGroup}>
       <TwoFactorHeader />
       <AppInput
-        label="Authenticator code"
+        label={t('twoFactor.authenticatorLabel')}
         placeholder="123456"
         keyboardType="number-pad"
         autoCapitalize="none"
@@ -56,12 +59,10 @@ export const LoginTwoFactorFields: React.FC<LoginTwoFactorFieldsProps> = ({
         onChangeText={onTwoFactorCodeChange}
       />
 
-      <Text style={styles.twoFactorHint} maxFontSizeMultiplier={1.3}>
-        Lost access? Use a recovery code below instead.
-      </Text>
+      <Text style={styles.twoFactorHint} maxFontSizeMultiplier={1.3}>{t('twoFactor.lostAccessHint')}</Text>
 
       <AppInput
-        label="Recovery code (optional)"
+        label={t('twoFactor.recoveryLabelOptional')}
         placeholder="ABCD-1234"
         autoCapitalize="characters"
         autoCorrect={false}
@@ -102,17 +103,16 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
   onCancel,
 }) => {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   return (
     <View style={styles.otpTwoFactorGroup}>
       <TwoFactorHeader />
-      <Text style={styles.otpTwoFactorBody} maxFontSizeMultiplier={1.3}>
-        Enter the code from your authenticator app to continue signing in.
-      </Text>
+      <Text style={styles.otpTwoFactorBody} maxFontSizeMultiplier={1.3}>{t('twoFactor.body')}</Text>
 
       {otpUseRecovery ? (
         <AppInput
-          label="Recovery code"
+          label={t('twoFactor.recoveryLabel')}
           placeholder="XXXX-XXXX-XXXX-XXXX"
           autoCapitalize="characters"
           autoCorrect={false}
@@ -121,7 +121,7 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
         />
       ) : (
         <AppInput
-          label="Authenticator code"
+          label={t('twoFactor.authenticatorLabel')}
           placeholder="000000"
           keyboardType="number-pad"
           autoCapitalize="none"
@@ -137,16 +137,17 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
         onPress={onToggleUseRecovery}
         hitSlop={Control.hit / 2}
         accessibilityRole="button"
-        accessibilityLabel={otpUseRecovery ? 'Use authenticator code instead' : 'Use recovery code instead'}
+        accessibilityLabel={otpUseRecovery ? t('twoFactor.useAuthenticator') : t('twoFactor.useRecovery')}
+        accessibilityHint={otpUseRecovery ? t('twoFactor.useAuthenticatorHint') : t('twoFactor.useRecoveryHint')}
         style={styles.otpTwoFactorToggle}
       >
         <Text style={styles.otpTwoFactorToggleText} maxFontSizeMultiplier={1.3}>
-          {otpUseRecovery ? 'Use authenticator code' : 'Use recovery code'}
+          {otpUseRecovery ? t('twoFactor.useAuthenticator') : t('twoFactor.useRecovery')}
         </Text>
       </Pressable>
 
       <AppButton
-        title={isVerifying ? 'Verifying...' : 'Verify'}
+        title={isVerifying ? t('login.verifying') : t('common:buttons.verify')}
         style={styles.otpVerifyBtn}
         titleStyle={styles.otpVerifyText}
         variant="primary"
@@ -154,7 +155,6 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
         onPress={onVerify}
         disabled={isVerifying}
         loading={isVerifying}
-        accessibilityLabel="Verify two-factor code"
         hapticFeedback="medium"
       />
 
@@ -162,12 +162,12 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
         onPress={onCancel}
         hitSlop={Control.hit / 2}
         accessibilityRole="button"
-        accessibilityLabel="Cancel two-factor"
-        accessibilityHint="Returns to the OTP input"
+        accessibilityLabel={t('twoFactor.cancelLabel')}
+        accessibilityHint={t('twoFactor.cancelToOtpHint')}
         style={styles.otpTwoFactorCancel}
       >
         <Text style={styles.otpTwoFactorCancelText} maxFontSizeMultiplier={1.3}>
-          Cancel
+          {t('common:buttons.cancel')}
         </Text>
       </Pressable>
     </View>

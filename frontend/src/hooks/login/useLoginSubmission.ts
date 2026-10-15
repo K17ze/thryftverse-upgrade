@@ -6,6 +6,7 @@ import {
   type LoginWithPasswordError,
   type OtpVerificationError,
 } from '../../services/authApi';
+import { namespaceT } from '../../i18n/i18n';
 import {
   formatOtpErrorMessage,
   isOtpTwoFactorRequired,
@@ -106,16 +107,18 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
       const authError = error as LoginWithPasswordError;
       if (isTwoFactorChallengeError(authError.code)) {
         setRequiresTwoFactor(true);
-        setInfoMsg('Enter your authenticator code (or a recovery code) to continue.');
+        setInfoMsg(namespaceT('auth')('login.twoFactorContinue'));
       }
       // Surface the server's remaining-attempts count on credential failures
-      // (same suffix the OTP path uses) — a user approaching lockout must see
-      // the countdown, not just a generic failure.
-      const attemptsSuffix =
+      // (same shape the OTP path uses) — a user approaching lockout must see
+      // the countdown, not just a generic failure. The count and the reason are
+      // one sentence in the catalogue, never two fragments glued together.
+      const baseMessage = authError.message || namespaceT('auth')('login.loginFailed');
+      setErrorMsg(
         typeof authError.attemptsRemaining === 'number'
-          ? ` Attempts left: ${authError.attemptsRemaining}.`
-          : '';
-      setErrorMsg((authError.message || 'Unable to log in right now.') + attemptsSuffix);
+          ? namespaceT('auth')('login.failedWithAttempts', { message: baseMessage, count: authError.attemptsRemaining })
+          : baseMessage,
+      );
       triggerErrorFeedback();
     } finally {
       setIsSubmitting(false);
@@ -151,7 +154,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
 
       setInfoMsg(otpRequestInfoMessage(result));
     } catch (error) {
-      setErrorMsg((error as Error).message || 'Unable to send OTP right now.');
+      setErrorMsg((error as Error).message || namespaceT('auth')('login.sendOtpFailed'));
       setInfoMsg('');
       triggerErrorFeedback();
     } finally {
@@ -181,7 +184,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
       const result = await requestMagicLink(normalizedEmail);
       setInfoMsg(magicLinkInfoMessage(result));
     } catch (error) {
-      setErrorMsg((error as Error).message || 'Unable to send magic link right now.');
+      setErrorMsg((error as Error).message || namespaceT('auth')('login.sendMagicFailed'));
       setInfoMsg('');
       triggerErrorFeedback();
     } finally {
@@ -225,7 +228,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
         setOtpTwoFactorCode('');
         setOtpRecoveryCode('');
         setOtpUseRecovery(false);
-        setInfoMsg('Two-factor authentication is required. Enter the code from your authenticator app to continue.');
+        setInfoMsg(namespaceT('auth')('login.twoFactorRequired'));
         setErrorMsg('');
       } else {
         setErrorMsg(formatOtpErrorMessage(error));
@@ -270,7 +273,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
     } catch (error) {
       // The challenge is not consumed on TWO_FACTOR_REQUIRED — keep it so
       // the user can retry with a corrected code.
-      setErrorMsg((error as Error).message || 'Unable to verify two-factor code.');
+      setErrorMsg((error as Error).message || namespaceT('auth')('twoFactor.verifyFailed'));
       triggerErrorFeedback();
     } finally {
       setIsOtpTwoFactorVerifying(false);

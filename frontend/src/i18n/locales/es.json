@@ -67,7 +67,9 @@
     "none": "Ninguno",
     "accessibility": {
       "closePicker": "Cerrar selector",
-      "closePickerHint": "Cierra la hoja del selector"
+      "closePickerHint": "Cierra la hoja del selector",
+      "goBack": "Volver",
+      "backHint": "Vuelve a la pantalla anterior"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "Descarta la solicitud de dos factores y vuelve a la pantalla de inicio de sesión",
       "recoveryRequired": "Introduce tu código de recuperación.",
       "authenticatorRequired": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
-      "verifyFailed": "No se pudo verificar el código de dos factores."
+      "verifyFailed": "No se pudo verificar el código de dos factores.",
+      "panelTitle": "Autenticación de dos factores",
+      "recoveryLabelOptional": "Código de recuperación (opcional)",
+      "lostAccessHint": "¿Has perdido el acceso? Usa un código de recuperación más abajo.",
+      "cancelLabel": "Cancelar la verificación de dos factores",
+      "cancelToOtpHint": "Vuelve al campo del código"
     },
     "errors": {
       "googleTokenUnavailable": "No se pudo obtener el token de identidad de Google.",
@@ -2035,6 +2042,49 @@
       "appleFailed": "Inicio de sesión con Apple falló: {{message}}",
       "googleFailed": "Inicio de sesión con Google falló: {{message}}",
       "magicLinkFailed": "El enlace mágico falló: {{message}}"
+    },
+    "login": {
+      "title": "Iniciar sesión",
+      "emailLabel": "Correo",
+      "emailPlaceholder": "Introduce tu correo",
+      "passwordLabel": "Contraseña",
+      "passwordPlaceholder": "Introduce tu contraseña",
+      "forgotPassword": "¿Olvidaste tu contraseña?",
+      "forgotPasswordHint": "Abre la recuperación de la contraseña",
+      "action": "Iniciar sesión",
+      "actionInProgress": "Iniciando sesión…",
+      "moreOptions": "más opciones",
+      "otpAction": "Enviar código al correo",
+      "otpActionInProgress": "Enviando código…",
+      "otpActionHint": "Envía un código de un solo uso a tu correo para que entres sin contraseña",
+      "magicAction": "Enviar un enlace mágico en su lugar",
+      "magicActionInProgress": "Enviando enlace mágico…",
+      "magicActionHint": "Envía a tu correo un enlace para entrar, en lugar de un código",
+      "otpFieldLabel": "Código de un solo uso",
+      "otpPlaceholder": "Introduce el código",
+      "verifyOtpAction": "Verificar el código e iniciar sesión",
+      "verifying": "Verificando…",
+      "otpRequired": "Introduce el código que te enviamos por correo.",
+      "twoFactorContinue": "Introduce el código de tu autenticador (o un código de recuperación) para continuar.",
+      "twoFactorRequired": "Se requiere autenticación de dos factores. Introduce el código de tu aplicación autenticadora para continuar.",
+      "failedWithAttempts": "{{message}} Intentos restantes: {{count}}.",
+      "otpVerifyFailed": "No hemos podido verificar el código ahora.",
+      "otpSent": "Hemos enviado un código a tu correo. Introdúcelo abajo.",
+      "sendOtpFailed": "No hemos podido enviar el código ahora.",
+      "sendMagicFailed": "No hemos podido enviar el enlace mágico ahora.",
+      "loginFailed": "No hemos podido iniciar sesión ahora."
+    },
+    "validation": {
+      "fillBoth": "Completa el correo y la contraseña.",
+      "emailRequired": "El correo es obligatorio.",
+      "passwordRequired": "La contraseña es obligatoria.",
+      "emailInvalid": "Introduce una dirección de correo válida.",
+      "passwordMin_one": "La contraseña debe tener al menos {{count}} carácter.",
+      "passwordMin_other": "La contraseña debe tener al menos {{count}} caracteres.",
+      "emailFirstForOtp": "Primero introduce tu correo para recibir un código.",
+      "emailInvalidForOtp": "Introduce una dirección de correo válida antes de solicitar un código.",
+      "emailFirstForMagic": "Primero introduce tu correo para solicitar un enlace mágico.",
+      "emailInvalidForMagic": "Introduce una dirección de correo válida antes de solicitar un enlace mágico."
     }
   }
 }

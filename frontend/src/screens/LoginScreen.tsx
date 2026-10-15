@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
@@ -33,6 +34,7 @@ WebBrowser.maybeCompleteAuthSession();
 export default function LoginScreen() {
   const navigation = useNavigation<any>();
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const canGoBack = navigation.canGoBack();
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   const passwordInputRef = useRef<TextInput>(null);
@@ -80,8 +82,8 @@ export default function LoginScreen() {
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
-            accessibilityHint="Returns to the previous screen"
+            accessibilityLabel={t('common:accessibility.goBack')}
+            accessibilityHint={t('common:accessibility.backHint')}
           >
             <Ionicons name="arrow-back" size={Control.icon} color={colors.textPrimary} />
           </AnimatedPressable>
@@ -98,12 +100,12 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
           <View>
-            <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">Sign in</Text>
+            <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('login.title')}</Text>
 
             <View style={styles.form}>
               <AppInput
-                label="Email"
-                placeholder="Enter your email"
+                label={t('login.emailLabel')}
+                placeholder={t('login.emailPlaceholder')}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -127,8 +129,8 @@ export default function LoginScreen() {
 
               <AppInput
                 ref={passwordInputRef}
-                label="Password"
-                placeholder="Enter your password"
+                label={t('login.passwordLabel')}
+                placeholder={t('login.passwordPlaceholder')}
                 secureTextEntry
                 returnKeyType="done"
                 value={form.password}
@@ -147,10 +149,10 @@ export default function LoginScreen() {
                 style={styles.forgotBtn}
                 onPress={() => navigation.navigate('ForgotPassword')}
                 accessibilityRole="button"
-                accessibilityLabel="Forgot password"
-                accessibilityHint="Opens password recovery flow"
+                accessibilityLabel={t('login.forgotPassword')}
+                accessibilityHint={t('login.forgotPasswordHint')}
               >
-                <Text style={styles.forgotText} maxFontSizeMultiplier={1.3}>Forgot password?</Text>
+                <Text style={styles.forgotText} maxFontSizeMultiplier={1.3}>{t('login.forgotPassword')}</Text>
               </AnimatedPressable>
 
               {/* Primary action — visually dominant, placed immediately after
@@ -159,7 +161,7 @@ export default function LoginScreen() {
                   buttons was ambiguous; the primary "Log In" must dominate. */}
               <Reanimated.View style={errorPulseStyle} layout={layoutAnimation}>
                 <AppButton
-                  title={form.isSubmitting ? 'Signing in...' : 'Log In'}
+                  title={form.isSubmitting ? t('login.actionInProgress') : t('login.action')}
                   style={[styles.primaryBtn, !canSubmit && styles.primaryBtnDisabled]}
                   titleStyle={styles.primaryText}
                   variant="primary"
@@ -167,7 +169,6 @@ export default function LoginScreen() {
                   onPress={handleLogin}
                   disabled={!canSubmit}
                   loading={form.isSubmitting}
-                  accessibilityLabel="Log in"
                   hapticFeedback="medium"
                 />
               </Reanimated.View>
@@ -183,30 +184,30 @@ export default function LoginScreen() {
 
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText} maxFontSizeMultiplier={1.3}>more options</Text>
+                <Text style={styles.dividerText} maxFontSizeMultiplier={1.3}>{t('login.moreOptions')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 
               <AppButton
-                title={form.isOtpSending ? 'Sending OTP...' : 'Send OTP to Email'}
+                title={form.isOtpSending ? t('login.otpActionInProgress') : t('login.otpAction')}
                 style={[styles.otpRequestBtn, !canRequestOtp && styles.primaryBtnDisabled]}
                 titleStyle={styles.otpRequestText}
                 variant="secondary"
                 size="sm"
                 onPress={handleRequestOtp}
                 disabled={!canRequestOtp}
-                accessibilityLabel="Send one-time passcode to email"
+                accessibilityHint={t('login.otpActionHint')}
               />
 
               <AppButton
-                title={form.isMagicSending ? 'Sending magic link...' : 'Send Magic Link Instead'}
+                title={form.isMagicSending ? t('login.magicActionInProgress') : t('login.magicAction')}
                 style={[styles.magicLinkBtn, !canRequestMagicLink && styles.primaryBtnDisabled]}
                 titleStyle={styles.magicLinkText}
                 variant="secondary"
                 size="sm"
                 onPress={handleRequestMagicLink}
                 disabled={!canRequestMagicLink}
-                accessibilityLabel="Send magic sign-in link"
+                accessibilityHint={t('login.magicActionHint')}
               />
 
               {!!form.otpChallengeId && (

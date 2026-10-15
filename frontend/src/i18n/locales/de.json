@@ -67,7 +67,9 @@
     "none": "Keine",
     "accessibility": {
       "closePicker": "Auswahl schließen",
-      "closePickerHint": "Das Auswahl-Sheet schließen"
+      "closePickerHint": "Das Auswahl-Sheet schließen",
+      "goBack": "Zurück",
+      "backHint": "Kehrt zum vorherigen Bildschirm zurück"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "Schließt die Zwei-Faktor-Abfrage und kehrt zum Anmeldebildschirm zurück",
       "recoveryRequired": "Geben Sie Ihren Wiederherstellungscode ein.",
       "authenticatorRequired": "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.",
-      "verifyFailed": "Zwei-Faktor-Code konnte nicht bestätigt werden."
+      "verifyFailed": "Zwei-Faktor-Code konnte nicht bestätigt werden.",
+      "panelTitle": "Zwei-Faktor-Authentifizierung",
+      "recoveryLabelOptional": "Wiederherstellungscode (optional)",
+      "lostAccessHint": "Keinen Zugriff mehr? Verwende stattdessen unten einen Wiederherstellungscode.",
+      "cancelLabel": "Zwei-Faktor-Authentifizierung abbrechen",
+      "cancelToOtpHint": "Kehrt zum Code-Eingabefeld zurück"
     },
     "errors": {
       "googleTokenUnavailable": "Google-Identitätstoken konnte nicht abgerufen werden.",
@@ -2035,6 +2042,49 @@
       "appleFailed": "Anmeldung mit Apple fehlgeschlagen: {{message}}",
       "googleFailed": "Anmeldung mit Google fehlgeschlagen: {{message}}",
       "magicLinkFailed": "Magic-Link-Anmeldung fehlgeschlagen: {{message}}"
+    },
+    "login": {
+      "title": "Anmelden",
+      "emailLabel": "E-Mail",
+      "emailPlaceholder": "E-Mail-Adresse eingeben",
+      "passwordLabel": "Passwort",
+      "passwordPlaceholder": "Passwort eingeben",
+      "forgotPassword": "Passwort vergessen?",
+      "forgotPasswordHint": "Öffnet die Passwort-Wiederherstellung",
+      "action": "Anmelden",
+      "actionInProgress": "Anmeldung läuft…",
+      "moreOptions": "weitere Optionen",
+      "otpAction": "Code per E-Mail senden",
+      "otpActionInProgress": "Code wird gesendet…",
+      "otpActionHint": "Sendet einen einmaligen Code per E-Mail, damit Sie ohne Passwort angemeldet werden",
+      "magicAction": "Stattdessen Magic-Link senden",
+      "magicActionInProgress": "Magic-Link wird gesendet…",
+      "magicActionHint": "Sendet einen Anmelde-Link per E-Mail statt eines Codes",
+      "otpFieldLabel": "Einmaliger Code",
+      "otpPlaceholder": "Code eingeben",
+      "verifyOtpAction": "Code bestätigen und anmelden",
+      "verifying": "Wird bestätigt…",
+      "otpRequired": "Gib den per E-Mail gesendeten Code ein.",
+      "twoFactorContinue": "Gib deinen Authenticator-Code (oder einen Wiederherstellungscode) ein, um fortzufahren.",
+      "twoFactorRequired": "Zwei-Faktor-Authentifizierung ist erforderlich. Gib den Code aus deiner Authenticator-App ein, um fortzufahren.",
+      "failedWithAttempts": "{{message}} Verbleibende Versuche: {{count}}.",
+      "otpVerifyFailed": "Der Code konnte gerade nicht bestätigt werden.",
+      "otpSent": "Ein Code wurde per E-Mail gesendet. Gib ihn unten ein.",
+      "sendOtpFailed": "Der Code konnte gerade nicht gesendet werden.",
+      "sendMagicFailed": "Der Magic-Link konnte gerade nicht gesendet werden.",
+      "loginFailed": "Die Anmeldung ist gerade nicht möglich."
+    },
+    "validation": {
+      "fillBoth": "E-Mail und Passwort ausfüllen.",
+      "emailRequired": "E-Mail ist erforderlich.",
+      "passwordRequired": "Passwort ist erforderlich.",
+      "emailInvalid": "Gib eine gültige E-Mail-Adresse ein.",
+      "passwordMin_one": "Das Passwort muss mindestens {{count}} Zeichen lang sein.",
+      "passwordMin_other": "Das Passwort muss mindestens {{count}} Zeichen lang sein.",
+      "emailFirstForOtp": "Gib zuerst deine E-Mail-Adresse ein, um einen Code zu erhalten.",
+      "emailInvalidForOtp": "Gib vor der Code-Anfrage eine gültige E-Mail-Adresse ein.",
+      "emailFirstForMagic": "Gib zuerst deine E-Mail-Adresse ein, um einen Magic-Link anzufordern.",
+      "emailInvalidForMagic": "Gib vor der Magic-Link-Anfrage eine gültige E-Mail-Adresse ein."
     }
   }
 }

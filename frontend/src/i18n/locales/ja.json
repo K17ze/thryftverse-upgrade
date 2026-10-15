@@ -67,7 +67,9 @@
     "none": "なし",
     "accessibility": {
       "closePicker": "ピッカーを閉じる",
-      "closePickerHint": "ピッカーシートを閉じる"
+      "closePickerHint": "ピッカーシートを閉じる",
+      "goBack": "戻る",
+      "backHint": "前の画面に戻ります"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "2段階認証のプロンプトを閉じてサインイン画面に戻ります",
       "recoveryRequired": "リカバリーコードを入力してください。",
       "authenticatorRequired": "認証アプリの6桁のコードを入力してください。",
-      "verifyFailed": "2段階認証コードを確認できませんでした。"
+      "verifyFailed": "2段階認証コードを確認できませんでした。",
+      "panelTitle": "2段階認証",
+      "recoveryLabelOptional": "リカバリーコード（任意）",
+      "lostAccessHint": "アクセスできない場合は、下のリカバリーコードをご利用ください。",
+      "cancelLabel": "2段階認証をキャンセル",
+      "cancelToOtpHint": "コードの入力に戻ります"
     },
     "errors": {
       "googleTokenUnavailable": "Google ID トークンを取得できません。",
@@ -2035,6 +2042,48 @@
       "appleFailed": "Apple でのサインインに失敗しました: {{message}}",
       "googleFailed": "Google でのサインインに失敗しました: {{message}}",
       "magicLinkFailed": "マジックリンクに失敗しました: {{message}}"
+    },
+    "login": {
+      "title": "サインイン",
+      "emailLabel": "メールアドレス",
+      "emailPlaceholder": "メールアドレスを入力",
+      "passwordLabel": "パスワード",
+      "passwordPlaceholder": "パスワードを入力",
+      "forgotPassword": "パスワードを忘れましたか？",
+      "forgotPasswordHint": "パスワードの再設定を開きます",
+      "action": "ログイン",
+      "actionInProgress": "サインイン中…",
+      "moreOptions": "その他のオプション",
+      "otpAction": "コードをメールで送信",
+      "otpActionInProgress": "コードを送信中…",
+      "otpActionHint": "ワンタイムコードをメールに送信し、パスワードなしでサインインできます",
+      "magicAction": "代わりにマジックリンクを送信",
+      "magicActionInProgress": "マジックリンクを送信中…",
+      "magicActionHint": "コードの代わりにサインインリンクをメールに送信します",
+      "otpFieldLabel": "ワンタイムコード",
+      "otpPlaceholder": "コードを入力",
+      "verifyOtpAction": "コードを確認してサインイン",
+      "verifying": "確認中…",
+      "otpRequired": "メールで届いたコードを入力してください。",
+      "twoFactorContinue": "続行するには認証アプリのコード（またはリカバリーコード）を入力してください。",
+      "twoFactorRequired": "2段階認証が必要です。続行するには認証アプリのコードを入力してください。",
+      "failedWithAttempts": "{{message}} 残り試行回数: {{count}}回。",
+      "otpVerifyFailed": "ただいまコードを確認できません。",
+      "otpSent": "コードをメールに送信しました。以下に入力してください。",
+      "sendOtpFailed": "ただいまコードを送信できません。",
+      "sendMagicFailed": "ただいまマジックリンクを送信できません。",
+      "loginFailed": "ただいまサインインできません。"
+    },
+    "validation": {
+      "fillBoth": "メールアドレスとパスワードを入力してください。",
+      "emailRequired": "メールアドレスは必須です。",
+      "passwordRequired": "パスワードは必須です。",
+      "emailInvalid": "有効なメールアドレスを入力してください。",
+      "passwordMin_other": "パスワードは{{count}}文字以上である必要があります。",
+      "emailFirstForOtp": "コードを受け取るために、まずメールアドレスを入力してください。",
+      "emailInvalidForOtp": "コードをリクエストする前に有効なメールアドレスを入力してください。",
+      "emailFirstForMagic": "マジックリンクをリクエストする前にメールアドレスを入力してください。",
+      "emailInvalidForMagic": "マジックリンクをリクエストする前に有効なメールアドレスを入力してください。"
     }
   }
 }

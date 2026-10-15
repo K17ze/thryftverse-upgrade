@@ -67,7 +67,9 @@
     "none": "Nenhum",
     "accessibility": {
       "closePicker": "Fechar seletor",
-      "closePickerHint": "Fechar a folha do seletor"
+      "closePickerHint": "Fechar a folha do seletor",
+      "goBack": "Voltar",
+      "backHint": "Retorna à tela anterior"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "Descarta o pedido de dois fatores e volta para a tela de entrada",
       "recoveryRequired": "Digite seu código de recuperação.",
       "authenticatorRequired": "Digite o código de 6 dígitos do seu aplicativo de autenticação.",
-      "verifyFailed": "Não foi possível verificar o código de dois fatores."
+      "verifyFailed": "Não foi possível verificar o código de dois fatores.",
+      "panelTitle": "Autenticação de dois fatores",
+      "recoveryLabelOptional": "Código de recuperação (opcional)",
+      "lostAccessHint": "Perdeu o acesso? Use um código de recuperação abaixo.",
+      "cancelLabel": "Cancelar a autenticação de dois fatores",
+      "cancelToOtpHint": "Retorna ao campo do código"
     },
     "errors": {
       "googleTokenUnavailable": "Não foi possível obter o token de identidade do Google.",
@@ -2035,6 +2042,49 @@
       "appleFailed": "Falha ao entrar com a Apple: {{message}}",
       "googleFailed": "Falha ao entrar com o Google: {{message}}",
       "magicLinkFailed": "O link mágico falhou: {{message}}"
+    },
+    "login": {
+      "title": "Entrar",
+      "emailLabel": "E-mail",
+      "emailPlaceholder": "Digite seu e-mail",
+      "passwordLabel": "Senha",
+      "passwordPlaceholder": "Digite sua senha",
+      "forgotPassword": "Esqueceu a senha?",
+      "forgotPasswordHint": "Abre a recuperação da senha",
+      "action": "Entrar",
+      "actionInProgress": "Entrando…",
+      "moreOptions": "mais opções",
+      "otpAction": "Enviar código por e-mail",
+      "otpActionInProgress": "Enviando código…",
+      "otpActionHint": "Envia um código de uso único para o seu e-mail para você entrar sem senha",
+      "magicAction": "Enviar um link mágico em vez disso",
+      "magicActionInProgress": "Enviando link mágico…",
+      "magicActionHint": "Envia um link de entrada para o seu e-mail em vez de um código",
+      "otpFieldLabel": "Código de uso único",
+      "otpPlaceholder": "Digite o código",
+      "verifyOtpAction": "Verificar o código e entrar",
+      "verifying": "Verificando…",
+      "otpRequired": "Digite o código que enviamos por e-mail.",
+      "twoFactorContinue": "Digite o código do autenticador (ou um código de recuperação) para continuar.",
+      "twoFactorRequired": "A autenticação de dois fatores é obrigatória. Digite o código do seu aplicativo autenticador para continuar.",
+      "failedWithAttempts": "{{message}} Tentativas restantes: {{count}}.",
+      "otpVerifyFailed": "Não foi possível verificar o código agora.",
+      "otpSent": "Enviamos um código para o seu e-mail. Digite-o abaixo.",
+      "sendOtpFailed": "Não foi possível enviar o código agora.",
+      "sendMagicFailed": "Não foi possível enviar o link mágico agora.",
+      "loginFailed": "Não foi possível entrar agora."
+    },
+    "validation": {
+      "fillBoth": "Preencha o e-mail e a senha.",
+      "emailRequired": "O e-mail é obrigatório.",
+      "passwordRequired": "A senha é obrigatória.",
+      "emailInvalid": "Digite um endereço de e-mail válido.",
+      "passwordMin_one": "A senha deve ter pelo menos {{count}} caractere.",
+      "passwordMin_other": "A senha deve ter pelo menos {{count}} caracteres.",
+      "emailFirstForOtp": "Digite seu e-mail primeiro para receber um código.",
+      "emailInvalidForOtp": "Digite um e-mail válido antes de solicitar o código.",
+      "emailFirstForMagic": "Digite seu e-mail primeiro para solicitar um link mágico.",
+      "emailInvalidForMagic": "Digite um e-mail válido antes de solicitar um link mágico."
     }
   }
 }

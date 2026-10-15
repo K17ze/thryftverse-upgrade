@@ -67,7 +67,9 @@
     "none": "لا شيء",
     "accessibility": {
       "closePicker": "إغلاق المنتقي",
-      "closePickerHint": "إغلاق ورقة المنتقي"
+      "closePickerHint": "إغلاق ورقة المنتقي",
+      "goBack": "رجوع",
+      "backHint": "يعود إلى الشاشة السابقة"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "يغلق طلب العاملين ويعيدك إلى شاشة تسجيل الدخول",
       "recoveryRequired": "أدخل رمز الاستعادة الخاص بك.",
       "authenticatorRequired": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة لديك.",
-      "verifyFailed": "تعذّر التحقق من رمز العاملين."
+      "verifyFailed": "تعذّر التحقق من رمز العاملين.",
+      "panelTitle": "المصادقة ثنائية العوامل",
+      "recoveryLabelOptional": "رمز الاسترداد (اختياري)",
+      "lostAccessHint": "فقدت الوصول؟ استخدم رمز استرداد أدناه بدلًا من ذلك.",
+      "cancelLabel": "إلغاء المصادقة ثنائية العوامل",
+      "cancelToOtpHint": "يعود إلى حقل الرمز"
     },
     "errors": {
       "googleTokenUnavailable": "تعذّر الحصول على رمز هوية Google.",
@@ -2035,6 +2042,52 @@
       "appleFailed": "فشل تسجيل الدخول عبر Apple: {{message}}",
       "googleFailed": "فشل تسجيل الدخول عبر Google: {{message}}",
       "magicLinkFailed": "فشل رابط البريد: {{message}}"
+    },
+    "login": {
+      "title": "تسجيل الدخول",
+      "emailLabel": "البريد الإلكتروني",
+      "emailPlaceholder": "أدخل بريدك الإلكتروني",
+      "passwordLabel": "كلمة المرور",
+      "passwordPlaceholder": "أدخل كلمة المرور",
+      "forgotPassword": "هل نسيت كلمة المرور؟",
+      "forgotPasswordHint": "يفتح استعادة كلمة المرور",
+      "action": "تسجيل الدخول",
+      "actionInProgress": "جارٍ تسجيل الدخول…",
+      "moreOptions": "خيارات أخرى",
+      "otpAction": "أرسل رمزًا إلى بريدي",
+      "otpActionInProgress": "جارٍ إرسال الرمز…",
+      "otpActionHint": "يرسل رمزًا لمرة واحدة إلى بريدك لتتمكن من الدخول دون كلمة مرور",
+      "magicAction": "أرسل رابطًا سحريًا بدلًا من ذلك",
+      "magicActionInProgress": "جارٍ إرسال الرابط…",
+      "magicActionHint": "يرسل رابط تسجيل دخول إلى بريدك بدل الرمز",
+      "otpFieldLabel": "رمز لمرة واحدة",
+      "otpPlaceholder": "أدخل الرمز",
+      "verifyOtpAction": "تحقَّق من الرمز وسجِّل الدخول",
+      "verifying": "جارٍ التحقق…",
+      "otpRequired": "أدخل الرمز الذي أرسلناه إلى بريدك.",
+      "twoFactorContinue": "أدخل رمز المصادقة (أو رمز استرداد) للمتابعة.",
+      "twoFactorRequired": "مطلوب المصادقة ثنائية العوامل. أدخل الرمز من تطبيق المصادقة للمتابعة.",
+      "failedWithAttempts": "{{message}} المحاولات المتبقية: {{count}}.",
+      "otpVerifyFailed": "تعذّر التحقق من الرمز الآن.",
+      "otpSent": "أرسلنا رمزًا إلى بريدك. أدخله أدناه.",
+      "sendOtpFailed": "تعذّر إرسال الرمز الآن.",
+      "sendMagicFailed": "تعذّر إرسال الرابط السحري الآن.",
+      "loginFailed": "تعذّر تسجيل الدخول الآن."
+    },
+    "validation": {
+      "fillBoth": "أدخل البريد وكلمة المرور معًا.",
+      "emailRequired": "البريد الإلكتروني مطلوب.",
+      "passwordRequired": "كلمة المرور مطلوبة.",
+      "emailInvalid": "أدخل عنوان بريد إلكتروني صالحًا.",
+      "passwordMin_one": "يجب أن تتكون كلمة المرور من {{count}} حرفًا على الأقل.",
+      "passwordMin_other": "يجب أن تتكون كلمة المرور من {{count}} حرفًا على الأقل.",
+      "emailFirstForOtp": "أدخل بريدك أولًا لتصلك رسالة بالرمز.",
+      "emailInvalidForOtp": "أدخل عنوان بريد صالحًا قبل طلب الرمز.",
+      "emailFirstForMagic": "أدخل بريدك أولًا لطلب رابط سحري.",
+      "emailInvalidForMagic": "أدخل عنوان بريد صالحًا قبل طلب الرابط السحري.",
+      "passwordMin_two": "يجب أن تتكون كلمة المرور من حرفين على الأقل.",
+      "passwordMin_few": "يجب أن تتكون كلمة المرور من {{count}} أحرف على الأقل.",
+      "passwordMin_many": "يجب أن تتكون كلمة المرور من {{count}} حرفًا على الأقل."
     }
   }
 }

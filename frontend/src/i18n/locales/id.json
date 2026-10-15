@@ -67,7 +67,9 @@
     "none": "Tidak ada",
     "accessibility": {
       "closePicker": "Tutup pemilih",
-      "closePickerHint": "Tutup lembar pemilih"
+      "closePickerHint": "Tutup lembar pemilih",
+      "goBack": "Kembali",
+      "backHint": "Kembali ke layar sebelumnya"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "Menutup permintaan dua faktor dan kembali ke layar masuk",
       "recoveryRequired": "Masukkan kode pemulihan Anda.",
       "authenticatorRequired": "Masukkan kode 6 digit dari aplikasi autentikator Anda.",
-      "verifyFailed": "Kode dua faktor tidak dapat diverifikasi."
+      "verifyFailed": "Kode dua faktor tidak dapat diverifikasi.",
+      "panelTitle": "Autentikasi dua faktor",
+      "recoveryLabelOptional": "Kode pemulihan (opsional)",
+      "lostAccessHint": "Kehilangan akses? Gunakan kode pemulihan di bawah ini.",
+      "cancelLabel": "Batalkan autentikasi dua faktor",
+      "cancelToOtpHint": "Kembali ke kolom kode"
     },
     "errors": {
       "googleTokenUnavailable": "Token identitas Google tidak dapat diambil.",
@@ -2035,6 +2042,48 @@
       "appleFailed": "Masuk dengan Apple gagal: {{message}}",
       "googleFailed": "Masuk dengan Google gagal: {{message}}",
       "magicLinkFailed": "Tautan ajaib gagal: {{message}}"
+    },
+    "login": {
+      "title": "Masuk",
+      "emailLabel": "Email",
+      "emailPlaceholder": "Masukkan email Anda",
+      "passwordLabel": "Kata sandi",
+      "passwordPlaceholder": "Masukkan kata sandi Anda",
+      "forgotPassword": "Lupa kata sandi?",
+      "forgotPasswordHint": "Membuka alur pemulihan kata sandi",
+      "action": "Masuk",
+      "actionInProgress": "Masuk…",
+      "moreOptions": "pilihan lain",
+      "otpAction": "Kirim kode ke email",
+      "otpActionInProgress": "Mengirim kode…",
+      "otpActionHint": "Mengirim kode sekali pakai ke email Anda sehingga Anda masuk tanpa kata sandi",
+      "magicAction": "Kirim tautan ajaib sebagai gantinya",
+      "magicActionInProgress": "Mengirim tautan ajaib…",
+      "magicActionHint": "Mengirim tautan masuk ke email Anda alih-alih kode",
+      "otpFieldLabel": "Kode sekali pakai",
+      "otpPlaceholder": "Masukkan kode",
+      "verifyOtpAction": "Verifikasi kode dan masuk",
+      "verifying": "Memverifikasi…",
+      "otpRequired": "Masukkan kode yang kami kirim ke email Anda.",
+      "twoFactorContinue": "Masukkan kode autentikator (atau kode pemulihan) untuk melanjutkan.",
+      "twoFactorRequired": "Autentikasi dua faktor diperlukan. Masukkan kode dari aplikasi autentikator Anda untuk melanjutkan.",
+      "failedWithAttempts": "{{message}} Percobaan tersisa: {{count}}.",
+      "otpVerifyFailed": "Kode tidak dapat diverifikasi saat ini.",
+      "otpSent": "Kode telah kami kirim ke email Anda. Masukkan di bawah.",
+      "sendOtpFailed": "Kode tidak dapat dikirim saat ini.",
+      "sendMagicFailed": "Tautan ajaib tidak dapat dikirim saat ini.",
+      "loginFailed": "Saat ini tidak dapat masuk."
+    },
+    "validation": {
+      "fillBoth": "Isi email dan kata sandi.",
+      "emailRequired": "Email wajib diisi.",
+      "passwordRequired": "Kata sandi wajib diisi.",
+      "emailInvalid": "Masukkan alamat email yang valid.",
+      "passwordMin_other": "Kata sandi harus terdiri dari minimal {{count}} karakter.",
+      "emailFirstForOtp": "Masukkan email Anda terlebih dahulu untuk menerima kode.",
+      "emailInvalidForOtp": "Masukkan alamat email yang valid sebelum meminta kode.",
+      "emailFirstForMagic": "Masukkan email Anda terlebih dahulu untuk meminta tautan ajaib.",
+      "emailInvalidForMagic": "Masukkan alamat email yang valid sebelum meminta tautan ajaib."
     }
   }
 }

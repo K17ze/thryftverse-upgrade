@@ -8,6 +8,7 @@
  */
 
 import type { loginWithPassword } from '../../services/authApi';
+import { namespaceT } from '../../i18n/i18n';
 
 /** Success payload shared by password, OTP, Google and Apple auth calls. */
 export type LoginAuthResult = Awaited<ReturnType<typeof loginWithPassword>>;
@@ -56,46 +57,49 @@ export interface PasswordLoginValidation {
 }
 
 export function validatePasswordLogin(email: string, password: string): PasswordLoginValidation | null {
+  const t = namespaceT('auth');
   const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail || !password) {
     return {
-      errorMsg: 'Fill in both email and password.',
-      emailError: normalizedEmail ? '' : 'Email is required.',
-      passwordError: password ? '' : 'Password is required.',
+      errorMsg: t('validation.fillBoth'),
+      emailError: normalizedEmail ? '' : t('validation.emailRequired'),
+      passwordError: password ? '' : t('validation.passwordRequired'),
     };
   }
   if (!isValidEmail(normalizedEmail)) {
     return {
-      errorMsg: 'Enter a valid email address.',
-      emailError: 'Enter a valid email address.',
+      errorMsg: t('validation.emailInvalid'),
+      emailError: t('validation.emailInvalid'),
     };
   }
   if (password.length < MIN_PASSWORD_LENGTH) {
     return {
-      errorMsg: 'Password must be at least 6 characters.',
-      passwordError: 'Password must be at least 6 characters.',
+      errorMsg: t('validation.passwordMin', { count: MIN_PASSWORD_LENGTH }),
+      passwordError: t('validation.passwordMin', { count: MIN_PASSWORD_LENGTH }),
     };
   }
   return null;
 }
 
 export function validateEmailForOtp(email: string): string | null {
+  const t = namespaceT('auth');
   const normalizedEmail = normalizeEmail(email);
-  if (!normalizedEmail) return 'Enter your email first to receive an OTP code.';
-  if (!isValidEmail(normalizedEmail)) return 'Enter a valid email address before requesting OTP.';
+  if (!normalizedEmail) return t('validation.emailFirstForOtp');
+  if (!isValidEmail(normalizedEmail)) return t('validation.emailInvalidForOtp');
   return null;
 }
 
 export function validateEmailForMagicLink(email: string): string | null {
+  const t = namespaceT('auth');
   const normalizedEmail = normalizeEmail(email);
-  if (!normalizedEmail) return 'Enter your email first to request a magic link.';
-  if (!isValidEmail(normalizedEmail)) return 'Enter a valid email address before requesting a magic link.';
+  if (!normalizedEmail) return t('validation.emailFirstForMagic');
+  if (!isValidEmail(normalizedEmail)) return t('validation.emailInvalidForMagic');
   return null;
 }
 
 export function validateOtpCode(otpCode: string): string | null {
   return otpCode.trim().length < MIN_OTP_CODE_LENGTH
-    ? 'Enter the OTP code from your email.'
+    ? namespaceT('auth')('login.otpRequired')
     : null;
 }
 
@@ -104,11 +108,12 @@ export function validateOtpTwoFactorInput(params: {
   twoFactorCode: string;
   recoveryCode: string;
 }): string | null {
+  const t = namespaceT('auth');
   if (params.useRecovery) {
-    return params.recoveryCode.trim() ? null : 'Enter your recovery code.';
+    return params.recoveryCode.trim() ? null : t('twoFactor.recoveryRequired');
   }
   return params.twoFactorCode.trim().length < TWO_FACTOR_CODE_LENGTH
-    ? 'Enter the 6-digit code from your authenticator app.'
+    ? t('twoFactor.authenticatorRequired')
     : null;
 }
 
@@ -130,18 +135,21 @@ export function isOtpTwoFactorRequired(code: string | undefined): boolean {
 
 /** OTP verify failure copy — appends server-provided attempts remaining. */
 export function formatOtpErrorMessage(error: unknown): string {
+  const t = namespaceT('auth');
   const maybeAttempts = (error as { attemptsRemaining?: number }).attemptsRemaining;
-  const baseMessage = (error as Error).message || 'Unable to verify OTP right now.';
+  const baseMessage = (error as Error).message || t('login.otpVerifyFailed');
   return typeof maybeAttempts === 'number'
-    ? `${baseMessage} Attempts left: ${maybeAttempts}.`
+    ? t('login.failedWithAttempts', { message: baseMessage, count: maybeAttempts })
     : baseMessage;
 }
 
 /** Post-request info copy for the OTP challenge. */
 export function otpRequestInfoMessage(result: { developmentCode?: string }): string {
+  // The development branch names a code handed to the developer, not to a user, so it stays
+  // English like every other __DEV__ affordance.
   return result.developmentCode
     ? `Development OTP: ${result.developmentCode}`
-    : 'OTP sent to your email. Enter the code below.';
+    : namespaceT('auth')('login.otpSent');
 }
 
 /** Post-request info copy for the magic-link flow. */

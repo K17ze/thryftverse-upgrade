@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sanitizeNumericCode, sanitizeRecoveryCode } from '../../components/login/loginViewModels';
+import { namespaceT } from '../../i18n/i18n';
 
 /**
  * Owns the login screen's field/message/loading state machine plus the
@@ -110,7 +111,7 @@ export function useLoginFormState() {
     setOtpTwoFactorCode('');
     setOtpRecoveryCode('');
     setOtpUseRecovery(false);
-    setInfoMsg('Enter the OTP code from your email.');
+    setInfoMsg(namespaceT('auth')('login.otpRequired'));
     setErrorMsg('');
   };
 

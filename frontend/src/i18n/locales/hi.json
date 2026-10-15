@@ -67,7 +67,9 @@
     "none": "कोई नहीं",
     "accessibility": {
       "closePicker": "पिकर बंद करें",
-      "closePickerHint": "पिकर शीट बंद करें"
+      "closePickerHint": "पिकर शीट बंद करें",
+      "goBack": "वापस जाएँ",
+      "backHint": "पिछली स्क्रीन पर वापस जाता है"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "दो-कारक अनुरोध हटाता है और साइन इन स्क्रीन पर लौटता है",
       "recoveryRequired": "अपना पुनर्प्राप्ति कोड दर्ज करें।",
       "authenticatorRequired": "अपने प्रमाणीकरण ऐप का 6-अंकीय कोड दर्ज करें।",
-      "verifyFailed": "दो-कारक कोड सत्यापित नहीं किया जा सका।"
+      "verifyFailed": "दो-कारक कोड सत्यापित नहीं किया जा सका।",
+      "panelTitle": "दो-कारक सत्यापन",
+      "recoveryLabelOptional": "रिकवरी कोड (वैकल्पिक)",
+      "lostAccessHint": "पहुँच नहीं है? नीचे रिकवरी कोड इस्तेमाल करें।",
+      "cancelLabel": "दो-कारक सत्यापन रद्द करें",
+      "cancelToOtpHint": "कोड इनपुट पर वापस जाता है"
     },
     "errors": {
       "googleTokenUnavailable": "Google पहचान टोकन प्राप्त नहीं हो सका।",
@@ -2035,6 +2042,49 @@
       "appleFailed": "Apple साइन इन विफल: {{message}}",
       "googleFailed": "Google साइन इन विफल: {{message}}",
       "magicLinkFailed": "मैजिक लिंक विफल: {{message}}"
+    },
+    "login": {
+      "title": "साइन इन करें",
+      "emailLabel": "ईमेल",
+      "emailPlaceholder": "अपना ईमेल दर्ज करें",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "अपना पासवर्ड दर्ज करें",
+      "forgotPassword": "पासवर्ड भूल गए?",
+      "forgotPasswordHint": "पासवर्ड पुनर्प्राप्ति खोलता है",
+      "action": "लॉग इन",
+      "actionInProgress": "साइन इन हो रहा है…",
+      "moreOptions": "अन्य विकल्प",
+      "otpAction": "ईमेल पर कोड भेजें",
+      "otpActionInProgress": "कोड भेजा जा रहा है…",
+      "otpActionHint": "आपके ईमेल पर एक बार का कोड भेजता है ताकि आप बिना पासवर्ड के साइन इन कर सकें",
+      "magicAction": "इसके बजाय मैजिक लिंक भेजें",
+      "magicActionInProgress": "मैजिक लिंक भेजा जा रहा है…",
+      "magicActionHint": "कोड के बजाय साइन इन लिंक आपके ईमेल पर भेजता है",
+      "otpFieldLabel": "एक बार का कोड",
+      "otpPlaceholder": "कोड दर्ज करें",
+      "verifyOtpAction": "कोड सत्यापित करें और साइन इन करें",
+      "verifying": "सत्यापित किया जा रहा है…",
+      "otpRequired": "अपने ईमेल पर आया कोड दर्ज करें।",
+      "twoFactorContinue": "जारी रखने के लिए ऑथेंटिकेटर कोड (या रिकवरी कोड) दर्ज करें।",
+      "twoFactorRequired": "दो-कारक सत्यापन आवश्यक है। जारी रखने के लिए ऑथेंटिकेटर ऐप का कोड दर्ज करें।",
+      "failedWithAttempts": "{{message}} शेष प्रयास: {{count}}।",
+      "otpVerifyFailed": "अभी कोड सत्यापित नहीं किया जा सका।",
+      "otpSent": "आपके ईमेल पर कोड भेज दिया गया है। नीचे दर्ज करें।",
+      "sendOtpFailed": "अभी कोड भेजा नहीं जा सका।",
+      "sendMagicFailed": "अभी मैजिक लिंक भेजा नहीं जा सका।",
+      "loginFailed": "अभी साइन इन नहीं किया जा सका।"
+    },
+    "validation": {
+      "fillBoth": "ईमेल और पासवर्ड दोनों भरें।",
+      "emailRequired": "ईमेल आवश्यक है।",
+      "passwordRequired": "पासवर्ड आवश्यक है।",
+      "emailInvalid": "एक मान्य ईमेल पता दर्ज करें।",
+      "passwordMin_one": "पासवर्ड कम से कम {{count}} अक्षर का होना चाहिए।",
+      "passwordMin_other": "पासवर्ड कम से कम {{count}} अक्षरों का होना चाहिए।",
+      "emailFirstForOtp": "कोड पाने के लिए पहले अपना ईमेल दर्ज करें।",
+      "emailInvalidForOtp": "कोड अनुरोध से पहले मान्य ईमेल पता दर्ज करें।",
+      "emailFirstForMagic": "मैजिक लिंक का अनुरोध करने के लिए पहले ईमेल दर्ज करें।",
+      "emailInvalidForMagic": "मैजिक लिंक का अनुरोध करने से पहले मान्य ईमेल पता दर्ज करें।"
     }
   }
 }

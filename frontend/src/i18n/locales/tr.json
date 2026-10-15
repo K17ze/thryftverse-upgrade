@@ -67,7 +67,9 @@
     "none": "Yok",
     "accessibility": {
       "closePicker": "Seçiciyi kapat",
-      "closePickerHint": "Seçici sayfasını kapat"
+      "closePickerHint": "Seçici sayfasını kapat",
+      "goBack": "Geri git",
+      "backHint": "Önceki ekrana döner"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "İki adımlı istemini kapatır ve giriş ekranına döner",
       "recoveryRequired": "Kurtarma kodunuzu girin.",
       "authenticatorRequired": "Doğrulayıcı uygulamanızdaki 6 haneli kodu girin.",
-      "verifyFailed": "İki adımlı kod doğrulanamadı."
+      "verifyFailed": "İki adımlı kod doğrulanamadı.",
+      "panelTitle": "İki faktörlü doğrulama",
+      "recoveryLabelOptional": "Kurtarma kodu (isteğe bağlı)",
+      "lostAccessHint": "Erişiminizi mi kaybettiniz? Aşağıda bir kurtarma kodu kullanın.",
+      "cancelLabel": "İki faktörlü doğrulamayı iptal et",
+      "cancelToOtpHint": "Kod alanına geri döner"
     },
     "errors": {
       "googleTokenUnavailable": "Google kimlik belirteci alınamadı.",
@@ -2035,6 +2042,49 @@
       "appleFailed": "Apple ile oturum açma başarısız: {{message}}",
       "googleFailed": "Google ile oturum açma başarısız: {{message}}",
       "magicLinkFailed": "Sihirli bağlantı başarısız: {{message}}"
+    },
+    "login": {
+      "title": "Giriş yap",
+      "emailLabel": "E-posta",
+      "emailPlaceholder": "E-posta adresinizi girin",
+      "passwordLabel": "Parola",
+      "passwordPlaceholder": "Parolanızı girin",
+      "forgotPassword": "Parolanızı mı unuttunuz?",
+      "forgotPasswordHint": "Parola kurtarma akışını açar",
+      "action": "Giriş yap",
+      "actionInProgress": "Giriş yapılıyor…",
+      "moreOptions": "diğer seçenekler",
+      "otpAction": "E-postaya kod gönder",
+      "otpActionInProgress": "Kod gönderiliyor…",
+      "otpActionHint": "Parola olmadan giriş yapabilmeniz için e-postanıza tek kullanımlık bir kod gönderir",
+      "magicAction": "Bunun yerine sihirli bağlantı gönder",
+      "magicActionInProgress": "Sihirli bağlantı gönderiliyor…",
+      "magicActionHint": "Kod yerine giriş bağlantısını e-postanıza gönderir",
+      "otpFieldLabel": "Tek kullanımlık kod",
+      "otpPlaceholder": "Kodu girin",
+      "verifyOtpAction": "Kodu doğrula ve giriş yap",
+      "verifying": "Doğrulanıyor…",
+      "otpRequired": "E-postanıza gönderdiğimiz kodu girin.",
+      "twoFactorContinue": "Devam etmek için doğrulayıcı kodunu (veya bir kurtarma kodu) girin.",
+      "twoFactorRequired": "İki faktörlü doğrulama gerekli. Devam etmek için doğrulama uygulamanızdaki kodu girin.",
+      "failedWithAttempts": "{{message}} Kalan deneme: {{count}}.",
+      "otpVerifyFailed": "Kod şu anda doğrulanamadı.",
+      "otpSent": "E-postanıza bir kod gönderildi. Aşağıya girin.",
+      "sendOtpFailed": "Kod şu anda gönderilemedi.",
+      "sendMagicFailed": "Sihirli bağlantı şu anda gönderilemedi.",
+      "loginFailed": "Giriş şu anda yapılamadı."
+    },
+    "validation": {
+      "fillBoth": "E-posta ve parolanın ikisini de doldurun.",
+      "emailRequired": "E-posta zorunludur.",
+      "passwordRequired": "Parola zorunludur.",
+      "emailInvalid": "Geçerli bir e-posta adresi girin.",
+      "passwordMin_one": "Parola en az {{count}} karakter olmalıdır.",
+      "passwordMin_other": "Parola en az {{count}} karakter olmalıdır.",
+      "emailFirstForOtp": "Kod almak için önce e-posta adresinizi girin.",
+      "emailInvalidForOtp": "Kod istemeden önce geçerli bir e-posta adresi girin.",
+      "emailFirstForMagic": "Sihirli bağlantı istemek için önce e-postanızı girin.",
+      "emailInvalidForMagic": "Sihirli bağlantı istemeden önce geçerli bir e-posta adresi girin."
     }
   }
 }

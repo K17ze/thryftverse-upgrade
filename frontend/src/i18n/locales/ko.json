@@ -67,7 +67,9 @@
     "none": "없음",
     "accessibility": {
       "closePicker": "선택기 닫기",
-      "closePickerHint": "선택기 시트 닫기"
+      "closePickerHint": "선택기 시트 닫기",
+      "goBack": "뒤로",
+      "backHint": "이전 화면으로 돌아갑니다"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "2단계 인증 요청을 닫고 로그인 화면으로 돌아갑니다",
       "recoveryRequired": "복구 코드를 입력하세요.",
       "authenticatorRequired": "인증 앱의 6자리 코드를 입력하세요.",
-      "verifyFailed": "2단계 인증 코드를 확인하지 못했습니다."
+      "verifyFailed": "2단계 인증 코드를 확인하지 못했습니다.",
+      "panelTitle": "2단계 인증",
+      "recoveryLabelOptional": "복구 코드(선택)",
+      "lostAccessHint": "접근할 수 없나요? 아래에서 복구 코드를 사용하세요.",
+      "cancelLabel": "2단계 인증 취소",
+      "cancelToOtpHint": "코드 입력으로 돌아갑니다"
     },
     "errors": {
       "googleTokenUnavailable": "Google 신원 토큰을 가져올 수 없습니다.",
@@ -2035,6 +2042,48 @@
       "appleFailed": "Apple 로그인 실패: {{message}}",
       "googleFailed": "Google 로그인 실패: {{message}}",
       "magicLinkFailed": "매직 링크 실패: {{message}}"
+    },
+    "login": {
+      "title": "로그인",
+      "emailLabel": "이메일",
+      "emailPlaceholder": "이메일을 입력하세요",
+      "passwordLabel": "비밀번호",
+      "passwordPlaceholder": "비밀번호를 입력하세요",
+      "forgotPassword": "비밀번호를 잊으셨나요?",
+      "forgotPasswordHint": "비밀번호 복원 절차를 엽니다",
+      "action": "로그인",
+      "actionInProgress": "로그인 중…",
+      "moreOptions": "다른 옵션",
+      "otpAction": "이메일로 코드 보내기",
+      "otpActionInProgress": "코드 보내는 중…",
+      "otpActionHint": "이메일로 일회용 코드를 보내 비밀번호 없이 로그인할 수 있게 합니다",
+      "magicAction": "대신 매직 링크 보내기",
+      "magicActionInProgress": "매직 링크 보내는 중…",
+      "magicActionHint": "코드 대신 로그인 링크를 이메일로 보냅니다",
+      "otpFieldLabel": "일회용 코드",
+      "otpPlaceholder": "코드를 입력하세요",
+      "verifyOtpAction": "코드를 확인하고 로그인",
+      "verifying": "확인 중…",
+      "otpRequired": "이메일로 보낸 코드를 입력하세요.",
+      "twoFactorContinue": "계속하려면 인증 앱 코드(또는 복구 코드)를 입력하세요.",
+      "twoFactorRequired": "2단계 인증이 필요합니다. 계속하려면 인증 앱의 코드를 입력하세요.",
+      "failedWithAttempts": "{{message}} 남은 시도: {{count}}회.",
+      "otpVerifyFailed": "지금 코드를 확인할 수 없습니다.",
+      "otpSent": "이메일로 코드를 보냈습니다. 아래에 입력하세요.",
+      "sendOtpFailed": "지금 코드를 보낼 수 없습니다.",
+      "sendMagicFailed": "지금 매직 링크를 보낼 수 없습니다.",
+      "loginFailed": "지금 로그인할 수 없습니다."
+    },
+    "validation": {
+      "fillBoth": "이메일과 비밀번호를 모두 입력하세요.",
+      "emailRequired": "이메일은 필수입니다.",
+      "passwordRequired": "비밀번호는 필수입니다.",
+      "emailInvalid": "올바른 이메일 주소를 입력하세요.",
+      "passwordMin_other": "비밀번호는 최소 {{count}}자 이상이어야 합니다.",
+      "emailFirstForOtp": "코드를 받으려면 먼저 이메일을 입력하세요.",
+      "emailInvalidForOtp": "코드를 요청하기 전에 올바른 이메일 주소를 입력하세요.",
+      "emailFirstForMagic": "매직 링크를 요청하려면 먼저 이메일을 입력하세요.",
+      "emailInvalidForMagic": "매직 링크를 요청하기 전에 올바른 이메일 주소를 입력하세요."
     }
   }
 }

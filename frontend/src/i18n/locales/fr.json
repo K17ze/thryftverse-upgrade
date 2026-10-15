@@ -67,7 +67,9 @@
     "none": "Aucun",
     "accessibility": {
       "closePicker": "Fermer le sélecteur",
-      "closePickerHint": "Fermer la feuille du sélecteur"
+      "closePickerHint": "Fermer la feuille du sélecteur",
+      "goBack": "Retour",
+      "backHint": "Revient à l'écran précédent"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "Ferme la demande d’authentification à deux facteurs et revient à l’écran de connexion",
       "recoveryRequired": "Saisissez votre code de récupération.",
       "authenticatorRequired": "Saisissez le code à 6 chiffres de votre application d’authentification.",
-      "verifyFailed": "Impossible de vérifier le code à deux facteurs."
+      "verifyFailed": "Impossible de vérifier le code à deux facteurs.",
+      "panelTitle": "Authentification à deux facteurs",
+      "recoveryLabelOptional": "Code de récupération (facultatif)",
+      "lostAccessHint": "Vous n'y avez plus accès ? Utilisez plutôt un code de récupération ci-dessous.",
+      "cancelLabel": "Annuler l'authentification à deux facteurs",
+      "cancelToOtpHint": "Revient au champ du code"
     },
     "errors": {
       "googleTokenUnavailable": "Impossible d’obtenir le jeton d’identité Google.",
@@ -2035,6 +2042,49 @@
       "appleFailed": "Échec de connexion avec Apple : {{message}}",
       "googleFailed": "Échec de connexion avec Google : {{message}}",
       "magicLinkFailed": "Échec du lien par e-mail : {{message}}"
+    },
+    "login": {
+      "title": "Se connecter",
+      "emailLabel": "E-mail",
+      "emailPlaceholder": "Saisissez votre e-mail",
+      "passwordLabel": "Mot de passe",
+      "passwordPlaceholder": "Saisissez votre mot de passe",
+      "forgotPassword": "Mot de passe oublié ?",
+      "forgotPasswordHint": "Ouvre la récupération du mot de passe",
+      "action": "Se connecter",
+      "actionInProgress": "Connexion en cours…",
+      "moreOptions": "autres options",
+      "otpAction": "Envoyer un code par e-mail",
+      "otpActionInProgress": "Envoi du code en cours…",
+      "otpActionHint": "Envoie un code à usage unique par e-mail pour vous connecter sans mot de passe",
+      "magicAction": "Envoyer plutôt un lien par e-mail",
+      "magicActionInProgress": "Envoi du lien en cours…",
+      "magicActionHint": "Envoie un lien de connexion par e-mail au lieu d'un code",
+      "otpFieldLabel": "Code à usage unique",
+      "otpPlaceholder": "Saisissez le code",
+      "verifyOtpAction": "Vérifier le code et se connecter",
+      "verifying": "Vérification en cours…",
+      "otpRequired": "Saisissez le code envoyé par e-mail.",
+      "twoFactorContinue": "Saisissez votre code d'authentification (ou un code de récupération) pour continuer.",
+      "twoFactorRequired": "L'authentification à deux facteurs est requise. Saisissez le code de votre application d'authentification pour continuer.",
+      "failedWithAttempts": "{{message}} Tentatives restantes : {{count}}.",
+      "otpVerifyFailed": "Impossible de vérifier le code pour le moment.",
+      "otpSent": "Un code a été envoyé par e-mail. Saisissez-le ci-dessous.",
+      "sendOtpFailed": "Impossible d'envoyer le code pour le moment.",
+      "sendMagicFailed": "Impossible d'envoyer le lien par e-mail pour le moment.",
+      "loginFailed": "Impossible de vous connecter pour le moment."
+    },
+    "validation": {
+      "fillBoth": "Renseignez l'e-mail et le mot de passe.",
+      "emailRequired": "L'e-mail est obligatoire.",
+      "passwordRequired": "Le mot de passe est obligatoire.",
+      "emailInvalid": "Saisissez une adresse e-mail valide.",
+      "passwordMin_one": "Le mot de passe doit comporter au moins {{count}} caractère.",
+      "passwordMin_other": "Le mot de passe doit comporter au moins {{count}} caractères.",
+      "emailFirstForOtp": "Saisissez d'abord votre e-mail pour recevoir un code.",
+      "emailInvalidForOtp": "Saisissez une adresse e-mail valide avant de demander un code.",
+      "emailFirstForMagic": "Saisissez d'abord votre e-mail pour demander un lien par e-mail.",
+      "emailInvalidForMagic": "Saisissez une adresse e-mail valide avant de demander un lien par e-mail."
     }
   }
 }

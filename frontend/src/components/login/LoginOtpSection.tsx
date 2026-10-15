@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Keyboard } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppInput } from '../ui/AppInput';
 import { AppButton } from '../ui/AppButton';
 import { LoginOtpTwoFactorFields } from './LoginTwoFactorFields';
@@ -47,13 +48,14 @@ export const LoginOtpSection: React.FC<LoginOtpSectionProps> = ({
   onCancelOtpTwoFactor,
 }) => {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
 
   return (
     <View style={styles.otpGroup}>
       <AppInput
-        label="One-time code"
-        placeholder="Enter OTP"
+        label={t('login.otpFieldLabel')}
+        placeholder={t('login.otpPlaceholder')}
         keyboardType="number-pad"
         autoCapitalize="none"
         autoCorrect={false}
@@ -69,14 +71,13 @@ export const LoginOtpSection: React.FC<LoginOtpSectionProps> = ({
       />
 
       <AppButton
-        title={isOtpVerifying ? 'Verifying...' : 'Verify OTP & Log In'}
+        title={isOtpVerifying ? t('login.verifying') : t('login.verifyOtpAction')}
         style={[styles.otpVerifyBtn, !canVerifyOtp && styles.primaryBtnDisabled]}
         titleStyle={styles.otpVerifyText}
         variant="primary"
         size="md"
         onPress={onVerifyOtp}
         disabled={!canVerifyOtp}
-        accessibilityLabel="Verify OTP and log in"
         hapticFeedback="medium"
       />
 

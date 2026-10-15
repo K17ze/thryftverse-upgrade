@@ -67,7 +67,9 @@
     "none": "无",
     "accessibility": {
       "closePicker": "关闭选择器",
-      "closePickerHint": "关闭选择器面板"
+      "closePickerHint": "关闭选择器面板",
+      "goBack": "返回",
+      "backHint": "返回上一个屏幕"
     }
   },
   "home": {
@@ -2025,7 +2027,12 @@
       "cancelHint": "关闭双重验证提示并返回登录屏幕",
       "recoveryRequired": "请输入您的恢复代码。",
       "authenticatorRequired": "请输入验证器应用中的 6 位数字代码。",
-      "verifyFailed": "无法验证双重验证码。"
+      "verifyFailed": "无法验证双重验证码。",
+      "panelTitle": "双重验证",
+      "recoveryLabelOptional": "恢复代码（可选）",
+      "lostAccessHint": "无法访问？请在下方改用恢复代码。",
+      "cancelLabel": "取消双重验证",
+      "cancelToOtpHint": "返回验证码输入框"
     },
     "errors": {
       "googleTokenUnavailable": "无法获取 Google 身份令牌。",
@@ -2035,6 +2042,48 @@
       "appleFailed": "Apple 登录失败：{{message}}",
       "googleFailed": "Google 登录失败：{{message}}",
       "magicLinkFailed": "邮件链接失败：{{message}}"
+    },
+    "login": {
+      "title": "登录",
+      "emailLabel": "电子邮件",
+      "emailPlaceholder": "输入你的电子邮件",
+      "passwordLabel": "密码",
+      "passwordPlaceholder": "输入你的密码",
+      "forgotPassword": "忘记密码？",
+      "forgotPasswordHint": "打开密码找回流程",
+      "action": "登录",
+      "actionInProgress": "正在登录…",
+      "moreOptions": "更多选项",
+      "otpAction": "将验证码发送到邮箱",
+      "otpActionInProgress": "正在发送验证码…",
+      "otpActionHint": "向你的邮箱发送一次性验证码，让你无需密码即可登录",
+      "magicAction": "改为发送魔法链接",
+      "magicActionInProgress": "正在发送魔法链接…",
+      "magicActionHint": "向你的邮箱发送登录链接而不是验证码",
+      "otpFieldLabel": "一次性验证码",
+      "otpPlaceholder": "输入验证码",
+      "verifyOtpAction": "验证验证码并登录",
+      "verifying": "正在验证…",
+      "otpRequired": "输入我们发送到您邮箱的验证码。",
+      "twoFactorContinue": "继续请输入验证器代码（或恢复代码）。",
+      "twoFactorRequired": "需要双重验证。请输入验证器应用中的验证码以继续。",
+      "failedWithAttempts": "{{message}} 剩余尝试次数：{{count}}。",
+      "otpVerifyFailed": "目前无法验证验证码。",
+      "otpSent": "验证码已发送到您的邮箱。请在下方输入。",
+      "sendOtpFailed": "目前无法发送验证码。",
+      "sendMagicFailed": "目前无法发送魔法链接。",
+      "loginFailed": "目前无法登录。"
+    },
+    "validation": {
+      "fillBoth": "请填写电子邮件和密码。",
+      "emailRequired": "电子邮件为必填项。",
+      "passwordRequired": "密码为必填项。",
+      "emailInvalid": "请输入有效的电子邮件地址。",
+      "passwordMin_other": "密码必须至少包含 {{count}} 个字符。",
+      "emailFirstForOtp": "请先输入电子邮件以接收验证码。",
+      "emailInvalidForOtp": "申请验证码前请输入有效的电子邮件地址。",
+      "emailFirstForMagic": "请先输入电子邮件以申请魔法链接。",
+      "emailInvalidForMagic": "申请魔法链接前请输入有效的电子邮件地址。"
     }
   }
 }
