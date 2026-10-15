@@ -2714,3 +2714,124 @@ at commit `1c41446a`. The new files are measurement scripts and a research docum
 No device is connected. Whether a Spanish or Japanese user is *currently* shown English on
 ManageListingScreen is inferred from which namespace the file reaches and which languages that
 namespace has. That is a strong inference and it is not a screenshot.
+
+## 15 October 2026 — round 42: the first screen moved off the 2,074-sentence table, and the table's real composition
+
+Round 41 established that 2,074 of the app's 4,486 resolvable keys sit in one English-only legacy
+table and that twelve files read it. This round moved the first of those twelve, and measured the
+table's composition while doing it.
+
+### What shipped — `f2e9932a`, 16 files, +359/−12
+
+`CreateAuctionScreen` (11 keys, all legacy-only at HEAD) now reads `commerce.auction.create` in all
+thirteen catalogues. Eleven sentences authored in twelve languages plus English — 143 strings in one
+changeset — covering exactly what a seller acts on: the two money rules ("Reserve price must be at
+least the starting bid", "Buy now must be greater than starting bid"), the two input errors, the
+empty state and its call to action, the success and failure results. The screen took two lines
+(a flat import replaced by `useAppTranslation('commerce')`, one hook line); its eleven call sites are
+textually unchanged, because the key names stay the same and only the namespace they resolve in
+moves. The eleven legacy entries are deleted in the same commit: 2,074 → 2,063. English text was
+copied unchanged, not reworded.
+
+`frontend/src/__tests__/auctionCreateCopy.test.ts` — 32 assertions — holds the parts of that claim
+that fail silently: every language has every sentence; the runtime resolves each one in the namespace
+the call site reaches; no language echoes English; no sentence carries a placeholder; `en.json` holds
+the wording that was moved; the legacy table no longer holds a second copy.
+
+Why this flow first: it is the benchmark-critical journey (eBay-grade auctions), the screen was the
+smallest of the twelve, and a mistranslated money rule on a screen that sets a reserve price costs
+more than a mistranslated menu label.
+
+### The table's real composition
+
+`.flagship/w69/find-duplicated-copy.cjs` (result:
+`.flagship/oct13-rea/legacy-duplicated-copy-2026-10-15.json`) asks, for each legacy entry that no
+literal `t('key')` call asks for, whether the same English sentence appears as a string literal in
+app code:
+
+| | count |
+|---|---|
+| legacy entries | 2,074 |
+| asked for by a literal call | 510 |
+| **not asked — the same sentence written inline in app code** | **609** |
+| not asked — and no inline copy either | 955 |
+
+So the "unreferenced" half of the table is two different problems. 609 entries are shadowed: the app
+renders English inline while a translation-ready entry of identical wording sits beside it. Examples:
+`settings.item.support.help.title` = "Help Centre" while `screens/AboutScreen.tsx` writes
+'Help Centre'; `checkout.toast.paymentFailed` = "Payment could not be completed. Try again." while
+`hooks/checkout/useCheckoutPaymentFlow.ts` writes the same sentence; `settings.a11y.goBack` = "Go
+back" while `components/auction/AuctionMarketHeader.tsx` writes 'Go back'. These need no new copy —
+they need the call wired to the copy that exists. 955 entries have no inline copy either, and are
+stale: `auction.create.*` holds 47 entries and the screen asks for 11 of them; the other 36 are not
+called and not written inline anywhere, and the screen's header is the literal `'LAUNCH AUCTION DROP'`.
+Deleting 955 unreachable strings is a copy decision with its own review, not a cleanup to slip into a
+feature commit — but the migration plan now has to treat them separately from the 609.
+
+The measurement is a floor, not a ceiling: it matches text, so it cannot prove two sentences fill the
+same UI slot, and its literal extractor misses multi-line template strings. Both directions bias it
+toward "955 stale" rather than toward "609 duplicated".
+
+### One key withdrawn, and the reason is the interesting part
+
+A twelfth sentence was authored in all thirteen languages — the bid-step validation — and removed
+before the commit. `git grep` proved the validation it belongs to is not at HEAD: it is in the other
+lane's uncommitted work, where the field is labelled "Minimum bid step". A field label and the error
+that names that field cannot be translated apart from each other: shipping a translated error under an
+English label produces a half-translated control, which is worse than an all-English one. The key
+travels to the round that translates this screen's visible copy as one unit — the nine duration and
+start-window presets (`3h Blitz`, `High intensity`, `Live Drop Now`, `Peak Traffic`), the header, and
+the field labels and hints. That is also where the number-and-unit formatting question belongs, since
+`3h` is not the same string in German or Japanese.
+
+### Three measurements corrected while working
+
+1. `missing-in-group.cjs` and `measure-feature-groups.cjs` read the **working tree**. The
+   `commerce.auction` group I reported as "nine keys, English-only in the maintained catalogue" does
+   not exist at HEAD at all — it is another lane's uncommitted work. Both statements are true of the
+   tree they were run against, and only one of them is true of the committed tree. Any number from
+   those tools now needs the tree it came from named.
+2. The lint delta on this screen (+3 `no-literal-string`, +1 missing `accessibilityHint`) is not
+   mine. Linting HEAD's copy and the working copy under the same config: HEAD is 1,473 lines, the
+   working copy 1,543. The added findings are the other lane's bid-step field
+   (`keyboardType="decimal-pad"`, `<Text>Minimum bid step</Text>`). Mine: 0 new findings on the new
+   test, and no new findings from the two lines changed in the screen.
+3. A screen's flat-table key count understates its copy surface. The migration list said
+   CreateAuctionScreen had 11 strings; it had 12 user-facing messages, one with no key anywhere, plus
+   9 preset labels, a header, field labels and hints. The next migration is scoped from the file, not
+   from the key list.
+
+### A breakage worth recording
+
+`frontend/src/i18n/locales/zh.json` was found at **zero bytes** in the working tree. It surfaced as
+`Error: EOF while parsing a value at line 1 column 0` when the new test file imported the i18n module
+— the app loads every catalogue at startup, so a truncated catalogue is not a test problem, it is a
+boot problem. It was rebuilt from HEAD plus this round's keys. `git diff HEAD` showed no other change
+to `zh.json`, so nothing that was only in the working copy survived it; if another lane had zh work in
+progress, it is gone and this is the record of that. My own re-serialising tool was as likely a cause
+as anything else, which is why the staging for this round is a text insertion into HEAD's file rather
+than a re-serialised one: the committed blobs are +15/−0 in each of the thirteen, with no collateral
+line changes.
+
+### Gate state, measured against the working tree
+
+`tsc` 0. Suite 223 files, **3,653 passed | 2 skipped**. eslint: 0 findings on the new test. i18n
+usage gate: 0 defaulted, 0 wrong-namespace, 194 pre-existing hardcoded-copy findings unchanged — and
+currently **6 unresolved lookups and 5 new hardcoded labels**, whose files are untracked
+(`components/orders/OrderHoldNotice.tsx`, `order.holdBuyerLapsed`) and belong to the other lane's
+in-progress work, not to this changeset. The staged tree contains none of those files. Visual gates
+P0 14 unchanged. `i18n:parity` unchanged at 9,832 — expected, and worth stating: parity counts keys
+missing from some locale, so translating a feature in all thirteen at once does not move it. The
+number this work moves is the legacy table: 2,074 → 2,063.
+
+### Not verified
+
+No device is connected. That a Spanish or Japanese user now sees Spanish or Japanese on this screen is
+inferred from the namespace the file reaches and the languages that namespace holds. Strong inference,
+not a screenshot. Nothing about this screen's rendering, RTL behaviour or font scale was observed.
+
+### Next
+
+The auction creator's visible copy as one unit (9 presets + header + labels + the bid-step error),
+then `SellScreen` + `useSellScreenActions` (39 flat-only keys), then `ManageListingScreen` (87).
+Separately: the 609 shadowed entries, which mostly need a call wired rather than copy authored.
