@@ -3402,3 +3402,99 @@ observed, and no claim here says the app looks or reads differently.
 3. The 37 visible literals whose translations already exist, in files clean at edit time.
 4. The legacy table's duplicate declarations when `index.ts` is quiet.
 5. Device verification, which has not happened for any of this work.
+
+## 15 October 2026 — round 48: what the reference apps' resource tables say about region, and the money formatters that ignored the reader
+
+### The benchmark measurement (from the pulled APKs, no device needed)
+
+`.flagship/oct13-rea/arsc-measurements-2026-10-15.json` measures the Android resource tables of the
+reference apps I have on disk. Their `split_config.en` entries:
+
+| app | strings | non-ASCII | `%1$s`-style positional args | locale-qualified resource blocks |
+|---|---|---|---|---|
+| eBay | **18,655** | 1,602 | 1,115 | **en-AU, en-CA, en-GB, en-IE, en-IN, en-MY, en-SG** |
+| Pinterest | 10,323 | 865 | 1,037 | — |
+| Depop | 5,326 | 866 | 538 | **en, en-AU, en-CA, en-GB, en-IN, en-NZ, en-SG, en-US, en-XC** |
+
+Two things follow. eBay's string surface is 3.5× Depop's, which is "marketplace engineering depth" as
+a number rather than an adjective. And **both eBay and Depop treat region as first-class inside a single
+language** - seven and nine locale-qualified English variants respectively. Thryftverse does the
+opposite: `load: 'languageOnly'` discards the region the device reports, so `en-GB`, `en-IN` and
+`en-AU` all collapse to `en`.
+
+Then the code. `git grep -l "toLocale(String|DateString|TimeString)\('en-GB'" HEAD -- frontend/src`
+returns **63 files**. `formatUsd` hard-codes `Intl.NumberFormat('en-US')`. Meanwhile
+`utils/dateFormat.ts`, `utils/numberFormat.ts`, `CoOwnNumericText` and `ItemDetailTrustBlock` take a
+locale or call `getI18nLocale()`. The app has three conventions for the same job and nothing decides
+between them. The internal token - 1ZE - was formatted with `toFixed`, which is dot-decimal and
+ungrouped for every reader in all thirteen languages the app ships.
+
+### What shipped — `b150fdb2`, +119/−7
+
+`formatIzeAmount`, `formatAuctionIze` and `formatCoOwnIze` now format through `Intl.NumberFormat` with
+the reader's language as the default, resolved by `readerLocale()`, which is exported so the default can
+be asserted against the resolution instead of against a guessed locale. `formatFiatAmount` and `formatUsd`
+are deliberately unchanged, and that is a decision rather than an omission: a currency's convention
+belongs to the currency - JPY has no minor unit, INR groups in lakhs, GBP writes £1,234.56 - so money
+keeps the convention of the money. `1ZE` is the platform's own unit and has no national convention to
+inherit, so the reader's language is the only sensible source for how it is grouped. A test asserts the
+USD path still produces `$1,234.50` so that non-change is not quietly undone later.
+
+`src/__tests__/currencyFormattingFollowsReaderLanguage.test.ts`, 10 tests: `1,234.50 1ZE` under English,
+`1.234,50 1ZE` under German, six-decimal precision preserved (`0.000001 1ze` is not silently truncated),
+the auction contract held (two decimals, one uppercase suffix), non-finite values still rendering `— 1ZE`,
+and the default asserted equal to an explicitly-passed `getI18nLocale()`.
+
+`npx vitest run` over the new file plus the two existing money suites: **29 passed (29)**, including
+`vq10a2CurrencyDisplay` (18) and `pricingDisplayModes` (1) - the existing behaviour under English is
+unchanged, which is what a formatting default change has to preserve. eslint: no findings.
+
+### Two things I said this round that were wrong
+
+**Spanish.** I asserted `formatAuctionIze(1234.5, 'es')` would be `1.234,50 1ZE`. It is `1234,50 1ZE`,
+and the code is right: CLDR gives `es` a minimum-grouping of five integer digits, so four digits are
+deliberately not separated while `12345` becomes `12.345,50`. Grouping thresholds differ per locale -
+which is the whole point of not hard-coding one. The test now asserts both cases with that reasoning in
+a comment.
+
+**"The i18n runtime is unreachable from the test harness."** I concluded that from
+`npx jest … → Must use import to load ES Module: expo-localization/…` and briefly wrote it into the
+code as the reason for a guarded `require`. It is wrong. This project's runner is Vitest -
+`package.json:48 "test": "vitest run --dir src"` with `frontend/vitest.config.ts` - and my own earlier
+tests already import `../i18n/i18n` and pass. The failure was an artifact of running the wrong harness,
+and it also made two existing money suites look broken when they are not. The claim is withdrawn, the
+guarded require was replaced with a plain import, and the lesson is to run the project's own command
+before drawing a conclusion about its tooling.
+
+### Attribution, kept honest
+
+The full suite now reports a much larger failing set than the 34 recorded two rounds ago -
+`awayModeOwnerSurface` (6), `chatRepeatBuyerContext` (2), `itemDetailTrustBlock` (3),
+`offerFloorComposer` (2), `discoveryFailureAttribution` (1), `offersLifecycleSurface` (3, one of which
+asserts that `offers` is registered as a top-level namespace in `en.json` - plainly the other lane's
+namespace still being created ✓ corroborating round 46 from their side), plus the known
+`pluralFormCompleteness` and `liveH6Contracts`. I ran the three most formatting-suspect files and every
+assertion diff is `expected false to be true`: boolean render guards, no formatting difference anywhere.
+So these are not produced by my change. I have no same-round baseline from before it, so that is the
+limit of what I claim - the diffs are not mine, and I am not asserting the rest of the suite is
+unchanged.
+
+### Not verified
+
+No device, still, and this one matters more than usual: everything here is `Intl` output measured under
+Node's ICU. A device reports a region as well as a language, and `load: 'languageOnly'` throws that
+region away - so what a real user in Birmingham, Dublin or Mumbai would get has not been observed, and
+the region-argument above is a reading of the references' resource tables plus our own configuration,
+not a rendering measurement.
+
+### Next, in order
+
+1. The 63 hard-coded `'en-GB'` call sites, routed through `utils/dateFormat.ts` and
+   `utils/numberFormat.ts`, which already take a locale - a change about who decides, not about date
+   semantics, taken in files that are quiet at the time of the edit.
+2. Region resolution rather than language-only resolution: keep `languageOnly` for copy lookup, but let
+   formatting use the device's full locale when the chosen language matches it. That is what eBay's
+   seven and Depop's nine regional English variants are for.
+3. The six namespaces asserted by the type and absent from the catalogues.
+4. The 37 visible literals whose translations already exist.
+5. The legacy table's duplicate declarations, and device verification, which still has not happened.
