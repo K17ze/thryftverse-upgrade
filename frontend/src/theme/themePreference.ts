@@ -69,14 +69,10 @@ function notifyThemePreferenceChange(preference: ThemePreference): void {
 export function applyThemePreference(preference: ThemePreference): void {
   (globalThis as Record<string, unknown>)[THEME_OVERRIDE_GLOBAL_KEY] = preference === 'system' ? null : preference;
 
-  const nextScheme = preference === 'system' ? null : preference;
-  const setColorScheme = (Appearance as { setColorScheme?: (scheme: 'light' | 'dark' | null) => void }).setColorScheme;
-
-  // RN 0.85+ native AppearanceModule.setColorScheme has a non-nullable Kotlin
-  // parameter, so passing null crashes with NullPointerException. Only call
-  // it when we have a concrete scheme; skip for 'system' to let the OS decide.
-  if (typeof setColorScheme === 'function' && nextScheme !== null) {
-    setColorScheme(nextScheme);
+  // `unspecified` clears a previous native override. Skipping the call would
+  // leave AppCompat pinned to the last explicit theme even in System mode.
+  if (typeof Appearance.setColorScheme === 'function') {
+    Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
   }
 
   refreshThemeFromRuntime();
