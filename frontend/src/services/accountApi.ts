@@ -3,6 +3,14 @@ import { fetchJson } from '../lib/apiClient';
 interface RequestDataExportResponse {
   ok: true;
   requestId: string;
+  /**
+   * The categories the export endpoint really returns. This type used to declare only thirteen of
+   * them, which is why an under-count read as a fact: everything the server sent beyond those thirteen
+   * fields was invisible here, so the screen could not report the person's own listings, messages,
+   * wallet records, reviews, saved items or follows even though the file they download contains them.
+   * Keep this in step with the export builders (src/lib/exportRecordCounts.ts names the rule) and with
+   * EXPORT_CATEGORY_KEYS below; dataExportCopyContract.test.ts fails when they drift.
+   */
   export: {
     exportedAt?: string;
     user?: {
@@ -18,11 +26,25 @@ interface RequestDataExportResponse {
     coOwnOrders?: unknown[];
     coOwnHoldings?: unknown[];
     consents?: unknown[];
-    complianceProfile?: unknown;
+    complianceProfile?: Record<string, unknown> | null;
     kycCases?: unknown[];
     amlAlerts?: unknown[];
     aiUsageEvents?: unknown[];
     gdprHistory?: unknown[];
+    listings?: unknown[];
+    chatMessages?: unknown[];
+    walletLedger?: unknown[];
+    walletOperations?: unknown[];
+    payoutRequests?: unknown[];
+    orderReviews?: unknown[];
+    savedListings?: unknown[];
+    savedSearches?: unknown[];
+    follows?: unknown[];
+    blocks?: unknown[];
+    // The server sends these as a row or as null when the account has none. The type says so, because
+    // "absent" is a state the counting rule has to answer and a screen has to be able to show.
+    notificationPreferences?: Record<string, unknown> | null;
+    emailPreferences?: Record<string, unknown> | null;
   };
 }
 
@@ -63,13 +85,20 @@ export interface DeleteAccountResult {
  * The categories this app knows how to export, paired with the catalogue key that holds their label.
  * Field names here are the API contract; the labels are not, and they do not belong in a data-access
  * module. Adding a category to the endpoint means adding one line here and its label in the catalogues.
+ *
+ * All twenty-seven categories the export builders gather are listed. The thirteen that used to be here
+ * left out listings, messages, the wallet ledger and payouts, reviews, saved listings and searches,
+ * follows, blocks, the compliance profile and the notification and email preference rows — so a person
+ * was told their export held fewer records than the file they downloaded actually contained.
  */
 const EXPORT_CATEGORY_KEYS: { key: keyof RequestDataExportResponse['export']; labelKey: string }[] = [
+  { key: 'user', labelKey: 'dataExport.categories.user' },
   { key: 'addresses', labelKey: 'dataExport.categories.addresses' },
   { key: 'paymentMethods', labelKey: 'dataExport.categories.paymentMethods' },
   { key: 'sessions', labelKey: 'dataExport.categories.sessions' },
   { key: 'interactions', labelKey: 'dataExport.categories.interactions' },
   { key: 'orders', labelKey: 'dataExport.categories.orders' },
+  { key: 'listings', labelKey: 'dataExport.categories.listings' },
   { key: 'auctionBids', labelKey: 'dataExport.categories.auctionBids' },
   { key: 'coOwnOrders', labelKey: 'dataExport.categories.coOwnOrders' },
   { key: 'coOwnHoldings', labelKey: 'dataExport.categories.coOwnHoldings' },
@@ -78,9 +107,27 @@ const EXPORT_CATEGORY_KEYS: { key: keyof RequestDataExportResponse['export']; la
   { key: 'amlAlerts', labelKey: 'dataExport.categories.amlAlerts' },
   { key: 'aiUsageEvents', labelKey: 'dataExport.categories.aiUsageEvents' },
   { key: 'gdprHistory', labelKey: 'dataExport.categories.gdprHistory' },
+  { key: 'chatMessages', labelKey: 'dataExport.categories.chatMessages' },
+  { key: 'walletLedger', labelKey: 'dataExport.categories.walletLedger' },
+  { key: 'walletOperations', labelKey: 'dataExport.categories.walletOperations' },
+  { key: 'payoutRequests', labelKey: 'dataExport.categories.payoutRequests' },
+  { key: 'orderReviews', labelKey: 'dataExport.categories.orderReviews' },
+  { key: 'savedListings', labelKey: 'dataExport.categories.savedListings' },
+  { key: 'savedSearches', labelKey: 'dataExport.categories.savedSearches' },
+  { key: 'follows', labelKey: 'dataExport.categories.follows' },
+  { key: 'blocks', labelKey: 'dataExport.categories.blocks' },
+  { key: 'complianceProfile', labelKey: 'dataExport.categories.complianceProfile' },
+  { key: 'notificationPreferences', labelKey: 'dataExport.categories.notificationPreferences' },
+  { key: 'emailPreferences', labelKey: 'dataExport.categories.emailPreferences' },
 ];
 
-function summarizeExportCategories(
+/**
+ * Counts follow the same rule as the server's own summariser (src/lib/exportRecordCounts.ts): an array
+ * of rows counts as its length, a single present record — the account row, the compliance profile, the
+ * preference rows — counts as one, and metadata or absent records are not counted at all. Both sides
+ * having one rule is the point: two different rules produce two different totals for the same file.
+ */
+export function summarizeExportCategories(
   payload: RequestDataExportResponse['export'] | undefined,
 ): DataExportCategorySummary[] {
   if (!payload) {
@@ -89,27 +136,23 @@ function summarizeExportCategories(
 
   return EXPORT_CATEGORY_KEYS.map(({ key, labelKey }) => {
     const value = payload[key];
+    const count = Array.isArray(value)
+      ? value.length
+      : value && typeof value === 'object'
+        ? 1
+        : 0;
     return {
       key,
       labelKey,
-      count: Array.isArray(value) ? value.length : 0,
+      count,
     };
   });
 }
 
 function countEstimatedRecords(payload: RequestDataExportResponse['export'] | undefined) {
-  if (!payload) {
-    return 0;
-  }
-
-  return EXPORT_CATEGORY_KEYS.reduce((total, { key }) => {
-    const value = payload[key];
-    if (!Array.isArray(value)) {
-      return total;
-    }
-
-    return total + value.length;
-  }, 0);
+  // The same rows the screen renders, summed. A total that came from a different walk of the payload
+  // would be free to disagree with the numbers printed under it.
+  return summarizeExportCategories(payload).reduce((total, category) => total + category.count, 0);
 }
 
 export async function requestMyDataExport(): Promise<DataExportResult> {

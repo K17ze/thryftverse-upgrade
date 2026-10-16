@@ -4,7 +4,6 @@ import {
   StyleSheet,
   Linking,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { File, Paths } from 'expo-file-system';
 import Share from 'react-native-share';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +16,7 @@ import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { parseApiError } from '../lib/apiClient';
+import { DATA_EXPORT_GROUPS } from '../lib/dataExportGroups';
 import {
   requestDataExport,
   requestAsyncDataExport,
@@ -54,22 +54,6 @@ type ExportFlow =
 
 const POLL_INTERVAL_MS = 4_000;
 const POLL_MAX_ATTEMPTS = 15; // ~60s of polling before surfacing manual check
-
-/**
- * What the export contains. The labels and their explanations are catalogue keys, not strings owned by
- * this file: this screen renders them in the reader's language, and a screen that carries its own copy
- * is a screen only one language can use. The icons stay here because they are this screen's layout.
- */
-const DATA_CATEGORIES: { icon: React.ComponentProps<typeof Ionicons>['name']; titleKey: string; detailKey: string }[] = [
-  { icon: 'person-outline', titleKey: 'dataExport.includes.profile.title', detailKey: 'dataExport.includes.profile.detail' },
-  { icon: 'bag-handle-outline', titleKey: 'dataExport.includes.listings.title', detailKey: 'dataExport.includes.listings.detail' },
-  { icon: 'bag-outline', titleKey: 'dataExport.includes.orders.title', detailKey: 'dataExport.includes.orders.detail' },
-  { icon: 'chatbubble-outline', titleKey: 'dataExport.includes.messages.title', detailKey: 'dataExport.includes.messages.detail' },
-  { icon: 'wallet-outline', titleKey: 'dataExport.includes.wallet.title', detailKey: 'dataExport.includes.wallet.detail' },
-  { icon: 'star-outline', titleKey: 'dataExport.includes.reviews.title', detailKey: 'dataExport.includes.reviews.detail' },
-  { icon: 'location-outline', titleKey: 'dataExport.includes.addresses.title', detailKey: 'dataExport.includes.addresses.detail' },
-  { icon: 'card-outline', titleKey: 'dataExport.includes.paymentMethods.title', detailKey: 'dataExport.includes.paymentMethods.detail' },
-];
 
 export default function DataExportScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -308,14 +292,14 @@ export default function DataExportScreen({ navigation }: Props) {
           title={ts('dataExport.includedTitle')}
           description={ts('dataExport.includedDescription')}
         >
-          {DATA_CATEGORIES.map((category, i) => (
+          {DATA_EXPORT_GROUPS.map((group, i) => (
             <SettingsRow
-              key={category.titleKey}
-              icon={category.icon}
-              title={ts(category.titleKey)}
-              subtitle={ts(category.detailKey)}
+              key={group.key}
+              icon={group.icon}
+              title={ts(group.titleKey)}
+              subtitle={ts(group.detailKey)}
               isFirst={i === 0}
-              isLast={i === DATA_CATEGORIES.length - 1}
+              isLast={i === DATA_EXPORT_GROUPS.length - 1}
             />
           ))}
         </SettingsSection>
@@ -420,6 +404,14 @@ export default function DataExportScreen({ navigation }: Props) {
               isLast={i === exportedCategories.length - 1}
             />
           ))}
+          {exportedCategories.length === 0 ? (
+            <SettingsRow
+              title={ts('dataExport.emptyTitle')}
+              subtitle={ts('dataExport.emptyBody')}
+              isFirst={false}
+              isLast
+            />
+          ) : null}
         </SettingsSection>
       ) : null}
 

@@ -18,6 +18,9 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { DATA_EXPORT_GROUPS } from '../lib/dataExportGroups';
+import { summarizeExportCategories } from '../services/accountApi';
+
 const SRC = path.resolve(__dirname, '..');
 const SCREEN = readFileSync(path.join(SRC, 'screens/DataExportScreen.tsx'), 'utf8');
 const API = readFileSync(path.join(SRC, 'services/accountApi.ts'), 'utf8');
@@ -65,7 +68,7 @@ describe('the data export screen asks only for copy that exists', () => {
     expect(SCREEN, 'the category list should carry catalogue keys, not English strings').not.toMatch(/label:\s*'/);
     expect(SCREEN, 'the category list should carry catalogue keys, not English strings').not.toMatch(/description:\s*'/);
     expect(SCREEN).toContain('titleKey');
-    expect(SCREEN).toContain("ts(category.titleKey)");
+    expect(SCREEN).toContain("ts(group.titleKey)");
   });
 
   it('reuses the shared words for Done and Retry instead of inventing its own', () => {
@@ -85,11 +88,38 @@ describe('the export service names fields and leaves the wording to the catalogu
   it('has a renderable label for every category field it can report', () => {
     const mapped = [...API.matchAll(/\{ key: '([a-zA-Z]+)', labelKey: 'dataExport\.categories\.([a-zA-Z]+)' \}/g)]
       .map((match) => ({ field: match[1], leaf: match[2] }));
-    expect(mapped.length, 'the export category mapping disappeared').toBeGreaterThanOrEqual(13);
+    expect(mapped.length, 'the export category mapping disappeared').toBeGreaterThanOrEqual(27);
     const missing = mapped.filter(({ leaf }) => english[`settings.dataExport.categories.${leaf}`] === undefined);
     expect(missing.map((m) => m.field), `fields with no label: ${missing.map((m) => m.field).join(', ')}`).toEqual([]);
     const mismatched = mapped.filter(({ field, leaf }) => field !== leaf);
     expect(mismatched.map((m) => `${m.field} -> ${m.leaf}`), `field and label names drifted apart: ${mismatched.map((m) => `${m.field} -> ${m.leaf}`).join(', ')}`).toEqual([]);
+  });
+
+  it('names exactly the categories the export worker actually gathers', () => {
+    // Read across the boundary on purpose: there is no shared contract package between backend/api and
+    // frontend, so the only instrument that can catch the two lists drifting apart is one that reads
+    // both. The worker's ExportRow is its declaration of what an export contains.
+    const worker = readFileSync(
+      path.resolve(__dirname, '../../../backend/api/src/workers/handlers/dsarExportHandler.ts'),
+      'utf8',
+    );
+    const rowBlock = worker.match(/interface ExportRow \{([\s\S]*?)\n\}/);
+    expect(rowBlock, 'the export worker no longer declares a readable row shape').not.toBeNull();
+    const gathered = [...rowBlock![1].matchAll(/^\s{2}([a-zA-Z]+):/gm)].map((match) => match[1]);
+    expect(gathered.length).toBeGreaterThanOrEqual(27);
+
+    const clientFields = new Set([...API.matchAll(/\{ key: '([a-zA-Z]+)', labelKey:/g)].map((match) => match[1]));
+    const unlabelled = gathered.filter((field) => !clientFields.has(field));
+    expect(
+      unlabelled,
+      `the export contains these categories and the app has no label for them: ${unlabelled.join(', ')}`,
+    ).toEqual([]);
+
+    const invented = [...clientFields].filter((field) => !gathered.includes(field));
+    expect(
+      invented,
+      `the app describes categories this export does not gather: ${invented.join(', ')}`,
+    ).toEqual([]);
   });
 
   it('summarises with a copy key rather than a sentence built in code', () => {
@@ -164,5 +194,95 @@ describe('the copy is present in the primary language with the states the flow c
     expect(SCREEN).toContain("ts('dataExport.expiredTitle')");
     expect(SCREEN).toContain("ts('dataExport.expiredBody')");
     expect(SCREEN).not.toMatch(/downloadUrl[\s\S]{0,120}flow === 'expired'[\s\S]{0,80}readyTitle/);
+  });
+});
+
+/**
+ * The screen tells a person their data falls into eight groups. The server produces twenty-seven
+ * categories. This is the test that keeps those two statements compatible: every category belongs to
+ * exactly one group, every group says something with real copy, and nothing is left in the old list.
+ */
+describe('the client counts records the way the server counts them', () => {
+  it('an array counts by length, a present record counts as one, metadata is not data', () => {
+    const rows = summarizeExportCategories({
+      addresses: [{ id: 'a' }, { id: 'b' }],
+      orders: [],
+      listings: [{ id: 'l1' }, { id: 'l2' }, { id: 'l3' }],
+      user: { id: 'u1', username: 'thryft' },
+      complianceProfile: { kycStatus: 'verified' },
+      notificationPreferences: null,
+      emailPreferences: undefined,
+      exportedAt: '2026-10-16T17:00:00.000Z',
+    });
+
+    const byKey = new Map(rows.map((row) => [row.key, row.count]));
+    expect(byKey.get('addresses')).toBe(2);
+    expect(byKey.get('orders')).toBe(0);
+    expect(byKey.get('listings')).toBe(3);
+    expect(byKey.get('user')).toBe(1);
+    expect(byKey.get('complianceProfile')).toBe(1);
+    expect(byKey.get('notificationPreferences')).toBe(0);
+    expect(byKey.get('emailPreferences')).toBe(0);
+
+    const total = rows.reduce((sum, row) => sum + row.count, 0);
+    expect(total).toBe(7);
+  });
+
+  it('the total the screen prints is the sum of the rows it prints', () => {
+    const normalised = API.replace(/\s+/g, ' ');
+    expect(
+      normalised.includes('return summarizeExportCategories(payload).reduce((total, category) => total + category.count, 0);'),
+      'estimatedRecords is calculated by a different walk of the payload than the rows under it',
+    ).toBe(true);
+  });
+
+  it('every row it can draw has a label it can render', () => {
+    const rows = summarizeExportCategories({ addresses: [{ id: 'a' }] });
+    const unlabelled = rows.filter((row) => english[`settings.${row.labelKey}`] === undefined);
+    expect(unlabelled.map((row) => row.key), `rows with no label: ${unlabelled.map((row) => row.key).join(', ')}`).toEqual([]);
+  });
+});
+
+describe('the eight groups the export screen describes cover the whole export', () => {
+  const clientCategories = [...API.matchAll(/\{ key: '([a-zA-Z]+)', labelKey:/g)].map((match) => match[1]);
+
+  it('groups are a small enough number to read on a phone', () => {
+    expect(DATA_EXPORT_GROUPS.length).toBeGreaterThanOrEqual(8);
+    expect(DATA_EXPORT_GROUPS.length).toBeLessThanOrEqual(10);
+  });
+
+  it('every category the app can report is in exactly one group', () => {
+    const claimed = DATA_EXPORT_GROUPS.flatMap((group) => group.categories);
+    const duplicates = claimed.filter((category, index) => claimed.indexOf(category) !== index);
+    expect(duplicates, `categories claimed by more than one group: ${[...new Set(duplicates)].join(', ')}`).toEqual([]);
+
+    const ungroupped = clientCategories.filter((category) => !claimed.includes(category));
+    expect(ungroupped, `categories the export can report that no group mentions: ${ungroupped.join(', ')}`).toEqual([]);
+
+    const invented = claimed.filter((category) => !clientCategories.includes(category));
+    expect(invented, `groups describe categories this app does not export: ${invented.join(', ')}`).toEqual([]);
+  });
+
+  it.each(DATA_EXPORT_GROUPS.map((group) => [group.key, group] as const))('%s is described in words, not just named', (_key, group) => {
+    const title = english[`settings.${group.titleKey}`];
+    const detail = english[`settings.${group.detailKey}`];
+    expect(typeof title, `${group.titleKey} has no copy`).toBe('string');
+    expect(typeof detail, `${group.detailKey} has no copy`).toBe('string');
+    expect(detail.trim().length, `${group.detailKey} does not explain what is in the group`).toBeGreaterThan(20);
+    expect(typeof group.icon, `${group.key} has no icon`).toBe('string');
+  });
+
+  it('the screen renders the groups and not the older shorter list', () => {
+    expect(SCREEN).toContain('DATA_EXPORT_GROUPS');
+    expect(SCREEN).not.toMatch(/dataExport\.includes\./);
+    expect(SCREEN).not.toMatch(/DATA_CATEGORIES/);
+    expect(Object.keys(english).some((key) => key.startsWith('settings.dataExport.includes.'))).toBe(false);
+  });
+
+  it('says so plainly when an export genuinely found nothing', () => {
+    expect(typeof english['settings.dataExport.emptyTitle']).toBe('string');
+    expect(typeof english['settings.dataExport.emptyBody']).toBe('string');
+    expect(SCREEN).toContain("ts('dataExport.emptyTitle')");
+    expect(SCREEN).toContain("ts('dataExport.emptyBody')");
   });
 });

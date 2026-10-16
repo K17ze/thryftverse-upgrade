@@ -451,42 +451,43 @@
       "instantExportA11y": "Generates a quick copy of your data and downloads it as JSON",
       "instantGenerating": "Generating…",
       "instantSummaryTitle": "What we found",
-      "instantSummaryRecords_one": "{{count}} record across the categories listed below",
+    "emptyTitle": "Nothing was found for your account",
+    "emptyBody": "The export completed and reported no records in any category. Request it again if you expected data here.",      "instantSummaryRecords_one": "{{count}} record across the categories listed below",
       "instantSummaryRecords_other": "{{count}} records across the categories listed below",
-      "includes": {
-        "profile": {
-          "title": "Profile",
-          "detail": "Username, display name, bio, avatar"
-        },
-        "listings": {
-          "title": "Listings",
-          "detail": "Items you have listed for sale"
-        },
-        "orders": {
-          "title": "Orders",
-          "detail": "Order history"
-        },
-        "messages": {
-          "title": "Messages",
-          "detail": "Conversations and message metadata"
-        },
-        "wallet": {
-          "title": "Wallet activity",
-          "detail": "Payouts, balance and order records"
-        },
-        "reviews": {
-          "title": "Reviews",
-          "detail": "Reviews you have given and received"
-        },
-        "addresses": {
-          "title": "Addresses",
-          "detail": "Saved delivery addresses"
-        },
-        "paymentMethods": {
-          "title": "Payment methods",
-          "detail": "Saved cards and bank accounts"
-        }
+      "groups": {
+      "account": {
+        "title": "Your account",
+        "detail": "The profile on your account, saved addresses and payment methods, and the sessions signed in on your devices."
       },
+      "trade": {
+        "title": "What you bought and sold",
+        "detail": "Listings you created, orders, auction bids you placed, and reviews you wrote or received."
+      },
+      "coown": {
+        "title": "Co-Own holdings",
+        "detail": "Shares you hold through Co-Own and the orders attached to them."
+      },
+      "money": {
+        "title": "Wallet and payouts",
+        "detail": "Wallet ledger entries, 1ZE operations and payout requests, with the amounts attached to each."
+      },
+      "activity": {
+        "title": "Your activity",
+        "detail": "Interactions recorded on listings and results, saved listings and searches, and AI-assisted actions you asked for."
+      },
+      "network": {
+        "title": "Your network",
+        "detail": "Conversations you sent, accounts you follow and accounts you blocked."
+      },
+      "identity": {
+        "title": "Identity, safety and compliance",
+        "detail": "Identity verification cases, anti-money-laundering checks and the compliance profile held for your account."
+      },
+      "choices": {
+        "title": "Your choices and requests",
+        "detail": "Consents you recorded, notification and email preferences, and the data requests you have made before."
+      }
+    },
       "categories": {
         "addresses": "Addresses",
         "paymentMethods": "Payment methods",
@@ -500,7 +501,21 @@
         "kycCases": "KYC cases",
         "amlAlerts": "AML alerts",
         "aiUsageEvents": "AI usage events",
-        "gdprHistory": "GDPR requests"
+        "gdprHistory": "GDPR requests",
+      "user": "Account profile",
+      "listings": "Listings",
+      "chatMessages": "Messages",
+      "walletLedger": "Wallet ledger",
+      "walletOperations": "1ZE operations",
+      "payoutRequests": "Payout requests",
+      "orderReviews": "Reviews",
+      "savedListings": "Saved listings",
+      "savedSearches": "Saved searches",
+      "follows": "Follows",
+      "blocks": "Blocks",
+      "complianceProfile": "Compliance profile",
+      "notificationPreferences": "Notification preferences",
+      "emailPreferences": "Email preferences"
       }
     },
     "artwork": {

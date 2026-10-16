@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { putBinaryObject, presignGetObject, deleteObject } from '../../lib/s3.js';
+import { summariseExportRecords } from '../../lib/exportRecordCounts.js';
 
 export interface DsarExportJobData {
   requestId: string;
@@ -226,20 +227,11 @@ export async function processDsarExport(
         expiresAt,
         objectKey,
         JSON.stringify({
-          records: {
-            addresses: exportData.addresses.length,
-            paymentMethods: exportData.paymentMethods.length,
-            sessions: exportData.sessions.length,
-            interactions: exportData.interactions.length,
-            orders: exportData.orders.length,
-            auctionBids: exportData.auctionBids.length,
-            coOwnOrders: exportData.coOwnOrders.length,
-            coOwnHoldings: exportData.coOwnHoldings.length,
-            consents: exportData.consents.length,
-            kycCases: exportData.kycCases.length,
-            amlAlerts: exportData.amlAlerts.length,
-            aiUsageEvents: exportData.aiUsageEvents.length,
-          },
+          // Derived from the bundle that was just uploaded, so a category cannot be exported without
+          // being counted. This used to be thirteen category names written out by hand beside a payload
+          // that contained twenty-six, and it silently under-reported the person's own listings,
+          // messages, wallet records, reviews, saved items and follows.
+          records: summariseExportRecords(exportData),
           deliveryMethod: 'async_s3_signed_url',
         }),
       ],
