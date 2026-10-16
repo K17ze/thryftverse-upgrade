@@ -5098,3 +5098,76 @@ Etsy's Seller Handbook page for its equivalent returned HTTP 403 to a plain fetc
 4. `DeleteAccountScreen.tsx:328` ("will be anonymized and retained") pointed at the retention disclosure that now exists.
 5. Re-sign-instead-of-re-export for expired exports, and per-category counts on `GET /users/me/export/:requestId`.
 6. A device pass in en/ar/ja: the launcher label, the age gate, the export screen, the retention rows, and now the longer away-mode sentences.
+
+## 16 October 2026 — round 62: the privacy settings screen had a section titled "Privacy posture" containing one row titled "Privacy posture"
+
+### What the reference surfaces actually look like (read from the pulled APKs)
+
+`​.flagship/oct13-rea/com.ebay.mobile/strings-dump.tsv` names its seller-hub settings rows as short noun phrases, with the explanation living on the destination rather than beside the row:
+
+```
+seller_hub_settings_preferences_time_away   "Time Away"
+seller_hub_settings_return_address          "Return address"
+seller_hub_settings_ships_from_address      "Ships from address"
+schedule_time_away_title                    "Schedule time away"
+```
+
+`​.flagship/oct13-rea/com.depop/strings-dump.tsv` makes the pause a first-class seller-hub entry (`seller_hub_vacation_mode` = "Vacation mode", with `res/drawable/ic_sellerhub_vacation_mode.xml`). In neither product does a settings group open with a self-named row and a numeric summary of how protected you are. That is the shape of a surface designed around controls a person can act on.
+
+**A claim from last round that this round disproved.** The round-61 record said `SettingsScreen` has no route to the pause control. It does: `settings.rows.privacySafety` → `PrivacySettings` → the Shop availability group. What was actually wrong is narrower and more useful — the Settings index row's subtitle read "Visibility, blocked users", naming two of the five things behind it, so a seller hunting for the shop pause by name would not find it by reading. That subtitle now reads "Visibility, blocked users and shop availability".
+
+### What was wrong, measured
+
+1. **27 visible strings written as literals** in a file that already called `t()` for one row (`tt('holiday.sheet.statusEnded')`). The usage gate counted `src/screens/PrivacySettingsScreen.tsx 27`, and three of them already had a translated key the code never called: the header title (`settings:rows.privacySafety`), the Retry button (`common:buttons.retry`), and a failed link open (`settings:toast.unableOpenLink`). A settings surface is where a person reads what is true about their account; in thirteen locales it answered in English.
+2. **The header of the screen was an invented aggregate.** `title="Privacy posture"` on a section whose only row was also `title="Privacy posture"`, with `subtitle={`${activeCount} of ${postureItems.length} protections active`}`. The four inputs were: private profile (local preference), 2FA (`twoFactorEnabled` — a control this screen neither shows nor can change, owned by `SettingsAccountSection` and `TwoFactorSetupScreen`), activity status and search visibility (both read from the account). A number built from four things, one of them uncontrollable from here, in a section that repeated its own name, was decoration standing in for assessment. Account health is already owned by `SettingsHealthPills.tsx` on the Settings index.
+3. **Two write paths ignored what the backend said.** `void updateAccountPreferences({ privateProfile: v })` and the holiday-mode toggle: `updateAccountPreferences` (`store/useStore.ts:1649`) returns `Promise<boolean>`, calls `updateUserAccountPreferences` and rolls the store back on failure — so a rejected write made the switch slide back with nothing said. `holiday.saveFailed` already existed and was never reached from here.
+4. **The loading state replaced the group.** While the account read was in flight the whole Visibility group became three grey bars, and the two real rows were `disabled`, which `SettingsRow` renders at 0.4 opacity. `SettingsRow` already has a `syncing` prop documented as "the row is syncing to the server: a small spinner is shown next to the toggle". The affordance existed and was not used.
+5. **The seller's own screen described the buyer's experience in code.** `PrivacySettingsScreen.tsx:239` built `` `Buyers see "back ${new Date(holidayModeUntil).toLocaleDateString()}" — your shop stays paused until then` `` — assembled in the source, using `toLocaleDateString()` while the buyer-facing surfaces use `formatShortDate` from `utils/dateFormat.ts`. Different formatter, different wording, same fact. This is precisely the preview drift the away-mode round exists to prevent, and it was live on the seller's settings screen.
+6. Icon semantics: a filled green checkmark (`icon="checkmark-circle"`, `iconColor={colors.successText}`) beside three pieces of advice reads as a completed state the app does not track; Terms of Service carried `checkmark-circle-outline` while Privacy Policy carried a document glyph.
+7. Copy that over-claims: "Report suspicious listings or users — our team reviews every report." No code path guarantees a review volume.
+
+### What shipped — `43bc129c`, 3 files, +376/−146
+
+- **15 strings reused** from the catalogue rather than re-worded: `rows.privacySafety`, `rows.chatPrivacy` + `.chatPrivacySubtitle`, `rows.blockedUsers`, `rows.blockedCount`, `rows.dataPrivacy` + `.dataPrivacySubtitle`, `rows.privacyPolicy`, `rows.termsOfService`, `toast.unableOpenLink`, `common:buttons.retry`, and the away vocabulary authored last round (`myProfile:holiday.sheet.title`, `.statusPausedUntil`, `.statusPaused`, `.statusEnded`, `.returnDate`, `.returnDateEmpty`, `holiday.saveFailed`). `rows.blockedCount` (`"{{count}} blocked"`) existed in the catalogue with no caller; it has one now.
+- **29 keys authored** under `settings.privacySettings.*`: five group headings, three control titles with Enabled/Disabled descriptions, the off-state description of the shop pause, the none-blocked line, the unavailable-title/detail pair, three safety sentences, seven write-failure and confirmation toasts, one accessibility hint. The Enabled/Disabled naming follows the existing house convention (`rows.biometricEnabled` / `rows.biometricDisabled`, `rows.autoTranslateEnabled` / `Disabled`).
+- **Eight groups reduced to five**, each holding more than one row: Visibility, Shop availability, Messages and blocked accounts, Trading safely, Data and legal. "Shop activity" → "Shop availability" because the group controls whether buyers can reach the seller at all. The invented "Privacy posture" group is gone.
+- **State-shaped row descriptions.** A toggle now says what its current position does to the account ("Other people can see when you're online and active") rather than what the setting is for ("Show when you're online and active").
+- **Failure attached to what it affects.** The account-read failure is a row inside the Visibility group that names the two controls it affects and states that the others are unchanged; while the read is in flight those two rows use `syncing`, and a write in flight keeps the spinner up until the server answers. The three-bar placeholder list is gone.
+- **Every persist path reads what the store reports** and names the failure; the return-date handler issues one write instead of clearing the date it was asked to store.
+- **The buyer's wording is no longer retyped for the seller.** The return-date row states the effect ("Paused until {{date}}"), and the sentence that shows the buyer's actual wording stays where it belongs — the away-mode sheet's "What buyers see" preview, which reads the shared `common.awayMode` keys.
+
+### Measurements
+
+- Usage gate: **visible copy 325 → 298**, and `PrivacySettingsScreen.tsx` no longer appears in the report at all. "Already have a translated key the code does not call" 45 → 42. **Resolvable keys 7303 → 7332**, exactly the 29 keys authored here. **Dead lookups unchanged at 48** — no new lookup was introduced, and the pre-existing 48 belong to other surfaces.
+- **129 tests green across 6 files** (`privacySettingsCopyContract` new with 9 tests, `dataPrivacyJourneyContract`, `dataExportCopyContract`, `settingsRouteLedger`, `pluralFormCompleteness`, `awayModeCopyOwnership`, `awayModeOwnerSurface`, `sellerAwaySurfaces`).
+- `eslint` exit 0, **0 errors**. 16 warnings remain, all `i18next/no-literal-string` firing on `icon="…"` and `navigation.navigate('…')` — the plugin treating icon and route names as copy. The shared lint config is left alone while other work is in flight; the count went 17 → 16 when the unused `colors` parameter went with it.
+- Typecheck: **6 errors, all five of them the same foreign creator/media files as last round** (`src/creator/core/recovery`, `src/creator/poster` ×2, `src/creator/preview/__tests__`, `src/utils/mediaUploadAsset`); none in a file this change touched. `check:brand` still red on one untracked foreign file.
+- Post-commit proof (`.flagship/w87/verify-commit.mjs`): HEAD catalogue 5074 → **5103 = +29**, `myKeysStillUncommitted: []`, and the 21 keys still only in the working tree all belong to another lane (`photoEnhance.compareView.*` ×20, `common.mediaUpload.processing`).
+- Locale parity 41,308 → **41,656**: +348 = 29 new English leaves × 12 locales. Separately, rewording `settings.rows.privacySafetySubtitle` leaves its 12 existing translations describing the old contents of that destination — stated here rather than left implied.
+
+### Design rules this round wrote down
+
+- An aggregate a reader cannot act on is decoration. The screen does not need to look assessed; it needs each row to be true and each control to be reachable.
+- A summary that already exists elsewhere (`SettingsHealthPills.tsx`) is a reason not to draw a weaker second copy of it.
+- Attach a failure to the group whose rows depend on it, and say which parts are unaffected. A generic "Couldn't load privacy settings" over a screen that has five independent groups asks the reader to distrust all five.
+- Where a component already has the right affordance, use it: `SettingsRow.syncing` existed and the screen used a placeholder list and greyed-out controls instead.
+- A store method that returns a boolean must have its result read. Silent rollback is how a settings screen ends up lying.
+- Advice rows do not get completed-state glyphs, and copy does not claim a service volume the code does not guarantee.
+- `void someAsyncCall()` on a state-changing write is where a settings screen hides its failures. All three here were shaped that way.
+
+### Not verified
+
+- No device pass, so nothing here shows how an Enabled/Disabled subtitle wraps in `SettingsRow` at a long locale string, or how the spinner looks against a toggle.
+- No backend was run, so no rejected write was actually observed; the failure copy is written against the store's documented rollback, not against an observed 4xx.
+- `syncing` is documented as "syncing to the server" and is used here for the initial read as well as for a write. For the read it is an approximation of the right affordance — the row genuinely is waiting on the server — but it is not a distinct loading treatment, and the row still draws its toggle with a value of `false` while the read is pending.
+- The screen's own accessibility *hints* are still assembled in English inside `SettingsRow` (`Toggle ${title}`, `Open ${title}`, `${title}, on/off`). That is a gap in a shared component, visible in the gate's `a11y-assembled` category, and not addressed here because the component is used across the settings surface.
+- Whether "Trading safely" belongs in a settings surface at all is unresolved. eBay and Depop carry this kind of guidance in help surfaces; keeping it here was the lower-risk choice and is recorded as a question, not a decision.
+
+### Next, in order
+
+1. `ItemDetailTrustBlock.tsx` (7 calls) and `SellerInfoCard.tsx` (2 calls) ask for `detail.trust.*` / `detail.sellerAway*`; `detail` is not a namespace either file can reach. Decide whether `detail` becomes a namespace or the strings move into `listing`.
+2. The canonical legal-link module: this screen now reads `rows.privacyPolicy` / `rows.termsOfService`, while `DataPrivacyScreen.tsx`, `SettingsHelpLegalSection.tsx` and `AboutScreen.tsx` still hand-roll the same rows and the same two URLs.
+3. `SettingsRow`'s assembled a11y hints moved into the catalogue, with the same Enabled/Disabled convention this round used for visible copy.
+4. `DeleteAccountScreen.tsx:328` ("will be anonymized and retained") pointed at the retention disclosure that now exists.
+5. Re-sign rather than re-export for expired exports, and per-category counts on `GET /users/me/export/:requestId`.
+6. A device pass in en/ar/ja — and the first thing to look at on that pass is this screen: three state-shaped subtitles, a spinner against a toggle, and an error row that names two controls.
