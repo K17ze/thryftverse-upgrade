@@ -9,6 +9,8 @@ interface Props {
   itemCount?: number;
   horizontalPadding?: number;
   gap?: number;
+  /** Inner width when rendered inside an already inset list. */
+  availableWidth?: number;
 }
 
 /**
@@ -38,10 +40,11 @@ export function MasonrySkeleton({
   // gutter — so the loading frame lands on the same silhouette.
   horizontalPadding = DISCOVERY_GRID_PADDING,
   gap = Space.xs + 2,
+  availableWidth,
 }: Props) {
   const { width: screenWidth } = useWindowDimensions();
   const colWidth =
-    (screenWidth - horizontalPadding * 2 - gap * (numColumns - 1)) / numColumns;
+    ((availableWidth ?? screenWidth) - horizontalPadding * 2 - gap * (numColumns - 1)) / numColumns;
   // 3:4 portrait skeleton heights derived from the column width so the
   // loading frame matches the final render. The HEIGHT_PATTERN offsets are
   // applied around a baseline so variation is natural and responsive.

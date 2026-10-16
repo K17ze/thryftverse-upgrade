@@ -453,29 +453,25 @@ export function PinterestMasonryGrid({
     [isLoadingMore, hasMore, items.length, footerTileWidth],
   );
 
-  // Empty / loading states. FlashList owns its own scrolling, so these render
-  // as the list body — never wrapped in a ScrollView.
-  if (items.length === 0) {
-    if (isLoading) {
-      return (
-        <MasonrySkeleton
-          numColumns={numColumns}
-          horizontalPadding={horizontalPadding}
-          gap={gap}
-        />
-      );
-    }
-    return (
-      <View style={styles.empty}>
-        <EmptyState
-          icon="search-outline"
-          title="Nothing here yet"
-          subtitle="Check back soon for new finds."
-          density="compact"
-        />
-      </View>
-    );
-  }
+  // Keep the same scroll owner in every state: callers' category header,
+  // refresh gesture and scroll ref must survive an empty response or reload.
+  const emptyContent = items.length > 0 ? null : isLoading ? (
+    <MasonrySkeleton
+      numColumns={numColumns}
+      availableWidth={windowWidth - 2 * Math.max(horizontalPadding - gap / 2, 0)}
+      horizontalPadding={gap / 2}
+      gap={gap}
+    />
+  ) : (
+    <View style={styles.empty}>
+      <EmptyState
+        icon="search-outline"
+        title="Nothing here yet"
+        subtitle="Check back soon for new finds."
+        density="compact"
+      />
+    </View>
+  );
 
   // `reducedMotionEnabled` flows into the unit render context — non-listing
   // media (look/poster/moodboard covers) swap instantly instead of
@@ -497,7 +493,8 @@ export function PinterestMasonryGrid({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: Math.max(horizontalPadding - gap / 2, 0) }}
       ListHeaderComponent={listHeaderComponent}
-      ListFooterComponent={ListFooterComponent}
+      ListEmptyComponent={emptyContent}
+      ListFooterComponent={items.length > 0 ? ListFooterComponent : null}
       refreshControl={refreshControl}
       viewabilityConfig={enableImagePrefetch ? prefetchViewabilityConfig.current : undefined}
       onViewableItemsChanged={enableImagePrefetch ? handlePrefetchViewableItemsChanged : undefined}

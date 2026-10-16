@@ -67,6 +67,8 @@ vi.mock('@shopify/flash-list', () => {
       React.createElement(
         'FlashList',
         props,
+        props.ListHeaderComponent,
+        (props.data ?? []).length === 0 ? props.ListEmptyComponent : null,
         (props.data ?? []).map((item: any, index: number) =>
           React.createElement(
             React.Fragment,
@@ -176,6 +178,37 @@ const findIcon = (root: TestRenderer.ReactTestInstance, name: string) =>
 
 beforeEach(() => {
   h.reducedMotion = false;
+});
+
+describe('masonry state continuity', () => {
+  it('keeps category navigation and refresh mounted through loading, empty and populated states', async () => {
+    const onRefresh = vi.fn();
+    const header = React.createElement('CategoryNavigation', { onSelect: vi.fn() });
+    const refreshControl = React.createElement('RefreshControl', { onRefresh });
+    const renderer = await renderGrid([], {
+      isLoading: true,
+      listHeaderComponent: header,
+      refreshControl,
+    });
+    const list = renderer.root.find((node) => node.type === ('FlashList' as unknown));
+    const navigation = renderer.root.find((node) => node.type === ('CategoryNavigation' as unknown));
+
+    for (const items of [[], [lookUnit()]]) {
+      await act(async () => {
+        renderer.update(<PinterestMasonryGrid
+          items={items}
+          listHeaderComponent={header}
+          refreshControl={refreshControl}
+        />);
+      });
+      expect(renderer.root.find((node) => node.type === ('FlashList' as unknown))).toBe(list);
+      expect(renderer.root.find((node) => node.type === ('CategoryNavigation' as unknown))).toBe(navigation);
+      await act(async () => list.props.refreshControl.props.onRefresh());
+    }
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+    expect(findImages(renderer.root)).toHaveLength(1);
+    await act(async () => renderer.unmount());
+  });
 });
 
 // ============================================================================
