@@ -4666,3 +4666,149 @@ outlive the round goes into a test in the app or an entry here; the scripts stay
 4. The 27 unnamed-but-now-named plural sentences, whose forms their features still owe.
 5. Rebuild and look at the export screen on the device in English, then in Arabic and Japanese, where the
    button and banner copy lengths actually get tested.
+
+## 16 October 2026 — round 59: the export screen was describing 8 of the 27 categories it actually sends
+
+The data-export journey was fixed last round so that it stopped showing key names to people. This round
+went under the copy, and found something worse than bad wording: **the journey was not telling the truth
+about what it exports.** Three different lists described the same export and none of them matched the code
+that produces it. The screens listed 8 categories. The client counted 13. Both backend producers gathered
+27.
+
+### What the export really contains
+
+`backend/api/src/workers/handlers/dsarExportHandler.ts` declares its gathered shape as `interface
+ExportRow`, and that interface has **27 fields** — `user`, `addresses`, `paymentMethods`, `sessions`,
+`interactions`, `orders`, `auctionBids`, `coOwnOrders`, `coOwnHoldings`, `consents`, `complianceProfile`,
+`kycCases`, `amlAlerts`, `aiUsageEvents`, `gdprHistory`, `listings`, `chatMessages`, `walletLedger`,
+`walletOperations`, `payoutRequests`, `orderReviews`, `savedListings`, `savedSearches`, `follows`,
+`blocks`, `notificationPreferences`, `emailPreferences`. The synchronous route in `index.ts` assembles the
+same 27 into `exportPayload`.
+
+Beside that payload, both of them wrote out a map of record counts **by hand**, containing **13 entries**.
+Nothing in the language or the test suite could fail when a category was added, and none did: a person's
+listings, messages, wallet ledger, wallet operations, payout requests, reviews, saved listings, saved
+searches, follows, blocks, compliance profile and preference rows were exported and **uncounted** — in the
+stored audit record, and therefore in anything a future screen reads from it. Meanwhile the screen told
+them their export covered eight things.
+
+That is the specific kind of untruth this objective cares about. Not a broken string, not a dead button: a
+statement about a person's own data, in a privacy feature, where the answer people are most likely to
+disagree with is *what is actually in there*. GDPR access requests get disputed precisely on that ground.
+
+### The type that made an under-count look like a fact
+
+`frontend/src/services/accountApi.ts` declared `RequestDataExportResponse['export']` with exactly those 13
+fields. Everything the server sent beyond them was invisible at the boundary, so the screen could not
+render what it had not been told existed, and the number it printed looked like a measurement. A type that
+names 13 of 27 fields makes an under-count read as a fact.
+
+The symmetry is worth recording, because it decides whether a defect survives review. On the backend, the
+same TypeScript rule worked in my favour: `summariseExportRecords(payload: Record<string, unknown>)` was
+refused — *"Index signature for type 'string' is missing in type 'ExportRow'"* — and that error is what
+made me look at the boundary and pass the real payload instead of a hand-written list. Narrow interfaces
+hide categories on one side and surface them on the other. The fix is the same both times: let the payload
+the code already built be the thing that is counted.
+
+### What the benchmark says
+
+`web_search` is unavailable in this session (`no API key for "DEEPSEEK_API_KEY"`), so this came from a
+directly fetched page rather than a search result: [Google Takeout](https://en.wikipedia.org/wiki/Google_Takeout).
+Two facts matter here. Takeout enumerates roughly **seventy-five named export categories at the point of
+request**, and the archive holds a separate folder per service selected — the industry-standard behaviour is
+*full enumeration, before you ask*. And its own documented criticism is that the export **expires after
+seven days**, which reviewers call too short for large archives.
+
+This app puts a signed URL at `SIGNED_URL_TTL_SECONDS = 24 * 60 * 60` and then requires a whole new export
+request. So on the transparency axis this round moves us from 8 named categories to complete enumeration;
+on the expiry axis we are materially stricter than a benchmark its authors already criticise. The fix for
+that is not a copy change — it is re-signing an existing request instead of re-running the export, and it
+is recorded as open work, not implemented here.
+
+### What changed
+
+- **`backend/api/src/lib/exportRecordCounts.ts`** (new): `summariseExportRecords(payload)` walks the payload
+  in the order it was assembled. An array of rows counts as its length. A single present record — the
+  account row, the compliance profile, a preference row — counts as one. Strings, numbers, `null`,
+  `undefined` and absent keys are not data about the person and are not counted. `totalExportRecords`
+  sums the named parts. The parameter is `object`, not an index-signature record, so the declared
+  interfaces can be passed directly.
+- **`dsarExportHandler.ts`**: the hand-listed 13-entry `records:` map is gone; it calls the helper with the
+  bundle it just built. **A category can no longer be exported without being counted**, which is the
+  structural property the previous code lacked.
+- **`accountApi.ts`**: the response type now declares all 27 fields, including the nullable rows the server
+  really returns (`complianceProfile`, `notificationPreferences`, `emailPreferences` arrive as a row **or
+  `null`**, and "absent" is a state the counting rule has to answer). `EXPORT_CATEGORY_KEYS` maps all 27 to
+  `dataExport.categories.*` labels and still holds no display text. `summarizeExportCategories` applies the
+  identical counting rule, and `countEstimatedRecords` is now a sum over those same rows — so the total
+  printed above the list is the sum of the list beneath it, by construction.
+- **`frontend/src/lib/dataExportGroups.ts`** (new): the eight groups, **each declaring which categories it
+  covers** — account 4, what you bought and sold 4, Co-Own holdings 2, wallet and payouts 3, activity 4,
+  network 3, identity safety and compliance 3, choices and requests 4. 27 total. Wording lives in the
+  catalogues; coverage lives in code.
+- **`DataExportScreen.tsx`**: "what's included" now renders the eight groups instead of eight of twenty-seven
+  items, and the post-request summary lists every category that actually has records, with a plain statement
+  when an export genuinely found nothing (`emptyTitle` / `emptyBody`). Grouping here is legibility, not a
+  way of saying less: the exact per-category numbers appear after the request, from the server's payload,
+  where there is room for all 27.
+
+### Measurements
+
+- New backend test `src/__tests__/dataExportRecordCounts.test.ts`: **6 tests, all pass** — the counting
+  rules, the ordering, a source guard that the worker no longer writes a record map beside the payload, and
+  a cross-boundary guard that the client follows the same rule.
+- `dataExportCopyContract.test.ts` extended, run with the settings, age-gate, brand and plural-register
+  suites: **6 files, 218 tests, all pass.** New assertions: the client names **exactly** the categories the
+  worker gathers (both directions — an unlabelled category fails, an invented category fails); every group
+  has real copy that explains it; every category is in **exactly one** group; no `dataExport.includes.*`
+  keys or `DATA_CATEGORIES` remain; the client counts arrays by length and a present record as one; the
+  total it prints is produced by the same walk as the rows it prints.
+- Backend `typecheck`: 1 error before (mine, the index-signature one), **0 after**. Frontend `typecheck`:
+  3 before (2 mine: a stale `ts(category.titleKey)` assertion and a `reportedCategories` name I invented
+  while the file already had `exportedCategories` filtering zero-count rows), **1 after**, in
+  `src/screens/AIPhotoEnhancementScreen.tsx:563`, a file not touched here.
+- i18n usage gate: **74 unresolvable calls, unchanged**, 0 unbacked namespaces, and the export screen
+  appears in the list 0 times. Nothing regressed.
+- `check:brand`: OK. Parity: **39,964 → 40,156, exactly +192 = 16 net keys × 12 locales** — 16 group
+  strings, 14 new category labels and an empty state added; the 16 `includes.*` strings removed. That gap
+  is mine and it is the translation debt this journey still owes.
+- Committed as `691dcf05`, 8 files, **+503/−89**. The staged set was measured before committing: en.json's
+  net key delta (+16) matches exactly what this round added, so the commit carries no other lane's work.
+  561 paths in the tree differ from HEAD.
+
+### Not verified, stated plainly
+
+- **No device, no live backend.** No emulator ran and Docker stayed down, so the counts are verified against
+  the code that produces them, not against a query result. `estimatedRecords`, per-category counts and the
+  empty state are exercised against synthetic payloads, which is a contract, not a measurement of a real
+  account's data.
+- **The synchronous route in `backend/api/src/index.ts` still writes its own 13-name count map** into the
+  stored audit payload. The one-line change to call `summariseExportRecords` is left undone because that
+  file is in another lane's hands right now, and carrying unfinished foreign work into a commit about
+  truthfulness would be the wrong kind of clever. It is named, not hidden, and it is the first thing to do
+  when that file is free.
+- `eslint` reports `DataExportScreen` at **468 lines against the house maximum of 400**, and my empty-state
+  row is inside that number. The screen needs its "what's included" and request-summary sections extracted
+  into components; that is a real defect in the file I just improved, recorded rather than waved at.
+- Whether zero-count categories should appear at all is a product decision I made, not one I verified: they
+  are hidden from the summary and named through the groups. If a person expects "0 messages" to be stated,
+  that expectation is untested.
+- The group→category mapping is my categorisation. The coverage is now mechanically checked; the *taxonomy*
+  is a judgement, and a person who looks for "my messages" in a group called "Network" may not find it
+  there. That is a labelling question for a device, not a code question.
+
+### Next, in order
+
+1. `DataPrivacyScreen` (zero translation calls, ~35 hard-coded strings, a duplicate category list with
+   *different* labels and icons) and `PrivacySettingsScreen` (calls `useAppTranslation('myProfile')` and then
+   renders literals for its titles, subtitles, toasts and a raw `Retry`). Same journey, so the copy must be
+   coherent with what this round wrote.
+2. When `index.ts` is free: point its sync route's record map at the same helper, and give the async status
+   endpoint the counts it already stores — today `GET /users/me/export/:requestId` returns
+   `requestId/status/downloadUrl/expiresAt/completedAt` and no counts, which is why the client re-derives
+   what the server already knows.
+3. Translate `settings.dataExport` (now 83 keys) into the twelve other catalogues in one pass — 192 of the
+   parity gap I widened, my own debt to pay.
+4. Re-sign instead of re-export: let an expired request produce a fresh signed URL rather than a new export
+   job, which is where we are stricter than a benchmark its own users already criticise.
+5. Split `DataExportScreen` under the house 400-line limit.
