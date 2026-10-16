@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
 import { EmptyState } from '../EmptyState';
@@ -12,9 +12,11 @@ import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
+import { pageStateNamesThisLoadFailure } from './feedStatusPolicy';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 import type { PosterStory } from '../../services/postersApi';
 import { HomeStoryRail } from './HomeStoryRail';
+import { RecentlyViewedRail } from './RecentlyViewedRail';
 
 export type FeedMode = 'foryou' | 'following';
 
@@ -112,6 +114,25 @@ export function HomeFeedHeader({
 
   const hasPosters = !postersLoading && posters.length > 0;
 
+  // Per-mode feed error while content remains on screen. `hasSyncError`
+  // only reports the backend-context listings sync — a failed For You /
+  // Following refresh over retained items would otherwise be silent.
+  const feedModeError = feedMode === 'following' ? followingError : forYouError;
+  const onFeedModeRetry = feedMode === 'following' ? onFollowingRefresh : onForYouRefresh;
+
+  // The device capture of this screen showed one failed load rendered twice: a "Couldn't load the feed."
+  // banner with an inline Retry above a "Couldn't load your feed" state with a Retry. The rule that
+  // forbids stacking banners was written for banners only; the page state below is the other speaker for
+  // the same failure. feedStatusPolicy.ts states which of the two is allowed to speak, and this screen
+  // asks it instead of deciding here.
+  const pageStatePresentsLoadFailure = pageStateNamesThisLoadFailure({
+    feedDataLength,
+    isOffline,
+    isFollowingMode: feedMode === 'following',
+    followingError,
+    forYouHasError,
+  });
+
   const renderNewListingsBanner = () => {
     if (newListingCount === 0) {
       return null;
@@ -127,8 +148,8 @@ export function HomeFeedHeader({
           style={styles.newListingsBanner}
           contentStyle={styles.newListingsBannerContent}
           titleStyle={styles.newListingsBannerText}
-          icon={<Ionicons name="arrow-up-circle-outline" size={14} color={colors.background} />}
-          trailingIcon={<Ionicons name="chevron-up" size={14} color={colors.background} />}
+          icon={<AppIcon name="arrowUp" size="xs" color="background" />}
+          trailingIcon={<AppIcon concept="chevron-up" size="xs" color="background" />}
           iconContainerStyle={styles.newListingsBannerIconWrap}
           trailingIconContainerStyle={styles.newListingsBannerIconWrap}
           hapticFeedback="selection"
@@ -264,14 +285,19 @@ export function HomeFeedHeader({
 
       {hasPosters ? <HomeStoryRail postersLoading={postersLoading} posters={posters} /> : null}
 
+      {/* Recently-viewed shelf — self-gates to null for guests, cold
+          histories and loading; mounted only once the grid has content so
+          it never sits above an empty/error state. */}
+      {feedDataLength > 0 ? <RecentlyViewedRail /> : null}
+
       {renderNewListingsBanner()}
 
       {/* ── Consolidated status surface — one banner at a time ──
-          Priority: offline > sync error > degraded feed.
+          Priority: offline > sync error > feed-mode error > degraded feed.
           Per 2026 research: never stack multiple banners. */}
       {isOffline && feedDataLength > 0 ? (
         <OfflineBanner onRetry={onRetry} />
-      ) : hasSyncError ? (
+      ) : hasSyncError && !pageStatePresentsLoadFailure ? (
         <SyncRetryBanner
           // Honest copy: a 'cache' source means the last successfully
           // loaded page is being kept after a failed refresh — it is not
@@ -284,9 +310,17 @@ export function HomeFeedHeader({
           telemetryContext="home_feed_sync"
           containerStyle={styles.feedStatusBanner}
         />
+      ) : feedModeError !== null && feedDataLength > 0 ? (
+        <SyncRetryBanner
+          message="Couldn't refresh — showing your last loaded items."
+          onRetry={onFeedModeRetry}
+          isRetrying={isSyncing || isRefreshing}
+          telemetryContext="home_feed_mode"
+          containerStyle={styles.feedStatusBanner}
+        />
       ) : forYouIsDegraded ? (
         <View style={styles.degradedRow}>
-          <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} accessible={false} />
+          <AppIcon concept="info" size="sm" color="textSecondary" accessible={false} />
           <Text style={styles.degradedText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             Recommendations are limited right now.
           </Text>
@@ -305,7 +339,7 @@ export function HomeFeedHeader({
               subtitle="Connect to the internet to load listings."
               ctaLabel="Retry"
               onCtaPress={onRetry}
-              secondaryCtaLabel="Browse cached"
+              secondaryCtaLabel="Browse all"
               onSecondaryCtaPress={onBrowse}
             />
           </View>
@@ -485,7 +519,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.md },
   newListingsBanner: {
     alignSelf: 'center',
-    minHeight: 40,
+    minHeight: Control.hit,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs + Space.xs,
     borderRadius: RadiusRoleValue.pillAvatar,
