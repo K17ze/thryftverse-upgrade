@@ -4,6 +4,7 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { FontFamily, LetterSpacing } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { t } from '../../../i18n';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
 import { CommerceDetailStateDock } from './CommerceDetailStateDock';
 import { formatShortDate } from '../../../utils/dateFormat';
@@ -68,6 +69,7 @@ export function CommerceActionDock({
   onRequestViewing,
 }: CommerceActionDockProps) {
   const { colors } = useAppTheme();
+  const { t: tt } = useAppTranslation('listing');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // ── Shipping hint ──
@@ -214,13 +216,13 @@ export function CommerceActionDock({
         thumbnailUri={item.images?.[0]}
         stateBadge={
           <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
-            Seller away
+            {tt('common:awayMode.dockBadge')}
           </Text>
         }
         subtitle={
           backOn
-            ? `Listings are paused — back ${backOn}`
-            : seller.awayMessage || 'Listings are paused until the seller returns'
+            ? tt('common:awayMode.dockPausedWithDate', { date: backOn })
+            : seller.awayMessage || tt('common:awayMode.dockPausedNoDate')
         }
         primaryAction={{
           label: t('product.browseSimilar'),

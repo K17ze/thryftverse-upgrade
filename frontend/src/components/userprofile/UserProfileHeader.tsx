@@ -24,6 +24,7 @@ import { PosterHighlightsRail } from '../poster/PosterHighlightsRail';
 import { ShopRail, type ShopRailItem } from '../profile/ShopRail';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
 import { formatShortDate } from '../../utils/dateFormat';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface UserProfileHeaderProps {
   targetProfile: PublicProfileUser | null;
@@ -103,6 +104,7 @@ export function UserProfileHeader({
   onPressShopItem,
 }: UserProfileHeaderProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
 
@@ -140,16 +142,16 @@ export function UserProfileHeader({
           <Ionicons name="pause-circle" size={18} color={MUTED} />
           <View style={styles.awayBannerTextWrap}>
             <Text style={[styles.awayBannerTitle, { color: TEXT }]}>
-              This shop is on holiday
+              {t('common:awayMode.shopOnHoliday')}
             </Text>
             <Text style={[styles.awayBannerSub, { color: MUTED }]}>
               {awayState.awayMessage?.trim()
                 ? awayState.awayMessage.trim()
-                : 'The seller is away right now. Listings are paused and will return when they are back.'}
+                : t('common:awayMode.awayDefaultMessage')}
             </Text>
             {awayState.holidayModeUntil ? (
               <Text style={[styles.awayBannerSub, { color: MUTED }]}>
-                Back {formatShortDate(awayState.holidayModeUntil)}
+                {t('common:awayMode.backOn', { date: formatShortDate(awayState.holidayModeUntil) })}
               </Text>
             ) : null}
           </View>

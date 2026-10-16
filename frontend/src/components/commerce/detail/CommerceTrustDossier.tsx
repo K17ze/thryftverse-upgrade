@@ -6,6 +6,7 @@ import { Space, Control } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { formatShortDate } from '../../../utils/dateFormat';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
 import type { SellerTrustSummary, ListingCommerceContext } from '../../../platform/product/listingDetailContract';
 
@@ -28,6 +29,7 @@ export function CommerceTrustDossier({
   commerce,
 }: CommerceTrustDossierProps) {
   const { colors } = useAppTheme();
+  const { t: tt } = useAppTranslation('listing');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -57,8 +59,8 @@ export function CommerceTrustDossier({
           trustRows.push({
             icon: 'sunny-outline',
             label: backOn
-              ? `Seller away — back ${backOn}`
-              : seller?.awayMessage || 'Seller away — shop paused',
+              ? tt('common:awayMode.dossierPausedWithDate', { date: backOn })
+              : seller?.awayMessage || tt('common:awayMode.dossierPausedNoDate'),
           });
         }
         // 2. Seller rating — the trust signal the removed identity row

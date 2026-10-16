@@ -1,5 +1,15 @@
 {
   "common": {
+    "awayMode": {
+      "shopOnHoliday": "This shop is on holiday",
+      "awayDefaultMessage": "The seller is away right now. Listings are paused and will return when they are back.",
+      "backOn": "Back {{date}}",
+      "dockBadge": "Seller away",
+      "dockPausedWithDate": "Listings are paused — back {{date}}",
+      "dockPausedNoDate": "Listings are paused until the seller returns",
+      "dossierPausedWithDate": "Seller away — back {{date}}",
+      "dossierPausedNoDate": "Seller away — shop paused"
+    },
     "buttons": {
       "save": "Save",
       "cancel": "Cancel",
@@ -2032,7 +2042,29 @@
     },
     "holiday": {
       "title": "Holiday mode is on",
-      "subtitle": "Your seller account is paused. Tap to manage."
+      "subtitle": "Your seller account is paused. Tap to manage.",
+      "back": "Back {{date}}",
+      "endedTitle": "Holiday mode ended",
+      "endedSubtitle": "Your return date passed — your shop is live and buyers can purchase as usual.",
+      "saveFailed": "Couldn't save that change. Your shop is unchanged.",
+      "sheet": {
+        "title": "Holiday mode",
+        "statusPausedUntil": "Paused until {{date}}",
+        "statusPaused": "Paused — no return date set",
+        "statusEnded": "Your return date passed — your shop is live again and buyers can purchase as usual.",
+        "statusLive": "Your shop is open",
+        "toggleLabel": "Pause my shop",
+        "toggleSubtitle": "Your listings are paused and your shop is hidden. Buyers can't place new orders or send offers until you resume — orders already sold are still due.",
+        "returnDate": "Return date",
+        "returnDateHint": "Your shop resumes on {{date}}.",
+        "returnDateEmpty": "Optional. Your shop stays paused until you turn holiday mode off.",
+        "messageLabel": "Message buyers see",
+        "messageHint": "Shown on your profile and in the purchase dock, exactly as you write it.",
+        "messagePlaceholder": "Back next week — orders will ship when I'm back.",
+        "buyersSee": "What buyers see",
+        "buyersLive": "This shop is open and taking orders",
+        "manageSettings": "All privacy settings"
+      }
     },
     "tabs": {
       "shop": "Listings",
@@ -2127,6 +2159,8 @@
       "uploadingCover": "Uploading profile cover",
       "changeCover": "Change profile cover",
       "holidayMode": "Holiday mode is on — tap to manage",
+      "holidayEnded": "Holiday mode ended — your shop is open",
+      "holidayModeHint": "Opens the away-mode controls so you can resume your shop or set a return date",
       "importListingsHint": "Start a catalogue import from eBay or a file",
       "loadingLooks": "Loading your Looks",
       "viewCoOwnPortfolio": "View Co-Own portfolio",
