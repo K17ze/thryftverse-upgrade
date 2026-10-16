@@ -4812,3 +4812,216 @@ is recorded as open work, not implemented here.
 4. Re-sign instead of re-export: let an expired request produce a fresh signed URL rather than a new export
    job, which is where we are stricter than a benchmark its own users already criticise.
 5. Split `DataExportScreen` under the house 400-line limit.
+
+## 16 October 2026 — round 60: the privacy screen now states the retention schedule the server actually enforces
+
+### What the audit found
+
+`frontend/src/screens/DataPrivacyScreen.tsx` carried a paragraph of legal prose that it had written for
+itself:
+
+- "personal data is removed within 30 days, except where retention is required by law (e.g. tax records for
+  7 years)"
+- "Listing and order data needed for buyer protection is retained for the duration of any open dispute plus
+  90 days"
+- a toggle subtitled "Send anonymous usage data to improve Thryftverse"
+
+The application has a real retention regime, and none of those sentences matched it.
+
+`backend/api/src/db/migrations/175_retention_policy.sql` seeds nine enforced rules, read every day by
+`backend/api/src/lib/retentionEngine.ts` (`getRetentionPolicies`, `runRetentionSweep`) which writes
+`retention_enforcement_log` for Art. 30 evidence:
+
+| data class | TTL | outcome |
+| --- | --- | --- |
+| chat_messages | 365 d | anonymise |
+| support_transcripts | 90 d | anonymise |
+| support_agent_runs | 90 d | delete |
+| ai_usage_events | 90 d | delete |
+| analytics_events | 730 d | delete |
+| notification_events | 90 d | delete |
+| user_sessions | 30 d | delete |
+| password_reset_tokens | 1 d | delete |
+| catalog_import_raw | 30 d | delete |
+
+Every one carries a `legal_basis`, worded like "Legitimate interest — dispute resolution (UK-GDPR Art.
+6(1)(f))". So the real range is 1 day to 730 days, not 30, and the outcomes differ by data class, which the
+screen never mentioned.
+
+The "7 years" claim contradicted the app's own jurisdiction table. `backend/api/src/lib/countryCapabilities.ts`
+sets `retentionPolicy.days` per market: 2555 for US and UK-GDPR, 2190 for EU, 1825 for India, China, the
+Middle East and GLOBAL. A flat seven-year sentence is only true for two of the markets this app serves, and
+`routes/compliance.ts:137-149` already says "typically 5–7 years … pseudonymised where possible", so the
+app had two different legal stories in two different layers.
+
+The "30 days" claim matched nothing in the registry.
+
+The "anonymous usage data" claim was contradicted by the schema: `analytics_events` (migration
+`140_analytics_events.sql:25-47`) has `actor_user_id TEXT` plus a partial index on non-null actor ids.
+Usage events are attributed to an account.
+
+Two claims were true and were kept. The four privacy toggles are stored server-side — `user_privacy_consents`
+(migration `232_user_privacy_consents.sql`) has `personalised_ads`, `recommendation_personalisation`,
+`partner_sharing`, `analytics_opt_out`, and the defaults in that DDL (false / true / false / false) match the
+defaults the client context presents. So "synced to your account … across devices" is a true statement, and
+it stayed. The Delete-account hand-off and the legal links were real flows and also stayed.
+
+### Why the benchmark points the same way
+
+Read from the pulled reference APKs (`.flagship/oct13-rea/com.depop/strings-dump.tsv`,
+`.flagship/oct13-rea/com.ebay.mobile/strings-dump.tsv`):
+
+- Depop does not describe retention as a paragraph. `privacy_setting_dialog_title` = "Your privacy settings";
+  each control is a purpose with its own summary — "Personalised advertising / Allow Depop to share my data
+  to personalise my ad experience.", "Site customisation / Allow Depop to use cookies to personalise my
+  content…", and the non-optional purpose is stated rather than hidden: "Required cookies and technologies /
+  **Always on**". Retention is stated where the data is created (`gdpr_messages_subtitle`), and collection is
+  given a purpose at the point of collection (`name_page_subtitle` = "So we can personalise your Depop.").
+  Saved state is confirmed in words: `privacy_setting_saved_snackbar_title` = "Your privacy preference is
+  saved".
+- eBay names the recipient and the limit instead of writing a third-party paragraph ("an eBay subsidiary…
+  **will not be displayed publicly**"), states reversibility ("You can update or remove it at any time."),
+  keeps named surfaces for the controls ("Your privacy choices & AdChoice", "Advertising and Related
+  Preferences", "Data Settings Information and Management") and carries per-jurisdiction legal-copy variants
+  (`xo_pay_legal_text_whole_de/_es/_fr/_it/_au/_ca/_uk`) because it is a multi-market product.
+- Fetched today: [Google Takeout](https://en.wikipedia.org/wiki/Google_Takeout) enumerates roughly 75 named
+  categories at the point of request, one folder per service. Its documented criticism is that a seven-day
+  download window is too short; this app's export link lives 24 hours (`SIGNED_URL_TTL_SECONDS = 24*60*60`)
+  and a whole job can be re-requested, which is the same failure mode at a smaller scale.
+
+Every one of these surfaces shows the *rule*, not a paragraph about rules. That is what this app already
+computes and could not show. Thryftverse can exceed the references here, because it can render its enforced
+schedule; Depop and eBay only link out to theirs.
+
+### What changed
+
+**Backend — the schedule becomes readable by the person it is about.**
+
+- `backend/api/src/lib/retentionDisclosure.ts` (new, 116 lines): `buildDataRetentionDisclosure(policies,
+  backupRetentionDays)`. TTLs pass through unrounded (a 30-day window is not "about a month"). Legal wording
+  is passed through verbatim, trimmed only — paraphrasing legal text inside code silently changes policy.
+  Registry order is preserved; a re-sorted schedule would be an unattributed decision. A rule whose TTL is
+  not a positive integer, or whose action the app cannot express, is reported in `warnings` with the value it
+  actually holds, never dropped. `listings_soft_deleted` and `media_assets_deleted` are in `DATA_CLASS_MAP`
+  but have no seeded policy row, so they are absent from the schedule; that is disclosed here rather than
+  papered over (`runMediaGarbageCollection` may be what covers media, which this round did not verify).
+- `backend/api/src/routes/retention.ts`: `GET /users/me/data-retention`, placed ahead of the admin routes,
+  which were previously the only retention surface this app exposed (`ensureAdmin` everywhere else). It calls
+  `resolveAuthenticatedUserId` then `getRetentionPolicies(db)` and returns the disclosure plus
+  `source: 'retention_policy'`. No edit to `index.ts` — the route module is already registered there.
+- `backend/api/src/lib/retentionEngine.ts`: `RetentionPolicy.legalBasis?: string | null`, because the column
+  is nullable and pretending otherwise forced the test to invent a value.
+
+**Frontend — the screen reads it, with the same discipline as its other real reads.**
+
+- `frontend/src/services/retentionApi.ts` (new): `fetchDataRetentionSchedule()`, defensively normalised,
+  inventing no numbers, passing `source` through verbatim so a screen can decide whether to trust it.
+- `frontend/src/screens/DataPrivacyScreen.tsx` rewritten (421 lines, each component inside the house 400-line
+  limit): `DataRetentionSection` renders the schedule with loading, error-with-retry, an explicit empty state
+  ("No automatic expiry is configured"), rows for rules reported as unusable, and a row naming a data class
+  the app has no plain-language label for — shown rather than hidden. The invented paragraph is gone. Backup
+  expiry is its own row, because the sweep does not reach backups and erasing an account does not reach a
+  backup until that copy expires.
+- The screen's own five-category list (`DATA_CATEGORIES`, with legacy icon names `profile`, `cart`, `chat`,
+  `location`, `card`, and labels that disagreed with the export screen — "Payments" vs "Payment methods") was
+  removed. The screen now renders `DATA_EXPORT_GROUPS`, the same eight groups the export screen describes, so
+  the journey says one thing about a person's data.
+- Control rows are purpose-led in the Depop pattern: each has an explanation of what it does, not just a name
+  ("Records of which parts of the app you used, attributed to your account. Kept for the period listed under
+  Data retention."). Sharing names the recipient and the limit instead of a generic third-party sentence ("A
+  carrier is given what it needs to deliver an item. A payout provider is given what it needs to pay you.
+  Thryftverse does not sell your personal data.").
+- Reused copy instead of writing new copy where it already existed: `settings.rows.deleteAccount`,
+  `settings.rows.privacyPolicy`, `settings.rows.termsOfService`, `settings.toast.unableOpenLink`,
+  `common:buttons.retry`, `settings.accessibility.deleteAccountHint`. The literal `'Unable to open link'` in a
+  toast call is gone.
+
+**Copy.** 65 new keys under `settings.dataPrivacy` and `settings.dataRetention`, including labels and
+one-line descriptions for all nine seeded data classes — each of those exists exactly because the migration
+seeds it, and none exists for a class the registry has no rule for. The day counts are one sentence per
+outcome (`keptThenAnonymised_one/_other`, `keptThenDeleted_one/_other`, `backupDetail_one/_other`) rather
+than fragments the code joined, so no locale has to reassemble a sentence. The three new plural bases are
+registered in `pluralFormCompleteness.test.ts`'s `AWAITING_THEIR_SCREEN` with the reason named: the privacy
+journey's translation pass is a unit of work, not one sentence at a time.
+
+### Measurements
+
+- Backend: `dataRetentionDisclosure.test.ts` 8/8, and 14/14 with `dataExportRecordCounts.test.ts`, exit 0.
+  `npm run typecheck` in `backend/api`: 0 errors (the `legalBasis` widening that had produced one TS222 was
+  re-verified after the change).
+- Frontend: `dataPrivacyJourneyContract.test.ts` 24 tests; 160 tests green across the privacy contract,
+  export contract, plural forms, `settingsRouteLedger` and `settings01InformationArchitecture`; 236 green when
+  `brandContract` and `ageGateLocalisation` are included. Exit 0.
+- `npm run typecheck` in `frontend`: 1 error, unchanged and foreign —
+  `src/screens/AIPhotoEnhancementScreen.tsx(563,21): error TS2769`, present before this round.
+- eslint on the rewritten screen: exit 0, 0 errors, 0 `react-native-a11y/has-accessibility-hint` warnings, no
+  `max-lines-per-function` warning (unlike `DataExportScreen.tsx`, which this repo carries at 468). The 60
+  `i18next/no-literal-string` warnings it does produce are the house norm: `SettingsScreen.tsx`, untouched
+  this round, produces the same class, and `DataExportScreen.tsx` produces 90.
+- `check:icons` (1321 files, 2262 icon usages), `check:residue`, `check:brand`, `a11y:gate --strict-contrast`:
+  all exit 0.
+- i18n usage gate: still 74 unresolvable calls, byte-identical to the count carried before this round, none
+  of them in a privacy file; 42 runtime-built keys (was 40) — the two additions are the per-class label
+  lookups, which are covered by a test that compares them against the seeded registry rather than left as an
+  unjudged number.
+- i18n parity: 40,936 missing across 12 locales, up from 40,156. The increase is 780, which is exactly 65 new
+  keys × 12 locales, and the parity report itself lists 780 lines naming `settings.dataPrivacy.*` or
+  `settings.dataRetention.*`. English-only copy is acceptable here only because the widening is measured and
+  attributed; it is not a reason to stop.
+- Commit `baa1c125`, 9 files, +897/−126. `frontend/src/i18n/locales/en.json` is a shared file and another
+  lane had 21 uncommitted keys in it (`photoEnhance.compare.*` renamed to `photoEnhance.compareView.*`, plus
+  `common.mediaUpload.processing`). Rather than carry them, the commit staged a constructed blob — HEAD's
+  bytes plus this round's block, spliced textually — so the catalogue shows a pure +89 insertion and that
+  rename stays with its own lane. Verified after the commit: HEAD's key set against the working file differs
+  by exactly those 21 keys, and `addedByThisRound` is 0.
+- Line-count reconciliation done before trusting my own rewrite: HEAD's file measured 275 text lines against a
+  291-line read earlier, which is the 16 blank lines `Measure-Object -Line` does not count. 291 − 123 + 253 =
+  421 = the file as written, so no other lane's work was overwritten.
+- The three external links are unchanged from HEAD (`/cookies`, `/privacy`, `/terms`) and match what
+  `components/settings/SettingsHelpLegalSection.tsx` uses.
+
+### Not verified, stated plainly
+
+- `GET /users/me/data-retention` has not been called over HTTP. The API and its database are deliberately not
+  running (no Docker, per standing instruction). What is proven is the builder's behaviour under test and a
+  source guard that the route resolves an authenticated user and calls `getRetentionPolicies(db)`. The route
+  registration itself rests on `index.ts` already mounting this module. A live round-trip is still owed.
+- No device look. Long translated retention sentences inside `SettingsRow`'s fixed row layout are unverified,
+  which matters more than usual because these subtitles are longer than the ones the screen used before.
+- The seeded legal bases are UK-GDPR-worded. The screen passes them through verbatim into each row's
+  accessibility label and shows them nowhere visually. For a non-UK reader that is a legal text with no
+  jurisdiction framing, and a layout decision rather than a policy one. The honest options are a jurisdiction
+  header on the section or a per-market variant, neither invented this round.
+- `listings_soft_deleted` and `media_assets_deleted` are mapped in `DATA_CLASS_MAP` with no seeded policy row.
+  Either they are covered elsewhere (`runMediaGarbageCollection`) or they are an unenforced class. This round
+  did not determine which.
+- `DeleteAccountScreen.tsx` still tells a person their data "will be anonymized and retained" in its own
+  words. It has not been pointed at the same disclosure.
+- The jurisdiction-specific commerce-record windows in `countryCapabilities.ts` (2555 / 2190 / 1825 days) are
+  not exposed by the endpoint. The schedule shown is the sweep's, which is the part the app enforces
+  automatically; the order-and-dispute windows are still prose elsewhere.
+- The 12 known backend unit failures in offers/seller-presence/`offerChatCards`, the 10 `# SKIP` integration
+  tests, the 30 unguarded money-path mutation routes, `POST /auth/signup` → 403 at
+  `backend/api/src/routes/auth.ts:760` blocking authenticated device journeys, and the 37 hard-coded `'en-GB'`
+  date/number sites are untouched by this round.
+
+### Next, in order
+
+1. `PrivacySettingsScreen.tsx` — 27 rows of visible copy bypassing the `t()` it already has
+   (`SAFETY_TIPS`, `postureItems`, `"${activeCount} of ${postureItems.length} protections active"`, section
+   titles, a raw `Retry` label, holiday-mode fallbacks, six toast strings). It reaches the `settings`
+   namespace and has keys within reach that it does not call, which the usage gate names directly.
+2. One canonical legal-link module in the house's existing convention (`src/domain/verification.ts` already
+   exports `VERIFICATION_GUIDE_URL`): today `https://thryftverse.com/terms` and `/privacy` are literal in
+   `DataPrivacyScreen.tsx`, `SettingsHelpLegalSection.tsx` and `AboutScreen.tsx`, and the same two rows are
+   hand-rolled in two places with two different icon spellings (`icon="document-text-outline"` vs the house
+   `glyph="privacy-document"`). Reuse the existing component or the shared constants, not a third spelling.
+3. Point `DeleteAccountScreen.tsx:328` at the same disclosure, so "anonymized and retained" stops being a
+   second account of the same policy.
+4. Re-sign-instead-of-re-export for an expired data export, and counts on
+   `GET /users/me/export/:requestId`, which currently returns no numbers at all.
+5. `backend/api/src/index.ts` still hand-lists a 13-entry `payload.records` map (`:17226-17238`) where
+   `summariseExportRecords` already exists. Deliberately not touched here: that file is in another lane, with
+   561 other paths differing from HEAD.
+6. A device pass on this journey in en, ar and ja: the retention rows, the export screen, the feed banner
+   from round 53, the age gate, and the launcher label.
