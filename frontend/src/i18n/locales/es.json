@@ -2121,5 +2121,13 @@
       "resentConfirm": "Enlace de restablecimiento reenviado. Revisa tu bandeja de entrada y la carpeta de spam.",
       "resendFailed": "Ahora mismo no hemos podido reenviarlo. Inténtalo de nuevo en un momento."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} miembro",
+      "addedCount_one": "{{count}} miembro añadido",
+      "totalCount_other": "{{count}} miembros",
+      "addedCount_other": "{{count}} miembros añadidos"
+    }
   }
 }

@@ -2121,5 +2121,13 @@
       "resentConfirm": "Link de redefinição reenviado. Verifique sua caixa de entrada e a pasta de spam.",
       "resendFailed": "Não foi possível reenviar agora. Tente novamente em instantes."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} membro",
+      "addedCount_one": "{{count}} membro adicionado",
+      "totalCount_other": "{{count}} membros",
+      "addedCount_other": "{{count}} membros adicionados"
+    }
   }
 }

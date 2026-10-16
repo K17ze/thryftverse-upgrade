@@ -54,6 +54,7 @@ declare module 'i18next' {
       walletFx: (typeof flattenedResources)['walletFx'];
       closet: (typeof flattenedResources)['closet'];
       auth: (typeof flattenedResources)['auth'];
+      groups: (typeof flattenedResources)['groups'];
     };
   }
 }

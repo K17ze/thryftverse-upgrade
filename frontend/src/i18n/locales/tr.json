@@ -2121,5 +2121,13 @@
       "resentConfirm": "Sıfırlama bağlantısı yeniden gönderildi. Gelen kutunuzu ve spam klasörünüzü kontrol edin.",
       "resendFailed": "Şu anda yeniden gönderilemedi. Bir süre sonra tekrar deneyin."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} üye",
+      "addedCount_one": "{{count}} üye eklendi",
+      "totalCount_other": "{{count}} üye",
+      "addedCount_other": "{{count}} üye eklendi"
+    }
   }
 }

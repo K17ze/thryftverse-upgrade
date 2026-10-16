@@ -2576,5 +2576,98 @@
       "resentConfirm": "Reset link resent. Check your inbox and spam folder.",
       "resendFailed": "Unable to resend right now. Try again in a moment."
     }
+  },
+  "groups": {
+    "info": {
+      "notFound": "Group not found"
+    },
+    "members": {
+      "title": "Members",
+      "totalCount_one": "{{count}} member",
+      "totalCount_other": "{{count}} members",
+      "searchPlaceholder": "Search members",
+      "viewProfileA11y": "View profile for {{name}}",
+      "longPressHint": "Long press for member actions",
+      "youCreator": "You · Creator",
+      "creator": "Creator",
+      "you": "You",
+      "unknownUser": "Member",
+      "addMembers": "Add members",
+      "emptySearch": "No members found",
+      "roles": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "member": "Member"
+      },
+      "actions": {
+        "promote": "Promote to admin",
+        "demote": "Demote to member",
+        "remove": "Remove member",
+        "transfer": "Transfer ownership"
+      },
+      "removeTitle": "Remove member?",
+      "removeMessage": "Remove {{name}} from this group?",
+      "removeConfirm": "Remove",
+      "removeA11y": "Remove {{name}} from group",
+      "removed": "Member removed",
+      "removeFailed": "Could not remove member. Try again.",
+      "promoteTitle": "Promote to admin?",
+      "promoteMessage": "{{name}} will be able to manage members, edit group info, and remove others.",
+      "promoteConfirm": "Promote",
+      "promoted": "{{name}} is now an admin.",
+      "promoteFailed": "Could not promote member.",
+      "demoteTitle": "Demote admin?",
+      "demoteMessage": "{{name}} will no longer have admin privileges.",
+      "demoteConfirm": "Demote",
+      "demoted": "{{name}} is now a member.",
+      "demoteFailed": "Could not demote member.",
+      "transferTitle": "Transfer ownership?",
+      "transferMessage": "You will no longer be the owner. {{name}} will become the new group owner and have full control.",
+      "transferConfirm": "Transfer",
+      "transferred": "Ownership transferred to {{name}}.",
+      "transferFailed": "Could not transfer ownership.",
+      "leaveTitle": "Leave group?",
+      "leaveMessage": "You will be removed from this group on all devices. Other members will keep their copy.",
+      "leaveConfirm": "Leave group",
+      "leaveShort": "Leave",
+      "left": "You left the group",
+      "leaveFailed": "Could not leave group. Try again.",
+      "authRequired": "Authentication required",
+      "searchFailed": "Could not search for people. Try again.",
+      "addedCount_one": "{{count}} member added",
+      "addedCount_other": "{{count}} members added",
+      "addFailed": "Could not add members. Try again."
+    },
+    "permissions": {
+      "title": "Group permissions",
+      "intro": "Owners and admins retain access. Changes apply to the whole group.",
+      "readOnlyNotice": "You can review these settings, but only an owner or admin can change them.",
+      "offlineNotice": "Offline — reconnect to change permissions.",
+      "loadingA11y": "Loading group permissions",
+      "loadFailed": "Could not load group permissions",
+      "loadFailedOfflineSub": "You are offline. Reconnect to view and change group permissions.",
+      "loadFailedSub": "Check your connection, then try again.",
+      "updated": "Permission updated",
+      "updateFailed": "Could not update this permission",
+      "updateUnknown": "Could not confirm the change. Check your connection and try again.",
+      "scope": {
+        "everyone": "Everyone",
+        "adminsOnly": "Admins only"
+      },
+      "items": {
+        "editGroupInfo": {
+          "title": "Edit group info",
+          "description": "Change the name, description and group photo."
+        },
+        "sendMessages": {
+          "title": "Send messages",
+          "description": "Choose whether the group is collaborative or announcement-only."
+        },
+        "addMembers": {
+          "title": "Add and invite members",
+          "description": "Add people directly or create a group invite link."
+        }
+      }
+    }
   }
 }

@@ -2121,5 +2121,13 @@
       "resentConfirm": "Link erneut gesendet. Schau in dein Postfach und den Spam-Ordner.",
       "resendFailed": "Erneuter Versand gerade nicht möglich. Versuche es gleich noch einmal."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} Mitglied",
+      "addedCount_one": "{{count}} Mitglied hinzugefügt",
+      "totalCount_other": "{{count}} Mitglieder",
+      "addedCount_other": "{{count}} Mitglieder hinzugefügt"
+    }
   }
 }

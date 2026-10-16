@@ -2116,5 +2116,11 @@
       "resentConfirm": "Tautan reset dikirim ulang. Periksa kotak masuk dan folder spam Anda.",
       "resendFailed": "Kami tidak dapat mengirim ulang saat ini. Coba lagi sebentar lagi."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_other": "{{count}} anggota",
+      "addedCount_other": "{{count}} anggota ditambahkan"
+    }
   }
 }

@@ -2,6 +2,10 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageCode: 'en', languageTag: 'en-GB' }],
+}));
+
 /**
  * Audit 2026-09-28, findings 23 + 24:
  *  - Portfolio partial state: visible retry wired to pull-to-refresh, no
@@ -143,6 +147,7 @@ import { PortfolioPartialBanner } from '../components/portfolio/PortfolioPartial
 import { usePortfolioData } from '../hooks/portfolio/usePortfolioData';
 import PortfolioScreen from '../screens/PortfolioScreen';
 import GroupPermissionsScreen from '../screens/GroupPermissionsScreen';
+import '../i18n/i18n';
 
 function render(element: React.ReactElement) {
   let tree!: TestRenderer.ReactTestRenderer;

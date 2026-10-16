@@ -2121,5 +2121,13 @@
       "resentConfirm": "रीसेट लिंक दोबारा भेज दिया गया। अपना इनबॉक्स और स्पैम फ़ोल्डर जाँचें।",
       "resendFailed": "अभी दोबारा भेजने में असमर्थ। कुछ देर बाद कोशिश करें।"
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} सदस्य",
+      "addedCount_one": "{{count}} सदस्य जोड़ा गया",
+      "totalCount_other": "{{count}} सदस्य",
+      "addedCount_other": "{{count}} सदस्य जोड़े गए"
+    }
   }
 }

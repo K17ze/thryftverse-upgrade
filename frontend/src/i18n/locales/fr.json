@@ -2121,5 +2121,13 @@
       "resentConfirm": "Lien de réinitialisation renvoyé. Vérifiez votre boîte de réception et votre dossier de courriers indésirables.",
       "resendFailed": "Renvoi impossible pour le moment. Réessayez dans un instant."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} membre",
+      "addedCount_one": "{{count}} membre ajouté",
+      "totalCount_other": "{{count}} membres",
+      "addedCount_other": "{{count}} membres ajoutés"
+    }
   }
 }

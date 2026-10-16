@@ -2116,5 +2116,11 @@
       "resentConfirm": "재설정 링크를 다시 보냈습니다. 받은 편지함과 스팸 폴더를 확인하세요.",
       "resendFailed": "지금 다시 보낼 수 없습니다. 잠시 후 다시 시도하세요."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_other": "멤버 {{count}}명",
+      "addedCount_other": "멤버 {{count}}명을 추가했습니다"
+    }
   }
 }

@@ -2136,5 +2136,19 @@
       "resentConfirm": "أُعيد إرسال الرابط. تحقق من بريدك ومن مجلد الرسائل غير المرغوب فيها.",
       "resendFailed": "تعذر إعادة الإرسال الآن. حاول بعد قليل."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "عضو واحد",
+      "addedCount_one": "تمت إضافة عضو واحد",
+      "totalCount_two": "عضوان",
+      "addedCount_two": "تمت إضافة عضوين",
+      "totalCount_few": "{{count}} أعضاء",
+      "addedCount_few": "تمت إضافة {{count}} أعضاء",
+      "totalCount_many": "{{count}} عضوًا",
+      "addedCount_many": "تمت إضافة {{count}} عضوًا",
+      "totalCount_other": "{{count}} عضو",
+      "addedCount_other": "تمت إضافة {{count}} عضو"
+    }
   }
 }

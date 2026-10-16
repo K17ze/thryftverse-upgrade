@@ -2116,5 +2116,11 @@
       "resentConfirm": "重置链接已重新发送。请检查收件箱和垃圾邮件文件夹。",
       "resendFailed": "目前无法重新发送。请稍后再试。"
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_other": "{{count}} 位成员",
+      "addedCount_other": "已添加 {{count}} 位成员"
+    }
   }
 }

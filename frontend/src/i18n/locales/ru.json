@@ -2131,5 +2131,17 @@
       "resentConfirm": "Ссылка отправлена повторно. Проверьте входящие и папку «Спам».",
       "resendFailed": "Не удалось отправить ссылку повторно. Попробуйте через минуту."
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_one": "{{count}} участник",
+      "addedCount_one": "Добавлен {{count}} участник",
+      "totalCount_few": "{{count}} участника",
+      "addedCount_few": "Добавлено {{count}} участника",
+      "totalCount_many": "{{count}} участников",
+      "addedCount_many": "Добавлено {{count}} участников",
+      "totalCount_other": "{{count}} участника",
+      "addedCount_other": "Добавлено {{count}} участника"
+    }
   }
 }

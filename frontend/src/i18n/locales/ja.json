@@ -2116,5 +2116,11 @@
       "resentConfirm": "リセットリンクを再送しました。受信トレイと迷惑メールフォルダを確認してください。",
       "resendFailed": "現在は再送できません。しばらくしてからもう一度お試しください。"
     }
+  },
+  "groups": {
+    "members": {
+      "totalCount_other": "メンバー{{count}}人",
+      "addedCount_other": "{{count}}人のメンバーを追加しました"
+    }
   }
 }
