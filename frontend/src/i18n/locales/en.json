@@ -414,6 +414,95 @@
     }
   },
   "settings": {
+    "dataPrivacy": {
+      "title": "Data & privacy",
+      "syncBanner": "These choices are saved to your Thryftverse account, so they hold on every device you sign in on.",
+      "yourDataTitle": "Your data",
+      "yourDataDescription": "The groups of your data Thryftverse holds. Everything in them is included when you download a copy.",
+      "rightsTitle": "Your data rights",
+      "downloadTitle": "Download your data",
+      "downloadDetail": "A copy of everything listed above, prepared as a file you can keep.",
+      "controlsTitle": "Privacy controls",
+      "controlsDescription": "Each one is stored with your account. Changing it here changes it everywhere.",
+      "adsTitle": "Personalised advertising",
+      "adsDetail": "Lets Thryftverse use what you view and what you buy to decide what it shows you.",
+      "analyticsTitle": "Usage analytics",
+      "analyticsDetail": "Records of which parts of the app you used, attributed to your account. Kept for the period listed under Data retention.",
+      "recommendationsTitle": "Recommendation personalisation",
+      "recommendationsDetail": "Lets Thryftverse order what you see using what you view, save and buy.",
+      "sharingTitle": "Sharing with partners",
+      "sharingDetail": "Anonymised, aggregate records shared with partners. Turning this off does not affect an order.",
+      "sharingNote": "A carrier is given what it needs to deliver an item. A payout provider is given what it needs to pay you. Thryftverse does not sell your personal data.",
+      "cookiePreferencesTitle": "Cookie preferences",
+      "cookiePolicyTitle": "Cookie policy",
+      "cookiePolicyDetail": "How Thryftverse uses cookies and storage on this device.",
+      "accountTitle": "Account",
+      "accountDescription": "Deletion is permanent. Open orders, disputes or payouts may need to be resolved first.",
+      "deleteDetail": "See exactly what would be removed, then confirm.",
+      "legalTitle": "Legal"
+    },
+    "dataRetention": {
+      "title": "Data retention",
+      "intro": "Every period here is a rule the app enforces on a schedule, read from the server as it is configured.",
+      "keptThenAnonymised_one": "Kept for {{count}} day, then anonymised.",
+      "keptThenAnonymised_other": "Kept for {{count}} days, then anonymised.",
+      "keptThenDeleted_one": "Kept for {{count}} day, then deleted.",
+      "keptThenDeleted_other": "Kept for {{count}} days, then deleted.",
+      "noLegalBasis": "No legal basis recorded for this rule.",
+      "classes": {
+        "chat_messages": {
+          "title": "Messages",
+          "detail": "Message text and metadata from your conversations."
+        },
+        "support_transcripts": {
+          "title": "Support conversations",
+          "detail": "What you told Thryftverse support and what they replied."
+        },
+        "support_agent_runs": {
+          "title": "Automated support runs",
+          "detail": "Working records from automated support assistance."
+        },
+        "ai_usage_events": {
+          "title": "AI features used",
+          "detail": "Which AI features you used, and when."
+        },
+        "analytics_events": {
+          "title": "Usage analytics",
+          "detail": "Which parts of the app you used."
+        },
+        "notification_events": {
+          "title": "Notifications sent",
+          "detail": "Records of notifications Thryftverse sent you."
+        },
+        "user_sessions": {
+          "title": "Sign-in sessions",
+          "detail": "Devices signed in to your account."
+        },
+        "password_reset_tokens": {
+          "title": "Password reset links",
+          "detail": "One-time links used to change a password."
+        },
+        "catalog_import_raw": {
+          "title": "Catalogue import working data",
+          "detail": "Source material Thryftverse imported while building listings. Not data you entered."
+        }
+      },
+      "backupTitle": "Backups",
+      "backupDetail_one": "Encrypted copies of the whole database are kept for {{count}} day. Erasing your account is not applied to a backup until that copy expires.",
+      "backupDetail_other": "Encrypted copies of the whole database are kept for {{count}} days. Erasing your account is not applied to a backup until that copy expires.",
+      "unnamedTitle": "A rule this app has not named",
+      "unnamedDetail": "The schedule includes a rule for {{name}} that this app has no plain-language label for yet.",
+      "invalidTitle": "A retention rule is not usable",
+      "invalidDetail": "The rule for {{name}} has a period the app cannot act on, so nothing is being enforced for it.",
+      "loadingTitle": "Loading your retention schedule",
+      "errorTitle": "Could not load the retention schedule",
+      "errorBody": "These periods are the ones the app enforces, so they are read from the server rather than written into it.",
+      "emptyTitle": "No automatic expiry is configured",
+      "emptyDetail": "Nothing is currently set to be deleted or anonymised on a schedule.",
+      "rowHint": "Reads out how long this data is kept and what happens to it when that period ends.",
+      "backupHint": "Explains when a backup that still contains your data is itself discarded.",
+      "retryHint": "Loads the retention rules the app enforces."
+    },
     "dataExport": {
       "title": "Download my data",
       "includedTitle": "What's included",

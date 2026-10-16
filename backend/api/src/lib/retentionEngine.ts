@@ -29,7 +29,12 @@ export interface RetentionPolicy {
   dataClass: string;
   ttlDays: number;
   action: 'anonymise' | 'delete';
-  legalBasis?: string;
+  /**
+   * `retention_policy.legal_basis` is a nullable column. The type used to say `string`, which meant a
+   * policy with no recorded basis could only be represented by hiding the absence — and any reader of the
+   * type had to guess whether "missing" meant the column was null or simply unread.
+   */
+  legalBasis?: string | null;
 }
 
 interface DataClassMapping {

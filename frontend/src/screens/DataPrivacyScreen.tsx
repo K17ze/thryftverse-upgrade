@@ -1,40 +1,50 @@
 /**
- * DataPrivacyScreen — GDPR-aligned data privacy control surface.
+ * DataPrivacyScreen — the entry point of the privacy journey.
  *
- * Explains what data is collected, offers data export (GDPR portability) and
- * deletion, exposes privacy controls (personalised ads, analytics,
- * recommendation personalisation), and documents retention and third-party
- * sharing policies with opt-outs.
+ * What changed here, and why it matters more than the wording:
  *
- * Per AGENTS.md §11 (Truthful UI): every action row navigates to a real
- * screen or performs a real toggle. Explanatory text is truthful about what
- * each action does. The export/delete rows route to the canonical
- * DataExportScreen and DeleteAccountScreen rather than duplicating logic.
+ * This screen used to describe retention in prose it wrote for itself — "removed within 30 days", "tax
+ * records for 7 years", "open dispute plus 90 days". The application has a real retention regime:
+ * `retention_policy` rows with a period, an outcome (anonymise or delete) and a legal basis, read daily
+ * by the sweep in backend/api/src/lib/retentionEngine.ts and logged for Art. 30. Those rules run from 1
+ * day to 730 days depending on what the data is, and lib/countryCapabilities.ts holds different commerce
+ * retention per jurisdiction (2555 days for the US and UK, 2190 for the EU, 1825 for India, China and the
+ * Middle East). The screen's paragraph matched none of it, which means a legal claim was being invented
+ * in three places and shown in every market.
  *
- * Design (per AGENTS.md §4):
- * - Flat composition, hairline separators, no card-on-card
- * - One dominant panel (the "Your data" explanation block)
- * - Max two non-avatar radius sizes (Radius.md for blocks, Radius.lg for hero)
- * - Max three type sizes per viewport (title, body, caption)
- * - All colors via useAppTheme(), all geometry via design tokens
+ * So the retention section now renders the schedule the server enforces, through
+ * GET /users/me/data-retention, with the same loading and failure discipline as every other real read on
+ * this screen. If the schedule cannot be fetched, the screen says so and offers a retry; it does not fall
+ * back to a paragraph someone typed here.
  *
- * State coverage (per AGENTS.md §14):
- * - Populated: full control set
- * - Disabled: toggles reflect real preference state
+ * Two other claims were checked against the code before being rewritten: the toggle controls really are
+ * stored server-side (user_privacy_consents, via /users/me/consent), which is what makes the "applies on
+ * every device" line true; and "anonymous usage data" was not — analytics_events carries actor_user_id, so
+ * usage records are attributed to an account and the copy now says that.
+ *
+ * The category list is no longer this screen's own. It is the same eight groups the export screen shows,
+ * from frontend/src/lib/dataExportGroups.ts, so the journey says one thing about a person's data.
  */
 
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useSettingsPreferences } from '../context/SettingsPreferencesContext';
-import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
+import { AppButton } from '../components/ui/AppButton';
+import { DATA_EXPORT_GROUPS } from '../lib/dataExportGroups';
+import {
+  fetchDataRetentionSchedule,
+  type DataRetentionItem,
+  type DataRetentionSchedule,
+} from '../services/retentionApi';
 import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
@@ -42,19 +52,162 @@ import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DataPrivacy'>;
 
-const DATA_CATEGORIES = [
-  { icon: 'profile', label: 'Profile', description: 'Username, display name, bio, avatar' },
-  { icon: 'bag-handle-outline', label: 'Listings', description: 'Items you have listed for sale' },
-  { icon: 'cart', label: 'Orders', description: 'Order history' },
-  { icon: 'chat', label: 'Messages', description: 'Conversations and message metadata' },
-  { icon: 'location', label: 'Addresses', description: 'Saved delivery addresses' },
-  { icon: 'card', label: 'Payments', description: 'Saved cards and bank accounts' },
-];
+type Translate = ReturnType<typeof useAppTranslation>['t'];
+
+type ScheduleState = 'loading' | 'ready' | 'error';
+
+/**
+ * The retention schedule, read from the server as it is configured.
+ *
+ * Kept in its own component so this screen stays inside the house limit for one component, and so the
+ * rules about what a person may be told live in one place: a rule the app has no name for is still
+ * shown, a rule with an unusable period is reported, and nothing is filled in when the fetch fails.
+ */
+function DataRetentionSection({ ts, styles }: { ts: Translate; styles: ReturnType<typeof createStyles> }) {
+  const [state, setState] = useState<ScheduleState>('loading');
+  const [schedule, setSchedule] = useState<DataRetentionSchedule | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    setState('loading');
+    try {
+      const result = await fetchDataRetentionSchedule();
+      if (!mountedRef.current) return;
+      setSchedule(result);
+      setState('ready');
+    } catch {
+      if (!mountedRef.current) return;
+      setSchedule(null);
+      setState('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const labelled = useMemo(() => {
+    if (!schedule) return [];
+    return schedule.items.map((item: DataRetentionItem) => {
+      const title = ts(`dataRetention.classes.${item.dataClass}.title`, { defaultValue: '' });
+      const detail = ts(`dataRetention.classes.${item.dataClass}.detail`, { defaultValue: '' });
+      const named = title.length > 0;
+      const sentence =
+        item.action === 'anonymise'
+          ? ts('dataRetention.keptThenAnonymised', { count: item.ttlDays })
+          : ts('dataRetention.keptThenDeleted', { count: item.ttlDays });
+
+      return {
+        item,
+        named,
+        title: named ? title : ts('dataRetention.unnamedTitle'),
+        detail: named ? detail : ts('dataRetention.unnamedDetail', { name: item.dataClass }),
+        sentence,
+        legalBasis: item.legalBasis ?? ts('dataRetention.noLegalBasis'),
+      };
+    });
+  }, [schedule, ts]);
+
+  const warnings = schedule?.warnings ?? [];
+
+  const rows = labelled.map((row, index) => (
+    <SettingsRow
+      key={row.item.dataClass}
+      icon="clock"
+      title={row.title}
+      subtitle={`${row.detail} ${row.sentence}`}
+      isFirst={index === 0}
+      isLast={index === labelled.length - 1 && warnings.length === 0}
+      accessibilityLabel={`${row.title}. ${row.detail} ${row.sentence} ${row.legalBasis}`}
+      accessibilityHint={ts('dataRetention.rowHint')}
+    />
+  ));
+
+  const warningRows = warnings.map((warning, index) => (
+    <SettingsRow
+      key={`warning-${warning.dataClass}-${warning.reason}`}
+      icon="alert-circle-outline"
+      title={ts('dataRetention.invalidTitle')}
+      subtitle={ts('dataRetention.invalidDetail', { name: warning.dataClass })}
+      isFirst={labelled.length === 0 && index === 0}
+      isLast={index === warnings.length - 1}
+    />
+  ));
+
+  const backupUsable = typeof schedule?.backupRetentionDays === 'number' && schedule.backupRetentionDays > 0;
+  const scheduleIsTrustworthy = schedule !== null && schedule.source === 'retention_policy';
+
+  return (
+    <View>
+      <SettingsSection title={ts('dataRetention.title')} description={ts('dataRetention.intro')} noCard>
+        {state === 'loading' ? (
+          <FlagshipState variant="loading" title={ts('dataRetention.loadingTitle')} />
+        ) : null}
+
+        {state === 'error' || (state === 'ready' && !scheduleIsTrustworthy) ? (
+          <>
+            <FlagshipState
+              variant="error"
+              title={ts('dataRetention.errorTitle')}
+              subtitle={ts('dataRetention.errorBody')}
+            />
+            <View style={styles.retryWrap}>
+              <AppButton
+                title={ts('common:buttons.retry')}
+                variant="secondary"
+                size="sm"
+                onPress={() => void load()}
+                accessibilityHint={ts('dataRetention.retryHint')}
+              />
+            </View>
+          </>
+        ) : null}
+
+        {state === 'ready' && scheduleIsTrustworthy ? (
+          <>
+            {rows}
+            {warningRows}
+            {labelled.length === 0 && warnings.length === 0 ? (
+              <SettingsRow
+                icon="clock"
+                title={ts('dataRetention.emptyTitle')}
+                subtitle={ts('dataRetention.emptyDetail')}
+                isFirst
+                isLast
+              />
+            ) : null}
+            {backupUsable ? (
+              <SettingsRow
+                icon="clock"
+                title={ts('dataRetention.backupTitle')}
+                subtitle={ts('dataRetention.backupDetail', { count: schedule.backupRetentionDays })}
+                isFirst={labelled.length === 0 && warnings.length === 0}
+                isLast
+                accessibilityLabel={`${ts('dataRetention.backupTitle')}. ${ts('dataRetention.backupDetail', {
+                  count: schedule.backupRetentionDays,
+                })}`}
+                accessibilityHint={ts('dataRetention.backupHint')}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </SettingsSection>
+    </View>
+  );
+}
 
 export default function DataPrivacyScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t: ts } = useAppTranslation('settings');
   const {
     analyticsOptOut,
     setAnalyticsOptOut,
@@ -66,63 +219,60 @@ export default function DataPrivacyScreen({ navigation }: Props) {
     setThirdPartySharing } = useSettingsPreferences();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
-  const handleOpenExternal = async (url: string) => {
+  const handleOpenExternal = useCallback(async (url: string) => {
     try {
       await Linking.openURL(url);
     } catch {
-      show('Unable to open link', 'error');
+      show(ts('toast.unableOpenLink'), 'error');
     }
-  };
+  }, [show, ts]);
 
-  const toggleWithHaptic = (setter: (v: boolean) => void) => (v: boolean) => {
+  const toggleWithHaptic = useCallback((setter: (value: boolean) => void) => (value: boolean) => {
     haptic.selection();
-    setter(v);
-  };
+    setter(value);
+  }, [haptic]);
 
   return (
     <FlagshipScreen
       respectBottomInset
       header={
         <FlagshipHeader
-          title="Data & Privacy"
+          title={ts('dataPrivacy.title')}
           onBack={() => navigation.goBack()}
         />
       }
     >
-      {/* ── Device-local indicator (truthful UI per AGENTS.md §11) ── */}
-      <View
-        style={[styles.syncBanner, { backgroundColor: colors.surfaceAlt }]}
-        accessibilityRole="header"
-        accessibilityLabel="Privacy controls synced to your account"
-      >
+      {/* ── What these controls actually do across devices (AGENTS.md §11: truthful UI) ── */}
+      <View style={[styles.syncBanner, { backgroundColor: colors.surfaceAlt }]}>
         <AppIcon name="info" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
-        <Text style={styles.syncBannerText}>
-          These privacy controls are synced to your account and stay in effect
-          across devices and app restarts.
-        </Text>
+        <Text style={styles.syncBannerText}>{ts('dataPrivacy.syncBanner')}</Text>
       </View>
 
-      {/* ── Your data — flat category rows (no card wrapper) ── */}
-      <SettingsSection title="Your data" noCard>
-        {DATA_CATEGORIES.map((category, i) => (
+      {/* ── Your data — the same groups the export screen describes ── */}
+      <SettingsSection
+        title={ts('dataPrivacy.yourDataTitle')}
+        description={ts('dataPrivacy.yourDataDescription')}
+        noCard
+      >
+        {DATA_EXPORT_GROUPS.map((group, i) => (
           <SettingsRow
-            key={category.label}
-            icon={category.icon}
-            title={category.label}
-            subtitle={category.description}
+            key={group.key}
+            icon={group.icon}
+            title={ts(group.titleKey)}
+            subtitle={ts(group.detailKey)}
             isFirst={i === 0}
-            isLast={i === DATA_CATEGORIES.length - 1}
+            isLast={i === DATA_EXPORT_GROUPS.length - 1}
           />
         ))}
       </SettingsSection>
 
-      {/* ── Data actions — export ── */}
+      {/* ── Data actions — the canonical export flow, not a duplicate of it ── */}
       <View>
-        <SettingsSection title="Your data rights" noCard>
+        <SettingsSection title={ts('dataPrivacy.rightsTitle')} noCard>
           <SettingsRow
             icon="download"
-            title="Download your data"
-            subtitle="Export a copy of your account data (GDPR portability)"
+            title={ts('dataPrivacy.downloadTitle')}
+            subtitle={ts('dataPrivacy.downloadDetail')}
             onPress={() => navigation.navigate('DataExport')}
             isFirst
             isLast
@@ -130,75 +280,62 @@ export default function DataPrivacyScreen({ navigation }: Props) {
         </SettingsSection>
       </View>
 
-      {/* ── Privacy controls ── */}
+      {/* ── Privacy controls — purpose-first wording, stored with the account ── */}
       <View>
-        <SettingsSection title="Privacy controls" noCard>
+        <SettingsSection
+          title={ts('dataPrivacy.controlsTitle')}
+          description={ts('dataPrivacy.controlsDescription')}
+          noCard
+        >
           <SettingsRow
-            icon="notifications"
-            title="Personalised ads"
-            subtitle="Allow us to use your activity to show personalised ads"
+            icon="megaphone-outline"
+            title={ts('dataPrivacy.adsTitle')}
+            subtitle={ts('dataPrivacy.adsDetail')}
             toggleValue={personalizedAds}
             onToggle={toggleWithHaptic(setPersonalizedAds)}
             isFirst
           />
           <SettingsRow
-            icon="analytics"
-            title="Analytics"
-            subtitle="Send anonymous usage data to improve Thryftverse"
+            icon="stats-chart-outline"
+            title={ts('dataPrivacy.analyticsTitle')}
+            subtitle={ts('dataPrivacy.analyticsDetail')}
             toggleValue={!analyticsOptOut}
-            onToggle={(v) => { haptic.selection(); setAnalyticsOptOut(!v); }}
+            onToggle={(value) => {
+              haptic.selection();
+              setAnalyticsOptOut(!value);
+            }}
           />
           <SettingsRow
-            icon="profile"
-            title="Recommendation personalisation"
-            subtitle="Use your activity to personalise product recommendations"
+            icon="bulb-outline"
+            title={ts('dataPrivacy.recommendationsTitle')}
+            subtitle={ts('dataPrivacy.recommendationsDetail')}
             toggleValue={recommendationPersonalization}
             onToggle={toggleWithHaptic(setRecommendationPersonalization)}
-            isLast
           />
-        </SettingsSection>
-      </View>
-
-      {/* ── Data retention ── */}
-      <View>
-        <View style={styles.infoBlock}>
-          <View style={styles.infoHeader}>
-            <AppIcon name="clock" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
-            <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>Data retention</Text>
-          </View>
-          <Text style={[styles.infoBody, { color: colors.textSecondary }]}>
-            We retain your account data for as long as your account is active. After account deletion, personal data is removed within 30 days, except where retention is required by law (e.g. tax records for 7 years). Listing and order data needed for buyer protection is retained for the duration of any open dispute plus 90 days.
-          </Text>
-        </View>
-      </View>
-
-      {/* ── Third-party sharing ── */}
-      <View>
-        <SettingsSection title="Third-party sharing" noCard>
           <SettingsRow
             icon="share"
-            title="Share data with partners"
-            subtitle="Allow anonymised aggregate data sharing with partners"
+            title={ts('dataPrivacy.sharingTitle')}
+            subtitle={ts('dataPrivacy.sharingDetail')}
             toggleValue={thirdPartySharing}
             onToggle={toggleWithHaptic(setThirdPartySharing)}
-            isFirst
             isLast
           />
         </SettingsSection>
         <View style={styles.infoBlock}>
-          <Text style={[styles.infoBody, { color: colors.textSecondary }]}>
-            We share data with shipping carriers and payment processors only to fulfil your orders and payouts. We never sell your personal data. Disabling this toggle stops anonymised aggregate sharing but does not affect order fulfilment.
-          </Text>
+          <Text style={[styles.infoBody, { color: colors.textSecondary }]}>{ts('dataPrivacy.sharingNote')}</Text>
         </View>
       </View>
+
+      {/* ── Data retention — read from the schedule the server enforces ── */}
+      <DataRetentionSection ts={ts} styles={styles} />
 
       {/* ── Cookie preferences ── */}
       <View>
-        <SettingsSection title="Cookie preferences" noCard>
+        <SettingsSection title={ts('dataPrivacy.cookiePreferencesTitle')} noCard>
           <SettingsRow
-            icon="document"
-            title="Cookie policy"
-            subtitle="How we use cookies and local storage"
+            icon="document-text-outline"
+            title={ts('dataPrivacy.cookiePolicyTitle')}
+            subtitle={ts('dataPrivacy.cookiePolicyDetail')}
             onPress={() => void handleOpenExternal('https://thryftverse.com/cookies')}
             isFirst
             isLast
@@ -206,24 +343,23 @@ export default function DataPrivacyScreen({ navigation }: Props) {
         </SettingsSection>
       </View>
 
-      {/* Account deletion is a quiet, deliberate hand-off to the dedicated
-          confirmation flow. It is separated with a hairline rather than a
-          warning card so this utility screen does not visually dramatise or
-          duplicate the irreversible action before the user opts into it. */}
+      {/* Account deletion is a quiet, deliberate hand-off to the dedicated confirmation flow. It is
+          separated with a hairline rather than a warning card so this utility screen does not visually
+          dramatise or duplicate the irreversible action before the person opts into it. */}
       <SettingsSection
-        title="Account"
-        description="Deletion is permanent. Open orders, disputes or payouts may need to be resolved first."
+        title={ts('dataPrivacy.accountTitle')}
+        description={ts('dataPrivacy.accountDescription')}
         noCard
       >
         <View style={[styles.destructiveDivider, { borderTopColor: colors.dangerBorder }]}>
           <SettingsRow
             icon="trash"
-            title="Delete account"
-            subtitle="Review affected data and verify your identity"
+            title={ts('rows.deleteAccount')}
+            subtitle={ts('dataPrivacy.deleteDetail')}
             danger
             onPress={() => navigation.navigate('DeleteAccount')}
-            accessibilityLabel="Delete account"
-            accessibilityHint="Review what will be removed and verify your identity before permanently deleting your account"
+            accessibilityLabel={ts('rows.deleteAccount')}
+            accessibilityHint={ts('accessibility.deleteAccountHint')}
             isFirst
             isLast
           />
@@ -232,16 +368,16 @@ export default function DataPrivacyScreen({ navigation }: Props) {
 
       {/* ── Legal ── */}
       <View>
-        <SettingsSection title="Legal" noCard>
+        <SettingsSection title={ts('dataPrivacy.legalTitle')} noCard>
           <SettingsRow
             icon="lock"
-            title="Privacy Policy"
+            title={ts('rows.privacyPolicy')}
             onPress={() => void handleOpenExternal('https://thryftverse.com/privacy')}
             isFirst
           />
           <SettingsRow
-            icon="document"
-            title="Terms of Service"
+            icon="document-text-outline"
+            title={ts('rows.termsOfService')}
             onPress={() => void handleOpenExternal('https://thryftverse.com/terms')}
             isLast
           />
@@ -272,20 +408,14 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
       marginBottom: Space.md },
-    infoHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-      marginBottom: Space.xs },
-    infoTitle: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: TypographyV2.bodyStrong.fontFamily,
-      letterSpacing: TypographyV2.body.letterSpacing },
     infoBody: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       lineHeight: TypographyV2.meta.lineHeight,
       letterSpacing: TypographyV2.meta.letterSpacing },
+    retryWrap: {
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm },
     destructiveDivider: {
       borderTopWidth: StyleSheet.hairlineWidth } });
 }

@@ -79,9 +79,14 @@ const AWAITING_THEIR_SCREEN = [
   'visualSearch.results.provenanceFilterOnly',
   'visualSearch.results.provenanceHeuristic',
   'visualSearch.results.provenanceSecondary',
-  // Mine, this round: the "Download my data" summary count. Its screen has its copy in English and
-  // is waiting for the translation pass that localises the whole journey, not this one sentence.
+  // The "Download my data" summary count, and the retention schedule the privacy screens now read from
+  // the server. Those screens have their English copy and are waiting for the translation pass that
+  // localises the whole privacy journey as one unit, not for one sentence at a time. Naming that debt is
+  // not the translations arriving.
   'settings.dataExport.instantSummaryRecords',
+  'settings.dataRetention.keptThenAnonymised',
+  'settings.dataRetention.keptThenDeleted',
+  'settings.dataRetention.backupDetail',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>
