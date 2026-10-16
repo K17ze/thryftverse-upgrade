@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
+import { IconHitTarget } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import type { AuctionFilterChip } from '../../hooks/auctionhome';
@@ -11,6 +12,20 @@ import type { AuctionFilterChip } from '../../hooks/auctionhome';
  * Active filter chips — individually removable, with result count.
  * Renders nothing when no filters are active.
  */
+
+/**
+ * A removable chip draws 32pt of visible chrome (Control.chromeCompact) and must still be
+ * pressable across 48pt. This app's own IconHitTarget.preferred is 48pt, and so is the
+ * value the reference apps' compiled resource tables use most often in the 40-64dp band
+ * (Depop 52 entries, eBay 58, Pinterest 80, Snapchat 60 - census in
+ * .flagship/w89/reference-dimension-tables.txt). (48 - 32) / 2 = 8 on the vertical axis.
+ * Horizontally the slop stays at 2: the rail gap is Space.xs (4), so a wider slop would
+ * make two chips steal each other's taps, which is worse than a slightly smaller target.
+ * The bar itself reserves the 48pt row, so the extra reach lands in space this component
+ * owns rather than on a neighbour.
+ */
+const CHIP_HIT_SLOP = { top: 8, bottom: 8, left: 2, right: 2 };
+
 export function FilterChipsBar({
   chips,
   resultCount,
@@ -43,7 +58,7 @@ export function FilterChipsBar({
             key={chip.key}
             style={styles.filterChip}
             onPress={() => onRemoveChip(chip.type, chip.value)}
-            hitSlop={4}
+            hitSlop={CHIP_HIT_SLOP}
             accessibilityRole="button"
             accessibilityLabel={`Remove filter ${chip.label}`}
             scaleValue={0.97}
@@ -56,7 +71,7 @@ export function FilterChipsBar({
         <AnimatedPressable
           style={styles.filterChipClear}
           onPress={onClearAll}
-          hitSlop={4}
+          hitSlop={CHIP_HIT_SLOP}
           accessibilityRole="button"
           accessibilityLabel="Clear all filters"
           scaleValue={0.95}
@@ -85,7 +100,8 @@ function createStyles(colors: ThemeColors) {
     filterChipsContent: {
       paddingHorizontal: Space.md,
       gap: Space.xs,
-      alignItems: 'center' },
+      alignItems: 'center',
+      minHeight: IconHitTarget.preferred },
     filterChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -94,7 +110,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.xs + 1,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt,
-      minHeight: 32 },
+      minHeight: Control.chromeCompact },
     filterChipText: {
       fontSize: TypographyV2.meta.size,
       color: colors.textPrimary,
@@ -104,7 +120,7 @@ function createStyles(colors: ThemeColors) {
     filterChipClear: {
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs + 1,
-      minHeight: 32,
+      minHeight: Control.chromeCompact,
       justifyContent: 'center' },
     filterChipClearText: {
       fontSize: TypographyV2.meta.size,

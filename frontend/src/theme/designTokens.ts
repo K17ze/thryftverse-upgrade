@@ -410,7 +410,7 @@ export const Numeric = {
 // CONTROL GEOMETRY (hit area and visible chrome are deliberately separate)
 // ============================================================================
 export const Control = {
-  /** Minimum practical touch target. This is not the visible button size. */
+  /** 44pt legacy default. In practice it is used as a *visible* box size in around 800 places (minHeight/width), which is the opposite of what this comment claimed. Hit-only decisions now derive from IconHitTarget.preferred (48). Separating the visible-box use from the hit-target use is open debt, recorded in the implementation log. */
   hit: 44,
   /** Compact visible background used only when a control needs containment. */
   chromeCompact: 32,
@@ -421,12 +421,12 @@ export const Control = {
   /** Compact inline glyph. */
   iconCompact: 18,
   /** Extra touch area for a control whose only content is a glyph, so that its
-   *  target reaches `hit` whichever glyph size it draws: (44 - 18) / 2 = 13
+   *  target reaches IconHitTarget.preferred (48) - (48 - 18) / 2 = 15 - and
    *  covers the compact glyph and covers `icon` too. This is for glyph-only
-   *  controls. A control that declares its own 44pt box, or that carries a text
-   *  label and is sized by it, does not need it - padding there overlaps a
-   *  neighbour's own target and makes the neighbouring control harder to hit. */
-  glyphHitSlop: 13 } as const;
+   *  controls. 48 is measured here, not inherited: the reference APKs' compiled
+   *  resource tables use 48dp far more often than 44dp in the 40-64dp band (52,
+   *  58, 80, 60 entries versus 8, 3, 43, 25). A control that declares its own target box, or that is sized by a text label, does not need this - padding overlaps a neighbour and makes it harder to hit. */
+  glyphHitSlop: 15 } as const;
 
 export const Stroke = {
   /** Subtle separators and grouped-list hairlines. */

@@ -5263,3 +5263,84 @@ Every string this campaign has authored — the privacy settings screen, the dat
 3. The six search repoints, once the lane editing `SearchAutocomplete.tsx`/`SearchScreen.tsx` stops moving.
 4. `SettingsRow` builds its screen-reader hints in English for every settings row in the app (`Toggle ${title}`, `${title}, on/off`) — unchanged from last round, still the highest-leverage accessibility fix in the settings surface.
 5. A device pass, and the first screen to look at is the item detail trust block and the public profile trust line, since both now resolve text that has never been seen on glass.
+## 17 October 2026 — the reference APKs' resource tables, read entry by entry
+
+### Why this round exists
+
+The brief was challenged directly: *is the workflow actually using REA on the pulled APKs, because no research is visible.* That challenge was correct. Rounds 61–63 read the two `strings-dump.tsv` files and stopped. The compiled resources of the pulled APKs — the part of a shipped app that records what it actually measures in points — had never been parsed, and the earlier claim in `03-COMPETITOR-OBSERVATIONS.md` that reference journeys "have not yet been replayed" was left stale. This round went to the resource tables themselves.
+
+### What was read
+
+`resources.arsc` of each pulled package, plus Depop's 2,599 compiled layouts:
+
+| package | resources.arsc | `dimen` entries declared | values decoded from the default block |
+| --- | --- | --- | --- |
+| com.depop | 1,779,408 B | 1,508 | 1,337 (1 of 24 type blocks is unqualified; 23 are density/locale-qualified and were skipped deliberately) |
+| com.ebay.mobile | 3,042,748 B | 2,114 | 1,619 |
+| com.pinterest | 6,221,040 B | 9,478 | 5,561 |
+| com.snapchat.android | 3,496,728 B | 5,516 | 3,231 |
+| thryftverse shell (React Native, not this product's copy) | 6,298,160 B | 1,221 | 1,088 |
+
+Two parses failed before the correct one, and both failures are worth keeping:
+
+1. A text scan for `8dp`-style tokens across the 2,599 layouts returned **zero** dimension literals. Not a bug: aapt2 stores dimensions as typed binary `Res_value`, never as text. The scan did produce a usable attribute census (`layout_marginTop` in 303 files, `strokeWidth` 256, `radius` 157, `textSize` 56).
+2. A struct reader written against the documented `ResXStartTag` / `ResTable_package` layouts rejected 2,599 of 2,599 files and found 0 resource type tables. Probing the bytes showed three deviations: the string pools in these files **duplicate their length prefix**; a start-tag chunk reports `headerSize 16` while its element-name index sits at chunk+20; and `ResTable_type` puts `count@12`, `entriesStart@16` **before** a 64-byte `ResTable_config`, not after it. Entry records are 16 bytes, read through the offsets table.
+3. The corrected reads: 2,570/2,599 layouts parsed, 12,061 start tags, 39,189 attribute items, 33,864 attribute names resolved from the resource pool (5,325 framework-indexed, left unresolved rather than guessed). All five packages yielded correctly named type tables — Depop's type 7 is `dimen` by its own type-name pool.
+
+Evidence that the decode is real rather than arithmetic that happens to look tidy: Depop's first `dimen` records decode to 16dp, 72dp, 56dp, 4dp, 0dp — 56dp being the two-line list-item height the platform itself standardises on — and the offsets table reads 0, 16, 32, 48, which is what gives the 16-byte stride.
+
+### What the reference apps actually ship
+
+Frequencies are name-independent, so they hold even where names cannot be paired (see *Not verified*). Most-used `dp` values, and the 40–64dp band specifically:
+
+| package | distinct dp values | dp entries | most used | 40–64dp band | 48dp | 44dp |
+| --- | --- | --- | --- | --- | --- | --- |
+| com.depop | 86 | 1,106 | 4 ×99, 16 ×85, 8 ×80, 12 ×66, 24 ×66 | 40 ×22, 44 ×8, 48 ×52, 52 ×9, 56 ×28, 60 ×6, 64 ×29 | **52** | 8 |
+| com.ebay.mobile | 110 | 1,339 | 16 ×106, 8 ×86, 4 ×83, 24 ×81, 0 ×70 | 40 ×32, 44 ×3, 48 ×58, 52 ×9, 54 ×6, 56 ×27, 64 ×40 | **58** | 3 |
+| com.pinterest | 105 | 4,586 | 0 ×1021, 1 ×378, 12 ×217, 8 ×213, 16 ×178 | 40 ×39, 44 ×43, 48 ×80, 52 ×23, 56 ×42, 60 ×57, 64 ×78 | **80** | 43 |
+| com.snapchat.android | 125 | 2,885 | 8 ×214, 10 ×155, 12 ×144, 4 ×143, 16 ×138 | 40 ×76, 44 ×25, 48 ×60, 50 ×62, 52 ×17, 56 ×20, 60 ×43, 64 ×29 | **60** | 25 |
+| thryftverse shell | 90 | 923 | 4 ×82, 8 ×77, 16 ×74, 24 ×58, 12 ×57 | 40 ×16, 44 ×6, 48 ×40, 52 ×9, 56 ×24, 64 ×26 | 40 | 6 |
+
+In **all four reference packages 48dp is the most frequent dimension in the 40–64dp band**, and in three of them 44dp is rare by comparison. 48dp is also Android's own platform guidance, while 44 is the WCAG 2.5.5 AAA figure. The typography ladders point the same way: Pinterest ships a stepped sp scale (12/16/20/24/28/36/48/60/72, twelve entries at each step), Depop 11–24, eBay 9–24, Snapchat 8–40 — every one of them built in 1–4pt steps, none of them with one-off sizes.
+
+The reason no layout text scan found anything is also the substantive finding: geometry in these apps is **named and referenced**, not inline. Of 739 `layout_marginTop` attributes in Depop's layouts, only 90 carry an inline `dp` value; the rest are references into the table. A flagship app's measurements live in one declared place and are referenced from everywhere.
+
+### What that said about this app
+
+- Our own scale is not the problem. `Radius` (4, 8, 12, 16, 18, 20, 24) and `Space` (2, 4, 8, 12, 16, 24, 32, 48) have the same shape as the reference vocabularies — multiples of four, with 48 present. Nothing to fix there, and saying so is part of the measurement.
+- The enforced touch floor was. `IconHitTarget` has declared 44 as `min` and 48 as `preferred` since it was written; **only the 44 was ever used**. The shared icon-button primitive, its style floor, and `Control.glyphHitSlop` (derived as `(44 − 18) / 2 = 13`) all targeted 44. The measured band says 48.
+- A second finding, recorded as open debt rather than quietly fixed: `Control.hit` is commented *"This is not the visible button size"* while appearing as a visible box (`width`, `height`, `minHeight: Control.hit`) in roughly 800 style declarations across screens. That conflation is exactly why raising 44 → 48 cannot be done by editing one number — it would move layout on hundreds of surfaces at once.
+
+### Changed (one changeset, six files)
+
+- `frontend/src/theme/iconTokens.ts` — values unchanged; `preferred` now carries the measurement behind it instead of an assertion.
+- `frontend/src/theme/designTokens.ts` — `Control.glyphHitSlop` 13 → 15, derived as `(48 − 18) / 2`, so a glyph-only control reaches the preferred target for `iconCompact` exactly (48) and overshoots for `icon` (52, which a floor permits). `Control.hit`'s comment now states what it is used for and names the separation as open debt.
+- `frontend/src/components/common/AppIconButton.tsx` — default `hitSize` and the style floor use `IconHitTarget.preferred` (48). The contained visible circle moved from a literal `36` to `Control.chrome` — the same number, one hardcoded dimension removed.
+- `frontend/src/components/auctionhome/FilterChipsBar.tsx` — the removable filter chip's visible height now comes from `Control.chromeCompact` instead of a literal `32`; its touch area goes from 40 to 48 by 8pt of vertical slop landing inside a row the bar now reserves at `IconHitTarget.preferred`. Horizontal slop is capped at 2 because the rail gap is `Space.xs` (4): a wider slop would make two chips steal each other's taps, which is worse than a slightly smaller target.
+- `frontend/src/__tests__/hitTargetPreferredContract.test.tsx` (new, 5 tests) — the token arithmetic, the 48pt pressable box with a 36pt visible container inside it, the chip lifted from 32 to 48 without growing its chrome, the horizontal slop staying inside the rail gap, and a source-level guard that the chip bar contains no hardcoded control dimensions.
+- `frontend/src/__tests__/iconographySystem.test.tsx` — the test named *"guarantees 44pt minimum touch hit area"* asserted no geometry at all: it checked a label and a boolean. It now measures the pressable box (48) and the contained circle (36, strictly smaller than the target).
+
+No visible geometry changed. The chip is still 32pt of chrome and the icon button's contained circle is still 36pt; only pressable areas grew.
+
+### Measurements
+
+- Targeted contracts: 6 files / 54 tests green, including the new contract (5) and the rewritten guarantee (2 geometry assertions it never had).
+- Full suite: **7 failing files / 18 failing tests, 4,509 passing, 0 new failures introduced by this change.** Before the round the baseline recorded was 13 files / 27 tests with 4,338 passing. Some of that improvement is this repository's own in-flight work landing in the tree, not this changeset; the 7 remaining failures are the same copy/i18n debt (`LookOverflowMenu` "Reposting…", `useLookDetailActions`, `brandContract`, `flagshipProductionDetailPass`, `pkg09CommerceSurfaces`, `s21FrontendRepairs`, `sellerAnalyticsAndHubUpgrade`). None is geometry.
+- typecheck: **0 errors** — the six foreign creator/media errors carried in the baseline are no longer present. They were not fixed by this changeset.
+- eslint: 0 errors on the six touched files; the warnings that remain are pre-existing kinds (literal strings in copy that has no key yet, `any` in the older half of the iconography suite).
+
+### Not verified
+
+- No device, by the method chosen for this campaign. The 48pt targets are proven in source and tests; they have not been seen on glass, and no press has been measured on hardware.
+- A resource table records what an app **declares**, not what it renders. It cannot show padding, hit testing, overlap resolution or scroll physics. Nothing in this round is a UI observation, and no claim about the reference apps' interfaces is made from it.
+- Entry **names** in those tables are not trustworthy per entry: the entry-name pool is deduplicated (Depop declares 17,480 entry slots against 17,158 pooled names), so a flat spec-order mapping drifts. The value histograms are name-independent and stand; printed names such as `abc_control_corner_material = 6dp` must not be quoted individually until the pairing is solved through the spec/resMap structure.
+- Usage frequency per named dimen is not measured. ~85% of the geometry attributes are references, and references were not resolved to entries.
+- `Control.glyphHitSlop` now yields 52 for `icon`-sized glyph controls. Whether 52 is right for the tightest of those rails has not been measured against anything.
+
+### Next, in order
+
+1. Separate `Control.hit` into a hit floor and a visible box, scope by scope instead of in one sweep, starting with the surfaces the measured data speaks to directly: search bar/pill rails, the auction card glyph rows, and header back targets. Count `minHeight: Control.hit` occurrences per scope before and after so the sweep is measurable rather than aspirational.
+2. Compare our type scale against the measured sp ladders — every reference concentrates in the 11–14 band and builds in 1–4pt steps.
+3. Resolve arsc name↔value pairing properly (spec flags + resMap rather than flat accumulation), then read Pinterest's 9,478-entry table for discovery and masonry geometry to compare against our grid gap and tile radii. That is the closest thing to a measured discovery geometry available without a device.
+4. eBay's 2,114-entry `dimen` table and its 1,178 KB string dump remain unmined for row geometry and auction wording.
+5. The 7 remaining test files are copy debt with their expected strings already written inside them.

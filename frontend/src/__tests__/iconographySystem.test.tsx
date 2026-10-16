@@ -10,6 +10,7 @@ import {
   IconOpticalOffset,
   SemanticIconMap,
 } from '../theme/iconTokens';
+import { Control } from '../theme/designTokens';
 
 // Mock theme context
 vi.mock('../theme/ThemeContext', () => ({
@@ -135,12 +136,13 @@ describe('AppIcon Primitive Component', () => {
 });
 
 describe('AppIconButton Primitive Component', () => {
-  it('guarantees 44pt minimum touch hit area and accessibility attributes', () => {
+  it('measures the default 48pt target and keeps the visible container at 36pt', () => {
     let renderer: any;
     act(() => {
       renderer = TestRenderer.create(
         <AppIconButton
           name="heart"
+          containerVariant="contained"
           accessibilityLabel="Like look"
           testID="like-btn"
         />
@@ -150,6 +152,19 @@ describe('AppIconButton Primitive Component', () => {
     const pressable = root.findByType('Pressable');
     expect(pressable.props.accessibilityLabel).toBe('Like look');
     expect(pressable.props.accessible).toBe(true);
+    // The named guarantee now measures what it claims: the pressable box is the
+    // preferred target, and containment stays a smaller visible circle inside it.
+    const flatten = (input: any): any => Array.isArray(input)
+      ? input.reduce((acc: any, s: any) => ({ ...acc, ...flatten(s) }), {})
+      : input && typeof input === 'object' ? input : {};
+    const hit = flatten(pressable.props.style);
+    expect(hit.width).toBe(IconHitTarget.preferred);
+    expect(hit.height).toBe(IconHitTarget.preferred);
+    expect(hit.minWidth).toBe(IconHitTarget.preferred);
+    expect(hit.minHeight).toBe(IconHitTarget.preferred);
+    const visual = flatten(pressable.children?.[0]?.props?.style);
+    expect(visual.width).toBe(Control.chrome);
+    expect(visual.width).toBeLessThan(IconHitTarget.preferred);
   });
 
   it('renders badge counter when badgeCount > 0', () => {

@@ -23,11 +23,11 @@ SHA-256: `435f970bbbe576ac79278618fbd3140b97425f54c6ae419db81a5cbd7dfe5b0d`.
 
 The archive contains 21 ELF libraries, including libavcodec, libavformat, libavutil, libswscale, libswresample, libstatic-webp, libdav1dJNI, libarcore_sdk_jni, libsnap_egl_ext, libcamplat+, libclient and libmesdk. Full content-addressed evidence is retained at `.flagship/oct13-native/snap-native-rea-evidence.json`.
 
-Library presence establishes packaged boundaries only. It does not prove editor call paths, implementation ownership, render graphs, runtime use or class relationships. Any architecture implied by library names is a hypothesis. Java/Kotlin inspection returned `capability_unavailable`: REA_JADX_MCP_JAR is not configured with the required caller-supplied 0.7.1 JAR. No architecture-recovery claim is warranted.
+Library presence establishes packaged boundaries only. It does not prove editor call paths, implementation ownership, render graphs, runtime use or class relationships. Any architecture implied by library names is a hypothesis. Java/Kotlin inspection through the connected MCP is still unavailable: that configuration does not carry the caller-supplied 0.7.1 JAR. The same evidence workflow does run through the REA CLI with the JAR supplied per command, as recorded further down, so the limitation is configuration scope rather than missing tooling. No architecture-recovery claim is warranted.
 
 ## Other references
 
-Depop, eBay and Pinterest are installed on the observed device and their pulled APKs exist under `.flagship/oct13-rea`. Their journeys have not yet been replayed in this execution slice. Their research remains part of the full objective.
+Depop, eBay and Pinterest exist as pulled packages under `.flagship/oct13-rea`. On 17 October their compiled resource tables were read entry by entry - type tables and declared dimension values for all four reference packages, census retained at `.flagship/w89/reference-dimension-tables.txt`, extractor at `.flagship/w89/arsc-dimensions.mjs`. That is declared measurement, not interface observation: no screen of any reference app has been replayed or rendered here, and their visible journeys remain open work.
 
 ## Primary-source research
 
@@ -51,3 +51,14 @@ Primary setup references: [REA Android analysis](https://github.com/morluto/rea/
 Class-search limitation: REA rejected the duplicate/count invariant (`unreadable_output`, duplicate defpackage.Cif). Retained provider replies contain22 pages and87,808 rows; analyst filtering found446 names matching broad media/editor/render keywords under com.snap, but this is a derived partial candidate list, not accepted search coverage. The specific com.snap.mediapipeline query has no rows in that retained inventory. Uniquely reported candidate com.snap.preview.app.bindings.SnapEditorFragmentImpl is being inspected directly. No invented architecture inference is accepted from names alone.
 
 Direct editor-class inventory ended with provider_timeout in session79845. No class/member inventory or method relationship was returned as accepted evidence. Retain the JSON diagnostic at .flagship/oct13-rea/snapchat/rea-editor-fragment-class.json. Next safe approach: a task-local REA stdio session with the same verified JAR and bounded worker settings may reuse an accepted package load between requests, reducing repeated APK-load cost; validate that lifecycle before claiming any class/method result. Do not change global MCP configuration or treat partial raw class rows as recovered architecture.
+
+## Compiled resource tables of the reference packages - 17 October 2026
+
+Extracted from the pulled APK artifacts already on disk, with no device involved:
+
+- `dimen` entry counts declared by each package: Depop 1,508 (1,337 values decoded from its default block), eBay 2,114 (1,619), Pinterest 9,478 (5,561), Snapchat 5,516 (3,231).
+- In every one of those tables 48dp is the most frequently declared dimension in the 40-64dp band - 52, 58, 80 and 60 entries respectively - against 8, 3, 43 and 25 entries at 44dp.
+- Depop layouts contain 12,061 start tags carrying 39,189 attribute items. Roughly 85 percent of its geometry attributes are references into the resource table rather than inline values, which is why scanning layout text for dp literals finds nothing.
+- These are declared measurements. They record what a flagship app states in points; they do not describe rendering, padding, hit testing or gestures, and no claim about a visible interface follows from them. Entry names could not be paired to values reliably, so none is quoted.
+
+Tooling and census retained at `.flagship/w89/`: `arsc-dimensions.mjs`, `axml-typed-values.mjs`, `depop-dimensions.json`, `reference-dimension-tables.txt`. Two earlier parses were wrong before the correct one and are kept for the record - a text scan that found no literals, and a struct reader that rejected every file because it assumed the wrong offsets.

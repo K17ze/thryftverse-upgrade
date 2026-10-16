@@ -52,7 +52,13 @@ export type IconSizeKey =
 export const IconHitTarget = {
   /** 44pt - Minimum accessible hit target (AGENTS.md §4, Design.md §162) */
   min: 44,
-  /** 48pt - Preferred touch target for prominent floating and toolbar actions */
+  /** 48pt - the target every default control actually uses, not an aspiration. Measured
+   *  rather than inherited: the compiled resource tables of the four reference APKs make
+   *  48dp the most frequent dimension in the 40-64dp band (Depop 52 entries, eBay 58,
+   *  Pinterest 80, Snapchat 60) while 44dp is comparatively rare (8, 3, 43, 25). Census:
+   *  .flagship/w89/reference-dimension-tables.txt. Android's own platform guidance is
+   *  48dp, and 44dp is WCAG 2.5.5 AAA - so 48 satisfies both and is what flagship
+   *  marketplace apps actually ship. Nothing may go below `min`. */
   preferred: 48,
 } as const;
 

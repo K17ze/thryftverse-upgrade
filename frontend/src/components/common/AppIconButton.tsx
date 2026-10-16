@@ -2,7 +2,8 @@
  * AppIconButton — Flagship Interactive Icon Button Primitive
  *
  * Authored according to AGENTS.md §4, §13, §17 & Design.md:
- * 1. Decoupled Hit Target: Guarantees 44pt minimum touch target without artificial grey boxes.
+ * 1. Decoupled Hit Target: the pressable box is IconHitTarget.preferred (48pt) while the
+ *    visible container stays 36pt, so a bigger target never becomes a bigger grey box.
  * 2. Transparent by Default: No decorative circles or pills; visible containment only when needed.
  * 3. Native Spring Feedback: 0.97 scale tap spring with reduced-motion support.
  * 4. Light Haptics: Tactile feedback on press.
@@ -71,7 +72,7 @@ export interface AppIconButtonProps {
   variant?: 'outline' | 'filled';
   /**
    * Visual button container style:
-   * - 'ghost' (default): transparent background, 44pt touch hit target.
+   * - 'ghost' (default): transparent background, 48pt touch hit target.
    * - 'contained': 36pt subtle surface for contrast over media or floating docks.
    * - 'blur': frosted glass blur container for camera/media overlays.
    * - 'tinted': subtle brand accent backplate for active/selected tools.
@@ -106,7 +107,8 @@ export interface AppIconButtonProps {
    */
   accessibilityHint?: string;
   /**
-   * Target size override for the touch area (defaults to 44pt).
+   * Target size override for the touch area (defaults to IconHitTarget.preferred, 48pt).
+   * Anything below IconHitTarget.min (44pt) is a contract violation, not a style choice.
    */
   hitSize?: number;
   /**
@@ -138,7 +140,7 @@ export const AppIconButton = memo(function AppIconButton({
   badgeLabel,
   accessibilityLabel,
   accessibilityHint,
-  hitSize = IconHitTarget.min,
+  hitSize = IconHitTarget.preferred,
   enableHaptic = true,
   style,
   testID,
@@ -200,7 +202,7 @@ export const AppIconButton = memo(function AppIconButton({
   const isBlur = containerVariant === 'blur';
   const isTinted = containerVariant === 'tinted';
 
-  const containerVisualSize = isContained || isBlur || isTinted ? 36 : hitSize;
+  const containerVisualSize = isContained || isBlur || isTinted ? Control.chrome : hitSize;
 
   return (
     <AnimatedPressable
@@ -298,8 +300,8 @@ const styles = StyleSheet.create({
   hitTarget: {
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: IconHitTarget.min,
-    minHeight: IconHitTarget.min,
+    minWidth: IconHitTarget.preferred,
+    minHeight: IconHitTarget.preferred,
   },
   visualContainer: {
     alignItems: 'center',
