@@ -3,7 +3,7 @@
  *
  * op-sqlite is a JSI-direct C++ SQLite binding for React Native (~5x faster
  * than expo-sqlite). These declarations mirror the public surface used by the
- * ThryftVerse local store (`src/storage/db.ts`). They are intentionally
+ * Thryftverse local store (`src/storage/db.ts`). They are intentionally
  * narrow — only the methods the app consumes are typed. When the real package
  * is installed (see `package.json` → `@op-engineering/op-sqlite`), TypeScript
  * will prefer the bundled types; this file exists so `tsc --noEmit` passes in

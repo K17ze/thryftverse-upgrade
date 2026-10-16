@@ -41,7 +41,7 @@ export function CuratedCollectionsRail({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.kicker}>Curated by ThryftVerse</Text>
+        <Text style={styles.kicker}>Curated by Thryftverse</Text>
         {onSeeAll && (
           <AnimatedPressable
             style={styles.seeAllButton}

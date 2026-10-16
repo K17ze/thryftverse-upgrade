@@ -1,5 +1,5 @@
 /**
- * Motion tokens for ThryftVerse — the single global motion contract.
+ * Motion tokens for Thryftverse — the single global motion contract.
  *
  * Inspired by Linear's 120-180ms spring-based precision, Instagram's
  * physics-based motion that mimics human movement, and the 2026 flagship

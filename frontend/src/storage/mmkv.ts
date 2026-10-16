@@ -1,5 +1,5 @@
 /**
- * MMKV high-performance storage layer for ThryftVerse.
+ * MMKV high-performance storage layer for Thryftverse.
  *
  * react-native-mmkv v4 is a JSI-direct (NitroModules) key-value store that
  * is ~30x faster than AsyncStorage. It is fully synchronous — no bridge

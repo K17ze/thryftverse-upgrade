@@ -1,4 +1,4 @@
-// ThryftVerse color tokens — single source of truth for all color values.
+// Thryftverse color tokens — single source of truth for all color values.
 // ThemeContext.tsx imports DARK_COLORS/LIGHT_COLORS from this file and exposes
 // them via useAppTheme().colors for React components. Non-component modules
 // can import Colors directly from this file when hooks are unavailable.

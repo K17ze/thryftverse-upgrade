@@ -35,6 +35,7 @@
     "check:golden-parity": "node scripts/check-golden-parity.mjs",
     "check:icons": "node scripts/check-icon-grammar.mjs",
     "check:ssl-pins": "node scripts/validate-ssl-pins.mjs",
+    "check:brand": "node scripts/brand-consistency.mjs",
     "a11y:audit": "node scripts/a11y-audit.mjs",
     "a11y:gate": "node scripts/a11y-audit.mjs --strict-contrast",
     "visual:capture": "bash scripts/capture-baselines.sh",

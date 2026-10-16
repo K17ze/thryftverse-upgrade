@@ -3,7 +3,7 @@
  *
  * Category-aware size system mapping. The original source size label is NEVER
  * discarded: it is preserved verbatim in `originalLabel` so the review
- * workbench can show "Imported vs ThryftVerse" diffs and the seller can
+ * workbench can show "Imported vs Thryftverse" diffs and the seller can
  * correct a bad canonical mapping without losing the source truth.
  *
  * Principles (per blueprint §10):

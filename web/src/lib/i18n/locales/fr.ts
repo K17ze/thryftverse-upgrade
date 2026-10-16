@@ -124,7 +124,7 @@ export const fr: DeepPartial<Messages> = {
       "latestIssue": "Dernier numéro",
       "orders": "Commandes",
       "wallet": "Portefeuille",
-      "aboutThryftverse": "À propos de ThryftVerse",
+      "aboutThryftverse": "À propos de Thryftverse",
       "inviteEarn": "Inviter et gagner",
       "sustainability": "Durabilité",
       "accessibility": "Accessibilité",
@@ -155,7 +155,7 @@ export const fr: DeepPartial<Messages> = {
       "colHelp": "Aide",
       "legalAria": "Mentions légales et aide",
       "madeFor": "Conçu pour la mode circulaire",
-      "copyright": "© 2026 ThryftVerse"
+      "copyright": "© 2026 Thryftverse"
     },
     "account": {
       "yourAccount": "Votre compte",

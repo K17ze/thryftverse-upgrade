@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: LookPageProps): Promise<Metad
   if (resolution.status !== 'resolved') return { title: 'Look' };
 
   const look = resolution.value;
-  const title = look.title ?? 'Look on ThryftVerse';
+  const title = look.title ?? 'Look on Thryftverse';
   return {
     title,
     openGraph: {

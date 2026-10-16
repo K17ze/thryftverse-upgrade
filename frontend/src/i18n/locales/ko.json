@@ -644,14 +644,14 @@
       "addAssistantDescription": "이 채팅에 AI 어시스턴트 배포",
       "addAgent": "{{name}} 에이전트 추가",
       "alreadyAdded": "{{name}} 이미 추가됨",
-      "activeAgents_other": "에이전트 {{count}}개가 활성 상태입니다. 탭하여 에이전트를 관리하세요.",
       "openManagement": "에이전트 관리 열기",
       "activeOne": "{{name}} 활성 중. 탭하여 에이전트를 관리하세요.",
       "activeMany": "{{count}}개 에이전트 활성 중. 탭하여 에이전트를 관리하세요.",
       "activeShortOne": "{{name}} 활성",
       "activeShortMany": "{{count}}개 에이전트 활성",
       "retryDraft": "에이전트 임시 보관 메시지 다시 전송",
-      "sendDraft": "에이전트 임시 보관 메시지 전송"
+      "sendDraft": "에이전트 임시 보관 메시지 전송",
+      "activeAgents_other": "에이전트 {{count}}개가 활성 상태입니다. 탭하여 에이전트를 관리하세요."
     },
     "suggestedReplies": {
       "title": "추천 답장",
@@ -727,7 +727,7 @@
       "repeatBuyer_other": "이 구매자에게 {{count}}번 판매했습니다."
     },
     "safety": {
-      "title": "ThryftVerse 내에서 결제하세요",
+      "title": "Thryftverse 내에서 결제하세요",
       "body": "플랫폼 외 결제는 구매자 보호의 적용을 받지 않습니다. 정상적인 거래라면 보호를 받을 수 있도록 앱 내에서 완료하세요.",
       "dismiss": "경고 닫기",
       "reportConversation": "이 대화 신고",
@@ -772,21 +772,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "사용 가능한 상품이 없습니다",
-        "emptySubtitle": "경매를 시작하기 전에 상품을 등록하세요.",
-        "emptyCta": "상품 등록",
-        "selectListingError": "경매를 시작할 상품을 선택하세요.",
-        "invalidStartingBid": "유효한 시작 입찰가를 입력하세요.",
-        "invalidReserve": "유효한 최저 입찰가를 입력하세요.",
-        "reserveBelowBid": "최저 입찰가는 시작 입찰가 이상이어야 합니다.",
-        "buyNowBelowBid": "'지금 구매하기' 가격은 시작 입찰가보다 높아야 합니다.",
-        "live": "경매가 지금 시작되었습니다.",
-        "scheduled": "경매가 성공적으로 예약되었습니다.",
-        "launchFailed": "경매를 시작하지 못했습니다. 다시 시도해 주세요."
-      }
-    },
     "checkout": {
       "title": "결제",
       "subtotal": "소계",
@@ -862,24 +847,24 @@
     "wallet": {
       "depositPending": "입금 대기 중 {{amount}} 1ZE",
       "proceedsUnsettled": "미정산 {{amount}} 1ZE",
-    "a11y": {
-      "activateEyeToReveal": "눈 아이콘을 활성화하여 출금 가능 잔액을 표시하세요",
-      "addMoneyToWallet": "지갑에 충전",
-      "convert1zeToFiat": "1ZE를 법정 통화로 환전",
-      "opensAddMoneyFlow": "충전 화면을 엽니다",
-      "opensConvertScreen": "환전 화면을 엽니다",
-      "opensExternalBrowser": "외부 브라우저에서 열립니다",
-      "opensWithdrawFlow": "출금 흐름을 엽니다",
-      "pendingAttention": "확인 필요: 입금 {{deposit}} 1ZE, 미정산 {{unsettled}} 1ZE",
-      "sellerEarnings": "판매자 수익: 사용 가능 {{available}}, 대기자금 {{pending}}",
-      "togglesPrivacy": "지갑 잔액 표시 여부를 전환합니다",
-      "viewAllActivity": "모든 활동 보기",
-      "viewAllWalletActivity": "지갑의 모든 활동 보기",
-      "viewSafeguardingEvidence": "보호 증빙 보기",
-      "viewSafeguardingTerms": "보호 조건 보기",
-      "viewSellerEarnings": "판매자 수익과 정산 일정 보기",
-      "withdrawFromWallet": "지갑에서 출금"
-    },
+      "a11y": {
+        "activateEyeToReveal": "눈 아이콘을 활성화하여 출금 가능 잔액을 표시하세요",
+        "addMoneyToWallet": "지갑에 충전",
+        "convert1zeToFiat": "1ZE를 법정 통화로 환전",
+        "opensAddMoneyFlow": "충전 화면을 엽니다",
+        "opensConvertScreen": "환전 화면을 엽니다",
+        "opensExternalBrowser": "외부 브라우저에서 열립니다",
+        "opensWithdrawFlow": "출금 흐름을 엽니다",
+        "pendingAttention": "확인 필요: 입금 {{deposit}} 1ZE, 미정산 {{unsettled}} 1ZE",
+        "sellerEarnings": "판매자 수익: 사용 가능 {{available}}, 대기자금 {{pending}}",
+        "togglesPrivacy": "지갑 잔액 표시 여부를 전환합니다",
+        "viewAllActivity": "모든 활동 보기",
+        "viewAllWalletActivity": "지갑의 모든 활동 보기",
+        "viewSafeguardingEvidence": "보호 증빙 보기",
+        "viewSafeguardingTerms": "보호 조건 보기",
+        "viewSellerEarnings": "판매자 수익과 정산 일정 보기",
+        "withdrawFromWallet": "지갑에서 출금"
+      },
       "title": "지갑",
       "balance": "잔액",
       "spendableNow": "지금 사용 가능",
@@ -919,7 +904,36 @@
       "statusShipped": "배송 중",
       "statusDelivered": "배송 완료",
       "statusCancelled": "취소됨",
-      "statusRefunded": "환불됨"
+      "statusRefunded": "환불됨",
+      "holdBuyerUntil": "{{time}}까지 상품이 확보됩니다 — 이 주문을 유지하려면 그 전에 결제하세요",
+      "holdBuyerLapsed": "이 상품의 확보 기한이 지났습니다 — 다른 구매자에게 풀릴 수 있습니다",
+      "holdSellerUntil": "구매자를 위해 {{time}}까지 확보됨",
+      "holdSellerLapsed": "구매자의 확보 기한이 지났습니다 — 이 주문은 취소될 수 있습니다",
+      "receipt": {
+        "nextTitle": "다음 단계",
+        "payBy": "결제 기한",
+        "next": {
+          "pay": "결제를 완료해 이 주문을 유지하세요",
+          "dispatch": "판매자가 상품을 준비해 발송합니다",
+          "deliver": "배송사가 주소로 배송합니다",
+          "confirm_review": "수령을 확인하고 리뷰를 남길 수 있습니다"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "사용 가능한 상품이 없습니다",
+        "emptySubtitle": "경매를 시작하기 전에 상품을 등록하세요.",
+        "emptyCta": "상품 등록",
+        "selectListingError": "경매를 시작할 상품을 선택하세요.",
+        "invalidStartingBid": "유효한 시작 입찰가를 입력하세요.",
+        "invalidReserve": "유효한 최저 입찰가를 입력하세요.",
+        "reserveBelowBid": "최저 입찰가는 시작 입찰가 이상이어야 합니다.",
+        "buyNowBelowBid": "'지금 구매하기' 가격은 시작 입찰가보다 높아야 합니다.",
+        "live": "경매가 지금 시작되었습니다.",
+        "scheduled": "경매가 성공적으로 예약되었습니다.",
+        "launchFailed": "경매를 시작하지 못했습니다. 다시 시도해 주세요."
+      }
     }
   },
   "myProfile": {
@@ -1218,7 +1232,7 @@
       "checkoutError": "결제를 시작할 수 없습니다. 다시 시도하세요."
     },
     "share": {
-      "message": "ThryftVerse에서 {{sellerName}}님의 라이브 스트림 시청하기",
+      "message": "Thryftverse에서 {{sellerName}}님의 라이브 스트림 시청하기",
       "defaultSeller": "이 판매자"
     },
     "connecting": {
@@ -1334,7 +1348,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "ThryftVerse에 물어보기"
+      "title": "Thryftverse에 물어보기"
     },
     "demo": {
       "banner": "키워드 매칭 — 설명에서 필터를 추출합니다."
@@ -2057,7 +2071,9 @@
       "appleTokenMissing": "Apple 신원 토큰 없음",
       "appleFailed": "Apple 로그인 실패: {{message}}",
       "googleFailed": "Google 로그인 실패: {{message}}",
-      "magicLinkFailed": "매직 링크 실패: {{message}}"
+      "magicLinkFailed": "매직 링크 실패: {{message}}",
+      "rateLimited": "시도 횟수가 너무 많습니다. 잠시 후 다시 시도하세요.",
+      "offline": "오프라인 상태입니다. 인터넷에 연결한 후 다시 시도하세요."
     },
     "login": {
       "title": "로그인",

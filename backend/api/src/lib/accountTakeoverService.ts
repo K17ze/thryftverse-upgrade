@@ -1,5 +1,5 @@
 /**
- * Account-takeover (ATO) state machine service for ThryftVerse.
+ * Account-takeover (ATO) state machine service for Thryftverse.
  *
  * Implements the containment and recovery path identified as the principal
  * ATO blocker by the fraud/scams/ATO flagship analysis (2026-08-25).

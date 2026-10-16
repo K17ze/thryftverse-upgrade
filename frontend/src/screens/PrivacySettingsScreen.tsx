@@ -4,6 +4,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
+import { isSellerAwayNow } from '../components/myprofile/awayMode';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { AppDatePicker } from '../components/primitives/AppDatePicker';
@@ -17,13 +19,14 @@ import { fetchPrivacyPreferences, updateActivityStatus, updateSearchVisibility }
 type Props = NativeStackScreenProps<RootStackParamList, 'PrivacySettings'>;
 
 const SAFETY_TIPS = [
-  'Keep all payments and messages on ThryftVerse for buyer protection',
+  'Keep all payments and messages on Thryftverse for buyer protection',
   'Check seller ratings and verification badges before buying',
   'Report suspicious listings or users — our team reviews every report',
 ];
 
 export default function PrivacySettingsScreen({ navigation }: Props) {
   const { show } = useToast();
+  const { t: tt } = useAppTranslation('myProfile');
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const accountPreferences = useStore((s) => s.accountPreferences);
@@ -73,6 +76,17 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
   }, [loadPrivacyPrefs]);
 
   const isHydrating = activityStatusVisible === null || searchVisibility === null;
+
+  // Effective-away mirrors backend lib/sellerAway.ts — a past return date
+  // already expired the pause buyers see at read time, so the toggle must
+  // not claim a stale "paused" while the shop is live. Same predicate as
+  // AwayModeSheet / MyProfileScreen.
+  const awayActive = isSellerAwayNow(
+    accountPreferences.holidayMode,
+    accountPreferences.holidayModeUntil ?? null);
+  // Flag still on but the published return date already passed — the row
+  // owns the honest explanation instead of quoting a stale pause.
+  const awayEnded = accountPreferences.holidayMode === true && !awayActive;
 
   // §11 truthfulness: show the raw count of active protections — no
   // fabricated "Strong/Moderate/Basic" label. The count is factual: it
@@ -168,7 +182,7 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
           title="Private profile"
           subtitle="Only approved followers can see your full profile and listings"
           toggleValue={accountPreferences.privateProfile}
-          onToggle={(v) => updateAccountPreferences({ privateProfile: v })}
+          onToggle={(v) => void updateAccountPreferences({ privateProfile: v })}
           isFirst
         />
         <SettingsRow
@@ -194,14 +208,21 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="bag-outline"
           title="Holiday mode"
-          subtitle="Pause your listings and hide your shop while you're away"
-          toggleValue={accountPreferences.holidayMode}
+          subtitle={
+            awayEnded
+              ? tt('holiday.sheet.statusEnded')
+              : "Pause your listings and hide your shop while you're away"
+          }
+          toggleValue={awayActive}
           onToggle={(v) =>
             // Turning holiday mode off always clears the stored return
             // date — the backend does the same, and a stale "until" can
-            // never resurrect an away state later.
-            updateAccountPreferences(v
-              ? { holidayMode: true }
+            // never resurrect an away state later. Turning it on after an
+            // expired return clears the stale "until" too, otherwise the
+            // flag would stay on while buyers keep seeing a live shop and
+            // the toggle would snap straight back off.
+            void updateAccountPreferences(v
+              ? { holidayMode: true, holidayModeUntil: null }
               : { holidayMode: false, holidayModeUntil: null, awayMessage: null })
           }
           isFirst
@@ -212,9 +233,11 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
             icon="calendar-outline"
             title="Return date"
             subtitle={
-              accountPreferences.holidayModeUntil
-                ? `Buyers see "back ${new Date(accountPreferences.holidayModeUntil).toLocaleDateString()}" — your shop stays paused until then`
-                : "Optional — buyers see your shop as paused until you return"
+              awayEnded
+                ? tt('holiday.sheet.statusEnded')
+                : accountPreferences.holidayModeUntil
+                  ? `Buyers see "back ${new Date(accountPreferences.holidayModeUntil).toLocaleDateString()}" — your shop stays paused until then`
+                  : "Optional — buyers see your shop as paused until you return"
             }
             isLast
           >
@@ -225,7 +248,7 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
               label="Return date"
               onChange={(date) => {
                 setReturnDateDraft(date);
-                updateAccountPreferences({
+                void updateAccountPreferences({
                   holidayModeUntil: date.toISOString(),
                 });
               }}

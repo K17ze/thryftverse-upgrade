@@ -1,5 +1,5 @@
 /**
- * Catalog Import API — ThryftVerse Concierge Catalogue Importer.
+ * Catalog Import API — Thryftverse Concierge Catalogue Importer.
  *
  * Wraps every backend endpoint under `/catalog-imports/*` using the shared
  * `fetchJson` client from `lib/apiClient`. The client handles base URL

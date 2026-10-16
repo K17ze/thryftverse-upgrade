@@ -150,7 +150,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
               {listing.authenticity.label ?? 'Authenticated'}
             </p>
             <p className="mt-0.5 text-caption text-text-secondary">
-              This item has passed ThryftVerse authentication.
+              This item has passed Thryftverse authentication.
             </p>
           </div>
         </div>

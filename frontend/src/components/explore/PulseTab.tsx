@@ -4,9 +4,12 @@ import {
   Text,
   StyleSheet } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import type { ListingMediaDerivative } from '../../contracts/listingMedia';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Typography } from '../../theme/designTokens';
@@ -37,6 +40,12 @@ interface ActivityItem {
   title: string;
   subtitle: string;
   image: string;
+  /** Canonical media fields carried from the listing's `media[]` record so
+   *  the thumbnail renders through the blurhash/LQIP/focal/derivative seam. */
+  blurhash?: string | null;
+  lqip?: string | null;
+  focalPoint?: { x: number; y: number } | null;
+  derivatives?: ListingMediaDerivative[];
   meta: string;
   metaAccent?: boolean;
   actionLabel?: string;
@@ -53,10 +62,20 @@ interface LiveAuctionItem {
 }
 
 /* ── Trending rail item (merged from EditTab) ── */
-function TrendingRailItem({ item, onPress, styles, formatPrice }: { item: { id: string; title: string; brand: string; price: number; image: string }; onPress: () => void; styles: ReturnType<typeof createStyles>; formatPrice: (n: number) => string }) {
+function TrendingRailItem({ item, onPress, styles, formatPrice }: { item: { id: string; title: string; brand: string; price: number; image: string; blurhash?: string | null; lqip?: string | null; focalPoint?: { x: number; y: number } | null; derivatives?: ListingMediaDerivative[] }; onPress: () => void; styles: ReturnType<typeof createStyles>; formatPrice: (n: number) => string }) {
   return (
     <AnimatedPressable style={styles.trendingItem} onPress={onPress} activeOpacity={0.92}>
-      <CachedImage uri={item.image} style={styles.trendingImage} containerStyle={{ borderRadius: Radius.md }} contentFit="cover" />
+      <CachedImage
+        uri={item.image}
+        style={styles.trendingImage}
+        containerStyle={{ borderRadius: Radius.md }}
+        contentFit="cover"
+        blurhash={item.blurhash ?? undefined}
+        previewUri={item.lqip ?? undefined}
+        focalPoint={item.focalPoint ?? undefined}
+        derivatives={item.derivatives}
+        downscaleWidth={140}
+      />
       <Text style={styles.trendingBrand} numberOfLines={1}>{item.brand}</Text>
       <Text style={styles.trendingTitle} numberOfLines={1}>{item.title}</Text>
       <Text style={styles.trendingPrice}>{formatPrice(item.price)}</Text>
@@ -69,7 +88,7 @@ function LiveNowCard({ auction, now, onPress, styles, formatPrice }: { auction: 
   const countdown = formatCountdown(Math.max(0, auction.endsAtMs - now));
   return (
     <AnimatedPressable style={styles.liveCard} onPress={onPress} activeOpacity={0.92}>
-      <CachedImage uri={auction.image} style={styles.liveImage} containerStyle={{ borderRadius: Radius.md }} contentFit="cover" />
+      <CachedImage uri={auction.image} style={styles.liveImage} containerStyle={{ borderRadius: Radius.md }} contentFit="cover" downscaleWidth={150} />
       <View style={styles.liveContent}>
         <Text style={styles.liveTitle} numberOfLines={1}>{auction.title}</Text>
         <Text style={styles.liveBid}>Current bid · {formatPrice(auction.currentBid)}</Text>
@@ -79,8 +98,8 @@ function LiveNowCard({ auction, now, onPress, styles, formatPrice }: { auction: 
   );
 }
 
-function ActivityCard({ item, onPress, colors, styles, formatPrice }: { item: ActivityItem; onPress: () => void; colors: ThemeColors; styles: ReturnType<typeof createStyles>; formatPrice: (n: number) => string }) {
-  const iconMap: Record<ActivityType, React.ComponentProps<typeof Ionicons>['name']> = {
+function ActivityCard({ item, onPress, colors, styles, formatPrice, typeLabel }: { item: ActivityItem; onPress: () => void; colors: ThemeColors; styles: ReturnType<typeof createStyles>; formatPrice: (n: number) => string; typeLabel: (type: ActivityType) => string }) {
+  const iconMap: Record<ActivityType, React.ComponentProps<typeof AppIcon>['name']> = {
     auction_live: 'flame-outline',
     fresh_drop: 'bag-handle-outline',
     price_drop: 'trending-down-outline' };
@@ -91,14 +110,22 @@ function ActivityCard({ item, onPress, colors, styles, formatPrice }: { item: Ac
 
   return (
     <AnimatedPressable style={styles.activityCard} onPress={onPress} activeOpacity={0.92}>
-      <CachedImage uri={item.image} style={styles.activityImage} containerStyle={{ borderRadius: Radius.md }} contentFit="cover" />
+      <CachedImage
+        uri={item.image}
+        style={styles.activityImage}
+        containerStyle={{ borderRadius: Radius.md }}
+        contentFit="cover"
+        blurhash={item.blurhash ?? undefined}
+        previewUri={item.lqip ?? undefined}
+        focalPoint={item.focalPoint ?? undefined}
+        derivatives={item.derivatives}
+        downscaleWidth={80}
+      />
       <View style={styles.activityContent}>
         <View style={styles.activityHeader}>
-          <Ionicons name={iconMap[item.type]} size={14} color={accentMap[item.type]} />
+          <AppIcon name={iconMap[item.type]} size={IconSize.xs} color={accentMap[item.type]} accessible={false} />
           <Text style={[styles.activityTypeLabel, { color: accentMap[item.type] }]}>
-            {item.type === 'auction_live' ? 'Auction in progress'
-              : item.type === 'fresh_drop' ? 'FRESH DROP'
-                  : 'PRICE DROP'}
+            {typeLabel(item.type)}
           </Text>
         </View>
         <Text style={styles.activityTitle} numberOfLines={2}>{item.title}</Text>
@@ -108,7 +135,7 @@ function ActivityCard({ item, onPress, colors, styles, formatPrice }: { item: Ac
       {item.actionLabel && (
         <View style={styles.activityAction}>
           <Text style={styles.activityActionText}>{item.actionLabel}</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.brand} />
+          <AppIcon name="chevron-forward" size={IconSize.xs} color={colors.brand} accessible={false} />
         </View>
       )}
     </AnimatedPressable>
@@ -117,6 +144,7 @@ function ActivityCard({ item, onPress, colors, styles, formatPrice }: { item: Ac
 
 /* ── Main Tab ── */
 export default function PulseTab() {
+  const { t } = useAppTranslation('pulseFeed');
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation<NavT>();
@@ -140,6 +168,8 @@ export default function PulseTab() {
 
   const trendingListings = React.useMemo(() => {
     if (trending.length > 0) {
+      // /feed/trending serves plain image URLs — no media-contract records
+      // yet, so tiles render the honest no-placeholder state.
       return trending.map((t) => ({
         id: t.id,
         title: t.title,
@@ -152,12 +182,19 @@ export default function PulseTab() {
       .filter((l) => l.images && l.images.length > 0)
       .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
       .slice(0, 10)
-      .map((l) => ({
-        id: l.id,
-        title: l.title,
-        brand: l.brand ?? '',
-        price: l.price,
-        image: l.images[0] ?? '' }));
+      .map((l) => {
+        const primaryMedia = l.media?.[0];
+        return {
+          id: l.id,
+          title: l.title,
+          brand: l.brand ?? '',
+          price: l.price,
+          image: primaryMedia?.uri ?? l.images[0] ?? '',
+          blurhash: primaryMedia?.blurhash ?? null,
+          lqip: primaryMedia?.lqip ?? null,
+          focalPoint: primaryMedia?.focalPoint ?? null,
+          derivatives: primaryMedia?.derivatives };
+      });
   }, [trending, listings]);
 
   const [now, setNow] = useState(() => Date.now());
@@ -198,9 +235,9 @@ export default function PulseTab() {
       if (isLive) {
         items.push({
           id: `auction_${a.id}`, type: 'auction_live',
-          title: a.title, subtitle: `Current bid · ${formatPrice(a.currentBid)}`,
+          title: a.title, subtitle: t('event.currentBid', { bid: formatPrice(a.currentBid) }),
           image: a.image, meta: formatCountdown(Math.max(0, endsAtMs - now)),
-          metaAccent: true, actionLabel: 'Bid', routeId: a.listingId });
+          metaAccent: true, actionLabel: t('actions.bid'), routeId: a.listingId });
       }
     });
 
@@ -208,7 +245,16 @@ export default function PulseTab() {
       .sort((a, b) => { const da = a.createdAt ? Date.parse(a.createdAt) : 0; const db = b.createdAt ? Date.parse(b.createdAt) : 0; return db - da; })
       .slice(0, 6);
     recent.forEach((l) => {
-      items.push({ id: `drop_${l.id}`, type: 'fresh_drop', title: l.title ?? 'New Listing', subtitle: l.brand ?? 'ThryftVerse', image: l.images?.[0] ?? '', meta: formatPrice(l.price), routeId: l.id });
+      const primaryMedia = l.media?.[0];
+      items.push({
+        id: `drop_${l.id}`, type: 'fresh_drop',
+        title: l.title ?? t('event.newListing'), subtitle: l.brand ?? 'Thryftverse',
+        image: primaryMedia?.uri ?? l.images?.[0] ?? '',
+        blurhash: primaryMedia?.blurhash ?? null,
+        lqip: primaryMedia?.lqip ?? null,
+        focalPoint: primaryMedia?.focalPoint ?? null,
+        derivatives: primaryMedia?.derivatives,
+        meta: formatPrice(l.price), routeId: l.id });
     });
 
     listings.filter((l) => l.originalPrice && l.originalPrice > l.price)
@@ -216,11 +262,21 @@ export default function PulseTab() {
       .slice(0, 6)
       .forEach((l) => {
       const dropPct = Math.round(((l.originalPrice! - l.price) / l.originalPrice!) * 100);
-      items.push({ id: `drop_${l.id}_price`, type: 'price_drop', title: l.title ?? 'Item', subtitle: l.brand ?? 'ThryftVerse', image: l.images?.[0] ?? '', meta: `Down ${dropPct}% · Now ${formatPrice(l.price)}`, metaAccent: true, actionLabel: 'View', routeId: l.id });
+      const primaryMedia = l.media?.[0];
+      items.push({
+        id: `drop_${l.id}_price`, type: 'price_drop',
+        title: l.title ?? t('event.item'), subtitle: l.brand ?? 'Thryftverse',
+        image: primaryMedia?.uri ?? l.images?.[0] ?? '',
+        blurhash: primaryMedia?.blurhash ?? null,
+        lqip: primaryMedia?.lqip ?? null,
+        focalPoint: primaryMedia?.focalPoint ?? null,
+        derivatives: primaryMedia?.derivatives,
+        meta: t('event.priceDropMeta', { pct: dropPct, price: formatPrice(l.price) }),
+        metaAccent: true, actionLabel: t('actions.view'), routeId: l.id });
     });
 
     return items.slice(0, 14);
-  }, [customAuctions, listings, now, formatPrice]);
+  }, [customAuctions, listings, now, formatPrice, t]);
 
   const handleActivityPress = (item: ActivityItem) => {
     haptic.light();
@@ -242,6 +298,11 @@ export default function PulseTab() {
   // pressure) and fabricated depth; when the user reaches the end we show
   // an honest end-of-feed marker instead.
 
+  const typeLabel = useCallback(
+    (type: ActivityType) => t(`type.${type}`),
+    [t],
+  );
+
   const renderActivityItem = useCallback(
     ({ item }: { item: ActivityItem }) => (
       <ActivityCard
@@ -250,9 +311,10 @@ export default function PulseTab() {
         colors={colors}
         styles={styles}
         formatPrice={formatPrice}
+        typeLabel={typeLabel}
       />
     ),
-    [colors, styles, formatPrice, handleActivityPress],
+    [colors, styles, formatPrice, handleActivityPress, typeLabel],
   );
 
   const keyExtractor = useCallback((item: ActivityItem) => item.id, []);
@@ -265,9 +327,9 @@ export default function PulseTab() {
         {trendingListings.length > 0 && (
           <View>
             <DiscoverySectionHeader
-              title="Popular this week"
-              actionLabel="See all"
-              onAction={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Trending' })}
+              title={t('sections.popularThisWeek')}
+              actionLabel={t('actions.seeAll')}
+              onAction={() => navigation.navigate('Browse', { categoryId: 'all', title: t('sections.popularThisWeek') })}
             />
             <HorizontalRail contentContainerStyle={styles.trendingScroll}>
               {trendingListings.map((item) => (
@@ -291,7 +353,7 @@ export default function PulseTab() {
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.windowTabText, isActive && styles.windowTabTextActive]}>
-                      {w === '24h' ? '24 hours' : w === '7d' ? '7 days' : '30 days'}
+                      {t(`windows.${w}`)}
                     </Text>
                   </AnimatedPressable>
                 );
@@ -304,8 +366,8 @@ export default function PulseTab() {
         {liveAuctions.length > 0 && (
           <View>
             <DiscoverySectionHeader
-              title="Live Now"
-              actionLabel="View all"
+              title={t('sections.liveNow')}
+              actionLabel={t('actions.viewAll')}
               onAction={handleViewAll}
             />
             <HorizontalRail contentContainerStyle={styles.liveScroll}>
@@ -326,23 +388,23 @@ export default function PulseTab() {
         {/* Live Feed header — sits above the FlashList data rows */}
         <View style={{ marginTop: Space.lg }}>
           <DiscoverySectionHeader
-            title="Live Feed"
-            actionLabel="View all"
+            title={t('sections.liveFeed')}
+            actionLabel={t('actions.viewAll')}
             onAction={handleViewAll}
           />
         </View>
       </>
     );
-  }, [trendingListings, liveAuctions, trendingWindow, now, colors, styles, haptic, navigation, formatPrice, handleViewAll]);
+  }, [trendingListings, liveAuctions, trendingWindow, now, colors, styles, haptic, navigation, formatPrice, handleViewAll, t]);
 
   if (activities.length === 0 && liveAuctions.length === 0 && trendingListings.length === 0) {
     return (
       <EmptyState
         icon="pulse-outline"
-        title="The marketplace is quiet"
-        subtitle="Check back soon for live auctions, fresh drops, and recent sales."
-        ctaLabel="Browse All"
-        onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+        title={t('empty.title')}
+        subtitle={t('empty.subtitle')}
+        ctaLabel={t('empty.browseAll')}
+        onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: t('empty.browseAll') })}
       />
     );
   }
@@ -356,7 +418,7 @@ export default function PulseTab() {
       ListHeaderComponent={ListHeader}
       ListFooterComponent={
         activities.length > 0 ? (
-          <Text style={styles.endOfFeedText}>You&apos;re all caught up</Text>
+          <Text style={styles.endOfFeedText}>{t('caughtUp')}</Text>
         ) : null
       }
       contentContainerStyle={styles.scrollContent}

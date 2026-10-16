@@ -1,12 +1,12 @@
 /**
  * Condition Mapping
  *
- * Versioned mapping from source-specific condition labels to ThryftVerse
+ * Versioned mapping from source-specific condition labels to Thryftverse
  * canonical conditions. Condition is a material claim: it NEVER maps upward
  * silently. A conservative mapping is always preferred to an optimistic one,
  * and any ambiguous or refurbished condition is flagged for seller review.
  *
- * ThryftVerse canonical conditions (best -> worst):
+ * Thryftverse canonical conditions (best -> worst):
  *   'New with tags' > 'Very good' > 'Good' > 'Satisfactory'
  *
  * Principles (per blueprint §10):
@@ -51,7 +51,7 @@ export interface ConditionMappingEntry {
 }
 
 // ---------------------------------------------------------------------------
-// eBay condition ID -> ThryftVerse canonical condition
+// eBay condition ID -> Thryftverse canonical condition
 // eBay conditions: 1000 New, 1500 New other, 2000 Manufacturer refurbished,
 // 2500 Seller refurbished, 3000 Used, 4000 Very good, 5000 Good, 6000 Fair.
 // ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ export function assertNoConditionUpgrade(from: string, to: string): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve a source-specific condition to a ThryftVerse canonical condition.
+ * Resolve a source-specific condition to a Thryftverse canonical condition.
  *
  * - Known mappings return a deterministic_map field with the table version.
  * - Unknown conditions return null with low confidence and reasonCode

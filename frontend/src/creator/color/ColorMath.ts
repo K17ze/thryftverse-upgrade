@@ -1,5 +1,5 @@
 /**
- * ColorMath — pure color math for the ThryftVerse creator color system.
+ * ColorMath — pure color math for the Thryftverse creator color system.
  *
  * All functions are pure and deterministic. No side effects, no I/O.
  * Channel ranges: r/g/b/a are 0..1 floats in sRGB. HSV hue is 0..360,

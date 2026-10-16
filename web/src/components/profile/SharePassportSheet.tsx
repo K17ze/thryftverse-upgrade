@@ -6,7 +6,7 @@
  * asset: avatar + identity, the highest verification tier the member
  * actually holds, honest trust stats (rating only once reviews exist,
  * sold only when a real count lands), member-since and bio, closed by the
- * ThryftVerse wordmark + canonical URL. Actions use the shared share
+ * Thryftverse wordmark + canonical URL. Actions use the shared share
  * grammar — device sheet where supported, clipboard otherwise — plus an
  * explicit copy-link with an inline "Copied" state.
  */
@@ -111,7 +111,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
   const shareProfile = () =>
     share({
       url: `${window.location.origin}${profilePath}`,
-      title: `${displayName ?? user.username} (@${user.username}) on ThryftVerse`,
+      title: `${displayName ?? user.username} (@${user.username}) on Thryftverse`,
       copiedLabel: 'Profile link copied',
     });
 
@@ -187,7 +187,7 @@ export function SharePassportSheet({ open, onClose, user, soldCount }: SharePass
               is the call to action, not decoration. */}
           <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-border-subtle pt-3.5">
             <span className="shrink-0 select-none text-caption font-extrabold tracking-tight text-text-primary">
-              ThryftVerse
+              Thryftverse
             </span>
             <span className="truncate text-meta text-text-muted">
               thryftverse.com{profilePath}

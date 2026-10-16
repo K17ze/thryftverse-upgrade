@@ -1,7 +1,7 @@
 /**
  * Public bid/ask market book — route-layer tests.
  *
- * The book is a per-listing aggregate read (ThryftVerse listings are
+ * The book is a per-listing aggregate read (Thryftverse listings are
  * one-offs; there is no repeatable-SKU catalog to aggregate across). These
  * tests pin the privacy contract: public aggregates only — pending offer
  * amounts/identity, bidder identity, proxy ceilings and reserve prices must

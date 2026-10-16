@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 export const metadata: Metadata = {
   title: 'How ranking works',
   description:
-    'The signals and composition rules that order your ThryftVerse feed and search results — including how Sponsored slots fit in.',
+    'The signals and composition rules that order your Thryftverse feed and search results — including how Sponsored slots fit in.',
 };
 
 /**

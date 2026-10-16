@@ -1,5 +1,5 @@
 /**
- * Standardized user-facing copy for ThryftVerse.
+ * Standardized user-facing copy for Thryftverse.
  * 
  * Terminology rules:
  * - "item" for buyer-facing contexts (what users browse/buy)

@@ -1,6 +1,6 @@
 # Authoritative System Boundaries
 
-Defines which ThryftVerse systems are authoritative (non-ML) and where ML
+Defines which Thryftverse systems are authoritative (non-ML) and where ML
 may participate as decision support only. This is enforced in code, not
 just policy — each section cites the file and guard that implements it.
 
@@ -11,7 +11,7 @@ analysis report §8.1 risk tiers.
 
 ## Risk Tiers
 
-| Tier | Automation ceiling | ThryftVerse examples |
+| Tier | Automation ceiling | Thryftverse examples |
 |------|-------------------|----------------------|
 | **Low** | Automated with rollback and controls | feed ranking, similar-items, image crop suggestion |
 | **Medium** | Human confirmation / review for material outcomes | catalogue attribute mapping, duplicate suggestion, moderation triage, price range advice |

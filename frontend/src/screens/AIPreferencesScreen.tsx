@@ -1,7 +1,7 @@
 /**
  * AIPreferencesScreen — central control surface for assisted features.
  *
- * Lets the user enable or disable every suggestion surface in ThryftVerse:
+ * Lets the user enable or disable every suggestion surface in Thryftverse:
  * listing suggestions, photo enhancement, search autocomplete, chat agents,
  * auto-negotiation, confidence indicators, and algorithm transparency.
  *

@@ -31,7 +31,7 @@ export interface AppCheckboxProps {
 }
 
 /**
- * AppCheckbox — the canonical checkbox for ThryftVerse.
+ * AppCheckbox — the canonical checkbox for Thryftverse.
  *
  * A 24×24pt box with a 6pt radius and a 1.5pt border. When checked, the
  * fill cross-fades to `Colors.brand` and an SVG check mark springs in from

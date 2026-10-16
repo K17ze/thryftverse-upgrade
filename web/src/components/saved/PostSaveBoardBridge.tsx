@@ -2,7 +2,7 @@
 
 /**
  * PostSaveBoardBridge — Depop's like→collection hand-off, restated for
- * ThryftVerse's toast grammar. A heart on a tile only lands the item in
+ * Thryftverse's toast grammar. A heart on a tile only lands the item in
  * the wishlist bucket; this bridge offers the one extra action that
  * files it where it'll actually be found — a collection or moodboard.
  *

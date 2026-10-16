@@ -85,7 +85,7 @@ export async function saveDac7TaxInfo(
 
 /** Mirrors frontend/src/services/complianceApi.ts — the provider-hosted
  *  session the real flow redirects to. Document capture happens on the
- *  provider's page; ThryftVerse never handles the media. */
+ *  provider's page; Thryftverse never handles the media. */
 export interface KycSession {
   id: string;
   verificationUrl: string | null;

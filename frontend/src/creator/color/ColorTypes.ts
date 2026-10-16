@@ -1,5 +1,5 @@
 /**
- * ColorTypes — canonical color data model for the ThryftVerse creator editor.
+ * ColorTypes — canonical color data model for the Thryftverse creator editor.
  *
  * Per spec 04_COLOR_SYSTEM_ZERO_GAP §1: structured RGBA is the canonical state.
  * Raw unvalidated strings should never be the internal source of truth.

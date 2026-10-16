@@ -24,7 +24,7 @@ export const SECURITY_SESSIONS: SecuritySession[] = [
   },
   {
     id: 'sess-iphone',
-    deviceName: 'ThryftVerse app — iPhone 15',
+    deviceName: 'Thryftverse app — iPhone 15',
     platform: 'iOS',
     ipAddress: '82.14.96.203',
     createdAt: iso(42 * 24 * 60 * 60 * 1000),

@@ -6,7 +6,7 @@ import { z } from 'zod';
 //
 // W27-B: StockX-style market transparency, scoped honestly.
 //
-// ThryftVerse has no repeatable-catalog/SKU entity — listings are unique
+// Thryftverse has no repeatable-catalog/SKU entity — listings are unique
 // one-offs (the catalogue importer publishes ordinary listings; there is
 // no shared product node to aggregate bids/asks across). A StockX aggregate
 // book would therefore be 1-deep and dishonest, so this endpoint is the

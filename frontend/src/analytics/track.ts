@@ -1,5 +1,5 @@
 /**
- * Typed analytics tracking for ThryftVerse.
+ * Typed analytics tracking for Thryftverse.
  *
  * This module is the **only** entry point for sending events to PostHog.
  * Always import `track` from here — never import PostHog directly.

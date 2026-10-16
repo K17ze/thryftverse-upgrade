@@ -6,9 +6,9 @@ export function Logo({ className = '' }: { className?: string }) {
     <Link
       href="/"
       className={`select-none text-wordmark text-text-primary ${className}`}
-      aria-label="ThryftVerse home"
+      aria-label="Thryftverse home"
     >
-      ThryftVerse
+      Thryftverse
     </Link>
   );
 }

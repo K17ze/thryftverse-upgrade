@@ -1,5 +1,5 @@
 /**
- * commandPaletteApi — Linear-style command registry for the ThryftVerse
+ * commandPaletteApi — Linear-style command registry for the Thryftverse
  * command palette.
  *
  * This service is the single source of truth for every command the palette
@@ -432,7 +432,7 @@ export function getCommands(navigation: CommandNavigation): Command[] {
     {
       id: 'action-invite-friends',
       label: 'Invite friends',
-      subtitle: 'Share ThryftVerse',
+      subtitle: 'Share Thryftverse',
       category: 'action',
       icon: 'person-add-outline',
       keywords: ['invite', 'refer', 'share', 'friends'],
@@ -650,7 +650,7 @@ export function getCommands(navigation: CommandNavigation): Command[] {
     },
     {
       id: 'help-about',
-      label: 'About ThryftVerse',
+      label: 'About Thryftverse',
       subtitle: 'Version & legal info',
       category: 'help',
       icon: 'information-circle-outline',

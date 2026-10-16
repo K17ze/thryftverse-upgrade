@@ -1,5 +1,5 @@
 /**
- * Barrel export for the ThryftVerse Core Haptics abstraction.
+ * Barrel export for the Thryftverse Core Haptics abstraction.
  *
  * This module provides a superset of the expo-haptics API built on
  * react-native-haptic-feedback v3 (Core Haptics on iOS, VibrationEffect

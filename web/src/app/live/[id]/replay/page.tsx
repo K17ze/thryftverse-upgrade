@@ -64,8 +64,8 @@ export async function generateMetadata({
   const session = resolution.session;
   const seller = session.sellerName || userById(session.sellerId)?.username;
   const description = seller
-    ? `Replay of @${seller}’s live show on ThryftVerse.`
-    : 'Replay of a live show on ThryftVerse.';
+    ? `Replay of @${seller}’s live show on Thryftverse.`
+    : 'Replay of a live show on Thryftverse.';
   return {
     title: `${session.title} · Replay`,
     description,

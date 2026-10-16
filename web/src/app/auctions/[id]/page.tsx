@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: AuctionPageProps): Promise<Me
   if (resolution.status !== 'resolved') return { title: 'Auction' };
 
   const auction = resolution.value;
-  const description = `Live auction on ThryftVerse — ${auction.title}.`;
+  const description = `Live auction on Thryftverse — ${auction.title}.`;
   return {
     title: auction.title,
     description,

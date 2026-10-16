@@ -96,7 +96,7 @@ export const SETTINGS_DESTINATIONS: SettingsDestination[] = [
   { id: 'appeal', label: 'Appeal a decision', section: 'Help & legal', icon: 'shieldCheck', keywords: 'moderation suspension strike', target: { kind: 'route', href: '/appeal' } },
   { id: 'terms', label: 'Terms of service', section: 'Help & legal', icon: 'document', keywords: 'legal conditions', target: { kind: 'route', href: '/terms' } },
   { id: 'privacy-policy', label: 'Privacy policy', section: 'Help & legal', icon: 'lock', keywords: 'legal data protection', target: { kind: 'route', href: '/privacy' } },
-  { id: 'about', label: 'About ThryftVerse', section: 'Help & legal', icon: 'info', keywords: 'version app info', target: { kind: 'route', href: '/about' } },
+  { id: 'about', label: 'About Thryftverse', section: 'Help & legal', icon: 'info', keywords: 'version app info', target: { kind: 'route', href: '/about' } },
 ];
 
 /** Substring match across label, section and keywords — the same triple

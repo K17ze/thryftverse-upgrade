@@ -1,5 +1,5 @@
 /**
- * User identification for ThryftVerse analytics.
+ * User identification for Thryftverse analytics.
  *
  * These functions bridge the app's auth state with PostHog's identity
  * model. Call `identifyUser()` after a successful login (or app launch

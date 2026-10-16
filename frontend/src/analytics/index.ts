@@ -1,5 +1,5 @@
 /**
- * PostHog analytics + feature flags barrel export for ThryftVerse.
+ * PostHog analytics + feature flags barrel export for Thryftverse.
  *
  * Import everything analytics-related from this single entry point:
  *

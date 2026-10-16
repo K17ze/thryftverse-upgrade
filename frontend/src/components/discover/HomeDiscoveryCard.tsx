@@ -176,7 +176,12 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
               {item.media.uri ? (
                 <CanonicalMediaPreview
                   uri={item.media.uri}
-                  posterUri={item.media.posterUri}
+                  // BlurHash wins when the pipeline produced one; the 20px
+                  // LQIP is the placeholder fallback, matching the
+                  // ProductDiscoveryTile contract. Video tiles keep their
+                  // poster frame as the preview.
+                  posterUri={item.media.posterUri ?? (item.media.blurhash ? undefined : item.media.lqip)}
+                  blurhash={item.media.blurhash}
                   style={styles.media}
                   shouldPlay={shouldPlay}
                   contentFit="cover"
@@ -184,6 +189,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                   isVisible
                   showPlayBadge
                   downscaleWidth={Math.round(tileWidth)}
+                  derivatives={item.media.derivatives}
                 />
               ) : (
                 <View style={styles.mediaPlaceholder}>
@@ -344,7 +350,7 @@ function getCategoryPlaceholderLabel(category: string | undefined, brand?: strin
   if (normalized.includes('bag')) return 'Bags';
   if (normalized.includes('jewel')) return 'Jewellery';
   if (normalized.includes('watch')) return 'Watches';
-  return category ?? 'ThryftVerse';
+  return category ?? 'Thryftverse';
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────

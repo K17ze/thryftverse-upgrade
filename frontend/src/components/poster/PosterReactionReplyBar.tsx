@@ -19,7 +19,8 @@ import Reanimated, {
   Easing as ReEasing,
   runOnJS,
   type SharedValue } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, Typography, Control, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -41,27 +42,28 @@ const REPLY_COUNTER_THRESHOLD = 400;
 /**
  * Native emoji reaction glyphs.
  *
- * Quick reactions use real emoji, not outline icons. ThryftVerse's
+ * Quick reactions use real emoji, not outline icons. Thryftverse's
  * commerce-native reactions map to emoji that communicate the
  * commerce-aware intent (want = shopping bag, style = sparkles).
  */
-const REACTIONS: Array<{ type: PosterReactionType; glyph: string; label: string }> = [
-  { type: 'love', glyph: '❤️', label: 'Love' },
-  { type: 'fire', glyph: '🔥', label: 'Fire' },
-  { type: 'style', glyph: '✨', label: 'Style' },
-  { type: 'want', glyph: '🛍️', label: 'Want' },
-  { type: 'wow', glyph: '😮', label: 'Wow' },
-  { type: 'laugh', glyph: '😂', label: 'Laugh' },
+const REACTIONS: Array<{ type: PosterReactionType; glyph: string; labelKey: string }> = [
+  { type: 'love', glyph: '❤️', labelKey: 'reactions.love' },
+  { type: 'fire', glyph: '🔥', labelKey: 'reactions.fire' },
+  { type: 'style', glyph: '✨', labelKey: 'reactions.style' },
+  { type: 'want', glyph: '🛍️', labelKey: 'reactions.want' },
+  { type: 'wow', glyph: '😮', labelKey: 'reactions.wow' },
+  { type: 'laugh', glyph: '😂', labelKey: 'reactions.laugh' },
 ];
 
 // Quick reply suggestions — tappable chips above the input
-// for fast engagement. Commerce-aware suggestions.
-const QUICK_REPLIES: Array<{ emoji: string; text: string }> = [
-  { emoji: '❤️', text: 'Love this!' },
-  { emoji: '🔥', text: 'Fire!' },
-  { emoji: '✨', text: 'Amazing!' },
-  { emoji: '🛍️', text: 'Link?' },
-  { emoji: '👀', text: 'Want this' },
+// for fast engagement. Commerce-aware suggestions. The sent text is
+// localized: the recipient reads the reply in their locale.
+const QUICK_REPLIES: Array<{ emoji: string; textKey: string }> = [
+  { emoji: '❤️', textKey: 'quickReplies.loveThis' },
+  { emoji: '🔥', textKey: 'quickReplies.fire' },
+  { emoji: '✨', textKey: 'quickReplies.amazing' },
+  { emoji: '🛍️', textKey: 'quickReplies.link' },
+  { emoji: '👀', textKey: 'quickReplies.wantThis' },
 ];
 
 interface PosterReactionReplyBarProps {
@@ -97,6 +99,7 @@ export function PosterReactionReplyBar({
   onSave,
   isSaved }: PosterReactionReplyBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('poster');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const { spring, isEnabled } = useMotionConfig();
@@ -138,13 +141,13 @@ export function PosterReactionReplyBar({
     try {
       onReply(trimmed);
       haptic.success();
-      AccessibilityInfo.announceForAccessibility('Reply sent');
+      AccessibilityInfo.announceForAccessibility(t('viewer.replySent'));
       setReplyText('');
       setShowQuickReplies(false);
     } finally {
       setIsSending(false);
     }
-  }, [replyText, isSending, onReply, haptic]);
+  }, [replyText, isSending, onReply, haptic, t]);
 
   const toggleReactions = useCallback(() => {
     if (!showReactions) {
@@ -165,21 +168,22 @@ export function PosterReactionReplyBar({
 
   const handleQuickReply = (text: string) => {
     haptic.selection();
-    AccessibilityInfo.announceForAccessibility('Quick reply sent');
+    AccessibilityInfo.announceForAccessibility(t('replyBar.quickReplySent'));
     onReply(text);
     setShowQuickReplies(false);
   };
 
   const handleReactionSelect = useCallback((r: typeof REACTIONS[number]) => {
+    const label = t(r.labelKey);
     if (viewerReaction === r.type) {
       onRemoveReaction();
-      AccessibilityInfo.announceForAccessibility(`${r.label} reaction removed`);
+      AccessibilityInfo.announceForAccessibility(t('replyBar.reactionRemoved', { reaction: label }));
     } else {
       onReaction(r.type);
-      AccessibilityInfo.announceForAccessibility(`${r.label} reaction sent`);
+      AccessibilityInfo.announceForAccessibility(t('replyBar.reactionSent', { reaction: label }));
     }
     setShowReactions(false);
-  }, [viewerReaction, onReaction, onRemoveReaction]);
+  }, [viewerReaction, onReaction, onRemoveReaction, t]);
 
   const trayAnimatedStyle = useAnimatedStyle(() => ({
     opacity: trayOpacitySV.value,
@@ -234,12 +238,14 @@ export function PosterReactionReplyBar({
               activeOpacity={0.85}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={`View story activity${viewerCount != null ? `, ${viewerCount} viewer${viewerCount !== 1 ? 's' : ''}` : ''}`}
-              accessibilityHint="Views story activity and insights"
+              accessibilityLabel={viewerCount != null
+                ? t('replyBar.activityA11y', { count: viewerCount })
+                : t('replyBar.activityA11yNone')}
+              accessibilityHint={t('replyBar.activityHint')}
             >
-              <Ionicons name="eye-outline" size={Control.iconCompact} color={colors.scrimTextPrimary} />
+              <AppIcon name="eye-outline" size={Control.iconCompact} color="scrimTextPrimary" accessible={false} />
               <Text style={styles.activityBtnText}>
-                {viewerCount != null ? `${viewerCount} viewer${viewerCount !== 1 ? 's' : ''}` : 'Activity'}
+                {viewerCount != null ? t('replyBar.viewerCount', { count: viewerCount }) : t('replyBar.activity')}
               </Text>
             </AnimatedPressable>
           )}
@@ -251,10 +257,10 @@ export function PosterReactionReplyBar({
               activeOpacity={0.85}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Share story"
-              accessibilityHint="Opens share sheet"
+              accessibilityLabel={t('replyBar.shareLabel')}
+              accessibilityHint={t('replyBar.shareHint')}
             >
-              <Ionicons name="share-outline" size={Control.icon} color={colors.scrimTextPrimary} />
+              <AppIcon name="share-outline" size={Control.icon} color="scrimTextPrimary" accessible={false} />
             </AnimatedPressable>
           )}
         </View>
@@ -291,7 +297,7 @@ export function PosterReactionReplyBar({
             {REACTIONS.map((r, i) => (
               <ReactionButton
                 key={r.type}
-                reaction={r}
+                reaction={{ ...r, label: t(r.labelKey) }}
                 index={i}
                 isActive={viewerReaction === r.type}
                 dragSelectedIndex={dragSelectedIndex}
@@ -313,22 +319,25 @@ export function PosterReactionReplyBar({
           style={styles.quickRepliesRow}
           contentContainerStyle={styles.quickRepliesContent}
         >
-          {QUICK_REPLIES.map((qr) => (
+          {QUICK_REPLIES.map((qr) => {
+            const text = t(qr.textKey);
+            return (
             <AnimatedPressable
-              key={qr.text}
-              onPress={() => handleQuickReply(qr.text)}
+              key={qr.textKey}
+              onPress={() => handleQuickReply(text)}
               style={styles.quickReplyChip}
               scaleValue={0.97}
               activeOpacity={0.85}
               hapticFeedback="light"
-              accessibilityLabel={`Quick reply: ${qr.text}`}
+              accessibilityLabel={t('replyBar.quickReplyA11y', { text })}
               accessibilityRole="button"
-              accessibilityHint="Send this quick reply"
+              accessibilityHint={t('replyBar.quickReplyHint')}
             >
               <Text style={styles.quickReplyEmoji}>{qr.emoji}</Text>
-              <Text style={styles.quickReplyText}>{qr.text}</Text>
+              <Text style={styles.quickReplyText}>{text}</Text>
             </AnimatedPressable>
-          ))}
+            );
+          })}
         </ScrollView>
       )}
 
@@ -340,9 +349,9 @@ export function PosterReactionReplyBar({
             scaleValue={0.88}
             activeOpacity={0.8}
             hapticFeedback="light"
-            accessibilityLabel="Show reactions"
+            accessibilityLabel={t('replyBar.showReactions')}
             accessibilityRole="button"
-            accessibilityHint="Opens quick reaction options"
+            accessibilityHint={t('replyBar.showReactionsHint')}
           >
             <Text style={styles.iconEmoji}>{viewerReaction ? REACTIONS.find((r) => r.type === viewerReaction)?.glyph ?? '😊' : '😊'}</Text>
           </AnimatedPressable>
@@ -361,7 +370,7 @@ export function PosterReactionReplyBar({
             />
             <TextInput
               style={styles.replyInput}
-              placeholder="Send message"
+              placeholder={t('replyBar.placeholder')}
               placeholderTextColor={colors.scrimTextSecondary}
               value={replyText}
               onChangeText={(text) => {
@@ -380,8 +389,8 @@ export function PosterReactionReplyBar({
               returnKeyType="send"
               onSubmitEditing={handleSendReply}
               editable={!isSending}
-              accessibilityLabel="Reply to story"
-              accessibilityHint="Type a reply and press send"
+              accessibilityLabel={t('replyBar.inputLabel')}
+              accessibilityHint={t('replyBar.inputHint')}
             />
             {showCounter && (
               <Text
@@ -405,15 +414,15 @@ export function PosterReactionReplyBar({
             scaleValue={0.97}
             activeOpacity={0.85}
             hapticFeedback="light"
-            accessibilityLabel={isSending ? 'Sending reply' : 'Send reply'}
+            accessibilityLabel={isSending ? t('replyBar.sendingLabel') : t('replyBar.sendLabel')}
             accessibilityRole="button"
             accessibilityState={{ busy: isSending }}
-            accessibilityHint="Sends your reply"
+            accessibilityHint={t('replyBar.sendHint')}
           >
             {isSending ? (
               <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
             ) : (
-              <Ionicons name="send" size={Control.icon} color={colors.scrimTextPrimary} />
+              <AppIcon name="send" size={Control.icon} color="scrimTextPrimary" accessible={false} />
             )}
           </AnimatedPressable>
         )}
@@ -428,11 +437,11 @@ export function PosterReactionReplyBar({
             activeOpacity={0.85}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel={isSaved ? 'Remove from saved' : 'Save story'}
-            accessibilityHint="Bookmarks this story for later viewing"
+            accessibilityLabel={isSaved ? t('replyBar.unsaveLabel') : t('replyBar.saveLabel')}
+            accessibilityHint={t('replyBar.saveHint')}
             accessibilityState={{ selected: !!isSaved }}
           >
-            <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={Control.icon} color={colors.scrimTextPrimary} />
+            <AppIcon name={isSaved ? 'bookmark' : 'bookmark-outline'} size={Control.icon} color="scrimTextPrimary" accessible={false} />
           </AnimatedPressable>
         )}
 
@@ -446,10 +455,10 @@ export function PosterReactionReplyBar({
             activeOpacity={0.85}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Share story"
-            accessibilityHint="Opens share sheet"
+            accessibilityLabel={t('replyBar.shareLabel')}
+            accessibilityHint={t('replyBar.shareHint')}
           >
-            <Ionicons name="share-outline" size={Control.icon} color={colors.scrimTextPrimary} />
+            <AppIcon name="share-outline" size={Control.icon} color="scrimTextPrimary" accessible={false} />
           </AnimatedPressable>
         )}
       </View>
@@ -479,6 +488,7 @@ function ReactionButton({
   onPress: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('poster');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // Spring scale — grows when this button is the drag-selected one
@@ -512,9 +522,9 @@ function ReactionButton({
       scaleValue={0.82}
       activeOpacity={0.7}
       hapticFeedback="light"
-      accessibilityLabel={`${reaction.label} reaction`}
+      accessibilityLabel={t('replyBar.reactionA11y', { reaction: reaction.label })}
       accessibilityRole="button"
-      accessibilityHint="Toggle this reaction on the story"
+      accessibilityHint={t('replyBar.reactionHint')}
     >
       <Reanimated.View style={animatedStyle}>
         <Text style={styles.reactionGlyph}>{reaction.glyph}</Text>

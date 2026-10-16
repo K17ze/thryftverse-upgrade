@@ -2502,8 +2502,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
       const resetUrl = `${config.authPasswordResetBaseUrl}${separator}token=${encodeURIComponent(resetToken)}`;
       const ttlMinutes = Math.round(config.authPasswordResetTokenTtlSeconds / 60);
       const resetEmail = {
-        subject: 'Reset your ThryftVerse password',
-        text: `Reset your ThryftVerse password: ${resetUrl}\n\nThis link expires in ${ttlMinutes} minutes.`,
+        subject: 'Reset your Thryftverse password',
+        text: `Reset your Thryftverse password: ${resetUrl}\n\nThis link expires in ${ttlMinutes} minutes.`,
         html: `
           <div style="font-family: Inter, Arial, sans-serif; line-height: 1.5; color: #171717;">
             <h2 style="margin-bottom: 12px;">Reset your password</h2>

@@ -35,7 +35,7 @@ function buildLocalExport(user: unknown) {
     }
   }
   return {
-    app: 'ThryftVerse web',
+    app: 'Thryftverse web',
     exportVersion: 1,
     generatedAt: new Date().toISOString(),
     account: user,

@@ -124,7 +124,7 @@ export const ko: DeepPartial<Messages> = {
       "latestIssue": "최신호",
       "orders": "주문",
       "wallet": "지갑",
-      "aboutThryftverse": "ThryftVerse 정보",
+      "aboutThryftverse": "Thryftverse 정보",
       "inviteEarn": "초대하고 적립",
       "sustainability": "지속 가능성",
       "accessibility": "접근성",
@@ -155,7 +155,7 @@ export const ko: DeepPartial<Messages> = {
       "colHelp": "도움말",
       "legalAria": "법적 고지 및 도움말",
       "madeFor": "순환 패션을 위해 제작",
-      "copyright": "© 2026 ThryftVerse"
+      "copyright": "© 2026 Thryftverse"
     },
     "account": {
       "yourAccount": "내 계정",

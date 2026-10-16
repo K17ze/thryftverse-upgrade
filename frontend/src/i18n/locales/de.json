@@ -644,15 +644,15 @@
       "addAssistantDescription": "Einen AI-Assistenten in diesem Chat bereitstellen",
       "addAgent": "{{name}}-Agent hinzufügen",
       "alreadyAdded": "{{name}} bereits hinzugefügt",
-      "activeAgents_one": "{{name}} ist aktiv. Tippen, um Agenten zu verwalten.",
-      "activeAgents_other": "{{count}} Agenten sind aktiv. Tippen, um Agenten zu verwalten.",
       "openManagement": "Agenten-Verwaltung öffnen",
       "activeOne": "{{name}} ist aktiv. Tippen, um Agenten zu verwalten.",
       "activeMany": "{{count}} Agenten sind aktiv. Tippen, um Agenten zu verwalten.",
       "activeShortOne": "{{name}} aktiv",
       "activeShortMany": "{{count}} Agenten aktiv",
       "retryDraft": "Agent-Entwurf erneut senden",
-      "sendDraft": "Agent-Entwurf senden"
+      "sendDraft": "Agent-Entwurf senden",
+      "activeAgents_one": "{{name}} ist aktiv. Tippen, um Agenten zu verwalten.",
+      "activeAgents_other": "{{count}} Agenten sind aktiv. Tippen, um Agenten zu verwalten."
     },
     "suggestedReplies": {
       "title": "Vorgeschlagene Antworten",
@@ -730,7 +730,7 @@
       "repeatBuyer_other": "Du hast {{count}} Mal an diesen Käufer verkauft."
     },
     "safety": {
-      "title": "Zahlungen auf ThryftVerse halten",
+      "title": "Zahlungen auf Thryftverse halten",
       "body": "Zahlungen außerhalb der Plattform sind nicht vom Käuferschutz abgedeckt. Wenn dies eine legitime Transaktion ist, schließe sie in der App ab, um geschützt zu bleiben.",
       "dismiss": "Warnung ausblenden",
       "reportConversation": "Diese Konversation melden",
@@ -775,21 +775,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "Keine Artikel verfügbar",
-        "emptySubtitle": "Erstelle zuerst einen Artikel, um eine Auktion zu starten.",
-        "emptyCta": "Artikel erstellen",
-        "selectListingError": "Wähle einen Artikel für die Auktion aus.",
-        "invalidStartingBid": "Gib ein gültiges Startgebot ein.",
-        "invalidReserve": "Gib einen gültigen Mindestpreis ein.",
-        "reserveBelowBid": "Der Mindestpreis muss mindestens dem Startgebot entsprechen.",
-        "buyNowBelowBid": "Der Sofortkaufpreis muss höher als das Startgebot sein.",
-        "live": "Die Auktion ist jetzt live.",
-        "scheduled": "Auktion erfolgreich geplant.",
-        "launchFailed": "Auktion konnte nicht gestartet werden. Versuch es erneut."
-      }
-    },
     "checkout": {
       "title": "Kasse",
       "subtotal": "Zwischensumme",
@@ -865,24 +850,24 @@
     "wallet": {
       "depositPending": "Eingang über {{amount}} 1ZE ausstehend",
       "proceedsUnsettled": "{{amount}} 1ZE noch nicht gutgeschriebene Erlöse",
-    "a11y": {
-      "activateEyeToReveal": "Aktivieren Sie das Sichtbarkeitssymbol, um Ihr verfügbares Guthaben anzuzeigen",
-      "addMoneyToWallet": "Geld zu Ihrer Geldbörse hinzufügen",
-      "convert1zeToFiat": "1ZE in Fiat konvertieren",
-      "opensAddMoneyFlow": "Öffnet den Vorgang zum Geld hinzufügen",
-      "opensConvertScreen": "Öffnet die Konvertierungsansicht",
-      "opensExternalBrowser": "Wird im externen Browser geöffnet",
-      "opensWithdrawFlow": "Öffnet den Auszahlungsvorgang",
-      "pendingAttention": "Ausstehend: {{deposit}} 1ZE Eingang, {{unsettled}} 1ZE noch nicht gutgeschriebene Erlöse",
-      "sellerEarnings": "Verkäufererlöse: {{available}} verfügbar, {{pending}} ausstehend",
-      "togglesPrivacy": "Schaltet die Sichtbarkeit Ihres Guthabens um",
-      "viewAllActivity": "Alle Aktivitäten anzeigen",
-      "viewAllWalletActivity": "Alle Aktivitäten Ihrer Geldbörse anzeigen",
-      "viewSafeguardingEvidence": "Nachweise zum Schutz anzeigen",
-      "viewSafeguardingTerms": "Bedingungen des Schutzes anzeigen",
-      "viewSellerEarnings": "Verkäufererlöse und Auszahlungszeitplan anzeigen",
-      "withdrawFromWallet": "Geld aus Ihrer Geldbörse auszahlen"
-    },
+      "a11y": {
+        "activateEyeToReveal": "Aktivieren Sie das Sichtbarkeitssymbol, um Ihr verfügbares Guthaben anzuzeigen",
+        "addMoneyToWallet": "Geld zu Ihrer Geldbörse hinzufügen",
+        "convert1zeToFiat": "1ZE in Fiat konvertieren",
+        "opensAddMoneyFlow": "Öffnet den Vorgang zum Geld hinzufügen",
+        "opensConvertScreen": "Öffnet die Konvertierungsansicht",
+        "opensExternalBrowser": "Wird im externen Browser geöffnet",
+        "opensWithdrawFlow": "Öffnet den Auszahlungsvorgang",
+        "pendingAttention": "Ausstehend: {{deposit}} 1ZE Eingang, {{unsettled}} 1ZE noch nicht gutgeschriebene Erlöse",
+        "sellerEarnings": "Verkäufererlöse: {{available}} verfügbar, {{pending}} ausstehend",
+        "togglesPrivacy": "Schaltet die Sichtbarkeit Ihres Guthabens um",
+        "viewAllActivity": "Alle Aktivitäten anzeigen",
+        "viewAllWalletActivity": "Alle Aktivitäten Ihrer Geldbörse anzeigen",
+        "viewSafeguardingEvidence": "Nachweise zum Schutz anzeigen",
+        "viewSafeguardingTerms": "Bedingungen des Schutzes anzeigen",
+        "viewSellerEarnings": "Verkäufererlöse und Auszahlungszeitplan anzeigen",
+        "withdrawFromWallet": "Geld aus Ihrer Geldbörse auszahlen"
+      },
       "title": "Geldbörse",
       "balance": "Guthaben",
       "spendableNow": "Jetzt verfügbar",
@@ -922,7 +907,36 @@
       "statusShipped": "Versendet",
       "statusDelivered": "Geliefert",
       "statusCancelled": "Storniert",
-      "statusRefunded": "Erstattet"
+      "statusRefunded": "Erstattet",
+      "holdBuyerUntil": "Artikel reserviert bis {{time}} — zahle vorher, um diese Bestellung zu behalten",
+      "holdBuyerLapsed": "Deine Reservierung dieses Artikels ist abgelaufen — er kann für andere Käufer freigegeben werden",
+      "holdSellerUntil": "Für den Käufer reserviert bis {{time}}",
+      "holdSellerLapsed": "Die Reservierung des Käufers ist abgelaufen — diese Bestellung kann storniert werden",
+      "receipt": {
+        "nextTitle": "Wie es weitergeht",
+        "payBy": "Zu zahlen bis",
+        "next": {
+          "pay": "Schließe die Zahlung ab, um diese Bestellung zu behalten",
+          "dispatch": "Der Verkäufer bereitet deinen Artikel vor und versendet ihn",
+          "deliver": "Der Transportdienst liefert an deine Adresse",
+          "confirm_review": "Du bestätigst den Erhalt und kannst eine Bewertung abgeben"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Keine Artikel verfügbar",
+        "emptySubtitle": "Erstelle zuerst einen Artikel, um eine Auktion zu starten.",
+        "emptyCta": "Artikel erstellen",
+        "selectListingError": "Wähle einen Artikel für die Auktion aus.",
+        "invalidStartingBid": "Gib ein gültiges Startgebot ein.",
+        "invalidReserve": "Gib einen gültigen Mindestpreis ein.",
+        "reserveBelowBid": "Der Mindestpreis muss mindestens dem Startgebot entsprechen.",
+        "buyNowBelowBid": "Der Sofortkaufpreis muss höher als das Startgebot sein.",
+        "live": "Die Auktion ist jetzt live.",
+        "scheduled": "Auktion erfolgreich geplant.",
+        "launchFailed": "Auktion konnte nicht gestartet werden. Versuch es erneut."
+      }
     }
   },
   "myProfile": {
@@ -1221,7 +1235,7 @@
       "checkoutError": "Kasse konnte nicht gestartet werden. Bitte erneut versuchen."
     },
     "share": {
-      "message": "Schaue den Live-Stream von {{sellerName}} auf ThryftVerse",
+      "message": "Schaue den Live-Stream von {{sellerName}} auf Thryftverse",
       "defaultSeller": "diesem Verkäufer"
     },
     "connecting": {
@@ -1338,7 +1352,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "Frag ThryftVerse"
+      "title": "Frag Thryftverse"
     },
     "demo": {
       "banner": "Stichwort-Abgleich — wir extrahieren Filter aus deiner Beschreibung."
@@ -2061,7 +2075,9 @@
       "appleTokenMissing": "Apple-Identitätstoken fehlt",
       "appleFailed": "Anmeldung mit Apple fehlgeschlagen: {{message}}",
       "googleFailed": "Anmeldung mit Google fehlgeschlagen: {{message}}",
-      "magicLinkFailed": "Magic-Link-Anmeldung fehlgeschlagen: {{message}}"
+      "magicLinkFailed": "Magic-Link-Anmeldung fehlgeschlagen: {{message}}",
+      "rateLimited": "Zu viele Versuche. Warte einen Moment und versuche es erneut.",
+      "offline": "Du bist offline. Stelle eine Internetverbindung her und versuche es erneut."
     },
     "login": {
       "title": "Anmelden",

@@ -1,5 +1,5 @@
 /**
- * Automatic screen tracking for ThryftVerse via React Navigation.
+ * Automatic screen tracking for Thryftverse via React Navigation.
  *
  * React Navigation v7 removed automatic screen autocapture, so screen views
  * must be captured manually. This module provides two integration patterns:

@@ -96,7 +96,7 @@ export function CuratedCollectionClient() {
         dek: c.dek,
         theme: c.theme,
         coverUri: c.coverUri,
-        curatorName: c.curator.name === 'ThryftVerse' ? null : c.curator.name,
+        curatorName: c.curator.name === 'Thryftverse' ? null : c.curator.name,
         curatorUsername: null,
         curatorAvatar: c.curator.avatarUri || null,
         curatorVerified: false,
@@ -251,7 +251,7 @@ export function CuratedCollectionClient() {
           <span>
             {page.curatorName
               ? `Picked by ${page.curatorName}`
-              : 'Picked by the ThryftVerse team'}
+              : 'Picked by the Thryftverse team'}
           </span>
           {page.publishedAt ? (
             <>

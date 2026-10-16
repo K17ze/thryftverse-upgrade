@@ -211,7 +211,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
 
   // One share grammar across surfaces — native sheet → clipboard (useShare).
   const handleShare = () =>
-    share({ title: look.title ?? 'Look on ThryftVerse' });
+    share({ title: look.title ?? 'Look on Thryftverse' });
 
   return (
     <div className="mx-auto w-full max-w-page px-4 pb-16 pt-4 sm:px-6 md:pt-6 lg:max-w-measure">

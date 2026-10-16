@@ -1,7 +1,7 @@
 /**
  * Search Autocomplete API — autocomplete suggestion service
  *
- * This module provides the contract for ThryftVerse's search autocomplete.
+ * This module provides the contract for Thryftverse's search autocomplete.
  *
  * Production suggestions are fetched from the backend `/search/autocomplete`
  * endpoint via `fetchAutocompleteSuggestions`. The heuristic client-side
@@ -373,7 +373,7 @@ export function recordSearch(query: string, userId: string): void {
 // Backend-backed autocomplete (production)
 // ---------------------------------------------------------------------------
 //
-// Calls GET /search/autocomplete on the ThryftVerse API. The backend has two
+// Calls GET /search/autocomplete on the Thryftverse API. The backend has two
 // handlers for this route:
 //   - search.ts (SearchAdapter): returns suggestions as string[]
 //   - searchExtended.ts (postgres): returns suggestions as Array<{ text, type, score }>

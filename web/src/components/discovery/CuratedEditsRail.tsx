@@ -134,7 +134,7 @@ export function CuratedEditsRail({ enabled = true, renderSection }: ModuleCompos
           theme: c.theme,
           coverUri: c.coverUri,
           pieceCount: c.listingIds.length,
-          curatorName: c.curator.name === 'ThryftVerse' ? null : c.curator.name,
+          curatorName: c.curator.name === 'Thryftverse' ? null : c.curator.name,
           curatorAvatar: c.curator.avatarUri || null,
           curatorVerified: false,
         }))

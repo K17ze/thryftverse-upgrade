@@ -142,7 +142,7 @@ export function DeleteAccountRow() {
                   <p>
                     In this preview the account is demo data — deleting it
                     removes this device’s local preview data (every
-                    ThryftVerse preference and store held here) and signs
+                    Thryftverse preference and store held here) and signs
                     you out. Nothing is erased on a server.
                   </p>
                 )}

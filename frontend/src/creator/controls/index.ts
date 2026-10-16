@@ -1,7 +1,7 @@
 /**
  * Creator Control System — barrel export for all control primitives.
  *
- * Purpose-built button/icon/slider primitives for the ThryftVerse creator
+ * Purpose-built button/icon/slider primitives for the Thryftverse creator
  * editor. These primitives replace generic Pressable/Ionicons patterns with
  * a consistent, flagship-grade control system that follows AGENTS.md §4, §13,
  * §17, and §27.

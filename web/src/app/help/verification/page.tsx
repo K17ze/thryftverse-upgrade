@@ -6,7 +6,7 @@ import { RETURN_WINDOW_LABEL } from '@/lib/commerce/marketplaceWindows';
 export const metadata: Metadata = {
   title: 'Item verification',
   description:
-    'How authentication works on ThryftVerse — the tiered pipeline, what each badge means, and what happens when an item fails.',
+    'How authentication works on Thryftverse — the tiered pipeline, what each badge means, and what happens when an item fails.',
 };
 
 /**

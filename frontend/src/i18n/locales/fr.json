@@ -644,15 +644,15 @@
       "addAssistantDescription": "Déployez un assistant AI dans cette discussion",
       "addAgent": "Ajouter l'agent {{name}}",
       "alreadyAdded": "{{name}} déjà ajouté",
-      "activeAgents_one": "{{name}} est actif. Touchez pour gérer les agents.",
-      "activeAgents_other": "{{count}} agents sont actifs. Touchez pour gérer les agents.",
       "openManagement": "Ouvrir la gestion des agents",
       "activeOne": "{{name}} est actif. Appuyez pour gérer les agents.",
       "activeMany": "{{count}} agents sont actifs. Appuyez pour gérer les agents.",
       "activeShortOne": "{{name}} actif",
       "activeShortMany": "{{count}} agents actifs",
       "retryDraft": "Réessayer l'envoi du brouillon de l'agent",
-      "sendDraft": "Envoyer le brouillon de l'agent"
+      "sendDraft": "Envoyer le brouillon de l'agent",
+      "activeAgents_one": "{{name}} est actif. Touchez pour gérer les agents.",
+      "activeAgents_other": "{{count}} agents sont actifs. Touchez pour gérer les agents."
     },
     "suggestedReplies": {
       "title": "Réponses suggérées",
@@ -730,7 +730,7 @@
       "repeatBuyer_other": "Vous avez vendu à cet acheteur {{count}} fois."
     },
     "safety": {
-      "title": "Gardez les paiements sur ThryftVerse",
+      "title": "Gardez les paiements sur Thryftverse",
       "body": "Les paiements hors plateforme ne sont pas couverts par la Protection de l'acheteur. S'il s'agit d'une transaction légitime, finalisez-la dans l'application pour rester protégé.",
       "dismiss": "Masquer l'avertissement",
       "reportConversation": "Signaler cette conversation",
@@ -775,21 +775,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "Aucune annonce disponible",
-        "emptySubtitle": "Créez d'abord une annonce pour lancer une vente aux enchères.",
-        "emptyCta": "Créer une annonce",
-        "selectListingError": "Sélectionnez une annonce à mettre aux enchères.",
-        "invalidStartingBid": "Saisissez une mise de départ valide.",
-        "invalidReserve": "Saisissez un prix de réserve valide.",
-        "reserveBelowBid": "Le prix de réserve doit être au moins égal à la mise de départ.",
-        "buyNowBelowBid": "Le prix « Achat immédiat » doit être supérieur à la mise de départ.",
-        "live": "La vente aux enchères est en direct.",
-        "scheduled": "Vente aux enchères programmée.",
-        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez."
-      }
-    },
     "checkout": {
       "title": "Paiement",
       "subtotal": "Sous-total",
@@ -865,24 +850,24 @@
     "wallet": {
       "depositPending": "Dépôt de {{amount}} 1ZE en attente",
       "proceedsUnsettled": "Revenus non réglés de {{amount}} 1ZE",
-    "a11y": {
-      "activateEyeToReveal": "Activez l'icône Œil pour afficher votre solde disponible",
-      "addMoneyToWallet": "Ajouter de l'argent à votre portefeuille",
-      "convert1zeToFiat": "Convertir des 1ZE en monnaie fiduciaire",
-      "opensAddMoneyFlow": "Ouvre l'ajout d'argent",
-      "opensConvertScreen": "Ouvre l'écran de conversion",
-      "opensExternalBrowser": "S'ouvre dans un navigateur externe",
-      "opensWithdrawFlow": "Ouvre le flux de retrait",
-      "pendingAttention": "À traiter : dépôt de {{deposit}} 1ZE en attente, revenus non réglés de {{unsettled}} 1ZE",
-      "sellerEarnings": "Revenus du vendeur : {{available}} disponible, {{pending}} en attente",
-      "togglesPrivacy": "Active ou désactive la confidentialité du solde de votre portefeuille",
-      "viewAllActivity": "Voir toute l'activité",
-      "viewAllWalletActivity": "Voir toute l'activité du portefeuille",
-      "viewSafeguardingEvidence": "Voir les attestations de protection",
-      "viewSafeguardingTerms": "Voir les conditions de protection",
-      "viewSellerEarnings": "Voir les revenus du vendeur et le calendrier de versement",
-      "withdrawFromWallet": "Retirer de l'argent de votre portefeuille"
-    },
+      "a11y": {
+        "activateEyeToReveal": "Activez l'icône Œil pour afficher votre solde disponible",
+        "addMoneyToWallet": "Ajouter de l'argent à votre portefeuille",
+        "convert1zeToFiat": "Convertir des 1ZE en monnaie fiduciaire",
+        "opensAddMoneyFlow": "Ouvre l'ajout d'argent",
+        "opensConvertScreen": "Ouvre l'écran de conversion",
+        "opensExternalBrowser": "S'ouvre dans un navigateur externe",
+        "opensWithdrawFlow": "Ouvre le flux de retrait",
+        "pendingAttention": "À traiter : dépôt de {{deposit}} 1ZE en attente, revenus non réglés de {{unsettled}} 1ZE",
+        "sellerEarnings": "Revenus du vendeur : {{available}} disponible, {{pending}} en attente",
+        "togglesPrivacy": "Active ou désactive la confidentialité du solde de votre portefeuille",
+        "viewAllActivity": "Voir toute l'activité",
+        "viewAllWalletActivity": "Voir toute l'activité du portefeuille",
+        "viewSafeguardingEvidence": "Voir les attestations de protection",
+        "viewSafeguardingTerms": "Voir les conditions de protection",
+        "viewSellerEarnings": "Voir les revenus du vendeur et le calendrier de versement",
+        "withdrawFromWallet": "Retirer de l'argent de votre portefeuille"
+      },
       "title": "Portefeuille",
       "balance": "Solde",
       "spendableNow": "Disponible maintenant",
@@ -922,7 +907,36 @@
       "statusShipped": "Expédié",
       "statusDelivered": "Livré",
       "statusCancelled": "Annulé",
-      "statusRefunded": "Remboursé"
+      "statusRefunded": "Remboursé",
+      "holdBuyerUntil": "Article réservé jusqu'à {{time}} — payez avant pour conserver cette commande",
+      "holdBuyerLapsed": "Votre réservation de cet article a expiré — elle peut être libérée pour d'autres acheteurs",
+      "holdSellerUntil": "Réservé à l'acheteur jusqu'à {{time}}",
+      "holdSellerLapsed": "La réservation de l'acheteur a expiré — cette commande peut être annulée",
+      "receipt": {
+        "nextTitle": "Et ensuite",
+        "payBy": "À payer avant",
+        "next": {
+          "pay": "Finalisez le paiement pour conserver cette commande",
+          "dispatch": "Le vendeur prépare et expédie votre article",
+          "deliver": "Le transporteur livre à votre adresse",
+          "confirm_review": "Vous confirmez la réception et pouvez laisser un avis"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Aucune annonce disponible",
+        "emptySubtitle": "Créez d'abord une annonce pour lancer une vente aux enchères.",
+        "emptyCta": "Créer une annonce",
+        "selectListingError": "Sélectionnez une annonce à mettre aux enchères.",
+        "invalidStartingBid": "Saisissez une mise de départ valide.",
+        "invalidReserve": "Saisissez un prix de réserve valide.",
+        "reserveBelowBid": "Le prix de réserve doit être au moins égal à la mise de départ.",
+        "buyNowBelowBid": "Le prix « Achat immédiat » doit être supérieur à la mise de départ.",
+        "live": "La vente aux enchères est en direct.",
+        "scheduled": "Vente aux enchères programmée.",
+        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez."
+      }
     }
   },
   "myProfile": {
@@ -1221,7 +1235,7 @@
       "checkoutError": "Impossible de démarrer le paiement. Veuillez réessayer."
     },
     "share": {
-      "message": "Regardez le live de {{sellerName}} sur ThryftVerse",
+      "message": "Regardez le live de {{sellerName}} sur Thryftverse",
       "defaultSeller": "ce vendeur"
     },
     "connecting": {
@@ -1338,7 +1352,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "Demandez à ThryftVerse"
+      "title": "Demandez à Thryftverse"
     },
     "demo": {
       "banner": "Correspondance par mots-clés — nous extrayons les filtres de votre description."
@@ -2061,7 +2075,9 @@
       "appleTokenMissing": "Jeton d’identité Apple manquant",
       "appleFailed": "Échec de connexion avec Apple : {{message}}",
       "googleFailed": "Échec de connexion avec Google : {{message}}",
-      "magicLinkFailed": "Échec du lien par e-mail : {{message}}"
+      "magicLinkFailed": "Échec du lien par e-mail : {{message}}",
+      "rateLimited": "Trop de tentatives. Patientez un instant puis réessayez.",
+      "offline": "Vous êtes hors ligne. Connectez-vous à internet puis réessayez."
     },
     "login": {
       "title": "Se connecter",

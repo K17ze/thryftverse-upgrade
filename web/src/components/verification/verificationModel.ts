@@ -80,7 +80,7 @@ export interface KycIdentityFields {
 
 export type IdentityErrorMap = Partial<Record<keyof KycIdentityFields, string>>;
 
-/** Minimum verification age — ThryftVerse marketplace is 18+. */
+/** Minimum verification age — Thryftverse marketplace is 18+. */
 export const MIN_AGE = 18;
 
 /** Mask raw input to the friendly DD/MM/YYYY display format (mobile parity). */

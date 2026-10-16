@@ -45,7 +45,7 @@ const TOGGLES: { section: string; rows: ToggleRow[] }[] = [
       {
         key: 'reduceMotion',
         label: 'Reduce motion',
-        sub: 'Minimise animations and transitions in ThryftVerse',
+        sub: 'Minimise animations and transitions in Thryftverse',
         icon: 'pause',
       },
     ],
@@ -159,7 +159,7 @@ export function AccessibilityView() {
         <SettingsRow
           icon="info"
           label="Works with your device"
-          subtitle="Reduced motion, contrast and zoom set in your browser or operating system are respected automatically — these options add ThryftVerse-level control on top."
+          subtitle="Reduced motion, contrast and zoom set in your browser or operating system are respected automatically — these options add Thryftverse-level control on top."
         />
       </SettingsSection>
 

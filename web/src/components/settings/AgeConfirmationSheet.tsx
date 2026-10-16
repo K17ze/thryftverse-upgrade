@@ -44,7 +44,7 @@ export function AgeConfirmationSheet({ open, onClose }: AgeConfirmationSheetProp
            no chrome, and a quiet way back rather than a fake "close app". */
         <div className="px-5 py-8">
           <p className="text-section-title font-semibold text-text-primary">
-            ThryftVerse is 18+
+            Thryftverse is 18+
           </p>
           <p className="mt-2 max-w-bubble text-body text-text-secondary">
             This marketplace is only available to members 18 and older.
@@ -88,7 +88,7 @@ export function AgeConfirmationSheet({ open, onClose }: AgeConfirmationSheetProp
         /* Declaration — the statement is the surface, like mobile. */
         <div className="px-5 py-6">
           <p className="text-section-title font-semibold leading-snug text-text-primary">
-            You must be 18 or older to use ThryftVerse.
+            You must be 18 or older to use Thryftverse.
           </p>
           <p className="mt-2 max-w-bubble text-caption leading-relaxed text-text-muted">
             A self-declaration stored on this device. Some features may require

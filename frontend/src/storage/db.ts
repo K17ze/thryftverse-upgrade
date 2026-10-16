@@ -1,5 +1,5 @@
 /**
- * op-sqlite database provider for the ThryftVerse local store.
+ * op-sqlite database provider for the Thryftverse local store.
  *
  * Opens `thryftverse.db` via the JSI-direct `@op-engineering/op-sqlite`
  * binding and runs migrations on first open. The database is a process-wide

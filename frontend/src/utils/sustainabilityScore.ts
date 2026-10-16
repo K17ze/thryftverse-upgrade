@@ -1,5 +1,5 @@
 /**
- * Sustainability Score — fail-closed impact data for ThryftVerse listings.
+ * Sustainability Score — fail-closed impact data for Thryftverse listings.
  *
  * TRUTHFUL LABELING (AGENTS.md §11): a badge rendered from a hardcoded value
  * or a frontend default is a lie. The backend impact service (P3-2) now

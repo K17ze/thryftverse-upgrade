@@ -1,5 +1,5 @@
 /**
- * Authoritative risk decision system for ThryftVerse.
+ * Authoritative risk decision system for Thryftverse.
  *
  * Implements the decision/enforcement separation contract from the
  * fraud/scams/ATO flagship analysis (2026-08-25). The risk engine produces
@@ -49,7 +49,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /**
- * Every risky mutation surface in ThryftVerse. The old taxonomy had only
+ * Every risky mutation surface in Thryftverse. The old taxonomy had only
  * `signup | listing | message | transaction`. This expanded set covers
  * login, recovery, protected-field changes, payments, payouts, withdrawals,
  * returns, refunds, auctions, co-own transfers and operator actions.

@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 export const metadata: Metadata = {
   title: 'Promoted listings',
   description:
-    'How promoted listings work on ThryftVerse — a flat daily fee for labelled Sponsored slots, with fail-closed billing.',
+    'How promoted listings work on Thryftverse — a flat daily fee for labelled Sponsored slots, with fail-closed billing.',
 };
 
 /**
@@ -48,7 +48,7 @@ export default function PromotionHelpPage() {
             backend/api/src/routes/promotions.ts:44-65. */}
         <p>
           A daily budget between £1 and £500, and a run of 7, 14 or 30 days.
-          Each active day the flat fee is charged once, from the ThryftVerse
+          Each active day the flat fee is charged once, from the Thryftverse
           balance your sales already pay into — the charge is a real ledger
           entry, so your reported spend is posted spend, never an estimate.
         </p>

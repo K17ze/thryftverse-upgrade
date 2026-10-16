@@ -542,7 +542,7 @@ describe('FRESH-04 — platform-pay tender rail', () => {
     customerId: 'cus_1',
     customerSessionClientSecret: 'cks_1',
     publishableKey: 'pk_test_abc',
-    merchantDisplayName: 'ThryftVerse',
+    merchantDisplayName: 'Thryftverse',
     merchantCountryCode: 'GB',
     currency: 'gbp',
     returnUrl: 'thryftverse://stripe-redirect',

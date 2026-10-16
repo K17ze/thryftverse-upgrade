@@ -29,7 +29,7 @@ export interface AppRadioProps {
 }
 
 /**
- * AppRadio — the canonical radio button for ThryftVerse.
+ * AppRadio — the canonical radio button for Thryftverse.
  *
  * A 24pt outer circle with a 2pt border that shifts from `Colors.border`
  * (unselected) to `Colors.brand` (selected). When selected, a 12pt inner

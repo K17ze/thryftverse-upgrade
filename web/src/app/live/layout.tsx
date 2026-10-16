@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Live shopping',
-  description: 'Live shopping streams hosted by ThryftVerse sellers.',
+  description: 'Live shopping streams hosted by Thryftverse sellers.',
 };
 
 export default function LiveLayout({ children }: { children: React.ReactNode }) {

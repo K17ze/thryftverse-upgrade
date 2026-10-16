@@ -31,7 +31,7 @@ export function GroupPrivacySheet({
         </View>
         <Text style={[styles.title, { color: colors.textPrimary }]}>How your messages are stored</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          Your messages are transmitted over encrypted connections and stored securely on ThryftVerse servers. ThryftVerse staff do not read your private conversations, but messages are not end-to-end encrypted.
+          Your messages are transmitted over encrypted connections and stored securely on Thryftverse servers. Thryftverse staff do not read your private conversations, but messages are not end-to-end encrypted.
         </Text>
         <AppButton title="Understood" onPress={onDismiss} variant="primary" />
       </View>

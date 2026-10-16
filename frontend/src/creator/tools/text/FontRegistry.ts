@@ -1,6 +1,6 @@
 import { textStyleDefinition } from '../../../../modules/thryft-media-export/src/textTypography';
 /**
- * FontRegistry — curated font archetypes for the ThryftVerse creator editor.
+ * FontRegistry — curated font archetypes for the Thryftverse creator editor.
  *
  * Per spec 06_TEXT_TYPOGRAPHY_EDITORIAL_SYSTEM §2:
  * "Launch with 8–12 excellent archetypes. Each needs reliable loading,

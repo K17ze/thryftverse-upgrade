@@ -1,4 +1,4 @@
-# ThryftVerse Motion Grammar
+# Thryftverse Motion Grammar
 
 The single documented motion contract for the app. Every animated surface must
 map to one of the semantic families below. If a motion does not fit a family,

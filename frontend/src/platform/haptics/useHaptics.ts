@@ -1,5 +1,5 @@
 /**
- * useHaptics — React hook for ThryftVerse haptics.
+ * useHaptics — React hook for Thryftverse haptics.
  *
  * Replaces the legacy `useHaptic` hook (expo-haptics) with a Core Haptics
  * abstraction that provides custom AHAP patterns, the new v3 haptic types,

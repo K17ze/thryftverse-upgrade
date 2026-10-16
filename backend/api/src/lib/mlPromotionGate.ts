@@ -1,5 +1,5 @@
 /**
- * Governed ML promotion gate for the ThryftVerse fraud detection system.
+ * Governed ML promotion gate for the Thryftverse fraud detection system.
  *
  * The rule-based engine is the champion (primary decision system). A shadow
  * ML model scores in parallel via `fraud_scoring_ledger` for offline

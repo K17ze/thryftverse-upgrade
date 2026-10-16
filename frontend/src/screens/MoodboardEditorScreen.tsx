@@ -1,7 +1,7 @@
 /**
  * MoodboardEditorScreen — creative composition surface
  *
- * The editor is the authoring surface for a ThryftVerse Moodboard: a themed
+ * The editor is the authoring surface for a Thryftverse Moodboard: a themed
  * canvas where users arrange marketplace listings into an editorial collage.
  *
  * Layout:
@@ -68,7 +68,7 @@ import {
   PICKER_TILE_SIZE,
   PICKER_TILE_GAP } from '../components/moodboard';
 import { addItemToMoodboard, type Moodboard } from '../services/moodboardApi';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MoodboardEditor'>;
 
@@ -83,6 +83,7 @@ const CANVAS_HEIGHT_RATIO = 0.7;
 export default function MoodboardEditorScreen({ route, navigation }: Partial<Props>) {
   const contextNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const nav = navigation ?? contextNavigation;
+  const { t } = useAppTranslation('moodboard');
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const insets = useSafeAreaInsets();
@@ -199,14 +200,14 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
 
   const canvasA11yLabel = useMemo(() => {
     if (!moodboard || moodboard.items.length === 0) {
-      return 'Moodboard canvas, empty. Add items from the picker below.';
+      return t('editor.canvasEmpty');
     }
     const count = moodboard.items.length;
     if (selectedItem) {
-      return `Moodboard canvas with ${count} item${count === 1 ? '' : 's'}. Selected: ${selectedItem.title}.`;
+      return t('editor.canvasSelected', { count, title: selectedItem.title });
     }
-    return `Moodboard canvas with ${count} item${count === 1 ? '' : 's'}. Tap an item to select it.`;
-  }, [moodboard, selectedItem]);
+    return t('editor.canvasItems', { count });
+  }, [moodboard, selectedItem, t]);
 
   // ── Header actions — transparent 44pt icon targets (AGENTS.md §4) ──
   const headerActions = (
@@ -223,8 +224,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={t('moodboard.history.undo')}
-        accessibilityHint={canUndo ? t('moodboard.history.undoHint') : t('moodboard.history.nothingToUndo')}
+        accessibilityLabel={t('history.undo')}
+        accessibilityHint={canUndo ? t('history.undoHint') : t('history.nothingToUndo')}
         disabled={!canUndo}
       >
         <AppIcon
@@ -241,8 +242,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={t('moodboard.history.redo')}
-        accessibilityHint={canRedo ? t('moodboard.history.redoHint') : t('moodboard.history.nothingToRedo')}
+        accessibilityLabel={t('history.redo')}
+        accessibilityHint={canRedo ? t('history.redoHint') : t('history.nothingToRedo')}
         disabled={!canRedo}
       >
         <AppIcon
@@ -263,8 +264,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Comments"
-        accessibilityHint="View and add comments on this moodboard"
+        accessibilityLabel={t('editor.comments')}
+        accessibilityHint={t('editor.commentsHint')}
       >
         <AppIcon name="chatbubble-outline" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
@@ -278,8 +279,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Version history"
-        accessibilityHint="View saved versions and restore"
+        accessibilityLabel={t('editor.versionHistory')}
+        accessibilityHint={t('editor.versionHistoryHint')}
       >
         <AppIcon name="time-outline" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
@@ -293,8 +294,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Collaborators"
-        accessibilityHint="Invite collaborators and manage roles"
+        accessibilityLabel={t('editor.collaborators')}
+        accessibilityHint={t('editor.collaboratorsHint')}
       >
         <AppIcon name="people-outline" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
@@ -305,8 +306,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Publish as poster"
-        accessibilityHint="Publishes this moodboard as a poster to your feed"
+        accessibilityLabel={t('editor.publishPoster')}
+        accessibilityHint={t('editor.publishPosterHint')}
         disabled={publishing}
       >
         <AppIcon
@@ -327,7 +328,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scrollEnabled={false}
         contentStyle={styles.screenContent}
         header={
-          <FlagshipHeader title="Moodboard" onBack={handleGoBack} />
+          <FlagshipHeader title={t('editor.title')} onBack={handleGoBack} />
         }
       >
         <View style={styles.canvasSkeleton}>
@@ -353,16 +354,16 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         scrollEnabled={false}
         contentStyle={styles.screenContent}
         header={
-          <FlagshipHeader title="Moodboard" onBack={handleGoBack} />
+          <FlagshipHeader title={t('editor.title')} onBack={handleGoBack} />
         }
       >
         <View style={styles.stateContainer}>
           <FlagshipState
             variant="error"
             icon="cloud-offline-outline"
-            title="Editor unavailable"
+            title={t('editor.unavailableTitle')}
             subtitle={error}
-            actionLabel="Retry"
+            actionLabel={t('common:buttons.retry')}
             onAction={() => void loadAll()}
           />
         </View>
@@ -378,7 +379,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         contentStyle={styles.screenContent}
         header={
           <FlagshipHeader
-            title={moodboard?.title ?? 'Moodboard'}
+            title={moodboard?.title ?? t('editor.title')}
             onBack={handleGoBack}
             rightAction={headerActions}
           />
@@ -386,7 +387,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       >
       {/* Offline banner */}
       {isOffline && (
-        <OfflineBanner message="Offline — changes are not saved. Reconnect to persist your work." />
+        <OfflineBanner message={t('editor.offlineBanner')} />
       )}
 
       {/* ── Canvas (top ~70%) ── */}
@@ -403,9 +404,9 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             <FlagshipState
               variant="empty"
               icon="create-outline"
-              title="Start your moodboard"
-              subtitle="Tap a listing below to begin."
-              actionLabel={pickerItems.length > 0 ? 'Add items' : undefined}
+              title={t('editor.startTitle')}
+              subtitle={t('editor.startSubtitle')}
+              actionLabel={pickerItems.length > 0 ? t('editor.addItems') : undefined}
               onAction={pickerItems.length > 0 ? () => void handleAddItem(pickerItems[0]) : undefined}
             />
           </View>
@@ -477,7 +478,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             <HorizontalRail
               contentContainerStyle={styles.themeRailContent}
               showsHorizontalScrollIndicator={false}
-              accessibilityLabel="Canvas theme selector"
+              accessibilityLabel={t('editor.themeSelector')}
             >
               {themes.map((theme) => (
                 <ThemeChip

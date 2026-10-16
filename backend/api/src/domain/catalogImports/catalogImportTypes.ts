@@ -9,7 +9,7 @@
  * Design principles (per AGENTS.md and the concierge blueprint):
  * - State transitions are validated in the domain service, never in route
  *   handlers or workers directly.
- * - Adapters return source facts, not ThryftVerse listing rows.
+ * - Adapters return source facts, not Thryftverse listing rows.
  * - Provenance is preserved for every material field.
  * - No AI suggestion can become a material fact without seller review.
  * - Unknown outcomes are represented honestly, never collapsed to
@@ -32,7 +32,7 @@ export type CatalogSource =
   | 'vinted';
 
 /**
- * How a source authorises ThryftVerse to read the seller's catalogue.
+ * How a source authorises Thryftverse to read the seller's catalogue.
  */
 export type SourceAuthorization =
   | 'oauth'
@@ -237,7 +237,7 @@ export type FieldConfidence = 'high' | 'medium' | 'low';
 /**
  * The canonical field shape that the mapping layer produces and the
  * publication layer consumes. Every field carries provenance so the review
- * workbench can show "Imported vs ThryftVerse" diffs.
+ * workbench can show "Imported vs Thryftverse" diffs.
  */
 export interface CanonicalListingField<T> {
   value: T;

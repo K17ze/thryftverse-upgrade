@@ -75,11 +75,11 @@ export function PasskeysSection() {
       const credential = (await navigator.credentials.create({
         publicKey: {
           challenge,
-          rp: { name: 'ThryftVerse' },
+          rp: { name: 'Thryftverse' },
           user: {
             id: userId,
             name: user.username ?? 'thryftverse-member',
-            displayName: user.username ?? 'ThryftVerse member',
+            displayName: user.username ?? 'Thryftverse member',
           },
           pubKeyCredParams: [
             { type: 'public-key', alg: -7 },

@@ -1,6 +1,6 @@
 /**
  * State copy registry — the single source of truth for loading / empty /
- * error / offline / unavailable / partial / conflict copy across ThryftVerse.
+ * error / offline / unavailable / partial / conflict copy across Thryftverse.
  *
  * Design principles (2026 empty-state research):
  *   - Empty states are product surfaces, not placeholders.

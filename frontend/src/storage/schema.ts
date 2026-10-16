@@ -1,5 +1,5 @@
 /**
- * SQLite schema for the ThryftVerse local store.
+ * SQLite schema for the Thryftverse local store.
  *
  * The on-device database (`thryftverse.db`) is the source of truth for
  * offline-first surfaces: conversations, messages, the discovery feed,

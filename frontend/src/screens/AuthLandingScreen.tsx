@@ -59,7 +59,7 @@ export default function AuthLandingScreen() {
             only identity element above the actions. No subtitle, no
             trust row, no decorative chrome competing for attention. */}
         <Text style={styles.wordmark} maxFontSizeMultiplier={1.2}>
-          ThryftVerse
+          Thryftverse
         </Text>
 
         {/* Inline auth error banner — accessible, recoverable. */}

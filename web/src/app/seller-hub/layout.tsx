@@ -3,7 +3,7 @@ import { SellerHubChrome } from '@/components/seller/SellerHubChrome';
 
 export const metadata: Metadata = {
   title: 'Seller hub',
-  description: 'Listings, orders, earnings and tools for ThryftVerse sellers.',
+  description: 'Listings, orders, earnings and tools for Thryftverse sellers.',
 };
 
 /**

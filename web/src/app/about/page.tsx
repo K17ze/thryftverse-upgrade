@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'ThryftVerse is the marketplace where pre-loved fashion gets a second life.',
+  description: 'Thryftverse is the marketplace where pre-loved fashion gets a second life.',
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -20,13 +20,13 @@ export default function AboutPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
       <p className="text-label text-text-muted">
-        About ThryftVerse
+        About Thryftverse
       </p>
       <h1 className="mt-3 text-screen-title font-bold tracking-tight text-text-primary">
         Fashion deserves a second life.
       </h1>
       <p className="mt-4 text-body leading-relaxed text-text-secondary">
-        ThryftVerse is the marketplace where pre-loved fashion finds its next
+        Thryftverse is the marketplace where pre-loved fashion finds its next
         owner — and where the people who loved it first get paid fairly for
         letting it go.
       </p>
@@ -38,7 +38,7 @@ export default function AboutPage() {
           produced again — and style that doesn’t need to be re-invented.
         </p>
         <p>
-          We built ThryftVerse because resale should feel as good as retail:
+          We built Thryftverse because resale should feel as good as retail:
           beautiful media, honest descriptions, protected payments, and a
           community that treats second-hand as first choice.
         </p>
@@ -59,7 +59,7 @@ export default function AboutPage() {
 
       <Section title="The community">
         <p>
-          ThryftVerse is built by the people who use it — archive dealers,
+          Thryftverse is built by the people who use it — archive dealers,
           sneaker authenticators, vintage hunters and everyone clearing out a
           wardrobe with care. Our verification, review and protection systems
           exist so trust is the default, not the exception.

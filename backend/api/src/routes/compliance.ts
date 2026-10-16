@@ -131,7 +131,7 @@ export function registerComplianceRoutes({
     const facts = {
       ok: true,
       steps: [
-        'Open ThryftVerse and sign in to the account you want to delete.',
+        'Open Thryftverse and sign in to the account you want to delete.',
         'Go to Profile → Settings → Account → Delete account.',
         'Confirm with your password — deletion cannot proceed without re-authentication.',
         'Your account, listings, messages, wallet activity and personal data are erased per our retention schedule.',
@@ -161,7 +161,7 @@ export function registerComplianceRoutes({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Delete your ThryftVerse account</title>
+  <title>Delete your Thryftverse account</title>
   <style>
     body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;color:#111;line-height:1.55}
     h1{font-size:1.5rem;margin-bottom:.25rem}
@@ -170,7 +170,7 @@ export function registerComplianceRoutes({
   </style>
 </head>
 <body>
-  <h1>Delete your ThryftVerse account</h1>
+  <h1>Delete your Thryftverse account</h1>
   <p class="muted">You can delete your account at any time. Deletion is permanent.</p>
   <ol>${facts.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
   <h2>No app access?</h2>

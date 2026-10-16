@@ -55,7 +55,7 @@ export interface KycSession {
  * Create a provider-hosted KYC verification session.
  *
  * The backend forwards these details to the identity provider (Stripe) which
- * runs its own hosted document + selfie capture flow. ThryftVerse does NOT
+ * runs its own hosted document + selfie capture flow. Thryftverse does NOT
  * collect or upload document/selfie media itself.
  *
  * @param data.legalName    - User's legal full name.

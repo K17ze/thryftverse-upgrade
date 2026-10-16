@@ -32,7 +32,7 @@ import { fetchPinnedRemoteMedia } from '../safeRemoteMediaFetch.js';
 import { sniffMimeType } from '../media/remoteImport.js';
 
 /**
- * Rekognition category names mapped to ThryftVerse's coarse
+ * Rekognition category names mapped to Thryftverse's coarse
  * {@link ModerationLabel["category"]} taxonomy.
  *
  * The mapping covers every top-level moderation label family returned by
@@ -161,7 +161,7 @@ async function loadRekognitionSdk(): Promise<{
 }
 
 /**
- * Map a Rekognition label name to a ThryftVerse category.
+ * Map a Rekognition label name to a Thryftverse category.
  */
 function mapCategory(name: string): ModerationLabel['category'] {
   const direct = REKOGNITION_CATEGORY_MAP.get(name);
@@ -194,7 +194,7 @@ function mapCategory(name: string): ModerationLabel['category'] {
 }
 
 /**
- * Normalise Rekognition's raw label list into ThryftVerse {@link ModerationLabel}s.
+ * Normalise Rekognition's raw label list into Thryftverse {@link ModerationLabel}s.
  */
 function normaliseLabels(
   raw: RekognitionModerationLabel[] | undefined,

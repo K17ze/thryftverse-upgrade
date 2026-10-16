@@ -59,7 +59,7 @@ export type ShareSocialPlatform =
  * Options for {@link openShareSheet}.
  *
  * Mirrors the subset of `react-native-share`'s `ShareOptions` that is
- * useful for ThryftVerse's share flows. When `social` is provided, the
+ * useful for Thryftverse's share flows. When `social` is provided, the
  * share is dispatched directly to that platform via `Share.shareSingle`
  * (1-tap flow); otherwise the system share sheet is presented via
  * `Share.open`.

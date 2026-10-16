@@ -98,7 +98,7 @@ function mapCollection(raw: ApiCollection): GalleriaFeaturedCollection {
     listingIds: raw.itemIds ?? [],
     theme: raw.theme || 'Collection',
     curator: {
-      name: raw.curator || 'ThryftVerse',
+      name: raw.curator || 'Thryftverse',
       role: 'Curator',
       avatarUri: raw.curatorAvatar || '',
     },

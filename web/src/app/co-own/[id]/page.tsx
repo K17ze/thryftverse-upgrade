@@ -13,7 +13,7 @@ export async function generateMetadata({
   if (resolution.status !== 'resolved') {
     // Live miss/unresolvable — generic title, never a fixture leak.
     return {
-      title: 'Co-Own asset — ThryftVerse',
+      title: 'Co-Own asset — Thryftverse',
       description:
         'Fractional ownership units traded like a market, settled 1ZE.',
     };

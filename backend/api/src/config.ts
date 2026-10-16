@@ -305,7 +305,7 @@ export const config = {
   // naked domain (e.g. "thryftverse.com") and WEBAUTHN_ORIGINS to the
   // allowed origins (comma-separated, including the mobile app's origin
   // if using app links).
-  webauthnRpName: process.env.WEBAUTHN_RP_NAME?.trim() || 'ThryftVerse',
+  webauthnRpName: process.env.WEBAUTHN_RP_NAME?.trim() || 'Thryftverse',
   webauthnRpId:
     process.env.WEBAUTHN_RP_ID?.trim()
     || new URL(process.env.APP_URL?.trim() || 'http://localhost:4000').hostname,
@@ -632,6 +632,39 @@ export const config = {
   otelExporterOtlpHttpUrl:
     process.env.OTEL_EXPORTER_OTLP_HTTP_URL ?? 'http://localhost:4318/v1/traces',
   auctionSweepIntervalMs: asNumber(process.env.AUCTION_SWEEP_INTERVAL_MS, 30_000),
+  // ── Auction anti-sniping (extended bidding) ─────────────────────────
+  // eBay-parity final-window extension: a committed bid landing inside
+  // the trigger window pushes ends_at out by the extension step, at most
+  // maxExtensions times per lot. These are the platform defaults
+  // POST /auctions applies when the seller omits the antiSniping block —
+  // per-auction overrides persist on the auctions row so a seller can
+  // opt out or retune without a redeploy. Convention: 5-minute trigger
+  // window, 5-minute extension step, capped at 10 extensions.
+  auctionAntiSnipingEnabledDefault: asBoolean(
+    process.env.AUCTION_ANTI_SNIPING_ENABLED,
+    true,
+  ),
+  auctionAntiSnipingWindowSeconds: asIntegerInRange(
+    'AUCTION_ANTI_SNIPING_WINDOW_SECONDS',
+    process.env.AUCTION_ANTI_SNIPING_WINDOW_SECONDS,
+    300,
+    5,
+    3600,
+  ),
+  auctionAntiSnipingExtensionSeconds: asIntegerInRange(
+    'AUCTION_ANTI_SNIPING_EXTENSION_SECONDS',
+    process.env.AUCTION_ANTI_SNIPING_EXTENSION_SECONDS,
+    300,
+    5,
+    3600,
+  ),
+  auctionAntiSnipingMaxExtensions: asIntegerInRange(
+    'AUCTION_ANTI_SNIPING_MAX_EXTENSIONS',
+    process.env.AUCTION_ANTI_SNIPING_MAX_EXTENSIONS,
+    10,
+    0,
+    100,
+  ),
   // Live-lot auto-close is second-granularity: lots run 30s–30min windows and
   // viewers see a live countdown, so the sweep must tick well under a minute.
   liveLotSweepIntervalMs: asNumber(process.env.LIVE_LOT_SWEEP_INTERVAL_MS, 5_000),

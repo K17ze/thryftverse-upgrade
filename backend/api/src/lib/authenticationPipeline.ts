@@ -1,5 +1,5 @@
 /**
- * Physical authentication pipeline for the ThryftVerse marketplace.
+ * Physical authentication pipeline for the Thryftverse marketplace.
  *
  * Provides a tiered authentication workflow for high-value items, moving
  * from AI photo triage → remote expert review → physical inspection →

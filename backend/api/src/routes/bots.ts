@@ -226,7 +226,7 @@ async function verifyProviderKey(
       allowHttp: false,
       timeoutMs: 10_000,
       headers: {
-        'User-Agent': 'ThryftVerse-Provider-Verify/1.0',
+        'User-Agent': 'Thryftverse-Provider-Verify/1.0',
         Accept: 'application/json',
         ...headers,
       },

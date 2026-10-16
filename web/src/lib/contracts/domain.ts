@@ -98,7 +98,7 @@ export interface Listing {
    *  nothing for them). Absent means "the wire didn't say", never 0. */
   bidCount?: number | null;
   currentBid?: number | null;
-  /** Wire-carried offerability when a payload declares it. ThryftVerse's
+  /** Wire-carried offerability when a payload declares it. Thryftverse's
    *  offer flow has no per-listing opt-out on the wire (no
    *  accepts_offers column; the PDP renders "Make an offer" on every
    *  buyable listing), so absence is the platform default — read through

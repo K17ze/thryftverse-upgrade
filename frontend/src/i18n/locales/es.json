@@ -644,15 +644,15 @@
       "addAssistantDescription": "Despliega un asistente AI en este chat",
       "addAgent": "Añadir agente {{name}}",
       "alreadyAdded": "{{name}} ya añadido",
-      "activeAgents_one": "{{name}} está activo. Toca para gestionar los agentes.",
-      "activeAgents_other": "{{count}} agentes están activos. Toca para gestionar los agentes.",
       "openManagement": "Abrir gestión de agentes",
       "activeOne": "{{name}} está activo. Toca para gestionar agentes.",
       "activeMany": "{{count}} agentes están activos. Toca para gestionar agentes.",
       "activeShortOne": "{{name}} activo",
       "activeShortMany": "{{count}} agentes activos",
       "retryDraft": "Reintentar envío del borrador del agente",
-      "sendDraft": "Enviar borrador del agente"
+      "sendDraft": "Enviar borrador del agente",
+      "activeAgents_one": "{{name}} está activo. Toca para gestionar los agentes.",
+      "activeAgents_other": "{{count}} agentes están activos. Toca para gestionar los agentes."
     },
     "suggestedReplies": {
       "title": "Respuestas sugeridas",
@@ -730,7 +730,7 @@
       "repeatBuyer_other": "Has vendido a este comprador {{count}} veces."
     },
     "safety": {
-      "title": "Mantén los pagos en ThryftVerse",
+      "title": "Mantén los pagos en Thryftverse",
       "body": "Los pagos fuera de la plataforma no están cubiertos por la Protección al Comprador. Si es una transacción legítima, complétala en la app para estar protegido.",
       "dismiss": "Descartar aviso",
       "reportConversation": "Reportar esta conversación",
@@ -775,21 +775,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "No hay anuncios disponibles",
-        "emptySubtitle": "Crea un anuncio antes de iniciar una subasta.",
-        "emptyCta": "Crear anuncio",
-        "selectListingError": "Selecciona un anuncio para iniciar la subasta.",
-        "invalidStartingBid": "Introduce una puja inicial válida.",
-        "invalidReserve": "Introduce un precio de reserva válido.",
-        "reserveBelowBid": "El precio de reserva debe ser igual o superior a la puja inicial.",
-        "buyNowBelowBid": "El precio de «Comprar ahora» debe ser superior a la puja inicial.",
-        "live": "La subasta ya está en directo.",
-        "scheduled": "Subasta programada correctamente.",
-        "launchFailed": "No se pudo iniciar la subasta. Inténtalo de nuevo."
-      }
-    },
     "checkout": {
       "title": "Finalizar compra",
       "subtotal": "Subtotal",
@@ -865,24 +850,24 @@
     "wallet": {
       "depositPending": "Depósito de {{amount}} 1ZE pendiente",
       "proceedsUnsettled": "{{amount}} 1ZE sin liquidar",
-    "a11y": {
-      "activateEyeToReveal": "Activa el control de ojo para mostrar tu saldo disponible",
-      "addMoneyToWallet": "Añadir dinero a tu billetera",
-      "convert1zeToFiat": "Convertir 1ZE a moneda fiduciaria",
-      "opensAddMoneyFlow": "Abre el flujo para añadir dinero",
-      "opensConvertScreen": "Abre la pantalla de conversión",
-      "opensExternalBrowser": "Se abre en un navegador externo",
-      "opensWithdrawFlow": "Abre el flujo de retirada",
-      "pendingAttention": "Atención pendiente: depósito de {{deposit}} 1ZE, {{unsettled}} 1ZE sin liquidar",
-      "sellerEarnings": "Ingresos del vendedor: {{available}} disponible, {{pending}} pendiente",
-      "togglesPrivacy": "Cambia la privacidad del saldo de tu billetera",
-      "viewAllActivity": "Ver toda la actividad",
-      "viewAllWalletActivity": "Ver toda la actividad de la billetera",
-      "viewSafeguardingEvidence": "Ver la evidencia de protección",
-      "viewSafeguardingTerms": "Ver los términos de protección",
-      "viewSellerEarnings": "Ver los ingresos del vendedor y el calendario de disposición",
-      "withdrawFromWallet": "Retirar dinero de tu billetera"
-    },
+      "a11y": {
+        "activateEyeToReveal": "Activa el control de ojo para mostrar tu saldo disponible",
+        "addMoneyToWallet": "Añadir dinero a tu billetera",
+        "convert1zeToFiat": "Convertir 1ZE a moneda fiduciaria",
+        "opensAddMoneyFlow": "Abre el flujo para añadir dinero",
+        "opensConvertScreen": "Abre la pantalla de conversión",
+        "opensExternalBrowser": "Se abre en un navegador externo",
+        "opensWithdrawFlow": "Abre el flujo de retirada",
+        "pendingAttention": "Atención pendiente: depósito de {{deposit}} 1ZE, {{unsettled}} 1ZE sin liquidar",
+        "sellerEarnings": "Ingresos del vendedor: {{available}} disponible, {{pending}} pendiente",
+        "togglesPrivacy": "Cambia la privacidad del saldo de tu billetera",
+        "viewAllActivity": "Ver toda la actividad",
+        "viewAllWalletActivity": "Ver toda la actividad de la billetera",
+        "viewSafeguardingEvidence": "Ver la evidencia de protección",
+        "viewSafeguardingTerms": "Ver los términos de protección",
+        "viewSellerEarnings": "Ver los ingresos del vendedor y el calendario de disposición",
+        "withdrawFromWallet": "Retirar dinero de tu billetera"
+      },
       "title": "Billetera",
       "balance": "Saldo",
       "spendableNow": "Disponible ahora",
@@ -922,7 +907,36 @@
       "statusShipped": "Enviado",
       "statusDelivered": "Entregado",
       "statusCancelled": "Cancelado",
-      "statusRefunded": "Reembolsado"
+      "statusRefunded": "Reembolsado",
+      "holdBuyerUntil": "Artículo reservado hasta las {{time}} — paga antes de esa hora para conservar este pedido",
+      "holdBuyerLapsed": "Tu reserva de este artículo ha caducado — puede liberarse para otros compradores",
+      "holdSellerUntil": "Reservado para el comprador hasta las {{time}}",
+      "holdSellerLapsed": "La reserva del comprador ha caducado — este pedido puede cancelarse",
+      "receipt": {
+        "nextTitle": "Qué sigue",
+        "payBy": "Pagar antes de",
+        "next": {
+          "pay": "Completa el pago para conservar este pedido",
+          "dispatch": "El vendedor prepara y envía tu artículo",
+          "deliver": "El transportista entrega en tu dirección",
+          "confirm_review": "Confirmas la recepción y puedes dejar una reseña"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "No hay anuncios disponibles",
+        "emptySubtitle": "Crea un anuncio antes de iniciar una subasta.",
+        "emptyCta": "Crear anuncio",
+        "selectListingError": "Selecciona un anuncio para iniciar la subasta.",
+        "invalidStartingBid": "Introduce una puja inicial válida.",
+        "invalidReserve": "Introduce un precio de reserva válido.",
+        "reserveBelowBid": "El precio de reserva debe ser igual o superior a la puja inicial.",
+        "buyNowBelowBid": "El precio de «Comprar ahora» debe ser superior a la puja inicial.",
+        "live": "La subasta ya está en directo.",
+        "scheduled": "Subasta programada correctamente.",
+        "launchFailed": "No se pudo iniciar la subasta. Inténtalo de nuevo."
+      }
     }
   },
   "myProfile": {
@@ -1221,7 +1235,7 @@
       "checkoutError": "No se pudo iniciar el pago. Inténtalo de nuevo."
     },
     "share": {
-      "message": "Ve la transmisión en directo de {{sellerName}} en ThryftVerse",
+      "message": "Ve la transmisión en directo de {{sellerName}} en Thryftverse",
       "defaultSeller": "este vendedor"
     },
     "connecting": {
@@ -1338,7 +1352,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "Pregunta a ThryftVerse"
+      "title": "Pregunta a Thryftverse"
     },
     "demo": {
       "banner": "Coincidencia por palabras clave — extraemos filtros de tu descripción."
@@ -2061,7 +2075,9 @@
       "appleTokenMissing": "Falta el token de identidad de Apple",
       "appleFailed": "Inicio de sesión con Apple falló: {{message}}",
       "googleFailed": "Inicio de sesión con Google falló: {{message}}",
-      "magicLinkFailed": "El enlace mágico falló: {{message}}"
+      "magicLinkFailed": "El enlace mágico falló: {{message}}",
+      "rateLimited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+      "offline": "Estás sin conexión. Conéctate a internet e inténtalo de nuevo."
     },
     "login": {
       "title": "Iniciar sesión",

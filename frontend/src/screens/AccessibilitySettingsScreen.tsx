@@ -115,7 +115,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
       >
         {/* Text Size — visual segmented selector with live preview */}
-        <SettingsSection title="Text size" description="Adjust the size of text in areas of the app that use ThryftVerse text styles. Works alongside your device's text size setting, which applies everywhere.">
+        <SettingsSection title="Text size" description="Adjust the size of text in areas of the app that use Thryftverse text styles. Works alongside your device's text size setting, which applies everywhere.">
           <View style={styles.textSizeOptions}>
             {TEXT_SIZES.map((option, index) => {
               const isSelected = textSize === option.value;

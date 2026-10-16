@@ -1,5 +1,5 @@
 /**
- * Performance-based seller program for the ThryftVerse marketplace.
+ * Performance-based seller program for the Thryftverse marketplace.
  *
  * Tracks seller metrics on a rolling 90-day basis and qualifies sellers
  * for a performance programme.

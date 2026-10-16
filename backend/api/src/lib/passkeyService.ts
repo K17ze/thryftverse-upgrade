@@ -1,5 +1,5 @@
 /**
- * Passkey/WebAuthn service for ThryftVerse.
+ * Passkey/WebAuthn service for Thryftverse.
  *
  * Implements the NCSC CYBERUK 2026 recommendation: passkeys as the primary
  * phishing-resistant authentication factor. Passkeys cryptographically bind

@@ -1,5 +1,5 @@
 /**
- * Type definitions for the ThryftVerse MMKV storage layer.
+ * Type definitions for the Thryftverse MMKV storage layer.
  *
  * These types provide compile-time safety over storage keys and their
  * expected value types. The runtime instances and hooks live in `mmkv.ts`;

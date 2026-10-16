@@ -739,7 +739,7 @@ export async function fetchPinnedRemoteMedia(
         // it pins the TCP connection to the addresses validated above.
         ...({ dispatcher: agent } as object),
         headers: {
-          'User-Agent': 'ThryftVerse-Catalog-Importer/1.0',
+          'User-Agent': 'Thryftverse-Catalog-Importer/1.0',
           Accept: 'image/*',
           ...options.headers,
         },

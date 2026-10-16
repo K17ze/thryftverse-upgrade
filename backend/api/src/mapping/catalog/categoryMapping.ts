@@ -1,7 +1,7 @@
 /**
  * Category Mapping
  *
- * Versioned mapping from source-specific leaf categories to ThryftVerse
+ * Versioned mapping from source-specific leaf categories to Thryftverse
  * canonical categories. Mapping is deterministic and reviewed: a source
  * category either resolves to a known canonical category with a confidence
  * label, or it returns null with low confidence so the seller can pick one.
@@ -45,7 +45,7 @@ export type CategoryMappingTable = Record<
 >;
 
 // ---------------------------------------------------------------------------
-// eBay leaf category ID -> ThryftVerse canonical category
+// eBay leaf category ID -> Thryftverse canonical category
 // IDs are real eBay fashion resale leaf categories.
 // ---------------------------------------------------------------------------
 
@@ -88,7 +88,7 @@ const CATEGORY_TABLES: Partial<Record<CatalogSource, CategoryMappingTable>> = {
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve a source-specific leaf category to a ThryftVerse canonical category.
+ * Resolve a source-specific leaf category to a Thryftverse canonical category.
  *
  * - Known mappings return a deterministic_map field with the table version.
  * - Unknown categories return null with low confidence and reasonCode

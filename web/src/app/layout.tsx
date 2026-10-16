@@ -31,26 +31,26 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.thryftverse.com
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'ThryftVerse — Buy and sell pre-loved fashion',
-    template: '%s · ThryftVerse',
+    default: 'Thryftverse — Buy and sell pre-loved fashion',
+    template: '%s · Thryftverse',
   },
   description:
-    'ThryftVerse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
-  applicationName: 'ThryftVerse',
+    'Thryftverse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
+  applicationName: 'Thryftverse',
   openGraph: {
     type: 'website',
-    siteName: 'ThryftVerse',
-    title: 'ThryftVerse — Buy and sell pre-loved fashion',
+    siteName: 'Thryftverse',
+    title: 'Thryftverse — Buy and sell pre-loved fashion',
     description:
-      'ThryftVerse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
+      'Thryftverse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
     url: '/',
     locale: 'en_GB',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'ThryftVerse — Buy and sell pre-loved fashion',
+    title: 'Thryftverse — Buy and sell pre-loved fashion',
     description:
-      'ThryftVerse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
+      'Thryftverse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
   },
 };
 

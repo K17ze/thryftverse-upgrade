@@ -208,7 +208,7 @@ function LabelSheet() {
 
   const rows: [string, string][] = [
     ['To', `@${label.buyerName}`],
-    ['From', `@${label.sellerName} · ThryftVerse seller`],
+    ['From', `@${label.sellerName} · Thryftverse seller`],
     ['Item', `${label.itemTitle} — ${formatPrice(label.paid)}`],
     ['Order', label.orderRef],
   ];

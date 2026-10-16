@@ -5,7 +5,6 @@ import {
   StyleSheet,
   RefreshControl,
   ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -59,7 +58,7 @@ function platformIcon(platform: string): SemanticIconName {
 }
 
 /**
- * AccountSecurityScreen — the security center for ThryftVerse.
+ * AccountSecurityScreen — the security center for Thryftverse.
  *
  * Design (AGENTS.md §4 — Anti-AI design policy):
  * - A focused surface with clear next actions, NOT a dashboard of cards.
@@ -208,6 +207,20 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       } });
   }, [haptic, show]);
 
+  // Resolve a real caseId for the recovery surface. POST /incidents is
+  // idempotent — when a compromise case is already active it returns the
+  // existing caseId instead of creating a duplicate, so this is the honest
+  // way to reach AccountSecurityRecovery (which requires a caseId param).
+  const openRecoveryCase = useCallback(async () => {
+    try {
+      const result = await declareCompromise({});
+      navigation.navigate('AccountSecurityRecovery', { caseId: result.caseId });
+    } catch (err) {
+      const parsed = parseApiError(err, 'Could not open account recovery.');
+      show(parsed.message, 'error');
+    }
+  }, [navigation, show]);
+
   const handleDeclareCompromise = useCallback(async () => {
     setConfirmSheet({
       visible: true,
@@ -277,6 +290,10 @@ export default function AccountSecurityScreen({ navigation }: Props) {
 
   return (
     <FlagshipScreen
+      // The inner ScrollView owns scrolling + pull-to-refresh; without this
+      // the content sits in a second nested vertical ScrollView.
+      scrollEnabled={false}
+      contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
           title="Security"
@@ -285,7 +302,8 @@ export default function AccountSecurityScreen({ navigation }: Props) {
       }
     >
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Space.xl }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingTop: Space.sm, paddingBottom: Space.xl }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -319,11 +337,10 @@ export default function AccountSecurityScreen({ navigation }: Props) {
               onPress={() => {
                 haptic.medium();
                 if (intervention.nextAction.route === '/account-security/recovery') {
-                  // Navigate to recovery if we have an active case
-                  // The intervention state doesn't carry the caseId directly,
-                  // so we navigate to the security screen which will show the
-                  // recovery entry point.
-                  navigation.navigate('AccountSecurity');
+                  // The intervention payload carries a generic route, not a
+                  // caseId — resolve the active (or new) case idempotently
+                  // and land on the real recovery flow.
+                  void openRecoveryCase();
                 } else if (intervention.nextAction.route === '/account-security/sessions') {
                   // Scroll to sessions section — they're already on screen
                   haptic.light();
@@ -510,6 +527,8 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.md,
+      marginHorizontal: Space.md,
+      marginTop: Space.sm,
       marginBottom: Space.lg,
       gap: Space.xs },
     interventionText: {

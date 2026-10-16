@@ -48,7 +48,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
     const url = `${window.location.origin}/item/${listing.id}`;
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({ title: `${listing.title} on ThryftVerse`, url });
+        await navigator.share({ title: `${listing.title} on Thryftverse`, url });
         return;
       } catch {
         // Dismissed or unsupported — fall through to clipboard.
@@ -71,7 +71,7 @@ export function SellSuccess({ listing, edited, onListAnother }: SellSuccessProps
       <p className="mt-2 max-w-copy text-body text-text-secondary">
         {edited
           ? 'Buyers see the update right away.'
-          : 'Your item is now live on ThryftVerse — we’ll let you know when it sells.'}
+          : 'Your item is now live on Thryftverse — we’ll let you know when it sells.'}
       </p>
 
       {/* Status readout — mirrors the mobile status pill + id line. */}

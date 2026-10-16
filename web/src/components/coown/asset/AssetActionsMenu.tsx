@@ -33,7 +33,7 @@ export function AssetActionsMenu({ asset }: { asset: CoOwnAsset }) {
             typeof window !== 'undefined'
               ? `${window.location.origin}/co-own/${asset.id}`
               : `/co-own/${asset.id}`,
-          title: `${asset.title} on ThryftVerse`,
+          title: `${asset.title} on Thryftverse`,
           copiedLabel: 'Market link copied',
         }),
       icon: 'share',

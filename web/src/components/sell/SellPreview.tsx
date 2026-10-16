@@ -63,7 +63,7 @@ function shippingSpecs(draft: SellDraft): [string, string][] {
   return [
     ['Shipping method', method],
     ['Shipping cost', cost],
-    ['Payment', 'Through ThryftVerse checkout'],
+    ['Payment', 'Through Thryftverse checkout'],
   ];
 }
 

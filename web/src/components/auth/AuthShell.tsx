@@ -88,7 +88,7 @@ export function AuthShell({
 
         <div className="absolute inset-x-0 bottom-0 p-10 xl:p-12">
           <p className="text-wordmark-lg text-scrim-text-primary">
-            ThryftVerse
+            Thryftverse
           </p>
           <p className="mt-2 max-w-copy text-body text-scrim-text-secondary">
             The flagship marketplace for pre-loved fashion.

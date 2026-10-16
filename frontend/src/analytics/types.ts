@@ -1,5 +1,5 @@
 /**
- * Analytics type definitions for ThryftVerse.
+ * Analytics type definitions for Thryftverse.
  *
  * This module is the single source of truth for event names, feature flag
  * keys, and the property shapes that accompany each event. Every analytics
@@ -16,7 +16,7 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 /**
- * Union of all feature flag keys used by ThryftVerse.
+ * Union of all feature flag keys used by Thryftverse.
  *
  * Keeping this as an explicit union (rather than `string`) gives two
  * guarantees:
@@ -63,7 +63,7 @@ export interface ScreenViewProperties {
 // ──────────────────────────────────────────────────────────────────────────
 
 /**
- * Union of all analytics event names captured by ThryftVerse.
+ * Union of all analytics event names captured by Thryftverse.
  *
  * Events are grouped by surface:
  *
@@ -145,6 +145,7 @@ export type EventName =
   | 'report_submitted'
   | 'screenshot_taken'
   | 'coown_trade_started'
+  | 'coown_order_reserved'
   | 'coown_order_placed'
   | 'coown_order_filled'
   | 'coown_buyout_offered';
@@ -393,6 +394,18 @@ export interface CoOwnTradeStartedProperties {
   side: 'buy' | 'sell';
 }
 
+/**
+ * Fired when the backend accepts the preview/reservation step. A reservation
+ * is not an order placement — `coown_order_placed` is only emitted by the
+ * confirm screen after the order is actually submitted.
+ */
+export interface CoOwnOrderReservedProperties {
+  asset_id: string;
+  side: 'buy' | 'sell';
+  units: number;
+  price_gbp: number;
+}
+
 export interface CoOwnOrderPlacedProperties {
   asset_id: string;
   side: 'buy' | 'sell';
@@ -491,6 +504,7 @@ export type EventProperties = {
   report_submitted: ReportSubmittedProperties;
   screenshot_taken: ScreenshotTakenProperties;
   coown_trade_started: CoOwnTradeStartedProperties;
+  coown_order_reserved: CoOwnOrderReservedProperties;
   coown_order_placed: CoOwnOrderPlacedProperties;
   coown_order_filled: CoOwnOrderFilledProperties;
   coown_buyout_offered: CoOwnBuyoutOfferedProperties;

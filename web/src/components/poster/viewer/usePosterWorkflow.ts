@@ -288,7 +288,7 @@ export function usePosterWorkflow(id: string) {
 
   const posterUrl = typeof window !== 'undefined' ? `${window.location.origin}/poster/${id}` : '';
 
-  const sharePoster = () => share({ url: posterUrl, title: 'Poster on ThryftVerse' });
+  const sharePoster = () => share({ url: posterUrl, title: 'Poster on Thryftverse' });
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(posterUrl);

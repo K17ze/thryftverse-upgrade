@@ -111,7 +111,7 @@ export function OrderReceipt({
   };
 
   const shareReceipt = async () => {
-    const text = `ThryftVerse order ${order.id}\n${statusLabel} · ${formatDate(order.createdAt)}\nTotal: ${formatPrice(order.totalPrice)}`;
+    const text = `Thryftverse order ${order.id}\n${statusLabel} · ${formatDate(order.createdAt)}\nTotal: ${formatPrice(order.totalPrice)}`;
     const url = window.location.href;
     try {
       if (navigator.share) {

@@ -14,7 +14,7 @@ import type { Density } from '@/lib/density';
 
 const DENSITY_OPTIONS: { value: Density; label: string; subtitle: string }[] = [
   { value: 'compact', label: 'Compact', subtitle: 'Tighter spacing — more on screen' },
-  { value: 'regular', label: 'Regular', subtitle: 'The default ThryftVerse layout' },
+  { value: 'regular', label: 'Regular', subtitle: 'The default Thryftverse layout' },
   { value: 'editorial', label: 'Editorial', subtitle: 'Roomier, media-led spacing' },
 ];
 
@@ -54,7 +54,7 @@ export function SettingsModals({
         sheet={
           signOutConfirm
             ? {
-                title: 'Sign out of ThryftVerse?',
+                title: 'Sign out of Thryftverse?',
                 message:
                   'Your bag, closet and messages stay on your account — you\u2019ll need your email and password to sign back in.',
                 confirmLabel: 'Sign out',

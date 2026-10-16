@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -9,6 +8,7 @@ import {
   Stroke,
   Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../../components/common/AppIcon';
 
 type Confidence = 'high' | 'medium' | 'low';
 
@@ -24,7 +24,7 @@ interface Props {
 const WARNING_GLYPH_SIZE = 14;
 
 /**
- * ImportedFieldDiff — the "Imported vs ThryftVerse" row for a single field
+ * ImportedFieldDiff — the "Imported vs Thryftverse" row for a single field
  * in the item editor.
  *
  * Composition is a hairline separator above, the label on the left, the
@@ -63,12 +63,7 @@ export function ImportedFieldDiff({
 
         <View style={styles.valueWrap}>
           {showWarning ? (
-            <Ionicons
-              name="alert-circle"
-              size={WARNING_GLYPH_SIZE}
-              color={colors.warningText}
-              style={styles.warningGlyph}
-            />
+            <AppIcon name="alert-circle" size={WARNING_GLYPH_SIZE} color="warningText" style={styles.warningGlyph} accessible={false} />
           ) : null}
           <Text
             style={styles.resolvedValue}
@@ -78,12 +73,7 @@ export function ImportedFieldDiff({
             {resolvedValue ?? '\u2014'}
           </Text>
           {isEditable ? (
-            <Ionicons
-              name="chevron-forward"
-              size={Control.iconCompact}
-              color={colors.textMuted}
-              style={styles.chevron}
-            />
+            <AppIcon name="chevron-forward" size={Control.iconCompact} color="textMuted" style={styles.chevron} accessible={false} />
           ) : null}
         </View>
       </View>

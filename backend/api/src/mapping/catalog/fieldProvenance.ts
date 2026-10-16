@@ -2,7 +2,7 @@
  * Field Provenance
  *
  * Helpers for materialising the per-field provenance rows that back the
- * review workbench's "Imported vs ThryftVerse" diff view. Every field on a
+ * review workbench's "Imported vs Thryftverse" diff view. Every field on a
  * canonical listing candidate becomes one provenance row so the audit trail
  * can answer "who or what produced this value, and from what?".
  *

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Accessibility',
   description:
-    'How ThryftVerse approaches accessibility — the standard we build to, how we check it, and what still falls short.',
+    'How Thryftverse approaches accessibility — the standard we build to, how we check it, and what still falls short.',
 };
 
 /* The statement follows the W3C WAI structure (commitment → standard applied →
@@ -96,7 +96,7 @@ export default function AccessibilityPage() {
         Accessibility is a gate, not a promise.
       </h1>
       <p className="mt-4 text-body leading-relaxed text-text-secondary">
-        We want ThryftVerse to work for everyone who shops second-hand — with a
+        We want Thryftverse to work for everyone who shops second-hand — with a
         keyboard, with a screen reader, with zoomed text, with no animation, at
         any pointer accuracy. That is a claim we can only make if something
         checks it on every build, so something does.

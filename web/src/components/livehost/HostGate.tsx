@@ -17,7 +17,7 @@ export function HostGate() {
     <div className="mx-auto flex w-full max-w-100 flex-col items-center px-4 py-24 text-center sm:px-6">
       <Icon name="videocam" size={32} className="text-text-muted" />
       <h1 className="mt-5 text-screen-title text-text-primary">
-        Join ThryftVerse to go live
+        Join Thryftverse to go live
       </h1>
       <p className="mt-2 text-body text-text-secondary">
         Sell live from your own closet — create a free account to start a show.

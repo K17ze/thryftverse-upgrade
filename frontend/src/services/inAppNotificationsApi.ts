@@ -1,5 +1,5 @@
 /**
- * In-App Notification Service — ThryftVerse
+ * In-App Notification Service — Thryftverse
  *
  * A global, in-memory notification queue that powers transient in-app
  * banners/toasts. This is the presentation layer for real-time notification UX:
@@ -14,6 +14,7 @@
 import { makeStableId } from '../utils/createStableId';
 import { useStore } from '../store/useStore';
 import { listNotificationEvents, markNotificationRead } from './notificationsApi';
+import { namespaceT } from '../i18n/i18n';
 
 // ---------------------------------------------------------------------------
 // Demo mode flag
@@ -329,7 +330,7 @@ export function surfacePersistedEvent(
     type: mapEventTypeToBannerType(event.eventType),
     title: event.title,
     body: event.body,
-    actionLabel: event.route ? 'View' : undefined,
+    actionLabel: event.route ? namespaceT('notifications')('actions.view') : undefined,
     actionTarget: event.route
       ? `${event.route.screen}${event.route.params ? `:${JSON.stringify(event.route.params)}` : ''}`
       : undefined,

@@ -644,15 +644,15 @@
       "addAssistantDescription": "Bu sohbete bir AI asistanı yayınla",
       "addAgent": "{{name}} ajanı ekle",
       "alreadyAdded": "{{name}} zaten eklendi",
-      "activeAgents_one": "{{name}} etkin. Ajanları yönetmek için dokunun.",
-      "activeAgents_other": "{{count}} ajan etkin. Ajanları yönetmek için dokunun.",
       "openManagement": "Ajan yönetimini aç",
       "activeOne": "{{name}} aktif. Ajanları yönetmek için dokun.",
       "activeMany": "{{count}} ajan aktif. Ajanları yönetmek için dokun.",
       "activeShortOne": "{{name}} aktif",
       "activeShortMany": "{{count}} ajan aktif",
       "retryDraft": "Ajan taslağını yeniden gönder",
-      "sendDraft": "Ajan taslağını gönder"
+      "sendDraft": "Ajan taslağını gönder",
+      "activeAgents_one": "{{name}} etkin. Ajanları yönetmek için dokunun.",
+      "activeAgents_other": "{{count}} ajan etkin. Ajanları yönetmek için dokunun."
     },
     "suggestedReplies": {
       "title": "Önerilen yanıtlar",
@@ -730,7 +730,7 @@
       "repeatBuyer_other": "Bu alıcıya {{count}} kez satış yaptınız."
     },
     "safety": {
-      "title": "Ödemeleri ThryftVerse üzerinde tutun",
+      "title": "Ödemeleri Thryftverse üzerinde tutun",
       "body": "Platform dışı ödemeler Alıcı Koruması kapsamında değildir. Bu meşru bir işlemse, korunmak için uygulamada tamamlayın.",
       "dismiss": "Uyarıyı kapat",
       "reportConversation": "Bu sohbeti raporla",
@@ -775,21 +775,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "Kullanılabilecek ilan yok",
-        "emptySubtitle": "Açık artırma başlatmak için önce bir ilan oluşturun.",
-        "emptyCta": "İlan oluştur",
-        "selectListingError": "Açık artırma başlatmak için bir ilan seçin.",
-        "invalidStartingBid": "Geçerli bir başlangıç teklifi girin.",
-        "invalidReserve": "Geçerli bir taban fiyat girin.",
-        "reserveBelowBid": "Taban fiyat, başlangıç teklifinden düşük olamaz.",
-        "buyNowBelowBid": "«Hemen al» fiyatı, başlangıç teklifinden yüksek olmalıdır.",
-        "live": "Açık artırma artık canlı.",
-        "scheduled": "Açık artırma başarıyla planlandı.",
-        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin."
-      }
-    },
     "checkout": {
       "title": "Ödeme",
       "subtotal": "Ara toplam",
@@ -865,24 +850,24 @@
     "wallet": {
       "depositPending": "Bekleyen para yatırma: {{amount}} 1ZE",
       "proceedsUnsettled": "Tahsil edilmemiş gelir: {{amount}} 1ZE",
-    "a11y": {
-      "activateEyeToReveal": "Göz denetimini etkinleştirerek çekilebilir bakiyenizi görün",
-      "addMoneyToWallet": "Cüzdana para ekle",
-      "convert1zeToFiat": "1ZE'yi fiat para birimine dönüştür",
-      "opensAddMoneyFlow": "Para ekleme akışını açar",
-      "opensConvertScreen": "Dönüştürme ekranını açar",
-      "opensExternalBrowser": "Harici tarayıcıda açılır",
-      "opensWithdrawFlow": "Para çekme akışını açar",
-      "pendingAttention": "Bekleyen işlem: {{deposit}} 1ZE yatırma, {{unsettled}} 1ZE tahsil edilmemiş gelir",
-      "sellerEarnings": "Satıcı kazançları: {{available}} kullanılabilir, {{pending}} bekliyor",
-      "togglesPrivacy": "Cüzdan bakiyesinin görünürlüğünü değiştirir",
-      "viewAllActivity": "Tüm etkinlikleri görüntüle",
-      "viewAllWalletActivity": "Cüzdan etkinliğinin tümünü görüntüle",
-      "viewSafeguardingEvidence": "Koruma kanıtlarını görüntüle",
-      "viewSafeguardingTerms": "Koruma koşullarını görüntüle",
-      "viewSellerEarnings": "Satıcı kazançlarını ve ödeme takvimini görüntüle",
-      "withdrawFromWallet": "Cüzdandan para çek"
-    },
+      "a11y": {
+        "activateEyeToReveal": "Göz denetimini etkinleştirerek çekilebilir bakiyenizi görün",
+        "addMoneyToWallet": "Cüzdana para ekle",
+        "convert1zeToFiat": "1ZE'yi fiat para birimine dönüştür",
+        "opensAddMoneyFlow": "Para ekleme akışını açar",
+        "opensConvertScreen": "Dönüştürme ekranını açar",
+        "opensExternalBrowser": "Harici tarayıcıda açılır",
+        "opensWithdrawFlow": "Para çekme akışını açar",
+        "pendingAttention": "Bekleyen işlem: {{deposit}} 1ZE yatırma, {{unsettled}} 1ZE tahsil edilmemiş gelir",
+        "sellerEarnings": "Satıcı kazançları: {{available}} kullanılabilir, {{pending}} bekliyor",
+        "togglesPrivacy": "Cüzdan bakiyesinin görünürlüğünü değiştirir",
+        "viewAllActivity": "Tüm etkinlikleri görüntüle",
+        "viewAllWalletActivity": "Cüzdan etkinliğinin tümünü görüntüle",
+        "viewSafeguardingEvidence": "Koruma kanıtlarını görüntüle",
+        "viewSafeguardingTerms": "Koruma koşullarını görüntüle",
+        "viewSellerEarnings": "Satıcı kazançlarını ve ödeme takvimini görüntüle",
+        "withdrawFromWallet": "Cüzdandan para çek"
+      },
       "title": "Cüzdan",
       "balance": "Bakiye",
       "spendableNow": "Şimdi harcanabilir",
@@ -922,7 +907,36 @@
       "statusShipped": "Gönderildi",
       "statusDelivered": "Teslim edildi",
       "statusCancelled": "İptal edildi",
-      "statusRefunded": "Geri ödendi"
+      "statusRefunded": "Geri ödendi",
+      "holdBuyerUntil": "Ürün {{time}} tarihine kadar ayrıldı — bu siparişi korumak için o zamana kadar ödeyin",
+      "holdBuyerLapsed": "Bu ürün için ayırma süreniz doldu — diğer alıcılara açılabilir",
+      "holdSellerUntil": "Alıcı için {{time}} tarihine kadar ayrıldı",
+      "holdSellerLapsed": "Alıcının ayırma süresi doldu — bu sipariş iptal edilebilir",
+      "receipt": {
+        "nextTitle": "Sonraki adım",
+        "payBy": "Son ödeme",
+        "next": {
+          "pay": "Bu siparişi korumak için ödemeyi tamamlayın",
+          "dispatch": "Satıcı ürününüzü hazırlayıp gönderir",
+          "deliver": "Kargo adresinize teslim eder",
+          "confirm_review": "Teslim aldığınızı onaylar ve değerlendirme bırakabilirsiniz"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Kullanılabilecek ilan yok",
+        "emptySubtitle": "Açık artırma başlatmak için önce bir ilan oluşturun.",
+        "emptyCta": "İlan oluştur",
+        "selectListingError": "Açık artırma başlatmak için bir ilan seçin.",
+        "invalidStartingBid": "Geçerli bir başlangıç teklifi girin.",
+        "invalidReserve": "Geçerli bir taban fiyat girin.",
+        "reserveBelowBid": "Taban fiyat, başlangıç teklifinden düşük olamaz.",
+        "buyNowBelowBid": "«Hemen al» fiyatı, başlangıç teklifinden yüksek olmalıdır.",
+        "live": "Açık artırma artık canlı.",
+        "scheduled": "Açık artırma başarıyla planlandı.",
+        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin."
+      }
     }
   },
   "myProfile": {
@@ -1221,7 +1235,7 @@
       "checkoutError": "Ödeme başlatılamadı. Lütfen tekrar deneyin."
     },
     "share": {
-      "message": "ThryftVerse'ta {{sellerName}}'ın canlı yayınını izleyin",
+      "message": "Thryftverse'ta {{sellerName}}'ın canlı yayınını izleyin",
       "defaultSeller": "bu satıcı"
     },
     "connecting": {
@@ -1338,7 +1352,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "ThryftVerse'a sor"
+      "title": "Thryftverse'a sor"
     },
     "demo": {
       "banner": "Anahtar kelime eşleştirme — açıklamanızdan filtreleri çıkarıyoruz."
@@ -2061,7 +2075,9 @@
       "appleTokenMissing": "Apple kimlik belirteci eksik",
       "appleFailed": "Apple ile oturum açma başarısız: {{message}}",
       "googleFailed": "Google ile oturum açma başarısız: {{message}}",
-      "magicLinkFailed": "Sihirli bağlantı başarısız: {{message}}"
+      "magicLinkFailed": "Sihirli bağlantı başarısız: {{message}}",
+      "rateLimited": "Çok fazla deneme. Biraz bekleyip tekrar deneyin.",
+      "offline": "Çevrimdışısınız. İnternete bağlanıp tekrar deneyin."
     },
     "login": {
       "title": "Giriş yap",

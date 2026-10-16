@@ -105,7 +105,7 @@ export function PayoutSetupSheet({ open, onClose, onReady }: PayoutSetupSheetPro
           <>
             <p className="text-body text-text-secondary">
               Payouts are sent through Stripe Connect. You&rsquo;ll verify your identity
-              and bank details on Stripe — ThryftVerse never stores them.
+              and bank details on Stripe — Thryftverse never stores them.
             </p>
             {state.phase === 'error' ? (
               <p className="mt-3 flex items-start gap-1.5 text-caption text-danger-text" role="alert">

@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
-  description: 'How ThryftVerse collects, uses and protects your data.',
+  description: 'How Thryftverse collects, uses and protects your data.',
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -90,7 +90,7 @@ export default function PrivacyPage() {
       <Section title="Security">
         <p>
           Data is encrypted in transit and at rest. Payment details are held
-          by our payment processor — ThryftVerse never stores full card
+          by our payment processor — Thryftverse never stores full card
           numbers. Two-factor authentication is available for every account
           and required for payouts.
         </p>

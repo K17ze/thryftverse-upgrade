@@ -1,6 +1,6 @@
 /**
  * Centralized state copy registry — the single source of truth for loading,
- * empty, error, offline, and stale copy across ThryftVerse screens.
+ * empty, error, offline, and stale copy across Thryftverse screens.
  *
  * Design principles (AGENTS.md §4, §14):
  *   - State copy is specific, calm, and actionable.

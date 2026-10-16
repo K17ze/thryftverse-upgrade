@@ -9,7 +9,7 @@ import { OutfitBuilder } from '@/components/outfits/OutfitBuilder';
 
 export const metadata: Metadata = {
   title: 'Outfit builder',
-  description: 'Compose an outfit from ThryftVerse items and save it to your outfits.',
+  description: 'Compose an outfit from Thryftverse items and save it to your outfits.',
 };
 
 export default function OutfitBuilderPage() {

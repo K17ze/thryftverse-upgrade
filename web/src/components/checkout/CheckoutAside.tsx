@@ -146,7 +146,7 @@ export function CheckoutAside({
       <p className="mt-3.5 flex items-start gap-2 text-meta text-text-secondary">
         <Icon name="shieldCheck" size={16} className="mt-px shrink-0 text-commerce-trust" />
         <span>
-          <span className="font-semibold text-text-primary">ThryftVerse Escrow</span> — payment
+          <span className="font-semibold text-text-primary">Thryftverse Escrow</span> — payment
           is released to the seller only after delivery is confirmed.
         </span>
       </p>

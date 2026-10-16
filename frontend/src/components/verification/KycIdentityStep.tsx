@@ -1,107 +1,148 @@
 import React from 'react';
-import { View, Text, TextInput } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { AnimatedPressable } from '../AnimatedPressable';
-import { createVerificationScreenStyles } from './verificationScreenStyles';
+import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
+import { AppButton } from '../ui/AppButton';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatDobInput } from '../../domain/verification';
 
 export interface KycIdentityStepProps {
   fullName: string;
-  onFullNameChange: (v: string) => void;
   dob: string;
+  onFullNameChange: (v: string) => void;
   onDobChange: (v: string) => void;
-  addressLine: string;
-  onAddressLineChange: (v: string) => void;
-  city: string;
-  onCityChange: (v: string) => void;
-  postcode: string;
-  onPostcodeChange: (v: string) => void;
-  onContinue: () => void;
+  onNext: () => void;
+  canProceed: boolean;
 }
 
-/** KYC step 1 — legal name, date of birth, and address fields. */
+/**
+ * Identity details collected by Thryftverse before the provider handoff.
+ * Document capture and the selfie/liveness step happen inside the hosted
+ * Stripe Identity flow — we never collect ID media locally.
+ */
 export function KycIdentityStep({
   fullName,
-  onFullNameChange,
   dob,
+  onFullNameChange,
   onDobChange,
-  addressLine,
-  onAddressLineChange,
-  city,
-  onCityChange,
-  postcode,
-  onPostcodeChange,
-  onContinue }: KycIdentityStepProps) {
+  onNext,
+  canProceed,
+}: KycIdentityStepProps) {
   const { colors } = useAppTheme();
-  const styles = React.useMemo(() => createVerificationScreenStyles(colors), [colors]);
+  const { t } = useAppTranslation('verification');
+
   return (
-    <>
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Full legal name</Text>
-      <TextInput
-        style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-        value={fullName}
-        onChangeText={onFullNameChange}
-        placeholder="As shown on your ID"
-        placeholderTextColor={colors.textMuted}
-        autoCapitalize="words"
-        returnKeyType="next"
-        blurOnSubmit={false}
-      />
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Date of birth</Text>
-      <TextInput
-        style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-        value={dob}
-        onChangeText={onDobChange}
-        placeholder="DD/MM/YYYY"
-        placeholderTextColor={colors.textMuted}
-        keyboardType="numeric"
-        returnKeyType="next"
-        blurOnSubmit={false}
-      />
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Address line</Text>
-      <TextInput
-        style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-        value={addressLine}
-        onChangeText={onAddressLineChange}
-        placeholder="Street address"
-        placeholderTextColor={colors.textMuted}
-        returnKeyType="next"
-        blurOnSubmit={false}
-      />
-      <View style={styles.fieldRow}>
-        <View style={styles.fieldHalf}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>City</Text>
-          <TextInput
-            style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-            value={city}
-            onChangeText={onCityChange}
-            placeholder="City"
-            placeholderTextColor={colors.textMuted}
-            returnKeyType="next"
-            blurOnSubmit={false}
-          />
-        </View>
-        <View style={styles.fieldHalf}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Postcode</Text>
-          <TextInput
-            style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-            value={postcode}
-            onChangeText={onPostcodeChange}
-            placeholder="Postcode"
-            placeholderTextColor={colors.textMuted}
-            autoCapitalize="characters"
-            returnKeyType="done"
-          />
-        </View>
+    <View style={styles.container}>
+      <View style={styles.field}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {t('kyc.fullNameLabel')}
+        </Text>
+        <TextInput
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.surfaceAlt,
+              borderColor: colors.border,
+              color: colors.textPrimary,
+            },
+          ]}
+          value={fullName}
+          onChangeText={onFullNameChange}
+          placeholder={t('kyc.fullNamePlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          autoCapitalize="words"
+          accessibilityLabel={t('kyc.fullNameA11y')}
+        />
       </View>
-      <AnimatedPressable
-        style={styles.flowPrimaryBtn}
-        onPress={onContinue}
-        hapticFeedback="medium"
-        accessibilityRole="button"
-        accessibilityLabel="Continue to document upload"
+
+      <View style={styles.field}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {t('kyc.dobLabel')}
+        </Text>
+        <TextInput
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.surfaceAlt,
+              borderColor: colors.border,
+              color: colors.textPrimary,
+            },
+          ]}
+          value={dob}
+          onChangeText={(v) => onDobChange(formatDobInput(v))}
+          placeholder={t('kyc.dobPlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          keyboardType="number-pad"
+          maxLength={10}
+          accessibilityLabel={t('kyc.dobA11y')}
+          accessibilityHint={t('kyc.dobHint')}
+        />
+      </View>
+
+      <View
+        style={[
+          styles.note,
+          {
+            backgroundColor: colors.brandSubtle,
+            borderColor: colors.border,
+          },
+        ]}
+        accessibilityLiveRegion="polite"
       >
-        <Text style={styles.flowPrimaryBtnText}>Continue to document</Text>
-      </AnimatedPressable>
-    </>
+        <AppIcon name="shieldCheck" size="md" color={colors.brand} />
+        <Text style={[styles.noteText, { color: colors.textSecondary }]}>
+          {t('kyc.providerNote')}
+        </Text>
+      </View>
+
+      <AppButton
+        title={t('kyc.continueToReview')}
+        onPress={onNext}
+        variant="primary"
+        disabled={!canProceed}
+        accessibilityLabel={t('kyc.continueToReviewA11y')}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    gap: Space.md,
+  },
+  field: {
+    gap: Space.xs,
+  },
+  label: {
+    fontFamily: TypographyV2.label.fontFamily,
+    fontSize: TypographyV2.label.size,
+    lineHeight: TypographyV2.label.lineHeight,
+  },
+  input: {
+    borderWidth: Stroke.standard,
+    borderRadius: Radius.md,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm,
+    fontFamily: TypographyV2.body.fontFamily,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    minHeight: Control.hit,
+  },
+  note: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.sm,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.sm,
+    borderRadius: Radius.sm,
+    borderWidth: Stroke.standard,
+  },
+  noteText: {
+    flex: 1,
+    fontFamily: TypographyV2.caption.fontFamily,
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+  },
+});

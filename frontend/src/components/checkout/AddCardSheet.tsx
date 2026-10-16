@@ -154,7 +154,7 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
         </View>
         <Text style={styles.title}>Add a payment method</Text>
         <Text style={styles.subtitle}>
-          Card details are collected securely. ThryftVerse receives a
+          Card details are collected securely. Thryftverse receives a
           reusable payment-method reference, not your card number or
           security code.
         </Text>

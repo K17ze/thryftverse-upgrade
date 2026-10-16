@@ -192,7 +192,7 @@ export function AgentsHub() {
                   <Link href="/agents/builder" className="text-text-primary underline underline-offset-2">
                     Build your own
                   </Link>
-                  {' '}— the directory below is what ThryftVerse ships.
+                  {' '}— the directory below is what Thryftverse ships.
                 </p>
               </div>
             )}

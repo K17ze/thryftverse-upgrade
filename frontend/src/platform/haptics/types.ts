@@ -1,5 +1,5 @@
 /**
- * Type definitions for the ThryftVerse Core Haptics abstraction.
+ * Type definitions for the Thryftverse Core Haptics abstraction.
  *
  * This module provides a strictly-typed superset of the expo-haptics API
  * built on top of react-native-haptic-feedback v3 (Core Haptics on iOS,

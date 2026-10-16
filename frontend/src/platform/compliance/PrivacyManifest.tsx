@@ -583,7 +583,7 @@ export function PrivacyManifest({
       <View style={styles.summary}>
         <Text style={styles.summaryText}>
           <Text style={styles.summaryBold}>{resolvedSdks.length}</Text> third-party
-          SDKs are installed in ThryftVerse.
+          SDKs are installed in Thryftverse.
           {trackingSdks.length > 0 && (
             <Text style={styles.summaryBold}>
               {' '}{trackingSdks.length} perform cross-app tracking.

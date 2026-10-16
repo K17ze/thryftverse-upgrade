@@ -124,10 +124,10 @@ export function InviteView() {
 
   const share = async () => {
     if (!link || !code) return;
-    const message = `Join me on ThryftVerse — the marketplace for second-hand fashion. Sign up with my code ${code}: ${link}`;
+    const message = `Join me on Thryftverse — the marketplace for second-hand fashion. Sign up with my code ${code}: ${link}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'ThryftVerse', text: message });
+        await navigator.share({ title: 'Thryftverse', text: message });
       } catch {
         /* dismissed */
       }
@@ -141,7 +141,7 @@ export function InviteView() {
       <div className="mx-auto max-w-compact px-4 py-10">
         <h1 className="text-screen-title text-text-primary">Invite &amp; earn</h1>
         <p className="mt-3 text-body text-text-secondary">
-          Invite friends to ThryftVerse — the marketplace for second-hand fashion.
+          Invite friends to Thryftverse — the marketplace for second-hand fashion.
           Your referral code is issued to your account once you sign in.
         </p>
         <Button variant="primary" className="mt-6" onClick={() => router.push('/auth')}>
@@ -155,7 +155,7 @@ export function InviteView() {
     <div className="mx-auto w-full max-w-compact px-4 py-6 sm:px-0 lg:max-w-board lg:px-6 lg:py-10">
       <h1 className="text-screen-title text-text-primary">Invite &amp; earn</h1>
       <p className="mt-2 max-w-dialog text-body text-text-secondary lg:max-w-sheet">
-        Invite friends to ThryftVerse — the marketplace for second-hand fashion.
+        Invite friends to Thryftverse — the marketplace for second-hand fashion.
         Friends who sign up with your code count toward your referrer tier.
       </p>
 

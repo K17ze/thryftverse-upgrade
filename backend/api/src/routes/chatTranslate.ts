@@ -200,7 +200,7 @@ function buildSystemPrompt(targetLanguageName: string): string {
 Rules:
 - Return ONLY the translated text, nothing else.
 - Preserve all formatting: line breaks, emojis, mentions (@name), URLs.
-- Preserve brand names like "ThryftVerse" untranslated.
+- Preserve brand names like "Thryftverse" untranslated.
 - Preserve placeholders like [EMAIL], [PHONE], [URL], [CARD] exactly as-is.
 - If the message is already in ${targetLanguageName}, return it unchanged.
 - Translate naturally — not word-by-word. Capture the tone and intent.

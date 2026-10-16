@@ -51,7 +51,7 @@ const CARBON_TARGETS: (number | null)[] = [null, 10, 25, 50, 100, 250];
 const RATIO_TARGETS: (number | null)[] = [null, 25, 50, 75, 100];
 
 const METHODOLOGY_TEXT =
-  'ThryftVerse calculates net avoided emissions using verified emissions factors (DEFRA 2024, Higg MSI v3.7). We subtract resale shipping and packaging emissions from the avoided production and end-of-life emissions, applying a displacement rate and rebound effect based on WRAP/Vestiaire methodology.';
+  'Thryftverse calculates net avoided emissions using verified emissions factors (DEFRA 2024, Higg MSI v3.7). We subtract resale shipping and packaging emissions from the avoided production and end-of-life emissions, applying a displacement rate and rebound effect based on WRAP/Vestiaire methodology.';
 
 export default function SustainabilityPreferencesScreen({ navigation }: Props) {
   const { colors } = useAppTheme();

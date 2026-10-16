@@ -58,7 +58,7 @@ const GUIDES: Guide[] = [
 const FAQS: Faq[] = [
   {
     q: 'How does Buyer Protection work?',
-    a: `Every purchase made through ThryftVerse checkout is covered automatically. Your payment is held until the item arrives as described. If it never shows up, arrives damaged, or is significantly different from the listing, report it within ${RETURN_WINDOW_LABEL} of delivery and we'll refund you in full — including shipping.`,
+    a: `Every purchase made through Thryftverse checkout is covered automatically. Your payment is held until the item arrives as described. If it never shows up, arrives damaged, or is significantly different from the listing, report it within ${RETURN_WINDOW_LABEL} of delivery and we'll refund you in full — including shipping.`,
   },
   {
     q: 'When do I get paid for a sale?',
@@ -69,7 +69,7 @@ const FAQS: Faq[] = [
     a: 'Open Wallet, tap Withdraw, and confirm your payout method. There\'s no fee — your available balance goes to your bank account. Scheduled payouts run once your balance clears the payout minimum on your account (£10 by default).',
   },
   {
-    q: 'What can I sell on ThryftVerse?',
+    q: 'What can I sell on Thryftverse?',
     a: 'Pre-loved clothing, shoes, bags and accessories in honest, sellable condition. Counterfeits, replicas and items that violate our authenticity policy are removed and can lead to account restrictions. When in doubt, list it — our review catches problems before buyers do.',
   },
   {
@@ -173,8 +173,8 @@ export default function HelpPage() {
 
       {/* Guides — the published rulebook: ranking, promotion, verification
           and fees, stated as the backend enforces them. */}
-      <section aria-label="How ThryftVerse works" className="mt-10">
-        <h2 className="text-label text-text-muted">How ThryftVerse works</h2>
+      <section aria-label="How Thryftverse works" className="mt-10">
+        <h2 className="text-label text-text-muted">How Thryftverse works</h2>
         <div className="mt-1 border-y border-border-subtle">
           {GUIDES.map((g) => (
             <Link

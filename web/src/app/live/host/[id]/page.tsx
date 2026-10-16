@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { HostConsole } from '@/components/livehost/HostConsole';
 
 export const metadata: Metadata = {
-  title: 'Host console — ThryftVerse',
+  title: 'Host console — Thryftverse',
 };
 
 export default async function LiveHostPage({

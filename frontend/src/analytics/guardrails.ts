@@ -1,5 +1,5 @@
 /**
- * Guardrail metric thresholds for ThryftVerse experimentation.
+ * Guardrail metric thresholds for Thryftverse experimentation.
  *
  * These thresholds define the auto-kill boundaries for A/B experiments.
  * The auto-kill engine (a separate backend worker) reads these values

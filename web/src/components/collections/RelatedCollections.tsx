@@ -112,7 +112,7 @@ function rankLiveRelated(
       coverUri: r.collection.coverUri,
       pieceCount: r.collection.listingIds.length,
       curatorName:
-        r.collection.curator.name === 'ThryftVerse'
+        r.collection.curator.name === 'Thryftverse'
           ? null
           : r.collection.curator.name,
       curatorAvatar: r.collection.curator.avatarUri || null,

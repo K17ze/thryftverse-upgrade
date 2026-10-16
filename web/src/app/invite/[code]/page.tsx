@@ -39,7 +39,7 @@ export default function InviteCodePage() {
 
   return (
     <div className="mx-auto flex max-w-dialog flex-col items-center px-4 py-24 text-center sm:py-32">
-      <p className="text-body font-bold tracking-tight text-text-primary">ThryftVerse</p>
+      <p className="text-body font-bold tracking-tight text-text-primary">Thryftverse</p>
       <h1 className="mt-8 text-screen-title text-text-primary">You&apos;re invited</h1>
       <p className="mt-3 text-body text-text-secondary">
         {user
@@ -57,7 +57,7 @@ export default function InviteCodePage() {
           fullWidth
           onClick={() => router.replace(user ? '/' : '/auth/signup')}
         >
-          {user ? 'Open ThryftVerse' : 'Create your account'}
+          {user ? 'Open Thryftverse' : 'Create your account'}
         </Button>
         {!user ? (
           <Button variant="quiet" fullWidth onClick={() => router.push('/auth/login')}>

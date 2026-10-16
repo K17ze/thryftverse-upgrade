@@ -1,5 +1,5 @@
 /**
- * AHAP pattern definitions for ThryftVerse custom haptics.
+ * AHAP pattern definitions for Thryftverse custom haptics.
  *
  * Each pattern is authored following Apple's Core Haptics design principles
  * (WWDC19 sessions 223 & 810):
@@ -89,7 +89,7 @@ const ConfirmPattern: CrossPlatformHapticPattern = {
   description: 'Crisp double-tap — positive confirmation',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Confirm' },
+    Metadata: { Project: 'Thryftverse', Description: 'Confirm' },
     Pattern: [
       transient(0.0, 0.5, 0.6),
       transient(0.08, 0.9, 0.85),
@@ -109,7 +109,7 @@ const RejectPattern: CrossPlatformHapticPattern = {
   description: 'Soft diffuse buzz — negation/rejection',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Reject' },
+    Metadata: { Project: 'Thryftverse', Description: 'Reject' },
     Pattern: [
       continuous(0.0, 0.12, 0.4, 0.15),
     ],
@@ -128,7 +128,7 @@ const GestureStartPattern: CrossPlatformHapticPattern = {
   description: 'Light tick — gesture began',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Gesture start' },
+    Metadata: { Project: 'Thryftverse', Description: 'Gesture start' },
     Pattern: [
       transient(0.0, 0.35, 0.4),
     ],
@@ -147,7 +147,7 @@ const GestureEndPattern: CrossPlatformHapticPattern = {
   description: 'Heavier tick — gesture completed',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Gesture end' },
+    Metadata: { Project: 'Thryftverse', Description: 'Gesture end' },
     Pattern: [
       transient(0.0, 0.6, 0.7),
     ],
@@ -167,7 +167,7 @@ const SegmentTickPattern: CrossPlatformHapticPattern = {
   description: 'Very light tick — segment change',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Segment tick' },
+    Metadata: { Project: 'Thryftverse', Description: 'Segment tick' },
     Pattern: [
       transient(0.0, 0.2, 0.5),
     ],
@@ -187,7 +187,7 @@ const ToggleOnPattern: CrossPlatformHapticPattern = {
   description: 'Warm rising pattern — toggle on',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Toggle on' },
+    Metadata: { Project: 'Thryftverse', Description: 'Toggle on' },
     Pattern: [
       transient(0.0, 0.3, 0.2),
       continuous(0.03, 0.15, 0.55, 0.25),
@@ -208,7 +208,7 @@ const ToggleOffPattern: CrossPlatformHapticPattern = {
   description: 'Cool falling pattern — toggle off',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Toggle off' },
+    Metadata: { Project: 'Thryftverse', Description: 'Toggle off' },
     Pattern: [
       continuous(0.0, 0.12, 0.5, 0.35),
       transient(0.14, 0.25, 0.3),
@@ -228,7 +228,7 @@ const IncrementPattern: CrossPlatformHapticPattern = {
   description: 'Light tick — increasing intensity (stepper up)',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Increment' },
+    Metadata: { Project: 'Thryftverse', Description: 'Increment' },
     Pattern: [
       transient(0.0, 0.45, 0.55),
     ],
@@ -248,7 +248,7 @@ const DecrementPattern: CrossPlatformHapticPattern = {
   description: 'Light tick — decreasing intensity (stepper down)',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Decrement' },
+    Metadata: { Project: 'Thryftverse', Description: 'Decrement' },
     Pattern: [
       transient(0.0, 0.35, 0.45),
     ],
@@ -268,7 +268,7 @@ const SuccessCelebrationPattern: CrossPlatformHapticPattern = {
   description: 'Two taps with rising intensity — major success (offer accepted, payment completed)',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Success celebration' },
+    Metadata: { Project: 'Thryftverse', Description: 'Success celebration' },
     Pattern: [
       transient(0.0, 0.4, 0.4),
       transient(0.12, 1.0, 0.85),
@@ -289,7 +289,7 @@ const ErrorShakePattern: CrossPlatformHapticPattern = {
   description: 'Three sharp taps — error/failure',
   ahap: {
     Version: 1.0,
-    Metadata: { Project: 'ThryftVerse', Description: 'Error shake' },
+    Metadata: { Project: 'Thryftverse', Description: 'Error shake' },
     Pattern: [
       transient(0.0, 0.7, 0.9),
       transient(0.07, 0.7, 0.9),

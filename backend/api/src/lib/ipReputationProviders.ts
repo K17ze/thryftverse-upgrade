@@ -1,5 +1,5 @@
 /**
- * Concrete IP reputation providers for the ThryftVerse risk decision
+ * Concrete IP reputation providers for the Thryftverse risk decision
  * system (FR-09 — governed provider interface).
  *
  * This module implements three production-grade providers and a factory:

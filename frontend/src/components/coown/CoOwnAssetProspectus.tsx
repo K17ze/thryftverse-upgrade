@@ -4,7 +4,7 @@
  * Wave A (trust composition): the equity-market front-cover pattern —
  * issuer, legal vehicle, economics, fees, conflicts, key risks, and
  * offering documents in one flat disclosure surface. Masterworks and
- * Arrived treat this as the first-scroll trust anchor; ThryftVerse
+ * Arrived treat this as the first-scroll trust anchor; Thryftverse
  * keeps it one tap from the Overview tab via the "Ownership rights &
  * prospectus" row and the dossier sheet.
  *
@@ -226,7 +226,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
           plain language rather than implied by a fabricated fee row. */}
       <View style={[styles.conflictsBlock, { borderTopColor: colors.borderSubtle }]}>
         <Text style={[styles.conflictsText, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
-          ThryftVerse and its affiliates may receive fees from this vehicle. The issuer controls asset decisions per the rights agreement.
+          Thryftverse and its affiliates may receive fees from this vehicle. The issuer controls asset decisions per the rights agreement.
         </Text>
       </View>
 

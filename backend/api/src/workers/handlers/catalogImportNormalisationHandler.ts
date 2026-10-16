@@ -201,14 +201,14 @@ function missingIssueForField(fieldName: string): BlockingIssue {
         code: 'missing_category',
         fieldName,
         message: 'Category could not be mapped',
-        recoveryHint: 'Select a ThryftVerse category for this listing.',
+        recoveryHint: 'Select a Thryftverse category for this listing.',
       };
     case 'condition':
       return {
         code: 'missing_condition',
         fieldName,
         message: 'Condition could not be mapped',
-        recoveryHint: 'Select the ThryftVerse condition that matches the source listing.',
+        recoveryHint: 'Select the Thryftverse condition that matches the source listing.',
       };
     default:
       return {

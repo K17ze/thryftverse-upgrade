@@ -4,7 +4,7 @@ import { CreateFlow } from '@/components/create/CreateFlow';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export const metadata: Metadata = {
-  title: 'Create — ThryftVerse',
+  title: 'Create — Thryftverse',
 };
 
 export default function CreatePage() {

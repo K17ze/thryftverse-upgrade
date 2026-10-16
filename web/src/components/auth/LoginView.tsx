@@ -281,7 +281,7 @@ function LoginViewInner() {
           </form>
 
           <p className="mt-8 text-body text-text-secondary">
-            New to ThryftVerse?{' '}
+            New to Thryftverse?{' '}
             <Link
               href={withReturnTo('/auth/signup', returnTo)}
               className="font-semibold text-text-primary hover:underline"

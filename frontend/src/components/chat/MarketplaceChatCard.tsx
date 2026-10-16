@@ -581,7 +581,7 @@ export function MarketplaceChatCard({
           <AppIcon name="shield-checkmark" size={IconSize.sm} color={colors.brand} />
         </View>
         <View style={styles.safetyContent}>
-          <Text style={styles.safetyHeadline}>ThryftVerse Buyer Protection</Text>
+          <Text style={styles.safetyHeadline}>Thryftverse Buyer Protection</Text>
           <Text style={styles.safetyBody}>{text}</Text>
         </View>
       </View>

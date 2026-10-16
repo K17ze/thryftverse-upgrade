@@ -4,7 +4,7 @@ import { RETURN_WINDOW_LABEL } from '@/lib/commerce/marketplaceWindows';
 
 export const metadata: Metadata = {
   title: 'Terms of service',
-  description: 'The terms that govern buying and selling on ThryftVerse.',
+  description: 'The terms that govern buying and selling on Thryftverse.',
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -28,11 +28,11 @@ export default function TermsPage() {
 
       <Section title="The service">
         <p>
-          ThryftVerse is a marketplace that connects people selling pre-loved
+          Thryftverse is a marketplace that connects people selling pre-loved
           fashion with people buying it. We provide the platform — listings,
           messaging, payment processing, Buyer Protection and delivery
           coordination. The contract of sale is between buyer and seller;
-          ThryftVerse is never the seller of items listed by members.
+          Thryftverse is never the seller of items listed by members.
         </p>
       </Section>
 
@@ -66,7 +66,7 @@ export default function TermsPage() {
 
       <Section title="Buying">
         <p>
-          Pay only through ThryftVerse checkout — it’s the only way Buyer
+          Pay only through Thryftverse checkout — it’s the only way Buyer
           Protection applies. Payment is held until delivery is confirmed;
           you then have {RETURN_WINDOW_LABEL} to report an item that isn’t as
           described.
@@ -110,7 +110,7 @@ export default function TermsPage() {
         <p>
           We’ll update these terms as the product evolves. Material changes
           are announced in-app at least 14 days before they take effect;
-          continuing to use ThryftVerse after that means you accept them.
+          continuing to use Thryftverse after that means you accept them.
         </p>
       </Section>
     </div>

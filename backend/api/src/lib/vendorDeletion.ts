@@ -2,7 +2,7 @@
  * Vendor data deletion propagation.
  *
  * When a user exercises their right to erasure (UK-GDPR Art. 17 / CCPA),
- * ThryftVerse must propagate the deletion to every third-party processor that
+ * Thryftverse must propagate the deletion to every third-party processor that
  * has received user data (Art. 28 processor obligations). This module defines
  * the provider contracts and a coordinator that runs all deletions in
  * parallel with structured, auditable results.
@@ -201,7 +201,7 @@ export const pushProvider: VendorDeletionProvider = {
 /**
  * Analytics vendor deletion provider.
  *
- * ThryftVerse's analytics pipeline is self-hosted (analytics_events table +
+ * Thryftverse's analytics pipeline is self-hosted (analytics_events table +
  * materialised views). No third-party analytics processor (Amplitude, Mixpanel,
  * etc.) is integrated. The analytics_events for the user are handled by the
  * retention engine (partitioned table, 730-day TTL) and the erasure flow does

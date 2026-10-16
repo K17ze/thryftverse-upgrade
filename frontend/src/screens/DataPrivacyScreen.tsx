@@ -144,7 +144,7 @@ export default function DataPrivacyScreen({ navigation }: Props) {
           <SettingsRow
             icon="analytics"
             title="Analytics"
-            subtitle="Send anonymous usage data to improve ThryftVerse"
+            subtitle="Send anonymous usage data to improve Thryftverse"
             toggleValue={!analyticsOptOut}
             onToggle={(v) => { haptic.selection(); setAnalyticsOptOut(!v); }}
           />

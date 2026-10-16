@@ -108,7 +108,7 @@ const AnimatedLinearGradient = Reanimated.createAnimatedComponent(LinearGradient
 
 /**
  * FlagshipState — the canonical loading / empty / error / offline / unavailable
- * / partial / conflict surface for ThryftVerse.
+ * / partial / conflict surface for Thryftverse.
  *
  * Design principles (AGENTS §14, §27.4):
  *   - loading uses a skeleton-style shimmer, not a generic centred spinner;

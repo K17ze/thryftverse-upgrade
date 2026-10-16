@@ -56,7 +56,7 @@ export function MediaPickerPermissionGate({
       <PickerShell title="Select" onClose={onClose}>
         <PermissionDeniedState
           title="Allow photo access"
-          message="ThryftVerse needs access to your library to add photos."
+          message="Thryftverse needs access to your library to add photos."
           ctaLabel="Open settings"
           onCta={onOpenSettings}
           colors={colors}
@@ -71,7 +71,7 @@ export function MediaPickerPermissionGate({
       <PickerShell title="Select" onClose={onClose}>
         <PermissionDeniedState
           title="Allow photo access"
-          message="ThryftVerse needs access to your library to add photos."
+          message="Thryftverse needs access to your library to add photos."
           ctaLabel="Allow access"
           onCta={onRequestPermission}
           colors={colors}

@@ -300,7 +300,7 @@ export function AddCardSheet({
               </p>
               <p className="mt-1 text-caption text-text-secondary">
                 We never store card numbers — new cards are collected by our payment provider.
-                Add a card in the ThryftVerse app and it appears here automatically. Saved cards
+                Add a card in the Thryftverse app and it appears here automatically. Saved cards
                 and the 1ZE wallet still work on web checkout.
               </p>
             </div>

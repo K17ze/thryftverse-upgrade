@@ -1,5 +1,5 @@
 /**
- * Color module — barrel export for the ThryftVerse creator color system.
+ * Color module — barrel export for the Thryftverse creator color system.
  *
  * Per spec 04_COLOR_SYSTEM_ZERO_GAP §14, this module provides the
  * shared professional color engine for all creator tools:

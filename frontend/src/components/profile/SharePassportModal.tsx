@@ -11,10 +11,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, AvatarSize, Control } from '../../theme/designTokens';
+import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { ShareCard } from '../share/ShareCard';
+import { buildShopShareUrl } from '../share/shareLinks';
 import { useHaptic } from '../../hooks/useHaptic';
 
 interface SharePassportModalProps {
@@ -47,7 +48,7 @@ export function SharePassportModal({
   const haptic = useHaptic();
   const [copied, setCopied] = useState(false);
 
-  const profileUrl = `https://thryftverse.com/@${username}`;
+  const profileUrl = buildShopShareUrl(username);
 
   const handleCopyLink = useCallback(async () => {
     haptic.light();
@@ -60,8 +61,8 @@ export function SharePassportModal({
     haptic.light();
     try {
       await Share.share({
-        title: `${displayName} (@${username}) on ThryftVerse`,
-        message: `Check out my profile on ThryftVerse: ${profileUrl}`,
+        title: `${displayName} (@${username}) on Thryftverse`,
+        message: `Check out my profile on Thryftverse: ${profileUrl}`,
         url: profileUrl,
       });
     } catch {
@@ -70,10 +71,6 @@ export function SharePassportModal({
   }, [displayName, username, profileUrl, haptic]);
 
   if (!visible) return null;
-
-  const hasRating = ratingAverage != null && ratingAverage > 0;
-  const hasSales = completedSales > 0;
-  const hasTrustData = hasRating || hasSales;
 
   return (
     <Modal
@@ -101,59 +98,24 @@ export function SharePassportModal({
             </Pressable>
           </View>
 
-          {/* Identity */}
-          <View style={styles.identityRow}>
-            {avatarUri ? (
-              <CachedImage uri={avatarUri} style={styles.avatar} contentFit="cover" />
-            ) : (
-              <View style={[styles.avatar, styles.avatarMonogram]}>
-                <Text style={styles.avatarMonogramText}>
-                  {(displayName || username || '?').charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
-            <View style={styles.identityText}>
-              <View style={styles.nameRow}>
-                <Text style={styles.displayName} numberOfLines={1}>
-                  {displayName || username}
-                </Text>
-                {verificationTier ? (
-                  <Ionicons name="checkmark-circle" size={16} color={colors.brand} />
-                ) : null}
-              </View>
-              <Text style={styles.username} numberOfLines={1}>
-                @{username}
-              </Text>
-              {hasTrustData ? (
-                <View style={styles.trustRow}>
-                  {hasRating ? (
-                    <Text style={styles.trustItem}>
-                      {ratingAverage!.toFixed(1)} ★
-                    </Text>
-                  ) : null}
-                  {hasRating && hasSales ? <Text style={styles.trustDivider}>·</Text> : null}
-                  {hasSales ? (
-                    <Text style={styles.trustItem}>
-                      {completedSales} sold
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          </View>
+          {/* Identity — shared share card (Depop share-profile parity):
+              avatar, name + verified, @handle, rating/sold trust row, and
+              the canonical thryftverse.com/@user URL strip. */}
+          <ShareCard
+            variant="shop"
+            username={username}
+            displayName={displayName || username}
+            avatarUri={avatarUri}
+            verified={Boolean(verificationTier)}
+            rating={ratingAverage}
+            soldCount={completedSales}
+          />
 
           {bio ? (
             <Text style={styles.bio} numberOfLines={2}>
               {bio}
             </Text>
           ) : null}
-
-          {/* Profile URL */}
-          <View style={styles.urlContainer}>
-            <Text style={styles.urlText} numberOfLines={1}>
-              {profileUrl}
-            </Text>
-          </View>
 
           {/* Actions */}
           <View style={styles.actionsRow}>
@@ -233,86 +195,17 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       alignItems: 'center',
     },
-    identityRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.md,
-      marginBottom: Space.md,
-    },
-    avatar: {
-      width: AvatarSize.lg,
-      height: AvatarSize.lg,
-      borderRadius: AvatarSize.lg / 2,
-      borderWidth: Stroke.hairline,
-      borderColor: colors.borderSubtle,
-    },
-    avatarMonogram: {
-      backgroundColor: colors.surfaceAlt,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarMonogramText: {
-      fontSize: TypographyV2.screenTitle.size,
-      fontFamily: TypographyV2.screenTitle.fontFamily,
-      color: colors.textPrimary,
-    },
-    identityText: {
-      flex: 1,
-    },
-    nameRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-      marginBottom: 2,
-    },
-    displayName: {
-      fontSize: TypographyV2.itemTitle.size,
-      fontFamily: TypographyV2.itemTitle.fontFamily,
-      color: colors.textPrimary,
-      flexShrink: 1,
-    },
-    username: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      color: colors.textSecondary,
-      marginBottom: Space.xs,
-    },
-    trustRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-    },
-    trustItem: {
-      fontSize: TypographyV2.captionElevated.size,
-      fontFamily: TypographyV2.captionElevated.fontFamily,
-      color: colors.textSecondary,
-    },
-    trustDivider: {
-      fontSize: TypographyV2.captionElevated.size,
-      color: colors.textMuted,
-    },
     bio: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textSecondary,
       lineHeight: TypographyV2.body.lineHeight,
-      marginBottom: Space.md,
-    },
-    urlContainer: {
-      backgroundColor: colors.surfaceAlt,
-      borderRadius: Radius.lg,
-      paddingVertical: Space.sm,
-      paddingHorizontal: Space.md,
-      marginBottom: Space.lg,
-    },
-    urlText: {
-      fontSize: TypographyV2.captionElevated.size,
-      fontFamily: TypographyV2.captionElevated.fontFamily,
-      color: colors.textSecondary,
+      marginTop: Space.md,
     },
     actionsRow: {
       flexDirection: 'row',
       gap: Space.sm,
+      marginTop: Space.lg,
     },
     actionBtn: {
       flex: 1,

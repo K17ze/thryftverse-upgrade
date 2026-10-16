@@ -2,10 +2,10 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'ThryftVerse — Buy and sell pre-loved fashion',
-    short_name: 'ThryftVerse',
+    name: 'Thryftverse — Buy and sell pre-loved fashion',
+    short_name: 'Thryftverse',
     description:
-      'ThryftVerse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
+      'Thryftverse is the marketplace for pre-loved fashion. Discover, buy and sell second-hand clothing, accessories and more.',
     start_url: '/',
     display: 'standalone',
     background_color: '#0A0A0A',

@@ -1,7 +1,7 @@
 import type { LottieAnimationSource } from './LottieAnimation';
 
 /**
- * Central registry of all Lottie animation sources for ThryftVerse.
+ * Central registry of all Lottie animation sources for Thryftverse.
  *
  * Each constant is either:
  *   - A `require()` to a `.json` Lottie file in `assets/animations/` (when the

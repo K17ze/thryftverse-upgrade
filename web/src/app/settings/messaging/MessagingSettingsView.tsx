@@ -56,7 +56,7 @@ const MESSAGE_SCOPES: Array<{
   {
     value: 'everyone',
     label: 'Everyone',
-    subtitle: 'Anyone on ThryftVerse can message you',
+    subtitle: 'Anyone on Thryftverse can message you',
   },
   {
     value: 'following',

@@ -644,15 +644,15 @@
       "addAssistantDescription": "इस चैट में एक AI सहायक डिप्लॉय करें",
       "addAgent": "{{name}} एजेंट जोड़ें",
       "alreadyAdded": "{{name}} पहले जोड़ा गया",
-      "activeAgents_one": "“{{name}}” सक्रिय है। एजेंट प्रबंधित करने के लिए टैप करें।",
-      "activeAgents_other": "{{count}} एजेंट सक्रिय हैं। एजेंट प्रबंधित करने के लिए टैप करें।",
       "openManagement": "एजेंट प्रबंधन खोलें",
       "activeOne": "{{name}} सक्रिय है। एजेंट प्रबंधित करने के लिए टैप करें।",
       "activeMany": "{{count}} एजेंट सक्रिय हैं। एजेंट प्रबंधित करने के लिए टैप करें।",
       "activeShortOne": "{{name}} सक्रिय",
       "activeShortMany": "{{count}} एजेंट सक्रिय",
       "retryDraft": "एजेंट ड्राफ़्ट पुनः भेजें",
-      "sendDraft": "एजेंट ड्राफ़्ट भेजें"
+      "sendDraft": "एजेंट ड्राफ़्ट भेजें",
+      "activeAgents_one": "“{{name}}” सक्रिय है। एजेंट प्रबंधित करने के लिए टैप करें।",
+      "activeAgents_other": "{{count}} एजेंट सक्रिय हैं। एजेंट प्रबंधित करने के लिए टैप करें।"
     },
     "suggestedReplies": {
       "title": "सुझाए गए उत्तर",
@@ -730,7 +730,7 @@
       "repeatBuyer_other": "आपने इस खरीदार को {{count}} बार बेचा है।"
     },
     "safety": {
-      "title": "भुगतान ThryftVerse पर रखें",
+      "title": "भुगतान Thryftverse पर रखें",
       "body": "प्लेटफ़ॉर्म से बाहर के भुगतान खरीदार सुरक्षा में शामिल नहीं हैं। यदि यह वैध लेनदेन है, तो सुरक्षित रहने के लिए इसे ऐप में पूरा करें।",
       "dismiss": "चेतावनी खारिज करें",
       "reportConversation": "इस बातचीत की रिपोर्ट करें",
@@ -775,21 +775,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "कोई आइटम उपलब्ध नहीं है",
-        "emptySubtitle": "नीलामी शुरू करने से पहले एक आइटम बनाएं।",
-        "emptyCta": "आइटम बनाएँ",
-        "selectListingError": "नीलामी शुरू करने के लिए एक आइटम चुनें।",
-        "invalidStartingBid": "मान्य प्रारंभिक बोली दर्ज करें।",
-        "invalidReserve": "मान्य रिज़र्व मूल्य दर्ज करें।",
-        "reserveBelowBid": "रिज़र्व मूल्य प्रारंभिक बोली के बराबर या उससे अधिक होना चाहिए।",
-        "buyNowBelowBid": "“अभी खरीदें” मूल्य प्रारंभिक बोली से अधिक होना चाहिए।",
-        "live": "नीलामी अब लाइव है।",
-        "scheduled": "नीलामी सफलतापूर्वक निर्धारित हुई।",
-        "launchFailed": "नीलामी शुरू नहीं हो सकी। फिर कोशिश करें।"
-      }
-    },
     "checkout": {
       "title": "चेकआउट",
       "subtotal": "उप-योग",
@@ -865,24 +850,24 @@
     "wallet": {
       "depositPending": "{{amount}} 1ZE जमा लंबित",
       "proceedsUnsettled": "{{amount}} 1ZE अपरिवर्तित आय लंबित",
-    "a11y": {
-      "activateEyeToReveal": "नेत्र नियंत्रण को सक्रिय करें ताकि आपकी निकालने योग्य राशि दिखे",
-      "addMoneyToWallet": "वॉलेट में पैसे जोड़ें",
-      "convert1zeToFiat": "1ZE को फिएट में बदलें",
-      "opensAddMoneyFlow": "पैसे जोड़ने का प्रवाह खोलता है",
-      "opensConvertScreen": "रूपांतरण स्क्रीन खोलता है",
-      "opensExternalBrowser": "बाहरी ब्राउज़र में खुलता है",
-      "opensWithdrawFlow": "निकासी का प्रवाह खोलता है",
-      "pendingAttention": "लंबित कार्रवाई: {{deposit}} 1ZE जमा, {{unsettled}} 1ZE अपरिवर्तित आय",
-      "sellerEarnings": "विक्रेता आय: {{available}} उपलब्ध, {{pending}} लंबित",
-      "togglesPrivacy": "वॉलेट बैलेंस की निजता बदलता है",
-      "viewAllActivity": "सभी गतिविधि देखें",
-      "viewAllWalletActivity": "वॉलेट की सभी गतिविधि देखें",
-      "viewSafeguardingEvidence": "सुरक्षा संबंधी प्रमाण देखें",
-      "viewSafeguardingTerms": "सुरक्षा की शर्तें देखें",
-      "viewSellerEarnings": "विक्रेता आय और रिलीज़ शेड्यूल देखें",
-      "withdrawFromWallet": "वॉलेट से पैसे निकालें"
-    },
+      "a11y": {
+        "activateEyeToReveal": "नेत्र नियंत्रण को सक्रिय करें ताकि आपकी निकालने योग्य राशि दिखे",
+        "addMoneyToWallet": "वॉलेट में पैसे जोड़ें",
+        "convert1zeToFiat": "1ZE को फिएट में बदलें",
+        "opensAddMoneyFlow": "पैसे जोड़ने का प्रवाह खोलता है",
+        "opensConvertScreen": "रूपांतरण स्क्रीन खोलता है",
+        "opensExternalBrowser": "बाहरी ब्राउज़र में खुलता है",
+        "opensWithdrawFlow": "निकासी का प्रवाह खोलता है",
+        "pendingAttention": "लंबित कार्रवाई: {{deposit}} 1ZE जमा, {{unsettled}} 1ZE अपरिवर्तित आय",
+        "sellerEarnings": "विक्रेता आय: {{available}} उपलब्ध, {{pending}} लंबित",
+        "togglesPrivacy": "वॉलेट बैलेंस की निजता बदलता है",
+        "viewAllActivity": "सभी गतिविधि देखें",
+        "viewAllWalletActivity": "वॉलेट की सभी गतिविधि देखें",
+        "viewSafeguardingEvidence": "सुरक्षा संबंधी प्रमाण देखें",
+        "viewSafeguardingTerms": "सुरक्षा की शर्तें देखें",
+        "viewSellerEarnings": "विक्रेता आय और रिलीज़ शेड्यूल देखें",
+        "withdrawFromWallet": "वॉलेट से पैसे निकालें"
+      },
       "title": "वॉलेट",
       "balance": "बैलेंस",
       "spendableNow": "अभी खर्च करने योग्य",
@@ -922,7 +907,36 @@
       "statusShipped": "शिप किया गया",
       "statusDelivered": "डिलीवर हुआ",
       "statusCancelled": "रद्द",
-      "statusRefunded": "रिफंड हुआ"
+      "statusRefunded": "रिफंड हुआ",
+      "holdBuyerUntil": "आइटम {{time}} तक होल्ड है — इस ऑर्डर को बनाए रखने के लिए उससे पहले भुगतान करें",
+      "holdBuyerLapsed": "इस आइटम पर आपकी होल्ड समाप्त हो गई है — यह अन्य खरीदारों के लिए जारी हो सकता है",
+      "holdSellerUntil": "खरीदार के लिए {{time}} तक आरक्षित",
+      "holdSellerLapsed": "खरीदार की होल्ड समाप्त हो गई है — यह ऑर्डर रद्द हो सकता है",
+      "receipt": {
+        "nextTitle": "आगे क्या होगा",
+        "payBy": "भुगतान की अंतिम तिथि",
+        "next": {
+          "pay": "इस ऑर्डर को बनाए रखने के लिए भुगतान पूरा करें",
+          "dispatch": "विक्रेता आपका आइटम तैयार करके भेजेगा",
+          "deliver": "कैरियर आपके पते पर डिलीवर करेगा",
+          "confirm_review": "आप प्राप्ति की पुष्टि करते हैं और समीक्षा छोड़ सकते हैं"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "कोई आइटम उपलब्ध नहीं है",
+        "emptySubtitle": "नीलामी शुरू करने से पहले एक आइटम बनाएं।",
+        "emptyCta": "आइटम बनाएँ",
+        "selectListingError": "नीलामी शुरू करने के लिए एक आइटम चुनें।",
+        "invalidStartingBid": "मान्य प्रारंभिक बोली दर्ज करें।",
+        "invalidReserve": "मान्य रिज़र्व मूल्य दर्ज करें।",
+        "reserveBelowBid": "रिज़र्व मूल्य प्रारंभिक बोली के बराबर या उससे अधिक होना चाहिए।",
+        "buyNowBelowBid": "“अभी खरीदें” मूल्य प्रारंभिक बोली से अधिक होना चाहिए।",
+        "live": "नीलामी अब लाइव है।",
+        "scheduled": "नीलामी सफलतापूर्वक निर्धारित हुई।",
+        "launchFailed": "नीलामी शुरू नहीं हो सकी। फिर कोशिश करें।"
+      }
     }
   },
   "myProfile": {
@@ -1221,7 +1235,7 @@
       "checkoutError": "चेकआउट शुरू नहीं कर सके। कृपया पुनः प्रयास करें।"
     },
     "share": {
-      "message": "ThryftVerse पर {{sellerName}} का लाइव स्ट्रीम देखें",
+      "message": "Thryftverse पर {{sellerName}} का लाइव स्ट्रीम देखें",
       "defaultSeller": "यह विक्रेता"
     },
     "connecting": {
@@ -1338,7 +1352,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "ThryftVerse से पूछें"
+      "title": "Thryftverse से पूछें"
     },
     "demo": {
       "banner": "कीवर्ड मिलान — हम आपके विवरण से फ़िल्टर निकालते हैं।"
@@ -2061,7 +2075,9 @@
       "appleTokenMissing": "Apple पहचान टोकन अनुपलब्ध",
       "appleFailed": "Apple साइन इन विफल: {{message}}",
       "googleFailed": "Google साइन इन विफल: {{message}}",
-      "magicLinkFailed": "मैजिक लिंक विफल: {{message}}"
+      "magicLinkFailed": "मैजिक लिंक विफल: {{message}}",
+      "rateLimited": "बहुत अधिक प्रयास। कुछ देर प्रतीक्षा करें और फिर प्रयास करें।",
+      "offline": "आप ऑफ़लाइन हैं। इंटरनेट से कनेक्ट करें और फिर प्रयास करें।"
     },
     "login": {
       "title": "साइन इन करें",

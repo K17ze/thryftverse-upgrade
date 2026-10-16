@@ -6,7 +6,7 @@
  * implements this interface and is registered in the connector registry.
  *
  * Rules (per blueprint §8):
- * - Adapters return source facts, not ThryftVerse listing rows.
+ * - Adapters return source facts, not Thryftverse listing rows.
  * - Adapters never write listings.
  * - Raw provider errors are mapped to stable domain errors but retained
  *   in restricted diagnostics.
@@ -49,7 +49,7 @@ export interface SourceCapability {
 
 export interface BeginAuthorizationInput {
   userId: string;
-  /** ThryftVerse-generated opaque state token for CSRF/replay defence. */
+  /** Thryftverse-generated opaque state token for CSRF/replay defence. */
   state: string;
   /** PKCE code challenge (S256) when the provider supports it. */
   codeChallenge?: string;

@@ -7,7 +7,7 @@
  *   status  ← GET /compliance/kyc-status/:userId   (the only truth source)
  *   start   → POST /compliance/kyc-session         → redirect to the
  *             provider-hosted capture page (document + liveness run on the
- *             vendor's page — ThryftVerse never handles the media)
+ *             vendor's page — Thryftverse never handles the media)
  *
  * There is no simulated review: 'pending' stays pending until the
  * provider's webhook resolves it, and no local flag can mint the
@@ -221,7 +221,7 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
 
         <VerificationNote icon="shieldCheck">
           Document and face capture happen on our verification provider&apos;s
-          secure page — your ID photo is never stored on ThryftVerse.
+          secure page — your ID photo is never stored on Thryftverse.
         </VerificationNote>
 
         <div className="flex flex-col gap-2">
@@ -262,7 +262,7 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
       ) : (
         <p className="max-w-dialog text-body text-text-secondary">
           Confirm who you are to build trust with buyers and unlock selling
-          features across ThryftVerse.
+          features across Thryftverse.
         </p>
       )}
 

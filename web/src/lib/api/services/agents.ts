@@ -125,7 +125,7 @@ function mapBotRow(row: ApiBotRow, origin: 'stock' | 'own'): AgentBot {
     purposeId: null,
     ...(model ? { model } : {}),
     ...(triggerMode ? { triggerMode } : {}),
-    creator: origin === 'stock' ? 'ThryftVerse' : 'You',
+    creator: origin === 'stock' ? 'Thryftverse' : 'You',
     origin,
     capabilities: permissionsToCapabilities(row.permissions),
     permissions: permissionsToStrings(row.permissions),
@@ -237,7 +237,7 @@ export async function createAgentBot(input: {
   purposeId?: AgentPurposeId | null;
 }): Promise<AgentBot> {
   const instructions =
-    `You are ${input.name}, a ThryftVerse agent. ${input.description}`.slice(0, 8000);
+    `You are ${input.name}, a Thryftverse agent. ${input.description}`.slice(0, 8000);
   const commandHint = `/${
     input.name
       .toLowerCase()

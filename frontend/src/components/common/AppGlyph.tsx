@@ -1,5 +1,5 @@
 /**
- * AppGlyph — app-level SVG glyph system for ThryftVerse, built from coolicons.
+ * AppGlyph — app-level SVG glyph system for Thryftverse, built from coolicons.
  *
  * Mirrors CreatorGlyph's optical system so app surfaces and creator tools share
  * one icon grammar:

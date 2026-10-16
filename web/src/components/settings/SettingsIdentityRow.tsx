@@ -35,7 +35,7 @@ export function SettingsIdentityRow({
       <div className="mb-8 border-y border-border-subtle">
         <SettingsRow
           icon="profile"
-          label="Sign in to ThryftVerse"
+          label="Sign in to Thryftverse"
           subtitle="Sync your wardrobe, bag and orders"
           onClick={onSignIn}
         />

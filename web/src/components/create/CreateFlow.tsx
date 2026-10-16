@@ -129,7 +129,7 @@ export function CreateFlow() {
     return (
       <div className="mx-auto flex w-full max-w-dialog flex-col items-center px-4 py-24 text-center sm:px-6">
         <Icon name="create" size={40} className="text-text-muted" />
-        <h1 className="mt-5 text-screen-title text-text-primary">Create on ThryftVerse</h1>
+        <h1 className="mt-5 text-screen-title text-text-primary">Create on Thryftverse</h1>
         <p className="mt-2 text-body text-text-secondary">
           Sign in to publish looks and posters — drafts save to your account.
         </p>

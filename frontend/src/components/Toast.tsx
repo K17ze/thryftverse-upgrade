@@ -18,7 +18,7 @@ import {
   SOFT_ASK_COPY,
   type PushPermissionContext } from '../lib/pushPermission';
 
-// Info toast uses the antiqueGold accent — a ThryftVerse signature color.
+// Info toast uses the antiqueGold accent — a Thryftverse signature color.
 // Success and error use theme tokens.
 function getTypeConfig(colors: ReturnType<typeof useAppTheme>['colors']): Record<ToastType, { borderColor: string; icon: keyof typeof Ionicons.glyphMap; iconColor: string }> {
   return {

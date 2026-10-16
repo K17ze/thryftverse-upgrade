@@ -1,7 +1,7 @@
 /**
  * Content moderation provider contracts.
  *
- * The ThryftVerse media lifecycle state machine (`mediaLifecycle.ts`) expects an
+ * The Thryftverse media lifecycle state machine (`mediaLifecycle.ts`) expects an
  * external processor to resolve `moderation_pending` assets into `publishable`
  * or `rejected`. These interfaces decouple the moderation decision from any
  * specific vendor so that image moderation (AWS Rekognition) and text
@@ -31,7 +31,7 @@ export interface ModerationLabel {
   name: string;
   /** Provider confidence in the range 0–1. */
   confidence: number;
-  /** Coarse ThryftVerse category used for policy aggregation and dashboards. */
+  /** Coarse Thryftverse category used for policy aggregation and dashboards. */
   category:
     | 'nudity'
     | 'violence'

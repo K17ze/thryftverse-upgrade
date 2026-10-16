@@ -36,7 +36,7 @@
  *          "routing_key": "<PAGERDUTY_INTEGRATION_KEY>",
  *          "event_action": "trigger",
  *          "payload": {
- *            "summary": "ThryftVerse API health check failed",
+ *            "summary": "Thryftverse API health check failed",
  *            "severity": "critical",
  *            "source": "thryftverse-api"
  *          }

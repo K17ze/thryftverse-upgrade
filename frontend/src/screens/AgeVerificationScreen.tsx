@@ -61,6 +61,9 @@ export default function AgeVerificationScreen({ navigation }: Props) {
   const isAuthenticated = useStore((state) => state.isAuthenticated);
   const storeOnboardingComplete = useStore((state) => state.hasCompletedOnboarding);
   const [underAge, setUnderAge] = useState(false);
+  // Persisting the attestation is async — a second tap while the write is
+  // in flight would navigate twice. Both actions freeze until it settles.
+  const [isConfirming, setIsConfirming] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -90,15 +93,22 @@ export default function AgeVerificationScreen({ navigation }: Props) {
   }, [navigation, storeOnboardingComplete, isAuthenticated]);
 
   const handleConfirm18 = useCallback(async () => {
+    if (isConfirming) {
+      return;
+    }
+    setIsConfirming(true);
     haptic.success();
     await markAgeVerified();
     navigateToNextGate();
-  }, [haptic, navigateToNextGate]);
+  }, [haptic, isConfirming, navigateToNextGate]);
 
   const handleUnder18 = useCallback(() => {
+    if (isConfirming) {
+      return;
+    }
     haptic.warning();
     setUnderAge(true);
-  }, [haptic]);
+  }, [haptic, isConfirming]);
 
   const handleCloseApp = useCallback(() => {
     haptic.heavy();
@@ -119,7 +129,7 @@ export default function AgeVerificationScreen({ navigation }: Props) {
             style={[styles.deniedTitle, { color: colors.textPrimary }]}
             accessibilityRole="header"
           >
-            ThryftVerse is 18+
+            Thryftverse is 18+
           </Text>
           <Text style={[styles.deniedBody, { color: colors.textSecondary }]}>
             This app is only available to users 18 and older.
@@ -149,7 +159,7 @@ export default function AgeVerificationScreen({ navigation }: Props) {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       {/* Wordmark — top-left, not centered. Reads as a real product, not a gate. */}
       <Text style={[styles.wordmark, { color: colors.textPrimary }]}>
-        ThryftVerse
+        Thryftverse
       </Text>
 
       {/* Content anchored to the lower third — not vertically centered.
@@ -161,7 +171,7 @@ export default function AgeVerificationScreen({ navigation }: Props) {
           style={[styles.statement, { color: colors.textPrimary }]}
           accessibilityRole="header"
         >
-          You must be 18 or older to use ThryftVerse.
+          You must be 18 or older to use Thryftverse.
         </Text>
 
         <Text style={[styles.finePrint, { color: colors.textMuted }]}>
@@ -172,14 +182,16 @@ export default function AgeVerificationScreen({ navigation }: Props) {
             not an equal-weight pill — because it's the exit, not the entry. */}
         <Pressable
           onPress={handleConfirm18}
+          disabled={isConfirming}
           style={({ pressed }) => [
             styles.confirmButton,
             { backgroundColor: colors.brand },
-            pressed && styles.pressed,
+            (pressed || isConfirming) && styles.pressed,
           ]}
           accessibilityLabel="Confirm I am 18 or older"
           accessibilityHint="Confirms you are at least 18 and continues to the marketplace"
           accessibilityRole="button"
+          accessibilityState={{ disabled: isConfirming }}
         >
           <Text style={[styles.confirmText, { color: colors.background }]}>
             I'm 18 or older
@@ -188,10 +200,12 @@ export default function AgeVerificationScreen({ navigation }: Props) {
 
         <Pressable
           onPress={handleUnder18}
+          disabled={isConfirming}
           style={({ pressed }) => [styles.underAgeLink, pressed && styles.pressed]}
           accessibilityLabel="I am under 18"
           accessibilityHint="Indicates you are below the required age"
           accessibilityRole="button"
+          accessibilityState={{ disabled: isConfirming }}
         >
           <Text style={[styles.underAgeText, { color: colors.textMuted }]}>
             I'm under 18

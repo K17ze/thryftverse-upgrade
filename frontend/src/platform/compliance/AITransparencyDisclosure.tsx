@@ -311,7 +311,7 @@ export function AITransparencyDisclosure({
           <View style={styles.header}>
             <Text style={styles.title}>AI Transparency</Text>
             <Text style={styles.subtitle}>
-              ThryftVerse uses automated systems — and, where configured, an
+              Thryftverse uses automated systems — and, where configured, an
               AI provider — to power the features below. This disclosure
               explains what each feature does, what data it processes, and
               the controls you have.

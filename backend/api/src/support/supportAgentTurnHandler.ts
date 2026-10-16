@@ -107,7 +107,7 @@ function buildSystemPrompt(
   const parts: string[] = [];
 
   parts.push(
-    'You are the ThryftVerse support assistant. Your role is to help users with their support questions accurately and safely.',
+    'You are the Thryftverse support assistant. Your role is to help users with their support questions accurately and safely.',
   );
 
   parts.push(

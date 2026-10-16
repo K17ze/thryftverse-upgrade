@@ -1,5 +1,5 @@
 /**
- * Barrel export for the ThryftVerse animation system.
+ * Barrel export for the Thryftverse animation system.
  *
  * Reusable Lottie/Rive animation components for onboarding, loading, empty
  * states, and success moments — designer-authored motion that plays back at

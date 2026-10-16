@@ -12,7 +12,7 @@
  *    closes the hole where an owner could supply an arbitrary `modelId` /
  *    `modelVersion` when triggering triage.
  * 2. **Label normalisation.** Each provider speaks its own taxonomy. The
- *    gateway maps provider-specific labels onto ThryftVerse
+ *    gateway maps provider-specific labels onto Thryftverse
  *    `safety_reason_codes` so downstream policy, dashboards, and the human
  *    review queue see one vocabulary.
  * 3. **Provenance + failure safety.** Every result is stored with a content
@@ -86,7 +86,7 @@ export interface ModerationRequest {
 }
 
 export interface NormalizedLabel {
-  /** Maps to ThryftVerse `safety_reason_codes`. */
+  /** Maps to Thryftverse `safety_reason_codes`. */
   reason_code: string;
   confidence: number;
   /** Original provider label, retained for auditability. */
@@ -212,7 +212,7 @@ function getProvider(providerName: string): ModerationProvider {
 // ---------------------------------------------------------------------------
 
 /**
- * ThryftVerse safety reason codes. These map to `safety_reason_codes` used by
+ * Thryftverse safety reason codes. These map to `safety_reason_codes` used by
  * the human review queue and policy dashboards. Unknown provider labels fall
  * back to `other`.
  */
@@ -312,7 +312,7 @@ function lookupReasonCode(
 }
 
 /**
- * Map provider-specific labels to ThryftVerse `safety_reason_codes`.
+ * Map provider-specific labels to Thryftverse `safety_reason_codes`.
  *
  * Unknown labels map to `other` with a low confidence so they are visible to
  * a human reviewer without triggering an automatic action.
@@ -944,7 +944,7 @@ function applyCalibration(
  * 1. Resolve the model from the registry (server-authored, never caller input).
  * 2. Select the provider adapter for the resolved provider.
  * 3. Call the adapter; on any failure return `unavailable` (never `approved`).
- * 4. Normalise provider labels to ThryftVerse reason codes.
+ * 4. Normalise provider labels to Thryftverse reason codes.
  * 5. Apply per-provider, per-category confidence calibration and thresholds
  *    to derive the auto-approve / auto-reject / human-review bands. The
  *    calibrated status is fused with the provider's own status (worse wins)
@@ -1000,7 +1000,7 @@ export async function moderate(
   // 2 + 3. Call the provider adapter. callProvider never throws.
   const providerResult = await callProvider(resolved, request);
 
-  // 4. Normalise labels to ThryftVerse reason codes.
+  // 4. Normalise labels to Thryftverse reason codes.
   const normalizedLabels = normalizeLabels(resolved.provider, providerResult.labels);
 
   // 5. Build the gateway result. Provider failure is never approval.

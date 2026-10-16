@@ -2,7 +2,7 @@
  * Live Shopping API — discovery & session layer
  *
  * This service provides the data contract and mock implementation for the
- * ThryftVerse live-stream auction discovery surface (Whatnot/Tilt-style live
+ * Thryftverse live-stream auction discovery surface (Whatnot/Tilt-style live
  * commerce). The full interface mirrors what a real RTMP/WebRTC backend would
  * expose; the functions currently return clearly-labelled mock data so the UI
  * can be built and validated before streaming infrastructure is wired.
@@ -570,9 +570,11 @@ interface BackendCurrentLot {
   buyNowPriceMinor?: number | null;
 }
 
-/** Backend lot status → viewer LotStatus ('active' when unknown — the
- *  projection only exists once a lot is pinned). */
-function backendLotStatusToLive(status: string | null | undefined): LiveLot['status'] {
+/** Backend lot status → viewer LotStatus. An unknown or absent status maps
+ *  to 'upcoming' — never 'active', so an unrecognised lot can never render
+ *  bid/buy-now affordances that would fabricate an open auction. Exported
+ *  for the contract test (services/liveShoppingApi.test.ts). */
+export function backendLotStatusToLive(status: string | null | undefined): LiveLot['status'] {
   switch (status) {
     case 'open':
     case 'closing':
@@ -585,7 +587,7 @@ function backendLotStatusToLive(status: string | null | undefined): LiveLot['sta
     case 'scheduled':
       return 'upcoming';
     default:
-      return 'active';
+      return 'upcoming';
   }
 }
 
@@ -666,22 +668,21 @@ export interface StreamChatSnapshot {
   pinnedMessage: LiveStreamChatMessage | null;
 }
 
-/** Fetch recent chat messages + the pinned message from the backend. */
+/** Fetch recent chat messages + the pinned message from the backend.
+ *  Throws on failure — callers decide whether an empty list or the
+ *  last-known messages are honest for their context (a resnapshot refetch
+ *  must never wipe live chat on a transient error). */
 async function fetchChatSnapshotFromBackend(
   sessionId: string,
   limit = 50,
 ): Promise<StreamChatSnapshot> {
-  try {
-    const response = await fetchJson<BackendChatResponse>(
-      `/streaming/sessions/${encodeURIComponent(sessionId)}/chat?limit=${limit}`,
-    );
-    return {
-      messages: (response.messages ?? []).map(mapBackendChatMessage),
-      pinnedMessage: response.pinnedMessage ? mapBackendChatMessage(response.pinnedMessage) : null,
-    };
-  } catch {
-    return { messages: [], pinnedMessage: null };
-  }
+  const response = await fetchJson<BackendChatResponse>(
+    `/streaming/sessions/${encodeURIComponent(sessionId)}/chat?limit=${limit}`,
+  );
+  return {
+    messages: (response.messages ?? []).map(mapBackendChatMessage),
+    pinnedMessage: response.pinnedMessage ? mapBackendChatMessage(response.pinnedMessage) : null,
+  };
 }
 
 /** Send a chat message via the backend. */
@@ -1889,7 +1890,7 @@ export async function connectToStream(streamId: string): Promise<LiveStream | nu
           const sysMsg = makeStreamChatMessage({
             streamId,
             userId: 'system',
-            userName: 'ThryftVerse',
+            userName: 'Thryftverse',
             message: `Sold! ${lot.title} — ${winnerName} at ${formatFiatAmount(lot.currentPrice, DEFAULT_CURRENCY_CODE, 0)}`,
             type: 'system',
           });
@@ -2379,7 +2380,7 @@ export async function buyNowDuringStream(
   const sysMsg = makeStreamChatMessage({
     streamId,
     userId: 'system',
-    userName: 'ThryftVerse',
+    userName: 'Thryftverse',
     message: `Sold! ${lot.title} — You bought it now at ${formatFiatAmount(finalPrice, DEFAULT_CURRENCY_CODE, 0)}`,
     type: 'purchase',
   });
@@ -2472,7 +2473,7 @@ export async function advanceToNextLot(
   const sysMsg = makeStreamChatMessage({
     streamId,
     userId: 'system',
-    userName: 'ThryftVerse',
+    userName: 'Thryftverse',
     message: `Now showing: ${nextLot.title} — Starting at ${formatFiatAmount(nextLot.startingPrice, DEFAULT_CURRENCY_CODE, 0)}`,
     type: 'system',
   });
@@ -2525,7 +2526,7 @@ export async function endCurrentLot(
   const sysMsg = makeStreamChatMessage({
     streamId,
     userId: 'system',
-    userName: 'ThryftVerse',
+    userName: 'Thryftverse',
     message: `Sold! ${lot.title} — ${winnerName} at ${formatFiatAmount(lot.currentPrice, DEFAULT_CURRENCY_CODE, 0)}`,
     type: 'system',
   });

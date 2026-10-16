@@ -9,7 +9,7 @@ import { useScreenCaptureProtection } from '../platform/screenCapture';
 
 /**
  * AddBankAccountScreen — reachable only via the `wallet/bank-account` deep
- * link. Truthful gate: ThryftVerse never collects raw bank details in-app.
+ * link. Truthful gate: Thryftverse never collects raw bank details in-app.
  *
  * - Buyer payment methods are tokenised by the provider via
  *   POST /v2/payments/setup-intents, which is card-only
@@ -109,7 +109,7 @@ export default function AddBankAccountScreen({ navigation }: Props) {
           variant="unavailable"
           icon="lock-closed-outline"
           title="Bank details are never entered here"
-          subtitle="For your security, payout accounts are connected through our payment provider's secure onboarding — ThryftVerse never sees your account number or sort code."
+          subtitle="For your security, payout accounts are connected through our payment provider's secure onboarding — Thryftverse never sees your account number or sort code."
           actionLabel="Set up payouts"
           onAction={() => navigation.navigate('Withdraw')}
           secondaryActionLabel="Go back"

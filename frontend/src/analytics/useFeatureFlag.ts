@@ -1,5 +1,5 @@
 /**
- * Feature flag hooks for ThryftVerse.
+ * Feature flag hooks for Thryftverse.
  *
  * These hooks wrap PostHog's feature flag API with:
  * - **Type-safe keys** — `FeatureFlagKey` union prevents typos at compile time.

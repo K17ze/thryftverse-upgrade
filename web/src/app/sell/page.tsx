@@ -4,7 +4,7 @@ import { SellFlow } from '@/components/sell/SellFlow';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export const metadata: Metadata = {
-  title: 'Sell an item — ThryftVerse',
+  title: 'Sell an item — Thryftverse',
 };
 
 export default function SellPage() {

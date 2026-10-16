@@ -192,7 +192,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
               Where is the content?
             </h3>
             <p className="mt-1 max-w-bubble text-caption leading-relaxed text-text-muted">
-              Paste the link, or describe exactly where on ThryftVerse the
+              Paste the link, or describe exactly where on Thryftverse the
               content appears — a listing, profile, post or message.
             </p>
             <input

@@ -2,7 +2,7 @@
  * Live streaming provider abstraction for live shopping.
  *
  * Based on 2026 research, LiveKit is the recommended platform for
- * ThryftVerse live shopping because:
+ * Thryftverse live shopping because:
  *
  * - Sub-second WebRTC latency (150-400ms glass-to-glass) — critical for
  *   real-time bidding and chat during live shopping events

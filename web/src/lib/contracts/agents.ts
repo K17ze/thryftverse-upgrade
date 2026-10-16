@@ -310,7 +310,7 @@ export interface AgentBot {
    * Mutually exclusive with triggerId (the fixture automation grammar).
    */
   triggerMode?: AgentTriggerMode;
-  /** Display creator — 'ThryftVerse' for stock, a handle for community, 'You' for own. */
+  /** Display creator — 'Thryftverse' for stock, a handle for community, 'You' for own. */
   creator: string;
   origin: AgentBotOrigin;
   /** Granted capabilities — the permission list on the detail surface.

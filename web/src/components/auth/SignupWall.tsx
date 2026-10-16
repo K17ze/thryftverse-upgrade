@@ -43,42 +43,42 @@ export type SignupAction =
 /** One title + one sentence per action — a value prop, never a hard sell. */
 const ACTION_COPY: Record<SignupAction, { title: string; body: string; icon: AppIconName }> = {
   save_item: {
-    title: 'Join ThryftVerse to save items',
+    title: 'Join Thryftverse to save items',
     body: 'Create a free account to keep a closet of everything you love and come back to it anytime.',
     icon: 'bookmark',
   },
   follow_seller: {
-    title: 'Join ThryftVerse to follow',
+    title: 'Join Thryftverse to follow',
     body: 'Follow your favourite sellers and creators and see their new listings first.',
     icon: 'follow',
   },
   message_seller: {
-    title: 'Join ThryftVerse to message sellers',
+    title: 'Join Thryftverse to message sellers',
     body: 'Ask sellers questions and negotiate offers before you buy.',
     icon: 'chat',
   },
   place_bid: {
-    title: 'Join ThryftVerse to place bids',
+    title: 'Join Thryftverse to place bids',
     body: 'Bid on live auctions and track every lot in My Bids.',
     icon: 'trending',
   },
   purchase: {
-    title: 'Join ThryftVerse to buy',
+    title: 'Join Thryftverse to buy',
     body: 'Check out securely — Buyer Protection covers every order.',
     icon: 'cart',
   },
   create_listing: {
-    title: 'Join ThryftVerse to sell',
+    title: 'Join Thryftverse to sell',
     body: 'List your pieces, set the price, and manage sales from Seller Hub.',
     icon: 'store',
   },
   create_board: {
-    title: 'Join ThryftVerse to build boards',
+    title: 'Join Thryftverse to build boards',
     body: 'Create moodboards and collections to plan your next find.',
     icon: 'images',
   },
   create_content: {
-    title: 'Join ThryftVerse to create',
+    title: 'Join Thryftverse to create',
     body: 'Publish looks and posters — drafts save to your account so you can finish later.',
     icon: 'create',
   },

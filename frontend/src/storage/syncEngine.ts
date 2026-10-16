@@ -1,5 +1,5 @@
 /**
- * Sync engine contract for the ThryftVerse local SQLite store.
+ * Sync engine contract for the Thryftverse local SQLite store.
  *
  * The engine implements a pull/push reconciliation loop against the backend
  * `/sync` endpoints. It is intentionally a contract + stub: the typed

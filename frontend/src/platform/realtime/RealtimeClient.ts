@@ -1,5 +1,5 @@
 /**
- * RealtimeClient — frontend WebSocket client for the ThryftVerse realtime system.
+ * RealtimeClient — frontend WebSocket client for the Thryftverse realtime system.
  *
  * Connects to the backend's `/realtime/ws` endpoint and provides:
  *   - Automatic reconnection with exponential backoff + jitter

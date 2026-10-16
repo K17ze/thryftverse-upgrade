@@ -6,7 +6,7 @@ import type { HapticPattern } from '../platform/haptics/types';
 import { HapticPatterns } from '../utils/hapticPatterns';
 
 /**
- * Haptic grammar for ThryftVerse (AGENTS.md §13, §27.9).
+ * Haptic grammar for Thryftverse (AGENTS.md §13, §27.9).
  *
  * Consistent haptic levels:
  *   light     → taps, selection, navigation, icon toggles

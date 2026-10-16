@@ -14,7 +14,7 @@ const DATA_SWITCHES: { key: DataFlag; label: string; sub: string }[] = [
   {
     key: 'analytics',
     label: 'Analytics',
-    sub: 'Anonymous usage data that helps improve ThryftVerse',
+    sub: 'Anonymous usage data that helps improve Thryftverse',
   },
   {
     key: 'thirdPartySharing',

@@ -72,7 +72,7 @@ export function categoryPath(slug: string): string {
  *  `<meta name="description">`, exported so the structured node and the
  *  meta tag cannot drift into two different descriptions of one page. */
 export function categoryDescription(name: string): string {
-  return `Shop second-hand ${name.toLowerCase()} from independent sellers on ThryftVerse.`;
+  return `Shop second-hand ${name.toLowerCase()} from independent sellers on Thryftverse.`;
 }
 
 export function homeCrumb() {

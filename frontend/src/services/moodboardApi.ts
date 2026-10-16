@@ -1,7 +1,7 @@
 /**
  * Moodboard API — user-generated editorial composition layer
  *
- * This service provides the data contract for the ThryftVerse Moodboard — a
+ * This service provides the data contract for the Thryftverse Moodboard — a
  * Depop "Outfits" / Pinterest board equivalent that lets users create and
  * share their own editorial collages from mixed-source items: marketplace
  * listings, source looks, and user-uploaded device media (images and video).
@@ -16,7 +16,7 @@
  * (AGENTS.md §11 — truth-lockdown).
  */
 
-import { fetchJson } from '../lib/apiClient';
+import { fetchJson, ApiRequestError } from '../lib/apiClient';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -51,6 +51,13 @@ export interface MoodboardItem {
   mediaAssetId: string | null;
   /** Display image URI — poster frame for video items. */
   imageUri: string;
+  /** Decodable BlurHash placeholder for imageUri, when the source asset
+   *  (media asset or listing image row) carries one. */
+  blurhash?: string | null;
+  /** 20px blurred-JPEG data URI — placeholder fallback when no blurhash exists. */
+  lqip?: string | null;
+  /** Authored focal point of the source media (unit-interval), when stored. */
+  focalPoint?: { x: number; y: number } | null;
   /** Playback URL for video items — '' unless mediaType==='video'. */
   videoUri: string;
   /** Whether the underlying media is a still image or a video. */
@@ -101,6 +108,14 @@ export interface Moodboard {
   items: MoodboardItem[];
   /** Cover image URI (composed preview or first item image). */
   coverImage: string;
+  /** Decodable BlurHash placeholder for coverImage, when the asset that
+   *  produced the cover URL carries one. Absent → no placeholder (fail-closed). */
+  coverBlurhash?: string | null;
+  /** 20px blurred-JPEG data URI for coverImage — placeholder fallback when
+   *  no cover blurhash exists. */
+  coverLqip?: string | null;
+  /** Authored focal point of the cover media (unit-interval), when stored. */
+  coverFocalPoint?: { x: number; y: number } | null;
   /** Whether the moodboard is publicly discoverable. */
   isPublic: boolean;
   /** Theme ID for the canvas background. */
@@ -210,6 +225,11 @@ interface ApiMoodboard {
   curatorAvatar: string;
   items: ApiMoodboardItemResponse[];
   coverImage: string;
+  /** Optional placeholder contract for coverImage — emitted by newer
+   *  servers when the cover URL resolves to a processed media asset. */
+  coverBlurhash?: string | null;
+  coverLqip?: string | null;
+  coverFocalPoint?: { x: number; y: number } | null;
   isPublic: boolean;
   theme: string;
   createdAt: string;
@@ -241,6 +261,11 @@ interface ApiMoodboardItemResponse {
   mediaType?: 'image' | 'video';
   caption?: string;
   aspectRatio?: number;
+  /** Optional placeholder contract for imageUri — emitted by newer servers
+   *  when the item's source media carries a processed placeholder. */
+  blurhash?: string | null;
+  lqip?: string | null;
+  focalPoint?: { x: number; y: number } | null;
   revision: number;
 }
 
@@ -253,6 +278,9 @@ function mapApiMoodboard(raw: ApiMoodboard): Moodboard {
     curatorAvatar: raw.curatorAvatar,
     items: raw.items.map(mapApiItem),
     coverImage: raw.coverImage,
+    coverBlurhash: raw.coverBlurhash ?? null,
+    coverLqip: raw.coverLqip ?? null,
+    coverFocalPoint: raw.coverFocalPoint ?? null,
     isPublic: raw.isPublic,
     theme: raw.theme,
     createdAt: raw.createdAt,
@@ -275,6 +303,9 @@ function mapApiItem(raw: ApiMoodboardItemResponse): MoodboardItem {
     sourceLookId: raw.sourceLookId ?? null,
     mediaAssetId: raw.mediaAssetId ?? null,
     imageUri: raw.imageUri ?? '',
+    blurhash: raw.blurhash ?? null,
+    lqip: raw.lqip ?? null,
+    focalPoint: raw.focalPoint ?? null,
     videoUri: raw.videoUri ?? '',
     mediaType: raw.mediaType ?? 'image',
     title: raw.title ?? '',
@@ -319,19 +350,61 @@ export async function fetchMoodboardDetail(id: string): Promise<Moodboard | null
   }
 }
 
+/** Options for createMoodboard. */
+export interface CreateMoodboardOptions {
+  /**
+   * Authoring-session creation identity (R4). One persisted key per
+   * board-creation session — the backend dedupes on (creator, creationKey)
+   * and replays the originally created board, so retries after a dropped
+   * response can never mint duplicate boards.
+   */
+  creationKey?: string;
+}
+
 /**
  * Create a new moodboard with a title and theme.
  * Errors propagate to the caller — no silent mock fallback.
  */
-export async function createMoodboard(title: string, theme: string): Promise<Moodboard> {
+export async function createMoodboard(
+  title: string,
+  theme: string,
+  options?: CreateMoodboardOptions,
+): Promise<Moodboard> {
   try {
+    const body: Record<string, unknown> = { title, theme, visibility: 'private' };
+    if (options?.creationKey) body.creationKey = options.creationKey;
     const data = await fetchJson<ApiMoodboard>('/moodboards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, theme, visibility: 'private' }),
+      body: JSON.stringify(body),
     });
     return mapApiMoodboard(data);
   } catch (error) {
+    throw error;
+  }
+}
+
+/**
+ * Look up the current user's board by its authoring-session creation key.
+ * Recovery path for a dropped create response (R4): a commit whose response
+ * never arrived is found here so the editor adopts the orphaned board
+ * instead of retrying into a duplicate. Returns null on 404 (no board was
+ * committed under this key); other errors propagate.
+ */
+export async function fetchMoodboardByCreationKey(creationKey: string): Promise<Moodboard | null> {
+  try {
+    const data = await fetchJson<ApiMoodboard>(
+      `/me/moodboards/by-creation-key/${encodeURIComponent(creationKey)}`,
+      undefined,
+      // Bypass in-flight GET dedup — resolution after a dropped write must
+      // observe the latest committed truth, not share a stale request.
+      { skipDedup: true },
+    );
+    return mapApiMoodboard(data);
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) {
+      return null;
+    }
     throw error;
   }
 }

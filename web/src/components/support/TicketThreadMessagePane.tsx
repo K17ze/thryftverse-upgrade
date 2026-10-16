@@ -141,7 +141,7 @@ export function TicketThreadMessagePane({
           {DATA_MODE === 'live' && !contesting ? (
             <p className="mt-3 text-caption text-text-muted">
               Accepting a resolution isn&apos;t available on web yet — contest it here or accept it
-              in the ThryftVerse app.
+              in the Thryftverse app.
             </p>
           ) : null}
         </section>

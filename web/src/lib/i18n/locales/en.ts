@@ -124,7 +124,7 @@ export const en = {
       "latestIssue": "Latest issue",
       "orders": "Orders",
       "wallet": "Wallet",
-      "aboutThryftverse": "About ThryftVerse",
+      "aboutThryftverse": "About Thryftverse",
       "inviteEarn": "Invite & earn",
       "sustainability": "Sustainability",
       "accessibility": "Accessibility",
@@ -155,7 +155,7 @@ export const en = {
       "colHelp": "Help",
       "legalAria": "Legal and help",
       "madeFor": "Made for circular fashion",
-      "copyright": "© 2026 ThryftVerse"
+      "copyright": "© 2026 Thryftverse"
     },
     "account": {
       "yourAccount": "Your account",

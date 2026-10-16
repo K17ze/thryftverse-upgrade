@@ -1,5 +1,5 @@
 /**
- * SSL Public-Key Pinning configuration for ThryftVerse.
+ * SSL Public-Key Pinning configuration for Thryftverse.
  *
  * OWASP Mobile Top 10 (2024) — M4: Insecure Communication.
  *

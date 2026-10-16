@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: MemberPageProps): Promise<Met
   const title = `@${user.username}`;
   const description =
     user.bio?.trim() ||
-    `${user.followers} followers · ${user.listingCount} listings on ThryftVerse`;
+    `${user.followers} followers · ${user.listingCount} listings on Thryftverse`;
   return {
     title,
     description,

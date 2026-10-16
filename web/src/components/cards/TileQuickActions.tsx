@@ -74,7 +74,7 @@ export function TileQuickActions({ item }: TileQuickActionsProps) {
     const url = `${window.location.origin}/item/${item.id}`;
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({ title: `${item.title} on ThryftVerse`, url });
+        await navigator.share({ title: `${item.title} on Thryftverse`, url });
         return;
       } catch (error) {
         // A cancelled native sheet is a dismissal, not a failure — it

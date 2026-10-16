@@ -7,7 +7,7 @@ import { protectionFeeGbp } from '@/components/sell/model/sellPricing';
 export const metadata: Metadata = {
   title: 'Fees',
   description:
-    'What buyers pay and what sellers keep on ThryftVerse — the Buyer Protection fee, payouts and optional promoted listings.',
+    'What buyers pay and what sellers keep on Thryftverse — the Buyer Protection fee, payouts and optional promoted listings.',
 };
 
 /**

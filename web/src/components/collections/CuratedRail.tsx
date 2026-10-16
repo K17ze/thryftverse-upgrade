@@ -74,7 +74,7 @@ function CuratedCard({
 }) {
   // Accessible name comes from the visible content (title + meta) — an
   // aria-label that also named the curator would fail WCAG 2.4.4 for
-  // the ThryftVerse-authored edits that show no curator row.
+  // the Thryftverse-authored edits that show no curator row.
   return (
     <button
       type="button"
@@ -230,7 +230,7 @@ export function CuratedRail() {
           title: c.title,
           dek: c.dek,
           theme: c.theme,
-          curatorName: c.curator.name === 'ThryftVerse' ? null : c.curator.name,
+          curatorName: c.curator.name === 'Thryftverse' ? null : c.curator.name,
           curatorAvatar: c.curator.avatarUri || null,
           curatorVerified: false,
           coverUri: c.coverUri,

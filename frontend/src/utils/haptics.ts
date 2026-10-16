@@ -72,7 +72,7 @@ export const haptics = {
   like: () => triggerHaptic(HapticType.MEDIUM),
   save: () => triggerHaptic(HapticType.SUCCESS),
 
-  // NEW: Signature tactile vocabulary for ThryftVerse
+  // NEW: Signature tactile vocabulary for Thryftverse
   scrollSnap: () => triggerHaptic(HapticType.LIGHT),
   priceTick: () => triggerHaptic(HapticType.LIGHT),
   imagePeek: () => triggerHaptic(HapticType.LIGHT),

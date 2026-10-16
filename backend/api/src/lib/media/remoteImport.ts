@@ -476,7 +476,7 @@ export async function fetchRemoteMedia(
     allowedHosts,
     headers: {
       // Some CDNs require a UA; use a descriptive one.
-      'User-Agent': 'ThryftVerse-Catalog-Importer/1.0',
+      'User-Agent': 'Thryftverse-Catalog-Importer/1.0',
       Accept: 'image/*',
     },
   });

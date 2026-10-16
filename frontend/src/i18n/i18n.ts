@@ -1,5 +1,5 @@
 /**
- * i18next configuration for ThryftVerse.
+ * i18next configuration for Thryftverse.
  *
  * Dual-resource architecture:
  *   1. Legacy `translation` namespace — flat-key system from `./index.ts`

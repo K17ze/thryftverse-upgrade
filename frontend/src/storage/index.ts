@@ -1,5 +1,5 @@
 /**
- * Barrel export for the ThryftVerse MMKV storage layer.
+ * Barrel export for the Thryftverse MMKV storage layer.
  *
  * Import from `../storage` (or `../../storage` depending on depth) to
  * access typed MMKV instances, hooks, the storage factory, and the

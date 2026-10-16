@@ -1,5 +1,5 @@
 /**
- * ThryftVerse Web Design Tokens — hand-written JS mirror of the token source.
+ * Thryftverse Web Design Tokens — hand-written JS mirror of the token source.
  *
  * Source of truth is `packages/tokens/tokens.json`. That file generates
  * `app/globals.css` (the CSS custom properties the page actually renders)

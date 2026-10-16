@@ -1,5 +1,5 @@
 /**
- * SQLite migration runner for the ThryftVerse local store.
+ * SQLite migration runner for the Thryftverse local store.
  *
  * Migrations are versioned, ordered, and applied atomically. The runner
  * reads the `schema_version` table to determine the highest applied version

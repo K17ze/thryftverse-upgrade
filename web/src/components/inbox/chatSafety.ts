@@ -137,7 +137,7 @@ export function detectThreadSafetyWarning(
     return {
       level: 'danger',
       message:
-        'This user may be asking for payment outside ThryftVerse. Never pay off-platform — you lose buyer protection.',
+        'This user may be asking for payment outside Thryftverse. Never pay off-platform — you lose buyer protection.',
       dismissible: false,
     };
   }
@@ -153,7 +153,7 @@ export function detectThreadSafetyWarning(
   // always carries, fired once per dismissal (it never escalates itself).
   return {
     level: 'info',
-    message: 'Never pay outside ThryftVerse. Use checkout for buyer protection.',
+    message: 'Never pay outside Thryftverse. Use checkout for buyer protection.',
     dismissible: true,
   };
 }

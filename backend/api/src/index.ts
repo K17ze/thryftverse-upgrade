@@ -134,8 +134,9 @@ import { quietWindowDecision } from './lib/workerHelpers.js';
 import { getSloTracker } from './lib/sloTracker.js';
 import { fetchVitalsReport } from './lib/vitalsReport.js';
 import { queueUserNotification as queueCanonicalUserNotification } from './lib/workerRuntime.js';
-import { listingPatchSchema } from './lib/listingPatch.js';
+import { listingPatchSchema, listingAttributesSchema } from './lib/listingPatch.js';
 import { canListingTransition } from './lib/listingCommandService.js';
+import { validateListingAttributes, type ListingAttributes } from './lib/categoryAttributes.js';
 import { fetchSellerAwayState } from './lib/sellerAway.js';
 import {
   getSellerReach,
@@ -296,6 +297,7 @@ import { expireStaleFxQuotes } from './lib/fxEngine.js';
 import { registerCollectionRoutes } from './routes/collections.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerUserRoutes } from './routes/users.js';
+import { registerKycSessionRoutes } from './routes/kycSession.js';
 import { createKysely } from './lib/kysely.js';
 import { encryptMessageBody, resolveMessageBody } from './lib/messageEncryption.js';
 import { registerCreatorDocumentRoutes } from './routes/creatorDocuments.js';
@@ -323,6 +325,11 @@ import {
   listingMediaImageUrl,
   type ListingMediaItem,
 } from './lib/media/listingMediaProjection.js';
+import {
+  mediaAssetPlaceholderByIdSql,
+  projectMediaPlaceholder,
+  type MediaPlaceholderSource,
+} from './lib/media/mediaPlaceholder.js';
 import {
   resolveProxyBidPlan,
   evaluateBidRetractionWindow,
@@ -377,6 +384,7 @@ import {
 } from './routes/savedSearches.js';
 import {
   appendOfferExpiredEvents,
+  computeOfferFloorGbp,
   expireOverdueOffers,
   registerListingOfferRoutes,
 } from './routes/listingOffers.js';
@@ -486,6 +494,7 @@ import {
   flagOrphanedCommercePayment,
   hasInFlightPaymentIntent,
   releaseParkedPaymentIntent,
+  type ReservationExpiryCancelOutcome,
 } from './lib/commerceCheckoutLifecycle.js';
 // W26-B: single source of truth for commerce order pricing — POST /orders
 // and PATCH /orders/:orderId/checkout both call these so a quote can never
@@ -836,12 +845,12 @@ const docsAuthHook = async (request: FastifyRequest, reply: FastifyReply) => {
 void app.register(swagger, {
   openapi: {
     info: {
-      title: 'ThryftVerse API',
+      title: 'Thryftverse API',
       description:
         'Marketplace API for buying, selling, and co-owning valuable items',
       version: '1.0.0',
       contact: {
-        name: 'ThryftVerse Support',
+        name: 'Thryftverse Support',
         url: 'https://thryftverse.com/support',
         email: 'support@thryftverse.com',
       },
@@ -14491,6 +14500,11 @@ type ProfileUserRow = {
   pronouns?: string | null;
   gender?: string | null;
   is_ai_creator?: boolean | null;
+  // Locale preference columns (PATCH /users/me/locale writes these) —
+  // optional so queries that don't select them still satisfy the type.
+  locale?: string | null;
+  currency_code?: string | null;
+  region_code?: string | null;
   role: string;
   email_verified_at: string | null;
   two_factor_enabled: boolean;
@@ -14550,6 +14564,12 @@ function toProfilePayload(row: ProfileUserRow) {
     role: normalizeAuthRole(row.role),
     emailVerified: Boolean(row.email_verified_at),
     twoFactorEnabled: Boolean(row.two_factor_enabled),
+    // Self-profile locale state — the same field names PATCH
+    // /users/me/locale returns so the client can hydrate i18n from the
+    // server instead of trusting only the on-device preference.
+    locale: row.locale ?? null,
+    currencyCode: row.currency_code ?? null,
+    regionCode: row.region_code ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -14900,207 +14920,20 @@ app.post('/compliance/dac7/:userId', async (request, reply) => {
   };
 });
 
-// POST /compliance/kyc-session
-// Creates a KYC verification session. Updates compliance profile with
-// provided identity info, then delegates to the KYC provider.
-app.post('/compliance/kyc-session', async (request, reply) => {
-  const authUser = (request as any).authUser;
-  if (!authUser) {
-    reply.code(401);
-    return { ok: false, error: 'Unauthorized' };
-  }
-
-  const bodySchema = z.object({
-    legalName: z.string().trim().min(2).max(180).optional(),
-    dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    countryCode: z.string().trim().min(2).max(3).default('GB'),
-  });
-  const body = bodySchema.parse(request.body ?? {});
-
-  const userId = authUser.userId;
-
-  // Update compliance profile with provided info before starting KYC
-  if (body.legalName || body.dateOfBirth || body.countryCode) {
-    await db.query(
-      `UPDATE user_compliance_profiles
-       SET legal_name = COALESCE($2, legal_name),
-           date_of_birth = COALESCE($3::date, date_of_birth),
-           country_code = COALESCE($4, country_code),
-           kyc_status = 'pending',
-           updated_at = NOW()
-       WHERE user_id = $1`,
-      [userId, body.legalName ?? null, body.dateOfBirth ?? null, body.countryCode]
-    );
-  }
-
-  // Mark KYC as pending in compliance profile
-  await db.query(
-    `UPDATE user_compliance_profiles
-     SET kyc_status = 'pending',
-         updated_at = NOW()
-     WHERE user_id = $1`,
-    [userId]
-  );
-
-  // Log compliance audit event
-  await appendComplianceAuditSafe(request, {
-    eventType: 'compliance.kyc.session_started',
-    subjectUserId: userId,
-    payload: {
-      legalName: body.legalName,
-      countryCode: body.countryCode,
-    },
-  });
-
-  if (!isKycProviderReady()) {
-    reply.code(503);
-    return {
-      ok: false,
-      error: 'KYC provider is unavailable',
-      code: 'KYC_PROVIDER_NOT_CONFIGURED',
-    };
-  }
-
-  const vendor = config.kycDefaultVendor;
-  const caseId = createComplianceId('kyc_case');
-  const userAgent = resolveRequestUserAgent(request);
-  const ipAddress = resolveRequestIpAddress(request);
-  let providerSession: Awaited<ReturnType<typeof createKycProviderSession>>;
-  try {
-    providerSession = await createKycProviderSession({
-      caseId,
-      userId,
-      requireLiveness: true,
-    });
-  } catch (error) {
-    request.log.error({ err: error, userId }, 'Failed creating KYC provider session');
-    reply.code(503);
-    return {
-      ok: false,
-      error: 'KYC provider is temporarily unavailable',
-      code: 'KYC_PROVIDER_UNAVAILABLE',
-    };
-  }
-  const kycVendorRef = providerSession.providerSessionId;
-
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-
-    await client.query(
-      `
-        UPDATE user_compliance_profiles
-        SET
-          kyc_status = 'pending',
-          kyc_vendor = $2,
-          kyc_vendor_ref = $3,
-          document_status = CASE
-            WHEN document_status = 'approved' THEN document_status
-            ELSE 'submitted'
-          END,
-          liveness_status = CASE
-            WHEN liveness_status = 'passed' THEN liveness_status
-            ELSE 'pending'
-          END,
-          trading_enabled = FALSE,
-          metadata = metadata || $4::jsonb,
-          updated_at = NOW()
-        WHERE user_id = $1
-      `,
-      [
-        userId,
-        vendor,
-        kycVendorRef,
-        toJsonString({
-          latestKycCaseId: caseId,
-          initiatedAt: new Date().toISOString(),
-        }),
-      ]
-    );
-
-    await client.query(
-      `
-        INSERT INTO kyc_cases (
-          id,
-          user_id,
-          vendor,
-          vendor_case_ref,
-          status,
-          kyc_level,
-          required_checks,
-          document_status,
-          liveness_status,
-          sanctions_status,
-          payload
-        )
-        VALUES ($1, $2, $3, $4, 'pending', 'basic', $5::jsonb, 'submitted', 'pending', 'unknown', $6::jsonb)
-      `,
-      [
-        caseId,
-        userId,
-        vendor,
-        kycVendorRef,
-        toJsonString(['document', 'liveness']),
-        toJsonString({
-          requestedBy: authUser.userId,
-          userAgent,
-          ipAddress,
-        }),
-      ]
-    );
-
-    await client.query(
-      `
-        INSERT INTO kyc_verification_events (
-          user_id,
-          case_id,
-          event_type,
-          status,
-          vendor,
-          vendor_ref,
-          payload,
-          ip_address,
-          user_agent
-        )
-        VALUES ($1, $2, 'session_created', 'pending', $3, $4, $5::jsonb, $6, $7)
-      `,
-      [
-        userId,
-        caseId,
-        vendor,
-        kycVendorRef,
-        toJsonString({ requiredChecks: ['document', 'liveness'] }),
-        ipAddress,
-        userAgent,
-      ]
-    );
-
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    try {
-      await cancelKycProviderSession(providerSession.providerSessionId);
-    } catch (cancellationError) {
-      request.log.error(
-        { err: cancellationError, providerSessionId: providerSession.providerSessionId },
-        'Failed cancelling orphaned KYC provider session'
-      );
-    }
-    throw error;
-  } finally {
-    client.release();
-  }
-
-  reply.header('Cache-Control', 'no-store');
-  return {
-    ok: true,
-    session: {
-      id: caseId,
-      verificationUrl: providerSession.verificationUrl,
-      vendor,
-      status: 'pending',
-    },
-  };
+// POST /compliance/kyc-session — extracted to routes/kycSession.ts.
+// Provider readiness + session creation now precede every durable write;
+// checkmark statuses stay 'unsubmitted' until a signed webhook advances
+// them (the old order fabricated 'pending'/'submitted' on 503s).
+registerKycSessionRoutes({
+  app,
+  db,
+  isKycProviderReady,
+  createKycProviderSession,
+  cancelKycProviderSession,
+  createComplianceId,
+  resolveRequestUserAgent,
+  resolveRequestIpAddress,
+  appendComplianceAudit: appendComplianceAuditSafe,
 });
 
 // GET /compliance/kyc-status/:userId
@@ -15303,11 +15136,11 @@ app.post('/compliance/kyc/sessions', async (request, reply) => {
           kyc_vendor_ref = $4,
           document_status = CASE
             WHEN document_status = 'approved' THEN document_status
-            ELSE 'submitted'
+            ELSE 'unsubmitted'
           END,
           liveness_status = CASE
             WHEN liveness_status = 'passed' THEN liveness_status
-            ELSE 'pending'
+            ELSE 'unsubmitted'
           END,
           trading_enabled = FALSE,
           metadata = metadata || $5::jsonb,
@@ -15341,7 +15174,7 @@ app.post('/compliance/kyc/sessions', async (request, reply) => {
           sanctions_status,
           payload
         )
-        VALUES ($1, $2, $3, $4, 'pending', $5, $6::jsonb, 'submitted', 'pending', 'unknown', $7::jsonb)
+        VALUES ($1, $2, $3, $4, 'pending', $5, $6::jsonb, 'unsubmitted', 'unsubmitted', 'unknown', $7::jsonb)
       `,
       [
         caseId,
@@ -15544,13 +15377,17 @@ app.post('/compliance/kyc/webhooks/stripe', async (request, reply) => {
       ? 'approved'
       : event.decision === 'requires_input'
         ? 'rejected'
-        : 'submitted';
+        : event.decision === 'cancelled'
+          ? 'unsubmitted'
+          : 'submitted';
   const livenessStatus =
     event.decision === 'verified'
       ? 'passed'
       : event.decision === 'requires_input'
         ? 'failed'
-        : 'pending';
+        : event.decision === 'cancelled'
+          ? 'unsubmitted'
+          : 'pending';
 
   const client = await db.connect();
   try {
@@ -17870,6 +17707,13 @@ app.post('/listings', {
         originalPriceGbp: { type: 'number', minimum: 0 },
         shippingMethod: { type: 'string', minLength: 1 },
         shippingPayer: { type: 'string', minLength: 1 },
+        minOfferPct: { type: ['integer', 'null'], minimum: 0, maximum: 100 },
+        materialComposition: { type: 'string', minLength: 1, maxLength: 500 },
+        weightKg: { type: 'number', exclusiveMinimum: 0, maximum: 1000 },
+        attributes: {
+          type: 'object',
+          additionalProperties: { type: ['string', 'number', 'boolean'] },
+        },
       },
     },
   },
@@ -17892,6 +17736,17 @@ app.post('/listings', {
     originalPriceGbp: z.number().nonnegative().optional(),
     shippingMethod: z.string().min(1).optional(),
     shippingPayer: z.string().min(1).optional(),
+    // Seller-declared offer floor — % of the current list price below which
+    // POST offers reject with OFFER_BELOW_FLOOR. 0 or null = no floor.
+    minOfferPct: z.number().int().min(0).max(100).nullable().optional(),
+    // Seller-declared sustainability inputs (migration: material_composition
+    // / weight_kg columns). These were declared on the frontend create body
+    // but silently stripped here — wired through now.
+    materialComposition: z.string().min(1).max(500).optional(),
+    weightKg: z.number().positive().max(1000).optional(),
+    // Structured per-category specifics (listings.attributes JSONB) —
+    // validated against the category-attribute registry when provided.
+    attributes: listingAttributesSchema.optional(),
   });
 
   const payload = bodySchema.parse(request.body);
@@ -17927,6 +17782,28 @@ app.post('/listings', {
         ok: false,
         error: 'Category validation failed',
         missingRequired: validation.missingRequired,
+      };
+    }
+  }
+
+  // Category-attribute registry (R30/R31): when the create body carries a
+  // structured attributes map it must satisfy the resolved category's
+  // schema — same gate applyListingFieldPatch enforces on edits. Absent
+  // attributes keep the lenient legacy contract.
+  if (payload.attributes !== undefined) {
+    const attributeValidation = validateListingAttributes(
+      payload.category ?? null,
+      payload.attributes,
+      payload.condition ?? null,
+      payload.subcategory ?? null,
+    );
+    if (!attributeValidation.ok) {
+      reply.code(422);
+      return {
+        ok: false,
+        error: 'Category attributes failed validation',
+        code: 'ATTRIBUTE_VALIDATION_FAILED',
+        attributeErrors: attributeValidation.errors,
       };
     }
   }
@@ -18131,9 +18008,10 @@ app.post('/listings', {
         INSERT INTO listings (
           id, seller_id, title, description, price_gbp, image_url,
           status, pause_source, category, subcategory, brand, size, condition,
-          original_price_gbp, shipping_method, shipping_payer
+          original_price_gbp, shipping_method, shipping_payer, min_offer_pct,
+          material_composition, weight_kg, attributes
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb)
         ON CONFLICT (id) DO UPDATE
         SET title = EXCLUDED.title,
             description = EXCLUDED.description,
@@ -18149,6 +18027,12 @@ app.post('/listings', {
             original_price_gbp = EXCLUDED.original_price_gbp,
             shipping_method = EXCLUDED.shipping_method,
             shipping_payer = EXCLUDED.shipping_payer,
+            min_offer_pct = EXCLUDED.min_offer_pct,
+            -- COALESCE: an idempotent retry from an older client that does
+            -- not carry these fields must not wipe stored values.
+            material_composition = COALESCE(EXCLUDED.material_composition, listings.material_composition),
+            weight_kg = COALESCE(EXCLUDED.weight_kg, listings.weight_kg),
+            attributes = COALESCE(EXCLUDED.attributes, listings.attributes),
             updated_at = NOW()
         WHERE listings.seller_id = EXCLUDED.seller_id
         RETURNING id
@@ -18173,6 +18057,10 @@ app.post('/listings', {
         payload.originalPriceGbp ?? null,
         payload.shippingMethod ?? null,
         payload.shippingPayer ?? null,
+        payload.minOfferPct ?? null,
+        payload.materialComposition ?? null,
+        payload.weightKg ?? null,
+        payload.attributes !== undefined ? JSON.stringify(payload.attributes) : null,
       ],
     );
     if (!inserted.rowCount) {
@@ -18464,6 +18352,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     material_composition: string | null;
     weight_kg: number | string | null;
     attributes: Record<string, unknown> | null;
+    min_offer_pct: number | null;
     seller_username: string | null;
   }>(
     `
@@ -18473,7 +18362,7 @@ app.get('/listings/:listingId', async (request, reply) => {
         l.original_price_gbp, l.shipping_method, l.shipping_payer, l.created_at,
         l.updated_at, l.media_frozen_at,
         l.sustainability_grade, l.material_composition, l.weight_kg,
-        l.attributes,
+        l.attributes, l.min_offer_pct,
         u.username AS seller_username
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
@@ -18637,6 +18526,11 @@ app.get('/listings/:listingId', async (request, reply) => {
         row.attributes && typeof row.attributes === 'object' && !Array.isArray(row.attributes)
           ? row.attributes
           : null,
+      // Seller-declared offer floor (migration 362): the configured
+      // percentage AND the computed GBP floor so clients never recompute —
+      // the offer-quote endpoint and POST offers enforce the same number.
+      minOfferPct: row.min_offer_pct,
+      offerFloorGbp: computeOfferFloorGbp(itemPrice, row.min_offer_pct),
       seller: row.seller_username
         ? {
             id: row.seller_id,
@@ -19731,15 +19625,32 @@ app.patch('/listings/:listingId', async (request, reply) => {
     sets.push('pause_source = NULL');
   }
   add('category', payload.category);
+  add('subcategory', payload.subcategory);
   add('brand', payload.brand);
   add('size', payload.size);
   add('condition', payload.condition);
+  // Structured attributes — JSONB column, serialised explicitly (same
+  // convention as applyListingFieldPatch in lib/listingPatch.ts).
+  add('attributes', payload.attributes !== undefined ? JSON.stringify(payload.attributes) : undefined);
+  add('material_composition', payload.materialComposition);
+  add('weight_kg', payload.weightKg);
   add('original_price_gbp', payload.originalPriceGbp);
   add('shipping_method', payload.shippingMethod);
   add('shipping_payer', payload.shippingPayer);
+  // Seller-declared offer floor — null clears it (0 and NULL both mean
+  // "no floor" per migration 362).
+  add('min_offer_pct', payload.minOfferPct);
   const imageSetIndex = sets.findIndex((entry) => entry.startsWith('image_url ='));
 
-  if (sets.length === 0) {
+  // Media-manifest fields carry no column write of their own — they are
+  // applied against listing_images / media_bindings inside the transaction
+  // below. A manifest-only patch must still enter the write path.
+  const hasMediaManifestOps =
+    payload.removedAttachmentIds !== undefined
+    || payload.attachmentOrder !== undefined
+    || payload.coverMediaId !== undefined;
+
+  if (sets.length === 0 && !hasMediaManifestOps) {
     return { ok: true, listingId };
   }
 
@@ -19769,9 +19680,15 @@ app.patch('/listings/:listingId', async (request, reply) => {
       status: string;
       title: string;
       description: string;
+      category: string | null;
+      subcategory: string | null;
+      condition: string | null;
+      attributes: ListingAttributes | null;
+      media_frozen_at: Date | string | null;
       updated_at: Date | string;
     }>(
-      `SELECT id, seller_id, price_gbp, image_url, status, title, description, updated_at
+      `SELECT id, seller_id, price_gbp, image_url, status, title, description,
+              category, subcategory, condition, attributes, media_frozen_at, updated_at
        FROM listings
        WHERE id = $1
        LIMIT 1
@@ -20043,16 +19960,201 @@ app.patch('/listings/:listingId', async (request, reply) => {
       }
     }
 
+    // Category-attribute registry (R30/R31) — same merged-result validation
+    // applyListingFieldPatch runs for batch edits: when the patch touches
+    // the taxonomy surface (category, subcategory, condition or the
+    // attributes map itself) the merged row must satisfy the resolved
+    // category's attribute schema. Rows whose attributes are NULL/'{}'
+    // keep the lenient legacy contract so unrelated field edits on old
+    // listings stay writable.
+    if (
+      payload.category !== undefined ||
+      payload.subcategory !== undefined ||
+      payload.condition !== undefined ||
+      payload.attributes !== undefined
+    ) {
+      const storedAttributes = existing.rows[0].attributes;
+      const mergedAttributes =
+        payload.attributes !== undefined
+          ? payload.attributes
+          : storedAttributes && Object.keys(storedAttributes).length > 0
+            ? storedAttributes
+            : undefined;
+      const attributeValidation = validateListingAttributes(
+        payload.category ?? existing.rows[0].category,
+        mergedAttributes,
+        payload.condition ?? existing.rows[0].condition,
+        payload.subcategory ?? existing.rows[0].subcategory,
+      );
+      if (!attributeValidation.ok) {
+        await client.query('ROLLBACK');
+        reply.code(422);
+        return {
+          ok: false,
+          error: 'Category attributes failed validation',
+          code: 'ATTRIBUTE_VALIDATION_FAILED',
+          attributeErrors: attributeValidation.errors,
+        };
+      }
+    }
+
+    // ── Media manifest (edit-listing save) ─────────────────────────────
+    // The edit flow sends the desired media state as listing_images row ids:
+    // `removedAttachmentIds` to delete, `attachmentOrder` as the final order,
+    // `coverMediaId` the row that becomes listings.image_url. Without this
+    // the fields were silently stripped by the schema and remote
+    // reorder/removal/cover changes never persisted.
+    let resolvedCoverUrl: string | null = null;
+    if (hasMediaManifestOps) {
+      // Same gate POST /listing-images enforces, plus the media freeze
+      // (M07): a frozen listing's media cannot be silently swapped.
+      if (!['draft', 'active'].includes(existing.rows[0].status)) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Media cannot be changed in the current listing state',
+          code: 'MEDIA_LOCKED',
+        };
+      }
+      if (existing.rows[0].media_frozen_at) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'Listing media is frozen — unfreeze it before editing media',
+          code: 'MEDIA_FROZEN',
+        };
+      }
+
+      // Every manifest id must reference a listing_images row owned by this
+      // listing — a manifest built against another listing's rows would
+      // otherwise reorder/delete across listings silently.
+      const manifestIds = Array.from(new Set<string>([
+        ...(payload.attachmentOrder ?? []),
+        ...(payload.removedAttachmentIds ?? []),
+        ...(payload.coverMediaId ? [payload.coverMediaId] : []),
+      ]));
+      if (manifestIds.length > 0) {
+        const owned = await client.query<{ id: string }>(
+          `SELECT id FROM listing_images WHERE listing_id = $1 AND id = ANY($2)`,
+          [listingId, manifestIds],
+        );
+        if (owned.rowCount !== manifestIds.length) {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return {
+            ok: false,
+            error: 'Media manifest references attachments that do not belong to this listing',
+            code: 'MEDIA_MANIFEST_MISMATCH',
+          };
+        }
+      }
+
+      if (payload.removedAttachmentIds && payload.removedAttachmentIds.length > 0) {
+        // Soft-remove the media bindings before deleting the rows —
+        // bindings key on the media asset, resolved through the stored URL.
+        const removedRows = await client.query<{ image_url: string }>(
+          `SELECT image_url FROM listing_images WHERE listing_id = $1 AND id = ANY($2)`,
+          [listingId, payload.removedAttachmentIds],
+        );
+        const removedUrls = removedRows.rows.map((r) => r.image_url);
+        if (removedUrls.length > 0) {
+          await client.query(
+            `UPDATE media_bindings
+                SET removed_at = NOW()
+              WHERE target_type = 'listing'
+                AND target_ref_id = $1
+                AND removed_at IS NULL
+                AND media_asset_id IN (
+                  SELECT ma.id FROM media_assets ma
+                  WHERE ma.canonical_url = ANY($2)
+                     OR EXISTS (
+                          SELECT 1 FROM upload_finalizations uf
+                          WHERE uf.media_asset_id = ma.id
+                            AND uf.public_url = ANY($2)
+                        )
+                )`,
+            [listingId, removedUrls],
+          );
+        }
+        await client.query(
+          `DELETE FROM listing_images WHERE listing_id = $1 AND id = ANY($2)`,
+          [listingId, payload.removedAttachmentIds],
+        );
+      }
+
+      if (payload.attachmentOrder) {
+        await client.query(
+          `UPDATE listing_images AS li
+              SET sort_order = ord.pos - 1
+            FROM (
+              SELECT id, pos
+              FROM unnest($2::text[]) WITH ORDINALITY AS ord(id, pos)
+            ) ord
+            WHERE li.id = ord.id AND li.listing_id = $1`,
+          [listingId, payload.attachmentOrder],
+        );
+      }
+
+      // Resolve the cover URL server-side from the attachment row — the
+      // media was verified at attach time, so this path bypasses the
+      // upload-finalization requirement below.
+      if (payload.coverMediaId !== undefined) {
+        const coverRowId = payload.coverMediaId ?? payload.attachmentOrder?.[0] ?? null;
+        if (coverRowId) {
+          const coverRow = await client.query<{ image_url: string }>(
+            `SELECT image_url FROM listing_images WHERE id = $1 AND listing_id = $2 LIMIT 1`,
+            [coverRowId, listingId],
+          );
+          if (!coverRow.rowCount) {
+            await client.query('ROLLBACK');
+            reply.code(422);
+            return {
+              ok: false,
+              error: 'Cover attachment was removed or does not belong to this listing',
+              code: 'MEDIA_MANIFEST_MISMATCH',
+            };
+          }
+          resolvedCoverUrl = coverRow.rows[0].image_url;
+        }
+        if (payload.imageUrl !== undefined && resolvedCoverUrl && payload.imageUrl !== resolvedCoverUrl) {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return {
+            ok: false,
+            error: 'Cover image URL does not match the selected attachment',
+            code: 'MEDIA_MANIFEST_MISMATCH',
+          };
+        }
+      }
+    }
+
     const previousPriceGbp = Number(existing.rows[0].price_gbp);
+    // The effective cover URL: a manifest-resolved attachment URL wins over
+    // the raw `imageUrl` payload field (they are equal when the client is
+    // consistent — enforced above).
+    const effectiveCoverUrl = resolvedCoverUrl ?? payload.imageUrl;
     const coverChanged =
-      payload.imageUrl !== undefined
-      && payload.imageUrl !== existing.rows[0].image_url;
+      effectiveCoverUrl !== undefined
+      && effectiveCoverUrl !== existing.rows[0].image_url;
     if (coverChanged) {
-      if (!payload.coverFinalizationId) {
+      if (!resolvedCoverUrl && !payload.coverFinalizationId) {
         await client.query('ROLLBACK');
         reply.code(422);
         return { ok: false, error: 'A verified cover upload is required' };
       }
+      if (resolvedCoverUrl) {
+        // Cover resolved from an existing listing_images row via the media
+        // manifest — the media was verified at attach time, so no
+        // upload-finalization proof is required. Write the resolved URL.
+        if (imageSetIndex >= 0) {
+          values[imageSetIndex] = resolvedCoverUrl;
+        } else {
+          values.push(resolvedCoverUrl);
+          sets.push(`image_url = $${values.length}`);
+        }
+      } else {
       const cover = await client.query<{
         owner_id: string;
         public_url: string;
@@ -20114,6 +20216,7 @@ app.patch('/listings/:listingId', async (request, reply) => {
       coverMediaAssetId = verifiedCover.media_asset_status === 'published'
         ? verifiedCover.media_asset_id
         : null;
+      }
     }
     const patchUpdate = await client.query<{ updated_at: Date | string }>(
       `UPDATE listings SET ${sets.join(', ')} WHERE id = $${idx} RETURNING updated_at`,
@@ -23513,6 +23616,15 @@ app.post('/wallet/convert-1ze-to-fiat', async (request, reply) => {
     const feeAmount = conversionQuote.feeAmount;
     const netRedemption = conversionQuote.netRedemption;
 
+    // Quote-lock honesty — the same fields the FX exchange quote
+    // (fx_quotes.rate_observed_at / expires_at) and the withdrawal quote
+    // emit. Convert is a redeem path, so its expiry rides the withdrawal
+    // quote TTL rather than inventing a third clock.
+    const quoteValidForSeconds = config.onezeWithdrawalQuoteTtlSeconds;
+    const quoteExpiresAt = new Date(
+      Date.parse(conversionQuote.observedAt) + quoteValidForSeconds * 1_000
+    ).toISOString();
+
     // Validate 1ze balance against SPENDABLE funds — gross balance minus
     // enforceable coOwn reservations (FIN-03) — under the shared lock order
     // (wallet row FOR UPDATE, then reservation rows in id order) inside this
@@ -23556,6 +23668,10 @@ app.post('/wallet/convert-1ze-to-fiat', async (request, reply) => {
           fiatCurrency,
           fxRate,
           rateUsed: fxRate,
+          rateSource: conversionQuote.fxRateSource,
+          observedAt: conversionQuote.observedAt,
+          expiresAt: quoteExpiresAt,
+          validForSeconds: quoteValidForSeconds,
         },
       };
     }
@@ -23693,6 +23809,10 @@ app.post('/wallet/convert-1ze-to-fiat', async (request, reply) => {
         fiatCurrency,
         fxRate,
         rateUsed: fxRate,
+        rateSource: conversionQuote.fxRateSource,
+        observedAt: conversionQuote.observedAt,
+        expiresAt: quoteExpiresAt,
+        validForSeconds: quoteValidForSeconds,
       },
     };
 
@@ -30002,6 +30122,10 @@ app.post('/payments/intents', async (request, reply) => {
           ok: false,
           error: 'Idempotency key was already used with a different payment payload',
           code: 'IDEMPOTENCY_PAYLOAD_MISMATCH',
+          // The replayed intent's bound order is what holds the listing
+          // reservation — expose it (null on non-commerce intents) so the
+          // client can cancel or resume that order.
+          orderId: existing.rows[0].order_id,
         };
       }
       // P1: re-verify the bound order is still payable before re-serving a
@@ -33957,6 +34081,9 @@ type CheckoutOrderRow = {
   shipping_label_url: string | null;
   shipping_quote_gbp: number | string | null;
   verification_requested: boolean | null;
+  // orders.checkout_expires_at — the listing-hold TTL the bound
+  // checkout reservation enforces (null on orders that took no hold).
+  checkout_expires_at: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
   created_at: string;
@@ -33971,6 +34098,7 @@ const CHECKOUT_ORDER_COLUMNS = `
   status, address_id, payment_method_id, shipping_carrier_id,
   shipping_provider, tracking_number, shipping_label_url,
   shipping_quote_gbp, verification_requested,
+  checkout_expires_at::text,
   shipped_at::text, delivered_at::text,
   created_at::text, updated_at::text`;
 
@@ -34010,6 +34138,13 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     shippingLabelUrl: row.shipping_label_url,
     shippingQuoteGbp: row.shipping_quote_gbp === null ? null : Number(row.shipping_quote_gbp),
     verificationRequested: row.verification_requested === true,
+    // The checkout-reservation hold deadline — a bound 'created' order's
+    // pay-by TTL (null on orders that predate the column or took no hold).
+    // ::text renders Postgres format, which Hermes parses as NaN — ship
+    // ISO-8601 (same conversion listingOffers applies to expires_at).
+    checkoutExpiresAt: row.checkout_expires_at
+      ? new Date(row.checkout_expires_at).toISOString()
+      : null,
     shippedAt: row.shipped_at,
     deliveredAt: row.delivered_at,
     createdAt: row.created_at,
@@ -34115,6 +34250,10 @@ app.post('/orders', async (request, reply) => {
             ok: false,
             error: 'Idempotency key was already used with a different checkout payload',
             code: 'IDEMPOTENCY_PAYLOAD_MISMATCH',
+            // The existing order still holds the listing reservation —
+            // hand the client its id so it can cancel or resume that
+            // order instead of dead-ending on the conflict.
+            orderId: replay.rows[0].id,
           };
         }
         const existingOrderResult = await client.query<CheckoutOrderRow>(
@@ -35961,6 +36100,10 @@ app.get('/orders/:orderId', async (request, reply) => {
     quote_carrier_label: string | null;
     quote_source: string | null;
     has_open_resolution: boolean | null;
+    checkout_expires_at: string | null;
+    reservation_id: string | null;
+    reservation_status: string | null;
+    reservation_expires_at: string | null;
   }>(
     `
       SELECT
@@ -36003,6 +36146,10 @@ app.get('/orders/:orderId', async (request, reply) => {
         sq.carrier_id AS quote_carrier_id,
         sq.carrier_label AS quote_carrier_label,
         sq.source AS quote_source,
+        o.checkout_expires_at::text,
+        reservation.id AS reservation_id,
+        reservation.status AS reservation_status,
+        reservation.expires_at::text AS reservation_expires_at,
         (
           EXISTS (
             SELECT 1 FROM support_tickets st
@@ -36019,6 +36166,8 @@ app.get('/orders/:orderId', async (request, reply) => {
       LEFT JOIN users su ON su.id = o.seller_id
       LEFT JOIN order_seller_rights_snapshot srs ON srs.order_id = o.id
       LEFT JOIN commerce_shipping_quotes sq ON sq.id = o.shipping_quote_id
+      LEFT JOIN listing_checkout_reservations reservation
+        ON reservation.order_id = o.id
       WHERE o.id = $1
       LIMIT 1
     `,
@@ -36035,6 +36184,123 @@ app.get('/orders/:orderId', async (request, reply) => {
   if (authRole !== 'admin' && row.buyer_id !== authUserId && row.seller_id !== authUserId) {
     reply.code(403);
     return { ok: false, error: 'Forbidden: you do not have access to this order' };
+  }
+
+  // Read-time reconcile: a 'created' order whose checkout hold has lapsed
+  // is cancelled through the same guarded path the checkout mutations run
+  // (cancelOrderOnReservationExpiry — never a bare status UPDATE), so a
+  // bound checkout's read heals the stale reservation instead of leaving
+  // the listing held until the next mutating call. The reservation TTL
+  // wins over the order column — the same precedence POST
+  // /payments/intents and verifyReplayedOrderPayable apply.
+  const checkoutExpiry = row.reservation_expires_at ?? row.checkout_expires_at;
+  if (
+    row.status === 'created'
+    && checkoutExpiry
+    && (
+      row.reservation_status !== 'active'
+      || Date.parse(checkoutExpiry) <= Date.now()
+    )
+  ) {
+    const client = await db.connect();
+    let cancelOutcome: ReservationExpiryCancelOutcome = 'already_terminal';
+    try {
+      await client.query('BEGIN');
+      cancelOutcome = await cancelOrderOnReservationExpiry(client, orderId);
+      if (cancelOutcome === 'blocked_in_flight') {
+        // A payment attempt is still in flight — the reservation-expiry
+        // cancel must not orphan a late provider capture. The order
+        // serializes as-is below (still payable while the intent lives).
+        await client.query('ROLLBACK');
+      } else {
+        if (cancelOutcome === 'already_terminal') {
+          // Drifted reservation bound to a terminal/missing order: cancel
+          // it directly — the order-status trigger can no longer reach it.
+          await client.query(
+            `UPDATE listing_checkout_reservations
+             SET status = 'cancelled',
+                 cancelled_at = NOW(),
+                 failure_reason = COALESCE(failure_reason, 'reservation_expired'),
+                 updated_at = NOW()
+             WHERE order_id = $1 AND status = 'active'`,
+            [orderId]
+          );
+        }
+        if (cancelOutcome === 'cancelled') {
+          await client.query(
+            `INSERT INTO order_events (
+               order_id, event_type, actor_id, source, deduplication_key, metadata
+             )
+             VALUES ($1, 'reservation.expired', $2, 'order_read', $3, $4::jsonb)
+             ON CONFLICT (order_id, deduplication_key)
+               WHERE deduplication_key IS NOT NULL
+             DO NOTHING`,
+            [
+              orderId,
+              row.buyer_id,
+              `reservation.expired:${orderId}`,
+              toJsonString({ expiresAt: checkoutExpiry }),
+            ]
+          );
+        }
+        await client.query('COMMIT');
+      }
+    } catch (reconcileError) {
+      await client.query('ROLLBACK');
+      throw reconcileError;
+    } finally {
+      client.release();
+    }
+    if (cancelOutcome !== 'blocked_in_flight') {
+      // In-thread commerce card: the checkout reservation lapsed and the
+      // pending order was cancelled. Idempotent — the emit re-reads the
+      // order and no-ops unless its persisted status matches the claim.
+      await emitOrderCommerceCard({
+        orderId,
+        stateType: 'order_cancelled',
+        log: request.log,
+      });
+      // Saved-search matcher: the cancellation fired the checkout
+      // trigger's reactivation branch — the listing is back to 'active',
+      // so run the alert scan post-commit, fire-and-forget. The evaluator
+      // self-gates on status='active' if no reactivation happened.
+      if (row.listing_id) {
+        void evaluateSavedSearchAlertsForListing({
+          db,
+          listingId: row.listing_id,
+          queueNotification: queueUserNotification,
+        }).catch((matchError) => {
+          request.log.error(
+            { err: matchError, listingId: row.listing_id },
+            'Failed to evaluate saved-search alerts after order-cancel reactivation',
+          );
+        });
+      }
+      // The serialized payload must reflect the reconcile — re-read the
+      // fields it can move (order status + the reservation's terminal
+      // transition) instead of trusting the pre-transaction snapshot.
+      const refreshed = await db.query<{
+        status: string;
+        reservation_status: string | null;
+        reservation_expires_at: string | null;
+      }>(
+        `SELECT o.status,
+                reservation.status AS reservation_status,
+                reservation.expires_at::text AS reservation_expires_at
+         FROM orders o
+         LEFT JOIN listing_checkout_reservations reservation
+           ON reservation.order_id = o.id
+         WHERE o.id = $1
+         LIMIT 1`,
+        [orderId]
+      );
+      const refreshedRow = refreshed.rows[0];
+      if (refreshedRow) {
+        row.status = refreshedRow.status;
+        row.reservation_status = refreshedRow.reservation_status;
+        row.reservation_expires_at = refreshedRow.reservation_expires_at;
+      }
+    }
   }
 
   // Verification gate columns (migration 355) — optional; probe before
@@ -36179,6 +36445,15 @@ app.get('/orders/:orderId', async (request, reply) => {
 
   const platformChargeGbp = Number(row.buyer_protection_fee_gbp);
   const bundleDiscountGbp = Number(row.bundle_discount_gbp ?? 0);
+  // ::text renders Postgres format ('2026-07-28 12:34:56.789+00') which
+  // Hermes parses as NaN — the hold deadline ships ISO-8601 like
+  // lib/offerChatCards and the offer-accept checkout block emit. The
+  // reservation TTL wins over the order column (the same precedence the
+  // payment-intent paths apply); null on orders that took no hold.
+  const checkoutExpiresAt = row.reservation_expires_at ?? row.checkout_expires_at;
+  const checkoutExpiresAtIso = checkoutExpiresAt
+    ? new Date(checkoutExpiresAt).toISOString()
+    : null;
   return {
     ok: true,
     order: {
@@ -36212,6 +36487,12 @@ app.get('/orders/:orderId', async (request, reply) => {
       verificationRequested: row.verification_requested === true,
       verificationRecordId,
       verificationPath,
+      // Checkout-reservation contract: the listing-hold deadline a bound
+      // checkout counts down, plus the reservation's own identity/state so
+      // the client can tell an active hold from a released one.
+      checkoutExpiresAt: checkoutExpiresAtIso,
+      reservationId: row.reservation_id,
+      reservationStatus: row.reservation_status,
       shippedAt: row.shipped_at,
       deliveredAt: row.delivered_at,
       paidAt: row.paid_at,
@@ -36437,6 +36718,10 @@ app.get('/users/:userId/orders', async (request) => {
     quote_carrier_id: string | null;
     quote_carrier_label: string | null;
     quote_source: string | null;
+    checkout_expires_at: string | null;
+    reservation_id: string | null;
+    reservation_status: string | null;
+    reservation_expires_at: string | null;
   }>(
     `
       SELECT
@@ -36460,6 +36745,10 @@ app.get('/users/:userId/orders', async (request) => {
         o.paid_at::text,
         o.shipping_quote_id,
         o.shipping_carrier_id,
+        o.checkout_expires_at::text,
+        reservation.id AS reservation_id,
+        reservation.status AS reservation_status,
+        reservation.expires_at::text AS reservation_expires_at,
         sq.quote_hash AS shipping_quote_hash,
         sq.carrier_id AS quote_carrier_id,
         sq.carrier_label AS quote_carrier_label,
@@ -36491,6 +36780,8 @@ app.get('/users/:userId/orders', async (request) => {
       LEFT JOIN users su ON su.id = o.seller_id
       LEFT JOIN commerce_shipping_quotes sq ON sq.id = o.shipping_quote_id
       LEFT JOIN order_seller_rights_snapshot srs ON srs.order_id = o.id
+      LEFT JOIN listing_checkout_reservations reservation
+        ON reservation.order_id = o.id
       ${extensionJoin}
       WHERE ${whereClause}
       ORDER BY o.created_at DESC, o.id DESC
@@ -36556,6 +36847,14 @@ app.get('/users/:userId/orders', async (request) => {
             ? 'manual'
             : 'unknown';
       const hasFulfilmentEvidence = dispatchSlaDays !== null || row.shipping_quote_id !== null;
+      // Checkout-reservation contract — the same projection the detail
+      // endpoint ships (reservation TTL wins over the order column,
+      // ISO-8601 because raw Postgres ::text parses as NaN on Hermes) so
+      // list rows can render the "pay by" deadline without a detail fetch.
+      const listCheckoutExpiry = row.reservation_expires_at ?? row.checkout_expires_at;
+      const checkoutExpiresAt = listCheckoutExpiry
+        ? new Date(listCheckoutExpiry).toISOString()
+        : null;
       return {
         id: row.id,
         buyerId: row.buyer_id,
@@ -36581,6 +36880,9 @@ app.get('/users/:userId/orders', async (request) => {
         postageModel: row.postage_model ?? 'per_item',
         postage: postageBreakdownFromSnapshot(row.quote_snapshot),
         totalGbp: Number(row.total_gbp),
+        checkoutExpiresAt,
+        reservationId: row.reservation_id,
+        reservationStatus: row.reservation_status,
         trackingNumber: row.tracking_number,
         shippingProvider: row.shipping_provider,
         shippedAt: row.shipped_at,
@@ -38982,14 +39284,22 @@ app.post('/auctions', async (request, reply) => {
     reservePriceGbp: z.number().min(0).optional(),
     // Anti-sniping — product copy advertises a final-window extension
     // universally, so it defaults on; a seller may opt out or tune it.
+    // Defaults are named config values (5-minute trigger/extension per
+    // the extended-bidding convention); per-auction overrides persist
+    // on the auctions row.
     antiSniping: z
       .object({
-        enabled: z.boolean().default(true),
-        windowSeconds: z.number().int().min(5).max(3600).default(120),
-        extensionSeconds: z.number().int().min(5).max(3600).default(120),
-        maxExtensions: z.number().int().min(0).max(100).default(10),
+        enabled: z.boolean().default(config.auctionAntiSnipingEnabledDefault),
+        windowSeconds: z.number().int().min(5).max(3600).default(config.auctionAntiSnipingWindowSeconds),
+        extensionSeconds: z.number().int().min(5).max(3600).default(config.auctionAntiSnipingExtensionSeconds),
+        maxExtensions: z.number().int().min(0).max(100).default(config.auctionAntiSnipingMaxExtensions),
       })
-      .default({ enabled: true, windowSeconds: 120, extensionSeconds: 120, maxExtensions: 10 }),
+      .default({
+        enabled: config.auctionAntiSnipingEnabledDefault,
+        windowSeconds: config.auctionAntiSnipingWindowSeconds,
+        extensionSeconds: config.auctionAntiSnipingExtensionSeconds,
+        maxExtensions: config.auctionAntiSnipingMaxExtensions,
+      }),
     idempotencyKey: z.string().min(4).max(140).optional(),
   });
 
@@ -39726,9 +40036,13 @@ app.post('/auctions/:auctionId/bids', {
     const maxExtensions = Number(auction.anti_sniping_max_extensions ?? 0);
     const extensionCount = Number(auction.extension_count ?? 0);
     const msRemaining = new Date(auction.ends_at).getTime() - Date.now();
+    // The extension is strictly in-window: the canonical 'ended' gate
+    // above reads its own `now`, so a bid that slips past ends_at
+    // between that check and this one must still not extend the close.
     const closeExtended =
       antiSnipingWindow > 0 &&
       antiSnipingExtension > 0 &&
+      msRemaining > 0 &&
       msRemaining <= antiSnipingWindow * 1000 &&
       extensionCount < maxExtensions;
     const extendedEndsAt = closeExtended
@@ -39736,6 +40050,13 @@ app.post('/auctions/:auctionId/bids', {
           new Date(auction.ends_at).getTime() + antiSnipingExtension * 1000,
         ).toISOString()
       : null;
+    // Wire echo — the extension this bid actually applied (once per bid:
+    // the row lock serialises, the cap bound is checked above, and a
+    // rejected bid rolls back before reaching here). A capped or
+    // out-of-window bid reports extendedBySeconds: null so clients can
+    // never mistake a plain bid for an extension.
+    const extendedBySeconds = closeExtended ? antiSnipingExtension : null;
+    const nextExtensionCount = extensionCount + (closeExtended ? 1 : 0);
 
     await client.query(
       `
@@ -39800,6 +40121,8 @@ app.post('/auctions/:auctionId/bids', {
             isBuyNow: false,
             endsAt: effectiveEndsAt,
             extended: closeExtended,
+            extendedBySeconds,
+            extensionCount: nextExtensionCount,
           },
           aml: amlAlert
             ? { alertId: amlAlert.alertId, status: amlAlert.status }
@@ -39827,6 +40150,8 @@ app.post('/auctions/:auctionId/bids', {
         isBuyNow: false,
         endsAt: effectiveEndsAt,
         extended: closeExtended,
+        extendedBySeconds,
+        extensionCount: nextExtensionCount,
       },
       // R01: versioned event for forward-compatible client parsing.
       seq: true,
@@ -39843,6 +40168,8 @@ app.post('/auctions/:auctionId/bids', {
         isBuyNow: false,
         endsAt: effectiveEndsAt,
         extended: closeExtended,
+        extendedBySeconds,
+        extensionCount: nextExtensionCount,
       },
       seq: true,
       version: 1,
@@ -39942,6 +40269,8 @@ app.post('/auctions/:auctionId/bids', {
         isBuyNow: false,
         endsAt: effectiveEndsAt,
         extended: closeExtended,
+        extendedBySeconds,
+        extensionCount: nextExtensionCount,
       },
       aml: amlAlert
         ? {
@@ -42861,9 +43190,11 @@ async function enrichPosterFrames(
     text_overlay: string | null;
     poster_url: string | null;
     download_media_url: string | null;
+    frame_media: MediaPlaceholderSource | null;
   }>(
     `SELECT id, media_url, caption, poster_caption, media_type, sort_order, duration_ms, background_color, text_overlay,
-            poster_url, download_media_url
+            poster_url, download_media_url,
+            ${mediaAssetPlaceholderByIdSql('posters.media_asset_id')} AS frame_media
      FROM posters WHERE story_id = $1 ORDER BY sort_order ASC`,
     [storyId]
   );
@@ -42955,6 +43286,10 @@ async function enrichPosterFrames(
     mediaUrl: row.media_url,
     posterUrl: row.poster_url,
     downloadUrl: row.download_media_url,
+    // LQIP contract for story covers — decodable blurhash / LQIP data URI /
+    // authored focal point from the bound media asset; null when the frame
+    // predates the asset pipeline or is a text frame.
+    ...projectMediaPlaceholder(row.frame_media),
     caption: row.poster_caption || row.caption,
     mediaType: row.media_type,
     sortOrder: row.sort_order,

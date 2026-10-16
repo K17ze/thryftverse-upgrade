@@ -21,7 +21,7 @@ export function IntroStep({ onStart, onDismiss }: IntroStepProps) {
     <div>
       <p className="max-w-dialog text-body text-text-secondary">
         Confirm who you are to build trust with buyers and unlock selling
-        features across ThryftVerse.
+        features across Thryftverse.
       </p>
 
       <ul className="mt-7 border-y border-border-subtle">

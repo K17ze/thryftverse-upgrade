@@ -114,10 +114,10 @@ export function useGroupInviteLinks({
     try {
       if (displayedInviteSummary) {
         await Share.share({
-          message: `Join ${groupTitle || 'our group'} on ThryftVerse: ${displayedInviteSummary.inviteLink}`,
+          message: `Join ${groupTitle || 'our group'} on Thryftverse: ${displayedInviteSummary.inviteLink}`,
         });
       } else {
-        await Share.share({ message: `Join ${groupTitle || 'our group'} on ThryftVerse!` });
+        await Share.share({ message: `Join ${groupTitle || 'our group'} on Thryftverse!` });
       }
     } catch {
       // user cancelled

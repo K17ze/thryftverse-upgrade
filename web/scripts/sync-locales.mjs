@@ -14,7 +14,7 @@
  *   - chrome      — web chrome labels (header/nav/footer/tab bar). Mobile
  *                   has no chrome namespace, so these are authored here in
  *                   the CHROME table. Brand names (Co-Own, Galleria, Pulse,
- *                   ThryftVerse) stay untranslated.
+ *                   Thryftverse) stay untranslated.
  *   - sync        — sync pill / retry banner labels (authored).
  *   - offline     — the global offline banner line (authored).
  *
@@ -49,7 +49,7 @@ const CHROME = {
       pools: 'Pools', startPool: 'Start a pool', distributions: 'Distributions',
       priceAlerts: 'Price alerts', liveAuctions: 'Live auctions', myBids: 'My bids', startAuction: 'Start an auction',
       listAnItem: 'List an item', sellerHub: 'Seller hub', liveNow: 'Live now', goLive: 'Go live',
-      latestIssue: 'Latest issue', orders: 'Orders', wallet: 'Wallet', aboutThryftverse: 'About ThryftVerse',
+      latestIssue: 'Latest issue', orders: 'Orders', wallet: 'Wallet', aboutThryftverse: 'About Thryftverse',
       inviteEarn: 'Invite & earn', sustainability: 'Sustainability', accessibility: 'Accessibility', buyerProtection: 'Buyer protection',
       helpCentre: 'Help centre', supportCentre: 'Support centre', settings: 'Settings', privacy: 'Privacy',
       terms: 'Terms', about: 'About', help: 'Help', support: 'Support',
@@ -57,7 +57,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Search items, brands, members', notifications: 'Notifications', inbox: 'Inbox', bag: 'Bag', departments: 'Departments' },
     footer: {
       tagline: 'The marketplace for pre-loved fashion.', colShop: 'Shop', colSell: 'Sell', colAbout: 'About',
-      colHelp: 'Help', legalAria: 'Legal and help', madeFor: 'Made for circular fashion', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Help', legalAria: 'Legal and help', madeFor: 'Made for circular fashion', copyright: '© 2026 Thryftverse',
     },
   },
   ar: {
@@ -70,7 +70,7 @@ const CHROME = {
       pools: 'مجموعات الشراء', startPool: 'ابدأ مجموعة شراء', distributions: 'التوزيعات',
       priceAlerts: 'تنبيهات الأسعار', liveAuctions: 'مزادات مباشرة', myBids: 'مزايداتي', startAuction: 'بدء مزاد',
       listAnItem: 'أدرج عنصراً', sellerHub: 'مركز البائع', liveNow: 'مباشر الآن', goLive: 'ابدأ البث المباشر',
-      latestIssue: 'أحدث إصدار', orders: 'الطلبات', wallet: 'المحفظة', aboutThryftverse: 'حول ThryftVerse',
+      latestIssue: 'أحدث إصدار', orders: 'الطلبات', wallet: 'المحفظة', aboutThryftverse: 'حول Thryftverse',
       inviteEarn: 'ادعُ واكسب', sustainability: 'الاستدامة', accessibility: 'إتاحة الوصول', buyerProtection: 'حماية المشتري',
       helpCentre: 'مركز المساعدة', supportCentre: 'مركز الدعم', settings: 'الإعدادات', privacy: 'الخصوصية',
       terms: 'الشروط', about: 'حول', help: 'المساعدة', support: 'الدعم',
@@ -78,7 +78,7 @@ const CHROME = {
     header: { searchPlaceholder: 'ابحث عن عناصر وماركات وأعضاء', notifications: 'الإشعارات', inbox: 'البريد الوارد', bag: 'السلة', departments: 'الأقسام' },
     footer: {
       tagline: 'سوق الأزياء المستعملة.', colShop: 'تسوق', colSell: 'بيع', colAbout: 'حول',
-      colHelp: 'المساعدة', legalAria: 'القانونية والمساعدة', madeFor: 'مصنوع من أجل الأزياء الدائرية', copyright: '© 2026 ThryftVerse',
+      colHelp: 'المساعدة', legalAria: 'القانونية والمساعدة', madeFor: 'مصنوع من أجل الأزياء الدائرية', copyright: '© 2026 Thryftverse',
     },
   },
   de: {
@@ -91,7 +91,7 @@ const CHROME = {
       pools: 'Pools', startPool: 'Pool starten', distributions: 'Ausschüttungen',
       priceAlerts: 'Preisalarme', liveAuctions: 'Live-Auktionen', myBids: 'Meine Gebote', startAuction: 'Auktion starten',
       listAnItem: 'Artikel einstellen', sellerHub: 'Verkäuferbereich', liveNow: 'Jetzt live', goLive: 'Live gehen',
-      latestIssue: 'Aktuelle Ausgabe', orders: 'Bestellungen', wallet: 'Wallet', aboutThryftverse: 'Über ThryftVerse',
+      latestIssue: 'Aktuelle Ausgabe', orders: 'Bestellungen', wallet: 'Wallet', aboutThryftverse: 'Über Thryftverse',
       inviteEarn: 'Einladen & verdienen', sustainability: 'Nachhaltigkeit', accessibility: 'Barrierefreiheit', buyerProtection: 'Käuferschutz',
       helpCentre: 'Hilfecenter', supportCentre: 'Support-Center', settings: 'Einstellungen', privacy: 'Datenschutz',
       terms: 'AGB', about: 'Über', help: 'Hilfe', support: 'Support',
@@ -99,7 +99,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Artikel, Marken, Mitglieder suchen', notifications: 'Benachrichtigungen', inbox: 'Posteingang', bag: 'Tasche', departments: 'Bereiche' },
     footer: {
       tagline: 'Der Marktplatz für gebrauchte Mode.', colShop: 'Kaufen', colSell: 'Verkaufen', colAbout: 'Über',
-      colHelp: 'Hilfe', legalAria: 'Rechtliches und Hilfe', madeFor: 'Für Circular Fashion gemacht', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Hilfe', legalAria: 'Rechtliches und Hilfe', madeFor: 'Für Circular Fashion gemacht', copyright: '© 2026 Thryftverse',
     },
   },
   es: {
@@ -112,7 +112,7 @@ const CHROME = {
       pools: 'Pools', startPool: 'Crear un pool', distributions: 'Distribuciones',
       priceAlerts: 'Alertas de precio', liveAuctions: 'Subastas en vivo', myBids: 'Mis pujas', startAuction: 'Crear una subasta',
       listAnItem: 'Publicar un artículo', sellerHub: 'Centro de vendedor', liveNow: 'En vivo ahora', goLive: 'Emitir en vivo',
-      latestIssue: 'Último número', orders: 'Pedidos', wallet: 'Cartera', aboutThryftverse: 'Acerca de ThryftVerse',
+      latestIssue: 'Último número', orders: 'Pedidos', wallet: 'Cartera', aboutThryftverse: 'Acerca de Thryftverse',
       inviteEarn: 'Invita y gana', sustainability: 'Sostenibilidad', accessibility: 'Accesibilidad', buyerProtection: 'Protección del comprador',
       helpCentre: 'Centro de ayuda', supportCentre: 'Centro de soporte', settings: 'Configuración', privacy: 'Privacidad',
       terms: 'Términos', about: 'Acerca de', help: 'Ayuda', support: 'Soporte',
@@ -120,7 +120,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Buscar artículos, marcas, miembros', notifications: 'Notificaciones', inbox: 'Bandeja de entrada', bag: 'Bolsa', departments: 'Departamentos' },
     footer: {
       tagline: 'El marketplace de moda de segunda mano.', colShop: 'Comprar', colSell: 'Vender', colAbout: 'Acerca de',
-      colHelp: 'Ayuda', legalAria: 'Legal y ayuda', madeFor: 'Hecho para la moda circular', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Ayuda', legalAria: 'Legal y ayuda', madeFor: 'Hecho para la moda circular', copyright: '© 2026 Thryftverse',
     },
   },
   fr: {
@@ -133,7 +133,7 @@ const CHROME = {
       pools: 'Pools', startPool: 'Créer un pool', distributions: 'Distributions',
       priceAlerts: 'Alertes prix', liveAuctions: 'Enchères en direct', myBids: 'Mes enchères', startAuction: 'Lancer une enchère',
       listAnItem: 'Mettre un article en vente', sellerHub: 'Espace vendeur', liveNow: 'En direct maintenant', goLive: 'Passer en direct',
-      latestIssue: 'Dernier numéro', orders: 'Commandes', wallet: 'Portefeuille', aboutThryftverse: 'À propos de ThryftVerse',
+      latestIssue: 'Dernier numéro', orders: 'Commandes', wallet: 'Portefeuille', aboutThryftverse: 'À propos de Thryftverse',
       inviteEarn: 'Inviter et gagner', sustainability: 'Durabilité', accessibility: 'Accessibilité', buyerProtection: 'Protection des acheteurs',
       helpCentre: "Centre d'aide", supportCentre: "Centre d'assistance", settings: 'Paramètres', privacy: 'Confidentialité',
       terms: 'Conditions', about: 'À propos', help: 'Aide', support: 'Assistance',
@@ -141,7 +141,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Rechercher articles, marques, membres', notifications: 'Notifications', inbox: 'Boîte de réception', bag: 'Panier', departments: 'Univers' },
     footer: {
       tagline: 'La marketplace de la mode seconde main.', colShop: 'Acheter', colSell: 'Vendre', colAbout: 'À propos',
-      colHelp: 'Aide', legalAria: 'Mentions légales et aide', madeFor: 'Conçu pour la mode circulaire', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Aide', legalAria: 'Mentions légales et aide', madeFor: 'Conçu pour la mode circulaire', copyright: '© 2026 Thryftverse',
     },
   },
   hi: {
@@ -154,7 +154,7 @@ const CHROME = {
       pools: 'पूल', startPool: 'पूल शुरू करें', distributions: 'वितरण',
       priceAlerts: 'मूल्य अलर्ट', liveAuctions: 'लाइव नीलामियां', myBids: 'मेरी बोलियाँ', startAuction: 'नीलामी शुरू करें',
       listAnItem: 'आइटम सूचीबद्ध करें', sellerHub: 'विक्रेता हब', liveNow: 'अभी लाइव', goLive: 'लाइव जाएं',
-      latestIssue: 'नया अंक', orders: 'ऑर्डर', wallet: 'वॉलेट', aboutThryftverse: 'ThryftVerse के बारे में',
+      latestIssue: 'नया अंक', orders: 'ऑर्डर', wallet: 'वॉलेट', aboutThryftverse: 'Thryftverse के बारे में',
       inviteEarn: 'आमंत्रित करें और कमाएं', sustainability: 'स्थिरता', accessibility: 'सुगम्यता', buyerProtection: 'खरीदार सुरक्षा',
       helpCentre: 'सहायता केंद्र', supportCentre: 'समर्थन केंद्र', settings: 'सेटिंग्स', privacy: 'गोपनीयता',
       terms: 'शर्तें', about: 'के बारे में', help: 'सहायता', support: 'समर्थन',
@@ -162,7 +162,7 @@ const CHROME = {
     header: { searchPlaceholder: 'आइटम, ब्रांड, सदस्य खोजें', notifications: 'सूचनाएं', inbox: 'इनबॉक्स', bag: 'बैग', departments: 'विभाग' },
     footer: {
       tagline: 'प्री-लव्ड फ़ैशन का मार्केटप्लेस।', colShop: 'खरीदें', colSell: 'बेचें', colAbout: 'के बारे में',
-      colHelp: 'सहायता', legalAria: 'कानूनी और सहायता', madeFor: 'सर्कुलर फ़ैशन के लिए बनाया गया', copyright: '© 2026 ThryftVerse',
+      colHelp: 'सहायता', legalAria: 'कानूनी और सहायता', madeFor: 'सर्कुलर फ़ैशन के लिए बनाया गया', copyright: '© 2026 Thryftverse',
     },
   },
   id: {
@@ -175,7 +175,7 @@ const CHROME = {
       pools: 'Pool', startPool: 'Mulai pool', distributions: 'Distribusi',
       priceAlerts: 'Notifikasi harga', liveAuctions: 'Lelang live', myBids: 'Tawaran saya', startAuction: 'Mulai lelang',
       listAnItem: 'Pasang item', sellerHub: 'Pusat penjual', liveNow: 'Live sekarang', goLive: 'Mulai live',
-      latestIssue: 'Edisi terbaru', orders: 'Pesanan', wallet: 'Dompet', aboutThryftverse: 'Tentang ThryftVerse',
+      latestIssue: 'Edisi terbaru', orders: 'Pesanan', wallet: 'Dompet', aboutThryftverse: 'Tentang Thryftverse',
       inviteEarn: 'Undang & dapatkan', sustainability: 'Keberlanjutan', accessibility: 'Aksesibilitas', buyerProtection: 'Perlindungan pembeli',
       helpCentre: 'Pusat bantuan', supportCentre: 'Pusat dukungan', settings: 'Pengaturan', privacy: 'Privasi',
       terms: 'Ketentuan', about: 'Tentang', help: 'Bantuan', support: 'Dukungan',
@@ -183,7 +183,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Cari item, merek, anggota', notifications: 'Notifikasi', inbox: 'Kotak masuk', bag: 'Tas', departments: 'Departemen' },
     footer: {
       tagline: 'Marketplace untuk fashion preloved.', colShop: 'Belanja', colSell: 'Jual', colAbout: 'Tentang',
-      colHelp: 'Bantuan', legalAria: 'Legal dan bantuan', madeFor: 'Dibuat untuk fashion sirkular', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Bantuan', legalAria: 'Legal dan bantuan', madeFor: 'Dibuat untuk fashion sirkular', copyright: '© 2026 Thryftverse',
     },
   },
   ja: {
@@ -196,7 +196,7 @@ const CHROME = {
       pools: 'プール', startPool: 'プールを作成', distributions: '分配',
       priceAlerts: '価格アラート', liveAuctions: 'ライブオークション', myBids: '入札済み', startAuction: 'オークションを開始',
       listAnItem: '商品を出品', sellerHub: 'セラーハブ', liveNow: 'ライブ配信中', goLive: 'ライブを開始',
-      latestIssue: '最新号', orders: '注文', wallet: 'ウォレット', aboutThryftverse: 'ThryftVerseについて',
+      latestIssue: '最新号', orders: '注文', wallet: 'ウォレット', aboutThryftverse: 'Thryftverseについて',
       inviteEarn: '招待して獲得', sustainability: 'サステナビリティ', accessibility: 'アクセシビリティ', buyerProtection: '購入者保護',
       helpCentre: 'ヘルプセンター', supportCentre: 'サポートセンター', settings: '設定', privacy: 'プライバシー',
       terms: '利用規約', about: '概要', help: 'ヘルプ', support: 'サポート',
@@ -204,7 +204,7 @@ const CHROME = {
     header: { searchPlaceholder: '商品、ブランド、メンバーを検索', notifications: '通知', inbox: '受信トレイ', bag: 'バッグ', departments: 'ジャンル' },
     footer: {
       tagline: '愛用ファッションのマーケットプレイス。', colShop: 'ショップ', colSell: '出品', colAbout: '概要',
-      colHelp: 'ヘルプ', legalAria: '法務およびヘルプ', madeFor: 'サーキュラーファッションのために', copyright: '© 2026 ThryftVerse',
+      colHelp: 'ヘルプ', legalAria: '法務およびヘルプ', madeFor: 'サーキュラーファッションのために', copyright: '© 2026 Thryftverse',
     },
   },
   ko: {
@@ -217,7 +217,7 @@ const CHROME = {
       pools: '풀', startPool: '풀 시작하기', distributions: '배당',
       priceAlerts: '가격 알림', liveAuctions: '라이브 경매', myBids: '내 입찰', startAuction: '경매 시작',
       listAnItem: '상품 등록', sellerHub: '셀러 허브', liveNow: '지금 라이브', goLive: '라이브 시작',
-      latestIssue: '최신호', orders: '주문', wallet: '지갑', aboutThryftverse: 'ThryftVerse 정보',
+      latestIssue: '최신호', orders: '주문', wallet: '지갑', aboutThryftverse: 'Thryftverse 정보',
       inviteEarn: '초대하고 적립', sustainability: '지속 가능성', accessibility: '접근성', buyerProtection: '구매자 보호',
       helpCentre: '도움말 센터', supportCentre: '지원 센터', settings: '설정', privacy: '개인정보',
       terms: '이용약관', about: '정보', help: '도움말', support: '지원',
@@ -225,7 +225,7 @@ const CHROME = {
     header: { searchPlaceholder: '상품, 브랜드, 멤버 검색', notifications: '알림', inbox: '받은편지함', bag: '백', departments: '카테고리' },
     footer: {
       tagline: '중고 패션 마켓플레이스.', colShop: '쇼핑', colSell: '판매', colAbout: '정보',
-      colHelp: '도움말', legalAria: '법적 고지 및 도움말', madeFor: '순환 패션을 위해 제작', copyright: '© 2026 ThryftVerse',
+      colHelp: '도움말', legalAria: '법적 고지 및 도움말', madeFor: '순환 패션을 위해 제작', copyright: '© 2026 Thryftverse',
     },
   },
   pt: {
@@ -238,7 +238,7 @@ const CHROME = {
       pools: 'Pools', startPool: 'Criar um pool', distributions: 'Distribuições',
       priceAlerts: 'Alertas de preço', liveAuctions: 'Leilões ao vivo', myBids: 'Meus lances', startAuction: 'Criar um leilão',
       listAnItem: 'Anunciar um artigo', sellerHub: 'Central do vendedor', liveNow: 'Ao vivo agora', goLive: 'Entrar ao vivo',
-      latestIssue: 'Última edição', orders: 'Pedidos', wallet: 'Carteira', aboutThryftverse: 'Sobre a ThryftVerse',
+      latestIssue: 'Última edição', orders: 'Pedidos', wallet: 'Carteira', aboutThryftverse: 'Sobre a Thryftverse',
       inviteEarn: 'Convide e ganhe', sustainability: 'Sustentabilidade', accessibility: 'Acessibilidade', buyerProtection: 'Proteção do comprador',
       helpCentre: 'Central de ajuda', supportCentre: 'Central de suporte', settings: 'Configurações', privacy: 'Privacidade',
       terms: 'Termos', about: 'Sobre', help: 'Ajuda', support: 'Suporte',
@@ -246,7 +246,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Pesquisar artigos, marcas, membros', notifications: 'Notificações', inbox: 'Caixa de entrada', bag: 'Sacola', departments: 'Departamentos' },
     footer: {
       tagline: 'O marketplace de moda em segunda mão.', colShop: 'Comprar', colSell: 'Vender', colAbout: 'Sobre',
-      colHelp: 'Ajuda', legalAria: 'Informações legais e ajuda', madeFor: 'Feito para a moda circular', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Ajuda', legalAria: 'Informações legais e ajuda', madeFor: 'Feito para a moda circular', copyright: '© 2026 Thryftverse',
     },
   },
   ru: {
@@ -259,7 +259,7 @@ const CHROME = {
       pools: 'Пулы', startPool: 'Создать пул', distributions: 'Выплаты',
       priceAlerts: 'Уведомления о цене', liveAuctions: 'Аукционы в эфире', myBids: 'Мои ставки', startAuction: 'Создать аукцион',
       listAnItem: 'Добавить товар', sellerHub: 'Кабинет продавца', liveNow: 'Сейчас в эфире', goLive: 'Начать эфир',
-      latestIssue: 'Последний выпуск', orders: 'Заказы', wallet: 'Кошелёк', aboutThryftverse: 'О ThryftVerse',
+      latestIssue: 'Последний выпуск', orders: 'Заказы', wallet: 'Кошелёк', aboutThryftverse: 'О Thryftverse',
       inviteEarn: 'Приглашай и зарабатывай', sustainability: 'Устойчивость', accessibility: 'Доступность', buyerProtection: 'Защита покупателя',
       helpCentre: 'Справочный центр', supportCentre: 'Центр поддержки', settings: 'Настройки', privacy: 'Конфиденциальность',
       terms: 'Условия', about: 'О нас', help: 'Помощь', support: 'Поддержка',
@@ -267,7 +267,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Искать товары, бренды, участников', notifications: 'Уведомления', inbox: 'Входящие', bag: 'Сумка', departments: 'Разделы' },
     footer: {
       tagline: 'Маркетплейс секонд-хенд одежды.', colShop: 'Покупки', colSell: 'Продать', colAbout: 'О нас',
-      colHelp: 'Помощь', legalAria: 'Правовая информация и помощь', madeFor: 'Создано для циркулярной моды', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Помощь', legalAria: 'Правовая информация и помощь', madeFor: 'Создано для циркулярной моды', copyright: '© 2026 Thryftverse',
     },
   },
   tr: {
@@ -280,7 +280,7 @@ const CHROME = {
       pools: 'Havuzlar', startPool: 'Havuz kur', distributions: 'Dağıtımlar',
       priceAlerts: 'Fiyat uyarıları', liveAuctions: 'Canlı mezatlar', myBids: 'Tekliflerim', startAuction: 'Mezat başlat',
       listAnItem: 'Ürün listele', sellerHub: 'Satıcı merkezi', liveNow: 'Şu an canlı', goLive: 'Canlı yayına geç',
-      latestIssue: 'Son sayı', orders: 'Siparişler', wallet: 'Cüzdan', aboutThryftverse: 'ThryftVerse hakkında',
+      latestIssue: 'Son sayı', orders: 'Siparişler', wallet: 'Cüzdan', aboutThryftverse: 'Thryftverse hakkında',
       inviteEarn: 'Davet et, kazan', sustainability: 'Sürdürülebilirlik', accessibility: 'Erişilebilirlik', buyerProtection: 'Alıcı koruması',
       helpCentre: 'Yardım merkezi', supportCentre: 'Destek merkezi', settings: 'Ayarlar', privacy: 'Gizlilik',
       terms: 'Şartlar', about: 'Hakkında', help: 'Yardım', support: 'Destek',
@@ -288,7 +288,7 @@ const CHROME = {
     header: { searchPlaceholder: 'Ürün, marka, üye ara', notifications: 'Bildirimler', inbox: 'Gelen kutusu', bag: 'Çanta', departments: 'Reyonlar' },
     footer: {
       tagline: 'İkinci el moda pazarı.', colShop: 'Alışveriş', colSell: 'Sat', colAbout: 'Hakkında',
-      colHelp: 'Yardım', legalAria: 'Yasal ve yardım', madeFor: 'Döngüsel moda için yapıldı', copyright: '© 2026 ThryftVerse',
+      colHelp: 'Yardım', legalAria: 'Yasal ve yardım', madeFor: 'Döngüsel moda için yapıldı', copyright: '© 2026 Thryftverse',
     },
   },
   zh: {
@@ -301,7 +301,7 @@ const CHROME = {
       pools: '合买池', startPool: '发起合买池', distributions: '分配',
       priceAlerts: '价格提醒', liveAuctions: '实时拍卖', myBids: '我的出价', startAuction: '发起拍卖',
       listAnItem: '发布商品', sellerHub: '卖家中心', liveNow: '正在直播', goLive: '开始直播',
-      latestIssue: '最新一期', orders: '订单', wallet: '钱包', aboutThryftverse: '关于 ThryftVerse',
+      latestIssue: '最新一期', orders: '订单', wallet: '钱包', aboutThryftverse: '关于 Thryftverse',
       inviteEarn: '邀请并赚取', sustainability: '可持续性', accessibility: '无障碍', buyerProtection: '买家保障',
       helpCentre: '帮助中心', supportCentre: '支持中心', settings: '设置', privacy: '隐私',
       terms: '条款', about: '关于', help: '帮助', support: '支持',
@@ -309,7 +309,7 @@ const CHROME = {
     header: { searchPlaceholder: '搜索商品、品牌、用户', notifications: '通知', inbox: '收件箱', bag: '购物袋', departments: '分类' },
     footer: {
       tagline: '二手时尚交易平台。', colShop: '购物', colSell: '出售', colAbout: '关于',
-      colHelp: '帮助', legalAria: '法律与帮助', madeFor: '为循环时尚而生', copyright: '© 2026 ThryftVerse',
+      colHelp: '帮助', legalAria: '法律与帮助', madeFor: '为循环时尚而生', copyright: '© 2026 Thryftverse',
     },
   },
 };

@@ -124,7 +124,7 @@ export const zh: DeepPartial<Messages> = {
       "latestIssue": "最新一期",
       "orders": "订单",
       "wallet": "钱包",
-      "aboutThryftverse": "关于 ThryftVerse",
+      "aboutThryftverse": "关于 Thryftverse",
       "inviteEarn": "邀请并赚取",
       "sustainability": "可持续性",
       "accessibility": "无障碍",
@@ -155,7 +155,7 @@ export const zh: DeepPartial<Messages> = {
       "colHelp": "帮助",
       "legalAria": "法律与帮助",
       "madeFor": "为循环时尚而生",
-      "copyright": "© 2026 ThryftVerse"
+      "copyright": "© 2026 Thryftverse"
     },
     "account": {
       "yourAccount": "您的账户",

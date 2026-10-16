@@ -187,7 +187,7 @@ export function VisualSearchDropzone({
       <p className="mt-5 flex items-center justify-center gap-1.5 text-caption text-text-muted">
         <Icon name="info" size={14} />
         {DATA_MODE === 'live'
-          ? 'Uploaded for matching — colour analysis runs on ThryftVerse servers.'
+          ? 'Uploaded for matching — colour analysis runs on Thryftverse servers.'
           : 'Analysed on this device — your photo is never uploaded.'}
       </p>
 

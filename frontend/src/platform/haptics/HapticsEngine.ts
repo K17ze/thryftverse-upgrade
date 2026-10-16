@@ -1,5 +1,5 @@
 /**
- * HapticsEngine — Core Haptics abstraction for ThryftVerse.
+ * HapticsEngine — Core Haptics abstraction for Thryftverse.
  *
  * Wraps `react-native-haptic-feedback` v3 to provide:
  *   - A superset of the expo-haptics API (impact, notification, selection)

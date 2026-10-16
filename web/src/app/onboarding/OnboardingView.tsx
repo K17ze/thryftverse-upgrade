@@ -173,7 +173,7 @@ export function OnboardingView() {
           dialog width, spacing carrying the structure instead of a
           boxed card. */}
       <div className="flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-dialog lg:flex-none">
-        <p className="select-none text-wordmark text-text-primary">ThryftVerse</p>
+        <p className="select-none text-wordmark text-text-primary">Thryftverse</p>
 
         <div className="mt-auto max-w-copy lg:mt-12 lg:max-w-none">
         {!hydrated || !ageConfirmedAt ? (
@@ -185,7 +185,7 @@ export function OnboardingView() {
                no forward path (mobile's "close app" honesty). */
             <>
               <h1 className="text-screen-title text-text-primary">
-                ThryftVerse is 18+
+                Thryftverse is 18+
               </h1>
               <p className="mt-3 max-w-bubble text-body text-text-secondary">
                 This marketplace is only available to members 18 and older.
@@ -201,7 +201,7 @@ export function OnboardingView() {
           ) : (
             <>
               <h1 className="text-screen-title text-text-primary">
-                You must be 18 or older to use ThryftVerse.
+                You must be 18 or older to use Thryftverse.
               </h1>
               <p className="mt-3 max-w-bubble text-caption leading-relaxed text-text-muted">
                 A self-declaration stored on this device. Some features may
@@ -223,7 +223,7 @@ export function OnboardingView() {
               Notifications are blocked
             </h1>
             <p className="mt-3 text-body text-text-secondary">
-              Your browser won&rsquo;t let ThryftVerse ask again. To get order updates and
+              Your browser won&rsquo;t let Thryftverse ask again. To get order updates and
               auction alerts, allow notifications for this site in your browser&rsquo;s site
               settings &mdash; usually the padlock or tune icon in the address bar &mdash;
               then check again.
@@ -265,7 +265,7 @@ export function OnboardingView() {
               Stay in the loop
             </h1>
             <p className="mt-3 text-body text-text-secondary">
-              ThryftVerse sends order updates, price drops on pieces you&rsquo;ve saved,
+              Thryftverse sends order updates, price drops on pieces you&rsquo;ve saved,
               and auction alerts &mdash; only the categories you leave on in Settings.
             </p>
             <p className="mt-3 text-body text-text-secondary">

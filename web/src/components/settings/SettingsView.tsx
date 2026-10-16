@@ -328,7 +328,7 @@ export function SettingsView() {
             <SettingsRow icon="shieldCheck" label="Appeal a decision" href="/appeal" />
             <SettingsRow icon="document" label="Terms of service" href="/terms" />
             <SettingsRow icon="lock" label="Privacy policy" href="/privacy" />
-            <SettingsRow icon="info" label="About ThryftVerse" href="/about" />
+            <SettingsRow icon="info" label="About Thryftverse" href="/about" />
           </SettingsSection>
 
           {/* Destructive/account actions — separated at the bottom, mirroring
@@ -347,7 +347,7 @@ export function SettingsView() {
           ) : null}
 
           <p className="px-4 pb-4 pt-6 text-center text-meta text-text-muted sm:px-5">
-            ThryftVerse 1.0 · Made for circular fashion
+            Thryftverse 1.0 · Made for circular fashion
           </p>
         </>
       )}

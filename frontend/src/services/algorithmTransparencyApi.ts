@@ -2,7 +2,7 @@
  * Algorithm Transparency API — "Your Algorithm" dashboard service
  *
  * This service provides the data contract and mock implementation for the
- * ThryftVerse algorithm transparency surface. Users can see exactly
+ * Thryftverse algorithm transparency surface. Users can see exactly
  * which topics and signals shape their recommendations, adjust topic weights,
  * add new interests, and remove topics they no longer want influencing their
  * feed.

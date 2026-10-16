@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PosterPageProps): Promise<Met
           ? value.frames[0].posterUrl
           : value.frames[0].mediaUrl
         : undefined;
-  const title = caption ?? 'Poster on ThryftVerse';
+  const title = caption ?? 'Poster on Thryftverse';
   return {
     title,
     openGraph: {

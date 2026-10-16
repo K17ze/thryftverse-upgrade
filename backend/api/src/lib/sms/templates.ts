@@ -41,14 +41,14 @@ export type SmsTemplateParams = {
 };
 
 const ORDER_SHIPPED_TEMPLATE =
-  'Your ThryftVerse order #{orderNumber} has shipped{trackingInfo}. Track at thryftverse.com/track';
+  'Your Thryftverse order #{orderNumber} has shipped{trackingInfo}. Track at thryftverse.com/track';
 const ORDER_DELIVERED_TEMPLATE =
-  'Your ThryftVerse order #{orderNumber} has been delivered. Enjoy!';
+  'Your Thryftverse order #{orderNumber} has been delivered. Enjoy!';
 const ORDER_EXCEPTION_TEMPLATE =
-  'Alert: Issue with ThryftVerse order #{orderNumber}: {reason}. Check thryftverse.com/orders';
+  'Alert: Issue with Thryftverse order #{orderNumber}: {reason}. Check thryftverse.com/orders';
 const SECURITY_CODE_TEMPLATE =
-  'Your ThryftVerse security code is {code}. Never share this code.';
-const ACCOUNT_ALERT_TEMPLATE = 'ThryftVerse: {message}';
+  'Your Thryftverse security code is {code}. Never share this code.';
+const ACCOUNT_ALERT_TEMPLATE = 'Thryftverse: {message}';
 
 function truncateForSms(body: string): string {
   if (body.length <= SMS_MAX_LENGTH) {

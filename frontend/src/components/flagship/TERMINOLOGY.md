@@ -1,4 +1,4 @@
-# ThryftVerse Terminology Source
+# Thryftverse Terminology Source
 
 ## Canonical terms
 - **Listing** — an item for sale (not "product", not "post")

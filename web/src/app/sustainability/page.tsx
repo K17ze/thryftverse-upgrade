@@ -3,7 +3,7 @@ import type { AppIconName } from '@/components/ui/Icon';
 
 export const metadata: Metadata = {
   title: 'Sustainability',
-  description: 'How ThryftVerse approaches circular fashion — and what the grades mean.',
+  description: 'How Thryftverse approaches circular fashion — and what the grades mean.',
 };
 
 const GRADES: { grade: 'A' | 'B' | 'C' | 'D'; icon: AppIconName; body: string }[] = [

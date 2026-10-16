@@ -1245,7 +1245,7 @@ export default function AssetDetailScreen() {
         {/* ════════════════════════════════════════════════════════════
             Related Assets — same issuer, compact horizontal rail.
             Both Kalshi and Polymarket surface related/sibling markets
-            below the market content. For ThryftVerse this is same-issuer
+            below the market content. For Thryftverse this is same-issuer
             assets — other fractional collectibles from the same SPV/issuer.
             Flat horizontal scroll — image, title, price, and availability
             state only. No card chrome per item (anti-AI: flat canvas,

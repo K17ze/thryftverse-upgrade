@@ -1,6 +1,6 @@
 /**
  * CreatorColorPicker — the shared professional color picker for the
- * ThryftVerse creator editor.
+ * Thryftverse creator editor.
  *
  * Per spec 04_COLOR_SYSTEM_ZERO_GAP §2:
  *

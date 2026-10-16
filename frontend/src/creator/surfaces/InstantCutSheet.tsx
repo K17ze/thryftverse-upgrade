@@ -1,5 +1,5 @@
 /**
- * InstantCutSheet — Snapchat Quick Cut equivalent for ThryftVerse.
+ * InstantCutSheet — Snapchat Quick Cut equivalent for Thryftverse.
  *
  * Takes a set of selected media assets, auto-composes the best layout,
  * and presents an instant preview with a one-tap publish path.

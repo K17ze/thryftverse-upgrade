@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div role="status" className="flex flex-col items-center gap-3">
           <span className="select-none text-wordmark text-text-primary">
-            ThryftVerse
+            Thryftverse
           </span>
           <span className="flex items-center gap-2 text-meta text-text-muted">
             <Spinner size={14} tone="neutral" />

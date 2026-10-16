@@ -11,7 +11,7 @@
 import type { AgentBot, AgentRunEntry } from '@/lib/contracts/agents';
 
 // ---------------------------------------------------------------------------
-// Directory — stock (ThryftVerse) and community-published assistants.
+// Directory — stock (Thryftverse) and community-published assistants.
 // Two are pre-installed in the fixture world so the hub opens populated.
 // ---------------------------------------------------------------------------
 
@@ -25,7 +25,7 @@ export const AGENT_BOTS: AgentBot[] = [
     category: 'commerce',
     purposeId: 'listing_copilot',
     model: 'gpt-5.6-terra',
-    creator: 'ThryftVerse',
+    creator: 'Thryftverse',
     origin: 'stock',
     capabilities: ['listings.read_own', 'listing.create_draft', 'listing.draft_edit'],
     triggerId: 'manual',
@@ -43,7 +43,7 @@ export const AGENT_BOTS: AgentBot[] = [
     category: 'automation',
     purposeId: 'price_watch',
     model: 'gpt-5.6-terra',
-    creator: 'ThryftVerse',
+    creator: 'Thryftverse',
     origin: 'stock',
     capabilities: ['saved.read', 'search.run'],
     triggerId: 'on_event',
@@ -61,7 +61,7 @@ export const AGENT_BOTS: AgentBot[] = [
     category: 'automation',
     purposeId: 'relist_stale',
     model: 'gpt-5.6-terra',
-    creator: 'ThryftVerse',
+    creator: 'Thryftverse',
     origin: 'stock',
     capabilities: ['listings.read_own', 'listing.draft_edit'],
     triggerId: 'daily',
@@ -79,7 +79,7 @@ export const AGENT_BOTS: AgentBot[] = [
     category: 'styling',
     purposeId: 'wardrobe_curator',
     model: 'gpt-5.6-luna',
-    creator: 'ThryftVerse',
+    creator: 'Thryftverse',
     origin: 'stock',
     capabilities: ['closet.read', 'saved.read', 'looks.read', 'collection.create_draft'],
     triggerId: 'daily',

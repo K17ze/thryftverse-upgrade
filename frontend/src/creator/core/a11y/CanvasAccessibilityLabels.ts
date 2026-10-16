@@ -1,6 +1,6 @@
 /**
  * CanvasAccessibilityLabels — comprehensive accessibility label generators
- * for the ThryftVerse creator canvas.
+ * for the Thryftverse creator canvas.
  *
  * Provides descriptive, screen-reader-friendly labels for:
  *   - Layers (type, position, size, state)

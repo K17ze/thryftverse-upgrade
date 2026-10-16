@@ -1,5 +1,5 @@
 /**
- * SustainabilityBadge — estimated-impact indicator for ThryftVerse listings.
+ * SustainabilityBadge — estimated-impact indicator for Thryftverse listings.
  *
  * TRUTHFUL LABELING (AGENTS.md §11): every surface labels the score as an
  * "Estimated impact". The grade is a heuristic composite, and the CO2 / water

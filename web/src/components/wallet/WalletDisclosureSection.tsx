@@ -57,7 +57,7 @@ export function WalletDisclosureSection({
         {!statusKnown
           ? 'We couldn\u2019t load this wallet\u2019s safeguarding status. Balances shown are ledger-reported; safeguarding details will appear here once the position read succeeds.'
           : safeguarded
-            ? `Your ${currencyCode} balance is held in a segregated client account, separate from ThryftVerse operating funds.`
+            ? `Your ${currencyCode} balance is held in a segregated client account, separate from Thryftverse operating funds.`
             : `Safeguarding details for your ${currencyCode} balance are still being confirmed.`}
       </p>
 

@@ -32,7 +32,7 @@ export interface AppSwitchProps {
 }
 
 /**
- * AppSwitch — the canonical toggle switch for ThryftVerse.
+ * AppSwitch — the canonical toggle switch for Thryftverse.
  *
  * A 52×32pt pill track with a 28pt thumb that travels on a Reanimated
  * spring. The track colour cross-fades between `Colors.border` (off) and

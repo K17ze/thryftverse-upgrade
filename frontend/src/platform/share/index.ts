@@ -1,7 +1,7 @@
 /**
  * Platform Share — Barrel Export
  *
- * Typed social share abstraction for ThryftVerse, enabling direct sharing
+ * Typed social share abstraction for Thryftverse, enabling direct sharing
  * to Instagram Stories, TikTok, WhatsApp, Telegram, and the system share
  * sheet with pre-composed images and text.
  *

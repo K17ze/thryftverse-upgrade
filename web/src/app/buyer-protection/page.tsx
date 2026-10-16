@@ -9,14 +9,14 @@ import {
 
 export const metadata: Metadata = {
   title: 'Buyer Protection',
-  description: 'Every ThryftVerse order is covered — payment held until it arrives as described.',
+  description: 'Every Thryftverse order is covered — payment held until it arrives as described.',
 };
 
 const STEPS: { icon: AppIconName; title: string; body: string }[] = [
   {
     icon: 'card',
     title: 'Pay through checkout',
-    body: 'Your payment is held by ThryftVerse — it never goes straight to the seller.',
+    body: 'Your payment is held by Thryftverse — it never goes straight to the seller.',
   },
   {
     icon: 'box',
@@ -49,7 +49,7 @@ export default function BuyerProtectionPage() {
       </h1>
       <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Buying pre-loved should feel as safe as buying new. Every order paid
-        through ThryftVerse is covered — automatically, on every item, at no
+        through Thryftverse is covered — automatically, on every item, at no
         extra step for you.
       </p>
 

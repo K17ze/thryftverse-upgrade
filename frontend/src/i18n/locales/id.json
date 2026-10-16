@@ -644,14 +644,14 @@
       "addAssistantDescription": "Deploy asisten AI ke chat ini",
       "addAgent": "Tambah agen {{name}}",
       "alreadyAdded": "{{name}} sudah ditambahkan",
-      "activeAgents_other": "{{count}} agen aktif. Ketuk untuk mengelola agen.",
       "openManagement": "Buka manajemen agen",
       "activeOne": "{{name}} aktif. Ketuk untuk kelola agen.",
       "activeMany": "{{count}} agen aktif. Ketuk untuk kelola agen.",
       "activeShortOne": "{{name}} aktif",
       "activeShortMany": "{{count}} agen aktif",
       "retryDraft": "Coba kirim ulang draf agen",
-      "sendDraft": "Kirim draf agen"
+      "sendDraft": "Kirim draf agen",
+      "activeAgents_other": "{{count}} agen aktif. Ketuk untuk mengelola agen."
     },
     "suggestedReplies": {
       "title": "Balasan yang disarankan",
@@ -727,7 +727,7 @@
       "repeatBuyer_other": "Anda telah {{count}} kali menjual ke pembeli ini."
     },
     "safety": {
-      "title": "Pertahankan pembayaran di ThryftVerse",
+      "title": "Pertahankan pembayaran di Thryftverse",
       "body": "Pembayaran di luar platform tidak dilindungi oleh Perlindungan Pembeli. Jika ini transaksi yang sah, selesaikan di aplikasi untuk tetap terlindungi.",
       "dismiss": "Tutup peringatan",
       "reportConversation": "Laporkan percakapan ini",
@@ -772,21 +772,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "Tidak ada produk yang tersedia",
-        "emptySubtitle": "Buat produk terlebih dahulu untuk memulai lelang.",
-        "emptyCta": "Buat produk",
-        "selectListingError": "Pilih produk untuk memulai lelang.",
-        "invalidStartingBid": "Masukkan harga awal penawaran yang valid.",
-        "invalidReserve": "Masukkan harga minimum yang valid.",
-        "reserveBelowBid": "Harga minimum harus sama atau lebih tinggi dari harga awal.",
-        "buyNowBelowBid": "Harga «Beli sekarang» harus lebih tinggi dari harga awal.",
-        "live": "Lelang sedang berlangsung sekarang.",
-        "scheduled": "Lelang berhasil dijadwalkan.",
-        "launchFailed": "Lelang gagal dimulai. Coba lagi."
-      }
-    },
     "checkout": {
       "title": "Checkout",
       "subtotal": "Subtotal",
@@ -862,24 +847,24 @@
     "wallet": {
       "depositPending": "Deposit tertunda {{amount}} 1ZE",
       "proceedsUnsettled": "Hasil belum selesai {{amount}} 1ZE",
-    "a11y": {
-      "activateEyeToReveal": "Aktifkan kontrol mata untuk menampilkan saldo yang dapat ditarik",
-      "addMoneyToWallet": "Tambah uang ke dompet Anda",
-      "convert1zeToFiat": "Konversi 1ZE ke mata uang fiat",
-      "opensAddMoneyFlow": "Membuka alur tambah uang",
-      "opensConvertScreen": "Membuka layar konversi",
-      "opensExternalBrowser": "Dibuka di browser eksternal",
-      "opensWithdrawFlow": "Membuka alur penarikan",
-      "pendingAttention": "Perlu perhatian: setoran {{deposit}} 1ZE, {{unsettled}} 1ZE hasil belum selesai",
-      "sellerEarnings": "Pendapatan penjual: {{available}} tersedia, {{pending}} tertunda",
-      "togglesPrivacy": "Mengubah privasi saldo dompet Anda",
-      "viewAllActivity": "Lihat semua aktivitas",
-      "viewAllWalletActivity": "Lihat semua aktivitas dompet",
-      "viewSafeguardingEvidence": "Lihat bukti pengamanan",
-      "viewSafeguardingTerms": "Lihat ketentuan pengamanan",
-      "viewSellerEarnings": "Lihat pendapatan penjual dan jadwal pencairan",
-      "withdrawFromWallet": "Tarik uang dari dompet Anda"
-    },
+      "a11y": {
+        "activateEyeToReveal": "Aktifkan kontrol mata untuk menampilkan saldo yang dapat ditarik",
+        "addMoneyToWallet": "Tambah uang ke dompet Anda",
+        "convert1zeToFiat": "Konversi 1ZE ke mata uang fiat",
+        "opensAddMoneyFlow": "Membuka alur tambah uang",
+        "opensConvertScreen": "Membuka layar konversi",
+        "opensExternalBrowser": "Dibuka di browser eksternal",
+        "opensWithdrawFlow": "Membuka alur penarikan",
+        "pendingAttention": "Perlu perhatian: setoran {{deposit}} 1ZE, {{unsettled}} 1ZE hasil belum selesai",
+        "sellerEarnings": "Pendapatan penjual: {{available}} tersedia, {{pending}} tertunda",
+        "togglesPrivacy": "Mengubah privasi saldo dompet Anda",
+        "viewAllActivity": "Lihat semua aktivitas",
+        "viewAllWalletActivity": "Lihat semua aktivitas dompet",
+        "viewSafeguardingEvidence": "Lihat bukti pengamanan",
+        "viewSafeguardingTerms": "Lihat ketentuan pengamanan",
+        "viewSellerEarnings": "Lihat pendapatan penjual dan jadwal pencairan",
+        "withdrawFromWallet": "Tarik uang dari dompet Anda"
+      },
       "title": "Dompet",
       "balance": "Saldo",
       "spendableNow": "Bisa dibelanjakan sekarang",
@@ -919,7 +904,36 @@
       "statusShipped": "Dikirim",
       "statusDelivered": "Terkirim",
       "statusCancelled": "Dibatalkan",
-      "statusRefunded": "Dikembalikan"
+      "statusRefunded": "Dikembalikan",
+      "holdBuyerUntil": "Barang ditahan hingga {{time}} — bayar sebelum itu untuk mempertahankan pesanan ini",
+      "holdBuyerLapsed": "Penahanan barang ini telah berakhir — dapat dilepaskan untuk pembeli lain",
+      "holdSellerUntil": "Dipesan untuk pembeli hingga {{time}}",
+      "holdSellerLapsed": "Penahanan pembeli telah berakhir — pesanan ini dapat dibatalkan",
+      "receipt": {
+        "nextTitle": "Langkah berikutnya",
+        "payBy": "Bayar sebelum",
+        "next": {
+          "pay": "Selesaikan pembayaran untuk mempertahankan pesanan ini",
+          "dispatch": "Penjual menyiapkan dan mengirim barang Anda",
+          "deliver": "Kurir mengantar ke alamat Anda",
+          "confirm_review": "Anda mengonfirmasi penerimaan dan dapat memberi ulasan"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Tidak ada produk yang tersedia",
+        "emptySubtitle": "Buat produk terlebih dahulu untuk memulai lelang.",
+        "emptyCta": "Buat produk",
+        "selectListingError": "Pilih produk untuk memulai lelang.",
+        "invalidStartingBid": "Masukkan harga awal penawaran yang valid.",
+        "invalidReserve": "Masukkan harga minimum yang valid.",
+        "reserveBelowBid": "Harga minimum harus sama atau lebih tinggi dari harga awal.",
+        "buyNowBelowBid": "Harga «Beli sekarang» harus lebih tinggi dari harga awal.",
+        "live": "Lelang sedang berlangsung sekarang.",
+        "scheduled": "Lelang berhasil dijadwalkan.",
+        "launchFailed": "Lelang gagal dimulai. Coba lagi."
+      }
     }
   },
   "myProfile": {
@@ -1218,7 +1232,7 @@
       "checkoutError": "Tidak dapat memulai checkout. Silakan coba lagi."
     },
     "share": {
-      "message": "Tonton siaran langsung {{sellerName}} di ThryftVerse",
+      "message": "Tonton siaran langsung {{sellerName}} di Thryftverse",
       "defaultSeller": "penjual ini"
     },
     "connecting": {
@@ -1334,7 +1348,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "Tanya ThryftVerse"
+      "title": "Tanya Thryftverse"
     },
     "demo": {
       "banner": "Pencocokan kata kunci — kami mengekstrak filter dari deskripsi Anda."
@@ -2057,7 +2071,9 @@
       "appleTokenMissing": "Token identitas Apple tidak ada",
       "appleFailed": "Masuk dengan Apple gagal: {{message}}",
       "googleFailed": "Masuk dengan Google gagal: {{message}}",
-      "magicLinkFailed": "Tautan ajaib gagal: {{message}}"
+      "magicLinkFailed": "Tautan ajaib gagal: {{message}}",
+      "rateLimited": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
+      "offline": "Anda sedang offline. Hubungkan ke internet lalu coba lagi."
     },
     "login": {
       "title": "Masuk",

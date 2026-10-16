@@ -1,5 +1,5 @@
 /**
- * Fraud detection system for the ThryftVerse marketplace.
+ * Fraud detection system for the Thryftverse marketplace.
  *
  * Provides real-time risk scoring for signup, listing, message, and
  * transaction events using device fingerprinting, velocity checks, IP

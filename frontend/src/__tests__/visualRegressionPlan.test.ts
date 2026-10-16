@@ -1,5 +1,5 @@
 /**
- * Visual regression test plan — ThryftVerse
+ * Visual regression test plan — Thryftverse
  *
  * This file is the canonical ownership gate for every visual regression
  * journey. Each planned screenshot test is asserted as an executable `it`

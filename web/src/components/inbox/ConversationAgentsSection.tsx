@@ -164,7 +164,7 @@ export function ConversationAgentsSection({
                 ? bot.commandHint
                 : bot.type === 'custom'
                   ? 'Your agent'
-                  : 'ThryftVerse agent'}
+                  : 'Thryftverse agent'}
               {' · '}
               {statusLabel(bot.status)}
             </span>

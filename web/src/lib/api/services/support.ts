@@ -172,7 +172,7 @@ function messageRole(e: ApiCaseEvent): SupportTicketMessage['role'] {
 function messageAuthorName(e: ApiCaseEvent): string | null {
   switch (e.actorRole) {
     case 'agent_ai':
-      return 'ThryftVerse Assistant';
+      return 'Thryftverse Assistant';
     case 'agent_human':
     case 'operator':
       return 'Support agent';

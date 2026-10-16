@@ -9,7 +9,7 @@
  *  hashes, no raw device fingerprints. */
 export interface SecuritySession {
   id: string;
-  /** Human device label ("ThryftVerse app — iPhone 15"). */
+  /** Human device label ("Thryftverse app — iPhone 15"). */
   deviceName: string;
   /** 'iOS' | 'Android' | 'Web' — drives the row icon. */
   platform: string;

@@ -456,7 +456,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
             session, and a single primary action. No step wizard, no capture
             tiles, no review summary. */}
         <Text style={styles.entryBody} maxFontSizeMultiplier={1.3}>
-          We need to confirm who you are before you can sell and trade on ThryftVerse.
+          We need to confirm who you are before you can sell and trade on Thryftverse.
         </Text>
 
         <View style={styles.fieldGroup}>

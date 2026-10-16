@@ -16,7 +16,6 @@ import {
   ScrollView,
   RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Reanimated, { FadeInUp } from 'react-native-reanimated';
@@ -36,6 +35,7 @@ import {
   CatalogImportError,
   type SourceCapabilityDTO,
   type CatalogSource } from '../services/catalogImportApi';
+import { AppIcon } from '../components/common/AppIcon';
 
 // ── Navigation param list (registered separately by the main agent) ──────────
 export type CatalogImportStackParamList = {
@@ -168,7 +168,7 @@ export default function CatalogImportStartScreen() {
       >
         {/* ── Hero — the hero IS the title ── */}
         <Reanimated.View entering={enter} style={styles.hero}>
-          <Text style={styles.heroTitle}>Bring your shop to ThryftVerse</Text>
+          <Text style={styles.heroTitle}>Bring your shop to Thryftverse</Text>
           <Text style={styles.heroSubtitle}>
             We prepare the drafts. You decide what goes live.
           </Text>
@@ -192,11 +192,7 @@ export default function CatalogImportStartScreen() {
                   Upload a CSV or export from your current platform. We’ll turn it into private drafts.
                 </Text>
               </View>
-              <Ionicons
-                name="chevron-forward"
-                size={Control.icon}
-                color={colors.textSecondary}
-              />
+              <AppIcon name="chevron-forward" size={Control.icon} color="textSecondary" accessible={false} />
             </AnimatedPressable>
           </Reanimated.View>
         )}
@@ -264,7 +260,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={styles.backHit}
     >
-      <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }

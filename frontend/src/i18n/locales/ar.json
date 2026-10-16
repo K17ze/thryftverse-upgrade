@@ -644,18 +644,18 @@
       "addAssistantDescription": "انشر مساعد AI في هذه الدردشة",
       "addAgent": "إضافة وكيل {{name}}",
       "alreadyAdded": "تمت إضافة {{name}} بالفعل",
-      "activeAgents_one": "{{name}} نشط. اضغط لإدارة الوكلاء.",
-      "activeAgents_two": "وكيلان نشيطان. اضغط لإدارة الوكلاء.",
-      "activeAgents_few": "{{count}} وكلاء نشطون. اضغط لإدارة الوكلاء.",
-      "activeAgents_many": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء.",
-      "activeAgents_other": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء.",
       "openManagement": "فتح إدارة الوكلاء",
       "activeOne": "{{name}} نشط. اضغط لإدارة الوكلاء.",
       "activeMany": "{{count}} وكلاء نشطون. اضغط لإدارة الوكلاء.",
       "activeShortOne": "{{name}} نشط",
       "activeShortMany": "{{count}} وكلاء نشطون",
       "retryDraft": "إعادة إرسال مسودة الوكيل",
-      "sendDraft": "إرسال مسودة الوكيل"
+      "sendDraft": "إرسال مسودة الوكيل",
+      "activeAgents_one": "{{name}} نشط. اضغط لإدارة الوكلاء.",
+      "activeAgents_two": "وكيلان نشيطان. اضغط لإدارة الوكلاء.",
+      "activeAgents_few": "{{count}} وكلاء نشطون. اضغط لإدارة الوكلاء.",
+      "activeAgents_many": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء.",
+      "activeAgents_other": "{{count}} وكيلًا نشطًا. اضغط لإدارة الوكلاء."
     },
     "suggestedReplies": {
       "title": "الردود المقترحة",
@@ -739,7 +739,7 @@
       "repeatBuyer_other": "لقد بعت لهذا المشتري {{count}} مرات في المجموع."
     },
     "safety": {
-      "title": "أبقِ المدفوعات على ThryftVerse",
+      "title": "أبقِ المدفوعات على Thryftverse",
       "body": "المدفوعات خارج المنصة غير مشمولة بحماية المشتري. إذا كانت هذه معاملة مشروعة، فأتممها في التطبيق لتبقى محمياً.",
       "dismiss": "تجاهل التحذير",
       "reportConversation": "الإبلاغ عن هذه المحادثة",
@@ -784,21 +784,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "لا توجد عروض متاحة",
-        "emptySubtitle": "أنشئ عرضًا أولًا لإطلاق مزاد.",
-        "emptyCta": "إنشاء عرض",
-        "selectListingError": "اختر عرضًا لإطلاق المزاد.",
-        "invalidStartingBid": "أدخل عطاء بداية صحيحًا.",
-        "invalidReserve": "أدخل سعرًا احتياطيًا صحيحًا.",
-        "reserveBelowBid": "يجب أن يكون السعر الاحتياطي مساويًا لعرض البداية أو أعلى منه.",
-        "buyNowBelowBid": "يجب أن يكون سعر «اشترِ الآن» أعلى من عطاء البداية.",
-        "live": "المزاد مباشر الآن.",
-        "scheduled": "تم جدولة المزاد بنجاح.",
-        "launchFailed": "تعذر إطلاق المزاد. حاول مرة أخرى."
-      }
-    },
     "checkout": {
       "title": "إتمام الشراء",
       "subtotal": "المجموع الفرعي",
@@ -874,24 +859,24 @@
     "wallet": {
       "depositPending": "إيداع {{amount}} 1ZE معلّق",
       "proceedsUnsettled": "عوائد غير مستقرة {{amount}} 1ZE",
-    "a11y": {
-      "activateEyeToReveal": "فعّل زر العين لإظهار رصيدك القابل للسحب",
-      "addMoneyToWallet": "إضافة أموال إلى المحفظة",
-      "convert1zeToFiat": "تحويل 1ZE إلى عملة ورقية",
-      "opensAddMoneyFlow": "يفتح تدفق إضافة الأموال",
-      "opensConvertScreen": "يفتح شاشة التحويل",
-      "opensExternalBrowser": "يفتح في متصفح خارجي",
-      "opensWithdrawFlow": "يفتح تدفق السحب",
-      "pendingAttention": "عناصر بحاجة إلى انتباه: إيداع {{deposit}} 1ZE، وعوائد غير مستقرة {{unsettled}} 1ZE",
-      "sellerEarnings": "أرباح البائع: {{available}} متاحة، {{pending}} معلّقة",
-      "togglesPrivacy": "يبدّل خصوصية رصيد المحفظة",
-      "viewAllActivity": "عرض كل النشاط",
-      "viewAllWalletActivity": "عرض كل نشاط المحفظة",
-      "viewSafeguardingEvidence": "عرض أدلة الحماية",
-      "viewSafeguardingTerms": "عرض شروط الحماية",
-      "viewSellerEarnings": "عرض أرباح البائع وجدول الإفراج",
-      "withdrawFromWallet": "سحب الأموال من المحفظة"
-    },
+      "a11y": {
+        "activateEyeToReveal": "فعّل زر العين لإظهار رصيدك القابل للسحب",
+        "addMoneyToWallet": "إضافة أموال إلى المحفظة",
+        "convert1zeToFiat": "تحويل 1ZE إلى عملة ورقية",
+        "opensAddMoneyFlow": "يفتح تدفق إضافة الأموال",
+        "opensConvertScreen": "يفتح شاشة التحويل",
+        "opensExternalBrowser": "يفتح في متصفح خارجي",
+        "opensWithdrawFlow": "يفتح تدفق السحب",
+        "pendingAttention": "عناصر بحاجة إلى انتباه: إيداع {{deposit}} 1ZE، وعوائد غير مستقرة {{unsettled}} 1ZE",
+        "sellerEarnings": "أرباح البائع: {{available}} متاحة، {{pending}} معلّقة",
+        "togglesPrivacy": "يبدّل خصوصية رصيد المحفظة",
+        "viewAllActivity": "عرض كل النشاط",
+        "viewAllWalletActivity": "عرض كل نشاط المحفظة",
+        "viewSafeguardingEvidence": "عرض أدلة الحماية",
+        "viewSafeguardingTerms": "عرض شروط الحماية",
+        "viewSellerEarnings": "عرض أرباح البائع وجدول الإفراج",
+        "withdrawFromWallet": "سحب الأموال من المحفظة"
+      },
       "title": "المحفظة",
       "balance": "الرصيد",
       "spendableNow": "متاح للإنفاق الآن",
@@ -931,7 +916,36 @@
       "statusShipped": "تم الشحن",
       "statusDelivered": "تم التوصيل",
       "statusCancelled": "ملغى",
-      "statusRefunded": "تم الاسترداد"
+      "statusRefunded": "تم الاسترداد",
+      "holdBuyerUntil": "المنتج محجوز حتى {{time}} — ادفع قبل ذلك للاحتفاظ بهذا الطلب",
+      "holdBuyerLapsed": "انتهت صلاحية حجزك لهذا المنتج — قد يُتاح لمشترين آخرين",
+      "holdSellerUntil": "محجوز للمشتري حتى {{time}}",
+      "holdSellerLapsed": "انتهت صلاحية حجز المشتري — قد يُلغى هذا الطلب",
+      "receipt": {
+        "nextTitle": "ما الخطوة التالية",
+        "payBy": "الدفع قبل",
+        "next": {
+          "pay": "أكمل الدفع للاحتفاظ بهذا الطلب",
+          "dispatch": "البائع يجهز منتجك ويرسله",
+          "deliver": "شركة الشحن توصله إلى عنوانك",
+          "confirm_review": "تؤكد الاستلام ويمكنك ترك تقييم"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "لا توجد عروض متاحة",
+        "emptySubtitle": "أنشئ عرضًا أولًا لإطلاق مزاد.",
+        "emptyCta": "إنشاء عرض",
+        "selectListingError": "اختر عرضًا لإطلاق المزاد.",
+        "invalidStartingBid": "أدخل عطاء بداية صحيحًا.",
+        "invalidReserve": "أدخل سعرًا احتياطيًا صحيحًا.",
+        "reserveBelowBid": "يجب أن يكون السعر الاحتياطي مساويًا لعرض البداية أو أعلى منه.",
+        "buyNowBelowBid": "يجب أن يكون سعر «اشترِ الآن» أعلى من عطاء البداية.",
+        "live": "المزاد مباشر الآن.",
+        "scheduled": "تم جدولة المزاد بنجاح.",
+        "launchFailed": "تعذر إطلاق المزاد. حاول مرة أخرى."
+      }
     }
   },
   "myProfile": {
@@ -1230,7 +1244,7 @@
       "checkoutError": "تعذّر بدء إتمام الشراء. يرجى المحاولة مرة أخرى."
     },
     "share": {
-      "message": "شاهد البث المباشر لـ {{sellerName}} على ThryftVerse",
+      "message": "شاهد البث المباشر لـ {{sellerName}} على Thryftverse",
       "defaultSeller": "هذا البائع"
     },
     "connecting": {
@@ -1350,7 +1364,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "اسأل ThryftVerse"
+      "title": "اسأل Thryftverse"
     },
     "demo": {
       "banner": "مطابقة الكلمات المفتاحية — نستخرج عوامل التصفية من وصفك."
@@ -2073,7 +2087,9 @@
       "appleTokenMissing": "رمز هوية Apple مفقود",
       "appleFailed": "فشل تسجيل الدخول عبر Apple: {{message}}",
       "googleFailed": "فشل تسجيل الدخول عبر Google: {{message}}",
-      "magicLinkFailed": "فشل رابط البريد: {{message}}"
+      "magicLinkFailed": "فشل رابط البريد: {{message}}",
+      "rateLimited": "محاولات كثيرة جدًا. انتظر لحظة ثم أعد المحاولة.",
+      "offline": "أنت غير متصل. اتصل بالإنترنت ثم أعد المحاولة."
     },
     "login": {
       "title": "تسجيل الدخول",

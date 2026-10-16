@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -22,8 +21,12 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCountdown } from '../data/tradeHub';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { openProductDetail } from '../platform/product/openProductDetail';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import type { ListingMediaDerivative } from '../contracts/listingMedia';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -35,19 +38,29 @@ interface FeedEvent {
   title: string;
   subtitle: string;
   image: string;
+  /** Canonical media placeholder/derivative fields carried from the
+   *  listing's `media[]` record — the card thumbnail renders through the
+   *  same blurhash → LQIP → focal → derivative pipeline as feed tiles. */
+  blurhash?: string | null;
+  lqip?: string | null;
+  focalPoint?: { x: number; y: number } | null;
+  derivatives?: ListingMediaDerivative[];
   meta: string;
   metaAccent?: boolean;
   routeId?: string;
   timestamp: number;
 }
 
+const EVENT_THUMB_SIZE = Space.xxl + Space.xl;
+
 function EventCard({ event, index }: { event: FeedEvent; index: number }) {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('pulseFeed');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const iconMap: Record<ActivityType, React.ComponentProps<typeof Ionicons>['name']> = {
+  const iconMap: Record<ActivityType, React.ComponentProps<typeof AppIcon>['name']> = {
     auction_live: 'flame-outline',
     fresh_drop: 'bag-handle-outline',
     price_drop: 'trending-down-outline',
@@ -72,15 +85,22 @@ function EventCard({ event, index }: { event: FeedEvent; index: number }) {
 
   return (
     <AnimatedPressable style={styles.card} onPress={handlePress} activeOpacity={0.92}>
-      <CachedImage uri={event.image} style={styles.cardImage} containerStyle={{ borderRadius: Radius.md }} contentFit="cover" />
+      <CachedImage
+        uri={event.image}
+        style={styles.cardImage}
+        containerStyle={{ borderRadius: Radius.md }}
+        contentFit="cover"
+        blurhash={event.blurhash ?? undefined}
+        previewUri={event.lqip ?? undefined}
+        focalPoint={event.focalPoint ?? undefined}
+        derivatives={event.derivatives}
+        downscaleWidth={EVENT_THUMB_SIZE}
+      />
       <View style={styles.cardContent}>
         <View style={styles.cardHeader}>
-          <Ionicons name={iconMap[event.type]} size={14} color={accentMap[event.type]} />
+          <AppIcon name={iconMap[event.type]} size={IconSize.xs} color={accentMap[event.type]} accessible={false} />
           <Text style={[styles.cardTypeLabel, { color: accentMap[event.type] }]}>
-            {event.type === 'auction_live' ? 'LIVE AUCTION'
-              : event.type === 'fresh_drop' ? 'FRESH DROP'
-                : event.type === 'price_drop' ? 'PRICE DROP'
-                  : 'SOLD'}
+            {t(`type.${event.type}`)}
           </Text>
         </View>
         <Text style={styles.cardTitle} numberOfLines={2}>{event.title}</Text>
@@ -99,7 +119,7 @@ function EventCard({ event, index }: { event: FeedEvent; index: number }) {
  */
 function PulseFeedSkeleton({ count = 5 }: { count?: number }) {
   const { colors } = useAppTheme();
-  const thumbSize = Space.xxl + Space.xl;
+  const thumbSize = EVENT_THUMB_SIZE;
   return (
     <View>
       {Array.from({ length: count }).map((_, i) => (
@@ -133,6 +153,7 @@ function PulseFeedSkeleton({ count = 5 }: { count?: number }) {
 export default function PulseFeedScreen() {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('pulseFeed');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { listings, isSyncing, refreshListings } = useBackendData();
@@ -153,9 +174,9 @@ export default function PulseFeedScreen() {
           id: `auction_${a.id}`,
           type: 'auction_live',
           title: a.title,
-          subtitle: `Current bid · ${formatFromFiat(a.currentBid, 'GBP')}`,
+          subtitle: t('event.currentBid', { bid: formatFromFiat(a.currentBid, 'GBP') }),
           image: a.image,
-          meta: `Ends ${formatCountdown(Math.max(0, endsAtMs - now))}`,
+          meta: t('event.endsIn', { time: formatCountdown(Math.max(0, endsAtMs - now)) }),
           metaAccent: true,
           routeId: a.listingId,
           timestamp: endsAtMs });
@@ -171,12 +192,17 @@ export default function PulseFeedScreen() {
       })
       .slice(0, 10);
     recent.forEach((l) => {
+      const primaryMedia = l.media?.[0];
       items.push({
         id: `drop_${l.id}`,
         type: 'fresh_drop',
-        title: l.title ?? 'New Listing',
-        subtitle: l.brand ?? 'ThryftVerse',
-        image: l.images?.[0] ?? '',
+        title: l.title ?? t('event.newListing'),
+        subtitle: l.brand ?? 'Thryftverse',
+        image: primaryMedia?.uri ?? l.images?.[0] ?? '',
+        blurhash: primaryMedia?.blurhash ?? null,
+        lqip: primaryMedia?.lqip ?? null,
+        focalPoint: primaryMedia?.focalPoint ?? null,
+        derivatives: primaryMedia?.derivatives,
         meta: formatFromFiat(l.price, 'GBP'),
         routeId: l.id,
         timestamp: l.createdAt ? Date.parse(l.createdAt) : now });
@@ -188,13 +214,18 @@ export default function PulseFeedScreen() {
       .slice(0, 6)
       .forEach((l) => {
         const dropPct = Math.round(((l.originalPrice! - l.price) / l.originalPrice!) * 100);
+        const primaryMedia = l.media?.[0];
         items.push({
           id: `drop_${l.id}_price`,
           type: 'price_drop',
-          title: l.title ?? 'Item',
-          subtitle: l.brand ?? 'ThryftVerse',
-          image: l.images?.[0] ?? '',
-          meta: `Down ${dropPct}% · Now ${formatFromFiat(l.price, 'GBP')}`,
+          title: l.title ?? t('event.item'),
+          subtitle: l.brand ?? 'Thryftverse',
+          image: primaryMedia?.uri ?? l.images?.[0] ?? '',
+          blurhash: primaryMedia?.blurhash ?? null,
+          lqip: primaryMedia?.lqip ?? null,
+          focalPoint: primaryMedia?.focalPoint ?? null,
+          derivatives: primaryMedia?.derivatives,
+          meta: t('event.priceDropMeta', { pct: dropPct, price: formatFromFiat(l.price, 'GBP') }),
           metaAccent: true,
           routeId: l.id,
           timestamp: now - 3600000, // Approximate recent
@@ -204,7 +235,7 @@ export default function PulseFeedScreen() {
     // Sort by recency
     items.sort((a, b) => b.timestamp - a.timestamp);
     return items;
-  }, [customAuctions, listings, now, formatFromFiat, currencyCode]);
+  }, [customAuctions, listings, now, formatFromFiat, currencyCode, t]);
 
   const renderEventCard = useCallback(
     ({ item, index }: { item: FeedEvent; index: number }) => (
@@ -217,7 +248,7 @@ export default function PulseFeedScreen() {
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Pulse Feed" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
       >
         <View style={styles.scrollContent}>
           {isOffline && <OfflineBanner onRetry={refreshListings} />}
@@ -231,15 +262,15 @@ export default function PulseFeedScreen() {
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Pulse Feed" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
       >
         {isOffline && <OfflineBanner onRetry={refreshListings} />}
         <EmptyState
           icon="pulse-outline"
-          title="The marketplace is quiet"
-          subtitle="Check back soon for live auctions, fresh drops and recent sales."
-          ctaLabel="Browse All"
-          onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+          title={t('empty.title')}
+          subtitle={t('empty.subtitle')}
+          ctaLabel={t('empty.browseAll')}
+          onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: t('empty.browseAll') })}
         />
       </FlagshipScreen>
     );
@@ -248,7 +279,7 @@ export default function PulseFeedScreen() {
   return (
     <FlagshipScreen
       scrollEnabled={false}
-      header={<FlagshipHeader title="Pulse Feed" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
     >
       {isOffline && <OfflineBanner onRetry={refreshListings} />}
       <FlashList

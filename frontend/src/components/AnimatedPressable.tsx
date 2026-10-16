@@ -50,7 +50,7 @@ const AnimatedNativePressable = Reanimated.createAnimatedComponent(Pressable);
 const DEFAULT_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 /**
- * AnimatedPressable — the canonical pressable surface for ThryftVerse.
+ * AnimatedPressable — the canonical pressable surface for Thryftverse.
  *
  * Every tap feels native via:
  *   - asymmetric spring-based scale feedback (0.97–0.985 per AGENTS §17, §27.9):

@@ -1092,7 +1092,7 @@ export const registerCreatorPublicationRoutes = ({
   const c2paBodySchema = z.object({
     manifest: z.record(z.unknown()),
     specVersion: z.string().default('2.4'),
-    claimGenerator: z.string().default('ThryftVerse'),
+    claimGenerator: z.string().default('Thryftverse'),
     source: z.enum(['platform', 'imported', 'third_party']).default('platform'),
     assertionTypes: z.array(z.string()).default([]),
     hasAiDisclosure: z.boolean().default(false),

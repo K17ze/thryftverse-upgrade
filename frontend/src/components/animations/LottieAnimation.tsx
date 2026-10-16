@@ -73,7 +73,7 @@ export interface LottieAnimationProps {
 }
 
 /**
- * LottieAnimation — the reusable Lottie wrapper for ThryftVerse.
+ * LottieAnimation — the reusable Lottie wrapper for Thryftverse.
  *
  * Features:
  *   - Hardware acceleration via `renderMode="HARDWARE"` + `hardwareAccelerationAndroid`

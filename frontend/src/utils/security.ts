@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 
 /**
- * Security utilities for ThryftVerse.
+ * Security utilities for Thryftverse.
  *
  * OWASP Mobile Top 10 (2024) coverage:
  *  - M4: Insecure Communication → see sslPinning.ts

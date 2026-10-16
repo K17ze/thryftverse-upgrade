@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -68,7 +68,16 @@ export default function OnboardingScreen() {
   // "Try again" that would loop on a prompt the OS will never re-show.
   const [canAskAgain, setCanAskAgain] = useState(true);
 
+  // Completion is one-shot: "Skip" stays tappable while the permission
+  // request is in flight, and the AppState re-check can also resolve — all
+  // three paths funnel here, so a second invocation must not double-track
+  // the funnel event or push a second navigation.
+  const completedRef = useRef(false);
   const finishOnboarding = useCallback(() => {
+    if (completedRef.current) {
+      return;
+    }
+    completedRef.current = true;
     markOnboardingComplete();
     track('onboarding_completed');
     trackFunnelStep('signup', 'onboarding_completed');
@@ -145,7 +154,7 @@ export default function OnboardingScreen() {
         style={[styles.wordmark, { color: colors.textPrimary }]}
         maxFontSizeMultiplier={1.3}
       >
-        ThryftVerse
+        Thryftverse
       </Text>
 
       {isOffline && (
@@ -239,7 +248,7 @@ export default function OnboardingScreen() {
             scaleValue={0.97}
             hapticFeedback="light"
             accessibilityLabel="Get started"
-            accessibilityHint="Continue to personalisation and start using ThryftVerse"
+            accessibilityHint="Continue to personalisation and start using Thryftverse"
             accessibilityRole="button"
           >
             {isRequestingPermission ? (

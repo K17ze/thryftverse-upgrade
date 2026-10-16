@@ -644,15 +644,15 @@
       "addAssistantDescription": "Implante um assistente AI neste chat",
       "addAgent": "Adicionar agente {{name}}",
       "alreadyAdded": "{{name}} já adicionado",
-      "activeAgents_one": "{{name}} está ativo. Toque para gerenciar os agentes.",
-      "activeAgents_other": "{{count}} agentes estão ativos. Toque para gerenciar os agentes.",
       "openManagement": "Abrir gerenciamento de agentes",
       "activeOne": "{{name}} está ativo. Toque para gerenciar agentes.",
       "activeMany": "{{count}} agentes estão ativos. Toque para gerenciar agentes.",
       "activeShortOne": "{{name}} ativo",
       "activeShortMany": "{{count}} agentes ativos",
       "retryDraft": "Tentar enviar rascunho do agente novamente",
-      "sendDraft": "Enviar rascunho do agente"
+      "sendDraft": "Enviar rascunho do agente",
+      "activeAgents_one": "{{name}} está ativo. Toque para gerenciar os agentes.",
+      "activeAgents_other": "{{count}} agentes estão ativos. Toque para gerenciar os agentes."
     },
     "suggestedReplies": {
       "title": "Respostas sugeridas",
@@ -730,7 +730,7 @@
       "repeatBuyer_other": "Você vendeu para este comprador {{count}} vezes."
     },
     "safety": {
-      "title": "Mantenha os pagamentos no ThryftVerse",
+      "title": "Mantenha os pagamentos no Thryftverse",
       "body": "Pagamentos fora da plataforma não são cobertos pela Proteção ao Comprador. Se esta for uma transação legítima, conclua-a no app para permanecer protegido.",
       "dismiss": "Dispensar aviso",
       "reportConversation": "Denunciar esta conversa",
@@ -775,21 +775,6 @@
     }
   },
   "commerce": {
-    "auction": {
-      "create": {
-        "emptyTitle": "Nenhum anúncio disponível",
-        "emptySubtitle": "Crie um anúncio antes de iniciar um leilão.",
-        "emptyCta": "Criar anúncio",
-        "selectListingError": "Selecione um anúncio para iniciar o leilão.",
-        "invalidStartingBid": "Insira um lance inicial válido.",
-        "invalidReserve": "Insira um preço reserva válido.",
-        "reserveBelowBid": "O preço reserva deve ser igual ou superior ao lance inicial.",
-        "buyNowBelowBid": "O preço «Comprar agora» deve ser superior ao lance inicial.",
-        "live": "O leilão está ao vivo agora.",
-        "scheduled": "Leilão agendado com sucesso.",
-        "launchFailed": "Não foi possível iniciar o leilão. Tente novamente."
-      }
-    },
     "checkout": {
       "title": "Finalizar compra",
       "subtotal": "Subtotal",
@@ -865,24 +850,24 @@
     "wallet": {
       "depositPending": "Depósito de {{amount}} 1ZE pendente",
       "proceedsUnsettled": "{{amount}} 1ZE não liquidados",
-    "a11y": {
-      "activateEyeToReveal": "Ative o controle de olho para mostrar seu saldo disponível",
-      "addMoneyToWallet": "Adicionar dinheiro à sua carteira",
-      "convert1zeToFiat": "Converter 1ZE em moeda fiduciária",
-      "opensAddMoneyFlow": "Abre o fluxo de adição de dinheiro",
-      "opensConvertScreen": "Abre a tela de conversão",
-      "opensExternalBrowser": "Abre em um navegador externo",
-      "opensWithdrawFlow": "Abre o fluxo de saque",
-      "pendingAttention": "Atenção pendente: depósito de {{deposit}} 1ZE, {{unsettled}} 1ZE não liquidados",
-      "sellerEarnings": "Ganhos do vendedor: {{available}} disponível, {{pending}} pendente",
-      "togglesPrivacy": "Alterna a privacidade do saldo da sua carteira",
-      "viewAllActivity": "Ver toda a atividade",
-      "viewAllWalletActivity": "Ver toda a atividade da carteira",
-      "viewSafeguardingEvidence": "Ver a evidência de proteção",
-      "viewSafeguardingTerms": "Ver os termos de proteção",
-      "viewSellerEarnings": "Ver ganhos do vendedor e o calendário de liberação",
-      "withdrawFromWallet": "Sacar dinheiro da sua carteira"
-    },
+      "a11y": {
+        "activateEyeToReveal": "Ative o controle de olho para mostrar seu saldo disponível",
+        "addMoneyToWallet": "Adicionar dinheiro à sua carteira",
+        "convert1zeToFiat": "Converter 1ZE em moeda fiduciária",
+        "opensAddMoneyFlow": "Abre o fluxo de adição de dinheiro",
+        "opensConvertScreen": "Abre a tela de conversão",
+        "opensExternalBrowser": "Abre em um navegador externo",
+        "opensWithdrawFlow": "Abre o fluxo de saque",
+        "pendingAttention": "Atenção pendente: depósito de {{deposit}} 1ZE, {{unsettled}} 1ZE não liquidados",
+        "sellerEarnings": "Ganhos do vendedor: {{available}} disponível, {{pending}} pendente",
+        "togglesPrivacy": "Alterna a privacidade do saldo da sua carteira",
+        "viewAllActivity": "Ver toda a atividade",
+        "viewAllWalletActivity": "Ver toda a atividade da carteira",
+        "viewSafeguardingEvidence": "Ver a evidência de proteção",
+        "viewSafeguardingTerms": "Ver os termos de proteção",
+        "viewSellerEarnings": "Ver ganhos do vendedor e o calendário de liberação",
+        "withdrawFromWallet": "Sacar dinheiro da sua carteira"
+      },
       "title": "Carteira",
       "balance": "Saldo",
       "spendableNow": "Disponível agora",
@@ -922,7 +907,36 @@
       "statusShipped": "Enviado",
       "statusDelivered": "Entregue",
       "statusCancelled": "Cancelado",
-      "statusRefunded": "Reembolsado"
+      "statusRefunded": "Reembolsado",
+      "holdBuyerUntil": "Item reservado até {{time}} — pague antes para manter este pedido",
+      "holdBuyerLapsed": "Sua reserva deste item expirou — pode ser liberada para outros compradores",
+      "holdSellerUntil": "Reservado para o comprador até {{time}}",
+      "holdSellerLapsed": "A reserva do comprador expirou — este pedido pode ser cancelado",
+      "receipt": {
+        "nextTitle": "O que acontece a seguir",
+        "payBy": "Pagar até",
+        "next": {
+          "pay": "Conclua o pagamento para manter este pedido",
+          "dispatch": "O vendedor prepara e envia o seu item",
+          "deliver": "A transportadora entrega no seu endereço",
+          "confirm_review": "Confirma a receção e pode deixar uma avaliação"
+        }
+      }
+    },
+    "auction": {
+      "create": {
+        "emptyTitle": "Nenhum anúncio disponível",
+        "emptySubtitle": "Crie um anúncio antes de iniciar um leilão.",
+        "emptyCta": "Criar anúncio",
+        "selectListingError": "Selecione um anúncio para iniciar o leilão.",
+        "invalidStartingBid": "Insira um lance inicial válido.",
+        "invalidReserve": "Insira um preço reserva válido.",
+        "reserveBelowBid": "O preço reserva deve ser igual ou superior ao lance inicial.",
+        "buyNowBelowBid": "O preço «Comprar agora» deve ser superior ao lance inicial.",
+        "live": "O leilão está ao vivo agora.",
+        "scheduled": "Leilão agendado com sucesso.",
+        "launchFailed": "Não foi possível iniciar o leilão. Tente novamente."
+      }
     }
   },
   "myProfile": {
@@ -1221,7 +1235,7 @@
       "checkoutError": "Não foi possível iniciar a finalização. Tente novamente."
     },
     "share": {
-      "message": "Assista à transmissão ao vivo de {{sellerName}} no ThryftVerse",
+      "message": "Assista à transmissão ao vivo de {{sellerName}} no Thryftverse",
       "defaultSeller": "este vendedor"
     },
     "connecting": {
@@ -1338,7 +1352,7 @@
   },
   "conversationalSearch": {
     "header": {
-      "title": "Pergunte ao ThryftVerse"
+      "title": "Pergunte ao Thryftverse"
     },
     "demo": {
       "banner": "Correspondência de palavras-chave — extraímos filtros da sua descrição."
@@ -2061,7 +2075,9 @@
       "appleTokenMissing": "Token de identidade da Apple ausente",
       "appleFailed": "Falha ao entrar com a Apple: {{message}}",
       "googleFailed": "Falha ao entrar com o Google: {{message}}",
-      "magicLinkFailed": "O link mágico falhou: {{message}}"
+      "magicLinkFailed": "O link mágico falhou: {{message}}",
+      "rateLimited": "Demasiadas tentativas. Aguarde um momento e tente novamente.",
+      "offline": "Você está offline. Conecte-se à internet e tente novamente."
     },
     "login": {
       "title": "Entrar",

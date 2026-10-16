@@ -159,7 +159,7 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
         ) : (
           <SettingsSection
             title="Sign-in methods"
-            description={`Manage the third-party accounts you use to sign in. Unlink an account as long as you have another way to access your ThryftVerse account.\n${accounts.length > 0 ? `${accounts.length} connected account${accounts.length !== 1 ? 's' : ''}` : 'Email and password'}`}
+            description={`Manage the third-party accounts you use to sign in. Unlink an account as long as you have another way to access your Thryftverse account.\n${accounts.length > 0 ? `${accounts.length} connected account${accounts.length !== 1 ? 's' : ''}` : 'Email and password'}`}
           >
             {/* Email/password status is server-sourced (`hasPassword`). There
                 is no add-password route — ChangePassword requires a current

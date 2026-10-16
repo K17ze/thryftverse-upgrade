@@ -1,7 +1,7 @@
 /**
  * Galleria API — editorial discovery & curated collection layer
  *
- * This service provides the data contract for the ThryftVerse Galleria — a
+ * This service provides the data contract for the Thryftverse Galleria — a
  * premium editorial discovery surface for Co-Own assets and curated
  * collections.
  *
@@ -185,7 +185,7 @@ const MOCK_EDITORIALS: GalleriaEditorial[] = [
     content: [
       'In 2026, the collectibles market has undergone a quiet revolution. The objects themselves — watches, bags, sculptures — have not changed. What has changed is how we value the story they carry.',
       'Provenance, once the domain of auction houses and museum catalogues, has become the single most important factor in price discovery for heritage assets. A watch with a documented service history and original papers commands a premium that can exceed the intrinsic value of its materials by a factor of ten.',
-      'ThryftVerse Co-Own was built on this principle. When you co-own a fraction of a heritage piece, you are not buying a share of metal and leather. You are buying a share of its story — its documented chain of custody, its cultural significance, its place in a lineage of craft.',
+      'Thryftverse Co-Own was built on this principle. When you co-own a fraction of a heritage piece, you are not buying a share of metal and leather. You are buying a share of its story — its documented chain of custody, its cultural significance, its place in a lineage of craft.',
       'The Galleria is where these stories are told. Each collection is curated not by an algorithm, but by a person who has spent years studying a category. Each editorial piece is written by someone who has held the object, read its history, and understood its context.',
       'This is the difference between discovery and curation. Discovery shows you everything. Curation shows you what matters.',
     ],

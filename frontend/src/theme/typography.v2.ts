@@ -208,7 +208,7 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   // ── Editorial serif accents — Playfair Display ──
   // Used sparingly for auction lot titles, editorial section headers,
   // "Discover" module headers, seller profile names. Distinguishes
-  // ThryftVerse from generic AI marketplace UIs (+13% perceived quality).
+  // Thryftverse from generic AI marketplace UIs (+13% perceived quality).
   editorialDisplay: {
     role: 'editorialDisplay',
     size: 28,

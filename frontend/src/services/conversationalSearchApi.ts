@@ -1,7 +1,7 @@
 /**
  * Conversational Search API — natural-language search service
  *
- * This service provides the data contract for ThryftVerse conversational /
+ * This service provides the data contract for Thryftverse conversational /
  * natural-language search.
  *
  * The service calls the real backend (`POST /search/conversational`). The
@@ -29,7 +29,7 @@ export interface SearchFilters {
   categories?: string[];
   /** Sizes mentioned (e.g. "9", "M", "32"). */
   sizes?: string[];
-  /** Condition keywords mapped to ThryftVerse condition values. */
+  /** Condition keywords mapped to Thryftverse condition values. */
   conditions?: string[];
   /** Price range in GBP. */
   priceRange?: { min?: number; max?: number };

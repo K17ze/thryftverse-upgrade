@@ -1,5 +1,5 @@
 /**
- * E2E smoke test plan — ThryftVerse
+ * E2E smoke test plan — Thryftverse
  *
  * This file is the canonical ownership gate for every critical user journey.
  * Each journey is asserted as an executable `it` (not a `it.todo`) that

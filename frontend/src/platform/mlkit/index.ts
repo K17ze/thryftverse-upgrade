@@ -1,5 +1,5 @@
 /**
- * MLKit platform module — on-device ML capabilities for ThryftVerse.
+ * MLKit platform module — on-device ML capabilities for Thryftverse.
  *
  * Barrel export for all MLKit hooks, overlay components, and types.
  *

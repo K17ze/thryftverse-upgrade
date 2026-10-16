@@ -170,7 +170,7 @@ export function PaymentMethodsView() {
           }
           subtitle={
             providerUnavailable
-              ? 'Cards are added and managed through secure tokenisation in the ThryftVerse app — saved cards still work on web checkout.'
+              ? 'Cards are added and managed through secure tokenisation in the Thryftverse app — saved cards still work on web checkout.'
               : 'Check your connection and try again.'
           }
           actionLabel={providerUnavailable ? undefined : 'Try again'}
@@ -183,7 +183,7 @@ export function PaymentMethodsView() {
           title="No payment methods"
           subtitle={
             mode === 'live'
-              ? 'Cards are added through secure tokenisation in the ThryftVerse app — anything you save appears here.'
+              ? 'Cards are added through secure tokenisation in the Thryftverse app — anything you save appears here.'
               : 'Add a card for faster checkout.'
           }
           actionLabel="Add card"
@@ -222,7 +222,7 @@ export function PaymentMethodsView() {
       <SettingsSection title="Preferences">
         <SettingsRow
           label="Use wallet balance first"
-          subtitle="Apply your ThryftVerse balance before charging a card"
+          subtitle="Apply your Thryftverse balance before charging a card"
           trailing={
             <Switch
               checked={useBalanceFirst}

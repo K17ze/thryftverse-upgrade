@@ -192,7 +192,7 @@ export function usePdpMarketEvidence(listing: Listing | null | undefined): PdpMa
 // ── Public bid/ask market book ───────────────────────────────────────────────
 //
 // GET /listings/:id/market — the per-listing market book (W27-B). There is
-// no repeatable-SKU catalogue to aggregate across (ThryftVerse listings are
+// no repeatable-SKU catalogue to aggregate across (Thryftverse listings are
 // one-offs), so the book is the honest per-item equivalent: the current ask,
 // the public bid side (live auction aggregate + a count-only read of open
 // private offers), and the listing's own sale history.
