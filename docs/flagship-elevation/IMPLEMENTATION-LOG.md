@@ -5025,3 +5025,76 @@ journey's translation pass is a unit of work, not one sentence at a time.
    561 other paths differing from HEAD.
 6. A device pass on this journey in en, ar and ja: the retention rows, the export screen, the feed banner
    from round 53, the age gate, and the launcher label.
+
+## 16 October 2026 — round 61: four surfaces were writing the same away notice by hand, and three of them had no way to say it in another language
+
+### What the reference products actually ship (read from the pulled APKs, not from memory)
+
+`​.flagship/oct13-rea/com.ebay.mobile/strings-dump.tsv` carries a complete vocabulary for this feature:
+
+| key | shipped string | what it tells us |
+| --- | --- | --- |
+| `seller_hub_settings_preferences_time_away` | "Time Away" | the control lives in the seller hub's preferences, where a seller looking for it will find it |
+| `time_away_title` / `time_away_start_date_field` / `time_away_end_date_field` | "Time away", "Start date", "End date" | the pause is scheduled as a **range**, and each field is named as its own control |
+| `sell_landing_vacation_setting_title` / `sell_landing_vacation_setting_body` | "You've scheduled time away", "%1$s – %2$s" | saving the schedule produces a **confirmation** on the seller's landing surface, with the range shown back |
+| `sell_landing_vacation_setting_button` | "Update time away" | reversibility stated as a verb on the landing surface, not hidden inside the sheet |
+| `time_away_load_failed` / `time_away_mutation_failed` | "Unable to load schedule data. Please try again." / "An error occurred while updating your schedule. Please try again." | read failure and write failure are separate sentences, each with the recovery named |
+
+`​.flagship/oct13-rea/com.depop/strings-dump.tsv`: `seller_hub_vacation_mode` = "Vacation mode", `vacation_mode_sub_header` = "Vacation mode", plus a dedicated `res/drawable/ic_sellerhub_vacation_mode.xml` illustration — Depop ships it as a first-class seller-hub entry with its own icon, not as a settings row.
+
+Etsy's Seller Handbook page for its equivalent returned HTTP 403 to a plain fetch (JS-gated), so nothing is claimed from it.
+
+### What was actually wrong here
+
+1. **The buyer-facing away notice was written by hand in three committed files.** `components/userprofile/UserProfileHeader.tsx:143-152` ("This shop is on holiday", its default body, and `Back {date}` built with `formatShortDate`), `components/commerce/detail/CommerceActionDock.tsx:217-223` ("Seller away", "Listings are paused — back X", "Listings are paused until the seller returns") and `components/commerce/detail/CommerceTrustDossier.tsx:59-61` ("Seller away — back X", "Seller away — shop paused"). None of the three had a translation hook — the dock imported the module-level `t` from `src/i18n` for its other rows and the other two had no `t` at all. In thirteen locales a buyer reads English here whatever language the app is in. The gate reports this class as *absent lookup*: it cannot be caught by a usage gate, because there is no lookup to check.
+2. **A fourth copy of the same notice sat in the seller's own preview.** `components/myprofile/AwayModeSheet.tsx` renders "What buyers see" and mirrored those sentences as its own keys. Its docblock says the preview mirrors `UserProfileHeader` "so the preview can never drift into a fabricated promise" — but mirroring by retyping is how drift happens.
+3. **The away-mode controls had no copy at all.** 26 lookups (19 in `AwayModeSheet.tsx`, 5 in `AwayModeBanner.tsx`, 1 in `MyProfileScreen.tsx`, 1 in `PrivacySettingsScreen.tsx`) resolved to nothing, so the sheet's title rendered as the string `holiday.sheet.title`. `frontend/src/__tests__/awayModeOwnerSurface.test.tsx` — which mocks `useAppTranslation` against the real `en.json` and is documented as failing on missing keys — had **6 red tests** for exactly this reason.
+4. The two remaining red-capable cases are a **namespace mismatch**, not missing copy: `components/commerce/detail/SellerInfoCard.tsx` reaches `[listing, common]` and asks for `detail.sellerAway` / `detail.sellerAwayBack`; `components/itemdetail/ItemDetailTrustBlock.tsx` asks for seven `detail.trust.*` keys and `detail` is not a namespace the app has (48 namespaces: `common, home, feed, share, browse, filters, search, settings, profile, listing, messaging, offers, commerce, myProfile, …, ageGate`).
+
+### What shipped — `1845094d`, 5 files, +221/−9
+
+- **One buyer-facing group**: `common.awayMode` — `shopOnHoliday`, `awayDefaultMessage`, `backOn` (`{{date}}`), `dockBadge`, `dockPausedWithDate`, `dockPausedNoDate`, `dossierPausedWithDate`, `dossierPausedNoDate`. `useAppTranslation` loads `[namespace, 'common']`, so every hook in the app can reach it, and the sentences are the ones those files already displayed — a refactor that changes what nobody sees.
+- **The owner-side vocabulary**, authored from `backend/api/src/lib/sellerAway.ts` rather than from what settings screens usually say. That file is the single source of truth: a hard pause; `POST /orders` and `POST /listings/:id/offers` reject new purchase intent with 409 `SELLER_AWAY`; already-paid orders keep their `paid_at + ship_within_days` deadline ("going away does not excuse orders already sold (same rule as eBay Time Away)"); effective-away is `holiday_mode AND (until IS NULL OR until > now)`, so **a published return date expires the pause at read time** and no sweep job exists. Therefore: `holiday.sheet.toggleSubtitle` = "Your listings are paused and your shop is hidden. Buyers can't place new orders and can't send offers until you resume — orders already sold are still due."; `holiday.sheet.statusEnded` = "Your return date passed — your shop is live again and buyers can purchase as usual."; `holiday.sheet.returnDateEmpty` = "Optional. Your shop stays paused until you turn holiday mode off."; `holiday.saveFailed` = "Couldn't save that change. Your shop is unchanged." 22 keys in `myProfile.holiday` / `myProfile.accessibility`, deliberately left under `myProfile` because that is the namespace their call sites already reach.
+- **Two duplicated rows deleted** (`holiday.sheet.buyersPausedTitle`, `…buyersPausedDefault`) so the preview asks for `common:awayMode.shopOnHoliday` / `…awayDefaultMessage` / `…backOn` — the same keys the buyer surfaces ask for. A preview that reads the real copy cannot promise something the buyer never sees.
+- **`frontend/src/__tests__/awayModeCopyOwnership.test.ts`** (new): asserts every away-mode key asked for by the committed surfaces resolves in a reachable catalogue; asserts the three buyer surfaces read only `common:awayMode.*`; asserts none of them still contains a hand-written away sentence *outside comments*; pins the buyer wording to the strings those files held before the move, so rewording a buyer-facing notice becomes a decision rather than a side effect of a refactor; and asserts the owner namespace no longer keeps a second copy.
+
+### Measurements
+
+- `awayModeOwnerSurface.test.tsx`: **6 failing → 20 passing** in that file; **51 green across 4 files** with `sellerAwaySurfaces`, `awayModeCopyOwnership` and `commerceDetailRuntime`; **213 green across 8 files** including `dataPrivacyJourneyContract`, `dataExportCopyContract`, `pluralFormCompleteness`, `settingsRouteLedger`.
+- Usage gate: **dead lookups 74 → 48**, with no away-mode entry left. Resolvable keys 7297 → 7303 (30 added, 2 removed). The gate's own caveat still applies: it measures the working tree, and 749 paths differ from HEAD.
+- Post-commit proof (`.flagship/w86/verify-commit.mjs`): HEAD catalogue 5044 → **5074 leaves = exactly +30**; nothing of mine left uncommitted; the 21 keys still only in the working tree belong to another lane (`photoEnhance.compareView.*` ×20, `common.mediaUpload.processing`).
+- `eslint` exit 0, 0 errors on every file I touched. `check:residue`, `check:icons` and `a11y:gate` (83/83 icon-or-media-only elements labelled, 0 missing) exit 0.
+- **Frontend typecheck reports 6 errors, none in a file this change touched** — `src/creator/core/recovery/recoveryMediaIdentity.test.ts`, `src/creator/poster/posterToolRailConfig.ts` ×2, `src/utils/mediaUploadAsset.ts`, `src/creator/look/composer/LookComposerWorkspace.tsx`, `src/creator/preview/__tests__/PreviewGhostLoading.test.tsx`. The known `AIPhotoEnhancementScreen.tsx(563,21)` error disappeared during this round and five new ones appeared, so the foreign baseline moved while I worked; that is another lane's in-flight work, reported rather than silenced.
+- **`check:brand` now exits 1** on `src/creator/core/recovery/recoveryExitGuard.ts:7` ("ThryftVerse" in a comment) — an untracked file from another lane, not mine, and not fixed by me so that its owner can decide.
+- Locale parity: 41,236 → **41,308** (+72 = +8 keys × 12 locales − 2 removed keys × 12). Across this round's copy work, 30 English leaves and therefore 360 untranslated rows are attributable to me; the rows are named in the parity report. English-only copy is acceptable only when that cost is measured and attributed, and it is.
+
+### Design rules this round wrote down
+
+- A sentence four surfaces read belongs in `common`, not in four namespaces. `common:awayMode.backOn` is one phrase; a "distinct namespace only when meaning differs" test decided it.
+- A refactor of shipped copy must be provably not a rewrite: the buyer sentences are pinned in the test at their pre-change values, and `sellerAwaySurfaces.test.tsx` — which renders the real components with the real i18n and asserts the text on screen — passes unchanged.
+- Comment text is not copy. A guard that bans phrases must strip comments first: `CommerceActionDock.tsx:200` is `// ── Seller away — shop paused ──`, a section header describing the code under it.
+- Mechanical file surgery needs idempotence. Anchors of the form "insert a line after this line" match the line they just added, so re-running added a duplicate `import` and a duplicate `const { t: tt }` — three times in `UserProfileHeader.tsx`. A duplicate `const` in one scope is a TypeScript error; it was caught and removed (`duplicateLinesRemoved: 4 / 2 / 2`) before anything was measured.
+- A test must only depend on what its own commit guarantees. The first version of `awayModeCopyOwnership.test.ts` read `AwayModeSheet.tsx`, which is untracked; at HEAD it would have thrown ENOENT and its counts would have depended on another lane's uncommitted work. It was cut back to the three surfaces this commit wires, with the preview documented instead of asserted.
+
+### What this round did not verify
+
+- No device pass. Nothing here says how the longer `toggleSubtitle` sentence wraps inside `SettingsRow`'s fixed layout, or how the longer status line sits under `AwayModeSheet`'s header.
+- The away-mode sheet and banner belong to another lane and are **not committed**: `components/myprofile/AwayModeSheet.tsx`, `components/myprofile/awayMode.ts` and `__tests__/awayModeOwnerSurface.test.tsx` are untracked, `AwayModeBanner.tsx` is modified and uncommitted. Some of the keys authored here have no caller at HEAD — `screens/PrivacySettingsScreen.tsx:213,237` does call `holiday.sheet.statusEnded`, so at least one does. The six tests that were red pass in the working tree, not in HEAD.
+- The away notice has never been observed on a device, and the backend has not been run against it: nothing here confirms `SELLER_AWAY` actually reaches the buyer-facing surfaces from a live server.
+- Whether `holidayModeUntil` cleared by the backend (not by the client) is reflected correctly in the sheet's draft state was read from code comments, not executed.
+
+### Open questions raised by the reference comparison
+
+- **Where a seller finds this control.** eBay puts it at seller-hub → settings → preferences; Depop at seller-hub → Vacation mode with its own illustration. Thryftverse reaches it from the owner-profile banner and from `PrivacySettingsScreen`, and `SettingsScreen` has no route to it. That is a discoverability difference, not a copy one.
+- **A range, not a return date.** eBay models start *and* end. Thryftverse stores one `holiday_mode_until` and derives the rest. That may be the right simplification for a C2C seller who pauses until they say otherwise — `returnDateEmpty` states exactly that — but it is a deliberate divergence now, not an oversight.
+- **Saved-state confirmation.** eBay says "You've scheduled time away" on the landing surface. Thryftverse updates the banner in place. Whether an explicit confirmation is needed after a write, or whether the banner *is* the confirmation, needs a device look before it is answered.
+- `PrivacySettingsScreen.tsx:239` currently tells the seller what buyers will see using a sentence assembled in code and its own date formatting: `` `Buyers see "back ${new Date(...).toLocaleDateString()}" — your shop stays paused until then` `` — while the buyer surfaces now read `common:awayMode.backOn` through `formatShortDate`. The drift this whole round exists to prevent is still live on the seller's own settings screen.
+
+### Next, in order
+
+1. `PrivacySettingsScreen.tsx` copy pass: 27 visible strings that bypass the `t()` it already calls (`title="Holiday mode"` at 210, `SAFETY_TIPS` at 21-25, `postureItems` at 94-99, `` `${activeCount} of ${postureItems.length} protections active` `` at 172, section titles at 139/159/167/179/207, a raw `Retry` `<Text>` at 154, the code-assembled buyer-visibility sentence at 239, toast strings at 106/114/117/126/129), reusing `settings:rows.privacySafety` and `common:buttons.retry` which the gate already names, and pointing 239 at the same `common.awayMode` keys the buyer surfaces read.
+2. `detail.trust.*` / the `listing` namespace question for `ItemDetailTrustBlock.tsx` (7 calls) and `SellerInfoCard.tsx` (2 calls): the strings exist in no namespace those files can reach.
+3. One canonical legal-link module in the house convention (`src/domain/verification.ts:46 export const VERIFICATION_GUIDE_URL` is the precedent) replacing the triplicated `https://thryftverse.com/terms|privacy` literals in `DataPrivacyScreen.tsx`, `SettingsHelpLegalSection.tsx` and `AboutScreen.tsx`, and stop hand-rolling the same two rows with two icon spellings (`icon="document-text-outline"` vs the house `glyph="privacy-document"`).
+4. `DeleteAccountScreen.tsx:328` ("will be anonymized and retained") pointed at the retention disclosure that now exists.
+5. Re-sign-instead-of-re-export for expired exports, and per-category counts on `GET /users/me/export/:requestId`.
+6. A device pass in en/ar/ja: the launcher label, the age gate, the export screen, the retention rows, and now the longer away-mode sentences.
