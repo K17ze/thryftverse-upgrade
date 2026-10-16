@@ -3,7 +3,7 @@ import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-n
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AnimatedPressable } from './AnimatedPressable';
 import { trackTelemetryEvent } from '../lib/telemetry';
-import { Radius, Space, Stroke} from '../theme/designTokens';
+import { Control, Radius, Space, Stroke} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 interface SyncRetryBannerProps {
@@ -54,16 +54,17 @@ export function SyncRetryBanner({
   }, [telemetryContext, trackImpression]);
 
   const handleRetry = React.useCallback(() => {
+    if (actionDisabled) return;
     if (telemetryContext) {
       trackTelemetryEvent('sync_retry_tapped', {
         context: telemetryContext });
     }
     onRetry();
-  }, [onRetry, telemetryContext]);
+  }, [actionDisabled, onRetry, telemetryContext]);
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <Text style={[styles.message, messageStyle]} numberOfLines={2}>
+      <Text style={[styles.message, messageStyle]} accessibilityLiveRegion="polite">
         {message}
       </Text>
       <AnimatedPressable
@@ -71,6 +72,9 @@ export function SyncRetryBanner({
         activeOpacity={0.9}
         onPress={handleRetry}
         disabled={actionDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={isRetrying ? retryingLabel : retryLabel}
+        accessibilityState={{ disabled: actionDisabled, busy: isRetrying }}
       >
         <Text style={[styles.actionText, actionTextStyle]}>{isRetrying ? retryingLabel : retryLabel}</Text>
       </AnimatedPressable>
@@ -86,23 +90,25 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surfaceAlt,
       paddingHorizontal: 10,
-      paddingVertical: Space.sm,
+      paddingVertical: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8 },
     message: {
       flex: 1,
+      paddingVertical: Space.sm,
       color: colors.textSecondary,
       fontSize: TypographyV2.meta.size,
-      lineHeight: 15,
+      lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily },
     actionBtn: {
-      borderRadius: Radius.lg,
-      borderWidth: Stroke.standard,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
+      minHeight: Control.hit,
+      minWidth: Control.hit,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
       paddingHorizontal: 10,
-      paddingVertical: 5 },
+      paddingVertical: Space.sm },
     actionText: {
       color: colors.textPrimary,
       fontSize: TypographyV2.meta.size,
