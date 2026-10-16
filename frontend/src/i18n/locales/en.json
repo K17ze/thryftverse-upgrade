@@ -5990,5 +5990,19 @@
     "background": "Background",
     "backgroundA11y": "Background: {{label}}",
     "sceneCategoryA11y": "Category: {{category}}"
+  },
+  "ageGate": {
+      "statement": "You must be 18 or older to use Thryftverse.",
+      "declaration": "A self-declaration stored on your device. Some features may require age verification later.",
+      "confirm": "I'm 18 or older",
+      "confirmLabel": "Confirm I am 18 or older",
+      "confirmHint": "Confirms you are at least 18 and continues to the marketplace",
+      "under": "I'm under 18",
+      "underLabel": "Tell us you are under 18",
+      "underHint": "Indicates you are below the required age",
+      "deniedTitle": "Thryftverse is for ages 18 and over",
+      "deniedBody": "This app is only available to people aged 18 and over.",
+      "close": "Close app",
+      "iosCloseHint": "Swipe up from the bottom of the screen to close the app."
   }
 }

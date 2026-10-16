@@ -45,16 +45,32 @@ declare module 'i18next' {
       notifications: (typeof flattenedResources)['notifications'];
       liveSeller: (typeof flattenedResources)['liveSeller'];
       support: (typeof flattenedResources)['support'];
+      supportMedia: (typeof flattenedResources)['supportMedia'];
       report: (typeof flattenedResources)['report'];
       appeal: (typeof flattenedResources)['appeal'];
       coOwn: (typeof flattenedResources)['coOwn'];
       stateCopy: (typeof flattenedResources)['stateCopy'];
       creator: (typeof flattenedResources)['creator'];
+      cutout: (typeof flattenedResources)['cutout'];
       visualSearch: (typeof flattenedResources)['visualSearch'];
       walletFx: (typeof flattenedResources)['walletFx'];
       closet: (typeof flattenedResources)['closet'];
+      looks: (typeof flattenedResources)['looks'];
+      pulseFeed: (typeof flattenedResources)['pulseFeed'];
+      exploreCollection: (typeof flattenedResources)['exploreCollection'];
+      discovery: (typeof flattenedResources)['discovery'];
+      moodboard: (typeof flattenedResources)['moodboard'];
+      poster: (typeof flattenedResources)['poster'];
+      verification: (typeof flattenedResources)['verification'];
+      agents: (typeof flattenedResources)['agents'];
       auth: (typeof flattenedResources)['auth'];
       groups: (typeof flattenedResources)['groups'];
+      photoEnhance: (typeof flattenedResources)['photoEnhance'];
+      // The age gate is its own namespace rather than part of `verification`: it is a
+      // pre-authentication self-declaration shown before any account exists, whereas
+      // `verification` is identity document work inside an account. Conflating them would
+      // put a child-safe legal gate under a KYC namespace.
+      ageGate: (typeof flattenedResources)['ageGate'];
     };
   }
 }

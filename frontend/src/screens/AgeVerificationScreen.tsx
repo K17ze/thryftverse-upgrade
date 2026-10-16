@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import type { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Space, Radius, FontFamily, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
@@ -56,6 +57,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AgeVerification'>;
 
 export default function AgeVerificationScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('ageGate');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const isAuthenticated = useStore((state) => state.isAuthenticated);
@@ -129,25 +131,25 @@ export default function AgeVerificationScreen({ navigation }: Props) {
             style={[styles.deniedTitle, { color: colors.textPrimary }]}
             accessibilityRole="header"
           >
-            Thryftverse is 18+
+            {t('deniedTitle')}
           </Text>
           <Text style={[styles.deniedBody, { color: colors.textSecondary }]}>
-            This app is only available to users 18 and older.
+            {t('deniedBody')}
           </Text>
           {Platform.OS === 'android' ? (
             <Pressable
               onPress={handleCloseApp}
               style={({ pressed }) => [styles.deniedAction, pressed && styles.pressed]}
               accessibilityRole="button"
-              accessibilityLabel="Close app"
+              accessibilityLabel={t('close')}
             >
               <Text style={[styles.deniedActionText, { color: colors.textPrimary }]}>
-                Close app
+                {t('close')}
               </Text>
             </Pressable>
           ) : (
             <Text style={[styles.iosCloseHint, { color: colors.textMuted }]}>
-              Swipe up from the bottom to close.
+              {t('iosCloseHint')}
             </Text>
           )}
         </Reanimated.View>
@@ -171,11 +173,11 @@ export default function AgeVerificationScreen({ navigation }: Props) {
           style={[styles.statement, { color: colors.textPrimary }]}
           accessibilityRole="header"
         >
-          You must be 18 or older to use Thryftverse.
+          {t('statement')}
         </Text>
 
         <Text style={[styles.finePrint, { color: colors.textMuted }]}>
-          A self-declaration stored on your device. Some features may require age verification later.
+          {t('declaration')}
         </Text>
 
         {/* One dominant action. The "under 18" path is a quiet text link,
@@ -188,13 +190,13 @@ export default function AgeVerificationScreen({ navigation }: Props) {
             { backgroundColor: colors.brand },
             (pressed || isConfirming) && styles.pressed,
           ]}
-          accessibilityLabel="Confirm I am 18 or older"
-          accessibilityHint="Confirms you are at least 18 and continues to the marketplace"
+          accessibilityLabel={t('confirmLabel')}
+          accessibilityHint={t('confirmHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: isConfirming }}
         >
           <Text style={[styles.confirmText, { color: colors.background }]}>
-            I'm 18 or older
+            {t('confirm')}
           </Text>
         </Pressable>
 
@@ -202,13 +204,13 @@ export default function AgeVerificationScreen({ navigation }: Props) {
           onPress={handleUnder18}
           disabled={isConfirming}
           style={({ pressed }) => [styles.underAgeLink, pressed && styles.pressed]}
-          accessibilityLabel="I am under 18"
-          accessibilityHint="Indicates you are below the required age"
+          accessibilityLabel={t('underLabel')}
+          accessibilityHint={t('underHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: isConfirming }}
         >
           <Text style={[styles.underAgeText, { color: colors.textMuted }]}>
-            I'm under 18
+            {t('under')}
           </Text>
         </Pressable>
       </View>

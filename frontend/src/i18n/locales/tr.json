@@ -2145,5 +2145,19 @@
       "totalCount_other": "{{count}} üye",
       "addedCount_other": "{{count}} üye eklendi"
     }
+  },
+  "ageGate": {
+      "statement": "Thryftverse’i kullanmak için 18 yaşında veya daha büyük olmanız gerekir.",
+      "declaration": "Bu, cihazınızda saklanan kendi beyanınızdır. Bazı özellikler ileride yaş doğrulaması gerektirebilir.",
+      "confirm": "18 yaşında veya üstüyüm",
+      "confirmLabel": "18 yaşında veya üstü olduğumu onayla",
+      "confirmHint": "En az 18 yaşında olduğunuzu doğrular ve pazaryerine devam eder",
+      "under": "18 yaşından küçüğüm",
+      "underLabel": "18 yaşından küçük olduğumu bildir",
+      "underHint": "Gerekli yaşın altında olduğunu belirtir",
+      "deniedTitle": "Thryftverse 18 yaş ve üzeri içindir",
+      "deniedBody": "Bu uygulama yalnızca 18 yaş ve üzeri kişiler için kullanılabilir.",
+      "close": "Uygulamayı kapat",
+      "iosCloseHint": "Uygulamayı kapatmak için ekranın altından yukarı kaydırın."
   }
 }

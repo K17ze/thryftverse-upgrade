@@ -2138,5 +2138,19 @@
       "totalCount_other": "{{count}} 位成员",
       "addedCount_other": "已添加 {{count}} 位成员"
     }
+  },
+  "ageGate": {
+      "statement": "你必须年满 18 岁才能使用 Thryftverse。",
+      "declaration": "这是保存在你设备上的自我声明。某些功能日后可能需要验证年龄。",
+      "confirm": "我已年满 18 岁",
+      "confirmLabel": "确认我已年满 18 岁",
+      "confirmHint": "确认你已年满 18 岁并继续进入市场",
+      "under": "我未满 18 岁",
+      "underLabel": "告知我未满 18 岁",
+      "underHint": "表示你未达到要求的年龄",
+      "deniedTitle": "Thryftverse 仅面向 18 岁及以上用户",
+      "deniedBody": "此应用仅向 18 岁及以上的用户开放。",
+      "close": "关闭应用",
+      "iosCloseHint": "从屏幕底部向上轻扫即可关闭应用。"
   }
 }

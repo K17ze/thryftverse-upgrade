@@ -2145,5 +2145,19 @@
       "totalCount_other": "{{count}} Mitglieder",
       "addedCount_other": "{{count}} Mitglieder hinzugefügt"
     }
+  },
+  "ageGate": {
+      "statement": "Du musst 18 Jahre oder älter sein, um Thryftverse zu nutzen.",
+      "declaration": "Das ist eine Selbsterklärung, die auf deinem Gerät gespeichert wird. Für einige Funktionen ist später möglicherweise eine Altersüberprüfung nötig.",
+      "confirm": "Ich bin 18 oder älter",
+      "confirmLabel": "Bestätigen, dass ich 18 oder älter bin",
+      "confirmHint": "Bestätigt, dass du mindestens 18 Jahre alt bist, und öffnet den Marktplatz",
+      "under": "Ich bin unter 18",
+      "underLabel": "Angeben, dass ich unter 18 bin",
+      "underHint": "Gibt an, dass du unter dem erforderlichen Alter bist",
+      "deniedTitle": "Thryftverse ist für Menschen ab 18 Jahren",
+      "deniedBody": "Diese App ist nur für Menschen ab 18 Jahren verfügbar.",
+      "close": "App schließen",
+      "iosCloseHint": "Wische unten am Bildschirm nach oben, um die App zu schließen."
   }
 }

@@ -2138,5 +2138,19 @@
       "totalCount_other": "メンバー{{count}}人",
       "addedCount_other": "{{count}}人のメンバーを追加しました"
     }
+  },
+  "ageGate": {
+      "statement": "Thryftverseを利用するには18歳以上である必要があります。",
+      "declaration": "自己申告であり、デバイス上に保存されます。一部の機能では後で年齢確認が必要になることがあります。",
+      "confirm": "18歳以上です",
+      "confirmLabel": "18歳以上であることを確認",
+      "confirmHint": "18歳以上であることを確認してマーケットプレイスへ進む",
+      "under": "18歳未満です",
+      "underLabel": "18歳未満であることを伝える",
+      "underHint": "必要な年齢に達していないことを示す",
+      "deniedTitle": "Thryftverseは18歳以上向けです",
+      "deniedBody": "このアプリは18歳以上のみ利用できます。",
+      "close": "アプリを閉じる",
+      "iosCloseHint": "画面の下から上にスワイプしてアプリを閉じる。"
   }
 }

@@ -2138,5 +2138,19 @@
       "totalCount_other": "{{count}} anggota",
       "addedCount_other": "{{count}} anggota ditambahkan"
     }
+  },
+  "ageGate": {
+      "statement": "Kamu harus berusia 18 tahun atau lebih untuk menggunakan Thryftverse.",
+      "declaration": "Ini pernyataan mandiri yang disimpan di perangkatmu. Beberapa fitur mungkin memerlukan verifikasi usia nanti.",
+      "confirm": "Usia saya 18 tahun atau lebih",
+      "confirmLabel": "Konfirmasi bahwa saya berusia 18 tahun atau lebih",
+      "confirmHint": "Menyatakan bahwa kamu berusia minimal 18 tahun dan melanjutkan ke marketplace",
+      "under": "Usia saya di bawah 18",
+      "underLabel": "Beri tahu bahwa usia saya di bawah 18",
+      "underHint": "Menyatakan bahwa kamu di bawah usia yang disyaratkan",
+      "deniedTitle": "Thryftverse untuk usia 18 tahun ke atas",
+      "deniedBody": "Aplikasi ini hanya tersedia untuk pengguna berusia 18 tahun ke atas.",
+      "close": "Tutup aplikasi",
+      "iosCloseHint": "Geser ke atas dari bagian bawah layar untuk menutup aplikasi."
   }
 }
