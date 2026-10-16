@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, View, StyleSheet, Linking, Pressable } from 'react-native';
+import { Text, StyleSheet, Linking, Pressable } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -11,34 +11,43 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { AppDatePicker } from '../components/primitives/AppDatePicker';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useAppTheme } from '../theme/ThemeContext';
-import type { ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { formatShortDate } from '../utils/dateFormat';
 import { fetchPrivacyPreferences, updateActivityStatus, updateSearchVisibility } from '../services/accountApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PrivacySettings'>;
 
+// Safety guidance is content, not a control: no row here asserts a state the
+// app tracks. The copy lives in the catalogue like everything else the reader
+// sees, and the glyph is a neutral shield rather than a green checkmark that
+// would read as "you have already done this".
 const SAFETY_TIPS = [
-  'Keep all payments and messages on Thryftverse for buyer protection',
-  'Check seller ratings and verification badges before buying',
-  'Report suspicious listings or users — our team reviews every report',
-];
+  'privacySettings.safety.paymentsInApp',
+  'privacySettings.safety.checkTheSeller',
+  'privacySettings.safety.reportSuspicious',
+] as const;
 
 export default function PrivacySettingsScreen({ navigation }: Props) {
   const { show } = useToast();
-  const { t: tt } = useAppTranslation('myProfile');
+  const { t } = useAppTranslation('settings');
   const { colors } = useAppTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = React.useMemo(() => createStyles(), []);
   const accountPreferences = useStore((s) => s.accountPreferences);
   const updateAccountPreferences = useStore((s) => s.updateAccountPreferences);
   const blockedCount = useStore((s) => s.blockedUsers.length);
-  const twoFactorEnabled = useStore((s) => s.twoFactorEnabled);
 
-  // Hydrate privacy preferences from backend on mount so the posture score
-  // reflects real server-side state, not fabricated defaults.
+  // Two controls on this screen are properties of the account, not of this
+  // device: activity status and search visibility. They are read from the
+  // server on mount so the screen never shows a local guess as if it were the
+  // account's state, and the write path keeps the same truth afterwards.
   const [activityStatusVisible, setActivityStatusVisible] = React.useState<boolean | null>(null);
   const [searchVisibility, setSearchVisibility] = React.useState<'visible' | 'hidden' | null>(null);
   const [fetchError, setFetchError] = React.useState(false);
+  // The row says "this is talking to the server" while a write is in flight,
+  // which is the state the user is actually waiting for.
+  const [activityStatusSyncing, setActivityStatusSyncing] = React.useState(false);
+  const [searchVisibilitySyncing, setSearchVisibilitySyncing] = React.useState(false);
   const mountedRef = React.useRef(true);
 
   // Draft position for the return-date wheel — initialised from the stored
@@ -75,8 +84,6 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
     return () => { mountedRef.current = false; };
   }, [loadPrivacyPrefs]);
 
-  const isHydrating = activityStatusVisible === null || searchVisibility === null;
-
   // Effective-away mirrors backend lib/sellerAway.ts — a past return date
   // already expired the pause buyers see at read time, so the toggle must
   // not claim a stale "paused" while the shop is live. Same predicate as
@@ -88,156 +95,168 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
   // owns the honest explanation instead of quoting a stale pause.
   const awayEnded = accountPreferences.holidayMode === true && !awayActive;
 
-  // §11 truthfulness: show the raw count of active protections — no
-  // fabricated "Strong/Moderate/Basic" label. The count is factual: it
-  // counts toggles that are currently in the "protected" direction.
-  const postureItems = [
-    { label: 'Private profile', active: accountPreferences.privateProfile },
-    { label: '2FA enabled', active: twoFactorEnabled },
-    { label: 'Activity status hidden', active: !activityStatusVisible },
-    { label: 'Search hidden', active: searchVisibility === 'hidden' },
-  ];
-  const activeCount = postureItems.filter((p) => p.active).length;
+  const awaitingServer = activityStatusVisible === null || searchVisibility === null;
 
   const handleOpenExternal = async (url: string) => {
     try {
       await Linking.openURL(url);
     } catch {
-      show('Unable to open link', 'error');
+      show(t('toast.unableOpenLink'), 'error');
     }
   };
 
-  const handleActivityStatusToggle = async (v: boolean) => {
-    setActivityStatusVisible(v);
+  const handleActivityStatusToggle = async (next: boolean) => {
+    setActivityStatusVisible(next);
+    setActivityStatusSyncing(true);
     try {
-      await updateActivityStatus(v);
-      show(v ? 'Activity status visible' : 'Activity status hidden', 'success');
+      await updateActivityStatus(next);
+      show(next ? t('privacySettings.toast.activityStatusOn') : t('privacySettings.toast.activityStatusOff'), 'success');
     } catch {
-      setActivityStatusVisible(!v);
-      show('Failed to update activity status', 'error');
+      setActivityStatusVisible(!next);
+      show(t('privacySettings.toast.activityStatusFailed'), 'error');
+    } finally {
+      setActivityStatusSyncing(false);
     }
   };
 
-  const handleSearchVisibilityToggle = async (v: boolean) => {
-    const next = v ? 'visible' : 'hidden';
-    setSearchVisibility(next);
+  const handleSearchVisibilityToggle = async (next: boolean) => {
+    setSearchVisibility(next ? 'visible' : 'hidden');
+    setSearchVisibilitySyncing(true);
     try {
-      await updateSearchVisibility(next);
-      show(v ? 'Visible in search' : 'Hidden from search', 'success');
+      await updateSearchVisibility(next ? 'visible' : 'hidden');
+      show(next ? t('privacySettings.toast.searchVisibilityOn') : t('privacySettings.toast.searchVisibilityOff'), 'success');
     } catch {
-      setSearchVisibility(v ? 'hidden' : 'visible');
-      show('Failed to update search visibility', 'error');
+      setSearchVisibility(next ? 'hidden' : 'visible');
+      show(t('privacySettings.toast.searchVisibilityFailed'), 'error');
+    } finally {
+      setSearchVisibilitySyncing(false);
     }
+  };
+
+  // Account-backed preferences roll back inside the store when the server
+  // rejects the write. The screen reports that instead of letting a switch
+  // quietly slide back to where it started.
+  const persistPrivateProfile = async (privateProfile: boolean) => {
+    const saved = await updateAccountPreferences({ privateProfile });
+    if (!saved) show(t('privacySettings.toast.privateProfileFailed'), 'error');
+  };
+
+  const persistShopPause = async (paused: boolean) => {
+    // Turning holiday mode off always clears the stored return date — the
+    // backend does the same, and a stale "until" can never resurrect an away
+    // state later. Turning it on after an expired return clears the stale
+    // "until" too, otherwise the flag would stay on while buyers keep seeing a
+    // live shop and the toggle would snap straight back off.
+    const saved = await updateAccountPreferences(paused
+      ? { holidayMode: true, holidayModeUntil: null }
+      : { holidayMode: false, holidayModeUntil: null, awayMessage: null });
+    if (!saved) show(t('myProfile:holiday.saveFailed'), 'error');
+  };
+
+  // One write, not two: moving the return date must not first clear the date
+  // it is being asked to store.
+  const persistReturnDate = async (date: Date) => {
+    const saved = await updateAccountPreferences({ holidayModeUntil: date.toISOString() });
+    if (!saved) show(t('myProfile:holiday.saveFailed'), 'error');
   };
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="Privacy & safety" onBack={() => navigation.goBack()} />}>
-      {/* Privacy posture — flat rows, no card wrapper.
-          Error / hydrating / hydrated states all use SettingsRow so the
-          icon sits on a transparent 44pt hit target with no decorative circle. */}
-      {fetchError ? (
-        <SettingsSection title="Privacy posture">
+    <FlagshipScreen header={<FlagshipHeader title={t('rows.privacySafety')} onBack={() => navigation.goBack()} />}>
+      {/* Visibility. Activity status and search visibility are read from the
+          account, so the failure and the in-flight states belong to this group
+          and not to a separate summary section: what cannot be shown is stated
+          where it would have been. */}
+      <SettingsSection title={t('privacySettings.sections.visibility')}>
+        {fetchError ? (
           <SettingsRow
             icon="cloud-offline-outline"
             iconColor={colors.dangerText}
-            title="Couldn't load privacy settings"
-            subtitle="Check your connection and try again."
+            title={t('privacySettings.rows.unavailableTitle')}
+            subtitle={t('privacySettings.rows.unavailableDetail')}
             isFirst
-            isLast
           >
             <Pressable
               style={[styles.retryBtn, { borderColor: colors.brand }]}
               onPress={loadPrivacyPrefs}
               accessibilityRole="button"
-              accessibilityLabel="Retry loading privacy preferences"
+              accessibilityLabel={t('common:buttons.retry')}
+              accessibilityHint={t('privacySettings.a11y.retryVisibilityHint')}
             >
-              <Text style={[styles.retryBtnText, { color: colors.brand }]}>Retry</Text>
+              <Text style={[styles.retryBtnText, { color: colors.brand }]}>{t('common:buttons.retry')}</Text>
             </Pressable>
           </SettingsRow>
-        </SettingsSection>
-      ) : isHydrating ? (
-        <SettingsSection title="Privacy posture">
-          <View style={styles.skeletonWrap}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={[styles.skeletonBar, { width: i === 0 ? 180 : 220 }]} />
-            ))}
-          </View>
-        </SettingsSection>
-      ) : (
-        <SettingsSection title="Privacy posture">
-          <SettingsRow
-            icon="checkmark-circle-outline"
-            iconColor={activeCount > 0 ? colors.successText : colors.textMuted}
-            title="Privacy posture"
-            subtitle={`${activeCount} of ${postureItems.length} protections active`}
-            isFirst
-            isLast
-          />
-        </SettingsSection>
-      )}
-
-      <SettingsSection title="Visibility">
+        ) : null}
         <SettingsRow
           icon="eye-outline"
-          title="Private profile"
-          subtitle="Only approved followers can see your full profile and listings"
+          title={t('privacySettings.rows.privateProfile')}
+          subtitle={accountPreferences.privateProfile
+            ? t('privacySettings.rows.privateProfileEnabled')
+            : t('privacySettings.rows.privateProfileDisabled')}
           toggleValue={accountPreferences.privateProfile}
-          onToggle={(v) => void updateAccountPreferences({ privateProfile: v })}
-          isFirst
+          onToggle={(v) => void persistPrivateProfile(v)}
+          isFirst={!fetchError}
         />
         <SettingsRow
           icon="radio-button-on-outline"
-          title="Activity status"
-          subtitle="Show when you're online and active"
+          title={t('privacySettings.rows.activityStatus')}
+          subtitle={activityStatusVisible === null
+            ? undefined
+            : activityStatusVisible
+              ? t('privacySettings.rows.activityStatusEnabled')
+              : t('privacySettings.rows.activityStatusDisabled')}
           toggleValue={activityStatusVisible === true}
           onToggle={handleActivityStatusToggle}
-          disabled={isHydrating || fetchError}
+          syncing={activityStatusSyncing || awaitingServer}
+          disabled={fetchError}
         />
         <SettingsRow
           icon="search-outline"
-          title="Search visibility"
-          subtitle="Allow others to find you in search"
+          title={t('privacySettings.rows.searchVisibility')}
+          subtitle={searchVisibility === null
+            ? undefined
+            : searchVisibility === 'visible'
+              ? t('privacySettings.rows.searchVisibilityEnabled')
+              : t('privacySettings.rows.searchVisibilityDisabled')}
           toggleValue={searchVisibility === 'visible'}
           onToggle={handleSearchVisibilityToggle}
-          disabled={isHydrating || fetchError}
+          syncing={searchVisibilitySyncing || awaitingServer}
+          disabled={fetchError}
           isLast
         />
       </SettingsSection>
 
-      <SettingsSection title="Shop activity">
+      {/* Shop availability — whether buyers can reach this seller at all. The
+          pause itself is described by the same sentences the away controls use
+          elsewhere, so a seller reading this row and a seller reading the sheet
+          are reading one description. */}
+      <SettingsSection title={t('privacySettings.sections.shopAvailability')}>
         <SettingsRow
           icon="bag-outline"
-          title="Holiday mode"
+          title={t('myProfile:holiday.sheet.title')}
           subtitle={
             awayEnded
-              ? tt('holiday.sheet.statusEnded')
-              : "Pause your listings and hide your shop while you're away"
+              ? t('myProfile:holiday.sheet.statusEnded')
+              : accountPreferences.holidayMode
+                ? (accountPreferences.holidayModeUntil
+                  ? t('myProfile:holiday.sheet.statusPausedUntil', { date: formatShortDate(accountPreferences.holidayModeUntil) })
+                  : t('myProfile:holiday.sheet.statusPaused'))
+                : t('privacySettings.rows.holidayModeDisabled')
           }
           toggleValue={awayActive}
-          onToggle={(v) =>
-            // Turning holiday mode off always clears the stored return
-            // date — the backend does the same, and a stale "until" can
-            // never resurrect an away state later. Turning it on after an
-            // expired return clears the stale "until" too, otherwise the
-            // flag would stay on while buyers keep seeing a live shop and
-            // the toggle would snap straight back off.
-            void updateAccountPreferences(v
-              ? { holidayMode: true, holidayModeUntil: null }
-              : { holidayMode: false, holidayModeUntil: null, awayMessage: null })
-          }
+          onToggle={(v) => void persistShopPause(v)}
           isFirst
           isLast={!accountPreferences.holidayMode}
         />
         {accountPreferences.holidayMode ? (
           <SettingsRow
             icon="calendar-outline"
-            title="Return date"
+            title={t('myProfile:holiday.sheet.returnDate')}
             subtitle={
               awayEnded
-                ? tt('holiday.sheet.statusEnded')
+                ? t('myProfile:holiday.sheet.statusEnded')
                 : accountPreferences.holidayModeUntil
-                  ? `Buyers see "back ${new Date(accountPreferences.holidayModeUntil).toLocaleDateString()}" — your shop stays paused until then`
-                  : "Optional — buyers see your shop as paused until you return"
+                  ? t('myProfile:holiday.sheet.statusPausedUntil', { date: formatShortDate(accountPreferences.holidayModeUntil) })
+                  : t('myProfile:holiday.sheet.returnDateEmpty')
             }
             isLast
           >
@@ -245,51 +264,43 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
               value={returnDateDraft}
               mode="date"
               minDate={new Date(Date.now() + 24 * 60 * 60 * 1000)}
-              label="Return date"
+              label={t('myProfile:holiday.sheet.returnDate')}
               onChange={(date) => {
                 setReturnDateDraft(date);
-                void updateAccountPreferences({
-                  holidayModeUntil: date.toISOString(),
-                });
+                void persistReturnDate(date);
               }}
             />
           </SettingsRow>
         ) : null}
       </SettingsSection>
 
-      <SettingsSection title="Messaging">
+      {/* Both message-side controls in one group: who may write to you, and who
+          you have stopped. Each is a destination, so the group lists them and
+          the counts that make them legible. */}
+      <SettingsSection title={t('privacySettings.sections.messagesAndBlocks')}>
         <SettingsRow
           icon="chatbubble-ellipses-outline"
-          title="Chat privacy"
-          subtitle="Who can message you, read receipts, blocked users"
+          title={t('rows.chatPrivacy')}
+          subtitle={t('rows.chatPrivacySubtitle')}
           onPress={() => navigation.navigate('ChatSettings')}
           isFirst
-          isLast
         />
-      </SettingsSection>
-
-      <SettingsSection title="Blocked users">
         <SettingsRow
           icon="ban-outline"
-          title="Manage blocked users"
-          subtitle={blockedCount > 0 ? `${blockedCount} blocked` : 'None blocked'}
+          title={t('rows.blockedUsers')}
+          subtitle={blockedCount > 0 ? t('rows.blockedCount', { count: blockedCount }) : t('privacySettings.rows.noneBlocked')}
           onPress={() => navigation.navigate('BlockedUsers')}
-          isFirst
           isLast
         />
       </SettingsSection>
 
-      {/* Safety tips — flattened from a card into a flat info block.
-          A marketplace that visibly educates users on safe trading practices
-          builds reflective trust. No card wrapper — just a section title and
-          checkmark rows, matching the flat composition used elsewhere. */}
-      <SettingsSection title="Trading safely">
-        {SAFETY_TIPS.map((tip, i) => (
+      <SettingsSection title={t('privacySettings.sections.tradingSafely')}>
+        {SAFETY_TIPS.map((tipKey, i) => (
           <SettingsRow
-            key={tip}
-            icon="checkmark-circle"
-            iconColor={colors.successText}
-            title={tip}
+            key={tipKey}
+            icon="shield-checkmark-outline"
+            iconColor={colors.textSecondary}
+            title={t(tipKey)}
             isFirst={i === 0}
             isLast={i === SAFETY_TIPS.length - 1}
           />
@@ -297,28 +308,24 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
       </SettingsSection>
 
       {/* Analytics consent is owned by DataPrivacyScreen — link, don't
-          duplicate the toggle (single canonical consent surface). */}
-      <SettingsSection title="Data & analytics">
+          duplicate the toggle (single canonical consent surface). The legal
+          documents are reachable from the same place their titles live. */}
+      <SettingsSection title={t('privacySettings.sections.dataAndLegal')}>
         <SettingsRow
           icon="analytics-outline"
-          title="Analytics & data controls"
-          subtitle="Analytics, personalised ads and data sharing"
+          title={t('rows.dataPrivacy')}
+          subtitle={t('rows.dataPrivacySubtitle')}
           onPress={() => navigation.navigate('DataPrivacy')}
           isFirst
-          isLast
         />
-      </SettingsSection>
-
-      <SettingsSection title="Legal">
         <SettingsRow
           icon="document-text-outline"
-          title="Privacy Policy"
+          title={t('rows.privacyPolicy')}
           onPress={() => void handleOpenExternal('https://thryftverse.com/privacy')}
-          isFirst
         />
         <SettingsRow
-          icon="checkmark-circle-outline"
-          title="Terms of Service"
+          icon="document-text-outline"
+          title={t('rows.termsOfService')}
           onPress={() => void handleOpenExternal('https://thryftverse.com/terms')}
           isLast
         />
@@ -327,7 +334,7 @@ export default function PrivacySettingsScreen({ navigation }: Props) {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles() {
   return StyleSheet.create({
     retryBtn: {
       borderWidth: StyleSheet.hairlineWidth + 0.5,
@@ -337,12 +344,5 @@ function createStyles(colors: ThemeColors) {
     retryBtnText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },
-    skeletonWrap: {
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.lg,
-      gap: Space.md },
-    skeletonBar: {
-      height: 20,
-      borderRadius: Radius.sm,
-      backgroundColor: colors.surfaceAlt } });
+  });
 }

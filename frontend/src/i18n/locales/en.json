@@ -617,6 +617,47 @@
       "emailPreferences": "Email preferences"
       }
     },
+    "privacySettings": {
+      "sections": {
+        "visibility": "Visibility",
+        "shopAvailability": "Shop availability",
+        "messagesAndBlocks": "Messages and blocked accounts",
+        "tradingSafely": "Trading safely",
+        "dataAndLegal": "Data and legal"
+      },
+      "rows": {
+        "privateProfile": "Private profile",
+        "privateProfileEnabled": "Only approved followers can see your full profile and listings.",
+        "privateProfileDisabled": "Your full profile and listings are visible to everyone.",
+        "activityStatus": "Activity status",
+        "activityStatusEnabled": "Other people can see when you're online and active.",
+        "activityStatusDisabled": "Your online and active times are hidden from other people.",
+        "searchVisibility": "Search visibility",
+        "searchVisibilityEnabled": "Other people can find you in search.",
+        "searchVisibilityDisabled": "You don't appear in search results.",
+        "holidayModeDisabled": "Turn this on to pause your listings and hide your shop while you're away.",
+        "noneBlocked": "No accounts are blocked.",
+        "unavailableTitle": "Couldn't load these settings",
+        "unavailableDetail": "Activity status and search visibility are stored with your account, so they can't be shown until they load. Your other settings are unchanged."
+      },
+      "safety": {
+        "paymentsInApp": "Keep payments and messages on Thryftverse — buyer protection applies to trades made in the app.",
+        "checkTheSeller": "Check a seller's rating and verification badge before you buy.",
+        "reportSuspicious": "Report a listing or account that looks wrong so it can be reviewed."
+      },
+      "toast": {
+        "privateProfileFailed": "Couldn't save that change. Your profile visibility is unchanged.",
+        "activityStatusOn": "Activity status visible to others",
+        "activityStatusOff": "Activity status hidden from others",
+        "activityStatusFailed": "Couldn't change your activity status. It's unchanged.",
+        "searchVisibilityOn": "Your profile now appears in search",
+        "searchVisibilityOff": "Your profile no longer appears in search",
+        "searchVisibilityFailed": "Couldn't change your search visibility. It's unchanged."
+      },
+      "a11y": {
+        "retryVisibilityHint": "Reloads the two settings stored with your account"
+      }
+    },
     "artwork": {
       "credits": "Artwork credits",
       "license": "Creative Commons Attribution 4.0",
@@ -704,7 +745,7 @@
       "downloadData": "Download my data",
       "downloadDataSubtitle": "Download a copy of your data",
       "privacySafety": "Privacy & safety",
-      "privacySafetySubtitle": "Visibility, blocked users",
+      "privacySafetySubtitle": "Visibility, blocked users and shop availability",
       "chatPrivacy": "Message privacy",
       "chatPrivacySubtitle": "Who can message you",
       "dataPrivacy": "Data & privacy",
