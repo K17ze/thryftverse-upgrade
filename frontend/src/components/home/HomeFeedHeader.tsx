@@ -312,7 +312,7 @@ export function HomeFeedHeader({
         />
       ) : feedModeError !== null && feedDataLength > 0 ? (
         <SyncRetryBanner
-          message="Couldn't refresh — showing your last loaded items."
+          message={feedMode === 'following' ? feedModeError : "Couldn't refresh — showing your last loaded items."}
           onRetry={onFeedModeRetry}
           isRetrying={isSyncing || isRefreshing}
           telemetryContext="home_feed_mode"

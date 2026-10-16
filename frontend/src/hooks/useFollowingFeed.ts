@@ -27,9 +27,9 @@ interface FollowingFeedState {
  * 2. Fetching each followed seller's active listings
  * 3. Merging and sorting by createdAt (newest first)
  *
- * This bridges the gap until a dedicated /feed/following backend endpoint
- * is available. The composition is parallelised and rate-limited to avoid
- * overwhelming the API.
+ * This legacy composition is parallelised and rate-limited. Moving to the
+ * joined /feed/following/listings endpoint also requires preserving membership
+ * context and wiring its cursor through the native feed's pagination.
  */
 export function useFollowingFeed(): FollowingFeedState {
   const currentUser = useStore((s) => s.currentUser);
@@ -41,13 +41,31 @@ export function useFollowingFeed(): FollowingFeedState {
   const [error, setError] = React.useState<string | null>(null);
 
   const userId = currentUser?.id ?? null;
+  const [ownerId, setOwnerId] = React.useState(userId);
+  const requestSequenceRef = React.useRef(0);
   const lastLoadedAtRef = React.useRef(0);
+
+  React.useEffect(() => {
+    setOwnerId(userId);
+    setListings([]);
+    setFollowingUsers([]);
+    setError(null);
+    setIsLoading(false);
+    setIsRefreshing(false);
+    lastLoadedAtRef.current = 0;
+  }, [userId]);
 
   const loadFollowingFeed = React.useCallback(
     async (isRefresh: boolean) => {
+      const sequence = ++requestSequenceRef.current;
+      const isCurrent = () => sequence === requestSequenceRef.current
+        && (useStore.getState().currentUser?.id ?? null) === userId;
       if (!userId) {
         setListings([]);
         setFollowingUsers([]);
+        setError(null);
+        setIsLoading(false);
+        setIsRefreshing(false);
         return;
       }
 
@@ -67,16 +85,16 @@ export function useFollowingFeed(): FollowingFeedState {
 
         do {
           const page = await fetchFollowing(userId, cursor);
+          if (!isCurrent()) return;
           allFollowing.push(...page.items);
           cursor = page.nextCursor ?? undefined;
           pages++;
         } while (cursor && pages < MAX_FOLLOWING_PAGES);
 
-        setFollowingUsers(allFollowing);
-        lastLoadedAtRef.current = Date.now();
-
         if (allFollowing.length === 0) {
+          setFollowingUsers([]);
           setListings([]);
+          lastLoadedAtRef.current = Date.now();
           return;
         }
 
@@ -84,6 +102,7 @@ export function useFollowingFeed(): FollowingFeedState {
         // Limit concurrency to avoid overwhelming the API
         const BATCH_SIZE = 5;
         const allListings: Listing[] = [];
+        const failedSellerIds = new Set<string>();
 
         for (let i = 0; i < allFollowing.length; i += BATCH_SIZE) {
           const batch = allFollowing.slice(i, i + BATCH_SIZE);
@@ -92,31 +111,43 @@ export function useFollowingFeed(): FollowingFeedState {
               fetchUserListingsFromApi(user.id, { status: 'active', limit: 20 })
             )
           );
+          if (!isCurrent()) return;
 
-          for (const result of results) {
+          for (const [index, result] of results.entries()) {
             if (result.status === 'fulfilled' && result.value.items) {
               const mapped = mapBackendListings(result.value.items);
               allListings.push(...mapped);
+            } else {
+              failedSellerIds.add(batch[index]!.id);
             }
           }
         }
 
-        // 3. Sort by createdAt descending (chronological — Depop-style)
-        allListings.sort((a, b) => {
-          const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-          return bTime - aTime;
+        setFollowingUsers(allFollowing);
+        // A failed seller fetch is unknown inventory, not an empty shop.
+        // Retain only that seller's previous rows; successful empty responses
+        // and sellers no longer followed must still remove stale listings.
+        setListings((previous) => {
+          const merged = [...allListings, ...previous.filter((item) => failedSellerIds.has(item.sellerId))];
+          return merged.sort((a, b) => {
+            const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return bTime - aTime;
+          });
         });
-
-        setListings(allListings);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to load following feed';
-        setError(message);
-        setListings([]);
-      } finally {
-        if (isRefresh) {
-          setIsRefreshing(false);
+        if (failedSellerIds.size > 0) {
+          setError('Some sellers could not be refreshed. Try again.');
         } else {
+          lastLoadedAtRef.current = Date.now();
+        }
+      } catch {
+        if (!isCurrent()) return;
+        // Transport diagnostics can contain URLs and identifiers. The caller
+        // owns the error presentation and Retry while existing content stays.
+        setError('Could not refresh your following feed. Try again.');
+      } finally {
+        if (isCurrent()) {
+          setIsRefreshing(false);
           setIsLoading(false);
         }
       }
@@ -127,6 +158,7 @@ export function useFollowingFeed(): FollowingFeedState {
   // Initial load + reload when user changes
   React.useEffect(() => {
     void loadFollowingFeed(false);
+    return () => { requestSequenceRef.current += 1; };
   }, [loadFollowingFeed]);
 
   // Follow/unfollow mutations land in the React Query mutation cache under
@@ -164,13 +196,15 @@ export function useFollowingFeed(): FollowingFeedState {
 
   const refresh = React.useCallback(() => loadFollowingFeed(true), [loadFollowingFeed]);
 
+  // Hide old-account data in the render that precedes effect cleanup.
+  const ownsSnapshot = ownerId === userId;
   return {
-    listings,
-    followingUsers,
-    isLoading,
-    isRefreshing,
-    error,
-    hasFollowing: followingUsers.length > 0,
+    listings: ownsSnapshot ? listings : [],
+    followingUsers: ownsSnapshot ? followingUsers : [],
+    isLoading: ownsSnapshot ? isLoading : Boolean(userId),
+    isRefreshing: ownsSnapshot && isRefreshing,
+    error: ownsSnapshot ? error : null,
+    hasFollowing: ownsSnapshot && followingUsers.length > 0,
     refresh,
   };
 }
