@@ -4391,3 +4391,129 @@ debit 4000 / credit 2500 -> rejected: "…debit=6500, credit=5000, diff=1500"
 4. Re-measure the backend unit suite with the invariants applied, and diagnose the 13 failures.
 5. The `ThryftVerse` / `Thryftverse` spelling decision, the ~24 sp vs ~17 sp scale inconsistency, and the
    unexplained PSS rise from ~245 MB (empty) to ~287 MB (populated feed).
+
+## 16 October 2026 — round 57: the first screen every user ever saw was English-only in a thirteen-locale product
+
+### The gap, and why it was first on the list
+
+`frontend/src/screens/AgeVerificationScreen.tsx` is the screen a person sees before onboarding, before
+sign-in, before anything else. It carried **twelve user-facing strings as hard-coded English literals** — no
+`useTranslation`, no `t()`, nothing to localise. The app ships thirteen catalogues (`ar de en es fr hi id
+ja ko pt ru tr zh`), so for every market except English-speaking ones, the very first impression of
+Thryftverse was English. Last round I renamed the brand inside that screen; renaming a screen that is not
+localised at all is polishing the wrong thing, and I said so. This round I fixed the actual defect.
+
+The screen's structure was already good and I did not touch it: wordmark anchored top-left, content held to
+the lower third, one dominant action with the "under 18" exit as a quiet text link rather than an
+equal-weight pill, haptics on all three paths, `accessibilityRole="header"` on both statements, a full
+`accessibilityLabel`/`accessibilityHint` pair on each control, and the attestation persisted in SecureStore
+with the safe failure being to re-show the gate. What was missing was only the copy plumbing.
+
+### What the catalogue architecture actually is (measured, not assumed)
+
+`frontend/src/i18n/locales/index.ts:64-96`: **the top-level keys of `en.json` are i18next namespaces**; each
+namespace's nested object is flattened into dot-notation keys, and every other locale is merged over the
+English base with per-key fallback. `useAppTranslation(namespace)` loads `[namespace, 'common']` so bare keys
+resolve into the requested namespace. `i18next.d.ts` enumerates the namespaces explicitly, so a new namespace
+has to be added there as well as in the JSON, or the typed keys will not exist.
+
+I chose a distinct `ageGate` namespace rather than reusing `verification`. The age gate is a
+pre-authentication self-declaration shown before any account exists; `verification` is identity-document work
+inside an account. Putting a child-safety legal gate under a KYC namespace would make the wrong thing easy to
+do later. Stated in a comment at `i18next.d.ts:69-73` so the next person does not "consolidate" them.
+
+### Register was read before writing a single translation
+
+Twelve strings × twelve non-English catalogues. Rather than write generic translations, I sampled copy that
+already exists in all thirteen files — the share message — and matched each locale's established voice:
+
+| locale | evidence from existing copy | register I wrote in |
+| --- | --- | --- |
+| de | `Schau dir … auf Thryftverse an!` | informal *du* ("Du musst 18 Jahre oder älter sein…") |
+| es | `¡Echa un vistazo … en Thryftverse!` | informal *tú* |
+| fr | `Découvrez @… sur Thryftverse !` | *vous*, with the spaced `!` and typographic apostrophes |
+| ru | `Посмотрите … на Thryftverse!` | formal *Вы* |
+| tr | `Thryftverse'te … göz atın!` | formal *-ın*, with the apostrophe-joined brand form `Thryftverse'i` |
+| ko | `Thryftverse에서 …님을 확인하세요!` | polite *하세요* |
+| ja | `Thryftverseで…をチェックしよう！` | neutral dictionary form, no unwarranted politeness |
+| hi | `Thryftverse पर … देखें!` | honorific *देखें*, brand named first as that catalogue already does |
+| zh | `来看看 Thryftverse 上的 …！` | spaces around the Latin brand name, as that catalogue already formats it |
+| pt | `Confira … no Thryftverse!` | neutral imperative, pt-BR |
+| id | `Lihat … di Thryftverse!` | neutral imperative, *kamu* for second person |
+| ar | `تعرّف على … على Thryftverse!` | imperative modern standard Arabic |
+
+No interpolation anywhere on this screen, deliberately: an age threshold is not a count, so there are no
+plural categories to carry, and the strings avoid `{{count}}` entirely.
+
+Insertion into the catalogues is **textual, not a re-serialisation** (`.flagship/w82/add-age-gate-namespace.mjs`
+validates with `JSON.parse` before and after, but preserves the file's own formatting and key order). Two
+other lanes are actively editing these files, and rewriting a 6,000-line catalogue to add twelve keys would
+make the change unreadable in review. The diff is +14 lines per catalogue, and nothing else.
+
+### The screen now reads its copy from the catalogues
+
+Thirteen call sites covering all twelve keys (`close` is used by both the Android button's label and its
+text). `const { t } = useAppTranslation('ageGate');` at the top of the component, so the denied branch and the
+gate branch both resolve. The wordmark is the only literal the screen still owns, because a product name is
+not translated copy — and the test says that explicitly rather than failing on it.
+
+Checked rather than assumed: `i18n.ts:160-173` applies `I18nManager.forceRTL` when the locale is RTL, and this
+screen contains **no `textAlign`, no directional padding, no `textTransform`** — grep found none — so Arabic
+mirroring is not defeated by the layout. The screen's asymmetric composition (wordmark high, content low) is
+direction-agnostic.
+
+### Measurements
+
+- New test `src/__tests__/ageGateLocalisation.test.ts`: **6 tests pass**, and `brandContract.test.ts` still
+  passes with it (4 tests) — 10/10 in one run.
+- `npm run check:brand`: still **BRAND CONTRACT OK**, with the accepted forms now 406 display / 171
+  identifier / 1 lockup — the increase is exactly the new copy naming the product in its canonical form.
+- `npm run i18n:check` (the house usage gate): **113 unresolvable calls before, 113 after, 0 unbacked
+  namespaces before and after.** Adding thirteen `t()` calls to the app changed neither number, which is the
+  proof that every one of them resolves.
+- `npm run i18n:parity`: **39,160 missing keys across twelve locales, both before and after, and zero
+  age-gate keys among them** (measured by parsing the gate's own per-locale counts: es/fr/de/ar/hi/pt/ru/tr
+  3,261 each, ja/ko/zh/id 3,268 each). That gap is another lane's +2,801-key expansion of `en.json`; it is
+  not this change, and I did not net it away.
+- Regression sweep over the sixteen catalogue-reading copy-contract tests: **15 files pass, 500 tests pass**.
+  The one failure is `pluralFormCompleteness` (13 tests), and I proved its provenance instead of asserting it:
+  the keys it names (`poster.replyBar.viewerCount_one`, `moodboard.home.itemCount_one`,
+  `visualSearch.results.provenanceHeuristic_one`, …) are present in `en.json` **at HEAD** (1, 2, 1 occurrences)
+  and absent from `es.json` **at HEAD** (0, 0, 0), with identical counts in the working tree — so the gap is
+  pre-existing. No `ageGate` string appears anywhere in its output (counted: 0). Fixing my first two attempts
+  at this proof matters: I searched for dotted keys (`poster.replyBar.viewerCount`) which never appear literally
+  in nested JSON, and for the singular leaf (`"viewerCount"`) which never appears because the key is stored as
+  `viewerCount_one`. Both searches returned zero and would have supported a wrong conclusion.
+- `npm run typecheck`: **two errors, neither in anything touched here** — `SupportEvidenceFileList.tsx:241`
+  (`StyleSheet.absoluteFillObject` does not exist) and `mediaExportService.ts:547` (`"feed" | "hd" | undefined`
+  not assignable to `"feed" | "hd"`). No error mentions the age gate, the `ageGate` namespace, or the i18next
+  augmentation, which is what a broken namespace wiring would have produced.
+- Committed as `3f969dc8` — 16 files, +325/−13.
+
+### What is not verified, stated plainly
+
+- **These translations are authored, not reviewed by a native speaker.** For an age threshold that reads as a
+  legal-adjacent statement, flagship quality eventually needs a human review pass per locale. What I can
+  guarantee from the tooling is structure — every locale carries all twelve keys, none is the English string
+  copied through, each states the age requirement, and each names the product in the canonical display form.
+  Idiom quality is a claim I am not making.
+- **Not seen on a device.** No build or install ran this round (no emulator under 4.9 GB free memory), so the
+  Arabic RTL rendering of this screen, and the Japanese/Korean line lengths at the button widths, are unverified
+  visually. Long forms like hi and ru could wrap differently inside the fixed lower-third layout.
+- The age gate's persistence behaviour was not re-tested here; the SecureStore path and the navigator's
+  `isAgeVerified` check are pre-existing and were left alone deliberately.
+
+### Next, in order
+
+1. The plural gap the failing test reports: twelve locales are missing `_one`/`_other` (and `_few`/`_many`/`_two`
+   for Arabic) forms for 27 plural sentences in `galleria`, `looks`, `moodboard`, `notifications`, `poster`,
+   `support`, `supportMedia`, `visualSearch`. That is a real flagship gap, it is measurable, and it is now named
+   with counts.
+2. Rebuild and install, then look at this screen in English, Arabic and Japanese on the device — the layout was
+   designed for English copy lengths, and translation is exactly when that assumption gets tested.
+3. The 113 unresolvable `t()` calls the usage gate reports (the largest cluster is `dataExport.*` in
+   `DataExportScreen.tsx`) — same class of defect as this round's, one screen at a time, each with a gate.
+4. Write the brand contract into the design-system document and finish the remaining literal surfaces
+   (`web/DESIGN-SYSTEM.md`, `web/README.md`, `web/src/app/globals.css`).
+5. Back to the money work: the 10 skipped integration tests, the 30 unguarded money-path mutation routes, the
+   offers/seller-presence failures, and the `/auth/signup` 403 that blocks every authenticated journey.
