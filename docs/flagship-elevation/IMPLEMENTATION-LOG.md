@@ -4066,3 +4066,108 @@ announced. Two are wiring gates that fail if the component stops consulting the 
   six namespaces `i18next.d.ts` asserts that no catalogue provides.
 - Rebuild the APK with this change in it and re-capture the same failure state on `emulator-5554`, then start
   the backend behind `adb reverse tcp:4000` so the same screen can be seen with real data.
+
+## 16 October 2026 — round 53 (continued): the backend came up and the app showed real server state for the first time
+
+### What is now running
+
+Docker Desktop was not running; its client was installed and `docker ps` failed against
+`npipe:////./pipe/dockerDesktopLinuxEngine`. Started it, and the repo's `backend/docker-compose.yml`
+containers came back healthy (they already existed with a persisted `thryftverse_pg_data` volume):
+
+```
+thryftverse-api        Up (healthy)   0.0.0.0:4000->4000
+thryftverse-postgres   Up (healthy)   0.0.0.0:5432->5432
+thryftverse-pgbouncer  Up (healthy)   0.0.0.0:6432->5432
+thryftverse-redis, thryftverse-meilisearch, thryftverse-ml-service, thryftverse-key-service  healthy
+```
+
+`GET http://localhost:4000/health` → **200** `{"ok":true,"service":"thryftverse-api","redis":"PONG"}`.
+`adb reverse tcp:4000 tcp:4000` routes the URL baked into the release APK to the host, so the app on the
+device is now talking to a real service with real persisted state. Nothing was invented to get here and
+nothing was simulated: the state on screen comes from Postgres.
+
+### The app, rebuilt with round 53's fix, on the device, with data
+
+`assembleRelease` again with the Sentry upload task excluded: **BUILD SUCCESSFUL in 6m 27s**, 2,090 tasks
+(159 executed, 1,931 up-to-date), `app-release.apk` **372,013,238 bytes** at 01:54, installed with
+`adb install -r -t` → Success. Capture: `.flagship/w79/thryft_backend_connected.png` (1,771,147 bytes — the
+failure-state capture in round 52 was 122,436 bytes; a fourteen-fold jump in PNG size is itself a signal that
+photographic content rendered).
+
+Verified from the frame, not inferred:
+
+- Real listings served by the API: "Vintage Rolex Datejust 36 **£4,200.00**" with a "Following" relationship
+  line; "Polo Ralph Lauren Harrington **£65.00** ~~£120.00~~ **Price dropped**"; "Zara Cargo Trousers
+  **£35.00**"; a two-column masonry grid with genuinely variable tile heights.
+- **£4,200.00 renders with a thousands separator and two decimals in the GBP convention.** This is the first
+  native confirmation of the currency-formatting position taken in rounds 50–52: the currency's own
+  convention travels with the currency. A malformed or ungrouped price would have been visible here.
+- A strike-through original price plus a "Price dropped" label works end to end from server state — an
+  eBay-grade marketplace pattern, and it is real data rather than a placeholder.
+- The "Following" tab shows a server-supplied count badge (10). A "Tune" floating control appears over the
+  feed. The tab bar, header actions and card overlays are all present and reachable.
+- Measured cost of a populated feed, from `dumpsys meminfo`: **PSS 293,990 KB (~287 MB), RSS 402,668 KB
+  (~393 MB), Java heap 14,876 KB used / 32,824 KB allocated**, against **245 MB / 357 MB** for the empty
+  failure state in round 52. The delta is real and unexplained — it is now a measured question with two data
+  points, not an assumption.
+
+### Two claims from round 52 that I have to correct
+
+1. **"Filter chips carry a bullet dot inconsistently."** Wrong reading. `HomeFeedHeader.tsx:259` gates the dot:
+   `signal.isPersonalized && signal.kind !== 'all'`, and the control is labelled
+   `Filter by ${signal.label}${signal.isPersonalized ? ', personalized' : ''}`. The dot is a semantic marker
+   for a personalised signal, not unfinished decoration. What *is* a real finding, and is now visible on a
+   populated screen: in this state **every visible chip except "All" carries the marker**, so it differentiates
+   nothing, and it is presented while the same screen says "Recommendations are limited right now." —
+   personalised-looking chips alongside a degraded recommender. A sighted user is given a mark with no legend;
+   a screen-reader user is told the word "personalized". The meaning is asymmetric between modalities, and the
+   marker is being used when it carries no information. That is worth designing, not deleting.
+2. **"Our type scale is one to two steps smaller than the reference."** True for the failure screen, imprecise
+   as a blanket statement. On the populated feed the card title measures ~40 px glyph height (**~15 sp**) and
+   the price ~46 px (**~17 sp bold**), which is close to eBay's measured ~15 sp body. The measured shortfall is
+   at the *section/hero* level (eBay ~21 sp section headers, ~27 dp hero; our strongest on-screen statement is
+   ~17 sp), not in body text. The scale question is narrower and more specific than round 52 stated.
+
+### The two things that did not work, stated plainly
+
+- **My round 53 fix is still not visually verified.** I tried to reproduce the failure on the device by
+  removing the `adb reverse` route and cold-restarting the app. It rendered the same cached listings instead —
+  the app restored server-backed content across a restart with no host route, and showed no failure
+  indication. (`Recommendations are limited right now.` did appear; nothing about a failed request or an
+  unreachable API did. The emulator itself *does* have internet, so `isOffline` is legitimately false; the
+  expected "Couldn't refresh — showing your last loaded items." banner did not appear either.) So two open
+  questions: the fix needs a capture of the actual zero-content failure state, and separately the app served
+  cached content with no signal that the request failed — a truthfulness question about retained state.
+- **I made the truncation error again, in my own reading of the accessibility tree.** `uiautomator dump` was
+  saved locally, my `grep` over it returned "1 match" with the line truncated at a few hundred characters, and
+  I concluded from that view that the app exposes no text or content-descriptions. It does, and they are good.
+  Counted properly over the whole file (59,313 characters, one line, 178 `<node>` elements): **46 nodes carry
+  real `text`, 32 carry real `content-desc`**, including
+  `content-desc="Vintage Rolex Datejust 36, £4,200.00, Following"`,
+  `content-desc="Polo Ralph Lauren Harrington, £65.00, was £120.00, Price dropped"`,
+  `content-desc="Filter by Minimalist Style, personalized"`, `Save item`, `Hide this item`,
+  `Following feed, 10 listings`. A card's accessible name carries the title, the current price, the original
+  price and *why* the price changed — which is the strongest evidence yet that the accessibility work in this
+  app is real rather than declarative, and it was obtained from the live view tree on the device.
+  The lesson is the same one this round already recorded twice: a truncated view is not an absence. Read the
+  whole file, or count with a tool that reports counts rather than lines.
+
+### Next, in order
+
+1. Get a device capture of the true zero-content failure state (clear the app's persisted query cache, or
+   launch cold with a fresh install) and count the Retry affordances visually, proving round 53's fix on
+   the screen rather than in a policy test.
+2. Investigate the retained-content-with-no-failure-signal behaviour: what the query cache restores, and what
+   the screen says about it.
+3. Build the device-side measurement the app can actually support: parse the full `uiautomator` tree (not a
+   truncated view) into counts of labelled controls, missing labels, touch-target bounds and duplicated
+   affordances, and use it as the regression instrument for accessibility and touch geometry on the device.
+   The tree is rich enough for this to work; the earlier failure was in how I read it, not in the app.
+4. With Postgres, Redis, Meilisearch, ML and key services healthy on the host, run the backend's own
+   integrity evidence: `npm run test:integration`, `smoke:commerce`, `smoke:coown`, `audit:idempotency`.
+   Financial and fractional-ownership flows are the mission's integrity-critical systems and they have never
+   been exercised against a live database in this session's reachable state.
+5. The personalised-signal marker decision (legend, or a marker that carries information), the type-scale
+   decision narrowed to the section-header level, the remaining 37 `'en-GB'` sites, and `CoOwnTradeComposer`
+   → `formatCoOwnIze`.
