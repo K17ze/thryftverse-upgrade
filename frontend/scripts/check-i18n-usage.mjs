@@ -528,7 +528,9 @@ for (const file of sourceFiles(scanRoot(process.argv))) {
     // i18next picks a plural form of the key name when the call passes a
     // count, so key_one / key_other satisfy a lookup for key. A static audit
     // that ignores that reports a defect where the runtime resolves fine.
-    const countOption = /^\s*,\s*\{[^}]*\bcount\s*:/.test(tail);
+    // The count may arrive as `{ count: n }` or as the shorthand `{ count }`,
+    // which is how the canvas multi-select passes it; both select a plural form.
+    const countOption = /^\s*,\s*\{[^}]*\bcount\s*(?:[:,}?])/.test(tail);
     const pluralForms = countOption
       ? ['_zero', '_one', '_two', '_few', '_many', '_other']
       : [];

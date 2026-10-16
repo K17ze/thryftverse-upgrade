@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+/**
+ * The contract behind the vocabulary authored for four surfaces whose copy calls already
+ * existed but had no strings: the item-detail trust rows, the seller's away state on the
+ * seller card, the public profile's rating/response/member-since lines, and the search
+ * suggestion sheet's own rows, hints and states.
+ *
+ * Those four surfaces were showing their key names - to a sighted user on the screen and
+ * to a screen reader - because `t()` returns the key when no catalogue provides the value.
+ * This test is what keeps the strings, their interpolation contract and the deliberate
+ * *non*-additions in place. The namespace reachability of each call is measured by
+ * `npm run check:i18n-usage`, which reads the source; this file measures the copy.
+ *
+ * The interpolation contract in INTERPOLATION is not invented here: each parameter name is
+ * the one the component passes (SellerInfoCard passes `date`, ProfileHero passes
+ * `rating`/`count`/`label`/`date`, SearchAutocomplete passes `term`). A key authored with
+ * the wrong parameter name renders its own placeholder to the user, which is the failure
+ * mode this exists to catch.
+ */
+
+const CATALOGUE = JSON.parse(
+  readFileSync(new URL('../i18n/locales/en.json', import.meta.url), 'utf8'),
+) as Record<string, unknown>;
+
+const at = (path: string): unknown =>
+  path.split('.').reduce<unknown>((node, key) => {
+    if (node && typeof node === 'object' && key in node) return (node as Record<string, unknown>)[key];
+    return undefined;
+  }, CATALOGUE);
+
+const text = (path: string): string => {
+  const value = at(path);
+  expect(typeof value, `${path} is not a string`).toBe('string');
+  return value as string;
+};
+
+const AUTHORED = [
+  'listing.detail.sellerAway',
+  'listing.detail.sellerAwayBack',
+  'listing.detail.trust.buyerProtection',
+  'listing.detail.trust.buyerProtectionHint',
+  'listing.detail.trust.secureCheckout',
+  'listing.detail.trust.secureCheckoutDetail',
+  'listing.detail.trust.memberSince',
+  'listing.detail.trust.seeAllReviews',
+  'listing.detail.trust.seeAllReviewsHint',
+  'profile.hero.ratedA11y',
+  'profile.hero.ratedWithCountA11y_one',
+  'profile.hero.ratedWithCountA11y_other',
+  'profile.hero.replies',
+  'profile.hero.joined',
+  'search.autocomplete.searchForHint',
+  'search.autocomplete.recentA11y',
+  'search.autocomplete.trendingA11y',
+  'search.autocomplete.categoryA11y',
+  'search.autocomplete.fillAndSearchHint',
+  'search.autocomplete.clearRecent',
+  'search.autocomplete.clearRecentA11y',
+  'search.autocomplete.dismissA11y',
+  'search.autocomplete.demo',
+  'search.autocomplete.loading',
+  'search.errors.syncUnavailable',
+];
+
+const INTERPOLATION: Record<string, string[]> = {
+  'listing.detail.sellerAwayBack': ['date'],
+  'listing.detail.trust.memberSince': ['date'],
+  'profile.hero.ratedA11y': ['rating'],
+  'profile.hero.ratedWithCountA11y_one': ['rating', 'count'],
+  'profile.hero.ratedWithCountA11y_other': ['rating', 'count'],
+  'profile.hero.replies': ['label'],
+  'profile.hero.joined': ['date'],
+  'search.autocomplete.recentA11y': ['term'],
+  'search.autocomplete.trendingA11y': ['term'],
+  'search.autocomplete.categoryA11y': ['term'],
+};
+
+const render = (path: string, params: Record<string, string>) =>
+  Object.entries(params).reduce(
+    (value, [name, replacement]) => value.replaceAll(`{{${name}}}`, replacement),
+    text(path),
+  );
+
+const placeholdersIn = (value: string) =>
+  (value.match(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g) ?? []).map((token) => token.replace(/[{}]/g, '').trim());
+
+describe('the item-detail trust rows', () => {
+  it('name the protection, the payment path and the seller, in the order a buyer reads them', () => {
+    expect(text('listing.detail.trust.buyerProtection')).toBe('Buyer Protection');
+    expect(text('listing.detail.trust.secureCheckout')).toBe('Secure checkout');
+    expect(text('listing.detail.trust.seeAllReviews')).toBe('See all reviews');
+  });
+
+  it('say when the seller joined rather than labelling a date nobody can read', () => {
+    expect(render('listing.detail.trust.memberSince', { date: 'October 2021' })).toBe(
+      'Member since October 2021',
+    );
+  });
+
+  it('describe what pressing each row does', () => {
+    expect(placeholdersIn(text('listing.detail.trust.buyerProtectionHint'))).toEqual([]);
+    expect(text('listing.detail.trust.buyerProtectionHint')).toContain('covered');
+    expect(text('listing.detail.trust.seeAllReviewsHint')).toContain('reviews');
+  });
+
+  it('state the payment rule the app already applies elsewhere, without inventing a new one', () => {
+    const detail = text('listing.detail.trust.secureCheckoutDetail');
+    expect(detail).toContain('app');
+    // The same rule the chat surface states: off-platform payment is outside protection.
+    expect(text('messaging.safety.body')).toContain('Off-platform payments');
+  });
+});
+
+describe('the seller away on the seller card', () => {
+  it('uses the same words the away vocabulary already uses', () => {
+    expect(text('listing.detail.sellerAway')).toBe(text('common.awayMode.dockBadge'));
+    expect(text('listing.detail.sellerAwayBack')).toContain('back');
+    expect(text('listing.detail.sellerAwayBack')).toContain('{{date}}');
+    expect(render('listing.detail.sellerAwayBack', { date: '24 October' })).toContain('24 October');
+  });
+});
+
+describe('the public profile stats', () => {
+  it('read as sentences, not as three labels bolted onto numbers', () => {
+    // The wording is the one publicProfileShopIdentity.test.tsx names as the acceptance
+    // target for this surface; a label that differs from it finds nothing for a screen
+    // reader to land on even when both are "reasonable".
+    expect(render('profile.hero.ratedWithCountA11y_other', { rating: '4.8', count: '23' })).toBe(
+      'Rated 4.8 from 23 reviews — view reviews',
+    );
+    expect(render('profile.hero.joined', { date: 'June 2024' })).toBe('Joined June 2024');
+    expect(render('profile.hero.replies', { label: 'within 2h' })).toBe('Replies within 2h');
+  });
+
+  it('has a plural pair whose two forms differ where the language needs them to', () => {
+    const one = text('profile.hero.ratedWithCountA11y_one');
+    const other = text('profile.hero.ratedWithCountA11y_other');
+    expect(one).not.toBe(other);
+    expect(render('profile.hero.ratedWithCountA11y_one', { rating: '5.0', count: '1' })).toContain('from 1 review');
+    expect(render('profile.hero.ratedWithCountA11y_other', { rating: '4.8', count: '128' })).toContain(
+      'from 128 reviews',
+    );
+  });
+
+  it('describes the figure the profile actually shows, without inventing a scale', () => {
+    const label = text('profile.hero.ratedA11y');
+    expect(label).not.toMatch(/out of 5|\/ ?5|best|top|excellent|great/i);
+    expect(render('profile.hero.ratedA11y', { rating: '4.8' })).toContain('4.8');
+  });
+});
+
+describe('the search suggestion sheet', () => {
+  it('labels each suggestion by what it is, the way the reference products do', () => {
+    expect(render('search.autocomplete.recentA11y', { term: 'carhartt' })).toBe('Recent search: carhartt');
+    expect(render('search.autocomplete.trendingA11y', { term: 'leather jacket' })).toBe(
+      'Trending search: leather jacket',
+    );
+    expect(render('search.autocomplete.categoryA11y', { term: 'denim' })).toBe('Browse the denim category');
+  });
+
+  it('has its own states, and the fallback one says what is not live', () => {
+    expect(text('search.autocomplete.loading')).toBe('Finding suggestions');
+    const demo = text('search.autocomplete.demo');
+    expect(demo).toContain('built-in');
+    expect(demo).not.toMatch(/perfect|all results/i);
+  });
+
+  it('keeps the dismiss and clear controls describable', () => {
+    expect(text('search.autocomplete.dismissA11y')).toContain('search');
+    expect(text('search.autocomplete.clearRecent')).toBe('Clear recent searches');
+    expect(text('search.autocomplete.clearRecentA11y')).toContain('above');
+  });
+
+  it('names the listings sync as the listings sync, not as a failed search', () => {
+    const sync = text('search.errors.syncUnavailable');
+    expect(sync.toLowerCase()).toContain('listings');
+    expect(sync).not.toBe(text('search.errors.searchUnavailableBody'));
+  });
+});
+
+describe('the strings this round deliberately did not write', () => {
+  // Six calls ask for strings the catalogue already has a few lines from them. Writing a
+  // second copy would give one thing a third name, so the gap is recorded as a call to
+  // repoint instead, and this is what keeps the duplicate from arriving later by accident.
+  const NOT_AUTHORED = [
+    'search.autocomplete.recent',
+    'search.autocomplete.trending',
+    'search.autocomplete.categories',
+    'search.autocomplete.searchFor',
+    'search.placeholderMarketplace',
+    'search.filters.openSearchHint',
+  ];
+
+  it('are not sitting beside the canonical strings they should be pointing at', () => {
+    for (const path of NOT_AUTHORED) expect(at(path), `${path} duplicates an existing string`).toBeUndefined();
+  });
+
+  it('still have the canonical string they can be pointed at', () => {
+    expect(text('search.sections.recent')).toBe('Recent');
+    expect(text('search.sections.trending')).toBe('Trending searches');
+    expect(text('search.sections.categories')).toBe('Categories');
+    expect(text('search.typeahead.searchFor')).toContain('{{query}}');
+    expect(text('search.placeholder')).not.toHaveLength(0);
+    expect(text('search.filters.openSheetHint')).toContain('filter');
+  });
+});
+
+describe('every authored string', () => {
+  it('exists, is not a placeholder, and is not its own key name', () => {
+    for (const path of AUTHORED) {
+      const value = text(path);
+      expect(value.trim().length).toBeGreaterThan(3);
+      expect(value).not.toBe(path);
+      expect(value).not.toMatch(/TODO|TBD|placeholder/i);
+    }
+  });
+
+  it('interpolates exactly the parameters the call site passes', () => {
+    for (const [path, expected] of Object.entries(INTERPOLATION)) {
+      expect(placeholdersIn(text(path)).sort(), `${path} parameter contract`).toEqual([...expected].sort());
+    }
+  });
+
+  it('leaves no sentence that only makes sense in one word order', () => {
+    // A template whose only content is a placeholder inherited from another string is a
+    // composition the target language cannot reorder. Named here so it is a known shape
+    // rather than a pattern that spreads.
+    expect(text('profile.hero.replies')).toBe('Replies {{label}}');
+    expect(text('listing.detail.trust.memberSince')).toBe('Member since {{date}}');
+    expect(placeholdersIn(text('profile.hero.replies'))).toEqual(['label']);
+  });
+});

@@ -71,6 +71,12 @@ const AWAITING_THEIR_SCREEN = [
   'poster.replyBar.activityA11y',
   'poster.replyBar.viewerCount',
   'poster.stickers.voteCount',
+  // Added the round the public profile's rating, response-time and member-since lines
+  // got their vocabulary (.flagship/w88/add-surface-vocabulary.mjs). The English plural
+  // pair exists because the component passes `count`; the other twelve languages are
+  // owed by whoever localises the profile surface, and naming it here is what keeps this
+  // register describing reality instead of a list that quietly stops matching it.
+  'profile.hero.ratedWithCountA11y',
   'support.case.eventEvidenceCount',
   'support.orderSupport.photosAttachedToast',
   'supportMedia.attachedToast',

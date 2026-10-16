@@ -349,6 +349,18 @@
       "item": "Item",
       "search": "Search"
     },
+    "autocomplete": {
+      "searchForHint": "Runs a search for this exact term",
+      "recentA11y": "Recent search: {{term}}",
+      "trendingA11y": "Trending search: {{term}}",
+      "categoryA11y": "Browse the {{term}} category",
+      "fillAndSearchHint": "Fills the search box and runs the search",
+      "clearRecent": "Clear recent searches",
+      "clearRecentA11y": "Clears the recent searches shown above",
+      "dismissA11y": "Close search suggestions",
+      "demo": "Showing built-in suggestions, not live marketplace suggestions",
+      "loading": "Finding suggestions"
+    },
     "typeahead": {
       "searchFor": "Search for “{{query}}”",
       "viewAllResults": "View all results for {{query}}",
@@ -383,6 +395,7 @@
       "noPicksNoResults": "No ranked results yet. Try a shorter keyword.",
       "searchUnavailableBody": "Search is unavailable right now. Check your connection and try again.",
       "loadMoreFailed": "Couldn't load more results",
+      "syncUnavailable": "Listings couldn’t be refreshed. What’s shown may be out of date.",
       "peopleUnavailableBody": "People search is unavailable right now. Check your connection and try again."
     },
     "noResults": {
@@ -880,6 +893,13 @@
     }
   },
   "profile": {
+    "hero": {
+      "ratedA11y": "Rated {{rating}}",
+      "ratedWithCountA11y_one": "Rated {{rating}} from {{count}} review — view reviews",
+      "ratedWithCountA11y_other": "Rated {{rating}} from {{count}} reviews — view reviews",
+      "replies": "Replies {{label}}",
+      "joined": "Joined {{date}}"
+    },
     "userProfile": "{{name}}'s profile"
   },
   "listing": {
@@ -993,6 +1013,17 @@
       "priceDropAlertsDisabled": "Price drop alerts disabled",
       "couldNotUpdatePriceAlert": "Could not update price alert. Try again.",
       "browseSimilar": "Browse similar",
+      "sellerAway": "Seller away",
+      "sellerAwayBack": "Seller away — back {{date}}",
+      "trust": {
+        "buyerProtection": "Buyer Protection",
+        "buyerProtectionHint": "Opens what this trade is covered by",
+        "secureCheckout": "Secure checkout",
+        "secureCheckoutDetail": "Paid in the app — off-platform payments aren’t covered",
+        "memberSince": "Member since {{date}}",
+        "seeAllReviews": "See all reviews",
+        "seeAllReviewsHint": "Opens this seller’s reviews"
+      },
       "manageListing": "Manage listing"
     },
     "shipping": {
