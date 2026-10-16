@@ -5171,3 +5171,95 @@ schedule_time_away_title                    "Schedule time away"
 4. `DeleteAccountScreen.tsx:328` ("will be anonymized and retained") pointed at the retention disclosure that now exists.
 5. Re-sign rather than re-export for expired exports, and per-category counts on `GET /users/me/export/:requestId`.
 6. A device pass in en/ar/ja — and the first thing to look at on that pass is this screen: three state-shaped subtitles, a spinner against a toggle, and an error row that names two controls.
+
+## 16 October 2026 — round 63: four surfaces were printing their own key names, and two red suites said exactly why
+
+### What was found
+
+The usage audit had been reporting 48 calls that no namespace in scope can answer. `t()` returns the key when nothing resolves, so those surfaces were handing the key path to a person reading the screen and to a screen reader. Two suites state that without interpretation — both were failing in the baseline:
+
+```
+itemDetailTrustBlock.test.tsx        expects 'Buyer Protection', 'Secure checkout',
+                                     'Member since October 2021', 'See all reviews'
+publicProfileShopIdentity.test.tsx   expects 'Rated 4.8 from 23 reviews — view reviews',
+                                     'Joined June 2024', 'Replies within 2h'
+```
+
+Every one of those strings was already being *called for* by the component (`t('detail.trust.memberSince', { date })`, `t('hero.joined', { date })`, `tt('detail.sellerAway')`, `t('autocomplete.recentA11y', { term })`). The vocabulary had never been written. Another lane had moved the copy into key calls and stopped there. **`a1b3f488` authored the strings; both suites are green, and neither component file was touched.**
+
+### Where a string has to live is decided by the call site
+
+Each component has its own `useAppTranslation(namespace)`, and that — not preference — decides the path a lookup resolves through:
+
+| component | its namespace | so `t('x')` resolves at |
+| --- | --- | --- |
+| SearchAutocomplete, SearchScreen | `search` | `search.x` |
+| SellerInfoCard, ItemDetailTrustBlock | `listing` | `listing.x` |
+| ProfileHero | `profile` | `profile.x` |
+| AuctionCountdownBar | `commerce` | `commerce.x` |
+
+That answers the question round 62 left open. `detail.trust.*` was never a namespace the app needed to add: the two components asking for it are scoped to `listing`, so the strings belong at `listing.detail.trust.*`. No registry change, no 50th namespace.
+
+### 25 strings authored — and six deliberately refused
+
+`listing.detail.trust.*` (7), `listing.detail.sellerAway` + `.sellerAwayBack` (2, worded to match `common.awayMode.dockBadge` and `.dossierPausedWithDate`), `profile.hero.*` (5 including the plural pair), `search.autocomplete.*` (10), `search.errors.syncUnavailable` (1).
+
+Six calls were **not** given new strings, because the app already has them:
+
+| the call asks for | what already exists |
+| --- | --- |
+| `autocomplete.recent` / `.trending` / `.categories` | `search.sections.recent` = "Recent", `.trending` = "Trending searches", `.categories` = "Categories" |
+| `autocomplete.searchFor` | `search.typeahead.searchFor` = "Search for “{{query}}”" — note the parameter name differs from what the call passes |
+| `placeholderMarketplace` | `search.placeholder` = "Search items, sellers, styles" |
+| `filters.openSearchHint` | `search.filters.openSheetHint` = "Opens the filter sheet" |
+
+`search.sections.*` is called by **nothing** while the suggestion sheet invents its own three headers. Writing a second copy would have given one thing a third name, so these six are recorded as call-site repoints, and the new contract test asserts the duplicates stay unwritten. That test failure mode is the one that actually spreads: a catalogue with two names for one sentence, one of them uncalled.
+
+Reference wording used, read from the pulled APKs (`com.ebay.mobile/strings-dump.tsv`): `search_recent` = "Recent", `search_landing_clear_recent_searches` = "Clear recent searches", `search_landing_recent_search_suggestion_accessbility` = "Recent search", `agent_client_suggested_search` = "Suggested searches" — so `recentA11y` reads "Recent search: {{term}}" and the clear row says "Clear recent searches" rather than a paraphrase.
+
+### A claim of mine that the acceptance test disproved
+
+My first draft of the profile rating labels was `Rated {{rating}} out of 5 across {{count}} ratings`. The label `publicProfileShopIdentity.test.tsx` names is **`Rated 4.8 from 23 reviews — view reviews`**, and the app states no five-point scale anywhere in its catalogue. "out of 5" was invented. Both strings were corrected (`Rated {{rating}}`, and the counted form with the test's own wording), and the new test now asserts the *absence* of an invented scale. Writing copy that sounds right and is not stated by the product is the exact failure this campaign exists to remove, and it was mine.
+
+### The audit itself had a false-positive class, now fixed
+
+Its plural detection required `count:` and missed the ES6 shorthand `{ count }`, so four keys that resolve correctly at runtime were reported as defects: `moodboard.selection.selectedCount`, `moodboard.editor.canvasSelected`, `moodboard.editor.canvasItems`, `support.case.eventEvidenceCount`. A gate that reports a working key as broken teaches people to distrust the gate. Fixed in `scripts/check-i18n-usage.mjs`, and the removal is attributed exactly: **48 → 20, of which 24 resolved by the strings authored here, 4 corrected in the audit, 0 introduced.**
+
+### The plural rule, followed rather than worked around
+
+`pluralFormCompleteness.test.ts` requires a count-bearing sentence to have a form for every category each of the 13 languages produces, or to be named in `AWAITING_THEIR_SCREEN`. Adding `profile.hero.ratedWithCountA11y` (the component passes `count` as shorthand) broke it in both senses, as it should. The honest path is the second one: English gets its `_one`/`_other` pair, and the twelve other languages are named in the register as owed by whoever localises the profile surface. The register went 38 → 39 because that is what the catalogues now hold. The alternative — me writing Arabic `_few`/`_many` and Russian forms I cannot check grammatically — would have looked complete and been unverifiable.
+
+### A measurement I reported wrongly last round, corrected
+
+`npm run i18n:parity` counts **gaps**. When English gains keys, its number rises. Last round I wrote "locale parity 41,308 → 41,656 (+348)" as if that were progress; it was the gap count growing. Measured properly this round:
+
+```
+en.json   5129 leaves
+es fr de hi pt tr   1649   (32.2%)      ar   1670  (32.6%)
+zh ja ko id         1642   (32.0%)      ru   1663  (32.4%)
+```
+
+Every string this campaign has authored — the privacy settings screen, the data-export journey, the away-mode vocabulary, this round's 25 — is English-only in twelve languages. That is the real state of localisation in this app and it should be stated as a number, not softened. It is also the single largest gap between this product and the reference apps, all of which ship complete catalogues in a dozen-plus languages.
+
+### Measurements
+
+- Resolvable keys **7332 → 7357** — exactly the 25 leaves authored. Unresolvable calls **48 → 20**: 11 auction (`AuctionCountdownBar` 5, `BidSheet` 6), the 6 search items above (4 suggestion-sheet strings, the field placeholder, the filter hint), 1 bot-builder publish row and 2 group-bot-management labels. Visible copy unchanged at 298 across 51 files — no component was edited. "Already has a translated key the code does not call" stayed at 42, which is the same drift the six refusals are about.
+- **Full suite: 15 failing files / 32 failing tests → 13 files / 27 tests, 4338 passing, 0 new failures.** `itemDetailTrustBlock.test.tsx` (7 tests) and `publicProfileShopIdentity.test.tsx` (4 tests) went from red to green.
+- 207 tests green across the 10 copy contracts involved, including the new `surfaceVocabularyContract.test.ts` (17 tests): every authored key exists and is not its own key name; each one's interpolation matches the parameters the call site passes (`{{date}}`, `{{term}}`, `{{rating}}`, `{{count}}`, `{{label}}`); the plural pair differs only where English grammar requires it; the away wording stays identical to `common.awayMode.dockBadge`; the sync error names listings and is not the search-failure sentence; and the six refused duplicates stay absent while their canonical strings remain.
+- typecheck: 6 errors, all five in the same foreign creator/media files as the baseline, none in a file this change touched. eslint: 0 errors. `check:brand` unchanged, still red on one untracked foreign file.
+- Post-commit verification against HEAD: catalogue 5103 → **5128 = +25**; the trust, away, hero and suggestion-sheet groups present with the corrected wording; the six duplicates absent; the other lane's 21 keys still outside HEAD; the audit fix and the register entry both in HEAD. The commit message for `a1b3f488` itemised that remaining list as 23 entries against 20 calls (it counted the placeholder and filter hint twice, inside and outside the search group); the breakdown above is the checked one.
+
+### Not verified
+
+- No device pass. The trust block, the profile trust line and the suggestion sheet have never been seen rendered; what is proven is that the strings resolve and that the suites specifying them pass.
+- No backend was run. `Paid in the app — off-platform payments aren't covered` is worded to agree with the policy the app already states in `messaging.safety.body`, not with an observed trade or a payment path I inspected.
+- `profile.hero.replies` renders "Replies {{label}}", composing a sentence from a phrase `ProfileHero` supplies (`responseTimeLabel`). English word order is baked into the key and no other language can reorder it; named as a shape not to copy, and the real fix is for the component to pass a duration token rather than a phrase.
+- The 20 remaining unresolvable calls are named, not fixed. Four are duplicates that need a four-line call-site change in a file another lane is actively editing, which is why they stayed.
+
+### Next, in order
+
+1. The auction countdown and bid sheet — 11 of the remaining 20. Benchmarked wording is already in the pulled APKs: `seller_listings_shared_ui_time_remaining` = "%1$s left", `events_banner_ends_in` = "Ends in: %s". Auction copy is where trust and time pressure meet, so it should read like eBay's and not like a clock widget.
+2. Four suites already name the exact strings other lanes' calls need — `visualSearchResults` (expected "Showing matches from your category, brand, and description filters.", "12 of 60 items scored by visual match", "2 items matched on filters only"), `LookOverflowMenu` ("Save to camera roll", "Reposting…"), `useLookDetailActions` ("Saved to camera roll", "Allow photo access to save"), `flagshipProductionDetailPass`. 14 failing tests, each with its expected value written down. That is the cheapest real progress available in this repository right now.
+3. The six search repoints, once the lane editing `SearchAutocomplete.tsx`/`SearchScreen.tsx` stops moving.
+4. `SettingsRow` builds its screen-reader hints in English for every settings row in the app (`Toggle ${title}`, `${title}, on/off`) — unchanged from last round, still the highest-leverage accessibility fix in the settings surface.
+5. A device pass, and the first screen to look at is the item detail trust block and the public profile trust line, since both now resolve text that has never been seen on glass.
