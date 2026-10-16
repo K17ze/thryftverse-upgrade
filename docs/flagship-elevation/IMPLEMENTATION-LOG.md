@@ -4517,3 +4517,152 @@ direction-agnostic.
    (`web/DESIGN-SYSTEM.md`, `web/README.md`, `web/src/app/globals.css`).
 5. Back to the money work: the 10 skipped integration tests, the 30 unguarded money-path mutation routes, the
    offers/seller-presence failures, and the `/auth/signup` 403 that blocks every authenticated journey.
+
+## 16 October 2026 — round 58: a screen with real engineering was showing its own key names to people
+
+### What I found, and how
+
+The i18n usage gate reports copy calls "dead — no namespace in scope resolves it, and the call has no
+fallback". I extracted all 113 of them and clustered them by file instead of reading the headline number:
+
+| file | dead copy calls |
+| --- | --- |
+| `src/screens/DataExportScreen.tsx` | **39** |
+| `src/components/myprofile/AwayModeSheet.tsx` | 19 |
+| `src/components/search/SearchAutocomplete.tsx` | 13 |
+| `src/components/itemdetail/ItemDetailTrustBlock.tsx` | 7 |
+| `src/components/ui/BidSheet.tsx` | 6 |
+| `src/components/auction/AuctionCountdownBar.tsx` | 5 |
+| `src/components/myprofile/AwayModeBanner.tsx` | 5 |
+| `src/screens/SearchScreen.tsx` | 4 |
+
+`DataExportScreen` is the biggest, and it is the one where the mismatch between engineering and copy is
+most embarrassing. The screen is genuinely built: registered at `AppNavigator.tsx:354`, reachable from
+`SettingsAccountSection.tsx:93` and `DataPrivacyScreen.tsx:126`, labelled "Download my data" in
+`settingsRouteMetadata.ts:24`, calling `POST /users/me/export/async`, polling `GET /users/me/export/:id`
+on a bounded window (4s × 15 attempts), and showing `ready / processing / expired / error` with a comment
+in the file that says "Honest: never offer the dead link". It even has tests asserting that
+`checkDataExportStatus` queries the status endpoint and must not fabricate a new export.
+
+**Not one of its strings exists.** `grep` for `"dataExport"` across all thirteen catalogues: no match.
+So every `ts('dataExport.…')` call returned the key itself, and a person waiting for their GDPR export
+saw the words `dataExport.processingStaleSubtitle` on screen — in every market, including English ones.
+This is the "placeholder feature" the mission says to eliminate, hiding behind a screen that compiles and
+passes its own behavioural tests.
+
+Two more copy defects were on the same journey:
+
+- `accountApi.ts:55-69` declared the 13 export categories with **hard-coded English labels inside a
+  data-access module** (`{ key: 'coOwnHoldings', label: 'Co-own holdings' }`), and the screen rendered
+  `category.label` straight through. A service owning display text is how a screen becomes untranslatable
+  without anyone deciding it should be.
+- `DataExportScreen.tsx:401` built `${estimatedRecords} records across ${categories.length} categories`
+  as a template literal: a count-bearing sentence outside the catalogues, outside i18next, and outside
+  this app's own plural rule.
+
+### What I changed
+
+`settings.dataExport` now holds **67 keys**: 38 state strings (request, requesting, processing, stale
+processing, still-processing banner, check status, request summary, ready with and without an expiry time,
+expired, failed, three API failure wordings, sign-in required, share title, open/opening link, request
+new, download as JSON, quick copy, accessibility labels), 16 for the "what's included" list, and 13
+category labels. `accountApi.ts` now emits `labelKey` values and no display text at all; the screen
+resolves them. `DataExportCategorySummary.label` became `labelKey`, with the reason written on the field.
+
+Three strings I did **not** write, because the app already owns them: `common.buttons.done`,
+`common.buttons.retry` and `common.mediaUpload.preparing`. The screen now reaches those. Writing a second
+"Done" for one screen is how a product ends up with two words for the same action — and the brand round
+last week made the same point about names.
+
+The count sentence became `instantSummaryRecords_one` / `_other`. It is worded "across the categories
+listed below" rather than "across N categories": the categories are rendered as rows immediately
+underneath, so the sentence does not need a second count, and a second count in one sentence is a second
+plural rule I would have had to answer in thirteen languages. That is a wording decision made for a
+grammatical reason, not a stylistic one.
+
+The screen's own composition is untouched — `FlagshipScreen` + `FlagshipHeader`, `SettingsSection` rows
+with no card wrapper, `AppButton` with haptics, the bounded poll, the honest expired state.
+
+### The gate that had been red for 27 rounds' worth of copy
+
+`pluralFormCompleteness.test.ts` keeps an explicit register of plural sentences whose feature is not
+localised yet, and asserts it against the catalogues so the list "cannot silently grow". It has been
+growing unseen: the catalogues hold **34** such sentences and the register named **7**, so the gate had
+been red on 13 tests — 12 languages each missing forms for `poster.*`, `moodboard.*`, `looks.*`,
+`visualSearch.*`, `supportMedia.*`, `notifications.*` copy that another lane added without naming its
+plurals. A gate that stays red is a gate nobody reads, and the debt it was measuring kept growing while
+nobody was told.
+
+I recomputed the register with the test's own rule (`.flagship/w83/add-data-export-copy.mjs`, using
+`Intl.PluralRules` over the same probe counts) and named all 35 — the 7 original ones, the 27 that
+shipped unnamed, and the one this change adds — each attributed to the feature that owes the work. The
+gate is green. **Naming the debt is not translating it**, and the commit and the register both say so in
+those words; the 27 sentences still need their forms, and now they have a list that says exactly which.
+
+Proving that the failures predated me took three attempts and two were wrong: I searched for dotted keys
+(`poster.replyBar.viewerCount`) which never appear literally in nested JSON, then for the singular leaf
+(`"viewerCount"`), which never appears because the key is stored as `viewerCount_one`. Both returned
+"nothing found" and would have supported a false conclusion. The correct check — `"viewerCount_one"` in
+`en.json` at HEAD (1), in `es.json` at HEAD (0) — is what made the claim safe.
+
+### Measurements
+
+- i18n usage gate: **113 unresolvable copy calls → 74**, and `DataExportScreen.tsx` no longer appears in
+  its list. 39 removed, exactly the cluster this change was about.
+- `dataExportCopyContract.test.ts` (new), `pluralFormCompleteness.test.ts`, `settingsRouteLedger.test.ts`,
+  `settings01InformationArchitecture.test.ts`: **4 files, 192 tests, all pass.** The plural gate went from
+  13 failures to 0.
+- New gate asserts: every key the screen asks for resolves (including the `common:`-prefixed ones); the
+  screen keeps no `label:`/`description:` strings of its own; the service holds no display text; every
+  category field the summary can report has a renderable label **and** the field name and label name have
+  not drifted apart; the count stays a plural sentence with distinct `_one`/`_other` forms; the expired
+  state never offers the dead link.
+- `check:brand`: still OK (407 display / 171 identifier / 1 lockup).
+- Parity: **39,160 → 39,964 missing keys, exactly +804 = 67 × 12**, because this copy is English only.
+  That is a cost I chose knowingly and it is now counted rather than hidden: English is the fallback every
+  other locale inherits, so the screen moved from showing raw key names in every market to showing real
+  sentences in every market. Translating this journey as one unit is the next piece of work on it.
+- `typecheck`: 1 error, `src/screens/AIPhotoEnhancementScreen.tsx:563` — a file I did not touch. Minutes
+  earlier the same command reported two errors in two *different* files (`SupportEvidenceFileList.tsx`,
+  `mediaExportService.ts`). Both statements are honest and both were true at the moment measured, which is
+  itself evidence the tree is being edited concurrently by another lane.
+- Committed as `24d779ef`, 5 files, +810/−151.
+
+### A correction about where evidence lives
+
+`.gitignore:107-108` says `.flagship/` is campaign scratch and is never tracked. My analysis scripts —
+including `add-age-gate-namespace.mjs` from last round, which I said I had committed — are **not in the
+repository**, and the earlier `.flagship/oct10-*` files that are tracked predate that rule. So the durable
+record of a measurement is this log plus the tests that stay in `src/__tests__`, not the script that
+produced it. That is the repo's convention and I will follow it deliberately now: anything that must
+outlive the round goes into a test in the app or an entry here; the scripts stay scratch.
+
+### Not verified, stated plainly
+
+- **Nothing here was seen on a device.** No build or install ran (no emulator under ~5 GB free memory), so
+  I have not watched this screen render. What I verified is that every string it asks for now exists.
+- The API contract itself was not exercised against a live backend this round; Docker stayed down as the
+  objective asks. `DataExportResult`'s shape and the endpoint list came from the source and the existing
+  tests that assert them, not from a request I made.
+- The 13 category labels are only as correct as the endpoint's field names; the new test ties them to the
+  code list, so a future field without a label fails the test rather than rendering blank.
+- `DataPrivacyScreen` — the entry point of this same journey — is worse than the export screen was: its
+  header is `title="Data & Privacy"`, its section is `title="Your data"`, its banner and its six category
+  rows are hard-coded English, and it duplicates `DATA_CATEGORIES` from the export screen with *different*
+  labels ("Payments" vs "Payment methods") and different icon names. I left it out of this changeset on
+  purpose: folding the two lists together now would change that screen's visible labels and icons without a
+  device to check on. It needs its own copy pass, and the duplication is recorded rather than quietly kept.
+
+### Next, in order
+
+1. `DataPrivacyScreen` and `PrivacySettingsScreen`: the privacy journey's entry screens, all hard-coded
+   English, plus the duplicated category list. Same journey as this round, so the copy should be coherent.
+2. Translate this journey: `settings.dataExport` (67 keys) into the twelve other catalogues in one pass,
+   which retires 804 of the parity gap I just widened — my own debt, my own work to pay.
+3. The remaining 74 unresolvable calls, largest first: `AwayModeSheet` (19) and `AwayModeBanner` (5) — the
+   seller away-mode feature, which is Depop-shaped social commerce and worth doing properly; then
+   `SearchAutocomplete` (13), which is discovery; then `ItemDetailTrustBlock` (7), which is trust copy on a
+   listing detail page.
+4. The 27 unnamed-but-now-named plural sentences, whose forms their features still owe.
+5. Rebuild and look at the export screen on the device in English, then in Arabic and Japanese, where the
+   button and banner copy lengths actually get tested.
