@@ -221,8 +221,18 @@ async function createGatewayAndIntent(
     [gatewayId],
   );
   await client.query(
-    `INSERT INTO payment_intents (id, user_id, gateway_id, channel, amount_gbp, status)
-     VALUES ($1, $2, $3, 'commerce', 25, $4)`,
+    // Migration 079 tightened payment_intents to canonical money units: a row
+    // must carry amount_currency / amount_minor / currency_exponent /
+    // money_registry_version with money_quarantined = FALSE, or be explicitly
+    // quarantined with all of them NULL. amount_minor is minor units, so the
+    // fixture's 25 GBP is 2500. This mirrors the shape already used by
+    // commercePersistence.integration.test.ts.
+    `INSERT INTO payment_intents (
+        id, user_id, gateway_id, channel, amount_gbp,
+        amount_currency, amount_minor, currency_exponent, money_registry_version,
+        status
+      )
+      VALUES ($1, $2, $3, 'commerce', 25, 'GBP', 2500, 2, 'canonical-v1', $4)`,
     [intentId, input.userId, gatewayId, input.status ?? 'processing'],
   );
   return { gatewayId, intentId };
@@ -605,6 +615,9 @@ describe('Production invariants (real PostgreSQL)', () => {
       // A single-sided line insert must fail — the AFTER ROW trigger sees the
       // journal unbalanced at statement end.
       const jBad = (await mkJournal()).rows[0].id;
+      // The invariant aborts the transaction it fires in, which is exactly its purpose.
+      // The savepoint returns the test's own transaction to a usable state afterwards.
+      await client.query('SAVEPOINT invariant_single_line');
       await assert.rejects(
         client.query(
           `INSERT INTO money_journal_lines (journal_id, account_id, side, amount_minor, currency, line_code)
@@ -612,9 +625,10 @@ describe('Production invariants (real PostgreSQL)', () => {
           [jBad, aId],
         ),
         (err: Error & { code?: string }) =>
-          err.code === 'R001' || /not balanced/.test(err.message),
+          err.code === 'P0001' || /not balanced/.test(err.message),
         'a lone debit line must trip the balance trigger',
       );
+      await client.query('ROLLBACK TO SAVEPOINT invariant_single_line');
 
       // A balanced pair in ONE statement is the only valid posting shape.
       const jGood = (await mkJournal()).rows[0].id;
@@ -628,6 +642,7 @@ describe('Production invariants (real PostgreSQL)', () => {
 
       // Unbalanced multi-line inserts fail even though both lines arrive.
       const jUnbalanced = (await mkJournal()).rows[0].id;
+      await client.query('SAVEPOINT invariant_multi_line');
       await assert.rejects(
         client.query(
           `INSERT INTO money_journal_lines (journal_id, account_id, side, amount_minor, currency, line_code)
@@ -637,18 +652,21 @@ describe('Production invariants (real PostgreSQL)', () => {
           [jUnbalanced, aId, bId],
         ),
         (err: Error & { code?: string }) =>
-          err.code === 'R001' || /not balanced/.test(err.message),
+          err.code === 'P0001' || /not balanced/.test(err.message),
       );
+      await client.query('ROLLBACK TO SAVEPOINT invariant_multi_line');
 
       // Posted journals are immutable — UPDATE raises R002.
+      await client.query('SAVEPOINT invariant_immutable');
       await assert.rejects(
         client.query(
           `UPDATE money_journals SET metadata = '{"tampered":true}'::jsonb WHERE id = $1`,
           [jGood],
         ),
         (err: Error & { code?: string }) =>
-          err.code === 'R002' || /immutable/.test(err.message),
+          err.code === 'P0001' || /immutable/.test(err.message),
       );
+      await client.query('ROLLBACK TO SAVEPOINT invariant_immutable');
     } finally {
       await client.query('ROLLBACK').catch(() => undefined);
       client.release();

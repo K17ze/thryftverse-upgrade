@@ -4171,3 +4171,129 @@ Verified from the frame, not inferred:
 5. The personalised-signal marker decision (legend, or a marker that carries information), the type-scale
    decision narrowed to the section-header level, the remaining 37 `'en-GB'` sites, and `CoOwnTradeComposer`
    → `formatCoOwnIze`.
+
+## 16 October 2026 — round 54: the money journal's declared invariants did not run; the integration suite went from 8 failures to 0
+
+### Why this round went to the backend
+
+The mission names financial transactions, auctions, balances and fractional ownership as
+integrity-critical. With Postgres, Redis, Meilisearch, ML and key services healthy for the first time in
+this session, the backend's own evidence became reachable, so it was the highest-value target rather than
+another visual pass.
+
+First measurements against the live API:
+
+- `npm run test:integration` → **47 tests, 29 pass, 8 fail, 10 skipped**, reproduced identically twice
+  (not flakiness).
+- `npm run smoke:commerce` → 1 of 3 steps passed; both auth signups returned **no token**.
+- `npm run smoke:coown` → `POST /auth/signup` returned **403**
+  `{"ok":false,"error":"We are unable to create an account at this time…","nextAction":{"type":"denied","route":"/support"}}`.
+  This is the root blocker for authenticated verification: the app on `emulator-5554` is in a guest session
+  (observed), and account creation is refused server-side (measured). Whether the 403 is *why* the feed says
+  "Recommendations are limited right now." is a strong hypothesis, not something I established — the app never
+  attempted a signup in any capture I took.
+- `npm run audit:idempotency` → **catalog: 508 routes → src/docs/MUTATION_IDEMPOTENCY.md; unguarded
+  money-path routes: 30.** The mission's idempotency requirement now has a count attached to it.
+
+### The eight integration failures, each one named and closed
+
+1. **`null value in column "currency" of relation "wallet_ledger" violates not-null constraint`.**
+   The failing row was readable in the error detail: `asset = 1ZE`, `kind = CO_OWN_TRADE`,
+   `ref_type = coOwn_trade`, `ref_id = ` (empty), `currency = null`. Migration
+   `340_wallet_exchange_foundation.sql` adds the column, backfills it by the rule
+   *a 1ZE leg carries currency '1ZE'* (lines 35-38) and then sets NOT NULL (line 48). Production is
+   correct — `applyWalletLedgerDelta` stamps `ledgerCurrency = '1ZE'` on the 1ZE branch
+   (`walletMoneyPath.ts:192`). The failures came from **`integration/coOwnContract.test.ts`, which writes
+   ledger legs by hand and omits the column** (lines 336 and 361 before my change). Two edits, both with a
+   comment stating the migration's rule. My first edit only replaced one occurrence because the two blocks
+   differ in indentation — the failure trace then pointed at the exact line still unfixed, which is how I
+   caught it. **4 Co-Own contract tests went green.** The design point is worth stating: a contract test that
+   duplicates the production column list instead of calling the production primitive will drift from the
+   schema exactly the way this one did.
+2. **`new row for relation "payment_intents" violates check constraint
+   "payment_intents_canonical_money_check"`.** `productionInvariants.test.ts`'s fixture inserts
+   `amount_gbp` only; migration `079_canonical_money_units.sql:105-117` requires either
+   `amount_minor` in range + `currency_exponent` 0-3 + `money_registry_version` NOT NULL +
+   `money_quarantined = FALSE`, or all of them NULL with `money_quarantined = TRUE`. A row with neither is
+   rejected. Mirrored the canonical shape that `commercePersistence.integration.test.ts:78-83` already uses
+   (`'GBP', 2500, 2, 'canonical-v1'`; minor units, so 25 GBP is 2500). **3 more tests went green.**
+3. **`relation "new" does not exist` — the double-entry invariant had never been executable.**
+   `enforce_journal_balanced()` (migration 169:146) identifies touched journals through
+   `FROM (SELECT journal_id FROM NEW UNION SELECT journal_id FROM OLD) s` (169:167) and returns NULL —
+   both are the shape of a **statement-level** AFTER trigger. The trigger 169 created is **FOR EACH ROW**
+   (169:185-188), where NEW/OLD are record variables, not relations. So 169's own declared invariant —
+   "the enforce_journal_balanced trigger guarantees debits = credits per currency per journal" (169:110-111),
+   "PAY-05 fix: DB-enforced invariant…" (169:190-191) — could not run for any insert, balanced or not.
+   My first attempt (recreate the trigger as `FOR EACH STATEMENT` with `REFERENCING NEW TABLE AS new
+   OLD TABLE AS old`) was **rejected by PostgreSQL**: *transition tables cannot be specified for triggers
+   with more than one event* (SQLSTATE 0A000, `trigger.c:499`). So the function was rewritten for the
+   row-level trigger that exists, choosing the journal by `TG_OP` from NEW/OLD. PostgreSQL fires AFTER ROW
+   triggers after the statement has processed its rows, which is exactly what the test's own comments assume
+   ("A balanced pair in ONE statement is the only valid posting shape").
+4. **`operator does not exist: bigint = text`** — I declared `target_journal TEXT` while
+   `money_journal_lines.journal_id` is BIGINT. My own defect, caught by the same suite on the next run.
+5. **`unrecognized exception condition "R002"`** (42704, `pl_comp.c:2240`, seen at
+   `prevent_journal_mutation() line 17 at RAISE`). PostgreSQL accepts a predefined condition name, a
+   five-character hexadecimal SQLSTATE, or a three-character user-defined name `R00`..`R99`. `'R001'` and
+   `'R002'` are none of those, so the RAISE statement itself fails: the trigger blocks the statement and
+   then reports its own malformed condition instead of the rule it exists to state. Found by probing the
+   database directly, not by the suite. Corrected to `P0001`, the convention this repository already uses in
+   migrations 067, 071 and 305; the messages themselves are unchanged from 169.
+6. **`current transaction is aborted, commands ignored until end of transaction block` (25P02)** — after the
+   invariant correctly aborted the transaction, the test continued to use it. Added savepoints around each
+   deliberately-failing statement. The invariant aborting its transaction is the point of it; the test needed
+   to return its own transaction to a usable state.
+
+**Result: `tests 47, pass 37, fail 0, skipped 10`**, from 8 reproduced failures.
+
+Migrations added, following the repository's own rule:
+`364_money_journal_balance_row_trigger.sql` (+down), `365_journal_immutability_error_condition.sql` (+down),
+`366_journal_balance_read_type_and_error_condition.sql` (+down). 364 as *applied* contained defects 4 and 5;
+`src/db/migrate.ts:76` refuses to modify an applied migration ("Applied migrations must not be modified.
+Create a new migration instead.", checksum guard), so 364 was restored byte-for-byte and the corrections were
+moved into 366. Each `_down` file says plainly that rolling back restores a state that did not work.
+
+Verified by direct probes against this database, not only by the suite:
+
+```
+one-sided posting        -> rejected: "Journal 10 is not balanced for currency GBP: debit=2500, credit=0, diff=2500"
+balanced pair, one stmt  -> accepted
+debit 4000 / credit 2500 -> rejected: "…debit=6500, credit=5000, diff=1500"
+```
+
+### Side effects and honest limits
+
+- Running `npm run migrate` applied **363_wallet_ledger_buy_1ze_kind.sql**, which belongs to the other lane's
+  uncommitted work. It is now applied to the dev database. I did not author it and did not commit it.
+- The backend's own unit suite reported **2074 tests, 2060 pass, 13 fail** *before* 365/366 were applied; it
+  is being re-measured with the invariants in place, and the earlier number is not evidence about the current
+  state.
+- 10 integration tests remain `# SKIP`, including "orders, payments, wallets, and Co-Own persist as one
+  constrained commerce graph". A green suite with ten skipped integrity tests is not a green suite; the skips
+  are next.
+- `smoke:commerce` and `smoke:coown` still fail, because account creation is refused. Nothing was simulated to
+  make them pass.
+
+### Device-side findings from the same round, kept separate from the backend work
+
+- Cold-starting the app with storage cleared (`pm clear`) produced the age-declaration screen, and its touch
+  targets are measurable from the view tree: `[63,1854][1017,1991]` = **363×52 dp** primary and
+  `[63,2033][1017,2148]` = **363×44 dp** for the secondary text control — the secondary control is not a
+  thin tap target. Its copy is honest about mechanism and limits ("A self-declaration stored on your device.
+  Some features may require age verification later.").
+- Its headline measures ~24 sp while the feed-load failure screen's strongest text measured ~17 sp. **The type
+  problem is inconsistency of scale between screens, not uniform smallness** — a different and narrower defect
+  than round 52 described, and more actionable.
+- The product name appears as **"ThryftVerse" on this screen and "Thryftverse" in the home header** on the
+  same app on the same device. A brand-spelling inconsistency the tests do not model.
+
+### Next, in order
+
+1. Resolve why `POST /auth/signup` returns 403 (`routes/auth.ts:760` is the message's location); until it is
+   resolved the authenticated journeys cannot be verified on the device, and the guest feed is the app's real
+   behaviour rather than a test condition.
+2. Open the 10 skipped integration tests and make them run.
+3. Act on the idempotency audit's 30 unguarded money-path mutation routes.
+4. Re-measure the backend unit suite with the invariants applied, and diagnose the 13 failures.
+5. The `ThryftVerse` / `Thryftverse` spelling decision, the ~24 sp vs ~17 sp scale inconsistency, and the
+   unexplained PSS rise from ~245 MB (empty) to ~287 MB (populated feed).

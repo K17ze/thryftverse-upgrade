@@ -333,8 +333,11 @@ async function applyTransfer(
     );
     const tradeTxId = `coown_trade_${input.buyOrderId ?? 'x'}_${input.sellOrderId ?? 'x'}_${Date.now()}`;
     await client.query(
-      `INSERT INTO wallet_ledger (wallet_id, tx_id, asset, amount, balance_after, kind, ref_type, ref_id, metadata)
-       VALUES ($1, $2, '1ZE', $3, $4, 'CO_OWN_TRADE', 'coOwn_trade', $5, $6::jsonb)`,
+      // Migration 340 made wallet_ledger.currency NOT NULL and stated the rule
+      // for a 1ZE leg: its currency is '1ZE'. applyWalletLedgerDelta stamps it;
+      // this fixture writes the leg directly, so it must carry the same stamp.
+      `INSERT INTO wallet_ledger (wallet_id, tx_id, asset, amount, balance_after, kind, ref_type, ref_id, metadata, currency)
+       VALUES ($1, $2, '1ZE', $3, $4, 'CO_OWN_TRADE', 'coOwn_trade', $5, $6::jsonb, '1ZE')`,
       [
         buyerWallet.id,
         tradeTxId,
@@ -358,8 +361,11 @@ async function applyTransfer(
         [sellerWallet.id, sellerBalanceAfter],
       );
       await client.query(
-        `INSERT INTO wallet_ledger (wallet_id, tx_id, asset, amount, balance_after, kind, ref_type, ref_id, metadata)
-         VALUES ($1, $2, '1ZE', $3, $4, 'CO_OWN_TRADE', 'coOwn_trade', $5, $6::jsonb)`,
+        // Migration 340 made wallet_ledger.currency NOT NULL and stated the rule
+        // for a 1ZE leg: its currency is '1ZE'. applyWalletLedgerDelta stamps it;
+        // this fixture writes the leg directly, so it must carry the same stamp.
+        `INSERT INTO wallet_ledger (wallet_id, tx_id, asset, amount, balance_after, kind, ref_type, ref_id, metadata, currency)
+         VALUES ($1, $2, '1ZE', $3, $4, 'CO_OWN_TRADE', 'coOwn_trade', $5, $6::jsonb, '1ZE')`,
         [
           sellerWallet.id,
           tradeTxId,
