@@ -414,6 +414,95 @@
     }
   },
   "settings": {
+    "dataExport": {
+      "title": "Download my data",
+      "includedTitle": "What's included",
+      "includedDescription": "A copy of the data attached to your account. It is generated for your account only.",
+      "requestExport": "Request my data",
+      "requestExportA11y": "Requests a copy of all data attached to your account",
+      "requesting": "Requesting…",
+      "processingTitle": "Preparing your data",
+      "processingSubtitle": "This usually takes a few moments. This screen updates itself when the file is ready.",
+      "processingStaleSubtitle": "Still preparing. Your file will appear here when it is ready.",
+      "stillProcessingTitle": "Still working on it",
+      "stillProcessingBody": "Your request is queued and has not finished. You can check its status or come back later — nothing you do here cancels it.",
+      "checkStatus": "Check status",
+      "requestSummaryTitle": "Request",
+      "requestIdLabel": "Request ID",
+      "readyTitle": "Your data is ready",
+      "readyBody": "The link is valid for a limited time.",
+      "readyExpires": "The link stops working at {{time}}.",
+      "expiredTitle": "This link has expired",
+      "expiredBody": "Download links are temporary. Request a fresh copy — your data has not been deleted.",
+      "failedTitle": "We could not prepare your data",
+      "failedBody": "The request did not complete. Nothing was deleted, and you can try again.",
+      "requestFailed": "We could not start the request.",
+      "statusCheckFailed": "We could not check the status of your request.",
+      "linkUnavailable": "The download link is no longer available. Request a fresh copy.",
+      "saveFailed": "We could not save that file.",
+      "signInRequired": "Sign in to download your data.",
+      "shareTitle": "My Thryftverse data export",
+      "openLink": "Open download link",
+      "openingLink": "Opening…",
+      "openLinkA11y": "Opens the download link for your data export",
+      "requestNew": "Request a new export",
+      "downloadJson": "Download as JSON",
+      "instantExport": "Download a quick copy",
+      "instantExportA11y": "Generates a quick copy of your data and downloads it as JSON",
+      "instantGenerating": "Generating…",
+      "instantSummaryTitle": "What we found",
+      "instantSummaryRecords_one": "{{count}} record across the categories listed below",
+      "instantSummaryRecords_other": "{{count}} records across the categories listed below",
+      "includes": {
+        "profile": {
+          "title": "Profile",
+          "detail": "Username, display name, bio, avatar"
+        },
+        "listings": {
+          "title": "Listings",
+          "detail": "Items you have listed for sale"
+        },
+        "orders": {
+          "title": "Orders",
+          "detail": "Order history"
+        },
+        "messages": {
+          "title": "Messages",
+          "detail": "Conversations and message metadata"
+        },
+        "wallet": {
+          "title": "Wallet activity",
+          "detail": "Payouts, balance and order records"
+        },
+        "reviews": {
+          "title": "Reviews",
+          "detail": "Reviews you have given and received"
+        },
+        "addresses": {
+          "title": "Addresses",
+          "detail": "Saved delivery addresses"
+        },
+        "paymentMethods": {
+          "title": "Payment methods",
+          "detail": "Saved cards and bank accounts"
+        }
+      },
+      "categories": {
+        "addresses": "Addresses",
+        "paymentMethods": "Payment methods",
+        "sessions": "Sessions",
+        "interactions": "Interactions",
+        "orders": "Orders",
+        "auctionBids": "Auction bids",
+        "coOwnOrders": "Co-own orders",
+        "coOwnHoldings": "Co-own holdings",
+        "consents": "Consents",
+        "kycCases": "KYC cases",
+        "amlAlerts": "AML alerts",
+        "aiUsageEvents": "AI usage events",
+        "gdprHistory": "GDPR requests"
+      }
+    },
     "artwork": {
       "credits": "Artwork credits",
       "license": "Creative Commons Attribution 4.0",

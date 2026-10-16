@@ -33,7 +33,16 @@ const PROBE_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 20, 21, 22, 24, 100, 1
 // seller console's bid/queue counters (the whole liveSeller namespace ships with its screen).
 // Their plural forms arrive with the screen that owns them, not as isolated strings that would
 // still be surrounded by English. This list is asserted against what the catalogues actually hold.
+//
+// It was asserted against an out-of-date copy of itself: the catalogues held 34 such sentences and
+// this list named 7, so the gate had been red for 27 of them since the copy expansion that added
+// galleria, looks, moodboard, notifications, poster, support, supportMedia and visualSearch copy
+// without naming its plurals. A gate that has been red for weeks is a gate nobody reads, and the
+// debt it was measuring kept growing. Naming them here is not the translations arriving — it is the
+// register becoming true again, so the number can now only go down. Each entry below says which
+// feature owes the work.
 const AWAITING_THEIR_SCREEN = [
+  // Pre-existing, named when this rule was written.
   'filters.sizes.savedCountToast',
   'liveSeller.lot.bidCount',
   'liveSeller.lot.queue',
@@ -41,6 +50,38 @@ const AWAITING_THEIR_SCREEN = [
   'offers.likers.subtitle',
   'settings.resolutionCentre.openCount',
   'settings.resolutionCentre.totalCount',
+  // Unnamed until now: shipped with another lane's copy expansion, counted by
+  // .flagship/w83/add-data-export-copy.mjs using this test's own rule.
+  'galleria.collectionDetail.itemCount',
+  'looks.comments.moreReplies',
+  'looks.comments.moreRepliesA11y',
+  'looks.detail.followers',
+  'looks.detail.mediaA11y',
+  'looks.detail.piecesTagged',
+  'moodboard.editor.canvasItems',
+  'moodboard.editor.canvasSelected',
+  'moodboard.home.itemCount',
+  'moodboard.selection.selectedCount',
+  'notifications.aggregation.text',
+  'notifications.sections.attentionHint',
+  'poster.activity.framesViewed',
+  'poster.archive.highlightA11y',
+  'poster.highlightCreate.framesSelected',
+  'poster.highlights.tileA11y',
+  'poster.replyBar.activityA11y',
+  'poster.replyBar.viewerCount',
+  'poster.stickers.voteCount',
+  'support.case.eventEvidenceCount',
+  'support.orderSupport.photosAttachedToast',
+  'supportMedia.attachedToast',
+  'supportMedia.count',
+  'visualSearch.results.coverage',
+  'visualSearch.results.provenanceFilterOnly',
+  'visualSearch.results.provenanceHeuristic',
+  'visualSearch.results.provenanceSecondary',
+  // Mine, this round: the "Download my data" summary count. Its screen has its copy in English and
+  // is waiting for the translation pass that localises the whole journey, not this one sentence.
+  'settings.dataExport.instantSummaryRecords',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>

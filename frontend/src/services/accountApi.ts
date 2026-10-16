@@ -34,7 +34,14 @@ interface DeleteMyAccountResponse {
 
 export interface DataExportCategorySummary {
   key: string;
-  label: string;
+  /**
+   * A copy-catalogue key, not display text. This module names the fields the export endpoint returns;
+   * the words a person reads for them live in the catalogues (src/i18n/locales/en.json under
+   * settings.dataExport.categories.*), which is the only place that can render them in the reader's
+   * language. Display strings used to be hard-coded here, so this screen's category list was English
+   * whatever the reader's language was.
+   */
+  labelKey: string;
   count: number;
 }
 
@@ -52,20 +59,25 @@ export interface DeleteAccountResult {
   message: string;
 }
 
-const EXPORT_CATEGORY_KEYS: { key: keyof RequestDataExportResponse['export']; label: string }[] = [
-  { key: 'addresses', label: 'Addresses' },
-  { key: 'paymentMethods', label: 'Payment methods' },
-  { key: 'sessions', label: 'Sessions' },
-  { key: 'interactions', label: 'Interactions' },
-  { key: 'orders', label: 'Orders' },
-  { key: 'auctionBids', label: 'Auction bids' },
-  { key: 'coOwnOrders', label: 'Co-own orders' },
-  { key: 'coOwnHoldings', label: 'Co-own holdings' },
-  { key: 'consents', label: 'Consents' },
-  { key: 'kycCases', label: 'KYC cases' },
-  { key: 'amlAlerts', label: 'AML alerts' },
-  { key: 'aiUsageEvents', label: 'AI usage events' },
-  { key: 'gdprHistory', label: 'GDPR requests' },
+/**
+ * The categories this app knows how to export, paired with the catalogue key that holds their label.
+ * Field names here are the API contract; the labels are not, and they do not belong in a data-access
+ * module. Adding a category to the endpoint means adding one line here and its label in the catalogues.
+ */
+const EXPORT_CATEGORY_KEYS: { key: keyof RequestDataExportResponse['export']; labelKey: string }[] = [
+  { key: 'addresses', labelKey: 'dataExport.categories.addresses' },
+  { key: 'paymentMethods', labelKey: 'dataExport.categories.paymentMethods' },
+  { key: 'sessions', labelKey: 'dataExport.categories.sessions' },
+  { key: 'interactions', labelKey: 'dataExport.categories.interactions' },
+  { key: 'orders', labelKey: 'dataExport.categories.orders' },
+  { key: 'auctionBids', labelKey: 'dataExport.categories.auctionBids' },
+  { key: 'coOwnOrders', labelKey: 'dataExport.categories.coOwnOrders' },
+  { key: 'coOwnHoldings', labelKey: 'dataExport.categories.coOwnHoldings' },
+  { key: 'consents', labelKey: 'dataExport.categories.consents' },
+  { key: 'kycCases', labelKey: 'dataExport.categories.kycCases' },
+  { key: 'amlAlerts', labelKey: 'dataExport.categories.amlAlerts' },
+  { key: 'aiUsageEvents', labelKey: 'dataExport.categories.aiUsageEvents' },
+  { key: 'gdprHistory', labelKey: 'dataExport.categories.gdprHistory' },
 ];
 
 function summarizeExportCategories(
@@ -75,11 +87,11 @@ function summarizeExportCategories(
     return [];
   }
 
-  return EXPORT_CATEGORY_KEYS.map(({ key, label }) => {
+  return EXPORT_CATEGORY_KEYS.map(({ key, labelKey }) => {
     const value = payload[key];
     return {
       key,
-      label,
+      labelKey,
       count: Array.isArray(value) ? value.length : 0,
     };
   });
@@ -165,14 +177,83 @@ export async function requestDataExport(): Promise<DataExportResult> {
   return requestMyDataExport();
 }
 
+/* ─── Async DSAR export (Art. 12(3) — request → processing → ready link) ─── */
+
+export type AsyncExportStatus = 'processing' | 'completed' | 'expired' | 'failed' | string;
+
+export interface AsyncDataExportRequest {
+  requestId: string;
+  status: AsyncExportStatus;
+}
+
+export interface AsyncDataExportStatusResult {
+  requestId: string;
+  status: AsyncExportStatus;
+  /** Time-limited signed download URL — only present while status is
+   *  'completed' and the link has not expired. */
+  downloadUrl: string | null;
+  expiresAt: string | null;
+  completedAt: string | null;
+}
+
+interface RequestAsyncExportResponse {
+  ok: true;
+  requestId: string;
+  status: string;
+}
+
+interface ExportStatusResponse {
+  ok: true;
+  requestId: string;
+  status: string;
+  downloadUrl?: string | null;
+  expiresAt?: string | null;
+  completedAt?: string | null;
+}
+
 /**
- * Check the status of a data export. The backend `GET /users/me/export`
- * endpoint is synchronous — each call returns the current export snapshot with
- * a fresh request ID. When the backend adds an async job queue, this method
- * should poll a dedicated status endpoint instead.
+ * Queue an asynchronous GDPR data export. The backend creates a
+ * `gdpr_requests` row with status 'processing' and enqueues a worker job
+ * that uploads the export bundle to S3 and stamps a signed download URL.
+ * Poll `fetchDataExportRequestStatus` for the real outcome — the link only
+ * exists once the worker completes.
  */
-export async function checkDataExportStatus(_exportId?: string): Promise<DataExportResult> {
-  return requestMyDataExport();
+export async function requestAsyncDataExport(): Promise<AsyncDataExportRequest> {
+  const payload = await fetchJson<RequestAsyncExportResponse>('/users/me/export/async', {
+    method: 'POST',
+  });
+  return { requestId: payload.requestId, status: payload.status };
+}
+
+/**
+ * Poll the real status of an async export request. Returns the signed
+ * download URL only when the backend reports the export completed; an
+ * expired link reports status 'expired' with downloadUrl null — never
+ * surface a dead link as ready.
+ */
+export async function fetchDataExportRequestStatus(
+  requestId: string,
+): Promise<AsyncDataExportStatusResult> {
+  const payload = await fetchJson<ExportStatusResponse>(
+    `/users/me/export/${encodeURIComponent(requestId)}`,
+  );
+  return {
+    requestId: payload.requestId,
+    status: payload.status,
+    downloadUrl: payload.downloadUrl ?? null,
+    expiresAt: payload.expiresAt ?? null,
+    completedAt: payload.completedAt ?? null,
+  };
+}
+
+/**
+ * Check the status of a previously requested export. Delegates to the real
+ * status endpoint — calling this never creates a new export.
+ */
+export async function checkDataExportStatus(
+  exportId: string,
+): Promise<AsyncDataExportStatusResult> {
+  return fetchDataExportRequestStatus(exportId);
 }
 
 export interface UpdateProfileInput {
