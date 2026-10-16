@@ -3983,3 +3983,86 @@ were absent from HEAD. `git checkout 45bd8fe4 -- docs/flagship-elevation/IMPLEME
 them; the log is whole again and this addendum is committed on top of the restored file. The rule that comes
 out of it: an append step that reports "headings 49 → 50" is not verification of the committed result -
 count headings and lines against the previous commit, every time a log is written.
+
+## 16 October 2026 — round 53: a defect the device could see and the test suite could not, fixed and given a home
+
+**Commit:** `97740242` — `fix(home): a failed feed load has one speaker now, not a banner and a page state
+both offering Retry` — 3 files, **+220 / −8**.
+
+### Where the defect came from
+
+Round 52's native capture (`.flagship/w78/thryft_1.png`) showed the home feed rendering one failed load
+twice: a grey "Couldn't load the feed." banner with a small `Retry` pill inside it, sitting directly above an
+empty state titled "Couldn't load your feed." with a full-size `Retry` capsule and a `Browse all` capsule. Two
+controls with the same label for one failure, the weaker one placed higher and smaller.
+
+`HomeFeedHeader.tsx` already states the rule in a comment above the block: *"Consolidated status surface — one
+banner at a time. Per 2026 research: never stack multiple banners."* The rule was written for **banners**, and
+the four banner branches were carefully gated against each other - three of them are gated on
+`feedDataLength > 0`. The `hasSyncError` branch was not. So with no content on screen and a failed For You
+load, the banner rendered *and* the `forYouHasError` page state rendered. The screen was internally
+consistent with its own stated rule and still showed the duplication, because the rule did not consider the
+other surface.
+
+That is why 438 passing tests did not see it: no test mounts `HomeFeedHeader`, and every suite that covers
+this journey renders one state at a time.
+
+### What changed
+
+The decision is no longer a branch condition inside a 550-line component. `components/home/feedStatusPolicy.ts`
+states it with three cases and the reasoning for each:
+
+- with content on screen, a banner is the only possible speaker (the page state never renders), and a failed
+  refresh over retained listings must stay visible as a partial failure;
+- with no content and the page state about to name the failure, the page state wins — larger targets, in thumb
+  reach, carrying both the retry and the alternate route;
+- with no content and nothing else naming the failure, the banner stays: silencing it would make the app quiet
+  about a failure it knows about, which is worse than duplicating one.
+
+Mode is passed as `isFollowingMode: boolean` rather than the screen's `'following' / 'foryou'` vocabulary so
+the rule can be tested without depending on how the tabs are named. `HomeFeedHeader` imports
+`pageStateNamesThisLoadFailure` and the branch became `hasSyncError && !pageStatePresentsLoadFailure`.
+
+`__tests__/feedStatusSpeaker.test.ts` — 9 tests. Seven are behavioural on the policy, starting from the state
+the device actually produced, and cover the reverse cases too: an empty-but-successful Following feed must
+**not** swallow a load-failure banner; a For You failure with no page state to carry it must still be
+announced. Two are wiring gates that fail if the component stops consulting the policy.
+
+### Verification
+
+- `npx vitest run feedStatusSpeaker homeFeed Feed home stateTruthfulness`: **7 files, 69 tests passed**.
+- `npx tsc --noEmit`: **8 errors, all in `src/components/moodboard/*`** — the other lane's missing catalogue
+  keys. None in the three files of this changeset. Unchanged from the baseline before the edit.
+- `eslint --quiet` on the three files: no errors.
+- Not verified: this has not been re-observed on the device. The emulator is still running and the APK from
+  round 52 is still installed, but that APK predates this change, so the fix is currently proven at the policy
+  and wiring level only. Rebuilding and re-capturing the same failure state is the next proof step.
+
+### Two things to be precise about
+
+1. **This commit carries another lane's work.** `HomeFeedHeader.tsx` had 27 added / 7 removed lines of
+   uncommitted in-flight edits at the time I edited it (imports, the new-listings region, the status surface,
+   styles) alongside four untracked new files in `components/home/` (`FeedHideReasonSheet.tsx`,
+   `FeedOverlayPills.tsx`, `feedHideModel.ts`, `FeedHideToast.tsx`). My guard could not be applied to HEAD
+   because their hunks overlap the same region. The commit states plainly which parts are not mine. Committing
+   a shared file with disclosed provenance is better than leaving my fix uncommitted in a tree that has
+   already lost work that way once.
+2. **An instrument lied again, immediately.** The first verification run reported `tsc total: 0` because I
+   wrote the output to `.flagship\w79\`, which did not exist: `Out-File` failed, the file was never created,
+   and the count of a nonexistent file is zero. Re-run into an existing directory it reported 8. A directory
+   that doesn't exist and a clean typecheck look identical in that command.
+
+### Open, with the next step named
+
+- The second defect from the capture — **filter chips decorated inconsistently**: `All` selected as a filled
+  pill, `Vintage` and `Women` carrying a leading bullet, `Denim`, `Sneakers` and the clipped chip carrying
+  none. Not yet located in source, and deliberately not fixed yet: a leading marker can be meaningful (a seed
+  topic, new activity) rather than sloppy, and the code has to say which before I change it. Next command:
+  locate the renderer of that row (`UnifiedDiscoveryScreen.tsx` / `components/discovery/DiscoveryModeNav.tsx`
+  are the candidates and both are dirty with another lane's work, which is itself part of the problem).
+- Whether the type scale measured on the device (~17 sp maximum, ~12–13 sp body, against eBay's measured
+  ~27 dp hero / 21 sp / 15 sp on the same screen) is a decision to make deliberately is still undecided.
+- The 37 remaining hard-coded `'en-GB'` date/number sites, `CoOwnTradeComposer` → `formatCoOwnIze`, and the
+  six namespaces `i18next.d.ts` asserts that no catalogue provides.
+- Rebuild the APK with this change in it and re-capture the same failure state on `emulator-5554`, then start
+  the backend behind `adb reverse tcp:4000` so the same screen can be seen with real data.
