@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { Space, IconGrammar, Scrim } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -113,6 +114,7 @@ export function LookBottomSurfaces({
   handleEffectAdjustCommit: React.ComponentProps<typeof AdjustPanel>['onCommit'];
   handleEffectReset: React.ComponentProps<typeof AdjustPanel>['onReset'];
 }) {
+  const { t } = useAppTranslation('creator');
   return (
     <>
       {/* ── Bottom surface state machine ───────────────────────────── */}
@@ -227,17 +229,17 @@ export function LookBottomSurfaces({
             <View style={[styles.effectsSurface, { paddingBottom: insets.bottom + Space.sm, backgroundColor: colors.surface }]}>
               <View style={[styles.effectsSheetHeader, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
-                  Effects
+                  {t('effects.title')}
                 </Text>
                 <PressScale
                   onPress={handleCloseSurface}
                   style={styles.effectsSheetDone}
-                  accessibilityLabel="Done"
-                  accessibilityHint="Close effects panel"
+                  accessibilityLabel={t('effects.done')}
+                  accessibilityHint={t('effects.doneHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
-                    Done
+                    {t('effects.done')}
                   </Text>
                 </PressScale>
               </View>
@@ -263,8 +265,8 @@ export function LookBottomSurfaces({
               <PressScale
                 onPress={() => { haptic.medium(); setShowAIEffects(true); }}
                 style={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-                accessibilityLabel="Style effects"
-                accessibilityHint="Browse photo effects"
+                accessibilityLabel={t('effects.styleEntry')}
+                accessibilityHint={t('effects.styleEntryHint')}
                 scale={0.97}
               >
                 <Ionicons name="bulb-outline" size={IconGrammar.metadata} color={colors.textPrimary} />
@@ -302,23 +304,23 @@ export function LookBottomSurfaces({
             <View style={[styles.effectsSurface, { paddingBottom: insets.bottom + Space.sm, backgroundColor: colors.surface }]}>
               <View style={[styles.effectsSheetHeader, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.effectsSheetTitle, { color: colors.textPrimary }]}>
-                  Effects
+                  {t('effects.title')}
                 </Text>
                 <PressScale
                   onPress={handleCloseSurface}
                   style={styles.effectsSheetDone}
-                  accessibilityLabel="Done"
-                  accessibilityHint="Close effects panel"
+                  accessibilityLabel={t('effects.done')}
+                  accessibilityHint={t('effects.doneHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
-                    Done
+                    {t('effects.done')}
                   </Text>
                 </PressScale>
               </View>
               <View style={styles.effectsEmptyState}>
                 <Text style={[styles.effectsEmptyText, { color: colors.textMuted }]}>
-                  Select a photo
+                  {t('effects.empty')}
                 </Text>
               </View>
             </View>

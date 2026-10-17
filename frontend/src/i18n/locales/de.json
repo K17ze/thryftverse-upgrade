@@ -1931,6 +1931,28 @@
     }
   },
   "creator": {
+    "effects": {
+      "title": "Effekte",
+      "closeHint": "Schließt das Effekte-Panel",
+      "done": "Fertig",
+      "doneHint": "Schließt das Effekte-Panel",
+      "styleEntry": "Stil-Effekte",
+      "styleEntryHint": "Fotoeffekte durchsuchen",
+      "rail": "Filter-Vorgaben",
+      "railHint": "Wische horizontal, um Filter durchzusuchen. Halte gedrückt, um mit dem Original zu vergleichen.",
+      "intensity": "Filterintensität",
+      "intensityHint": "Passt die Filterintensität an",
+      "none": "Kein Filter",
+      "noneHint": "Entfernt jeden angewendeten Filter",
+      "thumbLabel": "Filtervorschau {{name}}",
+      "thumbHint": "Wendet den Filter {{name}} auf dein Foto an",
+      "auto": "Auto",
+      "applied": "Angewendet",
+      "autoLabel": "Automatische Farbkorrektur",
+      "autoRemoveHint": "Automatische Farbkorrektur entfernen",
+      "autoApplyHint": "Farbkorrektur mit einem Tipp anwenden",
+      "empty": "Foto auswählen"
+    },
     "adjust": {
       "exposure": "Belichtung",
       "contrast": "Kontrast",

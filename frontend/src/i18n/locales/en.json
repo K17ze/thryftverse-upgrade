@@ -3405,6 +3405,28 @@
     }
   },
   "creator": {
+    "effects": {
+      "title": "Effects",
+      "closeHint": "Closes the effects panel",
+      "done": "Done",
+      "doneHint": "Close effects panel",
+      "styleEntry": "Style effects",
+      "styleEntryHint": "Browse photo effects",
+      "rail": "Filter presets",
+      "railHint": "Swipe horizontally to browse filters. Press and hold to compare with original.",
+      "intensity": "Filter intensity",
+      "intensityHint": "Adjusts the filter strength",
+      "none": "No filter",
+      "noneHint": "Removes any applied filter",
+      "thumbLabel": "{{name}} filter preview",
+      "thumbHint": "Applies the {{name}} filter to your photo",
+      "auto": "Auto",
+      "applied": "Applied",
+      "autoLabel": "Auto color correction",
+      "autoRemoveHint": "Remove auto color correction",
+      "autoApplyHint": "Apply one-tap color correction",
+      "empty": "Select a photo"
+    },
     "adjust": {
       "exposure": "Exposure",
       "contrast": "Contrast",

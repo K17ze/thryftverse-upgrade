@@ -1927,6 +1927,28 @@
     }
   },
   "creator": {
+    "effects": {
+      "title": "効果",
+      "closeHint": "効果パネルを閉じます",
+      "done": "完了",
+      "doneHint": "効果パネルを閉じる",
+      "styleEntry": "スタイル効果",
+      "styleEntryHint": "写真効果を閲覧する",
+      "rail": "フィルタープリセット",
+      "railHint": "横にスワイプしてフィルターを閲覧します。長押しで元の写真と比較します。",
+      "intensity": "フィルターの強度",
+      "intensityHint": "フィルターの強度を調整します",
+      "none": "フィルターなし",
+      "noneHint": "適用中のフィルターを取り除きます",
+      "thumbLabel": "フィルター {{name}} のプレビュー",
+      "thumbHint": "写真にフィルター {{name}} を適用します",
+      "auto": "オート",
+      "applied": "適用済み",
+      "autoLabel": "自動色補正",
+      "autoRemoveHint": "自動色補正を取り除きます",
+      "autoApplyHint": "ワンタップで色を自動補正します",
+      "empty": "写真を選択してください"
+    },
     "adjust": {
       "exposure": "露出",
       "contrast": "コントラスト",

@@ -14,6 +14,7 @@ import type { useHaptic } from '../../../hooks/useHaptic';
 import { GlassSheet } from '../../surfaces/GlassSheet';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton } from '../../tools/effects';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { AIEffectBrowserSheet } from '../../tools/effects/AIEffectBrowserSheet';
 import type { AdjustNode } from '../../tools/effects';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -71,6 +72,7 @@ export function EffectsSheets({
   activeAIEffectId,
   handleAIEffectApply,
   handleAIEffectRemove }: EffectsSheetsProps) {
+  const { t } = useAppTranslation('creator');
   const [showAIEffects, setShowAIEffects] = React.useState(false);
   return (
     <>
@@ -82,9 +84,9 @@ export function EffectsSheets({
           `effects` array (EffectNode[]) via updateLayer. */}
       {showEffectsSheet && selectedMediaLayer && (
         <GlassSheet
-          title="Effects"
+          title={t('effects.title')}
           onClose={() => { haptic.light(); setBottomSurface('tools'); }}
-          doneHint="Closes the effects panel"
+          doneHint={t('effects.closeHint')}
           paddingBottom={sheetPaddingBottom}
         >
           <ScrollView
@@ -106,13 +108,13 @@ export function EffectsSheets({
             <PressScale
               onPress={() => { haptic.medium(); setShowAIEffects(true); }}
               style={[styles.aiEffectsBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-              accessibilityLabel="Style effects"
-              accessibilityHint="Browse photo effects"
+              accessibilityLabel={t('effects.styleEntry')}
+              accessibilityHint={t('effects.styleEntryHint')}
               scale={0.97}
             >
               <Ionicons name="bulb-outline" size={IconGrammar.metadata} color={colors.textPrimary} />
               <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
-                Style effects
+                {t('effects.styleEntry')}
               </Text>
               <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} />
             </PressScale>

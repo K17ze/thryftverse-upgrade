@@ -34,6 +34,7 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { withAlpha } from '../../../components/poster/shared/colorUtils';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   type EffectPreset,
   IDENTITY_MATRIX,
@@ -91,6 +92,7 @@ export function EffectPreviewThumb({
   showName = true,
 }: EffectPreviewThumbProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
 
@@ -135,8 +137,8 @@ export function EffectPreviewThumb({
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={isOriginal ? 'No filter' : `${preset.name} filter preview`}
-      accessibilityHint={isOriginal ? 'Removes any applied filter' : `Applies the ${preset.name} filter to your photo`}
+      accessibilityLabel={isOriginal ? t('effects.none') : t('effects.thumbLabel', { name: preset.name })}
+      accessibilityHint={isOriginal ? t('effects.noneHint') : t('effects.thumbHint', { name: preset.name })}
       style={({ pressed }) => [
         styles.touch,
         { opacity: pressed ? 0.85 : 1 },

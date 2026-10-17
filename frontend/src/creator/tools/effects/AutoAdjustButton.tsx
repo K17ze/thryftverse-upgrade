@@ -21,6 +21,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface AutoAdjustButtonProps {
   /** Called when the button is tapped — toggles the auto-adjust effect. */
@@ -50,6 +51,7 @@ export function AutoAdjustButton({
   isRealAnalysis = true,
 }: AutoAdjustButtonProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const [justApplied, setJustApplied] = useState(false);
@@ -91,28 +93,36 @@ export function AutoAdjustButton({
   const active = isActive || showingApplied;
 
   // Icon + label swap based on state.
+  //
+  // The wording comes from the locale catalogue. Only `Applied` and `Auto` can
+  // actually appear in this app today: neither call site passes `isLoading` or
+  // `isRealAnalysis`, so the analyzing and preset branches below are copy for
+  // states the shipped app does not produce, and they stay untranslated rather
+  // than shipping strings no reader would ever see. Wiring the async state is
+  // the open gap — `handleAutoAdjust` awaits real pixel analysis in both the
+  // poster and the Look, yet no caller reports it as busy.
   const label = isLoading
     ? 'Analyzing…'
     : showingApplied
-      ? 'Applied'
+      ? t('effects.applied')
       : isRealAnalysis
-        ? 'Auto'
+        ? t('effects.auto')
         : 'Enhance';
 
   const accentColor = active ? colors.brand : colors.textSecondary;
 
   const accessibilityLabel = isRealAnalysis
-    ? 'Auto color correction'
+    ? t('effects.autoLabel')
     : 'Enhance — curated preset';
 
   const accessibilityHint = isLoading
     ? 'Analyzing image…'
     : active
       ? isRealAnalysis
-        ? 'Remove auto color correction'
+        ? t('effects.autoRemoveHint')
         : 'Remove enhance preset'
       : isRealAnalysis
-        ? 'Apply one-tap color correction'
+        ? t('effects.autoApplyHint')
         : 'Apply enhance preset';
 
   const chipStyle = useAnimatedStyle(() => ({

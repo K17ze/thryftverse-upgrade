@@ -27,6 +27,7 @@ import {
 } from '../../../theme/designTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { EffectPreviewThumb } from './EffectPreviewThumb';
 import type { EffectPreset } from './EffectTypes';
@@ -57,6 +58,7 @@ export function EffectPreviewRail({
   onIntensityChange,
   onIntensityCommit,
 }: EffectPreviewRailProps) {
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const [showOriginal, setShowOriginal] = useState(false);
@@ -101,8 +103,8 @@ export function EffectPreviewRail({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.content}
           style={styles.scroll}
-          accessibilityLabel="Filter presets"
-          accessibilityHint="Swipe horizontally to browse filters. Press and hold to compare with original."
+          accessibilityLabel={t('effects.rail')}
+          accessibilityHint={t('effects.railHint')}
         >
           {presets.map((preset) => {
             const isSelected = preset.id === selectedId;
@@ -133,8 +135,8 @@ export function EffectPreviewRail({
             step={0.01}
             onValueChange={onIntensityChange}
             onCommit={onIntensityCommit ?? (() => {})}
-            accessibilityLabel="Filter intensity"
-            accessibilityHint="Adjusts the filter strength"
+            accessibilityLabel={t('effects.intensity')}
+            accessibilityHint={t('effects.intensityHint')}
             hapticAtNeutral
           />
         </View>

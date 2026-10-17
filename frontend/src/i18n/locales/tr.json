@@ -1931,6 +1931,28 @@
     }
   },
   "creator": {
+    "effects": {
+      "title": "Efektler",
+      "closeHint": "Efektler panelini kapatır",
+      "done": "Bitti",
+      "doneHint": "Efektler panelini kapat",
+      "styleEntry": "Stil efektleri",
+      "styleEntryHint": "Foto efektlerine göz at",
+      "rail": "Filtre ön ayarları",
+      "railHint": "Filtrelere göz atmak için yatay kaydırın. Orijinalle karşılaştırmak için basılı tutun.",
+      "intensity": "Filtre yoğunluğu",
+      "intensityHint": "Filtre yoğunluğunu ayarlar",
+      "none": "Filtresiz",
+      "noneHint": "Uygulanan filtreyi kaldırır",
+      "thumbLabel": "{{name}} filtre önizlemesi",
+      "thumbHint": "Fotoğrafına {{name}} filtresini uygular",
+      "auto": "Otomatik",
+      "applied": "Uygulandı",
+      "autoLabel": "Otomatik renk düzeltme",
+      "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
+      "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
+      "empty": "Bir fotoğraf seçin"
+    },
     "adjust": {
       "exposure": "Pozlama",
       "contrast": "Kontrast",

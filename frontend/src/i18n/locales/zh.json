@@ -1927,6 +1927,28 @@
     }
   },
   "creator": {
+    "effects": {
+      "title": "效果",
+      "closeHint": "关闭效果面板",
+      "done": "完成",
+      "doneHint": "关闭效果面板",
+      "styleEntry": "风格效果",
+      "styleEntryHint": "浏览照片效果",
+      "rail": "滤镜预设",
+      "railHint": "左右滑动可浏览滤镜。按住可与原图对比。",
+      "intensity": "滤镜强度",
+      "intensityHint": "调整滤镜强度",
+      "none": "无滤镜",
+      "noneHint": "移除已应用的滤镜",
+      "thumbLabel": "{{name}}滤镜预览",
+      "thumbHint": "为你的照片应用{{name}}滤镜",
+      "auto": "自动",
+      "applied": "已应用",
+      "autoLabel": "自动色彩校正",
+      "autoRemoveHint": "移除自动色彩校正",
+      "autoApplyHint": "一键应用色彩校正",
+      "empty": "选择一张照片"
+    },
     "adjust": {
       "exposure": "曝光",
       "contrast": "对比度",

@@ -1927,6 +1927,28 @@
     }
   },
   "creator": {
+    "effects": {
+      "title": "Efek",
+      "closeHint": "Menutup panel efek",
+      "done": "Selesai",
+      "doneHint": "Tutup panel efek",
+      "styleEntry": "Efek gaya",
+      "styleEntryHint": "Telusuri efek foto",
+      "rail": "Preset filter",
+      "railHint": "Geser ke samping untuk melihat filter. Tekan dan tahan untuk membandingkan dengan aslinya.",
+      "intensity": "Intensitas filter",
+      "intensityHint": "Mengatur intensitas filter",
+      "none": "Tanpa filter",
+      "noneHint": "Menghapus filter yang diterapkan",
+      "thumbLabel": "Pratinjau filter {{name}}",
+      "thumbHint": "Menerapkan filter {{name}} ke foto Anda",
+      "auto": "Otomatis",
+      "applied": "Diterapkan",
+      "autoLabel": "Koreksi warna otomatis",
+      "autoRemoveHint": "Menghapus koreksi warna otomatis",
+      "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
+      "empty": "Pilih foto"
+    },
     "adjust": {
       "exposure": "Eksposur",
       "contrast": "Kontras",
