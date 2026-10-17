@@ -1931,6 +1931,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "कोई नहीं",
+      "ink": "स्याही",
+      "graphite": "ग्रेफाइट",
+      "slate": "स्लेट",
+      "stone": "पत्थर",
+      "bone": "हड्डी",
+      "paper": "कागज़",
+      "forest": "गहरा हरा",
+      "moss": "काई",
+      "wine": "मदिरा",
+      "plum": "आलूबुखारा",
+      "inkWash": "स्याही छाया",
+      "boneWash": "हड्डी छाया",
+      "forestWash": "गहरा हरा छाया",
+      "wineWash": "मदिरा छाया"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "यह लुक पोस्ट करने से पहले कैप्शन जोड़ें।",

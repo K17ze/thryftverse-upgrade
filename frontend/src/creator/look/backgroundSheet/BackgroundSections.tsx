@@ -17,7 +17,8 @@ import { CreatorSlider } from '../../controls/CreatorSlider';
 import { CreatorColorPicker, GradientEditor } from '../../color/';
 import type { CreatorColor, GradientDefinition, RecentColor } from '../../color/';
 import type { CreatorBackground } from '../../core/projectStore/composition';
-import { SOLID_SWATCHES, GRADIENT_PRESETS } from './backgroundSheetShared';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { solidSwatches, gradientPresets } from './backgroundSheetShared';
 import type { createStyles } from './backgroundSheetStyles';
 
 // ── Solid ───────────────────────────────────────────────────────────
@@ -42,6 +43,12 @@ export function SolidSection({
   onSolidColorChange,
   onSolidColorCommit,
   onCommitRecent }: SolidSectionProps) {
+  const { t } = useAppTranslation('creator');
+  // The palette module holds content values and cannot import the translation key
+  // type without coupling artwork data to i18n types, so the key is passed as a
+  // string and asserted here. A wrong key fails the palette contract test, which
+  // resolves every name in all thirteen locales.
+  const swatches = solidSwatches((key) => t(key as never));
   return (
     <View>
       <ScrollView
@@ -49,11 +56,11 @@ export function SolidSection({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.swatchRow}
       >
-        {SOLID_SWATCHES.map((sw) => {
+        {swatches.map((sw) => {
           const isActive = activeSolidValue === sw.value;
           return (
             <Pressable
-              key={sw.value}
+              key={sw.id}
               onPress={() => onSolidSelect(sw.value)}
               style={styles.swatchWrap}
               accessibilityLabel={`${sw.label} background${isActive ? ', selected' : ''}`}
@@ -108,6 +115,8 @@ export function GradientSection({
   onGradientPresetSelect,
   onGradientChange,
   onGradientCommit }: GradientSectionProps) {
+  const { t } = useAppTranslation('creator');
+  const presets = gradientPresets((key) => t(key as never));
   return (
     <View>
       <ScrollView
@@ -115,14 +124,14 @@ export function GradientSection({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.swatchRow}
       >
-        {GRADIENT_PRESETS.map((g) => {
+        {presets.map((g) => {
           // A preset is "active" if the draft matches and no custom stops.
           const isActive = draft.value === g.value &&
             draft.secondaryValue === g.secondaryValue &&
             !draft.gradientStops;
           return (
             <Pressable
-              key={g.label}
+              key={g.id}
               onPress={() => onGradientPresetSelect(g.value, g.secondaryValue)}
               style={styles.swatchWrap}
               accessibilityLabel={`${g.label} gradient${isActive ? ', selected' : ''}`}

@@ -1931,6 +1931,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Yok",
+      "ink": "Mürekkep",
+      "graphite": "Grafit",
+      "slate": "Arduvaz",
+      "stone": "Taş",
+      "bone": "Kemik",
+      "paper": "Kâğıt",
+      "forest": "Orman",
+      "moss": "Yosun",
+      "wine": "Bordo",
+      "plum": "Erik",
+      "inkWash": "Mürekkep geçişi",
+      "boneWash": "Kemik geçişi",
+      "forestWash": "Orman geçişi",
+      "wineWash": "Bordo geçişi"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Bu Look’u yayınlamadan önce bir açıklama ekleyin.",

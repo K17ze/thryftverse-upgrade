@@ -1931,6 +1931,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Aucune",
+      "ink": "Encre",
+      "graphite": "Graphite",
+      "slate": "Ardoise",
+      "stone": "Pierre",
+      "bone": "Os",
+      "paper": "Papier",
+      "forest": "Forêt",
+      "moss": "Mousse",
+      "wine": "Vin",
+      "plum": "Prune",
+      "inkWash": "Dégradé d’encre",
+      "boneWash": "Dégradé d’os",
+      "forestWash": "Dégradé de forêt",
+      "wineWash": "Dégradé de vin"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Ajoutez une légende avant de publier ce Look.",

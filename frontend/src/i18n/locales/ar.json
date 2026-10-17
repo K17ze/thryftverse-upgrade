@@ -1943,6 +1943,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "بلا",
+      "ink": "حبر",
+      "graphite": "جرافيت",
+      "slate": "أردوازي",
+      "stone": "حجر",
+      "bone": "عاج",
+      "paper": "ورق",
+      "forest": "أخضر غامق",
+      "moss": "طحلب",
+      "wine": "نبيذي",
+      "plum": "برقوقي",
+      "inkWash": "تدرّج الحبر",
+      "boneWash": "تدرّج العاج",
+      "forestWash": "تدرّج الأخضر",
+      "wineWash": "تدرّج النبيذي"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "أضف وصفًا قبل نشر هذا الـ Look.",

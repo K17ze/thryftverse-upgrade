@@ -1931,6 +1931,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Nenhum",
+      "ink": "Tinta",
+      "graphite": "Grafite",
+      "slate": "Ardósia",
+      "stone": "Pedra",
+      "bone": "Osso",
+      "paper": "Papel",
+      "forest": "Floresta",
+      "moss": "Musgo",
+      "wine": "Vinho",
+      "plum": "Ameixa",
+      "inkWash": "Degradê de tinta",
+      "boneWash": "Degradê de osso",
+      "forestWash": "Degradê de floresta",
+      "wineWash": "Degradê de vinho"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Adicione uma legenda antes de publicar este Look.",

@@ -1927,6 +1927,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "无",
+      "ink": "墨黑",
+      "graphite": "石墨",
+      "slate": "板岩",
+      "stone": "岩石",
+      "bone": "骨白",
+      "paper": "纸白",
+      "forest": "森林绿",
+      "moss": "苔绿",
+      "wine": "酒红",
+      "plum": "梅子紫",
+      "inkWash": "墨晕渐变",
+      "boneWash": "骨白渐变",
+      "forestWash": "森林渐变",
+      "wineWash": "酒红渐变"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "发布这个 Look 前请先写文字说明。",

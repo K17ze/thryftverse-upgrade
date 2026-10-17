@@ -1927,6 +1927,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Tidak ada",
+      "ink": "Tinta",
+      "graphite": "Grafit",
+      "slate": "Abu gelap",
+      "stone": "Batu",
+      "bone": "Tulang",
+      "paper": "Kertas",
+      "forest": "Hutan",
+      "moss": "Lumut",
+      "wine": "Merah anggur",
+      "plum": "Plum",
+      "inkWash": "Gradasi tinta",
+      "boneWash": "Gradasi tulang",
+      "forestWash": "Gradasi hutan",
+      "wineWash": "Gradasi merah anggur"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Tambahkan keterangan sebelum mempublikasikan Look ini.",

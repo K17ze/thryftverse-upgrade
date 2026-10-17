@@ -1931,6 +1931,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Keine",
+      "ink": "Tinte",
+      "graphite": "Graphit",
+      "slate": "Schiefer",
+      "stone": "Stein",
+      "bone": "Knochenweiß",
+      "paper": "Papier",
+      "forest": "Waldgrün",
+      "moss": "Moos",
+      "wine": "Weinrot",
+      "plum": "Pflaume",
+      "inkWash": "Tintenverlauf",
+      "boneWash": "Knochenweiß-Verlauf",
+      "forestWash": "Waldgrün-Verlauf",
+      "wineWash": "Weinrotverlauf"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Füge eine Beschreibung hinzu, bevor du diesen Look veröffentlichst.",

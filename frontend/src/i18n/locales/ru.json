@@ -1939,6 +1939,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Нет",
+      "ink": "Чернила",
+      "graphite": "Графит",
+      "slate": "Сланец",
+      "stone": "Камень",
+      "bone": "Кость",
+      "paper": "Бумага",
+      "forest": "Лес",
+      "moss": "Мох",
+      "wine": "Винный",
+      "plum": "Слива",
+      "inkWash": "Растёжка чернил",
+      "boneWash": "Растёжка кости",
+      "forestWash": "Растёжка леса",
+      "wineWash": "Винная растёжка"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Добавьте подпись, прежде чем опубликовать этот Look.",

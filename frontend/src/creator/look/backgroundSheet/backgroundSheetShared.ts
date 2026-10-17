@@ -11,28 +11,52 @@ import { makeStableId } from '../../../utils/createStableId';
 import { fromHexString } from '../../color/';
 import type { GradientDefinition } from '../../color/';
 import type { CreatorBackground } from '../../core/projectStore/composition';
+import { CANVAS_FINISHES, CANVAS_GRADIENTS } from '../../palette/finishPalette';
 
 // ── Presets ───────────────────────────────────────────────────────────
-// These are user-facing canvas background values — intentionally hardcoded
-// literals (not theme tokens) because they persist as canvas background
-// values and must remain stable across light/dark mode.
+// The values come from the shared creator finish palette
+// (`creator/palette/finishPalette.ts`), which states why canvas backgrounds are
+// hardcoded content values rather than theme tokens: they persist on the
+// composition and must stay identical across light and dark mode. What changed is
+// the set itself. It used to be `White, Black, Dark, Light, Silver` — four names
+// that describe a brightness level and one that names a metal — with gradients
+// called `Dark to Light`, `Neutral`, `Cool` and `Warm`, which describe colour
+// temperature rather than a surface anyone chose for a reason. The palette is now
+// one set of named materials shared by every creator surface that offers a
+// background, and the labels here are copy keys so a seller sees them in their
+// own language.
 
-export const SOLID_SWATCHES: { label: string; value: string }[] = [
-  { label: 'White', value: '#ffffff' },
-  { label: 'Black', value: '#000000' },
-  { label: 'Dark', value: '#1a1a1a' },
-  { label: 'Light', value: '#f5f5f5' },
-  { label: 'Silver', value: '#e8e8e8' },
-];
+export interface SolidSwatch {
+  id: string;
+  label: string;
+  value: string;
+}
 
-export const GRADIENT_PRESETS: { label: string; value: string; secondaryValue: string }[] = [
-  { label: 'Dark to Light', value: '#1a1a1a', secondaryValue: '#f5f5f5' },
-  { label: 'Warm', value: '#2d1b0e', secondaryValue: '#C9A46A' },
-  { label: 'Cool', value: '#0a1929', secondaryValue: '#4A90D9' },
-  { label: 'Neutral', value: '#e8e8e8', secondaryValue: '#f5f5f5' },
-  { label: 'Sunset', value: '#9b0202', secondaryValue: '#F5D547' },
-  { label: 'Ocean', value: '#06489A', secondaryValue: '#215634' },
-];
+export interface GradientPresetSwatch {
+  id: string;
+  label: string;
+  value: string;
+  secondaryValue: string;
+}
+
+/** Resolve the solid finishes against the `creator` namespace copy. */
+export function solidSwatches(translate: (key: string) => string): SolidSwatch[] {
+  return CANVAS_FINISHES.map((finish) => ({
+    id: finish.id,
+    label: translate(finish.nameKey),
+    value: finish.stops[0],
+  }));
+}
+
+/** Resolve the gradient presets. Two stops each, matching what the sheet renders. */
+export function gradientPresets(translate: (key: string) => string): GradientPresetSwatch[] {
+  return CANVAS_GRADIENTS.map((gradient) => ({
+    id: gradient.id,
+    label: translate(gradient.nameKey),
+    value: gradient.stops[0],
+    secondaryValue: gradient.stops[gradient.stops.length - 1],
+  }));
+}
 
 export type BgType = CreatorBackground['type'];
 

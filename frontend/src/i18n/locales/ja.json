@@ -1927,6 +1927,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "なし",
+      "ink": "墨",
+      "graphite": "グラファイト",
+      "slate": "スレート",
+      "stone": "石",
+      "bone": "ボーン",
+      "paper": "紙",
+      "forest": "フォレスト",
+      "moss": "モス",
+      "wine": "ワイン",
+      "plum": "プラム",
+      "inkWash": "墨ぼかし",
+      "boneWash": "ボーンぼかし",
+      "forestWash": "フォレストぼかし",
+      "wineWash": "ワインぼかし"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "このルックを投稿する前にキャプションを入力してください。",

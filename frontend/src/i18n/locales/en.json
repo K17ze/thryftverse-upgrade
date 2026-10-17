@@ -3405,6 +3405,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "None",
+      "ink": "Ink",
+      "graphite": "Graphite",
+      "slate": "Slate",
+      "stone": "Stone",
+      "bone": "Bone",
+      "paper": "Paper",
+      "forest": "Forest",
+      "moss": "Moss",
+      "wine": "Wine",
+      "plum": "Plum",
+      "inkWash": "Ink wash",
+      "boneWash": "Bone wash",
+      "forestWash": "Forest wash",
+      "wineWash": "Wine wash"
+    },
     "drawing": {
       "finishingStroke": "Finishing drawing…",
       "finishStrokeFirst": "Finish your stroke first",

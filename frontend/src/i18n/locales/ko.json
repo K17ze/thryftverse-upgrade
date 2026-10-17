@@ -1927,6 +1927,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "없음",
+      "ink": "먹",
+      "graphite": "흑연",
+      "slate": "슬레이트",
+      "stone": "돌",
+      "bone": "본",
+      "paper": "종이",
+      "forest": "숲",
+      "moss": "이끼",
+      "wine": "와인",
+      "plum": "자두",
+      "inkWash": "먹 그라데이션",
+      "boneWash": "본 그라데이션",
+      "forestWash": "숲 그라데이션",
+      "wineWash": "와인 그라데이션"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "이 룩을 게시하기 전에 설명을 추가하세요.",

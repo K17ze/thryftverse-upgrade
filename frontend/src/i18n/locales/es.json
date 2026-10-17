@@ -1931,6 +1931,23 @@
     }
   },
   "creator": {
+    "background": {
+      "none": "Ninguno",
+      "ink": "Tinta",
+      "graphite": "Grafito",
+      "slate": "Pizarra",
+      "stone": "Piedra",
+      "bone": "Hueso",
+      "paper": "Papel",
+      "forest": "Bosque",
+      "moss": "Musgo",
+      "wine": "Vino",
+      "plum": "Ciruela",
+      "inkWash": "Degradado de tinta",
+      "boneWash": "Degradado de hueso",
+      "forestWash": "Degradado de bosque",
+      "wineWash": "Degradado de vino"
+    },
     "publish": {
       "review": {
         "captionErrorRequired": "Añade un pie de texto antes de publicar este Look.",
