@@ -34,6 +34,14 @@ const REFERENCE_LADDERS: Record<string, number[]> = {
 const FLOOR = 12;
 const SRC = join(__dirname, '..');
 
+/**
+ * These checks walk every source file in the app. Alone the walk takes about a second; run
+ * alongside the rest of the suite on a loaded machine the same walk measured 15 seconds and the
+ * default 5-second test timeout reported two rules as failures that the code does not have. The
+ * budget is set here rather than leaving the verdict to whatever the machine is doing.
+ */
+const WALK_TIMEOUT_MS = 60_000;
+
 const collectSourceFiles = (): string[] => {
   const out: string[] = [];
   const walk = (dir: string) => {
@@ -133,7 +141,7 @@ describe('type floor and ladder shape', () => {
     // come from a role; if a legitimate content-authored size is added, this number has to
     // be raised deliberately and the reason written down.
     expect(literals, `${literals} literal font sizes in product code; the measured baseline is 17 and all are content-authored`).toBeLessThanOrEqual(20);
-  });
+  }, WALK_TIMEOUT_MS);
 });
 
 /**
@@ -196,7 +204,7 @@ describe('vertical rhythm and line boxes', () => {
       }
     }
     expect(offenders, `line boxes derived from a font size (measured baseline was 32, including one that put 14pt type in a 12pt box): ${offenders.join(', ')}`).toEqual([]);
-  });
+  }, WALK_TIMEOUT_MS);
 
   it('uses one role per style block, never a base role beside its copy variant', () => {
     // metaCopy is meta with a taller box; bodyCopy is body with a taller box. A block that
@@ -228,5 +236,5 @@ describe('vertical rhythm and line boxes', () => {
       }
     }
     expect(mixed, `style blocks half-migrated between a role and its copy variant: ${mixed.join(', ')}`).toEqual([]);
-  });
+  }, WALK_TIMEOUT_MS);
 });
