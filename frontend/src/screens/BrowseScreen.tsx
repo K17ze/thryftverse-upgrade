@@ -26,6 +26,7 @@ import {
   BrowseSignalRail,
   BrowseSortMenu,
   BrowseActiveFilterBadges,
+  BrowseExploreEntries,
   BrowseResults,
   createBrowseStyles } from '../components/browse';
 
@@ -132,6 +133,9 @@ export default function BrowseScreen() {
         gridDensity={gridDensity}
         onToggleGridDensity={handleGridDensityChange}
       />
+
+      {/* The features this tab exists for, reachable from its front surface. */}
+      <BrowseExploreEntries styles={styles} colors={colors} />
 
       <BrowseFilterBar
         styles={styles}

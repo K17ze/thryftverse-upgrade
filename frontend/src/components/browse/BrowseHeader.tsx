@@ -30,11 +30,19 @@ export function BrowseHeader({
     <>
       {/* Heavy Typography Header */}
       <View style={styles.header}>
-        <AppIconButton
-          name="back"
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Go back"
-        />
+        {/* BrowseScreen is the Explore tab's root screen, where there is nothing
+            to go back to and a back button would sit inert in the chrome. It is
+            also pushed with a category seed from CategoryDetail, where going back
+            is the way out. The control appears only when it can do something. */}
+        {navigation.canGoBack() ? (
+          <AppIconButton
+            name="back"
+            onPress={() => navigation.goBack()}
+            accessibilityLabel="Go back"
+          />
+        ) : (
+          <View />
+        )}
         <View style={styles.headerActions}>
           <AppIconButton
             name={gridDensity === 'comfortable' ? 'grid-outline' : 'grid'}

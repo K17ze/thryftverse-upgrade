@@ -48,6 +48,42 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       alignItems: 'center',
       gap: Space.xxs },
 
+    // ── Feature entry points under the browse title ──
+    // The category tree and saved searches are real screens the app already
+    // builds; before this they had no entry point from the browse surface. The
+    // 44pt floor is stated as a minimum because these are tap targets — the
+    // padding is what actually sets the height, not the floor.
+    exploreEntries: {
+      flexDirection: 'row',
+      gap: Space.sm,
+      paddingHorizontal: Space.md,
+      paddingBottom: Space.md },
+    exploreEntry: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      minHeight: Control.hit,
+      paddingVertical: Space.sm,
+      paddingHorizontal: Space.md,
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      borderRadius: Radius.lg },
+    exploreEntryLabel: {
+      flex: 1,
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      color: colors.textPrimary,
+      letterSpacing: TypographyV2.bodyStrong.letterSpacing,
+      lineHeight: TypographyV2.bodyStrong.lineHeight },
+    exploreEntryHint: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      lineHeight: TypographyV2.meta.lineHeight,
+      marginTop: 2 },
+
     filterBar: { paddingBottom: Space.md },
     filterRow: { paddingHorizontal: Space.md, gap: Space.xs + 2, alignItems: 'center' },
     filterPill: {
