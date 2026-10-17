@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     right: -4,
     minWidth: 18,
     height: 18,
-    borderRadius: 9,
+    borderRadius: Radius.full,
     borderWidth: 1.5,
     paddingHorizontal: 4,
     alignItems: 'center',

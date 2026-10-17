@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

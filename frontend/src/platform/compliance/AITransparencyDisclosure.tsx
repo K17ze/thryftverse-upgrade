@@ -206,7 +206,7 @@ export function AITransparencyDisclosure({
     handle: {
       width: 40,
       height: 4,
-      borderRadius: 2,
+      borderRadius: Radius.full,
       backgroundColor: colors.border,
       alignSelf: 'center',
       marginBottom: Space.md },

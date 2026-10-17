@@ -29,7 +29,7 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, IconGrammar } from '../theme/designTokens';
+import { IconGrammar, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   dot: {
     width: 7,
     height: 7,
-    borderRadius: 7 / 2,
+    borderRadius: Radius.full,
   },
   text: {
     fontSize: TypographyV2.meta.size,

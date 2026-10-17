@@ -557,7 +557,7 @@ export function PrivacyManifest({
     trackingDot: {
       width: 8,
       height: 8,
-      borderRadius: 4,
+      borderRadius: Radius.full,
       backgroundColor: colors.warning,
       marginRight: 6,
     },

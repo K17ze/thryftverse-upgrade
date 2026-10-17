@@ -207,7 +207,7 @@ function createStyles(colors: ThemeColors) {
     // Background-coloured ring so the avatar reads as layered on top of the
     // cover — the same overlap treatment the edit-group screen uses.
     heroAvatarRing: {
-      borderRadius: 52,
+      borderRadius: Radius.full,
       borderWidth: 4,
       borderColor: colors.background,
     },

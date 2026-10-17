@@ -154,7 +154,7 @@ function createCategoryBarStyles(colors: ThemeColors) {
     pillDot: {
       width: 5,
       height: 5,
-      borderRadius: 2.5,
+      borderRadius: Radius.full,
       backgroundColor: colors.brand },
     pillDotActive: {
       backgroundColor: colors.background },

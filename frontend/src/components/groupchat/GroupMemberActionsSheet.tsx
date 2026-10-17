@@ -10,7 +10,7 @@ import { BottomSheet } from '../BottomSheet';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { IoniconsGlyphName, SemanticIconName } from '../../theme/iconTokens';
 
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

@@ -822,7 +822,7 @@ function createSheetStyles(colors: ThemeColors) {
     decisionDot: {
       width: 8,
       height: 8,
-      borderRadius: 4,
+      borderRadius: Radius.full,
       marginTop: 5 },
     decisionText: {
       flex: 1 },

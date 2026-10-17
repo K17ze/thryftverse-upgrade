@@ -172,7 +172,7 @@ function createStyles(colors: ThemeColors) {
     avatarTarget: {
       width: 104,
       height: 104,
-      borderRadius: 52,
+      borderRadius: Radius.full,
       borderWidth: 4,
       alignItems: 'center',
       justifyContent: 'center',

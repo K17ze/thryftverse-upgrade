@@ -165,3 +165,21 @@ export const StrokeRoleValue: Record<StrokeRole, number> = {
 export function resolveStroke(role: StrokeRole): number {
   return StrokeRoleValue[role];
 }
+
+// ============================================================================
+// CIRCLE RULE - a circle is a pill
+// ============================================================================
+
+/**
+ * A circular element - avatar, status dot, badge pip, thumbnail counter, any
+ * square surface - takes the pill shape from the shape system. It never takes
+ * half of its own size from the stylesheet.
+ *
+ * A 44-point avatar given a 22-point corner renders the same circle today, but it
+ * joins two numbers that must be edited together: change the size and the circle
+ * silently becomes a rounded square. The reference applications keep this in one
+ * named value for the same reason; ours already names it Radius.full /
+ * pillAvatar, so the arithmetic at the call site has no reason to exist.
+ */
+export const CIRCLE_SHAPE_TOKEN = Radius.full;
+

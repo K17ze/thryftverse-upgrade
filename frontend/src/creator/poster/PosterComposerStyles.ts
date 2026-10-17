@@ -403,7 +403,7 @@ function createBottomRailStyles(colors: ThemeColors) {
     bottomStoryPostBtn: {
       width: 44,
       height: 44,
-      borderRadius: 22,
+      borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',
       shadowColor: colors.shadow,

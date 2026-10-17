@@ -1130,7 +1130,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       right: 4,
       width: 18,
       height: 18,
-      borderRadius: 9,
+      borderRadius: Radius.full,
       backgroundColor: colors.brand,
       alignItems: 'center',
       justifyContent: 'center',

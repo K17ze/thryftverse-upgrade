@@ -521,7 +521,7 @@ function createStyles(colors: ThemeColors) {
     left: Space.xs,
     right: Space.xs,
     height: 2,
-    borderRadius: 1 },
+    borderRadius: Radius.full},
 
   /* ── Filtered empty state ── */
   filteredEmpty: {

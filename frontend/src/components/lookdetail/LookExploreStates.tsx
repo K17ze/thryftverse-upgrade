@@ -207,7 +207,7 @@ function createStyles(colors: ThemeColors) {
       width: 40,
       height: 2,
       backgroundColor: colors.borderSubtle,
-      borderRadius: 1,
+      borderRadius: Radius.full,
       marginBottom: Space.xs },
     exploreEndText: {
       fontSize: TypographyV2.meta.size,

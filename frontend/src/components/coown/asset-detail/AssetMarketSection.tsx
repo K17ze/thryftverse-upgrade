@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
     left: Space.xs,
     right: Space.xs,
     height: 2,
-    borderRadius: 1,
+    borderRadius: Radius.full,
   },
   orderBookCardContent: {
     padding: Space.md,
@@ -860,7 +860,7 @@ const styles = StyleSheet.create({
   liveIndicatorDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radius.full,
   },
   depthStatusText: {
     fontSize: TypographyV2.meta.size,
@@ -1020,7 +1020,7 @@ const styles = StyleSheet.create({
   marketStateDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radius.full,
   },
   marketStateText: {
     fontSize: TypographyV2.caption.size,
@@ -1045,7 +1045,7 @@ const styles = StyleSheet.create({
   topOfBookMetaDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radius.full,
   },
   topOfBookFreshness: {
     fontSize: TypographyV2.meta.size,
@@ -1137,7 +1137,7 @@ const styles = StyleSheet.create({
   sideDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radius.full,
   },
   openOrderSideType: {
     fontSize: TypographyV2.captionElevated.size,

@@ -285,12 +285,12 @@ const createStyles = (colors: ThemeColors) =>
     avatar: {
       width: 44,
       height: 44,
-      borderRadius: 22,
+      borderRadius: Radius.full,
     },
     avatarFallback: {
       width: 44,
       height: 44,
-      borderRadius: 22,
+      borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',
     },

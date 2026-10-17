@@ -50,7 +50,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       left: 0,
       right: 0,
       height: 2,
-      borderRadius: 1,
+      borderRadius: Radius.full,
     },
     periodRowSkeleton: {
       flexDirection: 'row',
@@ -659,7 +659,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       width: 2,
       height: 12,
       top: -3,
-      borderRadius: 1,
+      borderRadius: Radius.full,
     },
     spectrumPinContainer: {
       position: 'absolute',

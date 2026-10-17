@@ -98,7 +98,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     categoryDot: {
       width: 5,
       height: 5,
-      borderRadius: 2.5,
+      borderRadius: Radius.full,
       backgroundColor: colors.brand },
     categoryDotActive: {
       backgroundColor: colors.background },
@@ -197,7 +197,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       right: '25%',
       height: 2,
       backgroundColor: colors.textPrimary,
-      borderRadius: 1 },
+      borderRadius: Radius.full},
     // Scope-bar glyph action (save search) — transparent 44pt hit area,
     // icon-only, matching the filter trigger's quiet chrome.
     scopeAction: {

@@ -329,7 +329,7 @@ const sheetStyles = StyleSheet.create({
   handle: {
     width: 36,
     height: 5,
-    borderRadius: 2.5,
+    borderRadius: Radius.full,
     opacity: 0.3,
   },
   header: {

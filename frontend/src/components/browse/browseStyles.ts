@@ -214,7 +214,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
     signalSubDot: {
       width: 5,
       height: 5,
-      borderRadius: 2.5,
+      borderRadius: Radius.full,
       backgroundColor: colors.brand,
     },
     signalSubDotActive: {

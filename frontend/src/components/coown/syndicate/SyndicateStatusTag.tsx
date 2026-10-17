@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Space } from '../../../theme/designTokens';
+import { Radius, Space } from '../../../theme/designTokens';
 import type { Syndicate } from '../../../services/marketApi';
 import { isMemberCapReached, syndicatePhase } from './syndicateDomain';
 
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   dot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radius.full,
   },
   label: {
     fontSize: TypographyV2.meta.size,

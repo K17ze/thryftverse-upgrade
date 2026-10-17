@@ -257,7 +257,7 @@ function createStyles(colors: ThemeColors) {
     grabHandle: {
       width: 36,
       height: 4,
-      borderRadius: 2,
+      borderRadius: Radius.full,
       backgroundColor: colors.borderSubtle,
       alignSelf: 'center',
       marginTop: Space.sm,

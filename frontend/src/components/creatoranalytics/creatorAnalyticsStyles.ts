@@ -34,7 +34,7 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
       left: 0,
       right: 0,
       height: 2,
-      borderRadius: 1 },
+      borderRadius: Radius.full},
     // ── Freshness ──
     freshnessRow: {
       flexDirection: 'row',
