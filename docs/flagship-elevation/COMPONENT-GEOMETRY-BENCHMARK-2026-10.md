@@ -280,3 +280,124 @@ role name this pass wrote exists in the theme.
 
 The lesson recorded in the campaign log: after a mechanical pass, run the repository's whole set of
 existing contracts, not only the contract you just wrote.
+
+
+## Reference shapes: what a compiled resource table will and will not tell you
+
+Everything in this section was read from the reference applications as they ship, from the
+`resources.arsc` files extracted by REA under `.flagship/oct13-rea/` for Depop, Pinterest, eBay and
+Snapchat, together with Depop's extracted resource tree (1,558 decoded drawables and colour
+selectors) and its 819 layout files. The earlier REA summaries in that folder - `arsc-com.depop.json`
+and its siblings - carry only header metadata (`arscBytes`, `packageCount`, `blocks`, `locales`,
+`densities`, `apiLevels`, `strings`): no name and no value. The values are in the binary table, so
+that is what was parsed, against the authoritative structure in AOSP's
+`libs/androidfw/include/androidfw/ResourceTypes.h` (`Res_value { uint16 size; uint8 res0; uint8
+dataType; uint32 data; }`, fetched HTTP 200 from the aosp-mirror on 2026-10-17).
+
+**What the structure now is, established rather than assumed.** Depop's table is 1,779,408 bytes: a
+global string pool of 285,924 bytes, then one package chunk (`0x0200`, id `0x7f`, name `com.depop`)
+whose header puts its own type-name pool at +288 and its entry-name pool at +748 - 23 type names and
+17,158 entry names - followed by 21 spec chunks and 83 type chunks. A dimen type chunk is 84 bytes of
+header, then one 16-byte record per entry, then its config descriptors: the chunk at offset 1,023,448
+declares 30,036 bytes and `84 + 1508*16 + 91*64 = 30,036` exactly. The 23 further dimen chunks, each
+6,180 bytes, are config-specific blocks in the compact encoding - `84 + 1508*4 + 64 = 6,180` - which
+is why a parser that assumes one record size finds "no entries" in them.
+
+**What decodes reliably.** Value types, across all four applications. Typing the `dataType` byte at
+its documented offset (three bytes into the record, not one) yields dimensions with their unit,
+ARGB colours, and references:
+
+| app | string | color | dimen | drawable | id |
+| --- | --- | --- | --- | --- | --- |
+| com.depop | 4,563 / 4,563 | 958 / 1,278 | 1,131 / 1,508 | 1,753 / 1,753 | 3,001 / 3,001 |
+| com.pinterest | 6,685 / 6,685 | 13,839 / 13,839 | 7,108 / 9,478 | 3,007 / 4,010 | 4,707 / 6,276 |
+| com.ebay.mobile | 11,113 / 11,113 | 1,042 / 1,390 | 1,585 / 2,114 | 2,042 / 2,042 | 4,033 / 5,378 |
+| snapchat | 18,821 / 18,821 | 2,489 / 2,489 | 5,516 / 5,516 | 3,864 / 3,864 | 7,994 / 7,994 |
+
+**What does not decode: which name a value belongs to.** Three indexing models were tried - a dense
+walk over the entry array, cumulative entry counts across specs, and reading a name index out of each
+16-byte record - and all three produce values that type correctly while attaching names that cannot
+belong to those values (a `radius` attribute labelled `motionEasingEmphasizedInterpolator`, a
+`fillColor` labelled `abc_slide_out_bottom`). The four self-checks this reader was supposed to pass
+against values Android is defined to ship (`abc_action_bar_elevation_material = 16dp`,
+`abc_alert_dialog_button_bar_height = 48dp`, `abc_button_inset_horizontal_material = 4dp`,
+`abc_dialog_title_divider_material = 8dp`) all report "not found". The honest statement is therefore:
+**no named reference dimension is quotable from these files with the tooling available here**, and
+this is recorded as an open gap rather than worked around by quoting a plausible number.
+
+**What the reference applications do establish is a practice, and it is the point of this section.**
+190 of Depop's own drawables - `depop_bottom_sheet_background_default`, `bg_bottom_sheet_rounded`,
+`bg_see_all_item`, `bg_circle_border`, `bg_carousel_item` and 185 more - do not write a dimension.
+They reference one: `depop_bottom_sheet_background_default` sets `topLeftRadius` and `topRightRadius`
+to `@0x7f070589`, and `bg_bottom_sheet_rounded` uses that same id for its padding and a different one
+(`@0x7f07056b`) for its corners; a further id (`@0x7f070574`) is shared across many surfaces. One
+value, many surfaces, one place to change it. The same reading over our own components found the
+opposite: 1,498 spacing numbers written per component. That contrast is the reason the next section
+was the highest-stakes unit to do.
+
+## The spacing grid: 1,498 numbers onto eight published steps
+
+`frontend/src/theme/designTokens.ts` publishes `Space` with eight steps - 2, 4, 8, 12, 16, 24, 32, 48 -
+and says what each one is for. Nothing else is published. Measured across 2,354 component files:
+
+| value | uses | status |
+| --- | --- | --- |
+| 2 | 363 | on the grid, written as a number |
+| 0 | 340 | explicit zero: means "no gap", left alone |
+| 6 | 157 | **no such step** |
+| 4 | 130 | on the grid, written as a number |
+| 1 | 78 | **no such step** |
+| 10 | 68 | **no such step** |
+| 3 | 60 | **no such step** |
+| 12 | 52 | on the grid, written as a number |
+| 8 | 49 | on the grid, written as a number |
+| 5 | 41 | **no such step** |
+| 14 | 38 | **no such step** |
+| 20, 40, 100, 120 | 19, 13, 9, 9 | beyond the top of the scale: page clearances, left alone |
+
+595 sites wrote a number for a value the system already publishes; 563 sites invented a step the
+system does not have, in 242 files. Adjacent gaps one or two pixels apart are not a rhythm - they are
+noise - and a screen assembled from them is one of the clearest tells of an interface that was
+generated rather than designed.
+
+**What shipped.** 935 rewrites across 331 files, in two kinds, each recorded per site:
+- *name-the-value* (595): the literal equals a published step, so it now reads `Space.xs` instead of
+  `4`. Value-preserving; it removes the number that lets the next edit drift to 5.
+- *move-to-step* (340): the literal was off the grid, positive, within four units of a published
+  step, and not inside a box with a fixed height or width. 6 and 7 become `Space.sm`, 10 becomes
+  `Space.smMd`, 14 becomes `Space.md`, 1 and 3 become `Space.xxs`/`Space.xs`. Ties go up, because
+  these are gaps between sibling elements and the documented intent of those steps is breathing room.
+
+Left alone, each with its reason recorded by the tool: 340 explicit zeros, 39 negative offsets (they
+nudge an element optically; a grid step is the wrong vocabulary), 37 values no published step reaches
+(40, 54, 56, 80, 100, 120 - hero and dock clearances, where the right answer is a decision with a
+device in hand), and 188 off-grid literals inside a fixed-height or fixed-width box, where a spacing
+change can push content out and nothing here can confirm that it would not. After the pass: **zero**
+spacing literals in the component tree write a number the scale already publishes; 184 off-grid
+numbers remain, all of them in one of the four named categories.
+
+**The gate that keeps it.** `frontend/src/__tests__/spacingGridContract.test.ts` (4 tests) asserts
+that the published scale stays a 4px-based scale with distinct steps, that no style block writes a
+positive padding, margin or gap literal within four units of a published step without being that step
+(exceptions live in one register in that file and each must carry a reason longer than twenty
+characters), that values no step reaches are reported rather than silently rounded, and that the
+count of on-grid literals stays at zero.
+
+### The failure worth remembering
+
+`spacingGridContract` passed while `tsc --noEmit` failed. The codemod rewrote literals into tokens in
+files whose imports it could not read - this repository writes `"double-quoted"` imports beside
+`'single-quoted'` ones, writes multi-line imports, and ends lines with CRLF - so a first attempt at
+adding the missing imports wrote 41 wrong ones: one inside a file's module comment, several as second
+copies of an import the file already had. A contract that reads source text can pass a repository
+that does not compile. The type checker is not optional after a mechanical pass, and a tool that
+assumes one import style is a tool that silently edits the wrong set of files.
+
+### Limits, stated plainly
+
+340 values moved. None of them has been seen on a screen: there is still no device in this
+environment, so the change is verified as "the numbers are now the published ones, and the build and
+the test suite are unchanged", not as "the layout looks better". The 188 sized-box cases were
+deliberately not touched for the same reason. And the reference comparison behind this decision is a
+practice comparison - shared named values versus numbers per component - not a numeric one, because
+the names in the reference tables are still not resolvable to their values.

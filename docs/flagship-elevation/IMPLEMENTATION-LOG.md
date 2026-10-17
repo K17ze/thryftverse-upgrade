@@ -6545,3 +6545,138 @@ is exactly the kind of change only a device can confirm.
   re-encodes. Byte-exact comparisons need `cmd /c "git show HEAD:path > file"`.
 - The codemod prefers the module a block already references rather than the "preferred" scale, so
   a style object is never left taking its size from one module and its leading from another.
+
+## Round 78 - the reference tables gave values but not names, so the grid inside our own tree was the thing to fix
+
+Continuation of "keep going on with reverse engineering and upgradation, check which are the
+highest-stakes upgrades and upgrade on UI/UX". Two parts: push REA deeper on the pulled reference
+applications, then act on whichever finding carries the most UI/UX weight.
+
+### The reference resource tables: what is now established
+
+Read from the files REA actually produced - `resources.arsc` for Depop, Pinterest, eBay and Snapchat
+under `.flagship/oct13-rea/`, Depop's extracted resource tree (1,558 decoded drawables and colour
+selectors, 819 layout files), against AOSP's `libs/androidfw/include/androidfw/ResourceTypes.h`
+(HTTP 200 from the aosp-mirror). The earlier `arsc-*.json` summaries in that folder hold header
+metadata only - `arscBytes`, `packageCount`, `blocks`, `locales`, `densities`, `apiLevels`, `strings`
+- not one name or value, which is why nothing named could be quoted from them.
+
+Structure established for Depop's 1,779,408-byte table: global string pool of 285,924 bytes, one
+package chunk (`0x0200`, id `0x7f`, `com.depop`) whose header puts its type-name pool at +288 and
+its entry-name pool at +748 (23 type names, 17,158 entry names), then 21 spec chunks and 83 type
+chunks. A dimen type chunk is 84 bytes of header, then one 16-byte record per entry, then config
+descriptors of 64 bytes: the chunk at 1,023,448 declares 30,036 bytes and `84 + 1508*16 + 91*64`
+equals 30,036 exactly. The 23 further dimen chunks (6,180 bytes each) use the compact encoding -
+`84 + 1508*4 + 64` - which is why a reader that assumes one record size reports "no entries" there.
+`Res_value` is `{ uint16 size; uint8 res0; uint8 dataType; uint32 data }`, so the type byte sits
+three bytes into the record, not one; a parser that reads it at +1 produces values that look
+plausible and are not (this is the bug behind the earlier `dim(1)` / `t04:` misreadings).
+
+With that corrected, value *types* decode across all four applications: Depop 4,563 strings,
+1,753 drawables, 3,001 ids, 958 colours and 1,131 dimensions out of 1,508; Pinterest 13,839 colours
+and 7,108 dimensions; eBay 11,113 strings; Snapchat 5,516 dimensions of 5,516. **The pairing of a
+name to a value does not decode.** Three indexing models were tried - a dense walk, cumulative
+entry counts across specs, and reading a name index out of each 16-byte record - and each produces
+values that type correctly with names that cannot belong to them (a `radius` attribute labelled
+`motionEasingEmphasizedInterpolator`). The four self-checks this reader was built to pass -
+`abc_action_bar_elevation_material = 16dp`, `abc_alert_dialog_button_bar_height = 48dp`,
+`abc_button_inset_horizontal_material = 4dp`, `abc_dialog_title_divider_material = 8dp` - all report
+"not found". No named reference dimension is quoted anywhere in this campaign, and that is written
+down as a gap rather than worked around by picking a plausible number.
+
+What the references do establish is a practice, and it is what drove the choice below: **190 of
+Depop's own drawables do not write a dimension, they reference one.**
+`depop_bottom_sheet_background_default` sets `topLeftRadius` and `topRightRadius` to `@0x7f070589`;
+`bg_bottom_sheet_rounded` uses that same id for its padding and `@0x7f07056b` for its corners;
+`bg_see_all_item` points both of its `<corners radius=...>` at `@0x7f07057b`; `bg_circle_border`
+points its `<stroke width=...>` at `@0x7f07056d`; one further id is shared across many surfaces. One
+value, many surfaces, one place to change it.
+
+### What our own tree measured against that
+
+`.flagship/w100/measure-spacing.mjs` over 2,354 component files: **1,498 spacing literals**, of
+which 595 write a number for a value the published `Space` scale already has, and 563 - in 242 files
+- invent a step it does not. The histogram is the argument on its own: 2 (363), 0 (340), **6 (157)**,
+4 (130), **1 (78)**, **10 (68)**, **3 (60)**, 12 (52), 8 (49), **5 (41)**, **14 (38)**, 20 (19),
+40 (13), 7 (12), 100 (9), 120 (9). `Space` publishes 2, 4, 8, 12, 16, 24, 32, 48 and nothing else.
+Adjacent gaps one or two pixels apart are not a rhythm; they are noise, and they are one of the
+clearest tells of an interface assembled by generation rather than by design. That is the highest-stakes
+UI/UX item still open in `docs/flagship-elevation/COMPONENT-GEOMETRY-BENCHMARK-2026-10.md`, and it
+is mechanical enough to do well without a device.
+
+### What shipped
+
+`b9b4dc08` - 201 files, defined against HEAD `5a4b8e1a` on a scratch index so the 989 working-tree
+paths in the other lane are not folded in. In the HEAD copies: 391 name-the-value rewrites (a
+literal replaced by the token that already holds that exact value - rendering unchanged) and 337
+move-to-step rewrites (off-grid, positive, within four units of a published step, not inside a box
+with a fixed height or width: 6 and 7 to `Space.sm`, 10 to `Space.smMd`, 14 to `Space.md`, 1 and 3
+to `Space.xxs`/`Space.xs`; ties go up because these are gaps between siblings and the scale documents
+those steps as breathing room). The same rules applied to the working tree reach 331 files and 935
+rewrites, since that tree carries additional files.
+
+Left alone, each category named by the tool that skipped it: 340 explicit zeros, 39 negative offsets
+(optical nudges; a grid step is the wrong vocabulary), 37 values no published step reaches (40, 54,
+56, 80, 100, 120 - hero and dock clearances, which need a person with a device), and 188 off-grid
+literals inside a fixed-height or fixed-width box, where a spacing change can push content out and
+nothing in this environment can confirm that it would not. Measured afterwards: **zero** on-grid
+literals remain in the component tree; 184 off-grid numbers remain, every one in a named category.
+
+`frontend/src/__tests__/spacingGridContract.test.ts` (4 tests) holds it: the published scale stays a
+4px-based scale with distinct steps; no style block writes a positive padding, margin or gap literal
+within four units of a published step without being that step; exceptions live in one register in
+that file and each must carry a reason longer than twenty characters; values no step reaches are
+reported rather than silently rounded; and the count of on-grid literals stays at zero.
+
+### Verification
+
+`tsc --noEmit` exits 0. `spacingGridContract` (4), `textPairingContract` (4),
+`shapeCircleRuleContract` (4) and `typeFloorContract` (9) pass - 21 tests. Full suite: the same seven suites and the same eighteen tests fail as before this round -
+`brandContract` 1, `directDetailFlagshipClosure` 2, `flagshipProductionDetailPass` 1,
+`s21FrontendRepairs` 2, `structuralArchitecture` 1, `useLookDetailActions` 5, `LookOverflowMenu` 6 -
+all of them in the other lane's work in progress: copy, labels, async save/repost state, brand
+spelling and composition. Round 77 measured the whole run as 308 files and 4,664 tests passing out of
+315 files and 4,684 tests; this round confirmed the failing set is identical rather than re-measuring
+the passing totals. The HEAD copies carried by the commit were checked separately for unreachable
+`Space` references: 231 files, 4,130 uses, none without a reachable import.
+
+Nothing visual is claimed. 337 values moved and none of them has been seen on a screen: there is
+still no device here, which is why the 188 sized-box cases were deliberately not touched.
+
+### Method notes - two failures worth keeping
+
+- **The new contract passed while the repository did not compile.** The codemod rewrote literals into
+  tokens in files whose imports it could not read. This repository writes `"double-quoted"` imports
+  beside `'single-quoted'` ones, writes multi-line imports, and ends lines with CRLF. My first import
+  fixer recognised one style and produced 41 wrong imports: one inside a file's module comment
+  (`CameraEffectBar.tsx`, where `import { Space } ...` landed between `/**` and the comment body),
+  several as second copies of an import the file already had (`ChatActionSheet.tsx`,
+  `PermissionState.tsx`, `NotificationPreferencesScreen.tsx`, where `Space` had to be removed from one
+  import rather than the whole import deleted). `tsc` found all of it; the text-level contract found
+  none of it. A contract that reads source text is not a build.
+- **My own blob hashing was wrong, and it silently changed the file set.** `.flagship/w100/changed-head-blobs.mjs`
+  computed SHA-1 over `blob <length>\0` + bytes to decide which HEAD copies differed from HEAD, and
+  reported all 239 as changed. `git diff --no-index` on one of them reported no difference at all, and
+  `git hash-object` agreed with HEAD's blob exactly. The commit was built with git deciding the set:
+  201 files, 38 copies dropped as unchanged. The rule this leaves: when git can answer a question
+  about git objects, ask git.
+- The `fieldAt16` ambiguity from the previous round is resolved as a fact rather than a guess: for
+  the dimen chunk at 1,023,448, `84 + 1508*4 = 6116` is what sits at offset 16 of the header, and the
+  records themselves occupy 1508*16 - so that field is an offsets table length, not the record layout.
+  A validator that accepts `dataType 0x00` as valid scores the wrong layout at 100%; excluding the
+  null type is what made the correct layout win.
+
+### What remains open
+
+- Entry name to value in the reference tables: unresolved after three models. Until it is solved, the
+  reference comparison stays a practice comparison. Recorded in `.flagship/gap-registry.json`.
+- The reference layout files (819 Depop, 1,733 eBay) are compiled binary XML; a real AXML decoder
+  would give inline literal dimensions and view structure, which is the next step in this direction.
+  The existing w89 parser resolves tag names poorly (`<unknown-tag>` 12,120 times).
+- 188 sized-box spacing literals and 37 out-of-scale values, both deliberately untouched, both
+  needing a device.
+- Still open from earlier rounds: no device validation at all (P0), the export text-unit gap, 343
+  `hitSlop` patches against `Control.hit = 44` and WCAG 2.2 SC 2.5.8, the sheet radius contradiction
+  (`sheetDialog 12` beside `Radius.sheet = 20`), `borderWidth: 1.5` in `AppIconButton` against the
+  stroke grammar, motion durations scattered across 85 uses and 23 values, and the copy reach gap
+  (976 entries).
