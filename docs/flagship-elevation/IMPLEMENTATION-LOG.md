@@ -6320,3 +6320,128 @@ by English". Localising whole screens is therefore the unit of work, and the ran
 **Resolution Centre** (one file, 28 entries × 12, includes relative dates that need per-locale
 phrasing rather than literal shortening), then **Offer to likers** (its rules are currently unreadable in twelve languages), then the **half-translated order-status vocabulary in chat**, which
 is the worst form of the defect because two languages appear inside one card.
+
+## Round 76 - the components were drawing circles by arithmetic, and the shape system already said not to
+
+Asked, in this turn's words: the UI surfaces still look weak in too many places, and the
+component-level and feature-level upgrades have to be measured against the references. The two
+skills in play are flagship-autopilot and reverse-engineer-anything, with the standing
+constraint that no subagent runs in this setup and that the reference APKs already pulled into
+`.flagship/oct13-rea` are the comparison surface.
+
+### What was actually measured first
+
+**The extracted reference resources are binary, not text.** A first pass over
+`com.depop/_extract/res/**/*.xml` - 2,599 files - found nothing, because every one of them
+starts with `03 00 08 00`: Android compiled XML. That is a real limit, not a search that
+failed for other reasons. What *is* usable was produced by the earlier REA passes, and reading
+it is what produced the numbers:
+
+- `.flagship/w94/depop-decoded-visual.txt`: 1,558 decoded visual resources, 39,189 attribute
+  items. Inside: 292 radius attributes, 46 duration literals (300 ms x6, 100 ms, 500 ms), 36
+  `android:interpolator` references pointing at framework curves, and **zero** inline
+  `elevation`, `textSize` or `minHeight` values - the reference keeps those in named resources.
+- `.flagship/w89/reference-dimension-tables.txt`: Depop ships 1,337 `dimen` values in its
+  default configuration block and eBay 1,619, both clustering on a four-point grid -
+  `4dp x99, 16dp x85, 8dp x80, 24dp x66, 12dp x66, 48dp x52, 0dp x50, 2dp x50, 1dp x47` and
+  `16dp x106, 8dp x86, 4dp x83, 24dp x81, 0dp x70, 48dp x58, 12dp x54`.
+  The *name-to-value* pairing in that dump is unreliable - it reports
+  `abc_dialog_corner_radius_material = 720dp` - so only the distributions were used, and the
+  names were refused as evidence.
+
+**Our own side, same method** (`.flagship/w98/measure-component-geometry.mjs`, 2,685 files):
+59 `borderRadius` literals across 19 distinct values; 1,100 padding/gap literals across 27
+distinct values, the commonest being 2 (x360), 6 (x157), 4 (x130), 1 (x78), 10 (x68); 85
+animation durations across 23 distinct values from 80 to 3000 ms; 138 `lineHeight` literals
+across 20 distinct values; 343 `hitSlop` insets, mostly 8 to 12.
+
+The finding is not that the design system is missing. `theme/designTokens.ts` publishes a 4px
+`Space` scale, a `Radius` scale, `Control.hit = 44` and paired type styles;
+`theme/surfaceRadiusRules.ts` publishes a radius role contract, a "no more than two non-avatar
+radius sizes in one viewport" budget, a surface-justification test and a stroke grammar that
+literally says never mix 0.5, 1, 1.5 and 2pt outlines. **The components bypass all of it.**
+Half the app's spacing sits below the published grid, which is a measurable reason surfaces
+read cramped rather than intentional.
+
+### The component defect that turned out not to be a taste problem
+
+Ranking the off-contract radii by count showed the biggest class was arithmetic, not judgment:
+**38 stylesheets drew a circle by writing half of the element's own size.** A 104-point group
+avatar at `borderRadius: 52`, a 48-point member avatar at `24`, a 44-point forward-sheet avatar
+at `22`, an 18-point notification badge at `9`, a 28-point selection tick at `14`, a 7-point
+status dot at `7 / 2`, and about two dozen 2-to-10-point pips written as `1, 1.5, 2, 2.5, 3, 4, 5`.
+That renders the correct circle today and breaks the moment the size changes, because two
+numbers have to be edited together - and the theme already calls this shape `Radius.full`, with
+the role name `pillAvatar`.
+
+Commit `71d61303` ("Circles now come from the shape system instead of half a size") replaces 38
+radii across 31 files at HEAD, adds the rule to `theme/surfaceRadiusRules.ts` so the next
+component does not rediscover it, and adds
+`frontend/src/__tests__/shapeCircleRuleContract.test.ts`, which scans the app's own stylesheets
+and fails with the file and the line number whenever a circle is drawn from half a size. Four
+tests, all passing. `npx tsc --noEmit` exits 0.
+
+The same rule was applied to the working tree as well - 38 sites across 33 files, including two
+sites (`CollectionSaveTile`'s selection tick, `ClipThumb`'s handle) that exist only in the other
+lane's uncommitted content and therefore could not be part of the commit built from HEAD.
+React Native clamps a corner radius to half the smaller side, so a pill token on a square
+element renders the same circle at the same size; there is no device in this workspace, so that
+equivalence is argued from the documented clamping rule and the contract test, not presented as
+something observed.
+
+### Method notes worth keeping
+
+- The first attempt at the reference measurement searched extracted Android resources as if they
+  were text. They are not. Check what the format is before trusting an empty result.
+- `git grep` over a revision (`git grep -l pattern HEAD -- path`) is how the change was defined
+  against the committed content while the working tree carries another lane's work across 665
+  files. The commit was built with `read-tree HEAD`, `hash-object -w`, `update-index
+  --cacheinfo`, `write-tree`, `commit-tree`, `update-ref` on a scratch index, so the other
+  lane's uncommitted changes stayed untouched.
+- A botched commit was caught and corrected: the first `commit-tree` produced a commit holding
+  only the two new files because a doubled quote made every `hash-object` fail. The branch ref
+  was moved back to `723eca03` and rebuilt; `git show --stat HEAD` confirms 33 files now.
+- A test file that fails to *load* is a different failure from a failing assertion:
+  `fileURLToPath` returns backslashes on Windows, so `testFile.lastIndexOf('/')` produced a
+  wrong root and the suite never ran. The fix was `path.dirname` twice from the test file.
+- A doc comment inside the rule text can itself trip the gate the rule creates. The example had
+  to be phrased as "a 44-point avatar given a 22-point corner" so the pattern the test forbids
+  does not appear in the file that states the rule.
+
+### What is open, in ranked order, with the numbers attached
+
+1. **Spacing rhythm** - 1,100 literals, 27 distinct values, dominated by 1-6px against a
+   published 4px scale. The largest single lever left on how the surfaces read.
+2. **Type leading** - 138 `lineHeight` literals overriding a scale that already pairs a leading
+   with each role.
+3. **Target sizing** - 343 `hitSlop` insets compensating small boxes while `Control.hit = 44`
+   sits unused. [W3C WCAG 2.2 SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+   sets 24 by 24 CSS pixels as the AA minimum, and its spacing exception does not rescue a dense
+   rail of small controls widened by a gesture inset.
+4. **Motion scale** - 85 durations across 23 distinct values against a published `Motion` token.
+5. **The published shape table contradicts itself** - `surfaceRadiusRules.ts` maps sheet/dialog
+   to 12 while `designTokens.ts` defines `Radius.sheet = 20`, and a media cover is drawn at 12
+   where the role table says media takes 0-4 or the 8-point thumbnail radius. Surfaces cannot be
+   migrated against a contradictory table; resolve the table first.
+6. **Stroke grammar** - a 1.5pt badge outline where the published roles are 0.5, 1 and 2.
+
+`docs/flagship-elevation/COMPONENT-GEOMETRY-BENCHMARK-2026-10.md` carries the full method, the
+tables, the limits and the research ledger. Persistent campaign state now exists at
+`.flagship/gap-registry.json` (nine entries, two with measured severity, one closed by this
+round) and `.flagship/research-ledger.md`, which also records the failed fetch:
+`m3.material.io/styles/shape/geometry-tokens` returned **HTTP 404**, so no Material
+shape-token claim is made anywhere in this campaign until a working source is reached.
+
+### Honest state of the suite
+
+The full suite is now 314 files / 4,680 tests. In the run before my own contract test was
+fixed, 8 files and 22 tests failed; my test was one of them and its load bug is described
+above, so what remains failing is 7 files and 21 tests: `brandContract` (4),
+`useLookDetailActions` (5), `LookOverflowMenu` (6), `s21FrontendRepairs` (2),
+`directDetailFlagshipClosure` (2), `flagshipProductionDetailPass` (1), `structuralArchitecture`
+(1). Every one of those
+assertions concerns copy, labels, async save/repost state, brand spelling or screen composition
+in files this round did not change; the only file this round touched in those areas is one
+radius value in `LookExploreStates.tsx`, and no failing assertion references radius or shape.
+They belong to the other lane's work in progress, and attributing them definitively would need
+a separate HEAD worktree, which is worth doing before either lane claims the suite is green.
