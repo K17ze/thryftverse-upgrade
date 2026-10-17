@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   unreadBadgeText: {
-    fontSize: 11,
+    fontSize: TypographyV2.label.size,
     fontFamily: FontFamily.bold,
   },
 });

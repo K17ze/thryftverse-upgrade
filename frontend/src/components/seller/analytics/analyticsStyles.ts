@@ -770,7 +770,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       fontVariant: ['tabular-nums'],
     },
     quickRepriceStrategy: {
-      fontSize: 11,
+      fontSize: TypographyV2.caption.size,
       fontFamily: TypographyV2.caption.fontFamily,
       marginBottom: 2,
     },

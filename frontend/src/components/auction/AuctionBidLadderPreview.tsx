@@ -267,7 +267,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
     },
     rungBadge: {
-      fontSize: 10,
+      fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
       paddingHorizontal: Space.xs + 2,
       paddingVertical: 1,
@@ -285,19 +285,19 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
     },
     rungBadgeBuyNow: {
-      fontSize: 10,
+      fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
       paddingHorizontal: Space.xs + 2,
       paddingVertical: 1,
       borderRadius: Radius.sm,
-      // warningText, not warning: this is 10px bold text on a tinted fill, and
+      // warningText, not warning: this is meta-size bold text on a tinted fill, and
       // the fill accent does not meet AA as text (F08).
       backgroundColor: colors.warningSubtle,
       color: colors.warningText,
       overflow: 'hidden',
     },
     rungIncrementTag: {
-      fontSize: 10,
+      fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
       color: colors.textSecondary,
     },

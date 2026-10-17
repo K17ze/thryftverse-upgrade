@@ -5344,3 +5344,67 @@ No visible geometry changed. The chip is still 32pt of chrome and the icon butto
 3. Resolve arsc name↔value pairing properly (spec flags + resMap rather than flat accumulation), then read Pinterest's 9,478-entry table for discovery and masonry geometry to compare against our grid gap and tile radii. That is the closest thing to a measured discovery geometry available without a device.
 4. eBay's 2,114-entry `dimen` table and its 1,178 KB string dump remain unmined for row geometry and auction wording.
 5. The 7 remaining test files are copy debt with their expected strings already written inside them.
+## 17 October 2026 — the type floor, measured against the reference ladders
+
+### Why this round exists
+
+The previous round measured what the reference packages *declare in points*. Their tables also contain type: every one of them declares its UI text sizes as `sp` entries in the same `dimen` table. This round takes the comparison the other way - what this app's own source actually uses - and closes the gap that the comparison exposed.
+
+### What was measured
+
+Our side (`.flagship/w91/type-census.mjs`, all product source, tests and token files excluded):
+
+- 4,810 `fontSize` declarations across 814 files. **4,767 of them (99.1%) reference the semantic type scale; 43 are literal numbers across 14 distinct values.** That is a genuinely good result and worth stating: this app's type is not ad-hoc.
+- The usage is concentrated: `TypographyV2.meta.size` 2,226 sites, `body` 1,141, `bodyStrong` 566, `sectionTitle` 234, `caption` 104, `priceList` 87, `label` 80. Nearly half of all type in the app was at 11pt - the smallest size in its own scale.
+- The sub-floor literals: 8, 9, 10 and 11pt at 26 sites, including a 9pt badge count in the shared `AppIconButton` primitive, 10pt text in three auction-ladder badges, and 13 literals in the auction creation screen.
+- The same census counted vertical rhythm: **137 literal `lineHeight` declarations across 20 distinct values**, largest groups 18 ×29, 16 ×22, 20 ×16, 24 ×12, 17 ×10, 32 ×7. Several of those values - 12, 14, 17, 19, 22, 26, 30, 40, 44 - match no role's line box in either scale. Type sizes are disciplined; the spacing under them is not. That is the next measurement, and it was not analysed this round.
+
+Their side (`.flagship/w91/sp-ladders.mjs`, isolating the `sp` values from the same tables read last round):
+
+| package | declared type sizes | lowest | modal |
+| --- | --- | --- | --- |
+| com.depop | 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 34, 45, 56, 112 | 11 | **14 ×19** |
+| com.ebay.mobile | 9, 10, 12, 13, 14, 16, 18, 20, 22, 24, 34, 40, 45, 46, 52, 56, 112 | 9 | **14 ×22** |
+| com.pinterest | 12, 14, 16, 20, 24, 28, 36, 48, 60, 72 | 12 | **14 ×24** |
+| com.snapchat.android | 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 24, 28, 32, 40 | 8 | **12/14/16 ×14** |
+| thryftverse RN shell | 10, 12, 13, 14, 15, 16, 18, 20, 22, 24, 34, 45, 56, 112 | 10 | 14 ×16 |
+
+Three of the four put their modal declared size at 14. None puts it at 11. 11 appears in two of them as a rarity - 3 entries of 47 in Depop, 8 of 119 in Snapchat - and not at all in eBay or Pinterest. Pinterest, the most disciplined of the four (ten sizes, no decorative steps), starts at 12.
+
+**And 16 is declared by all four** (Depop 4 entries, eBay 9, Pinterest 17, Snapchat 14). 17 is declared by one. Our scale had 17 and no 16.
+
+### What changed (one changeset, 16 files)
+
+The floor. `meta` and `label` move 11/14 → 12/16 in `typography.v2.ts`, and the legacy `Type` aliases that the file's own documentation says must stay identical move with them (`meta`, `metaElevated`, `label`), as do `heading`/`subtitle`/`sectionTitle` 17/24 → 16/24. `FontSize.micro` 10 → 12. The reasoning is written into `typography.v2.ts` where someone will read it, including the consequence: a surface that needs type below 12 is a signal the surface is too dense, not a reason to add a smaller role.
+
+Sixteen literal font sizes were converted into roles, each one assigned the role its own style name describes rather than given a number - an eyebrow becomes `label`, a badge count becomes `label`, a price in a picker card becomes `numericMeta`, a status line becomes `caption`. Two pieces of chrome had fixed heights that the new line box no longer fits, and were grown with the type instead of letting the number overflow: the `AppIconButton` badge 16×16 → 18×18 (its text was 9pt) and the `SearchScreen` active-filter count badge 16 → 18. In `AuctionBidLadderPreview` a comment that explained a contrast decision "for 10px bold text" now describes the size actually shipped.
+
+Five of these files - `InboxFilters`, `UploadProgressRing`, `AuctionBidLadderPreview`, `CreateAuctionScreen`, `SearchScreen` - already carried uncommitted work that is not mine: localisation wiring, an `ItemStatus` "processing" state, a `suggestedBidIncrement` helper, an `AppIcon` migration. Committing whole files would have folded someone else's unfinished work into this changeset and its evidence, so the index for those five was built from HEAD content with only my edits applied (`.flagship/w91/stage-only-mine.mjs`, through `git hash-object -w --stdin` and `git update-index --cacheinfo`), and the working tree was left exactly as it was. That work stays uncommitted and stays belonging to whoever wrote it; the import `UploadProgressRing` needed for the new role was added to the staged content because the file did not have it.
+
+Two contracts:
+
+- `typeFloorContract.test.ts` (new, 5 tests). No role below 12 in either scale; 16 is a real step and 17 is not; the two semantic scales ship only sizes at least one reference package ships (the measured ladders are recorded in the test as data, so adding a size no flagship app ships has to be a deliberate edit); no product file has a literal font size below the floor; and a ratchet on the remaining literals with the current count named. It also asserts the legacy-alias mirror invariant that `designTokens.ts` states in a comment and that **had no test behind it** - which is how two pairs had already drifted. Those two (`bodyLarge`, `price`) are named in the test as known drift rather than silently allowed, and the test fails if someone fixes one without deleting it from the list.
+- `partialStateRecovery.test.tsx`: the loading-skeleton test asserted heights 21, 14 and 20. The component derives those from `bodyStrong.lineHeight` and `meta.lineHeight`. The assertions now read the same roles the populated row uses, so a placeholder cannot quietly stop matching the thing it stands in for.
+
+### Measurements
+
+- Literal font sizes in product code: **43 → 17**, and **zero below 12**. Token-resolved type is now 4,793 of 4,810 declarations (99.6%). The 17 that remain are content-authored type - poster artwork sizes in `data/posters.ts`, canvas and inline-text editor sizes, composed page artwork - which is type a person is drawing with, not UI chrome.
+- Full suite: **7 failing files / 18 failing tests, 4,514 passing** - the same seven files and the same 18 tests as before this round (the copy/i18n debt: `LookOverflowMenu`, `useLookDetailActions`, `brandContract`, `flagshipProductionDetailPass`, `pkg09CommerceSurfaces`, `s21FrontendRepairs`, `sellerAnalyticsAndHubUpgrade`), with +5 tests from the new contract. typecheck: 0 errors. eslint: 0 errors across all sixteen touched files (248 warnings, all pre-existing kinds).
+- One regression was caused and fixed inside the round: the skeleton-height assertion described above, and the new gate itself caught a real thing on its first run - the legacy raw `FontSize` ladder ships 30, a size no reference declares. That is recorded below rather than papered over.
+
+### Not verified
+
+- No device, so **the visual density consequence of moving 2,232 meta/label call sites from 11 to 12 is unobserved.** The scale is right by the reference evidence; whether a particular dense surface now looks crowded is a separate question, and it is the main risk this round carries.
+- A static clipping check was attempted and **does not work in this codebase**: it looked for style blocks that set a fixed height and a line box in the same object, and after 4,435 blocks it reported zero - including when the tool was probed by forcing `meta.lineHeight` to 24. The reason is structural: React Native text styles and container styles are separate style objects here, so the pattern the tool searches for barely exists. The real risk was handled instead by enumerating every sub-floor literal together with its surrounding geometry and adjusting the two whose chrome had fixed heights. The tool is kept, with this stated, so the next person does not read its zero as a clean bill of health.
+- `FontSize.heading = 30` is a size no reference app ships. It was not changed: `FontSize` is a raw pre-V2 ladder whose entries are not roles, other code imports it, and editing numbers nobody reads is not the fix. Removing `FontSize` is.
+- `Type.bodyLarge` (16/22) and `Type.price` (14/20) disagree with their own documented canonical mapping (`priceList`, 20/24). Named in the contract test as known drift. Repointing their remaining call sites is the fix.
+- `lineHeight` was counted but not analysed: 137 literals across 20 distinct values, nine of which correspond to no role. The reference tables record declared type sizes, not their line boxes, so there is no measured counterpart to compare against yet. Fixing our own drift is possible without one.
+
+### Next, in order
+
+1. Remove the legacy `FontSize` raw ladder and repoint `Type.bodyLarge`/`Type.price` to their documented canonical roles, which is the only way the alias-invariant test stops needing an exception list.
+2. The `Control.hit` separation from last round is still open: 44pt is used as a *visible* box in around 800 places while the measured interactive dimension in every reference table is 48.
+3. Vertical rhythm: 137 literal line-heights in 20 distinct values, nine matching no role's line box. Converge them onto the roles the way this round converged font sizes, and extend `typeFloorContract.test.ts` to cover line boxes as well as sizes.
+4. Where meta is used at 2,232 sites, some of it is standing in for `body` - the reference modal is 14, and a marketplace row whose primary text is 12pt is the difference between a dense UI and a legible one. That needs a per-surface pass, starting with the auction and listing rows, not a global edit.
+5. Depop's declared ladder is the closest analogue to this app (11-24, no decorative sizes). Its 22 entry and the 20/22/24 price band are worth comparing against our `priceList` 20 before the next price-card pass.
+6. The seven remaining test files are still copy debt with their expected strings written inside them.

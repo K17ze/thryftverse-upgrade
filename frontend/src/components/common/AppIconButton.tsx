@@ -39,6 +39,7 @@ import {
   type SemanticIconName,
 } from '../../theme/iconTokens';
 import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -315,18 +316,20 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -2,
     right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     borderWidth: 1.5,
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeText: {
-    fontSize: 9,
+    // 9pt was below the type floor. A badge count is UI text: it is now the meta
+    // size with the box grown to hold it, so the number does not just get smaller.
+    fontSize: TypographyV2.meta.size,
     fontWeight: '700',
-    lineHeight: 11,
+    lineHeight: TypographyV2.meta.lineHeight,
     textAlign: 'center',
   },
 });

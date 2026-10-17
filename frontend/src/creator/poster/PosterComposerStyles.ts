@@ -461,7 +461,7 @@ function createOverflowStyles(colors: ThemeColors) {
     overflowSectionTitle: {
       marginLeft: Space.sm,
       marginBottom: Space.xs,
-      fontSize: 11,
+      fontSize: TypographyV2.label.size,
       letterSpacing: 0.08,
       textTransform: 'uppercase',
       fontWeight: '600',

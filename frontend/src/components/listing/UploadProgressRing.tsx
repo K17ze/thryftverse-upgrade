@@ -10,6 +10,7 @@ import Reanimated, {
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 
 export type ItemStatus = 'draft' | 'pending' | 'preparing' | 'uploading' | 'uploaded' | 'failed' | 'cancelled';
 
@@ -196,8 +197,8 @@ const styles = StyleSheet.create({
   waitingLabel: {
     position: 'absolute',
     bottom: 2,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
     fontWeight: '500',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2 } });

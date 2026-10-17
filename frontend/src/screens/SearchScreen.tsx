@@ -183,14 +183,14 @@ export default function SearchScreen() {
     top: 4,
     right: 4,
     minWidth: 16,
-    height: 16,
+    height: 18,
     borderRadius: Radius.full,
     backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4 },
   filterBadgeText: {
-    fontSize: 10,
+    fontSize: TypographyV2.label.size,
     fontFamily: TypographyV2.label.fontFamily,
     color: colors.textInverse },
   autocompleteOverlay: {

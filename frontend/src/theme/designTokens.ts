@@ -82,7 +82,9 @@ export { FontFamily, FontFamilySerif };
 
 
 export const FontSize = {
-  micro: 10,
+  /** Legacy alias. 10 is below the declared type floor (see typography.v2.ts); the
+   *  smallest size any reference app ships as UI type is 12 in the disciplined ladders. */
+  micro: 12,
   caption: 12,
   body: 15,
   bodyLarge: 16,
@@ -126,12 +128,12 @@ export const Type = {
   screenTitle: { size: 24, lineHeight: 32, weight: '700', letterSpacing: -0.6 },
 
   // ── Section / item titles ──
-  /** 17/24/600 — Section titles, card headers, product names, feed item titles (mirrors TypographyV2.sectionTitle) */
-  heading: { size: 17, lineHeight: 24, weight: '600', letterSpacing: -0.4 },
-  /** 17/24/600 — Section titles, card headers, product names */
-  subtitle: { size: 17, lineHeight: 24, weight: '600', letterSpacing: -0.4 },
-  /** 17/24/600 — Semantic alias: major section (maps to subtitle) */
-  sectionTitle: { size: 17, lineHeight: 24, weight: '600', letterSpacing: -0.4 },
+  /** 16/24/600 — Section titles, card headers, product names, feed item titles (mirrors TypographyV2.sectionTitle) */
+  heading: { size: 16, lineHeight: 24, weight: '600', letterSpacing: -0.4 },
+  /** 16/24/600 — Section titles, card headers, product names */
+  subtitle: { size: 16, lineHeight: 24, weight: '600', letterSpacing: -0.4 },
+  /** 16/24/600 — Semantic alias: major section (maps to subtitle) */
+  sectionTitle: { size: 16, lineHeight: 24, weight: '600', letterSpacing: -0.4 },
   /** 18/24/600 — Product/person/conversation title in lists */
   itemTitle: { size: 18, lineHeight: 24, weight: '600', letterSpacing: -0.3 },
 
@@ -160,12 +162,12 @@ export const Type = {
   caption: { size: 12, lineHeight: 16, weight: '400', letterSpacing: 0.1 },
   /** 13/18/500 — Metadata, timestamps, hints (elevated) (mirrors TypographyV2.captionElevated) */
   captionElevated: { size: 13, lineHeight: 18, weight: '500', letterSpacing: 0 },
-  /** 11/14/500 — Small metadata, seller handles */
-  meta: { size: 11, lineHeight: 14, weight: '500', letterSpacing: 0.15 },
-  /** 11/14/600 — Labels, badges, section headers (elevated) */
-  metaElevated: { size: 11, lineHeight: 14, weight: '600', letterSpacing: 0.5 },
-  /** 11/14/600 — Semantic alias: controls/field labels (maps to metaElevated) */
-  label: { size: 11, lineHeight: 14, weight: '600', letterSpacing: 0.5 },
+  /** 12/16/500 — Small metadata, seller handles */
+  meta: { size: 12, lineHeight: 16, weight: '500', letterSpacing: 0.15 },
+  /** 12/16/600 — Labels, badges, section headers (elevated) */
+  metaElevated: { size: 12, lineHeight: 16, weight: '600', letterSpacing: 0.5 },
+  /** 12/16/600 — Semantic alias: controls/field labels (maps to metaElevated) */
+  label: { size: 12, lineHeight: 16, weight: '600', letterSpacing: 0.5 },
 
   // ── Numeric metadata ──
   /** 13/18/600 — Bids, quantities, P&L (tabular figures via Numeric.numericMeta) */

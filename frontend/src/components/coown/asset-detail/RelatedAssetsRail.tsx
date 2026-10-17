@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   status: {
-    fontSize: 10,
+    fontSize: TypographyV2.caption.size,
     fontFamily: FontFamily.regular,
   },
 });

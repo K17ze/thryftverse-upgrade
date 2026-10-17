@@ -962,7 +962,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       marginTop: Space.md,
     },
     sectionEyebrow: {
-      fontSize: 11,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 1,
@@ -994,7 +994,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       backgroundColor: colors.brandSubtle,
     },
     confidentialPillText: {
-      fontSize: 10,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.brand,
       letterSpacing: 0.5,
@@ -1033,7 +1033,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       alignItems: 'center',
     },
     pieceConditionText: {
-      fontSize: 8,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.scrimTextPrimary,
       letterSpacing: 0.5,
@@ -1084,7 +1084,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderColor: colors.border,
     },
     pickerSectionLabel: {
-      fontSize: 10,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 0.8,
@@ -1113,12 +1113,12 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       padding: Space.xs,
     },
     pickerItemTitle: {
-      fontSize: 11,
+      fontSize: TypographyV2.captionElevated.size,
       fontFamily: Typography.family.semibold,
       color: colors.textPrimary,
     },
     pickerItemPrice: {
-      fontSize: 11,
+      fontSize: TypographyV2.numericMeta.size,
       fontFamily: Typography.family.bold,
       color: colors.textSecondary,
       fontVariant: ['tabular-nums'],
@@ -1173,7 +1173,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       backgroundColor: colors.brandSubtle,
     },
     windowBadge: {
-      fontSize: 9,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 0.5,
@@ -1274,7 +1274,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       color: colors.textPrimary,
     },
     recapSchedule: {
-      fontSize: 11,
+      fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.medium,
       color: colors.brand,
       marginTop: 2,
@@ -1322,7 +1322,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       flexWrap: 'wrap',
     },
     presetLabel: {
-      fontSize: 11,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.semibold,
       color: colors.textMuted,
     },
@@ -1335,7 +1335,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderColor: colors.border,
     },
     presetChipText: {
-      fontSize: 11,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textPrimary,
     },
@@ -1346,7 +1346,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       backgroundColor: 'transparent',
     },
     presetChipClearText: {
-      fontSize: 11,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.dangerText,
     },
@@ -1410,7 +1410,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       gap: Space.xs + 2,
     },
     settlementHeading: {
-      fontSize: 10,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 1,
@@ -1552,7 +1552,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       alignItems: 'center',
     },
     resultSummaryLabel: {
-      fontSize: 10,
+      fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 0.8,

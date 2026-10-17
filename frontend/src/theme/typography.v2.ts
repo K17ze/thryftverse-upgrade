@@ -87,6 +87,15 @@ export type TypographyV2RoleName =
  * | priceHero     | PDP/checkout total                               |
  * | priceList     | cards/listings                                   |
  * | numericMeta   | bids, quantities, P&L                            |
+ *
+ * The floor of this scale is 12, and 16 is a real step. Both were measured rather than
+ * assumed: the compiled resource tables of the four pulled reference packages declare type
+ * sizes as `sp`, and their declared ladders are Depop 11,12,13,14,15,16,18,20,22,24 - eBay
+ * 9,10,12,13,14,16,18,20,22,24 - Pinterest 12,14,16,20,24,28,36,48,60,72 - Snapchat
+ * 8..24 dense. Three of the four put their modal declared size at 14, none at 11, and 16
+ * appears in all four. Nothing in this file sits below 12; where a surface needs smaller
+ * than that, it is a signal the surface is too dense, not a reason to add a smaller role.
+ * Census: .flagship/w89/reference-dimension-tables.txt with .flagship/w91/sp-ladders.mjs.
  */
 export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   display: {
@@ -115,7 +124,7 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   },
   sectionTitle: {
     role: 'sectionTitle',
-    size: 17,
+    size: 16,
     lineHeight: 24,
     weight: '600',
     letterSpacing: -0.4,
@@ -147,8 +156,8 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   },
   meta: {
     role: 'meta',
-    size: 11,
-    lineHeight: 14,
+    size: 12,
+    lineHeight: 16,
     weight: '500',
     letterSpacing: 0.15,
     fontFamily: FontFamily.medium,
@@ -171,8 +180,8 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   },
   label: {
     role: 'label',
-    size: 11,
-    lineHeight: 14,
+    size: 12,
+    lineHeight: 16,
     weight: '600',
     letterSpacing: 0.5,
     fontFamily: FontFamily.semibold,

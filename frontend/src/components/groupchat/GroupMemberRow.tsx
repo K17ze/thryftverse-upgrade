@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   roleBadgeText: {
-    fontSize: 10,
+    fontSize: TypographyV2.label.size,
     fontFamily: FontFamily.semibold,
     textTransform: 'uppercase',
     letterSpacing: 0.3,

@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   presetItemText: {
-    fontSize: 10,
+    fontSize: TypographyV2.caption.size,
     fontFamily: TypographyV2.caption.fontFamily,
     textAlign: 'center',
     paddingHorizontal: 2,

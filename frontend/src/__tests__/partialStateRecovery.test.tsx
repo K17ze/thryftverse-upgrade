@@ -143,6 +143,7 @@ vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: harness.sho
 vi.mock('../hooks/useHaptic', () => ({ useHaptic: () => harness.haptic }));
 
 import { Space } from '../theme/designTokens';
+import { TypographyV2 } from '../theme/typography.v2';
 import { PortfolioPartialBanner } from '../components/portfolio/PortfolioPartialBanner';
 import { usePortfolioData } from '../hooks/portfolio/usePortfolioData';
 import PortfolioScreen from '../screens/PortfolioScreen';
@@ -383,10 +384,12 @@ describe('GroupPermissionsScreen — finding 24', () => {
     expect(rows).toHaveLength(3);
 
     // Geometry mirrors the loaded rows: a bodyStrong title line, a meta
-    // value line and a 20pt chevron slot per permission.
+    // value line and a 20pt chevron slot per permission. The heights are read from
+    // the same roles the populated row uses, so the placeholder cannot quietly stop
+    // matching the thing it stands in for.
     const skeletons = tree.root.findAll((node) => isHost(node, 'SkeletonLoader'));
-    expect(skeletons.filter((s) => s.props.height === 21)).toHaveLength(3);
-    expect(skeletons.filter((s) => s.props.height === 14)).toHaveLength(3);
+    expect(skeletons.filter((s) => s.props.height === TypographyV2.bodyStrong.lineHeight)).toHaveLength(3);
+    expect(skeletons.filter((s) => s.props.height === TypographyV2.meta.lineHeight)).toHaveLength(3);
     expect(skeletons.filter((s) => s.props.height === 20)).toHaveLength(3);
 
     // Hairline-separated rows like the populated list — not a card stack.

@@ -173,7 +173,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full,
     },
     roleText: {
-      fontSize: 11,
+      fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
       textTransform: 'capitalize',
