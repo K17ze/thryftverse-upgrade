@@ -6,26 +6,20 @@ import { textStyleDefinition } from '../../../../modules/thryft-media-export/src
  * Each preset maps a curated font/weight combination to one of the editorial
  * categories used by the creator canvas text layer.
  *
- * Font availability:
- *   - Inter set (loaded via @expo-google-fonts/inter — see app root)
- *   - Anton, Bebas Neue, Caveat, Dancing Script, Lobster, Pacifico,
- *     Playfair Display, Press Start 2P (loaded via @expo-google-fonts/*)
- *   - System fonts (San Francisco, Georgia, Courier) are available on iOS
- *     without explicit loading; on Android they fall back to the platform
- *     default, so the curated set below prefers the loaded Google fonts.
+ * Font availability: every style below resolves through the shared face catalog
+ * (`modules/thryft-media-export/src/textFaces.ts`), which lists only typefaces
+ * this app bundles and the export renderer can draw. No style here asks for a
+ * system face: Android has no such face, so the choice would apply nothing.
  */
 import { Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import type { FontCategory } from './FontRegistry';
 
 // ── Categories ────────────────────────────────────────────────────────
-export type TextStyleCategory =
-  | 'neutral-sans'
-  | 'condensed-display'
-  | 'elegant-serif'
-  | 'geometric'
-  | 'handwritten'
-  | 'rounded-bubble'
-  | 'high-impact';
+// The same taxonomy the font registry and the face catalog use. This file used
+// to keep its own seven categories — a third vocabulary for one concept, which
+// is how a text tool starts to feel arbitrary to the person using it.
+export type TextStyleCategory = FontCategory;
 
 // ── Preset definition ─────────────────────────────────────────────────
 export interface TextStylePreset {
@@ -44,19 +38,21 @@ export interface TextStylePreset {
 }
 
 // ── Curated preset families ───────────────────────────────────────────
-// 10 presets across the 7 categories. Font families reference the loaded
-// @expo-google-fonts packages (see package.json) and the Inter set from
-// design tokens. The `fontWeight` string is kept for documentation and for
-// any platform that resolves weight via the family name fallback.
+// The ten style ids stored in people's documents, each resolving to one
+// distinct typeface through `textTypography.ts`, except the two treatments —
+// `compact` and `squeeze` — which are settings applied to a face already on
+// offer and are never presented as fonts. The `fontWeight` string is kept for
+// documentation and for any platform that resolves weight via the family name
+// fallback.
 export const TEXT_STYLE_PRESETS: TextStylePreset[] = ([
   { id: 'clean', name: 'Clean', sample: 'Aa', category: 'neutral-sans' },
-  { id: 'headline', name: 'Headline', sample: 'Aa', category: 'high-impact' },
-  { id: 'editorial', name: 'Editorial', sample: 'Aa', category: 'elegant-serif' },
+  { id: 'headline', name: 'Headline', sample: 'Aa', category: 'condensed-display' },
+  { id: 'editorial', name: 'Editorial', sample: 'Aa', category: 'high-contrast-serif' },
   { id: 'compact', name: 'Compact', sample: 'Aa', category: 'neutral-sans' },
-  { id: 'handwritten', name: 'Handwritten', sample: 'Aa', category: 'handwritten' },
-  { id: 'signature', name: 'Signature', sample: 'Aa', category: 'elegant-serif' },
-  { id: 'bubble', name: 'Bubble', sample: 'Aa', category: 'elegant-serif' },
-  { id: 'deco', name: 'Deco', sample: 'Aa', category: 'high-impact' },
+  { id: 'handwritten', name: 'Handwritten', sample: 'Aa', category: 'hand-script' },
+  { id: 'signature', name: 'Signature', sample: 'Aa', category: 'hand-script' },
+  { id: 'bubble', name: 'Bubble', sample: 'Aa', category: 'rounded-display' },
+  { id: 'deco', name: 'Deco', sample: 'Aa', category: 'vintage-display' },
   { id: 'poster', name: 'Poster', sample: 'Aa', category: 'condensed-display' },
   { id: 'squeeze', name: 'Squeeze', sample: 'Aa', category: 'condensed-display' },
 ] satisfies Omit<TextStylePreset, 'fontFamily' | 'fontWeight' | 'lineHeightMultiplier'>[]).map((font) => ({

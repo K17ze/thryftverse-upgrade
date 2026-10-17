@@ -19,7 +19,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useCreatorFont } from './useCreatorFont';
-import { resolveFontPreviewStyle, type FontArchetype } from './FontRegistry';
+import { resolveFontPreviewStyle, typefaceFor, type FontArchetype } from './FontRegistry';
 
 export interface FontChooserRailProps {
   /** The user's current text. Rendered in each font. Falls back to "Aa" when empty. */
@@ -72,13 +72,14 @@ function FontChoice({ font, text, selected, onSelect, colors, styles }: {
 }) {
   const previewStyle = resolveFontPreviewStyle(font.id, TypographyV2.body.size);
   const readiness = useCreatorFont(previewStyle.fontFamily);
+  const typeface = typefaceFor(font.id) ?? font.name;
   const label = readiness.failed ? `Retry ${font.name}` : font.name;
   return (
     <Pressable onPress={readiness.failed ? readiness.retry : () => onSelect(font.id)}
       disabled={!readiness.ready && !readiness.failed}
       style={({ pressed }) => [styles.item, selected && styles.itemSelected, { opacity: pressed ? 0.7 : 1 }]}
-      accessibilityLabel={readiness.failed ? `Retry loading font ${font.name}` : `Font ${font.name}`}
-      accessibilityHint={readiness.failed ? 'Loads this font again' : 'Applies this font'}
+      accessibilityLabel={readiness.failed ? `Retry loading ${font.name} in ${typeface}` : `${font.name}, ${typeface}`}
+      accessibilityHint={readiness.failed ? 'Loads this font again' : 'Applies this typeface'}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !readiness.ready && !readiness.failed, busy: !readiness.ready && !readiness.failed }}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>

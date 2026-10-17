@@ -31,8 +31,15 @@ export {
 } from './textStylePresets';
 
 // ── Font Registry (spec 06_TEXT_TYPOGRAPHY §2) ───────────────────────
+// `fontChoices` is what a picker should render: one entry per distinct face.
+// `treatmentChoices` is separate on purpose — those are settings applied to a
+// face already on offer, not fonts.
 export {
   CURATED_FONTS,
+  FONT_CATEGORIES,
+  fontChoices,
+  treatmentChoices,
+  typefaceFor,
   getFontById,
   getDefaultFont,
   resolveFontPreviewStyle,

@@ -40,7 +40,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
 import { KeyboardAwareScrollView } from '../../../platform/keyboard/KeyboardProvider';
 import { FontChooserRail } from './FontChooserRail';
-import { CURATED_FONTS } from './FontRegistry';
+import { fontChoices } from './FontRegistry';
 import type { TextStyleConfig } from './textStylePresets';
 import { CreatorColorPicker } from '../../color';
 import { useTextEditorState } from './useTextEditorState';
@@ -187,7 +187,7 @@ export function TextEditorSheet({
           <Text style={styles.sectionLabel}>Font</Text>
           <FontChooserRail
             text={text}
-            fonts={CURATED_FONTS}
+            fonts={fontChoices()}
             selectedId={fontId}
             onSelect={setFontId}
           />

@@ -138,7 +138,7 @@ export function FontColorPicker({
   // Group fonts by category for the picker
   const groupedFonts = useMemo(() => {
     const groups: Record<FontCategory, typeof FONT_OPTIONS> = {
-      sans: [], serif: [], display: [], handwriting: [], mono: [], decorative: [] };
+      sans: [], serif: [], display: [], handwriting: [], decorative: [] };
     for (const font of FONT_OPTIONS) {
       groups[font.category].push(font);
     }
