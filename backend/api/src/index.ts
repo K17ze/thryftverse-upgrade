@@ -1523,6 +1523,10 @@ function isPublicRoute(method: string, path: string) {
     'GET /compliance/data-categories',
     // Authenticated by the dedicated service-token check in the route module.
     'POST /offers/sweep-expired',
+    // Upload policy is configuration, not user data: the sell flow asks for it
+    // before any listing exists, and a signed-out seller asking it must not be
+    // sent back to the spec the app has to keep in its own bundle.
+    'GET /uploads/policy',
   ]);
 
   if (fixedPublicRoutes.has(signature)) {

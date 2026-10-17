@@ -17,6 +17,7 @@ import { mediaAssetDelivery, mediaKindForContentType } from '../lib/mediaLifecyc
 import { createModerationProvider } from '../lib/moderation/index.js';
 import { moderateImageAsset } from '../lib/moderation/moderationService.js';
 import { enqueueMediaIngestJob } from '../lib/queues.js';
+import { LISTING_UPLOAD_SCOPES, listingMediaPolicy } from '../lib/media/uploadPolicy.js';
 
 const MULTIPART_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -77,6 +78,13 @@ const uploadRequestSchema = z.object({
       'voice',
     ])
     .default('uploads'),
+});
+
+// GET /uploads/policy takes a scope, not a body. An absent scope is the one the
+// app asks for; an unknown one is answered with "no policy stated here", not
+// with the listing caps.
+const uploadPolicyQuerySchema = z.object({
+  scope: z.string().trim().toLowerCase().max(40).default('listing'),
 });
 
 const finalizeScopeEnum = z.enum([
@@ -163,6 +171,42 @@ export const registerUploadRoutes = ({
   verifyUploadedObject = assertObjectMatchesUploadPolicy,
   enqueueMediaIngest = enqueueMediaIngestJob,
 }: UploadRouteDependencies) => {
+  // GET /uploads/policy?scope=listing - what this server accepts for a listing
+  // photo or clip, stated by the server. The app's sell flow is written to read
+  // this contract and, with no route answering it, has had to fall back to a
+  // spec pinned in its own bundle; that is why a seller's limits come from the
+  // installed build rather than from the API. The numbers returned here are the
+  // ones `assertUploadPolicy` already enforces at presign and at multipart
+  // completion, so nothing about what a person may upload changes - what changes
+  // is who says it. The client half of the contract is landing in the app lane;
+  // until it does, this is the server half of something the app is built to ask
+  // for, and it is tested against the policy the server actually applies.
+  //
+  // Carries no user-specific data and reads no database, which is why it is
+  // listed in index.ts `isPublicRoute`: requiring a token here would put a
+  // signed-out seller straight back on the fallback this route exists to remove.
+  app.get('/uploads/policy', {
+    config: {
+      rateLimit: {
+        max: 60,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
+    const { scope } = uploadPolicyQuerySchema.parse(request.query);
+    const policy = listingMediaPolicy(scope);
+    if (!policy) {
+      throw createApiError(
+        'UPLOAD_INVALID',
+        `No upload policy is stated for the "${scope}" scope. Stated scopes: ${LISTING_UPLOAD_SCOPES.join(', ')}.`,
+      );
+    }
+    // Matches the client's own spec cache window so a session does not re-read
+    // a policy that cannot change under it.
+    reply.header('cache-control', 'public, max-age=300');
+    return { policy };
+  });
+
   app.post('/uploads/presign', {
     config: {
       rateLimit: {
