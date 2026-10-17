@@ -5410,3 +5410,189 @@ Because five files were committed with only their hunks applied, the committed s
 4. Where meta is used at 2,232 sites, some of it is standing in for `body` - the reference modal is 14, and a marketplace row whose primary text is 12pt is the difference between a dense UI and a legible one. That needs a per-surface pass, starting with the auction and listing rows, not a global edit.
 5. Depop's declared ladder is the closest analogue to this app (11-24, no decorative sizes). Its 22 entry and the 20/22/24 price band are worth comparing against our `priceList` 20 before the next price-card pass.
 6. The seven remaining test files are still copy debt with their expected strings written inside them.
+## 17 October 2026 — the copy roles: where the app's own hand-written leading converged
+
+### What this round was looking for
+
+Round 67 raised the type floor and added the missing 16 step by measuring the *sizes* the four
+pulled reference packages declare. Sizes were the part that could be measured from a compiled APK.
+Leading could not be: none of the four resource tables declare line spacing, so after that round
+the scale had font sizes backed by evidence and line boxes backed by nothing. This round went to
+the only evidence available locally — the app's own behaviour — and found the answer was already
+in the code, written several hundred times.
+
+### What was measured
+
+`.flagship/w92/line-height-audit.mjs` walks every style block in product source, resolves the
+font size and line box each block actually requests (including arithmetic written on a token, such
+as `TypographyV2.meta.size + 4`), and classifies the pair. It is a static reading of what the code
+asks for. It is not a rendering claim, and the honest limit is stated in the script's output.
+
+The first run, with arithmetic resolution added after an initial version mis-scored it, found:
+
+- **172 style blocks whose line box is arithmetic on a role's own line box** (`meta.lineHeight + 2`,
+  `body.lineHeight - 1`, `display.lineHeight + 10`), and **32 whose line box is arithmetic on a
+  font size** (`meta.size + 4`, `body.size - 2`).
+- **Three clipping cases** — a line box smaller than the type it holds: `galleriaStyles.ts` put 14pt
+  type in a 12pt box; `SyndicateOnboardingScreen.tsx` put 32pt in 30; `PosterReactionReplyBar.tsx`
+  put 32pt in 28.
+- The arithmetic was not scattered noise. It clustered hard: **78 blocks asked for 12pt in an 18pt
+  box, 29 asked for 14pt in a 22pt box**, then 19 at 17, 11 at 24, 6 at 21.
+
+A number a codebase writes by hand in seventy-eight different files is not a coincidence. It is the
+scale missing a role. 12/18 and 14/22 are the two values the app converged on independently.
+
+### The standard, read from the primary source
+
+`web_search` is unavailable in this session (no `DEEPSEEK_API_KEY`), so the criterion was read from
+W3C directly: <https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html>. SC 1.4.12 Text
+Spacing is **Level AA**, and it requires that no content or functionality is lost when a reader sets
+"Line height (line spacing) to at least 1.5 times the font size" alongside paragraph, letter and
+word spacing. Note 1 matters as much as the bullet: "Content is not required to use these text
+spacing values. The requirement is to ensure that when a user overrides the authored text spacing,
+content or functionality is not lost." The guidance also states the values are a baseline authors
+are encouraged to **surpass**, not a ceiling.
+
+That rules out the blunt version of this fix. Making every role 1.5× would add six points to every
+meta line, and meta lines sit in rows, chips and badges whose heights are fixed. What the criterion
+does rule out is a box that cannot hold the type it was authored for, and a scale with no role for
+multi-line copy — which is exactly the shape the measurement found.
+
+**A correction to the previous record.** Round 67's entry compared our role ratios to "the Material
+3 type scale". That comparison is still unverified: the attempt to fetch Material's type-scale page
+returned an empty shell (a JS-rendered page, no content) and `web_search` was unavailable. It stands
+as an unverified remark, not as evidence, and nothing in this round's changes depends on it.
+
+### What changed
+
+Two commits.
+
+**`5579e34f` — 74 files, +458/−320**
+- `typography.v2.ts`: `bodyCopy` (14/22) and `metaCopy` (12/18) added to the scale, each defined as
+  its single-line sibling in every field except the line box, so a surface can choose leading without
+  changing what the text looks like. `body` keeps 20 and `meta` keeps 16: those are right for
+  single-line UI inside fixed chrome. The reasoning is written into the token file, with the
+  measurement cited.
+- Every `<role>.size ± n` line box in product source removed — 32 of them, including the three
+  clipping cases. A line box below its own type clips descenders whatever the reader's settings are.
+- Where a hand-derived box was exactly a copy role's box, the block now names that role instead of
+  computing the same number. 72 blocks moved with no change to any rendered value; a further 15 blocks
+  were re-unified onto a single role after the first pass left them naming two.
+- Co-Own surfaces (the explainer cluster: order book hints, rights sheet, fee schedule, prospectus,
+  reconciliation banner, asset overview notes, trade receipt) moved onto the copy roles. This is where
+  fractional-ownership terms are explained to someone who did not ask for them.
+- `PosterReactionReplyBar.tsx`: the reply toggle glyph was clipped at 28pt inside a 44pt control. Its
+  comments claimed a 24pt glyph "within the 24–28pt band" while the style used `display.size` (32pt).
+  The box is corrected to hold what ships; the size was not silently restyled. Whether a 32pt reaction
+  glyph is right is a visual question, and with no device it is recorded rather than settled.
+- `typeFloorContract.test.ts`: four more rules — no role may have a line box below its type; the copy
+  roles must hold the 1.5× baseline (and only they are held to it, deliberately); no line box may be
+  written as arithmetic on a font size; a style block may not reference a role and its copy variant at
+  the same time.
+
+**`b49e3099`** — the contract test's own time budget, described below.
+
+### Measured after
+
+Same tool, same rules:
+
+| | before | after |
+|---|---|---|
+| line boxes below their own type | 3 | **0** |
+| line boxes written as arithmetic on a font size | 32 | **0** |
+| style blocks whose line box agrees with their role | 1,621 (accurate figure; the first run said 1,727 because it mis-scored arithmetic as the bare token value) | **1,708** |
+| style blocks still adding arithmetic to a line box | 140 | **52** |
+
+The remaining 52 are left in place on purpose. They are individual decisions — `+ 1`, `+ 4`, `- 1`,
+`+ 10` — each one needing a surface read rather than a rule. They are counted, not hidden.
+The remaining clusters are now hard-coded numbers rather than arithmetic: 33 blocks at 12pt/18,
+19 at 12pt/17, 11 at 14pt/24, 7 at 14pt/22, 6 at 14pt/21. The ones at exactly 18 and 22 are the
+copy roles written as literals, and converting them is the obvious next no-op change.
+
+### Three errors, each caught by something other than reading the code
+
+1. **The swap left its arithmetic attached.** The pass that named the copy roles rewrote
+   `TypographyV2.meta.` to `TypographyV2.metaCopy.` but did not strip the `+ 2`, producing
+   `metaCopy.lineHeight + 2` = 20 instead of 18. 72 blocks got two points of leading nobody asked
+   for. The script's own summary claimed "values changed: 0" — a metric computed as `blocks minus
+   blocks`, which could only ever print zero. The audit's cluster table is what exposed it: the
+   counts had not moved at all.
+2. **Two zero-leading boxes that my audit could not see.** My audit's regex required `[+-] n`, so
+   `lineHeight: TypographyV2.meta.size * 1.3` (CoOwnActivityRow) and
+   `lineHeight: TypographyV2.bodyStrong.size * 1.3` (pickerShared) were invisible to it. The new
+   contract rule caught both on its first run. A measurement tool and a rule written by the same
+   author in the same round share blind spots; the rule being stricter than the tool was the point.
+3. **A 332-line diff for a seven-line change.** `frontend/src/screens/SyndicateOnboardingScreen.tsx`
+   stores CRLF in its HEAD blob while `core.autocrlf=true` and `* text=auto eol=lf` normalise on
+   write, so the reconstructed file hashed to LF and every line appeared changed. Diagnosed by
+   counting `\r\n` in `git cat-file blob HEAD:path` (332) against the index blob (0), and by
+   `git diff --cached -w` collapsing 332/332 to 7/7. Fixed by hashing with `--no-filters` — which
+   cannot be combined with `--path`, a detail worth recording. `git show HEAD:path` was also not a
+   safe base for this reason.
+
+### A test that failed because of the machine, not the code
+
+In the detached worktree at `5579e34f`, run as part of the whole suite, two of the new rules failed.
+Run alone, the same file passed 9/9 in 2.9 seconds; in the full parallel run the reported duration
+was 15.4 seconds against a 5-second default per-test timeout. The rule is correct; the test was
+asking a source walk of ~2,500 files to finish on a machine's worst day. `b49e3099` states a
+60-second budget in the file. Re-verified under load in that same worktree, five files at once:
+9/9 pass in 3.4s, with only the pre-existing brand-contract failure beside it.
+
+### What is now the clearest open problem: the caps and the leading are unrelated
+
+`MAX_FONT_SCALE` is this app's own documented policy for `maxFontSizeMultiplier`, and its comment
+states why the caps exist — "fixed-height chrome (tab rows, chips, badges, meta lines) clips or
+truncates when text scales unboundedly". A cap limits how far the *glyph* grows under a reader's
+font setting. The authored `lineHeight` is a number and does not grow with it. So every cap implies
+a limit on the leading a role can ship: at the cap, the box must still hold the text. Nothing in the
+codebase connects the two. Measured by `.flagship/w92/cap-versus-leading.mjs`:
+
+- caps in use: `utility` 1.3× at 38 Text elements, `heading` 1.5× at 11, `content` 2× at 17,
+  `financial` 2× at 18.
+- **26 role/tier combinations where the line box would not hold the text at the cap the app assigns
+  it.** `body 14/20` under `content 2` is 28pt text in a 20pt box. `itemTitle 18/24` under `content 2`
+  is 36pt in 24. `priceList 20/24` is short by 2 **even at the lowest cap, utility 1.3**. The two new
+  copy roles are the only 12–14pt roles in the table that survive the `heading` cap.
+
+This is arithmetic on values read from the source, not a rendering observation. Whether React Native
+rescales an authored `lineHeight` alongside the system font scale was **not** verified this round —
+`web_search` is unavailable, and there is no device to check it on. That question decides which of
+three fixes is right: bind each tier cap to the role it is applied to; let reflowing body copy omit
+an authored box so the platform's own leading scales with the text; or author every copy role's box
+to survive its cap. Choosing between them on unverified platform behaviour would be the kind of claim
+this log exists to avoid.
+
+### Named debt left open
+
+52 blocks still adding arithmetic to a line box. ~40 blocks hard-coding 18 or 22 as literals, which
+the copy roles now describe. `bodyStrong` (15/21) has no 1.5× copy variant, so a 15pt prompt cannot
+meet the baseline without a new role. 8 style blocks declare a line box with no font size in the same
+block. The reaction glyph in `PosterReactionReplyBar.tsx` renders at 32pt while its own comment
+specifies a 24–28pt band. `Control.hit` (44) is still used as a visible box at ~800 sites, from
+round 66. The raw `FontSize` ladder still ships 30. All are counted, none are claimed as fixed.
+
+### Verification
+
+- Typecheck: **0 errors** in the working tree.
+- Full suite, working tree: **7 files / 18 tests failing, 4,518 passing, 2 skipped** — the same
+  failing set as the recorded baseline (4,514 passing), plus the 4 new contract tests. No test that
+  passed before this round fails now.
+- Commit `5579e34f` verified in a detached worktree (`git worktree add --detach` with a
+  `node_modules` junction): `typeFloorContract`, `partialStateRecovery` and
+  `surfaceVocabularyContract` pass — **3 files, 39 tests**.
+- At that commit the full suite reports 4 files / 6 tests failing: 3 brand-contract assertions that
+  are pre-existing debt in `creator/plugins/CreatorToolPlugin.ts`, `creator/plugins/index.ts` and
+  `services/listingMediaSpec.ts`; `liveH6Contracts.test.tsx` which does not collect there (its
+  `../i18n` mock has no `EN_TRANSLATIONS`); `visualRegressionPlan.test.ts` which asserts directories
+  that exist only as untracked evidence, so a fresh checkout has nothing to find; and the two timeouts
+  fixed in `b49e3099`.
+- Typecheck at that commit: 12 errors, in the same five files as the previous commit —
+  `HomeDiscoveryCard` (5), `PrivacySettingsScreen` (4), `SharePassportModal`, `KycFlowCard`,
+  `KycIdentityStep`. Their fixes live in work that is uncommitted and not mine; this commit changed
+  that count by nothing.
+- The commit was staged file by file. 54 of the 74 files in it also carry someone else's uncommitted
+  work, so each was rebuilt from its HEAD blob with only this round's passes applied. A follow-up
+  check read every changed line in the index — 620 lines across the 69 mechanically rewritten files —
+  and found **0 lines that do not belong to this change**. `.flagship/` is gitignored; the audit
+  scripts and their output stay local, and the durable numbers are transcribed here.
