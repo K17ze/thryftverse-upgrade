@@ -872,6 +872,18 @@ async function parsePayload(response: Response) {
   return payload;
 }
 
+/** Native fetch otherwise labels serialized JSON as text/plain. Keep explicit
+ * media types and multipart/binary bodies intact, including queued requests. */
+function withJsonContentType(init: RequestInit): RequestInit {
+  if (typeof init.body !== 'string') return init;
+  const headers = new Headers(init.headers ?? {});
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  // Plain headers survive the offline queue's JSON storage; Headers does not.
+  const serialized: Record<string, string> = {};
+  headers.forEach((value, name) => { serialized[name] = value; });
+  return { ...init, headers: serialized };
+}
+
 export async function fetchJson<T>(
   path: string,
   init?: RequestInit,
@@ -889,9 +901,9 @@ export async function fetchJson<T>(
   // RequestInit so it is composed with the internal timeout controller inside
   // `fetchWithTimeout`. If `init` already carries a signal, the init signal
   // wins — both are composed by the timeout layer.
-  const mergedInit: RequestInit = options?.signal
+  const mergedInit: RequestInit = withJsonContentType(options?.signal
     ? { ...init, signal: init?.signal ?? options.signal }
-    : init ?? {};
+    : init ?? {});
 
   // Assign a client-generated request ID for log correlation. The backend may
   // echo its own `X-Request-Id` in the response; when present, that value is
@@ -1141,9 +1153,9 @@ export async function fetchWithAuth(
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxRetries = options?.maxRetries ?? DEFAULT_MAX_RETRIES;
 
-  const mergedInit: RequestInit = options?.signal
+  const mergedInit: RequestInit = withJsonContentType(options?.signal
     ? { ...init, signal: init?.signal ?? options.signal }
-    : init ?? {};
+    : init ?? {});
 
   const requestId = generateRequestId();
   lastRequestId = requestId;
