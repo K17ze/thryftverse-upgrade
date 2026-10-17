@@ -6445,3 +6445,103 @@ in files this round did not change; the only file this round touched in those ar
 radius value in `LookExploreStates.tsx`, and no failing assertion references radius or shape.
 They belong to the other lane's work in progress, and attributing them definitively would need
 a separate HEAD worktree, which is worth doing before either lane claims the suite is green.
+
+## Round 77 - text pairing, and the contract that was already there
+
+Continuation of "CHECK WHAT ELSE TO BE UPGRADED AND KEEP GOING". The unit chosen was the highest
+ranked item left in `docs/flagship-elevation/COMPONENT-GEOMETRY-BENCHMARK-2026-10.md`: text
+leading, which the previous round had measured as 138 ad-hoc values.
+
+### The first measurement was wrong, and saying so matters
+
+Counting `lineHeight: <number>` gave 138. Counting every `lineHeight` gave 1,936. Neither is the
+answer, because the interesting question is not how many numbers appear but **which pairing a
+piece of text actually renders with**. So the measurement was rebuilt to read a style block as a
+unit - `.flagship/w99/measure-leading-per-block.mjs`, 1,885 blocks that declare a leading:
+
+- 1,725 take both size and leading from the same published role. The type system is well adopted;
+  the earlier "138 ad-hoc values" framing overstated the problem and is corrected here.
+- 45 write an adjustment in the open (`metaCopy.lineHeight + 2`). Acceptable by design.
+- **87 take a size from a published role and write their own number for the leading.** Inside
+  that class: 25 tighter than anything the design system publishes, 37 wider than the role they
+  borrowed, 25 exactly equal to it.
+- 1 pairs a literal size with a literal leading; 16 declare a leading with no size in the block.
+
+The uncomfortable finding: the comfortable pairings already existed as roles. `meta` publishes
+12/16, `metaCopy` 12/18, `body` 14/20, `bodyCopy` 14/22 - the theme's own comment calls a copy
+variant "identical to its base in every respect except the line box". Components were rebuilding
+those pairs by hand and 25 of them landed **below** anything published: a 32-point display title
+at 34 (1.06 times its own size), product-card metadata at 12/14, an unread badge at 12/12 where
+a two-word label's lines touch, card titles at 15 drawn with 19 or 20 where `bodyStrong`
+publishes 21.
+
+Grounded against [WCAG 2.2 SC 1.4.12 Text Spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html):
+it sets 1.5× line height as the value a *reader* may set, and Note 1 is explicit that authors are
+not required to author it - the requirement is that content survives the override. So this is not
+"everything must be 1.5×"; it is the readable band a design system must be able to absorb, and
+that theme's own body roles already sit in (1.43-1.57) while its chrome roles sit at 1.33. A
+title at 1.06 is below both. (`line-spacing.html` returned HTTP 404; the correct document is
+`text-spacing.html`, HTTP 200.)
+
+### What shipped
+
+`f569259e` - 61 component files, 87 pairings, defined against HEAD and applied identically to the
+working tree:
+- 48 sites across 34 files renamed onto the published role that already owns the exact pair, so
+  12-point copy at 18 becomes `metaCopy.size` + `metaCopy.lineHeight`. Rendering unchanged.
+- 39 sites given the published leading of the role whose size they use: 24 raised (the visible
+  typographic fixes - display title 34 to 38, card titles 19-20 to 21, card metadata 14 to 16,
+  unread badge 12 to 16, poster reaction emoji 24 to 32), 15 lowered to the role they borrowed.
+- 1 left alone: a fixture in `creator/export/__tests__/imageExportRendering.test.ts:228` that
+  writes `lineHeight: 1.4` as a ratio while every app style writes leading in points. The export
+  renderer never reads `lineHeight` in `creator/export`, so its unit is unknown; registered as an
+  open gap instead of silently converted.
+
+New gate: `frontend/src/__tests__/textPairingContract.test.ts` reads the pairs the theme
+publishes and the pairings components draw, fails naming file, line and style key for any pairing
+no role publishes, refuses to pass if `meta`, `metaCopy`, `body`, `bodyCopy`, `display`,
+`screenTitle` or `bodyStrong` disappear from the theme, and keeps an explicitly-reasoned register
+for exceptions (currently empty).
+
+### The mistake, and the gate that caught it
+
+The pass left each rewritten block's `fontFamily` reference pointing at the old role. Fifteen
+blocks became half-migrated - `metaCopy.size` and `metaCopy.lineHeight` beside `meta.fontFamily`.
+`src/__tests__/typeFloorContract.test.ts`, a contract that predates this campaign and was green
+before it, has the rule "uses one role per style block, never a base role beside its copy
+variant" and went red at once. The new test could not see it: it only looked for numeric
+leadings.
+
+`5bfd84f1` moves all fifteen blocks fully onto the role their size and leading already use, after
+checking per block that they really do draw with that role, so the rename resolves to the same
+font. `RetryState.subtext`, `AppInput.label`, `BidSheet`/`BuyNowSheet`/`PreBidSheet` error text,
+`BuyNowSheet.ambiguousHint`, `CoOwnOrderBook` empty and status copy, `CoOwnFirstTradeGuide`
+steps, `CoOwnEducationCard.topicText`, `OrderTrackingTimeline.subtitle`, `ListingQA.answerText`,
+`AppErrorBoundary.devMessage`.
+
+**Standing lesson: after a mechanical pass, run the repository's whole existing contract set, not
+only the contract you just wrote.**
+
+### Verification
+
+`typeFloorContract` (9), `textPairingContract` (4) and `shapeCircleRuleContract` (4) pass - 17
+tests. `tsc --noEmit` exits 0, which independently proves every role name these passes wrote
+exists. Full suite: 315 files / 4,684 tests, 308 files and 4,664 tests pass. The 7 files and 18
+tests still failing are the same set as before this round (`brandContract` 1,
+`directDetailFlagshipClosure` 2, `flagshipProductionDetailPass` 1, `s21FrontendRepairs` 2,
+`structuralArchitecture` 1, `useLookDetailActions` 5, `LookOverflowMenu` 6) - copy, labels,
+async save/repost state, brand spelling and composition in the other lane's work in progress.
+Nothing visual is claimed: there is still no device, and raised leading inside fixed-height rows
+is exactly the kind of change only a device can confirm.
+
+### Method notes
+
+- Two real defects in my own scripts, both worth remembering: an already-role-based leading parsed
+  as `NaN` so the fixer found nothing, and a regex group index used for the wrong capture (the
+  role name where the adjustment was intended), which silently skipped every block the fix was
+  about. A script reporting "0 findings" against a contract naming fifteen is a script bug, not a
+  clean result.
+- `git diff --no-index` against a PowerShell-redirected file reports a binary diff; PowerShell
+  re-encodes. Byte-exact comparisons need `cmd /c "git show HEAD:path > file"`.
+- The codemod prefers the module a block already references rather than the "preferred" scale, so
+  a style object is never left taking its size from one module and its leading from another.
