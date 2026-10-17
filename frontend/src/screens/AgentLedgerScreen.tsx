@@ -1043,10 +1043,10 @@ function createStyles(colors: ThemeColors) {
       marginBottom: Space.xs,
     },
     stateBody: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
-      letterSpacing: TypographyV2.meta.letterSpacing,
+      fontSize: TypographyV2.metaCopy.size,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      letterSpacing: TypographyV2.metaCopy.letterSpacing,
       textAlign: 'center',
     },
     retryBtn: {

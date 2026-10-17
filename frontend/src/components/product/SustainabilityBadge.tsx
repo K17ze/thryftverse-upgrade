@@ -317,9 +317,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: 0.1 },
 
   disclaimer: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: 0.1,
     marginTop: Space.sm,
     textAlign: 'center' } });

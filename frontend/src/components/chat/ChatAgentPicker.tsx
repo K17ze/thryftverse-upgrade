@@ -453,8 +453,8 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       letterSpacing: TypographyV2.sectionTitle.letterSpacing },
     emptyBody: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
+      fontSize: TypographyV2.metaCopy.size,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
       fontFamily: TypographyV2.body.fontFamily,
       textAlign: 'center' },
     retryBtn: {

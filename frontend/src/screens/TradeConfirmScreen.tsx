@@ -715,10 +715,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   remainderText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: TypographyV2.body.letterSpacing,
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing,
   },
   // ── Quote changed card — warning surface when the market has moved ──
   // Mirrors the remainder card grammar but uses warning semantic colors

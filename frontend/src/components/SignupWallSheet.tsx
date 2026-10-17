@@ -148,7 +148,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: Space.sm },
     body: {
       fontSize: TypographyV2.body.size,
-      lineHeight: TypographyV2.body.size + 6,
+      lineHeight: TypographyV2.body.lineHeight,
       fontFamily: FontFamily.regular,
       color: colors.textSecondary,
       textAlign: 'center',

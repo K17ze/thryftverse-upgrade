@@ -94,11 +94,11 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       paddingHorizontal: Space.lg },
     systemText: {
-      fontSize: TypographyV2.meta.size,
+      fontSize: TypographyV2.metaCopy.size,
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
       textAlign: 'center',
-      lineHeight: TypographyV2.meta.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
 
     // ── Message rows ──
     customerRow: {
@@ -136,17 +136,17 @@ function createStyles(colors: ThemeColors) {
 
     // ── Message text ──
     customerText: {
-      fontSize: TypographyV2.body.size,
+      fontSize: TypographyV2.bodyCopy.size,
       fontFamily: FontFamily.regular,
       color: colors.textInverse,
-      lineHeight: TypographyV2.body.lineHeight + 2,
-      letterSpacing: TypographyV2.body.letterSpacing },
+      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      letterSpacing: TypographyV2.bodyCopy.letterSpacing },
     otherText: {
-      fontSize: TypographyV2.body.size,
+      fontSize: TypographyV2.bodyCopy.size,
       fontFamily: FontFamily.regular,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.body.lineHeight + 2,
-      letterSpacing: TypographyV2.body.letterSpacing },
+      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      letterSpacing: TypographyV2.bodyCopy.letterSpacing },
 
     // ── Citations ──
     citationsRow: {

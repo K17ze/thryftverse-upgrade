@@ -363,9 +363,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth },
   measureTipText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily },
   footerNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -374,9 +374,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingBottom: Space.lg },
   footerText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily },
   // ── Empty state ──
   emptyState: {
     paddingHorizontal: Space.md,
@@ -395,7 +395,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     marginBottom: Space.xs },
   emptyText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     textAlign: 'center' } });

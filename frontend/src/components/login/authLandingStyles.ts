@@ -40,7 +40,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
-    lineHeight: TypographyV2.meta.size + 2 },
+    lineHeight: TypographyV2.meta.lineHeight },
   twoFactorNotice: {
     paddingHorizontal: Space.lg,
     paddingVertical: Space.md + 2,
@@ -71,7 +71,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.size + 4,
+    lineHeight: TypographyV2.meta.lineHeight,
     marginBottom: Space.sm + 2 },
   twoFactorNoticePrimaryBtn: {
     backgroundColor: colors.brand,
@@ -115,7 +115,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
-    lineHeight: TypographyV2.meta.size + 2,
+    lineHeight: TypographyV2.meta.lineHeight,
     marginBottom: Space.sm },
   // Primary social buttons — Apple + Google. Full-width, clear hierarchy.
   socialFullBtn: {

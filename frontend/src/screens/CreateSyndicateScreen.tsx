@@ -1293,7 +1293,7 @@ const styles = StyleSheet.create({
   recourseBulletText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: TypographyV2.body.size + 6,
+    lineHeight: TypographyV2.body.lineHeight,
   },
   recourseObligationsList: {
     gap: 0,

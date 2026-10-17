@@ -287,8 +287,10 @@ const styles = StyleSheet.create({
   },
   failureText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.size * 1.3,
+    // A settlement failure reason is multi-line explanation copy on a row that is otherwise
+    // meta-sized, so it belongs to the copy role rather than a multiplier invented here.
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
 });

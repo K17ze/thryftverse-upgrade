@@ -519,9 +519,9 @@ function createStyles(colors: ThemeColors) {
       height: Space.xl + Space.xs,
       backgroundColor: colors.border },
     rewardsFootnote: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
-      fontFamily: TypographyV2.meta.fontFamily,
+      fontSize: TypographyV2.metaCopy.size,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.textMuted },
     loyaltyHeader: {
       flexDirection: 'row',
@@ -557,9 +557,9 @@ function createStyles(colors: ThemeColors) {
       height: '100%',
       borderRadius: Radius.sm },
     loyaltyFootnote: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
-      fontFamily: TypographyV2.meta.fontFamily,
+      fontSize: TypographyV2.metaCopy.size,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.textMuted },
     statsUnavailableRow: {
       flexDirection: 'row',
@@ -568,9 +568,9 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md },
     statsUnavailableText: {
       flex: 1,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
-      fontFamily: TypographyV2.meta.fontFamily,
+      fontSize: TypographyV2.metaCopy.size,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.textMuted },
     stepRow: {
       flexDirection: 'row',

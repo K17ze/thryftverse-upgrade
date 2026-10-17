@@ -738,9 +738,9 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily },
   bindingText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     paddingHorizontal: Space.md,
     paddingTop: Space.xs,
     fontVariant: ['tabular-nums'] },

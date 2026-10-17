@@ -181,10 +181,10 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing },
     modelsList: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      lineHeight: TypographyV2.meta.lineHeight + 2 },
+      fontSize: TypographyV2.metaCopy.size,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      letterSpacing: TypographyV2.metaCopy.letterSpacing,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
     testResult: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -232,10 +232,10 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       letterSpacing: TypographyV2.body.letterSpacing },
     securityBody: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
-      letterSpacing: TypographyV2.meta.letterSpacing },
+      fontSize: TypographyV2.metaCopy.size,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      letterSpacing: TypographyV2.metaCopy.letterSpacing },
     // Server connections (Phase 3)
     connectFormBody: {
       paddingHorizontal: Space.md,

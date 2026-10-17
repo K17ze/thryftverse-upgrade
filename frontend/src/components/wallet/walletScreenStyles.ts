@@ -189,10 +189,10 @@ export const walletScreenStyles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing },
   infoBody: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing },
   safeguardingLinksRow: {
     flexDirection: 'row',
     gap: Space.md,

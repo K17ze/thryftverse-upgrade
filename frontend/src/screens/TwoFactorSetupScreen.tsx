@@ -579,10 +579,10 @@ function createStyles(colors: ThemeColors) {
     letterSpacing: TypographyV2.screenTitle.letterSpacing,
     lineHeight: TypographyV2.screenTitle.lineHeight },
   phaseBody: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    letterSpacing: TypographyV2.body.letterSpacing },
+    fontSize: TypographyV2.bodyCopy.size,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -763,9 +763,9 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
     letterSpacing: TypographyV2.body.letterSpacing },
   recoveryWarning: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
     textAlign: 'center' } });
 }

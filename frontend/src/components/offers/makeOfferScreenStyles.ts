@@ -154,9 +154,9 @@ export const makeOfferScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   expiryHint: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     marginTop: Space.sm },
   // ── Summary section ──
   summarySection: {
@@ -205,9 +205,9 @@ export const makeOfferScreenStyles = StyleSheet.create({
     paddingTop: Space.lg },
   trustText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily },
   // ── Error ──
   errorText: {
     flex: 1,
@@ -362,9 +362,9 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontFamily: TypographyV2.priceList.fontFamily,
     fontVariant: ['tabular-nums'] },
   reviewCommitment: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     marginTop: Space.md,
     textAlign: 'center' },
   reviewActions: {

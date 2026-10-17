@@ -839,10 +839,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
     lineHeight: TypographyV2.meta.lineHeight },
   messageText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    letterSpacing: TypographyV2.body.letterSpacing },
+    fontSize: TypographyV2.bodyCopy.size,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',

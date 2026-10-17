@@ -1568,9 +1568,9 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     marginBottom: Space.xs },
   captionText: {
     color: colors.scrimTextPrimary,
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    fontFamily: TypographyV2.body.fontFamily,
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
     textShadowColor: colors.shadow,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 8 },

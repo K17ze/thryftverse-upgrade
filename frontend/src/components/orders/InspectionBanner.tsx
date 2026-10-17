@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   inspectionSub: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.size + 4 },
+    lineHeight: TypographyV2.meta.lineHeight },
   inspectionActions: {
     gap: Space.xs + 2 },
   inspectionPrimaryBtn: {
@@ -144,4 +144,4 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily },
   inspectionFootnote: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.size + 4 } });
+    lineHeight: TypographyV2.meta.lineHeight } });

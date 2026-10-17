@@ -135,3 +135,98 @@ describe('type floor and ladder shape', () => {
     expect(literals, `${literals} literal font sizes in product code; the measured baseline is 17 and all are content-authored`).toBeLessThanOrEqual(20);
   });
 });
+
+/**
+ * Vertical rhythm.
+ *
+ * WCAG 2.2 SC 1.4.12 (Text Spacing, Level AA) requires that content does not lose anything when
+ * a reader sets "line height (line spacing) to at least 1.5 times the font size" along with
+ * paragraph, letter and word spacing. Its own Note 1 is explicit that "content is not required
+ * to use these text spacing values" - the requirement is that authored content *survives* the
+ * override - and the guidance adds that the numbers are a baseline authors are encouraged to
+ * surpass rather than treat as a ceiling. Source: https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html
+ *
+ * That wording rules out the blunt fix of making every role 1.5x. A tab label at 12/18 grows
+ * its row by six points; the row has a fixed height. What the criterion does rule out is a line
+ * box that cannot hold the type it was authored for, and a scale with no role for multi-line
+ * copy - which is what produced 172 hand-written `role.lineHeight +/- n` boxes converging on
+ * 12/18 and 14/22. The rules below are the parts of this that are decidable from source:
+ * a box that holds its type, the 1.5x baseline on the roles whose purpose is reading, and no
+ * line box invented from a font size at the point of use. What is not decidable from source -
+ * whether 22 points of leading is right on a specific screen - needs a rendered pass, and this
+ * project has no device, so that part is left as an open verification, not a claim.
+ */
+describe('vertical rhythm and line boxes', () => {
+  const COPY_ROLES = ['metaCopy', 'bodyCopy'] as const;
+  const BASE_OF_COPY: Record<string, string> = { metaCopy: 'meta', bodyCopy: 'body' };
+
+  it('gives every role a line box that can hold its own type', () => {
+    const tooTight = Object.values(TypographyV2)
+      .filter((r) => r.lineHeight < r.size)
+      .map((r) => `${r.role} ${r.size}/${r.lineHeight}`);
+    expect(tooTight, `roles whose line box is below their font size clip their own descenders: ${tooTight.join(', ')}`).toEqual([]);
+
+    const legacyTight = Object.entries(Type)
+      .filter(([, style]) => {
+        const s = style as { size?: number; lineHeight?: number };
+        return typeof s.size === 'number' && typeof s.lineHeight === 'number' && s.lineHeight < s.size;
+      })
+      .map(([name, style]) => `${name} ${(style as { size: number }).size}/${(style as { lineHeight: number }).lineHeight}`);
+    expect(legacyTight, `legacy Type entries with a box below their type: ${legacyTight.join(', ')}`).toEqual([]);
+  });
+
+  it('holds the 1.5x line-height baseline on the roles whose job is reading copy', () => {
+    // Only the copy roles are held to 1.5x, on purpose. The single-line roles are held to
+    // holding their type, because their chrome has a height that does not grow with them.
+    for (const name of COPY_ROLES) {
+      const role = TypographyV2[name];
+      expect(role, `${name} is missing from the scale`).toBeTruthy();
+      const ratio = role.lineHeight / role.size;
+      expect(ratio, `${name} is ${role.size}/${role.lineHeight} = ${ratio.toFixed(2)}x, below the 1.5x line-spacing baseline`).toBeGreaterThanOrEqual(1.5);
+    }
+  });
+
+  it('writes no line box as arithmetic on a font size anywhere in product code', () => {
+    const offenders: string[] = [];
+    for (const abs of collectSourceFiles()) {
+      if (/theme\/(designTokens|typography\.v2|coreTokens|iconTokens)\.ts$/.test(abs.replace(/\\/g, '/'))) continue;
+      const text = readFileSync(abs, 'utf8');
+      for (const m of text.matchAll(/lineHeight:\s*(?:TypographyV2|Type|FontSize)\.[A-Za-z]\w*\.size(\s*[+-]\s*\d+)?/g)) {
+        offenders.push(`${relative(SRC, abs).replace(/\\/g, '/')}: ${m[0].trim()}`);
+      }
+    }
+    expect(offenders, `line boxes derived from a font size (measured baseline was 32, including one that put 14pt type in a 12pt box): ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('uses one role per style block, never a base role beside its copy variant', () => {
+    // metaCopy is meta with a taller box; bodyCopy is body with a taller box. A block that
+    // references both is half-migrated: the pair resolves to one role's numbers while naming
+    // two, which is how a later edit ends up changing only half of a text style.
+    const mixed: string[] = [];
+    for (const abs of collectSourceFiles()) {
+      const rel = relative(SRC, abs).replace(/\\/g, '/');
+      if (/^theme\//.test(rel)) continue;
+      const text = readFileSync(abs, 'utf8').replace(/\r\n/g, '\n');
+      if (!/TypographyV2\.(metaCopy|bodyCopy)\./.test(text)) continue;
+      for (const m of text.matchAll(/^ {1,6}([A-Za-z][\w]*): \{\s*$/gm)) {
+        const block = (() => {
+          let depth = 1;
+          let i = m.index + m[0].length;
+          const from = i;
+          while (i < text.length && depth > 0) {
+            if (text[i] === '{') depth += 1;
+            else if (text[i] === '}') depth -= 1;
+            i += 1;
+          }
+          return text.slice(from, i - 1);
+        })();
+        for (const [copy, base] of Object.entries(BASE_OF_COPY)) {
+          const hasCopy = new RegExp(`TypographyV2\\.${copy}\\.`).test(block);
+          const hasBase = new RegExp(`TypographyV2\\.${base}\\.(size|lineHeight|fontFamily|letterSpacing|weight)`).test(block);
+          if (hasCopy && hasBase) mixed.push(`${rel}: ${m[1]} mixes ${base} with ${copy}`);
+        }
+      }
+    }
+    expect(mixed, `style blocks half-migrated between a role and its copy variant: ${mixed.join(', ')}`).toEqual([]);
+  });
+});

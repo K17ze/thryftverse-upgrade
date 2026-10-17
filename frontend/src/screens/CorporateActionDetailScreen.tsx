@@ -654,10 +654,10 @@ function createStyles(colors: ThemeColors) {
     letterSpacing: TypographyV2.sectionTitle.letterSpacing,
     marginBottom: Space.xs },
   body: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: TypographyV2.body.letterSpacing,
-    lineHeight: TypographyV2.body.lineHeight + 2 },
+    fontSize: TypographyV2.bodyCopy.size,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

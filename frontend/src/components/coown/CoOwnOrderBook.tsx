@@ -842,9 +842,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   spreadCenterMeta: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     fontVariant: ['tabular-nums'],
   },
   // Bid/ask imbalance strip — one thin proportional gauge under the

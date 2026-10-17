@@ -325,10 +325,10 @@ const styles = StyleSheet.create({
   emptyScheduleWrap: {
     paddingVertical: Space.md },
   emptyScheduleText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing },
   scheduleList: {
     gap: 0 },
   scheduleItem: {

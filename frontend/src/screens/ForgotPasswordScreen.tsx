@@ -212,17 +212,17 @@ function createStyles(colors: ThemeColors) {
     marginVertical: Space.lg,
     lineHeight: TypographyV2.sectionTitle.lineHeight },
   spamHint: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     color: colors.textMuted,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     textAlign: 'center',
-    lineHeight: TypographyV2.meta.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
     maxWidth: 300 },
   resendMsg: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     color: colors.textSecondary,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     textAlign: 'center',
     marginTop: Space.sm,
-    lineHeight: TypographyV2.meta.lineHeight + 2 } });
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2 } });
 }

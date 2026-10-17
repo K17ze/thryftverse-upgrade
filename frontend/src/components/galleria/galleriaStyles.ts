@@ -238,7 +238,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       letterSpacing: TypographyV2.body.letterSpacing },
     assetValuation: {
       fontSize: TypographyV2.body.size,
-      lineHeight: TypographyV2.body.size - 2,
+      lineHeight: TypographyV2.body.lineHeight,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,
       fontVariant: ['tabular-nums'],

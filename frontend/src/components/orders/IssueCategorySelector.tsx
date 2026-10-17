@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     marginBottom: Space.sm },
   issueContextHeader: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.size + 4,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     textTransform: 'uppercase',

@@ -496,10 +496,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   plainLanguageText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: TypographyV2.body.letterSpacing,
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing,
   },
   // ── Phase 2.5: local-fiat row ──
   localFiatRow: {
@@ -533,10 +533,10 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.bodyStrong.letterSpacing,
   },
   warningText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: TypographyV2.body.letterSpacing,
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing,
   },
   // ── Phase 2.5: disclosure row ──
   disclosureRow: {

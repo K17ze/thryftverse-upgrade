@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.display.fontFamily,
     letterSpacing: LetterSpacing.tight - 0.38,
     textAlign: 'center',
-    lineHeight: TypographyV2.display.size - 2,
+    lineHeight: TypographyV2.display.lineHeight,
   },
   welcomeBadge: {
     marginTop: Space.md,
@@ -265,9 +265,9 @@ const styles = StyleSheet.create({
   },
   body: {
     marginTop: Space.sm,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: TypographyV2.body.size + 9,
+    fontSize: TypographyV2.bodyCopy.size,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     textAlign: 'center',
     paddingHorizontal: Space.md,
   },
@@ -295,9 +295,9 @@ const styles = StyleSheet.create({
   },
   checklistText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.size + 6,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   footer: {
     paddingTop: Space.lg,

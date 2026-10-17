@@ -59,8 +59,10 @@ export type TypographyV2RoleName =
   | 'sectionTitle'
   | 'itemTitle'
   | 'body'
+  | 'bodyCopy'
   | 'bodyStrong'
   | 'meta'
+  | 'metaCopy'
   | 'caption'
   | 'captionElevated'
   | 'label'
@@ -81,8 +83,10 @@ export type TypographyV2RoleName =
  * | sectionTitle  | major section                                    |
  * | itemTitle     | product/person/conversation title                |
  * | body          | content                                          |
+ * | bodyCopy      | multi-line body copy at reading length           |
  * | bodyStrong    | emphasized body                                  |
  * | meta          | timestamps/attributes                            |
+ * | metaCopy      | multi-line small copy: explainers, hints, notices |
  * | label         | controls/field labels                            |
  * | priceHero     | PDP/checkout total                               |
  * | priceList     | cards/listings                                   |
@@ -96,6 +100,19 @@ export type TypographyV2RoleName =
  * appears in all four. Nothing in this file sits below 12; where a surface needs smaller
  * than that, it is a signal the surface is too dense, not a reason to add a smaller role.
  * Census: .flagship/w89/reference-dimension-tables.txt with .flagship/w91/sp-ladders.mjs.
+ *
+ * Why `bodyCopy` and `metaCopy` exist. The reference tables declare type *sizes*, not leading,
+ * so the leading here is not a copy of them. It is measured from this app: an audit of every
+ * style block that pairs a role's size with a line box (.flagship/w92/line-height-audit.mjs)
+ * found 172 places where a line box is written as arithmetic on a role - 78 of them asking for
+ * `meta` at 18, 29 asking for `body` at 22 - rather than taking the role's own line box. A
+ * number that a codebase writes by hand in seventy-eight different files is not noise; it is
+ * the scale missing a role. 12/18 and 14/22 are exactly the two values that demand converged
+ * on, and both sit at or above the 1.5× line-height baseline named by WCAG 2.2 SC 1.4.12,
+ * whose own text says authors "are encouraged to allow spacing to surpass the values specified".
+ * The existing `body` and `meta` keep their tighter 20 and 16 boxes: those are correct for
+ * single-line UI - tab labels, chips, counts, table cells - where a taller box would break
+ * chrome that has a fixed height. Copy goes to the copy roles.
  */
 export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   display: {
@@ -154,10 +171,29 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
     letterSpacing: 0,
     fontFamily: FontFamily.semibold,
   },
+  // Identical to `body` in every respect except the line box. Use for copy that runs to
+  // several lines; `body` stays correct for single-line UI inside fixed chrome.
+  bodyCopy: {
+    role: 'bodyCopy',
+    size: 14,
+    lineHeight: 22,
+    weight: '400',
+    letterSpacing: -0.2,
+    fontFamily: FontFamily.regular,
+  },
   meta: {
     role: 'meta',
     size: 12,
     lineHeight: 16,
+    weight: '500',
+    letterSpacing: 0.15,
+    fontFamily: FontFamily.medium,
+  },
+  // Identical to `meta` in every respect except the line box, for the same reason as bodyCopy.
+  metaCopy: {
+    role: 'metaCopy',
+    size: 12,
+    lineHeight: 18,
     weight: '500',
     letterSpacing: 0.15,
     fontFamily: FontFamily.medium,

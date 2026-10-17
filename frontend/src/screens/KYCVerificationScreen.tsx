@@ -619,9 +619,9 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.lg,
       gap: Space.xs },
     privacyText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
+      fontSize: TypographyV2.metaCopy.size,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
       color: colors.textMuted },
     privacyLink: {
       fontSize: TypographyV2.meta.size,

@@ -63,7 +63,7 @@ const useCaptionStyles = (colors: ThemeColors) => {
       fontFamily: TypographyV2.screenTitle.fontFamily,
       color: colors.textPrimary,
       letterSpacing: TypographyV2.screenTitle.letterSpacing,
-      lineHeight: TypographyV2.screenTitle.size + 6 },
+      lineHeight: TypographyV2.screenTitle.lineHeight },
     captionToggle: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

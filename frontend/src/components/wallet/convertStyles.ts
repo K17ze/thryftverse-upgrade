@@ -174,10 +174,10 @@ export function createConvertStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       letterSpacing: TypographyV2.bodyStrong.letterSpacing },
     reviewHint: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight + 2,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: TypographyV2.meta.letterSpacing,
+      fontSize: TypographyV2.metaCopy.size,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      letterSpacing: TypographyV2.metaCopy.letterSpacing,
       marginTop: Space.sm + Space.xs },
     rateTimestampRow: {
       flexDirection: 'row',

@@ -133,10 +133,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: Space.md },
   flatNoteText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing },
   rateTimestampRow: {
     flexDirection: 'row',
     alignItems: 'center',

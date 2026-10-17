@@ -922,8 +922,8 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
       fontSize: TypographyV2.itemTitle.size, fontFamily: TypographyV2.itemTitle.fontFamily,
       letterSpacing: TypographyV2.itemTitle.letterSpacing },
     stateBody: {
-      fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily,
-      lineHeight: TypographyV2.body.lineHeight + 2 },
+      fontSize: TypographyV2.bodyCopy.size, fontFamily: TypographyV2.bodyCopy.fontFamily,
+      lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
     retryLink: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, paddingVertical: Space.xs },
     unknownActions: { flexDirection: 'row', gap: Space.lg },
     // Tool strip — flat, hairline-separated, not carded
@@ -946,8 +946,8 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
       borderRadius: Radius.full, borderWidth: Stroke.standard },
     presetChipText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     presetDescription: {
-      fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily,
-      lineHeight: TypographyV2.meta.lineHeight + 2, paddingTop: Space.xs },
+      fontSize: TypographyV2.metaCopy.size, fontFamily: TypographyV2.metaCopy.fontFamily,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2, paddingTop: Space.xs },
     // Scene picker — contextual expansion
     sceneSection: { marginTop: Space.md, gap: Space.xs },
     sceneLabel: {
@@ -965,8 +965,8 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
     compareHintText: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     compareToggleLink: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     verifyText: {
-      fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily,
-      lineHeight: TypographyV2.meta.lineHeight + 2 },
+      fontSize: TypographyV2.metaCopy.size, fontFamily: TypographyV2.metaCopy.fontFamily,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
     provenanceText: {
       fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing },

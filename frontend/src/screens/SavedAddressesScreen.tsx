@@ -447,10 +447,10 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     marginBottom: Space.xs / 2 },
   addressLine: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    letterSpacing: TypographyV2.body.letterSpacing },
+    fontSize: TypographyV2.bodyCopy.size,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   addressDetail: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -458,10 +458,10 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginTop: Space.xs / 2 },
   listFootnote: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
     textAlign: 'center',
     marginTop: Space.sm,
     paddingHorizontal: Space.md } });

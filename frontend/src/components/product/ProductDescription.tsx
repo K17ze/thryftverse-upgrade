@@ -52,9 +52,9 @@ const styles = StyleSheet.create({
     marginBottom: Space.xs,
     letterSpacing: TypographyV2.meta.letterSpacing },
   description: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    fontFamily: TypographyV2.body.fontFamily },
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    fontFamily: TypographyV2.bodyCopy.fontFamily },
   toggleText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

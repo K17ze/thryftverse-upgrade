@@ -293,7 +293,7 @@ function createTimelineStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    lineHeight: TypographyV2.meta.size + 4 } });
+    lineHeight: TypographyV2.meta.lineHeight } });
 }
 
 function createStyles(colors: ThemeColors) {

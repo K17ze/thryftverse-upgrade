@@ -676,8 +676,8 @@ function createStyles(colors: ThemeColors) {
   description: {
     color: colors.textSecondary,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2 },
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
   chatAction: {
     marginTop: Space.xs },
   versionsSection: {
@@ -785,15 +785,15 @@ function createStyles(colors: ThemeColors) {
   bubbleMeText: {
     color: colors.textPrimary,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    letterSpacing: TypographyV2.body.letterSpacing },
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   bubbleAgentText: {
     color: colors.textPrimary,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
-    letterSpacing: TypographyV2.body.letterSpacing },
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   bubbleMeta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -835,8 +835,8 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     color: colors.textPrimary,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + 2,
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
     minHeight: Control.hit,
     maxHeight: 120,
     paddingHorizontal: Space.sm,

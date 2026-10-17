@@ -329,10 +329,10 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       gap: 2 },
     transcriptText: {
-      fontSize: TypographyV2.meta.size,
+      fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.meta.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
     derivedLabel: {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: TypographyV2.body.fontFamily,

@@ -624,7 +624,7 @@ function createPreviewStyles(colors: ThemeColors) {
     // ── Question preview (improved) ──
     questionPreviewWrap: { borderRadius: Radius.xl, padding: Space.md + 2, marginBottom: Space.sm, gap: Space.sm, ...Elevation.floating },
     questionPreviewIconRow: { marginBottom: Space.xs },
-    questionPreviewPrompt: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.scrimTextPrimary, lineHeight: TypographyV2.bodyStrong.size * 1.3 },
+    questionPreviewPrompt: { fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, color: colors.scrimTextPrimary, lineHeight: TypographyV2.bodyStrong.lineHeight },
     questionPreviewInputRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.scrimTextTertiary, borderRadius: Radius.md, paddingVertical: Space.sm, paddingHorizontal: Space.md },
     questionPreviewPlaceholder: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.scrimTextSecondary },
     questionPreviewSendDot: { width: 24, height: 24, borderRadius: Radius.full, backgroundColor: colors.scrimTextSecondary, justifyContent: 'center', alignItems: 'center' },

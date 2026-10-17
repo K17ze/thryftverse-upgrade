@@ -622,7 +622,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.size + 5 },
+    lineHeight: TypographyV2.meta.lineHeight },
   escrowNoticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -675,7 +675,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.size + 5,
+    lineHeight: TypographyV2.meta.lineHeight,
     marginBottom: Space.sm },
   outcomePreview: {
     paddingHorizontal: Space.sm },

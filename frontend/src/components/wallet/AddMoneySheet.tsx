@@ -685,10 +685,10 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.screenTitle.fontFamily,
     letterSpacing: TypographyV2.screenTitle.letterSpacing },
   sheetHint: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing },
   stepLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -784,10 +784,10 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.sectionTitle.letterSpacing,
     textAlign: 'center' },
   receiptSubtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
     textAlign: 'center' },
   receiptDoneBtn: {
     marginTop: Space.md,

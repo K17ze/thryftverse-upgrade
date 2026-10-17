@@ -687,9 +687,9 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     marginTop: Space.xs / 2 },
   timelineItemNote: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary,
     marginTop: Space.xs / 2,
-    lineHeight: TypographyV2.meta.lineHeight + 2 } });
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2 } });
 }

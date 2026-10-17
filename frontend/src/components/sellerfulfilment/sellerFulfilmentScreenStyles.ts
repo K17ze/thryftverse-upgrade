@@ -91,12 +91,12 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.dangerText,
-      lineHeight: TypographyV2.meta.size + 4 },
+      lineHeight: TypographyV2.meta.lineHeight },
     manualAltHint: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
-      lineHeight: TypographyV2.meta.size + 4,
+      lineHeight: TypographyV2.meta.lineHeight,
       marginBottom: Space.xs },
     // QR / label preview (replaces the get-label button)
     qrPreview: {
@@ -132,7 +132,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      lineHeight: TypographyV2.meta.size + 4 },
+      lineHeight: TypographyV2.meta.lineHeight },
     // Recovery — quiet text link, not a footer panel
     recoveryLink: {
       minHeight: Control.hit,
@@ -204,7 +204,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       marginTop: Space.xs,
-      lineHeight: TypographyV2.meta.size + 5 },
+      lineHeight: TypographyV2.meta.lineHeight },
     // ─── Warning (cannot dispatch) ───
     warningInline: {
       flexDirection: 'row',
@@ -217,13 +217,13 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.dangerText,
-      lineHeight: TypographyV2.meta.size + 4 },
+      lineHeight: TypographyV2.meta.lineHeight },
     // ─── Dispatch extension — quiet row + inline day chips ───
     extensionPendingLine: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      lineHeight: TypographyV2.meta.size + 4,
+      lineHeight: TypographyV2.meta.lineHeight,
       marginTop: Space.md },
     extensionBlock: {
       marginTop: Space.md },
@@ -260,7 +260,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      lineHeight: TypographyV2.meta.size + 4 },
+      lineHeight: TypographyV2.meta.lineHeight },
     extensionConfirm: {
       alignSelf: 'flex-start',
       minHeight: Control.hit,

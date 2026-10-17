@@ -710,7 +710,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
-    lineHeight: TypographyV2.meta.size + 2 },
+    lineHeight: TypographyV2.meta.lineHeight },
 
   inputGroup: { marginBottom: Space.md },
 
@@ -752,10 +752,10 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.brand },
   termsText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.lineHeight + 2 },
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
   termsLink: { fontFamily: Typography.family.semibold, color: colors.textPrimary, textDecorationLine: 'underline' },
 
   footer: { paddingBottom: Space.sm, position: 'relative' },

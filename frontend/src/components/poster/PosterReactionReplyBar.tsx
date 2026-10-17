@@ -558,7 +558,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder },
-    // Reaction emoji button — 44pt hit target with a 26pt glyph.
+    // Reaction emoji button — 44pt hit target.
     // The visible glyph is smaller than the hit area so the emoji
     // reads as floating, not boxed (per §4 icon grammar).
     reactionBtn: {
@@ -569,7 +569,10 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center' },
     reactionActive: {
       backgroundColor: colors.glassBorder },
-    // 26pt emoji — within Instagram's 24-28pt band, evenly spaced.
+    // Reaction glyph. The note here claimed "26pt, within the 24-28pt band" the
+    // reference apps sit in; the style actually renders display.size (32pt), which is
+    // outside that band. The size is left as it ships rather than restyled from a
+    // comment - the discrepancy is recorded in the implementation log for a visual pass.
     reactionGlyph: {
       fontSize: TypographyV2.display.size,
       lineHeight: TypographyV2.display.lineHeight,
@@ -606,12 +609,14 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center' },
-    // Reaction toggle glyph — deliberately smaller (24pt) than the
-    // tray emoji so the reply input remains the primary element and
-    // the reaction toggle reads as a secondary control.
+    // Reaction toggle glyph. The note here said it was 24pt and deliberately smaller
+    // than the tray glyph; both were untrue — this style uses the same display.size (32pt)
+    // as reactionGlyph above, and its 28pt line box was *below* the glyph, which clips
+    // descenders in any glyph that has them. The size is left as it renders; the box is
+    // corrected to hold it.
     iconEmoji: {
       fontSize: TypographyV2.display.size,
-      lineHeight: 28,
+      lineHeight: TypographyV2.display.lineHeight,
       textAlign: 'center' },
     // Reply input wrapper — frosted glass pill.
     // The blur is supplied by LiquidGlassBackdrop; the hairline border

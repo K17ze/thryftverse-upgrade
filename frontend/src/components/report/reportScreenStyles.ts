@@ -23,8 +23,8 @@ export function createReportScreenStyles(colors: ThemeColors) {
     marginTop: Space.xs,
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2 },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
   reasons: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -60,8 +60,8 @@ export function createReportScreenStyles(colors: ThemeColors) {
   reasonDescription: {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2 },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
   radio: {
     width: Space.lg - Space.xs,
     height: Space.lg - Space.xs,
@@ -210,16 +210,16 @@ export function createReportScreenStyles(colors: ThemeColors) {
     marginTop: Space.xs,
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
     textAlign: 'center' },
   completeBody: {
     maxWidth: 330,
     marginTop: Space.xs,
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
     textAlign: 'center' },
   submittedAtText: {
     marginTop: Space.xs,
@@ -277,8 +277,8 @@ export function createReportScreenStyles(colors: ThemeColors) {
     flex: 1,
     color: colors.successText,
     fontFamily: Typography.family.medium,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2 },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
   secondaryDoneAction: {
     minWidth: 140,
     minHeight: Control.hit,

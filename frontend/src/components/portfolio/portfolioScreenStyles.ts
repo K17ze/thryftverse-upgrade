@@ -328,10 +328,10 @@ export const portfolioScreenStyles = StyleSheet.create({
   },
   rightsText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
     fontFamily: FontFamily.regular,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
   },
   // ── Today's change row — tabular numerics for stable alignment ──
   // Per spec 11_COOWN: "Monetary and unit quantities never change width

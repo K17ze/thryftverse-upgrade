@@ -159,7 +159,7 @@ export const orderDetailScreenStyles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   extensionSub: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.size + 4 },
+    lineHeight: TypographyV2.meta.lineHeight },
   extensionActions: {
     flexDirection: 'row',
     gap: Space.xs + 2 },
@@ -183,7 +183,7 @@ export const orderDetailScreenStyles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily },
   extensionPendingLine: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.size + 4,
+    lineHeight: TypographyV2.meta.lineHeight,
     marginHorizontal: Space.md,
     marginBottom: Space.sm },
   // ─── Package contents ───

@@ -252,9 +252,9 @@ const styles = StyleSheet.create({
   // Concise trust line — single inline text, no KPI card chrome.
   // Per spec 12: avoid transforming seller trust into a KPI card.
   trustLine: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     fontVariant: ['tabular-nums'] },
   actionsRow: {
     flexDirection: 'row',

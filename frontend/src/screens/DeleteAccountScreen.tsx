@@ -708,10 +708,10 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight },
     warningBody: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      lineHeight: TypographyV2.body.lineHeight + 2,
-      letterSpacing: TypographyV2.body.letterSpacing },
+      fontSize: TypographyV2.bodyCopy.size,
+      fontFamily: TypographyV2.bodyCopy.fontFamily,
+      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      letterSpacing: TypographyV2.bodyCopy.letterSpacing },
     sectionLabel: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -737,10 +737,10 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.xs - 3 },
     consequenceText: {
       flex: 1,
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      lineHeight: TypographyV2.body.lineHeight + 2,
-      letterSpacing: TypographyV2.body.letterSpacing },
+      fontSize: TypographyV2.bodyCopy.size,
+      fontFamily: TypographyV2.bodyCopy.fontFamily,
+      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      letterSpacing: TypographyV2.bodyCopy.letterSpacing },
     fieldWrap: {
       marginBottom: Space.md },
     fieldLabel: {
@@ -814,10 +814,10 @@ function createStyles(colors: ThemeColors) {
       marginBottom: Space.md },
     errorText: {
       flex: 1,
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      lineHeight: TypographyV2.meta.lineHeight + 2 },
+      fontSize: TypographyV2.metaCopy.size,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      letterSpacing: TypographyV2.metaCopy.letterSpacing,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
     actionSection: {
       marginTop: Space.lg,
       gap: Space.sm },

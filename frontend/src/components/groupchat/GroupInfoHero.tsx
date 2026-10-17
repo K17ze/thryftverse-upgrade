@@ -264,9 +264,9 @@ function createStyles(colors: ThemeColors) {
     descriptionText: {
       color: colors.textSecondary,
       fontFamily: FontFamily.regular,
-      fontSize: TypographyV2.meta.size,
+      fontSize: TypographyV2.metaCopy.size,
       textAlign: 'center',
-      lineHeight: TypographyV2.meta.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
     },
     descPencil: {
       marginLeft: 2,

@@ -59,9 +59,9 @@ const styles = StyleSheet.create({
     gap: Space.xs,
   },
   body: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight + 2,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
   },
   closeBtn: {
     paddingTop: 2,

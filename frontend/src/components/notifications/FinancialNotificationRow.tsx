@@ -132,10 +132,10 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontFamily: FontFamily.semibold },
     amount: {
-      fontSize: TypographyV2.body.size + 2,
+      fontSize: TypographyV2.bodyCopy.size + 2,
       fontFamily: FontFamily.semibold,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.body.size + 8,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontVariant: ['tabular-nums'],
       marginTop: Space.xs / 2 },
     body: {
