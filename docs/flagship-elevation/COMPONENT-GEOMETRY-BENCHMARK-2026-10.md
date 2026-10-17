@@ -243,3 +243,40 @@ campaign still has no device validation. The single literal-size-with-literal-le
 the 16 blocks that declare a leading with no size in the same block are unexamined; the second
 group is probably a shared style spread across a parent and child block, which the per-block
 method cannot see.
+
+### What the repository's own contract caught
+
+The pairing pass broke something the new test could not see. Rewriting a block's size and
+leading onto the role that owns the pair left the block's **other** typography reference -
+`fontFamily` - pointing at the role the block used before. Fifteen blocks ended up half-migrated:
+
+```
+errorText: {
+  fontSize: TypographyV2.metaCopy.size,
+  fontFamily: TypographyV2.meta.fontFamily,      // left behind
+  lineHeight: TypographyV2.metaCopy.lineHeight,
+}
+```
+
+`src/__tests__/typeFloorContract.test.ts`, a contract that predates this campaign's work and was
+passing before it, has a rule for exactly this: *uses one role per style block, never a base
+role beside its copy variant*. It went red immediately. That is the value of an existing gate:
+the new test only looked for numeric leadings, so a correct-looking half-migration passed it.
+
+The repair moved each of the fifteen blocks fully onto the role its size and leading already
+use. It is value-preserving by construction: the theme states that a copy variant is "identical
+to its base in every respect except the line box", so `meta.fontFamily` and
+`metaCopy.fontFamily` resolve to the same font - and each rename was applied only after checking
+that the block really does draw with the target role's size and leading. `RetryState.subtext`,
+`AppInput.label`, `BidSheet.errorText`, `BuyNowSheet.errorText` and `ambiguousHint`,
+`PreBidSheet.errorText`, `CoOwnOrderBook.emptyHint/rfqSubtitle/haltedSubtitle`,
+`CoOwnFirstTradeGuide.stepBody/takeawayText`, `CoOwnEducationCard.topicText`,
+`OrderTrackingTimeline.subtitle`, `ListingQA.answerText` and `AppErrorBoundary.devMessage` are now
+single-role blocks.
+
+After it: `typeFloorContract` (9 tests), `textPairingContract` (4) and `shapeCircleRuleContract`
+(4) all pass, 17 tests in total, and `tsc --noEmit` is clean - which is also the proof that every
+role name this pass wrote exists in the theme.
+
+The lesson recorded in the campaign log: after a mechanical pass, run the repository's whole set of
+existing contracts, not only the contract you just wrote.
