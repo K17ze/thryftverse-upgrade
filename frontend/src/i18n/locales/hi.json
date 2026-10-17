@@ -1931,6 +1931,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "एक्सपोज़र",
+      "contrast": "कंट्रास्ट",
+      "saturation": "संतृप्ति",
+      "temperature": "रंग तापमान",
+      "tint": "टिंट",
+      "fade": "फीकापन",
+      "vignette": "विनेट",
+      "reset": "रीसेट करें",
+      "resetControl": "समायोजन रीसेट करें",
+      "resetControlHint": "सभी समायोजन पूर्वनिर्धारित मानों पर लौट आते हैं",
+      "sliderHint": "{{label}} समायोजित करता है"
+    },
     "background": {
       "none": "कोई नहीं",
       "ink": "स्याही",

@@ -1,6 +1,12 @@
 /**
  * AdjustPanel — slider panel for fine-tuning image adjustments.
  * Uses CreatorSlider (RNGH + Reanimated) for 60fps dragging.
+ *
+ * Every control name, the reset control and both screen-reader hints are read
+ * from the `creator` i18n namespace. The panel used to render the English
+ * strings carried by `ADJUST_PARAMETERS`, so the seven adjustment sliders and
+ * the reset beside them appeared in English in the twelve other locales this
+ * app ships.
  */
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
@@ -15,6 +21,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { CreatorSlider } from '../../controls';
 import { ADJUST_PARAMETERS } from './EffectPresets';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { AdjustNode } from './EffectTypes';
 
 export interface AdjustPanelProps {
@@ -34,6 +41,7 @@ export interface AdjustPanelProps {
  * Render one slider row per adjustment parameter.
  */export function AdjustPanel({ values, onChange, onCommit, onReset, onDragStateChange }: AdjustPanelProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
 
@@ -49,8 +57,8 @@ export interface AdjustPanelProps {
           onPress={handleReset}
           hitSlop={Space.sm}
           accessibilityRole="button"
-          accessibilityLabel="Reset adjustments"
-          accessibilityHint="Restores the default adjustment values"
+          accessibilityLabel={t('adjust.resetControl')}
+          accessibilityHint={t('adjust.resetControlHint')}
           style={({ pressed }) => [
             styles.resetButton,
             { opacity: pressed ? 0.6 : 1, minHeight: Control.hit, minWidth: Control.hit },
@@ -59,7 +67,7 @@ export interface AdjustPanelProps {
           <Text
             style={[styles.resetLabel, { color: colors.textSecondary, fontFamily: FontFamily.medium }]}
           >
-            Reset
+            {t('adjust.reset')}
           </Text>
         </Pressable>
       </View>
@@ -68,10 +76,12 @@ export interface AdjustPanelProps {
         const raw = values?.[param.id as keyof Omit<AdjustNode, 'type'>];
         const value = raw ?? param.default;
         const isBidirectional = param.min < 0 && param.max > 0;
+        const label = t(param.titleKey);
         return (
           <AdjustSliderRow
             key={param.id}
-            label={param.name}
+            label={label}
+            hint={t('adjust.sliderHint', { label })}
             min={param.min}
             max={param.max}
             value={value}
@@ -92,6 +102,8 @@ export interface AdjustPanelProps {
 
 interface AdjustSliderRowProps {
   label: string;
+  /** Screen-reader hint for this row, already resolved to the reader's language. */
+  hint: string;
   min: number;
   max: number;
   value: number;
@@ -105,6 +117,7 @@ interface AdjustSliderRowProps {
 
 function AdjustSliderRow({
   label,
+  hint,
   min,
   max,
   value,
@@ -138,7 +151,7 @@ function AdjustSliderRow({
         onCommit={onCommit}
         onDragStateChange={onDragStateChange}
         accessibilityLabel={label}
-        accessibilityHint="Adjusts the value"
+        accessibilityHint={hint}
         hapticAtNeutral={isBidirectional}
         showNeutralTick={isBidirectional}
       />

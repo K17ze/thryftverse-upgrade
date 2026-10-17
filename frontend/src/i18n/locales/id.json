@@ -1927,6 +1927,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "Eksposur",
+      "contrast": "Kontras",
+      "saturation": "Saturasi",
+      "temperature": "Suhu Warna",
+      "tint": "Rona",
+      "fade": "Pudar",
+      "vignette": "Vinyet",
+      "reset": "Setel ulang",
+      "resetControl": "Setel ulang penyesuaian",
+      "resetControlHint": "Mengembalikan semua penyesuaian ke nilai default",
+      "sliderHint": "Menyesuaikan {{label}}"
+    },
     "background": {
       "none": "Tidak ada",
       "ink": "Tinta",

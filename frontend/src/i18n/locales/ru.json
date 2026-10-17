@@ -1939,6 +1939,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "Экспозиция",
+      "contrast": "Контраст",
+      "saturation": "Насыщенность",
+      "temperature": "Цветовая температура",
+      "tint": "Оттенок",
+      "fade": "Выцветание",
+      "vignette": "Виньетка",
+      "reset": "Сбросить",
+      "resetControl": "Сбросить настройки",
+      "resetControlHint": "Возвращает все настройки к значениям по умолчанию",
+      "sliderHint": "Изменяет значение «{{label}}»"
+    },
     "background": {
       "none": "Нет",
       "ink": "Чернила",

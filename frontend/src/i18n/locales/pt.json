@@ -1931,6 +1931,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "Exposição",
+      "contrast": "Contraste",
+      "saturation": "Saturação",
+      "temperature": "Temperatura",
+      "tint": "Matiz",
+      "fade": "Desbotamento",
+      "vignette": "Vinheta",
+      "reset": "Redefinir",
+      "resetControl": "Redefinir ajustes",
+      "resetControlHint": "Retorna todos os ajustes ao valor padrão",
+      "sliderHint": "Ajusta {{label}}"
+    },
     "background": {
       "none": "Nenhum",
       "ink": "Tinta",

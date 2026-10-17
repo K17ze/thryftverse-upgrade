@@ -1927,6 +1927,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "노출",
+      "contrast": "대비",
+      "saturation": "채도",
+      "temperature": "색온도",
+      "tint": "색조",
+      "fade": "페이드",
+      "vignette": "비네트",
+      "reset": "초기화",
+      "resetControl": "조정 초기화",
+      "resetControlHint": "모든 조정을 기본값으로 되돌립니다",
+      "sliderHint": "{{label}} 값을 조정합니다"
+    },
     "background": {
       "none": "없음",
       "ink": "먹",

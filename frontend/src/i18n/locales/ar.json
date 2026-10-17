@@ -1943,6 +1943,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "التعريض",
+      "contrast": "التباين",
+      "saturation": "التشبّع",
+      "temperature": "حرارة اللون",
+      "tint": "الدرجة اللونية",
+      "fade": "التلاشي",
+      "vignette": "تظليل الأطراف",
+      "reset": "إعادة الضبط",
+      "resetControl": "إعادة ضبط التعديلات",
+      "resetControlHint": "يعيد جميع التعديلات إلى القيم الافتراضية",
+      "sliderHint": "يضبط قيمة {{label}}"
+    },
     "background": {
       "none": "بلا",
       "ink": "حبر",

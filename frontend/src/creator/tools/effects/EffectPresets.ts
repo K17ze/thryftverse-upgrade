@@ -299,17 +299,28 @@ export const FILTER_PRESETS: EffectPreset[] = [
 // matrix cannot express luminance-conditional or convolution adjustments,
 // so the sliders persisted values nothing rendered. They return when a
 // SkSL adjustment shader lands in the evaluator.
+//
+// No label text lives here. `titleKey` names a key in the `creator` i18n
+// namespace, so a control's visible name comes from the same catalogue the
+// rest of the editor uses. Nothing type-checks those keys: this repository
+// types translation namespaces as `Record<string, string>` (see
+// i18n/locales/index.ts), so what keeps a bad key from shipping is the
+// contract test in __tests__/adjustPanelLocaleContract.test.ts, which reads
+// all thirteen locale files. An English `name` string used to be what the
+// panel rendered, which is why the adjust panel showed English in the twelve
+// other locales this app ships.
 export const ADJUST_PARAMETERS = [
-  { id: 'exposure', name: 'Exposure', min: -1, max: 1, default: 0 },
-  { id: 'contrast', name: 'Contrast', min: -1, max: 1, default: 0 },
-  { id: 'saturation', name: 'Saturation', min: -1, max: 1, default: 0 },
-  { id: 'temperature', name: 'Temperature', min: -1, max: 1, default: 0 },
-  { id: 'tint', name: 'Tint', min: -1, max: 1, default: 0 },
-  { id: 'fade', name: 'Fade', min: 0, max: 1, default: 0 },
-  { id: 'vignette', name: 'Vignette', min: 0, max: 1, default: 0 },
+  { id: 'exposure', titleKey: 'adjust.exposure', min: -1, max: 1, default: 0 },
+  { id: 'contrast', titleKey: 'adjust.contrast', min: -1, max: 1, default: 0 },
+  { id: 'saturation', titleKey: 'adjust.saturation', min: -1, max: 1, default: 0 },
+  { id: 'temperature', titleKey: 'adjust.temperature', min: -1, max: 1, default: 0 },
+  { id: 'tint', titleKey: 'adjust.tint', min: -1, max: 1, default: 0 },
+  { id: 'fade', titleKey: 'adjust.fade', min: 0, max: 1, default: 0 },
+  { id: 'vignette', titleKey: 'adjust.vignette', min: 0, max: 1, default: 0 },
 ] as const;
 
 export type AdjustParameterId = (typeof ADJUST_PARAMETERS)[number]['id'];
+export type AdjustTitleKey = (typeof ADJUST_PARAMETERS)[number]['titleKey'];
 
 /**
  * Lookup map for O(1) parameter metadata access.

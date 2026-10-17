@@ -1927,6 +1927,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "露出",
+      "contrast": "コントラスト",
+      "saturation": "彩度",
+      "temperature": "色温度",
+      "tint": "色かぶり",
+      "fade": "フェード",
+      "vignette": "周辺減光",
+      "reset": "リセット",
+      "resetControl": "調整をリセット",
+      "resetControlHint": "すべての調整をデフォルト値に戻します",
+      "sliderHint": "{{label}}を調整します"
+    },
     "background": {
       "none": "なし",
       "ink": "墨",

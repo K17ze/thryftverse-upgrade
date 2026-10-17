@@ -3405,6 +3405,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "Exposure",
+      "contrast": "Contrast",
+      "saturation": "Saturation",
+      "temperature": "Temperature",
+      "tint": "Tint",
+      "fade": "Fade",
+      "vignette": "Vignette",
+      "reset": "Reset",
+      "resetControl": "Reset adjustments",
+      "resetControlHint": "Restores every adjustment to its default value",
+      "sliderHint": "Adjusts {{label}}"
+    },
     "background": {
       "none": "None",
       "ink": "Ink",

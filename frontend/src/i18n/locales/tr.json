@@ -1931,6 +1931,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "Pozlama",
+      "contrast": "Kontrast",
+      "saturation": "Doygunluk",
+      "temperature": "Sıcaklık",
+      "tint": "Renk Tonu",
+      "fade": "Solma",
+      "vignette": "Vinyet",
+      "reset": "Sıfırla",
+      "resetControl": "Ayarları sıfırla",
+      "resetControlHint": "Tüm ayarları varsayılan değerlerine döndürür",
+      "sliderHint": "{{label}} değerini değiştirir"
+    },
     "background": {
       "none": "Yok",
       "ink": "Mürekkep",

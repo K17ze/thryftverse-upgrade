@@ -1931,6 +1931,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "Belichtung",
+      "contrast": "Kontrast",
+      "saturation": "Sättigung",
+      "temperature": "Farbtemperatur",
+      "tint": "Farbton",
+      "fade": "Entfärben",
+      "vignette": "Vignette",
+      "reset": "Zurücksetzen",
+      "resetControl": "Anpassungen zurücksetzen",
+      "resetControlHint": "Setzt alle Anpassungen auf Standardwerte zurück",
+      "sliderHint": "Passt {{label}} an"
+    },
     "background": {
       "none": "Keine",
       "ink": "Tinte",

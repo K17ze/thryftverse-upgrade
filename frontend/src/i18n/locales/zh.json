@@ -1927,6 +1927,19 @@
     }
   },
   "creator": {
+    "adjust": {
+      "exposure": "曝光",
+      "contrast": "对比度",
+      "saturation": "饱和度",
+      "temperature": "色温",
+      "tint": "色调",
+      "fade": "褪色",
+      "vignette": "暗角",
+      "reset": "重置",
+      "resetControl": "重置调整",
+      "resetControlHint": "将所有调整恢复为默认值",
+      "sliderHint": "调整{{label}}"
+    },
     "background": {
       "none": "无",
       "ink": "墨黑",
