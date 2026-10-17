@@ -175,17 +175,32 @@ These are the specific, locatable causes. Each one is visible to a person.
 3. **The type stack is the default one.** Inter for everything, Playfair Display as the "elegant"
    serif. This is the most common combination in generated interfaces; it carries no marketplace
    identity the way a shipped proprietary family does.
-4. **Claimed richness that resolves to duplicates.** `creator/tools/text/FontRegistry.ts` advertises
-   ten curated archetypes ("No novelty scripts — every font earns its place") and
-   `modules/thryft-media-export/src/textTypography.ts` maps them to five families: `headline` and
-   `deco` are both `Anton_400Regular`; `poster` and `squeeze` are both `BebasNeue_400Regular`;
-   `editorial` and `signature` are Playfair variants; `bubble` — described in the registry as
-   "Rounded — friendly, soft, for bubble/casual" and categorised `editorial-serif` — resolves to
-   `PlayfairDisplay_400Regular`, so choosing "Bubble" in the poster editor gives the reader a serif.
-   Depop ships one family across weights; this app offers ten names for five faces.
-   `@expo-google-fonts` packages for Pacifico, Lobster, Dancing Script, Caveat, Anton, Bebas Neue,
-   Playfair Display and Inter are installed as dependencies and Google-Fonts resources are compiled
-   into the Android build's `packaged_res` tree.
+4. **Three registries describing one feature, and none of them matching the renderer.** This was the
+   sharpest finding, and it has now been removed (commit `ae2a44e5`). What the measurements showed:
+   - `creator/tools/text/FontRegistry.ts` advertised ten curated archetypes ("No novelty scripts —
+     every font earns its place"); `modules/thryft-media-export/src/textTypography.ts` resolved them
+     to five families. `headline` and `deco` were the same Anton file, `poster` and `squeeze` the same
+     Bebas Neue file, and `bubble` — described in its own registry as "Rounded — friendly, soft" and
+     categorised `editorial-serif` — asked for `PlayfairDisplay_400Regular`, so choosing "Bubble" gave
+     the reader a serif. `signature` asked for an italic serif as a stand-in for a script.
+   - `components/poster/text/fontRegistry.ts` offered a second, different list of seventeen: "matching
+     the breadth of Instagram's font picker", including Impact, Georgia, Times New Roman, Helvetica,
+     Courier and a generic System. **Android has none of those faces.** The picker rendered pills that
+     all previewed as the platform font, and the published artwork carried the platform default. It also
+     offered a "Mono" option wired to regular Inter — Inter is not monospace.
+   - `modules/thryft-media-export/src/textFonts.ts`, the list the export renderer reads and *throws
+     against* (`loadTextStyleTypefaces` refuses to render an unknown face), had never heard of
+     Pacifico, Lobster, Dancing Script or Press Start 2P, all of which the poster editor was already
+     offering and `App.tsx` was already loading.
+   - Three different category vocabularies existed for the same concept: ten categories in the creator
+     registry, seven in `textStylePresets.ts`, six in the poster registry.
+   Depop ships one identity family across weights; this app advertised twenty-seven options across two
+   editors for six usable faces. The fix installs one authority — `modules/thryft-media-export/src/textFaces.ts`
+   — where a face is offerable only if its file is bundled, drawable on screen and drawable in export;
+   nine faces with their real bundled weights; one taxonomy; and a contract test
+   (`__tests__/textFaceParityContract.test.ts`) that proves offered faces, stored style ids and
+   installed font files are the same set. The `@expo-google-fonts` packages are now used for the faces
+   they were installed for, instead of sitting in the build unused.
 5. **Built-and-unreachable surfaces.** 11 routes have no inbound navigation and no deep link
    (`Appeal`, `KYCVerification`, `SellerVerification`, `AgeVerification`, `AccountSettings`,
    `BiometricLogin`, `AIPoweredListing`, `PosterArchive`, `SustainabilityPreferences`,
@@ -209,9 +224,9 @@ These are the specific, locatable causes. Each one is visible to a person.
 | --- | --- | --- |
 | Route the 10 genuinely unreachable features, or delete them | Depop ships `preference` 17 and `fingerprint` 1 surfaces; this app has the screens and no path to them | `navigation/tabStacks/*`, the `KNOWN_ORPHANS` ratchet in `__tests__/exploreReachabilityContract.test.ts` |
 | Decide `m3ExpressiveTokens.ts` is either used or removed | Depop ships `m3expressive_*` layouts on API 36; this file has zero importers | `theme/ThemeContext.tsx`, `theme/designTokens.ts` |
-| Decide whether the poster needs its own background picker; wire it to the finish palette or delete it | No importer exists for 587 lines of picker | `creator/palette/finishPalette.ts`, `components/poster/background/` |
-| Fix the font registry so each archetype names a distinct face, and correct the `bubble` category | `textTypography.ts:6-15` maps 10 ids to 5 families | `creator/tools/text/FontRegistry.ts`, `modules/thryft-media-export/src/textTypography.ts` |
-| Stop shipping font packages the registry does not offer | 8 `@expo-google-fonts` packages installed; resources compiled into the Android build | `frontend/package.json` |
+| ~~Decide whether the poster needs its own background picker~~ **done `ae2a44e5`** — one picker, in the Look sheet; 762 unreachable lines removed | No importer existed for the second picker | `creator/palette/finishPalette.ts` is now the only creator surface for backgrounds |
+| ~~Fix the font registry so each archetype names a distinct face~~ **done `ae2a44e5`** — nine faces, one per option, one taxonomy, export parity enforced by test | `textTypography.ts` mapped 10 ids to 5 families; the poster registry offered six faces Android does not have | `modules/thryft-media-export/src/textFaces.ts`, `creator/tools/text/FontRegistry.ts`, `__tests__/textFaceParityContract.test.ts` |
+| Stop shipping font packages the registry does not offer | 8 `@expo-google-fonts` packages installed; resources compiled into the Android build. Four of them are now actually offered in both editors; the question remains open for the rest | `frontend/package.json` |
 
 ### Tier 2 — composition, which is what makes depth legible
 

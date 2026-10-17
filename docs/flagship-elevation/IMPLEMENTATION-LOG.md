@@ -5824,3 +5824,64 @@ built was a 221-line palette that would have been *correct and invisible* — th
 rewriting had no importer. The order that found the defect was: census the reference's visual
 language, census this app's, then **check which surface a person can actually reach** before editing
 anything. That order is what made the change visible.
+## Round 71 — 2026-10-17 — What the pulled APKs actually contain, measured against this codebase, and the text faces that turned out to be imaginary
+
+### What was asked
+
+"/reverse-engineer-anything the pulled out APK's AND CROSS-COMAPRE WITH MY CODEBASE FIGURE OUT WHAT FEATURES, IMPLEMENTATIONS, UI/UX visual language and indepth upgradation of app will increase the quality of my APP … and upgrade properly to THE quality that (including the colour usage etcc is still very AI-made looking in my app)".
+
+The answer had to be a comparison with evidence on both sides, not another round of local polishing. It became `docs/flagship-elevation/REA-CROSS-COMPARISON-2026-10.md` (commit `6b7a043f`, now 305 lines).
+
+### What the references actually say, in their own file names
+
+Extracted from `.flagship/oct13-rea` — resource XML inside an APK is compiled AXML, so nothing here came from a text search over `res/`; it came from decoding.
+
+| Reference | Its own vocabulary |
+| --- | --- |
+| eBay | 1,753 layout files grouped by journey stage: `xo_*` 165, `offer*` 67, `best_*` 60, `seller_*` 48, `paym_*` 43, `shipping_*` 37, `aftersales_*` 36, `addon_*` 32, `vod_*` 25, `fdbk_*` 16, `wallet_*` 15, `*bid*` 12, `txn_*` 13, `vi_*` 54, `rtn_*` 6. Inside `xo_*` sits a named component system — `xo_uxcomp_section`, `xo_uxcomp_render_summary`, `xo_uxcomp_payment_methods_section`, `xo_uxcomp_split_payments_inline_alert`, four `…loadable_icon_and_text` variants, `xo_uxcomp_line_item_error`. |
+| Depop | 819 layouts grouped by surface: `fragment` 136, `item` 92, `activity` 82, `view` 78, `stripe` 47, `receipt` 23, `preference` 17, `onboarding` 13, `notification` 15, `dialog` 11, `exo` 10, `search` 7, `messenger` 6, `size` 5, `bundle` 2, `crop` 2, `fingerprint` 1, `verification` 1, `m3expressive` 2. One proprietary UI family shipped across weights (`gt_america_expanded_black.otf`, `_bold.otf` + a family xml); 143 motion resources. Its `cursive.ttf` is the Stripe SDK's own asset — the same file appears in this app's build under `node_modules/@stripe/stripe-react-native` — so Depop's identity is genuinely one family. |
+| Pinterest | 1,500+ layouts named after product objects: `pin` 51, `ads` 51, `board` 31, `gestalt` 29 (its design system), `idea` 22, `list` 27, `lego` 14 (dynamic modules), `collage` 9, `composer` 5, `create` 4, `creator` 4, `camera` 4, `closeup` 4, `attribute` 6, `target` 6. |
+| Snapchat | `libclient.so` 44,138 KB with 1,529 JNI-bound classes (webrtc 330, codecs 87, text 45, mediacodec 44, gl 23, skia 7), `libcamplat…so` (gl 97, vulkan 15, text 32), `libdav1dJNI`, `libmesdk`, `libstatic-webp`, `libarcore_sdk_jni` (301 JNI); djinni-typed `CameraFrameInjector` → `DecoderCallback` → `EncoderCallback` → `NativeVideoFrame` → `DirectRendererCallback`. The editor vocabulary on top of it: `MediaQualityMeasure`, `MediaTypeConfig`, `GridLevelCanvasView`, `QuotedMediaContent` / `QuotedMessageMediaType`, `ExportScreenshotEvent`, `NativeTweakBridge`, eight `Profile*SectionNativeBridge`. |
+
+Shared across all four, and absent here: surfaces assembled from **named typed sections**; every text/icon slot carrying its **own loading and error component**; colour stated through **one channel**; identity shipped as a **platform artefact** (a real font family, motion resources, M3 Expressive layouts); and creation depth as a **typed media pipeline**.
+
+Depop's decoded visual language, measured over 1,558 files: 357 colour selectors, 263 shape drawables, 69 ripples, gradients in **50 files (3.2%)**, 708 distinct colour resource references, **zero inline colour literals**. This app: 549 distinct literals across 1,945 occurrences, 798 of them outside `constants/colors.ts` and `theme/`, saturated hues in all twelve 30° bands, 177 gradient constructs, 268 blur/glass constructs.
+
+### The capability audit (3,733 files across `frontend/src` and `backend/api/src`)
+
+`.flagship/w94/capability-presence.mjs`, run against the reference vocabulary. Present in strength: payment SDK (84 files incl. `lib/stripePaymentMethods.ts`), receipts (205), returns/refunds (3,090), offers (419), bundles (84), currency (`lib/fxEngine`), size guide (26), drop-off points (14), verification records (263), passkeys (94), preferences (164), onboarding (44), seller analytics (87), visual search (58), saved searches (46), live shopping (78), moodboards (144), crop (146), export wired through the native `ThryftMediaExport` module into both composers.
+
+Thin or absent: section-composed surfaces **4**, row-level error components **42** (mostly form validation), grid-guided composition **7**, media quality measurement **2** (backend only), quoting a post inside a conversation **0**, a live parameter panel **0**.
+
+The honest conclusion recorded in the document: the commerce feature set is already close to the references. What is missing is composition, reachability, and stated visual language — plus a short list of genuinely absent capabilities.
+
+### The defect this round actually removed: offered faces that could not be rendered
+
+The user picked "fix the font registry so each archetype is a distinct face" and, for the duplicate background picker, "one shared picker via the Look sheet".
+
+Three files described one feature and none matched the renderer:
+
+- `creator/tools/text/FontRegistry.ts` advertised ten curated archetypes. `textTypography.ts` resolved them to **five** families: `headline` and `deco` were the same Anton file; `poster` and `squeeze` the same Bebas Neue file; `bubble` — its own registry text says "Rounded — friendly, soft, for bubble/casual" and its category was `editorial-serif` — asked for `PlayfairDisplay_400Regular`; `signature` asked for an italic serif standing in for a script.
+- `components/poster/text/fontRegistry.ts` offered a *different* list of seventeen, "matching the breadth of Instagram's font picker": Impact, Georgia, Times New Roman, Helvetica, Courier and a generic System — **Android has none of these**, so the rail rendered several pills previewing the same platform font, and the published artwork carried the platform default. Plus a "Mono" option wired to regular Inter, which is not monospace.
+- `modules/thryft-media-export/src/textFonts.ts` — the list the export renderer reads, and **throws against** in `loadTextStyleTypefaces` — had never heard of Pacifico, Lobster, Dancing Script or Press Start 2P, all offered by the poster editor and loaded by `App.tsx`.
+- Three category vocabularies for one concept: ten categories, seven categories, six categories.
+
+`modules/thryft-media-export/src/textFaces.ts` is now the authority: a face is offerable only if its file is bundled, drawable on screen, and drawable again in export. Nine faces, each listing the weights actually installed, so no option can promise a weight or an italic the app does not ship. Stored style ids are unchanged — `compact` and `squeeze` remain valid in people's documents and are now declared as what they are (treatments of an offered face) and are excluded from `fontChoices()`. `Bubble` is Pacifico, `Deco` is Lobster, `Signature` is Dancing Script, and their sizes, line heights and tracking moved with the faces they now use. All three taxonomies collapse into one. The poster picker went from seventeen options to eleven across nine real faces, each labelled with its actual typeface, and the rail's screen-reader label names the typeface too.
+
+`components/poster/background/BackgroundPicker.tsx` (434 lines), `background/GradientPresets.tsx` (153), its re-export shim, and `shared/GradientRing.tsx` (158) — 762 lines, with zero importers anywhere — were removed. `shared/colorUtils.ts`, `shared/ColorSlider.tsx` are kept: they are imported by live drawing, text-colour and palette surfaces. Their headers had documented themselves as serving the file that no longer exists; commit `7c1cd085` corrected that.
+
+Commit `ae2a44e5` — 15 files, +570 / −989. Commit `7c1cd085` — 2 files, +10 / −6.
+
+### Verification
+
+- New `__tests__/textFaceParityContract.test.ts` (12 tests): offered faces = exportable faces = files that actually exist on disk under `node_modules/@expo-google-fonts` (the test resolves every literal `require(...)` path out of `textFonts.ts` and calls `existsSync`); one entry per distinct typeface in the creator rail; treatments never offered as fonts and only applied to offered faces; no weight or italic promised that the installed face lacks; the four previously-unrenderable faces now reachable in both editors; every stored style id still resolves; the poster registry offers no Android-absent face and no option claims "mono".
+- `npx vitest run creator poster textFaceParity` → **67 files, 735 tests passed**. The narrower text/export set (`textFaceParity textTypography useCreatorFont creatorOutputParity imageExportRendering mediaExportService posterToolRail creatorToolCopy surfaceVocabularyContract lookText TextOverlay DraggableText FontColorPicker`) → 10 files, 123 tests passed.
+- `npx tsc --noEmit` → **one error, not from this change**: `src/components/itemdetail/ItemDetailSheets.tsx(199,9) TS2322 … Property 'brand' does not exist on type 'IntrinsicAttributes & SizeGuideSheetProps'` — from the size-guide work in progress in the working tree. Left untouched, as are the ~20 in-flight `itemdetail` and `poster` files, which were never staged.
+- Two facts were corrected before they were claimed: export is genuinely wired ( `usePosterToolRail.ts:190`, `useLookComposerController.ts:181,200` → `ThryftMediaExport`), and `theme/m3ExpressiveTokens.ts` has **zero** importers (14 occurrences of the name, all inside the file itself).
+
+### What is still open, stated as a gap
+
+- Type identity for the **interface** is still Inter at six weights plus Playfair Display at two (`theme/fontFamily.ts`), while Depop ships a proprietary family across weights. Nothing in the repository states whether that is a decision. Unresolved.
+- No device, no ADB: the reported Profile-screen "Rendering error" is still unconfirmed. The screen error boundary added in round 69 exists so it can name itself in telemetry.
+- 11 routes remain unreachable (`Appeal`, `KYCVerification`, `SellerVerification`, `AgeVerification`, `AccountSettings`, `BiometricLogin`, `AIPoweredListing`, `PosterArchive`, `SustainabilityPreferences`, `ExploreCollection`), all backed by real code — `routes/verificationRecords.ts`, `lib/passkeyService.ts`, `screens/AccountSecurityScreen.tsx` — and Depop ships the equivalent surfaces.
+- `theme/m3ExpressiveTokens.ts` is still unused. 549 colour literals unchanged. No grid guides in the creator canvas. No media-quality feedback before a photo is published. Nothing can quote a Look or listing inside a conversation. `moodboardApi.ts:205` still returns a hardcoded demo theme card.
