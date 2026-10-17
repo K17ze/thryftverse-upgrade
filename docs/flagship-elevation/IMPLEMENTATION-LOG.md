@@ -5885,3 +5885,70 @@ Commit `ae2a44e5` — 15 files, +570 / −989. Commit `7c1cd085` — 2 files, +1
 - No device, no ADB: the reported Profile-screen "Rendering error" is still unconfirmed. The screen error boundary added in round 69 exists so it can name itself in telemetry.
 - 11 routes remain unreachable (`Appeal`, `KYCVerification`, `SellerVerification`, `AgeVerification`, `AccountSettings`, `BiometricLogin`, `AIPoweredListing`, `PosterArchive`, `SustainabilityPreferences`, `ExploreCollection`), all backed by real code — `routes/verificationRecords.ts`, `lib/passkeyService.ts`, `screens/AccountSecurityScreen.tsx` — and Depop ships the equivalent surfaces.
 - `theme/m3ExpressiveTokens.ts` is still unused. 549 colour literals unchanged. No grid guides in the creator canvas. No media-quality feedback before a photo is published. Nothing can quote a Look or listing inside a conversation. `moodboardApi.ts:205` still returns a hardcoded demo theme card.
+## Round 72 — 2026-10-17 — The seller's media limits are now stated by the server that enforces them
+
+### Why this one
+
+Round 71's audit separated two things: this app's commerce feature set is already close to the references, and what it lacks is stated composition and reachability. The next concrete gap with a named benchmark was the media contract around the sell flow, which the user's own criticism named twice — "POSTER EDIT AND UPLOAD … feels vague".
+
+The reference mechanism is Depop's: its sell-flow picker is driven by `api.backend.config.ImageSpec` plus `data_source/product/MediaFormatDto`, so accepted formats and per-kind caps arrive as data and a media-policy change ships without a client release. This app had the client half of that idea already written, and the server half missing.
+
+What the audit found in the tree, in the client's own words — a header comment in `frontend/src/services/listingMediaSpec.ts`:
+
+> Contract note for the backend lane: `GET /uploads/policy?scope=listing` should return `{ policy: ListingMediaSpecDto }` … Until that route ships, every fetch resolves to the fallback with `source: 'fallback'` — never a fabricated 'server' claim.
+
+So every session in the sell flow and the edit-listing media strip resolved to a spec **pinned inside the installed build**: 10 items, 20 MB images, 100 MB clips, 60 seconds, 200 px minimums. Those numbers decided what the photo picker offered, what the validator rejected, and how many items the grid's add button allowed. Changing one required shipping a new build.
+
+### What was built
+
+`backend/api/src/lib/media/uploadPolicy.ts` (112 lines) and `GET /uploads/policy?scope=listing`, mounted by the existing `registerUploadRoutes` (no `index.ts` mounting change needed) and listed public in `isPublicRoute`.
+
+The design decision that matters is that the policy is **derived, not restated**:
+
+- **formats** come from `config.s3AllowedContentTypes`, filtered to `image/` and `video/`. The allowlist genuinely contains `audio/m4a`, `audio/ogg` and `application/pdf` — voice messages and evidence documents are real upload kinds elsewhere in this API — and a listing picker offered them would accept files the listing contract then refuses. Order is made stable so a picker that renders the accepted list does not reshuffle between deploys.
+- **byte caps** come from `maxUploadBytesForContentType`, the same function `assertUploadPolicy` applies at presign and at multipart completion. A shared function is still two call sites, and the failure mode of drift is a picker that accepts a file the server then rejects — so the contract test asks the real `assertUploadPolicy` whether it accepts every advertised format at its advertised maximum, and rejects it one byte later. It also drives a real `POST /uploads/presign` at `cap + 1` and expects the 400.
+- **product caps** (10 items, 60 s, 200 px) are the only values in the module that are policy rather than derivation, so they are named as such in one place, and they repeat what the app has been enforcing. Shipping this changes who states the limit, not what a seller may do.
+- **unknown scopes are refused.** `scope=avatar` gets `No upload policy is stated for the "avatar" scope. Stated scopes: listing.` rather than numbers invented for it. Scope names are matched case-insensitively inside the module, so the function — not its caller — decides what has a policy.
+- **no auth, no database.** The payload carries no user data, and the test harness gives the route a `db` whose `query()` throws, which turns "reads no database" into an assertion instead of a claim. A cold sell screen cannot stall on a policy read, and `Cache-Control: public, max-age=300` matches the client's own ten-minute spec cache.
+
+Commit `377aa41a` — 4 files, +334.
+
+### How the commit was built, and why that mattered
+
+`git diff` against HEAD showed that `backend/api/src/index.ts` carried **507 added lines of another lane's in-flight work** (25 hunks) and `routes/uploads.ts` carried a multipart `publicationGateRequired` hunk that is not mine. Committing those files as they stand would have swept roughly 550 unfinished lines into a commit about an upload policy.
+
+So the commit was written from git plumbing, in `.flagship/w94/build-policy-commit.mjs`:
+
+1. `git show HEAD:<path>` for each edited file, and — because reading a 45,080-line file through a UTF-8 round-trip could silently rewrite it — the unmodified round-trip is re-hashed and compared with `git rev-parse HEAD:<path>`. A mismatch aborts the build.
+2. Each of my own hunks is re-applied to HEAD's blob, and **every anchor must appear exactly once** or the script stops.
+3. `GIT_INDEX_FILE` scratch index → `read-tree HEAD` → `update-index --cacheinfo` per file → `write-tree` → `commit-tree -p HEAD` → `update-ref` with the old HEAD as the expected value.
+4. Result deltas: `index.ts +4`, `uploads.ts +44` — exactly my change. The working tree was not touched.
+
+This is the discipline that has to hold while another lane is editing the same files. One consequence to flag for that lane: their **staged** snapshot of `index.ts` and `uploads.ts` predates this commit, so re-staging those two files from the working tree is what carries the new hunk forward.
+
+### The gap this round found, which is stated rather than smoothed over
+
+`git ls-tree -r HEAD` shows that `frontend/src/services/listingMediaSpec.ts` and `frontend/src/__tests__/listingMediaSpecContract.test.ts` are **untracked** (`??`), and the sell-flow and edit-listing hooks' calls to `getListingMediaSpec()` are part of that same uncommitted work.
+
+Therefore:
+
+- this commit ships a server endpoint **whose caller is not yet in the repository**;
+- a frontend contract test I wrote and ran against that caller — `frontend/src/__tests__/serverUploadPolicyContract.test.ts`, 18 tests, reading the server's own policy module, route registration, public-route list and `config.ts` defaults, and pushing the resulting payload through the real `parseListingMediaSpec` — is **held back in the working tree, not committed**, because committing it would land another lane's unfinished feature under this commit's name and would be red at HEAD;
+- there is **no visible UI change in this round, and none is claimed.** What changed is the origin of limits the app enforces, and it becomes observable once the client half lands. The visible half — telling a seller what their photo actually measures against the stated policy — is the next change.
+
+That test is worth recording because of what it proves beyond agreement-by-coincidence: every number it compares is read out of the server's own sources (the default branch of `s3AllowedContentTypes`, the `asIntegerInRange(...)` defaults, the literals in `uploadPolicy.ts`), so if the server's configuration changes the test follows it instead of asserting a snapshot. It also proves the useful direction — that a **raised** cap reaches the picker (`maxImageSizeBytes * 2` arrives unchanged, `maxCount: 40` is honoured, `maxCount: 400` is clamped to 40 because the attachment-order manifest cannot persist more), and that a format the server stops accepting disappears from the accepted set.
+
+### Verification
+
+- Backend: **47 tests / 2 files** pass — 11 new (`uploadPolicyContract`) plus `mediaContract` (36) unchanged; a wider run of **7 files / 138 tests** including `mediaPipeline`, `mediaPlaceholder`, `compositionImageIntegrity`, `reviewMediaProvenance`, `mediaCoverageBinding` all pass.
+- `npx tsc --noEmit -p tsconfig.json` in `backend/api`: **0 errors.** One error was found and fixed on the way: `.map()` infers `kind: string` from a ternary in a fresh object literal, so the map callback is now annotated `(mimeType): MediaFormatPolicy`.
+- Frontend: **35 tests / 2 files** pass (new contract test + `listingMediaSpecContract`), and a broad sweep of `sell`, `listing`, `media`, `upload` filters passes **371 tests across 27 files**. `npx tsc --noEmit` reports exactly one error, `components/itemdetail/ItemDetailSheets.tsx(199,9) TS2322 … Property 'brand' does not exist on type '…SizeGuideSheetProps'`, which belongs to the detail-contract lane and was left untouched.
+- `src/routes/routeRegistration.smoke.test.ts` is a `node:test` file, not a vitest file, so the default run does not execute it. Run directly (`node --import tsx --test`) it hung past ten minutes on the Redis connections the registrars it imports open, and was cancelled. That is a property of that harness, not of this change; its static guard reads `index.ts` and asserts extracted registrar paths do not collide with inline route literals, and the added entry is a string in a set, not a route literal.
+- Two of my own bugs were caught by my own tests before they shipped: a case-sensitivity assumption about a scope that the route normalised but the module did not, and a numeric-literal parser in the frontend test that read `60 * 1000` as `60`. Both were fixed in the module and the test rather than by relaxing the assertion.
+
+### What is still open, as a gap
+
+1. The client half of this contract is uncommitted. Until it lands, nothing in the app asks the new endpoint, and the app continues to enforce a bundled spec.
+2. No media-quality signal exists on either side. The backend has `sharp` and already computes derivatives, LQIP and blurhash in `lib/media/sharpPipeline.ts`, and `sharp.stats()` exposes a sharpness measure — so a truthful "this photo is soft / too small for the grid / over-compressed" advisory is buildable from what is installed. It is the next change, and it is the part a seller would see.
+3. `moodboardApi.ts:205` still returns a hardcoded demo theme card. 11 routes are still unreachable. `theme/m3ExpressiveTokens.ts` is still imported by nothing. 549 colour literals unchanged.
+4. No device, no ADB: the Profile "Rendering error" is still unconfirmed.
