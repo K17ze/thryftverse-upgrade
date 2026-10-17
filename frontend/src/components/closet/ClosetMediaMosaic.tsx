@@ -327,9 +327,9 @@ const createStyles = (colors: ThemeColors) =>
       left: Space.xs,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.xs + 1,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       backgroundColor: colors.danger },
     priceDropText: {

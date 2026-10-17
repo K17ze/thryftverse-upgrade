@@ -223,7 +223,7 @@ export function FilterThumbnail({
 const thumbnailStyles = StyleSheet.create({
   filterCard: {
     alignItems: 'center',
-    gap: 6,
+    gap: Space.sm,
   },
   thumbBtn: {
     width: THUMB_SIZE,

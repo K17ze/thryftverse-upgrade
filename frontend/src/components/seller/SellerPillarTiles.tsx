@@ -124,7 +124,7 @@ function createStyles(colors: ThemeColors) {
     },
     primaryContent: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md },
     iconWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
-    primaryText: { flex: 1, gap: 1 },
+    primaryText: { flex: 1, gap: Space.xxs },
     primaryLabel: {
       fontSize: TypographyV2.caption.size, lineHeight: TypographyV2.caption.lineHeight,
       fontFamily: FontFamily.semibold, color: colors.textPrimary,

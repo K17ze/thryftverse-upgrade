@@ -202,7 +202,7 @@ export function AITransparencyDisclosure({
     header: {
       paddingHorizontal: Space.lg,
       paddingTop: Space.lg,
-      paddingBottom: 12 },
+      paddingBottom: Space.smMd },
     handle: {
       width: 40,
       height: 4,
@@ -214,7 +214,7 @@ export function AITransparencyDisclosure({
       fontSize: TypographyV2.screenTitle.size,
       fontWeight: '700',
       color: colors.textPrimary,
-      marginBottom: 6 },
+      marginBottom: Space.sm },
     subtitle: {
       fontSize: TypographyV2.bodyStrong.size,
       color: colors.textSecondary,
@@ -226,8 +226,8 @@ export function AITransparencyDisclosure({
       textTransform: 'uppercase',
       letterSpacing: 0.5,
       paddingHorizontal: Space.lg,
-      paddingTop: 20,
-      paddingBottom: 8 },
+      paddingTop: Space.lg,
+      paddingBottom: Space.sm },
     featureRow: {
       paddingHorizontal: Space.lg,
       paddingVertical: Space.md,
@@ -237,7 +237,7 @@ export function AITransparencyDisclosure({
       fontSize: TypographyV2.sectionTitle.size,
       fontWeight: '600',
       color: colors.textPrimary,
-      marginBottom: 4 },
+      marginBottom: Space.xs },
     featureDescription: {
       fontSize: TypographyV2.body.size,
       color: colors.textSecondary,
@@ -246,29 +246,29 @@ export function AITransparencyDisclosure({
       fontSize: TypographyV2.meta.size,
       fontWeight: '500',
       color: colors.textMuted,
-      marginTop: 8,
-      marginBottom: 4 },
+      marginTop: Space.sm,
+      marginBottom: Space.xs },
     dataChip: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 6 },
+      gap: Space.sm },
     chip: {
       backgroundColor: colors.surfaceAlt,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: Space.smMd,
+      paddingVertical: Space.xs,
       borderRadius: 8,
-      marginRight: 6,
-      marginBottom: 4 },
+      marginRight: Space.sm,
+      marginBottom: Space.xs },
     chipText: {
       fontSize: TypographyV2.meta.size,
       color: colors.textSecondary },
     controlsSection: {
       paddingHorizontal: Space.lg,
-      paddingTop: 20 },
+      paddingTop: Space.lg },
     controlItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 14,
+      paddingVertical: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },
     controlText: {
@@ -280,8 +280,8 @@ export function AITransparencyDisclosure({
       color: colors.textMuted },
     contactSection: {
       paddingHorizontal: Space.lg,
-      paddingTop: 20,
-      paddingBottom: 8 },
+      paddingTop: Space.lg,
+      paddingBottom: Space.sm },
     contactText: {
       fontSize: TypographyV2.body.size,
       color: colors.textSecondary,
@@ -290,7 +290,7 @@ export function AITransparencyDisclosure({
       flexDirection: 'row',
       paddingHorizontal: Space.lg,
       paddingTop: Space.lg,
-      gap: 12 },
+      gap: Space.smMd },
     primaryButton: {
       flex: 1,
       backgroundColor: colors.brand,

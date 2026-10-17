@@ -459,19 +459,19 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     fontRow: {
       flexDirection: 'row',
-      gap: 8,
-      paddingBottom: 2 },
+      gap: Space.sm,
+      paddingBottom: Space.xxs },
     fontPill: {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 14,
-      paddingVertical: 8,
+      paddingVertical: Space.sm,
       borderRadius: Radius.md,
       backgroundColor: colors.glassBg,
       minHeight: 56,
       minWidth: 56,
-      gap: 2 },
+      gap: Space.xxs },
     fontPillActive: {
       backgroundColor: colors.surfaceAlt,
       borderWidth: Stroke.standard,
@@ -491,8 +491,8 @@ function createStyles(colors: ThemeColors) {
     colorRow: {
       flexDirection: 'row',
       gap: 10,
-      paddingBottom: 2,
-      paddingTop: 2,
+      paddingBottom: Space.xxs,
+      paddingTop: Space.xxs,
       alignItems: 'center' },
     colorOrb: {
       width: 32,
@@ -515,7 +515,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.textPrimary },
     slidersContainer: {
       gap: Space.xs,
-      paddingHorizontal: 4 } });
+      paddingHorizontal: Space.xs } });
 }
 
 function createEyedropperStyles(colors: ThemeColors) {
@@ -547,11 +547,11 @@ function createEyedropperStyles(colors: ThemeColors) {
       height: 20,
       backgroundColor: colors.scrimTextSecondary },
     loupeLabel: {
-      marginTop: 4,
+      marginTop: Space.xs,
       backgroundColor: colors.overlay,
       borderRadius: Radius.sm,
-      paddingHorizontal: 8,
-      paddingVertical: 2 },
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs },
     loupeLabelText: {
       fontSize: TypographyV2.meta.size,
       color: colors.textPrimary,
@@ -563,11 +563,11 @@ function createEyedropperStyles(colors: ThemeColors) {
     instructionBubble: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: Space.sm,
       backgroundColor: colors.overlay,
       borderRadius: Radius.full,
       paddingHorizontal: Space.md,
-      paddingVertical: 10 },
+      paddingVertical: Space.smMd },
     instructionText: {
       color: colors.textPrimary,
       fontSize: TypographyV2.body.size,

@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
   },
   username: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   statItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
   },
   statText: {
     fontSize: TypographyV2.meta.size,
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
   },
   documentLabel: {
     flex: 1,

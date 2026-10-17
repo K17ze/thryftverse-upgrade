@@ -6,7 +6,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 
 function ConvoRow() {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, gap: 14 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.lg, paddingVertical: Space.md, gap: Space.md }}>
       <SkeletonLoader width={52} height={52} borderRadius={Radius.full} />
       <View style={{ flex: 1, gap: Space.sm }}>
         <SkeletonLoader width="60%" height={TypographyV2.body.size} borderRadius={Radius.md} />

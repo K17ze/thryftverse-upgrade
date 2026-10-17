@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   },
   cell: {
     minHeight: ExchangeLayout.valueStripRowHeight - 16,
-    gap: 2,
+    gap: Space.xxs,
   },
   cellLabel: {
     fontSize: TypographyV2.meta.size,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: 1,
+    marginTop: Space.xxs,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   sizeLabel: {
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: 1,
+    marginTop: Space.xxs,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   missingValue: {
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: 1,
+    marginTop: Space.xxs,
   },
   textValue: {
     fontSize: TypographyV2.body.size,

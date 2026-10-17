@@ -475,7 +475,7 @@ export function PrivacyManifest({
     },
     summary: {
       paddingHorizontal: Space.lg,
-      paddingTop: 20,
+      paddingTop: Space.lg,
       paddingBottom: Space.md,
     },
     summaryText: {
@@ -491,8 +491,8 @@ export function PrivacyManifest({
       backgroundColor: colors.warningSubtle,
       marginHorizontal: Space.lg,
       borderRadius: Radius.lg,
-      padding: 14,
-      marginBottom: 8,
+      padding: Space.md,
+      marginBottom: Space.sm,
     },
     warningText: {
       fontSize: TypographyV2.body.size,
@@ -508,37 +508,37 @@ export function PrivacyManifest({
       fontSize: TypographyV2.body.size,
       fontWeight: '600',
       color: colors.textPrimary,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     sdkVersion: {
       fontSize: TypographyV2.meta.size,
       color: colors.textMuted,
-      marginBottom: 6,
+      marginBottom: Space.sm,
     },
     sdkDescription: {
       fontSize: TypographyV2.body.size,
       color: colors.textSecondary,
       lineHeight: TypographyV2.body.lineHeight,
-      marginBottom: 8,
+      marginBottom: Space.sm,
     },
     dataLabel: {
       fontSize: TypographyV2.meta.size,
       fontWeight: '500',
       color: colors.textMuted,
-      marginBottom: 6,
+      marginBottom: Space.sm,
     },
     dataChipRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 6,
+      gap: Space.sm,
     },
     chip: {
       backgroundColor: colors.surfaceAlt,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: Space.smMd,
+      paddingVertical: Space.xs,
       borderRadius: 8,
-      marginRight: 6,
-      marginBottom: 4,
+      marginRight: Space.sm,
+      marginBottom: Space.xs,
     },
     chipText: {
       fontSize: TypographyV2.meta.size,
@@ -552,7 +552,7 @@ export function PrivacyManifest({
     trackingBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: 8,
+      marginTop: Space.sm,
     },
     trackingDot: {
       width: 8,
@@ -569,7 +569,7 @@ export function PrivacyManifest({
     privacyLink: {
       fontSize: TypographyV2.body.size,
       color: colors.brand,
-      marginTop: 8,
+      marginTop: Space.sm,
     },
   });
 

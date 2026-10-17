@@ -11,8 +11,8 @@ export function HashtagLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
     <View style={{
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
+      gap: Space.sm,
+      paddingHorizontal: Space.smMd,
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
       backgroundColor: payload.backgroundColor,

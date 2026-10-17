@@ -165,11 +165,11 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      marginTop: 1,
+      marginTop: Space.xxs,
     },
     roleBadge: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.full,
     },
     roleText: {

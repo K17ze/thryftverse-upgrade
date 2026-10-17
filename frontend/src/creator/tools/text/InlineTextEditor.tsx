@@ -505,8 +505,8 @@ function createStyles(colors: ThemeColors) {
     width: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xs,
   },
   inputSemiBackground: {
     backgroundColor: colors.mediaOverlayScrim,
@@ -543,7 +543,7 @@ function createStyles(colors: ThemeColors) {
   },
   fontPresetPill: {
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: Space.sm,
     borderRadius: Radius.lg,
     backgroundColor: colors.mediaOverlayScrim,
   },

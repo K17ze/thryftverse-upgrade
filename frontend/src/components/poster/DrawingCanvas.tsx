@@ -903,7 +903,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
     paddingTop: 52,
-    paddingBottom: 12,
+    paddingBottom: Space.smMd,
     zIndex: 20,
   },
   drawIconBtn: {
@@ -949,8 +949,8 @@ function createStyles(colors: ThemeColors) {
   drawColorRow: {
     flexDirection: 'row',
     gap: 10,
-    paddingBottom: 4,
-    paddingTop: 4,
+    paddingBottom: Space.xs,
+    paddingTop: Space.xs,
   },
   drawColorOrb: {
     width: 32,
@@ -972,8 +972,8 @@ function createStyles(colors: ThemeColors) {
   // ── Recent colors ──
   recentColorRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingTop: 2,
+    gap: Space.sm,
+    paddingTop: Space.xxs,
   },
   recentColorOrb: {
     width: 24,
@@ -988,8 +988,8 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.textPrimary,
     borderRadius: Radius.lg,
     paddingHorizontal: Space.xl,
-    paddingVertical: 10,
-    marginTop: 4,
+    paddingVertical: Space.smMd,
+    marginTop: Space.xs,
   },
   doneDrawText: {
     color: colors.textInverse,
@@ -1011,7 +1011,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     paddingBottom: 36,
     paddingTop: Space.sm,
-    gap: 12,
+    gap: Space.smMd,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.glassBorder,
   },
@@ -1035,12 +1035,12 @@ function createStyles(colors: ThemeColors) {
   confirmActions: {
     flexDirection: 'row',
     gap: Space.sm,
-    marginTop: 4,
+    marginTop: Space.xs,
   },
   confirmCancelBtn: {
     flex: 1,
     borderRadius: Radius.lg,
-    paddingVertical: 14,
+    paddingVertical: Space.md,
     alignItems: 'center',
   },
   confirmCancelText: {
@@ -1050,7 +1050,7 @@ function createStyles(colors: ThemeColors) {
   confirmClearBtn: {
     flex: 1,
     borderRadius: Radius.lg,
-    paddingVertical: 14,
+    paddingVertical: Space.md,
     alignItems: 'center',
   },
   confirmClearText: {

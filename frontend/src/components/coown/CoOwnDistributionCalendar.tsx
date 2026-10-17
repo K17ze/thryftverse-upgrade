@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   },
   dateCol: {
     flex: 1,
-    gap: 4,
+    gap: Space.xs,
   },
   dateText: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -230,8 +230,8 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
   },
   badgeText: {
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   },
   amountCol: {
     alignItems: 'flex-end',
-    gap: 4,
+    gap: Space.xs,
   },
   perUnit: {
     fontSize: TypographyV2.numericMeta.size,

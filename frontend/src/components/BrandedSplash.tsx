@@ -97,7 +97,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      gap: 2,
+      gap: Space.xxs,
     },
     brandLetter: {
       color: colors.textPrimary,
@@ -106,7 +106,7 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: 0.42,
     },
     tagline: {
-      marginTop: 14,
+      marginTop: Space.md,
       color: colors.brand,
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.label.size,

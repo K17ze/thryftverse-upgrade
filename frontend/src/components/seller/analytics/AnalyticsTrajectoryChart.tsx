@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     marginBottom: Space.sm,
   },
   readoutLeft: {
-    gap: 1,
+    gap: Space.xxs,
   },
   readoutDate: {
     fontSize: TypographyV2.caption.size,
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   },
   peakBadge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   peakBadgeText: {
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     height: '100%',
-    paddingBottom: 2,
+    paddingBottom: Space.xxs,
   },
   barColumnHit: {
     flex: 1,
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: Space.xs,
-    paddingTop: 4,
+    paddingTop: Space.xs,
   },
   xAxisLabel: {
     fontSize: TypographyV2.meta.size - 1,

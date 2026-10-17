@@ -73,7 +73,7 @@ function highlightSearchMatch(
           color: baseColor,
           backgroundColor: highlightColor,
           borderRadius: 2,
-          paddingHorizontal: 1,
+          paddingHorizontal: Space.xxs,
         }}
       >
         {text.slice(matchIdx, matchIdx + query.length)}
@@ -758,7 +758,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
     marginLeft: Space.xs },
   senderName: {
     fontSize: TypographyV2.meta.size,
@@ -767,9 +767,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   aiChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
+    gap: Space.xxs,
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth },
   aiChipText: {
@@ -780,7 +780,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bubble: {
     paddingHorizontal: Space.sm + 2,
     paddingVertical: Space.sm - 1,
-    gap: 2 },
+    gap: Space.xxs },
   bubbleMedia: {
     padding: 0,
     overflow: 'hidden',
@@ -805,7 +805,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   draftBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xs,
     marginBottom: Space.xs },
   draftLabel: {
     fontSize: TypographyV2.meta.size,
@@ -814,7 +814,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   draftConfirmBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     marginTop: Space.xs,
     marginLeft: Space.xs,
     paddingHorizontal: Space.sm - 1,
@@ -830,7 +830,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderLeftWidth: Stroke.emphasis,
     paddingLeft: Space.sm - 1,
     marginBottom: Space.xs,
-    gap: 1 },
+    gap: Space.xxs },
   replyName: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -847,13 +847,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 4,
-    marginTop: 2,
+    gap: Space.xs,
+    marginTop: Space.xxs,
     minHeight: 14 },
   savedMark: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2 },
+    gap: Space.xxs },
   metaRowMe: {
     opacity: 0.7 },
   timestamp: {
@@ -862,7 +862,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   statusWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2 },
+    gap: Space.xxs },
   readReceiptText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -876,10 +876,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs + 2,
     minWidth: 180,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   documentMeta: {
     flex: 1,
-    gap: 1 },
+    gap: Space.xxs },
   documentName: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
@@ -913,7 +913,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs },
   uploadProgressBar: {
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   uploadText: {
     color: colors.textInverse,
     fontSize: TypographyV2.meta.size,
@@ -921,7 +921,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   retryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     marginTop: Space.xs,
     marginLeft: Space.xs,
     paddingHorizontal: Space.sm - 1,
@@ -935,8 +935,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.dangerText },
   reactions: {
     flexDirection: 'row',
-    gap: 4,
-    marginTop: 1,
+    gap: Space.xs,
+    marginTop: Space.xxs,
     marginLeft: Space.xs },
   reactionsRight: {
     marginLeft: 0,
@@ -962,17 +962,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // ── AI translation UI ────────────────────────────────────────────
   translationRow: {
     marginTop: Space.xs,
-    gap: 3,
+    gap: Space.xs,
   },
   translationLoadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
   },
   translationMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     flexWrap: 'wrap',
   },
   translatedText: {

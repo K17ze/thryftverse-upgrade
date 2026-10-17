@@ -208,7 +208,7 @@ export function CoOwnPriceTick({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 2,
+    gap: Space.xxs,
   },
   left: {
     alignItems: 'flex-start',
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   tickCell: {
     borderRadius: Radius.sm,
     paddingHorizontal: Space.xs,
-    paddingVertical: 1,
+    paddingVertical: Space.xxs,
   },
   body: {
     fontSize: TypographyV2.body.size,

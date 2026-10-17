@@ -5,6 +5,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { createOverlayStyles } from './layerContentShared';
+import { Space } from '../../../../../../theme/designTokens';
 
 export function EmojiSliderLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'emojiSlider' }> }) {
   const { payload } = layer;
@@ -13,8 +14,8 @@ export function EmojiSliderLayerContent({ layer }: { layer: Extract<CreatorLayer
   return (
     <View style={[o.overlayPill, { minWidth: 200, maxWidth: '100%' }]} accessibilityLabel={`Emoji slider, ${payload.emoji} ${payload.question}`}
     accessibilityHint="Viewers drag the slider to respond when published" accessibilityRole="adjustable">
-      <Text style={[o.overlayBodySemibold, { marginBottom: 10, textAlign: 'center' }]}>{payload.question}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Text style={[o.overlayBodySemibold, { marginBottom: Space.smMd, textAlign: 'center' }]}>{payload.question}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.smMd }}>
         <Text style={{ fontSize: TypographyV2.display.size }}>{payload.emoji}</Text>
         <View style={o.overlayTrack}>
           <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '50%', borderRadius: Radius.full, backgroundColor: payload.sliderColor }} />

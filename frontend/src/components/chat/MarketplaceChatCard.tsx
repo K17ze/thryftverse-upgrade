@@ -613,7 +613,7 @@ export function MarketplaceChatCard({
       <View style={styles.systemPillWrap}>
         <View style={styles.systemPill}>
           {systemVerified && (
-            <AppIcon name="shield-checkmark" size={IconSize.micro} color={colors.brand} style={{ marginRight: 4 }} />
+            <AppIcon name="shield-checkmark" size={IconSize.micro} color={colors.brand} style={{ marginRight: Space.xs }} />
           )}
           <Text style={styles.systemPillText}>
             {text || systemTitle}
@@ -655,7 +655,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.medium,
       color: colors.textSecondary,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     offerItemHeader: {
       flexDirection: 'row',
@@ -678,7 +678,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     offerItemMeta: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     offerBrandEyebrow: {
       fontSize: TypographyV2.meta.size,
@@ -694,7 +694,7 @@ const createStyles = (colors: ThemeColors) =>
     offerTagRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: Space.xs,
     },
     offerTagText: {
       fontSize: TypographyV2.meta.size,
@@ -706,7 +706,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
     offerHeroBody: {
-      gap: 4,
+      gap: Space.xs,
     },
     offerHeroTop: {
       flexDirection: 'row',
@@ -722,9 +722,9 @@ const createStyles = (colors: ThemeColors) =>
     offerUrgencyChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
+      gap: Space.xs,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.full,
     },
     offerUrgencyText: {
@@ -754,9 +754,9 @@ const createStyles = (colors: ThemeColors) =>
     offerDiscountBadge: {
       backgroundColor: colors.successSubtle,
       borderRadius: Radius.sm,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      marginLeft: 2,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
+      marginLeft: Space.xxs,
     },
     offerDiscountText: {
       fontSize: TypographyV2.meta.size,
@@ -767,7 +767,7 @@ const createStyles = (colors: ThemeColors) =>
     offerWaitingRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.sm,
       paddingTop: Space.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
@@ -789,7 +789,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.sm,
       padding: Space.sm,
       borderRadius: Radius.md,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     offerStatusAccepted: {
       backgroundColor: `${colors.success}14`,
@@ -802,7 +802,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     offerStatusTextWrap: {
       flex: 1,
-      gap: 1,
+      gap: Space.xxs,
     },
     offerStatusTitle: {
       fontSize: TypographyV2.caption.size,
@@ -815,7 +815,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     offerStatusActionBtn: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 5,
+      paddingVertical: Space.xs,
     },
     offerStatusActionText: {
       fontSize: TypographyV2.meta.size,
@@ -905,8 +905,8 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.mediaOverlayScrim,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      paddingHorizontal: Space.smMd,
+      paddingVertical: Space.xs,
       borderRadius: Radius.full,
       gap: 6,
     },
@@ -941,7 +941,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     shareContent: {
       padding: Space.md - 2,
-      gap: 6,
+      gap: Space.sm,
     },
     shareBrandEyebrow: {
       fontSize: TypographyV2.meta.size,
@@ -958,8 +958,8 @@ const createStyles = (colors: ThemeColors) =>
     shareSellerRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      marginTop: 2,
+      gap: Space.sm,
+      marginTop: Space.xxs,
     },
     shareSellerText: {
       fontSize: TypographyV2.caption.size,
@@ -969,7 +969,7 @@ const createStyles = (colors: ThemeColors) =>
     shareRatingChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
+      gap: Space.xxs,
     },
     shareRatingText: {
       fontSize: TypographyV2.meta.size,
@@ -1045,7 +1045,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     receiptTitleWrap: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     receiptTitle: {
       fontSize: TypographyV2.captionElevated.size,
@@ -1095,7 +1095,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     safetyContent: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     safetyHeadline: {
       fontSize: TypographyV2.caption.size,

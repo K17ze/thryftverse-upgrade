@@ -340,7 +340,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textMuted,
-    marginTop: 1,
+    marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing },
   actions: {
     flexDirection: 'row',

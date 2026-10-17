@@ -54,7 +54,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
     marginBottom: Space.sm,
-    gap: 8 },
+    gap: Space.sm },
   textBlock: {
     flex: 1,
     flexShrink: 1 },
@@ -62,7 +62,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
     letterSpacing: 0.5,
     textTransform: 'uppercase' },
   title: {
@@ -74,8 +74,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
+    gap: Space.xs,
+    paddingVertical: Space.sm,
     paddingHorizontal: Space.xs },
   actionLabel: {
     fontFamily: Typography.family.semibold,

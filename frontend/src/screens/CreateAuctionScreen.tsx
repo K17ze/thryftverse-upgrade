@@ -892,7 +892,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: Typography.family.medium,
       color: colors.textMuted,
-      marginTop: 1,
+      marginTop: Space.xxs,
     },
     headerRightPlaceholder: {
       width: Control.hit - 4,
@@ -966,7 +966,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 1,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     sectionHeading: {
       fontSize: TypographyV2.sectionTitle.size,
@@ -977,7 +977,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.regular,
       color: colors.textMuted,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     headingWithBadge: {
       flexDirection: 'row',
@@ -987,9 +987,9 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     confidentialPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 3,
+      gap: Space.xs,
       paddingHorizontal: Space.xs + 2,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       backgroundColor: colors.brandSubtle,
     },
@@ -1029,7 +1029,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       right: 4,
       backgroundColor: colors.mediaOverlayScrim,
       borderRadius: Radius.sm,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       alignItems: 'center',
     },
     pieceConditionText: {
@@ -1065,8 +1065,8 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     switchPieceBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      paddingVertical: 4,
+      gap: Space.xs,
+      paddingVertical: Space.xs,
     },
     switchPieceText: {
       fontSize: TypographyV2.meta.size,
@@ -1122,7 +1122,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontFamily: Typography.family.bold,
       color: colors.textSecondary,
       fontVariant: ['tabular-nums'],
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     pickerItemCheck: {
       position: 'absolute',
@@ -1277,11 +1277,11 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.medium,
       color: colors.brand,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     recapEditBtn: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 4,
+      paddingVertical: Space.xs,
     },
     recapEditText: {
       fontSize: TypographyV2.meta.size - 1,
@@ -1306,7 +1306,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       alignItems: 'center',
       gap: Space.xs,
       marginTop: Space.xs,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
     },
     izeConversionText: {
       fontSize: TypographyV2.meta.size - 1,
@@ -1328,7 +1328,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     },
     presetChip: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 4,
+      paddingVertical: Space.xs,
       borderRadius: Radius.sm,
       backgroundColor: colors.surface,
       borderWidth: 1,
@@ -1341,7 +1341,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     },
     presetChipClear: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 4,
+      paddingVertical: Space.xs,
       borderRadius: Radius.sm,
       backgroundColor: 'transparent',
     },
@@ -1370,14 +1370,14 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: Typography.family.regular,
       color: colors.textMuted,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     switchTrack: {
       width: 48,
       height: 28,
       borderRadius: Radius.full,
       backgroundColor: colors.border,
-      padding: 2,
+      padding: Space.xxs,
       justifyContent: 'center',
     },
     switchTrackActive: {
@@ -1414,7 +1414,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
       letterSpacing: 1,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     settlementRow: {
       flexDirection: 'row',
@@ -1463,7 +1463,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     dockBackBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: Space.xs,
       paddingHorizontal: Space.md,
       paddingVertical: Space.smMd,
       borderRadius: Radius.md,
@@ -1522,7 +1522,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.medium,
       color: colors.brand,
-      marginTop: 2,
+      marginTop: Space.xxs,
       marginBottom: Space.md,
     },
     resultImage: {

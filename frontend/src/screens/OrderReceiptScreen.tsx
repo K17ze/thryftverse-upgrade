@@ -182,7 +182,7 @@ export default function OrderReceiptScreen() {
           {/* Receipt header skeleton */}
           <SkeletonLoader width={100} height={12} borderRadius={Radius.sm} />
           <SkeletonLoader width={140} height={20} borderRadius={Radius.lg} style={{ marginTop: Space.sm }} />
-          <SkeletonLoader width="80%" height={14} borderRadius={Radius.md} style={{ marginTop: 6 }} />
+          <SkeletonLoader width="80%" height={14} borderRadius={Radius.md} style={{ marginTop: Space.sm }} />
           {/* Item row skeleton */}
           <View style={styles.skeletonItemRow}>
             <SkeletonLoader width={56} height={56} borderRadius={Radius.md} />
@@ -215,7 +215,7 @@ export default function OrderReceiptScreen() {
         <View style={styles.errorContainer}>
           <AppIcon name={isOffline ? 'cloud-offline-outline' : 'alert-circle-outline'} size={IconSize.hero} color="textMuted" />
           <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={2}>{isOffline ? 'You are offline' : 'Receipt could not be loaded'}</Text>
-          {!isOffline && <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: 4 }]} maxFontSizeMultiplier={2}>Check your connection and try again.</Text>}
+          {!isOffline && <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>Check your connection and try again.</Text>}
           <Pressable style={({ pressed }) => [styles.retryBtn, themed.retryBtn, pressed && styles.retryBtnPressed]} onPress={() => { setLoadError(null); setIsLoading(true); void fetchOrder(); }} accessibilityRole="button" accessibilityLabel="Retry">
             <Text style={[styles.retryBtnText, themed.retryBtnText]} maxFontSizeMultiplier={2}>Retry</Text>
           </Pressable>
@@ -236,7 +236,7 @@ export default function OrderReceiptScreen() {
         <View style={styles.errorContainer}>
           <AppIcon name="document-text-outline" size={IconSize.hero} color="textMuted" />
           <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={2}>Order not found</Text>
-          <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: 4 }]} maxFontSizeMultiplier={2}>This order may have been removed or is no longer available.</Text>
+          <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>This order may have been removed or is no longer available.</Text>
         </View>
       </View>
     );

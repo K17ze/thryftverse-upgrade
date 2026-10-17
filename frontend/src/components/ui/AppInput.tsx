@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8 },
+    gap: Space.sm },
   inputWrapDisabled: {
     opacity: 0.6 },
   prefixText: {
@@ -295,14 +295,14 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    paddingVertical: 10 },
+    paddingVertical: Space.smMd },
   helperText: {
-    marginTop: 7,
+    marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily },
   errorText: {
-    marginTop: 7,
+    marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily } });
@@ -323,7 +323,7 @@ const sectionStyles = StyleSheet.create({
   inputRowDisabled: {
     opacity: 0.55 },
   leftIcon: {
-    marginRight: 2 },
+    marginRight: Space.xxs },
   prefixText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -334,14 +334,14 @@ const sectionStyles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    paddingVertical: 14,
+    paddingVertical: Space.md,
     textAlignVertical: 'center' },
   inputMultiline: {
     textAlignVertical: 'top',
-    paddingTop: 14,
-    paddingBottom: 14 },
+    paddingTop: Space.md,
+    paddingBottom: Space.md },
   trailingNode: {
-    marginLeft: 2 },
+    marginLeft: Space.xxs },
   helperText: {
     marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,

@@ -244,7 +244,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.background,
     position: 'relative' },
   segment: {
-    paddingVertical: 10,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md },
   segmentLabel: {
     fontSize: TypographyV2.captionElevated.size,

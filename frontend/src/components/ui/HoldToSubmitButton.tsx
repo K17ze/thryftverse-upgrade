@@ -25,6 +25,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Ionicons } from '@expo/vector-icons';
+import { Space } from '../../../../../theme/designTokens';
 
 const HOLD_DURATION_MS = 600;
 
@@ -169,7 +170,7 @@ const styles = StyleSheet.create({
   content: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8 },
+    gap: Space.sm },
   label: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

@@ -261,9 +261,9 @@ const styles = StyleSheet.create({
   movePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xs,
     paddingHorizontal: Space.xs + 1,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   movePillText: {

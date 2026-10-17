@@ -296,7 +296,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.sm,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   total: {
     fontSize: TypographyV2.priceList.size,
@@ -320,10 +320,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     color: colors.textMuted,
-    marginTop: 1,
+    marginTop: Space.xxs,
   },
   chevron: {
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   nextActionRow: {
     flexDirection: 'row',

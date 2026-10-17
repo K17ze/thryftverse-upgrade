@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'flex-start',
     marginHorizontal: Space.sm,
-    gap: 2,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.screenTitle.size,

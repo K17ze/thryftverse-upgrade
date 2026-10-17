@@ -46,7 +46,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
     paddingVertical: Space.xs,
     borderRadius: Radius.full,
     alignSelf: 'flex-start',

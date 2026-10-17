@@ -3,6 +3,7 @@ import { StyleSheet, View, Text, Pressable, StyleProp, ViewStyle } from 'react-n
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography, Radius, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Space } from '../../../../../theme/designTokens';
 
 export interface NativeSegmentedControlOption<T extends string> {
   value: T;
@@ -55,12 +56,12 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.lg,
-    padding: 3,
-    gap: 2 },
+    padding: Space.xs,
+    gap: Space.xxs },
   option: {
     flex: 1,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.smMd,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center' },

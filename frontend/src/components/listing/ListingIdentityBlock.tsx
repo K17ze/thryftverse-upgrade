@@ -62,7 +62,7 @@ function createStyles(colors: ThemeColors) {
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 10 },
+    gap: Space.smMd },
   price: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,

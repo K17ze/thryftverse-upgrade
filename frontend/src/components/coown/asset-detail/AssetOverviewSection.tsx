@@ -469,7 +469,7 @@ const styles = StyleSheet.create({
   chartSubHeading: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.regular,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   chartSubHeadingStrong: {
     fontFamily: FontFamily.semibold,
@@ -478,12 +478,12 @@ const styles = StyleSheet.create({
   chartStaleLine: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.medium,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xs,
   },
   linkText: {
     fontSize: TypographyV2.meta.size,
@@ -501,14 +501,14 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.label.fontFamily,
     letterSpacing: TypographyV2.label.letterSpacing,
     textTransform: 'uppercase',
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   chartWrapper: {
     marginVertical: Space.xs,
   },
   sparseChartBlock: {
     paddingVertical: Space.md,
-    gap: 4,
+    gap: Space.xs,
   },
   sparseChartTitle: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
   },
   retryBtnText: {
     fontSize: TypographyV2.meta.size,
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   valuationMetaCol: {
     flex: 1,
     alignItems: 'flex-end',
-    gap: 2,
+    gap: Space.xxs,
   },
   valuationMetaLine: {
     fontSize: TypographyV2.meta.size,
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     minHeight: 44,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   ownLinkText: {
     fontSize: TypographyV2.body.size,

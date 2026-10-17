@@ -50,18 +50,18 @@ export function ControlledAppInput({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: {
-    marginBottom: 12 },
+    marginBottom: Space.smMd },
   label: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    marginBottom: 6 },
+    marginBottom: Space.sm },
   input: {
     borderWidth: Stroke.standard,
     borderColor: colors.border,
     borderRadius: Radius.lg,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smMd,
     fontSize: TypographyV2.bodyStrong.size,
     color: colors.textPrimary,
     fontFamily: TypographyV2.bodyStrong.fontFamily },

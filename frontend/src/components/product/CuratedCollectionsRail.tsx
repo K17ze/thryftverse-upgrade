@@ -254,7 +254,7 @@ function createStyles(colors: ThemeColors) {
     left: Space.sm,
     bottom: Space.sm,
     paddingHorizontal: Space.xs,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
     backgroundColor: colors.overlay },
   cardItemCountBadgeText: {

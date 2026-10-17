@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: Radius.sm,
-    marginLeft: 2,
+    marginLeft: Space.xxs,
   },
 });

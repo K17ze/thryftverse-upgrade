@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 1,
+    marginTop: Space.xxs,
     textAlign: 'center' },
   rightSlot: {
     minWidth: Control.hit,

@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
     letterSpacing: TypographyV2.body.letterSpacing },
   subtitle: {
-    marginTop: 1,
+    marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,

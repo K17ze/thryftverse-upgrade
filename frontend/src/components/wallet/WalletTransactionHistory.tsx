@@ -258,7 +258,7 @@ function createStyles(colors: ThemeColors) {
       minHeight: 56 },
     txContent: {
       flex: 1,
-      gap: 2 },
+      gap: Space.xxs },
     // Labels use captionElevated per spec — clear, scannable metadata
     txLabel: {
       fontSize: TypographyV2.meta.size,
@@ -306,7 +306,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full },
     skeletonContent: {
       flex: 1,
-      gap: 4 },
+      gap: Space.xs },
     skeletonLine: {
       height: 14,
       borderRadius: Radius.sm } });

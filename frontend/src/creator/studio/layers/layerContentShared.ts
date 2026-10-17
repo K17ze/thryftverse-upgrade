@@ -31,7 +31,7 @@ export const mediaStyles = StyleSheet.create({
     left: Space.xs,
     borderRadius: Radius.sm,
     paddingHorizontal: Space.xs,
-    paddingVertical: 2 } });
+    paddingVertical: Space.xxs } });
 
 export function createOverlayStyles(colors: ThemeColors) {
   return StyleSheet.create({
@@ -48,7 +48,7 @@ export function createOverlayStyles(colors: ThemeColors) {
     overlayRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: Space.xs,
     },
     overlayLabel: {
       color: colors.textPrimary,
@@ -110,11 +110,11 @@ export function createOverlayStyles(colors: ThemeColors) {
     overlayTimerBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
+      gap: Space.xxs,
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
     },
     overlayInputAffordance: {
       flexDirection: 'row',

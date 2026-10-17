@@ -82,7 +82,7 @@ export function createStyles(colors: ThemeColors, thumbSize: number) {
     albumRowTextCol: {
       flex: 1,
       flexDirection: 'column',
-      gap: 1 },
+      gap: Space.xxs },
     albumRowText: {
       fontFamily: Typography.family.medium,
       fontSize: TypographyV2.bodyStrong.size },
@@ -129,10 +129,10 @@ export function createStyles(colors: ThemeColors, thumbSize: number) {
       left: Space.xs,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
+      gap: Space.xxs,
       backgroundColor: colors.mediaOverlayScrim,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm },
     mediaGridDuration: {
       color: colors.scrimTextPrimary,

@@ -834,7 +834,7 @@ function createSheetStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     decisionNet: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

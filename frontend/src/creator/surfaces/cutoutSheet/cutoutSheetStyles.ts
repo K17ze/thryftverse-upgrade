@@ -40,7 +40,7 @@ export const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     textAlign: 'center',
-    paddingBottom: 4 },
+    paddingBottom: Space.xs },
   canvasArea: {
     alignItems: 'center',
     paddingVertical: Space.sm },
@@ -74,9 +74,9 @@ export const styles = StyleSheet.create({
     paddingVertical: Space.md },
   toolBtn: {
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 20,
-    paddingVertical: 10 },
+    gap: Space.xs,
+    paddingHorizontal: Space.lg,
+    paddingVertical: Space.smMd },
   toolLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },

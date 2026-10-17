@@ -292,7 +292,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     left: 0,
     right: 0,
     padding: Space.md + 4,
-    gap: 5 },
+    gap: Space.xs },
   brand: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
@@ -320,7 +320,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   belowBody: {
     paddingTop: Space.md - 2,
     paddingHorizontal: Space.xxs,
-    gap: 5 },
+    gap: Space.xs },
   belowBrand: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,

@@ -6,6 +6,7 @@ import { Radius, Elevation, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { Space } from '../../../../../../theme/designTokens';
 
 // ── Music layer content ────────────────────────────────────────────
 // Music sticker: album art + track name + artist.
@@ -17,9 +18,9 @@ export function MusicLayerContent({ layer }: { layer: Extract<CreatorLayer, { ty
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
+        gap: Space.smMd,
+        paddingHorizontal: Space.smMd,
+        paddingVertical: Space.smMd,
         borderRadius: Radius.lg,
         backgroundColor: colors.mediaOverlayScrim,
         minWidth: 160,
@@ -52,7 +53,7 @@ export function MusicLayerContent({ layer }: { layer: Extract<CreatorLayer, { ty
           <Ionicons name="musical-notes" size={IconGrammar.metadata} color="rgba(201,164,106,0.8)" aria-hidden={true} />
         </View>
       )}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: Space.xxs }}>
         <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.caption.size, color: colors.scrimTextPrimary }} numberOfLines={1}>
           {payload.trackName}
         </Text>

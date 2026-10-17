@@ -488,7 +488,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.surfaceAlt },
   activityContent: {
     flex: 1,
-    gap: 4 },
+    gap: Space.xs },
   activityHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -513,7 +513,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: 2,
+    marginTop: Space.xxs,
     fontVariant: ['tabular-nums'] },
   activityMetaAccent: {
     color: colors.dangerText,
@@ -521,7 +521,7 @@ function createStyles(colors: ThemeColors) {
   activityAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4 },
+    gap: Space.xs },
   activityActionText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -534,7 +534,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm },
   trendingItem: {
     width: 140,
-    gap: 4 },
+    gap: Space.xs },
   trendingImage: {
     width: 140,
     height: 180,

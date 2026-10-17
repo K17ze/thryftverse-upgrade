@@ -152,7 +152,7 @@ export function AppSegmentControl<T extends string>({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 2,
+    gap: Space.xxs,
     padding: 3,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth },

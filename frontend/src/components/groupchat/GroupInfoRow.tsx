@@ -111,7 +111,7 @@ const createRowStyles = (colors: ThemeColors) =>
     },
     copyCol: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     label: {
       fontSize: TypographyV2.body.size,
@@ -128,7 +128,7 @@ const createRowStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
-      marginRight: 4,
+      marginRight: Space.xs,
     },
     divider: {
       height: StyleSheet.hairlineWidth,

@@ -880,7 +880,7 @@ const styles = StyleSheet.create({
   // ── Flat depth notice — left-aligned text, no centered icon box ──
   depthNoticeBlock: {
     paddingVertical: Space.md,
-    gap: 4,
+    gap: Space.xs,
   },
   depthNoticeTitle: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -1069,7 +1069,7 @@ const styles = StyleSheet.create({
   },
   topOfBookSide: {
     flexDirection: 'column',
-    gap: 2,
+    gap: Space.xxs,
     flex: 1,
   },
   topOfBookAskSide: {
@@ -1078,7 +1078,7 @@ const styles = StyleSheet.create({
   topOfBookSpread: {
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     flex: 1,
   },
   topOfBookLabel: {
@@ -1157,7 +1157,7 @@ const styles = StyleSheet.create({
   },
   cancelLink: {
     paddingHorizontal: Space.xs,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
   },
   cancelLinkText: {
     fontSize: TypographyV2.caption.size,

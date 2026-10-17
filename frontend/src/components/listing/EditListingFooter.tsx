@@ -171,7 +171,7 @@ function createStyles(colors: ThemeColors) {
   feedbackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Space.sm,
     paddingBottom: Space.sm },
   feedbackText: {
     flex: 1,

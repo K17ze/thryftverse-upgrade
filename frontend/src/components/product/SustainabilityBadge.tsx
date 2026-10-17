@@ -204,8 +204,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   compactChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
+    gap: Space.xs,
+    paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
     borderRadius: Radius.md },
   compactChipOnMedia: {
@@ -230,9 +230,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   gradeChipLarge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: Space.xs,
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.sm,
     borderRadius: Radius.md },
   gradeChipLabel: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -252,7 +252,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     letterSpacing: -0.2,
-    marginTop: 1 },
+    marginTop: Space.xxs },
   summary: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -299,7 +299,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: Space.xxs,
     paddingVertical: Space.xs },
   statDivider: {
     width: Stroke.hairline,

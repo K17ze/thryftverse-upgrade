@@ -460,7 +460,7 @@ const createStyles = (colors: ThemeColors) =>
     likesRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 3,
+      gap: Space.xs,
       marginTop: Space.xxs },
     likesText: {
       fontSize: TypographyV2.meta.size,

@@ -173,7 +173,7 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
   return (
     <View
       style={[
-        textStyles.container, { paddingHorizontal: 10 * unitScale, paddingVertical: 6 * unitScale },
+        textStyles.container, { paddingHorizontal: Space.smMd * unitScale, paddingVertical: Space.sm * unitScale },
         { opacity: payload.opacity ?? 1 },
         payload.background
           ? {

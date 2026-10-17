@@ -101,7 +101,7 @@ function createStyles(colors: ThemeColors) {
       minHeight: 56 },
     content: {
       flex: 1,
-      gap: 2 },
+      gap: Space.xxs },
     label: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
@@ -116,7 +116,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted },
     amountColumn: {
       alignItems: 'flex-end',
-      gap: 1 },
+      gap: Space.xxs },
     // Amounts use priceList with tabular-nums — financial numerics
     amount: {
       fontSize: TypographyV2.priceList.size,

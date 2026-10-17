@@ -185,8 +185,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: 2,
-    marginLeft: 20,
+    marginTop: Space.xxs,
+    marginLeft: Space.lg,
     lineHeight: TypographyV2.meta.lineHeight },
   rowContainer: {
     flexDirection: 'row',

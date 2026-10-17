@@ -230,9 +230,9 @@ const styles = StyleSheet.create({
   staleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    gap: Space.xs,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -258,9 +258,9 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   chipText: {

@@ -15,23 +15,23 @@ export const lookComposerStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: 10,
-    paddingTop: 50,
+    paddingVertical: Space.smMd,
+    paddingTop: Space.xxl,
     borderLeftWidth: 3 },
   recoveryText: {
     flex: 1,
     fontSize: TypographyV2.body.size,
-    marginLeft: 8 },
+    marginLeft: Space.sm },
   recoveryBtn: {
     borderRadius: Radius.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 6 },
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm },
   recoveryBtnText: {
     fontSize: TypographyV2.body.size,
     fontWeight: '600' },
   recoveryDismiss: {
-    padding: 8,
-    marginLeft: 4 },
+    padding: Space.sm,
+    marginLeft: Space.xs },
   // ── Canvas stage ──
   canvasStage: {
     ...StyleSheet.absoluteFill },

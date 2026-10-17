@@ -846,9 +846,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textPrimary,
     letterSpacing: -0.2 },
   peekActionsRow: {
-    marginTop: 14,
+    marginTop: Space.md,
     flexDirection: 'row',
-    gap: 10 },
+    gap: Space.smMd },
   // Quiet secondary affordance under the action row — icon + text row,
   // same idiom as the discovery feed-control sheet rows.
   peekSearchRow: {

@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,

@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   sidePill: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   sideText: {
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   totalCaption: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   totalValue: {
     fontSize: TypographyV2.priceHero.size,

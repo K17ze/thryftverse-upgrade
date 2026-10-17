@@ -85,9 +85,9 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     categoryPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: Space.xs,
       paddingHorizontal: Space.smMd,
-      paddingVertical: 6,
+      paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: 'transparent',
       borderWidth: StyleSheet.hairlineWidth,
@@ -216,7 +216,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       paddingHorizontal: DISCOVERY_GRID_PADDING,
       paddingTop: Space.sm,
       paddingBottom: Space.xs,
-      gap: 2 },
+      gap: Space.xxs },
     resultsMetaText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
@@ -276,7 +276,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       justifyContent: 'center' },
     peopleInfo: {
       flex: 1,
-      gap: 2 },
+      gap: Space.xxs },
     peopleName: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,

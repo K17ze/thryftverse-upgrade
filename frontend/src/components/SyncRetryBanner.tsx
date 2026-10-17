@@ -89,11 +89,11 @@ function createStyles(colors: ThemeColors) {
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       backgroundColor: colors.surfaceAlt,
-      paddingHorizontal: 10,
+      paddingHorizontal: Space.smMd,
       paddingVertical: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8 },
+      gap: Space.sm },
     message: {
       flex: 1,
       paddingVertical: Space.sm,
@@ -107,7 +107,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-      paddingHorizontal: 10,
+      paddingHorizontal: Space.smMd,
       paddingVertical: Space.sm },
     actionText: {
       color: colors.textPrimary,

@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   },
   badge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   badgeText: {
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   // Appraisal
   appraisalValueRow: {

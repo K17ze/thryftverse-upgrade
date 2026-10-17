@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.metaCopy.letterSpacing,
   },
   riskRow: {
-    gap: 2,
+    gap: Space.xxs,
   },
   riskTitle: {
     fontSize: TypographyV2.body.size,
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
   docChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     paddingVertical: 6,
     paddingHorizontal: 10,
     minHeight: 32,

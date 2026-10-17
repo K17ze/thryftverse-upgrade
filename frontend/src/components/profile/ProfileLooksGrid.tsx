@@ -191,7 +191,7 @@ function createStyles(colors: ThemeColors) {
     textAlign: 'center' },
   retryBtn: {
     marginTop: Space.xs,
-    paddingHorizontal: 20,
+    paddingHorizontal: Space.lg,
     paddingVertical: Space.sm,
     backgroundColor: colors.brand,
     borderRadius: Radius.xl },
@@ -201,7 +201,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textInverse },
   createBtn: {
     marginTop: Space.xs,
-    paddingHorizontal: 20,
+    paddingHorizontal: Space.lg,
     paddingVertical: Space.sm,
     backgroundColor: colors.brand,
     borderRadius: Radius.xl },

@@ -174,7 +174,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.lg,
     paddingTop: Space.xl,
     paddingBottom: Space.lg,
-    gap: 6,
+    gap: Space.sm,
   },
   eyebrow: {
     fontSize: TypographyV2.label.size,
@@ -188,12 +188,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.display.lineHeight,
     letterSpacing: -0.5,
     color: colors.scrimTextPrimary,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   heroMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.sm,
     flexWrap: 'wrap',
     marginBottom: Space.xs,
   },

@@ -8,6 +8,7 @@ import { PressScale } from '../shared/CreatorAnimations';
 import type { useHaptic } from '../../hooks/useHaptic';
 import { Motion } from '../../theme/motionTokens';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
+import { Space } from '../../../../../theme/designTokens';
 
 function humanizePublishError(error: string): string {
   if (!error || /\b[45]\d{2}\b/.test(error) || /error[: ]|exception|abort|failed to fetch|network request failed/i.test(error)) {
@@ -293,7 +294,7 @@ export function UnknownOutcomeView({
         scale={0.97}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Ionicons name="refresh-outline" size={IconGrammar.metadata} color={colors.textInverse} style={{ marginRight: 6 }} aria-hidden={true} />
+        <Ionicons name="refresh-outline" size={IconGrammar.metadata} color={colors.textInverse} style={{ marginRight: Space.sm }} aria-hidden={true} />
         <Text style={localStyles.retryBtnText}>{isChecking ? 'Checking…' : checkLabel}</Text>
       </PressScale>
     </Reanimated.View>

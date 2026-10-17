@@ -404,7 +404,7 @@ function createStyles(colors: any, drawerHeight: number) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    paddingVertical: 20 },
+    paddingVertical: Space.lg },
   expiryRow: {
     flexDirection: 'row',
     gap: Space.sm },
@@ -414,7 +414,7 @@ function createStyles(colors: any, drawerHeight: number) {
     borderWidth: Stroke.standard,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingVertical: 10,
+    paddingVertical: Space.smMd,
     alignItems: 'center' },
   expiryPillActive: {
     borderColor: colors.brand,
@@ -449,7 +449,7 @@ function createStyles(colors: any, drawerHeight: number) {
     gap: Space.sm,
     backgroundColor: colors.brand,
     borderRadius: Radius.xl,
-    paddingVertical: 14,
+    paddingVertical: Space.md,
     marginTop: Space.sm },
   publishBtnDisabled: {
     opacity: 0.6 },

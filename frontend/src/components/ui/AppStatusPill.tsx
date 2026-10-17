@@ -214,13 +214,13 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4 },
+    gap: Space.xs },
   pillSizeSm: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs },
   pillSizeMd: {
-    paddingHorizontal: 10,
-    paddingVertical: 6 },
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.sm },
   pillLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -232,8 +232,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs + 2,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.sm,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     alignSelf: 'flex-start' },

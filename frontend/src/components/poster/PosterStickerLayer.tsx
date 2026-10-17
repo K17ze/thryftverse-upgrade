@@ -882,16 +882,16 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     borderRadius: Radius.md,
     paddingHorizontal: Space.sm + 2,
     paddingVertical: Space.sm,
-    gap: 2 },
+    gap: Space.xxs },
   listingImage: {
     width: 56,
     height: 56,
     borderRadius: Radius.sm,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   listingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4 },
+    gap: Space.xs },
   listingTitle: {
     color: colors.scrimTextPrimary,
     fontFamily: Typography.family.semibold,
@@ -903,7 +903,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   lookWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,
     paddingHorizontal: Space.sm + 2,
@@ -917,7 +917,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    gap: 6,
+    gap: Space.sm,
     minWidth: 160 },
   voteQuestion: {
     color: colors.scrimTextPrimary,
@@ -927,7 +927,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   voteOption: {
     backgroundColor: colors.glassBorder,
     borderRadius: Radius.full,
-    paddingVertical: 6,
+    paddingVertical: Space.sm,
     paddingHorizontal: Space.sm,
     alignItems: 'center' },
   voteOptionText: {
@@ -940,7 +940,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     borderRadius: Radius.lg,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    gap: 6,
+    gap: Space.sm,
     minWidth: 160,
     ...Elevation.modal },
   pollQuestion: {
@@ -954,7 +954,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     borderRadius: Radius.lg,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    gap: 6,
+    gap: Space.sm,
     minWidth: 160,
     ...Elevation.modal },
   quizQuestion: {
@@ -983,7 +983,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     ...Elevation.modal },
   countdownLabel: {
     color: colors.scrimTextSecondary,

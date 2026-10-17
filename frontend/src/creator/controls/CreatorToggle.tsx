@@ -29,6 +29,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { Space } from '../../../../../theme/designTokens';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -160,7 +161,7 @@ export function CreatorToggle({
 const styles = StyleSheet.create({
   track: {
     justifyContent: 'center',
-    padding: 1,
+    padding: Space.xxs,
   },
   thumb: {},
 });

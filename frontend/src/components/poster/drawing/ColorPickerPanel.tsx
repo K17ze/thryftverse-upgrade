@@ -31,14 +31,14 @@ import { hslToHex, isLightColor, type HSL } from '../shared/colorUtils';
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     customColorWrap: {
-      gap: 12,
-      paddingTop: 4,
+      gap: Space.smMd,
+      paddingTop: Space.xs,
     },
     customColorHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingBottom: 4,
+      paddingBottom: Space.xs,
     },
     customColorTitle: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -60,8 +60,8 @@ function createStyles(colors: ThemeColors) {
       alignSelf: 'center',
       borderRadius: Radius.full,
       paddingHorizontal: 40,
-      paddingVertical: 12,
-      marginTop: 4,
+      paddingVertical: Space.smMd,
+      marginTop: Space.xs,
     },
     applyCustomText: {
       color: colors.textInverse,

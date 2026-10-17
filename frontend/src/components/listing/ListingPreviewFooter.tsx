@@ -71,8 +71,8 @@ function createStyles(colors: ThemeColors) {
   secondaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 12,
+    gap: Space.xs,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,

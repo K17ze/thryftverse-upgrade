@@ -57,7 +57,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
   if (hasHotspot) {
     return (
       <View
-        style={[o.overlayPill, { borderRadius: Radius.full, paddingHorizontal: Space.smMd, paddingVertical: 6, gap: 6 }]}
+        style={[o.overlayPill, { borderRadius: Radius.full, paddingHorizontal: Space.smMd, paddingVertical: Space.sm, gap: Space.sm }]}
         accessibilityLabel={`Listing hotspot, ${payload.hotspotLabel}${payload.snapshotPriceGbp !== undefined ? `, ${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}` : ''}`}
         accessibilityHint="Opens the linked listing when published"
         accessibilityRole="link"
@@ -115,14 +115,14 @@ const productImageStyles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.55)',
     paddingHorizontal: Space.xs,
     paddingVertical: Space.xs,
-    gap: 1,
+    gap: Space.xxs,
   },
   soldBadge: {
     position: 'absolute',
     top: Space.sm,
     right: Space.sm,
     borderRadius: Radius.sm,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
   },
 });

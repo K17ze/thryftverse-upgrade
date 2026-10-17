@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
   roleBadge: {
     borderWidth: Stroke.standard,
     borderRadius: Radius.sm,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxs,
   },
   roleBadgeText: {
     fontSize: TypographyV2.label.size,
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   handle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.medium,
-    marginTop: 1,
+    marginTop: Space.xxs,
   },
   chevron: {
     marginLeft: Space.xs,

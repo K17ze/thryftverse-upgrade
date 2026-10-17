@@ -210,7 +210,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   contentButton: {
     paddingTop: Space.sm,
-    gap: 2,
+    gap: Space.xxs,
     minHeight: 80,
   },
   category: {
@@ -238,13 +238,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   progressTrack: {
     height: 3,
     borderRadius: Radius.full,
     overflow: 'hidden',
-    marginTop: 4,
+    marginTop: Space.xs,
   },
   progressFill: {
     height: '100%',

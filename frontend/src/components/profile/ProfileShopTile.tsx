@@ -154,7 +154,7 @@ function createStyles(colors: ThemeColors) {
     ...GlyphShadow.label,
     textShadowColor: colors.shadow },
   gridPrice: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textPrimary, marginTop: Space.xs + 1, fontVariant: ['tabular-nums'] as ['tabular-nums'] },
-  gridBrand: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, marginTop: 1 } });
+  gridBrand: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, marginTop: Space.xxs } });
 }
 
 export { ProfileShopTile };

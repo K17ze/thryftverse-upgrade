@@ -215,11 +215,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: Space.smMd,
     paddingBottom: Space.sm },
   topRightControls: {
     flexDirection: 'row',
-    gap: 8 },
+    gap: Space.sm },
   // Top bar buttons — transparent 44pt targets
   topIconBtn: {
     width: 44,
@@ -258,7 +258,7 @@ export const styles = StyleSheet.create({
   stagingThumbVideo: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2 },
+    gap: Space.xxs },
   stagingThumbDuration: {
     fontSize: Typography.size.micro,
     fontFamily: Typography.family.medium },
@@ -282,8 +282,8 @@ export const styles = StyleSheet.create({
   stagingDoneBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
+    gap: Space.xs,
+    paddingHorizontal: Space.smMd,
     height: 36,
     borderRadius: Radius.full,
     // backgroundColor applied inline via colors.scrimTextTertiary
@@ -347,7 +347,7 @@ export const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'] },
   // Muted recording indicator — mic-off icon shown when recording without audio
   mutedIndicator: {
-    marginLeft: 2,
+    marginLeft: Space.xxs,
     opacity: 0.8 },
   // Quick-review overlay
   reviewOverlay: {
@@ -409,9 +409,9 @@ export const styles = StyleSheet.create({
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.sm,
     paddingHorizontal: Space.sm + 2,
-    paddingVertical: 6,
+    paddingVertical: Space.sm,
     borderRadius: Radius.full,
   },
   statusPillText: {

@@ -388,7 +388,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.body.fontFamily,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     list: {
       flexGrow: 0 },
     listContent: {
@@ -407,7 +407,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center' },
     rowText: {
       flex: 1,
-      gap: 1 },
+      gap: Space.xxs },
     rowLabel: {
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,

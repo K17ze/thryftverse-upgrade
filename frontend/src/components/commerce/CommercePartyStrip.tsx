@@ -213,7 +213,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   badgeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -233,7 +233,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   followBtn: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: Space.smMd,
     backgroundColor: colors.brand,
     borderRadius: Radius.md,
     alignItems: 'center',
@@ -249,7 +249,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   messageBtn: {
     flex: 1,
     flexDirection: 'row',
-    paddingVertical: 10,
+    paddingVertical: Space.smMd,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.md,
     alignItems: 'center',

@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   headerLeft: {
-    gap: 2,
+    gap: Space.xxs,
     flex: 1,
     minWidth: 0,
   },
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   priceBlock: {
-    gap: 4,
+    gap: Space.xs,
   },
   priceLabel: {
     fontSize: TypographyV2.meta.size,
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: Space.sm,
   },
   priceValue: {
     fontSize: TypographyV2.priceHero.size,
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Space.xs,
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
   },
   statLabel: {
     fontSize: TypographyV2.meta.size,
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   allocationBlock: {
-    gap: 6,
+    gap: Space.sm,
   },
   allocationHeader: {
     flexDirection: 'row',
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     gap: Space.lg,
   },
   viewerStat: {
-    gap: 2,
+    gap: Space.xxs,
   },
   viewerStatLabel: {
     fontSize: TypographyV2.meta.size,
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   footerItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
   },
   footerText: {
     fontSize: TypographyV2.meta.size,
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
   },
   rightsBadge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   rightsBadgeText: {
@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
     gap: Space.md,
   },
   viewerStatCol: {
-    gap: 2,
+    gap: Space.xxs,
     minWidth: 80,
   },
   viewerOwnershipRow: {

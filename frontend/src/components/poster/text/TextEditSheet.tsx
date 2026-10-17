@@ -409,15 +409,15 @@ function createStyles(colors: ThemeColors) {
       borderTopLeftRadius: Radius.xxl,
       borderTopRightRadius: Radius.xxl,
       paddingHorizontal: Space.md,
-      paddingTop: 14,
-      paddingBottom: 28,
-      gap: 12,
+      paddingTop: Space.md,
+      paddingBottom: Space.xl,
+      gap: Space.smMd,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.glassBorder },
     fontRow: {
       flexDirection: 'row',
-      gap: 8,
-      paddingBottom: 2 },
+      gap: Space.sm,
+      paddingBottom: Space.xxs },
     fontPill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -437,8 +437,8 @@ function createStyles(colors: ThemeColors) {
     colorRow: {
       flexDirection: 'row',
       gap: 10,
-      paddingBottom: 2,
-      paddingTop: 2 },
+      paddingBottom: Space.xxs,
+      paddingTop: Space.xxs },
     colorOrb: {
       width: 32,
       height: 32,
@@ -466,7 +466,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: 2 },
+      paddingVertical: Space.xxs },
     toggleLabel: {
       color: colors.textSecondary,
       fontSize: TypographyV2.body.size,
@@ -484,8 +484,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 12,
-      paddingTop: 2 },
+      gap: Space.smMd,
+      paddingTop: Space.xxs },
     alignGroup: {
       flexDirection: 'row',
       gap: 6 },
@@ -538,8 +538,8 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.brand,
       borderRadius: Radius.full,
       paddingHorizontal: 40,
-      paddingVertical: 12,
-      marginTop: 2 },
+      paddingVertical: Space.smMd,
+      marginTop: Space.xxs },
     doneBtnText: {
       color: colors.textInverse,
       fontSize: TypographyV2.bodyStrong.size,

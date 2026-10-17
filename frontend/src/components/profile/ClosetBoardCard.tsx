@@ -183,7 +183,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     },
     textContainer: {
       paddingTop: Space.xs + 2,
-      paddingHorizontal: 2,
+      paddingHorizontal: Space.xxs,
     },
     titleRow: {
       flexDirection: 'row',
@@ -201,12 +201,12 @@ function createStyles(colors: ThemeColors, cardW: number) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs / 2 + 1,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     privateMetaWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 3,
+      gap: Space.xs,
     },
     meta: {
       fontFamily: TypographyV2.caption.fontFamily,

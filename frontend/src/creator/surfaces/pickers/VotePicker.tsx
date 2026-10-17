@@ -19,6 +19,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { withAlpha } from '../../../components/poster/shared/colorUtils';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { Space } from '../../../../../../theme/designTokens';
 
 // ── Vote Picker ────────────────────────────────────────────────────
 
@@ -107,7 +108,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             )}
           </View>
           {timerMs && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, alignSelf: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs, marginTop: Space.sm, alignSelf: 'center' }}>
               <Ionicons name="timer-outline" size={IconGrammar.badge} color={colors.textSecondary} aria-hidden={true} />
               <Text style={{ fontFamily: Typography.family.medium, fontSize: TypographyV2.meta.size, color: colors.textSecondary }}>
                 {timerMs >= 86400000 ? `${Math.floor(timerMs / 86400000)}d` : timerMs >= 3600000 ? `${Math.floor(timerMs / 3600000)}h` : `${Math.floor(timerMs / 60000)}m`}

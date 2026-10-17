@@ -442,7 +442,7 @@ function createStyles(colors: ThemeColors) {
     },
     taskInfo: {
       flex: 1,
-      gap: 1,
+      gap: Space.xxs,
     },
     taskTitle: {
       fontSize: TypographyV2.caption.size,

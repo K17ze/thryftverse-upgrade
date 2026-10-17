@@ -104,7 +104,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     right: 6,
     backgroundColor: colors.overlay,
     borderRadius: Radius.md,
-    paddingHorizontal: 6,
+    paddingHorizontal: Space.sm,
     paddingVertical: Space.xxs },
   taggedBadgeText: {
     color: colors.scrimTextPrimary,

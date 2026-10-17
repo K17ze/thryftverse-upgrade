@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   },
   versionBadge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   versionBadgeText: {
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   },
   tbcBadge: {
     paddingHorizontal: Space.xs + 2,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
   },
   tbcBadgeText: {
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   tbcDetail: {
-    gap: 2,
+    gap: Space.xxs,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs + 2,
     borderRadius: Radius.sm,

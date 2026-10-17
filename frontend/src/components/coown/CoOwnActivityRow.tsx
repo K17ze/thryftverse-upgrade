@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    gap: 4,
+    gap: Space.xs,
   },
   titleRow: {
     flexDirection: 'row',
@@ -213,8 +213,8 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   sidePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   sideText: {
@@ -231,11 +231,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   statusPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   statusText: {
@@ -265,9 +265,9 @@ const styles = StyleSheet.create({
   settlementPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    gap: Space.xs,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   settlementText: {

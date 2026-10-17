@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.priceList.size,
     fontFamily: TypographyV2.priceList.fontFamily,
     letterSpacing: -0.3,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   actionsScroll: {
     maxHeight: 300,

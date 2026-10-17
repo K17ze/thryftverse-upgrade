@@ -177,16 +177,16 @@ const styles = StyleSheet.create({
   // Matches MessageBubble bubbleColumn: maxWidth 78%, gap 3.
   bubbleColumn: {
     maxWidth: '78%',
-    gap: 3 },
+    gap: Space.xs },
   // Matches MessageBubble senderName: marginLeft Space.xs, marginBottom 2.
   senderName: {
     marginLeft: Space.xs,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   // Matches MessageBubble bubble: paddingHorizontal Space.sm + 2, paddingVertical Space.sm, gap 3.
   bubble: {
     borderRadius: Radius.lg,
     paddingHorizontal: Space.sm + 2,
     paddingVertical: Space.sm,
-    gap: 3,
+    gap: Space.xs,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent' } });

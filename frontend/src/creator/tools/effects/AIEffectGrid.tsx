@@ -353,7 +353,7 @@ function useGridStyles(colors: ThemeColors) {
         tab: {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 4,
+          gap: Space.xs,
           paddingHorizontal: Space.sm,
           height: 32,
           borderRadius: Radius.full,
@@ -379,7 +379,7 @@ function useGridStyles(colors: ThemeColors) {
           position: 'absolute',
           bottom: 18, // sits over the lower edge of the 92pt thumbnail
           paddingHorizontal: Space.xs,
-          paddingVertical: 1,
+          paddingVertical: Space.xxs,
           borderRadius: Radius.sm,
           alignSelf: 'center' } as ViewStyle,
         capBadgeText: {

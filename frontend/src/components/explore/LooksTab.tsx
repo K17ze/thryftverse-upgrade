@@ -589,7 +589,7 @@ function createStyles(colors: ThemeColors) {
     retryBtn: {
       marginTop: Space.sm,
       paddingHorizontal: Space.lg,
-      paddingVertical: 10,
+      paddingVertical: Space.smMd,
       backgroundColor: colors.brand,
       borderRadius: Radius.xxl },
     retryBtnText: {
@@ -603,7 +603,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md,
-      paddingVertical: 10,
+      paddingVertical: Space.smMd,
       marginBottom: Space.md,
       gap: Space.sm },
     refreshErrorText: {
@@ -682,7 +682,7 @@ function createStyles(colors: ThemeColors) {
     shoppableInline: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2 },
+      gap: Space.xxs },
     shoppableText: {
       color: colors.mediaOverlayText,
       fontSize: TypographyV2.meta.size,
@@ -705,7 +705,7 @@ function createStyles(colors: ThemeColors) {
       right: Space.xs + 2,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 3 },
+      gap: Space.xs },
     // Heart count — 11pt regular white. Uses mediaOverlayText (always white
     // in both themes) because the gradient scrim guarantees contrast; a
     // regular text token would render black-on-dark in dark mode.

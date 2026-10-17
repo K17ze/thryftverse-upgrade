@@ -447,7 +447,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 6,
+      marginBottom: Space.sm,
     },
     sliderLabel: {
       fontSize: TypographyV2.meta.size,

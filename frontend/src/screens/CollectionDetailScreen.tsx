@@ -483,7 +483,7 @@ function MoreLikeThisRow({
   return (
     <View style={{ marginTop: Space.xl, paddingBottom: Space.sm }}>
       <Text style={styles.moreTitle}>More like this</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xs + 2, paddingHorizontal: Space.md, paddingRight: 20 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xs + 2, paddingHorizontal: Space.md, paddingRight: Space.lg }}>
         {similarItems.map((item) => (
           <AnimatedPressable
             key={item.id}

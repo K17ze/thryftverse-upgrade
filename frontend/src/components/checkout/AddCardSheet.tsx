@@ -285,7 +285,7 @@ const createStyles = (themed: {
     color: themed.textPrimary,
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.body.size,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   boundaryText: {
     color: themed.textSecondary,
     fontFamily: Typography.family.regular,
@@ -304,7 +304,7 @@ const createStyles = (themed: {
     color: themed.textPrimary,
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.body.size,
-    marginBottom: 3 },
+    marginBottom: Space.xs },
   blockedText: {
     color: themed.textSecondary,
     fontFamily: Typography.family.regular,

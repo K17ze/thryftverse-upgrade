@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   },
   labelCol: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   labelRow: {
     flexDirection: 'row',
@@ -165,8 +165,8 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.body.letterSpacing,
   },
   recurringBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
   },
   recurringText: {
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.numericMeta.fontFamily,
     letterSpacing: TypographyV2.numericMeta.letterSpacing,
     fontVariant: ['tabular-nums'],
-    marginTop: 1,
+    marginTop: Space.xxs,
   },
 });
 

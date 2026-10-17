@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   demoPill: {
     borderRadius: Radius.full,
     paddingHorizontal: Space.xs + 2,
-    paddingVertical: 1,
+    paddingVertical: Space.xxs,
     borderWidth: StyleSheet.hairlineWidth,
     marginLeft: Space.xs },
   demoText: {

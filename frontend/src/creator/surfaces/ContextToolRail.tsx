@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     minWidth: BADGE_SIZE,
     height: BADGE_SIZE,
     borderRadius: BADGE_SIZE / 2,
-    paddingHorizontal: 3,
+    paddingHorizontal: Space.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },

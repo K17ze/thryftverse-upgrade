@@ -577,7 +577,7 @@ function createRowStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginTop: 1 },
+      marginTop: Space.xxs },
     shortcut: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

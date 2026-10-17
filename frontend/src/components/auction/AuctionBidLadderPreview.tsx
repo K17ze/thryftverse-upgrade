@@ -249,7 +249,7 @@ function createStyles(colors: ThemeColors) {
       width: Stroke.emphasis,
       flex: 1,
       backgroundColor: colors.border,
-      marginVertical: 2,
+      marginVertical: Space.xxs,
     },
     rungContent: {
       flex: 1,
@@ -259,7 +259,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     rungTitle: {
       fontSize: TypographyV2.meta.size,
@@ -270,7 +270,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
       paddingHorizontal: Space.xs + 2,
-      paddingVertical: 1,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       backgroundColor: colors.surface,
       color: colors.textMuted,
@@ -288,7 +288,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
       paddingHorizontal: Space.xs + 2,
-      paddingVertical: 1,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       // warningText, not warning: this is meta-size bold text on a tinted fill, and
       // the fill accent does not meet AA as text (F08).

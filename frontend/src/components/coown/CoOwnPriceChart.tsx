@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.sm,
   },
   headerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -543,9 +543,9 @@ const styles = StyleSheet.create({
   changeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    gap: Space.xs,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xs,
     borderRadius: Radius.sm,
   },
   changeText: {
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
   },
   footerItem: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   footerDivider: {
     width: StyleSheet.hairlineWidth,
@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     paddingHorizontal: 5,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     marginLeft: Space.xs,
   },
@@ -705,11 +705,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   inlineStateIcon: {
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   inlineStateCopy: {
     flexShrink: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   inlineStateTitle: {
     fontSize: TypographyV2.body.size,

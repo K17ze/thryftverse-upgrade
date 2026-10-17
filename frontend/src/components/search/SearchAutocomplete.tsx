@@ -507,7 +507,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 10,
       gap: Space.sm },
     rowIcon: {
-      marginRight: 2 },
+      marginRight: Space.xxs },
     rowText: {
       flex: 1,
       fontSize: TypographyV2.bodyStrong.size,
@@ -524,7 +524,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: 8,
+      paddingVertical: Space.sm,
       gap: Space.xs },
     clearText: {
       fontSize: TypographyV2.meta.size,
@@ -541,7 +541,7 @@ function createStyles(colors: ThemeColors) {
       borderTopColor: colors.borderSubtle,
       gap: Space.xs },
     demoIcon: {
-      marginRight: 2 },
+      marginRight: Space.xxs },
     demoText: {
       flex: 1,
       fontSize: TypographyV2.meta.size,

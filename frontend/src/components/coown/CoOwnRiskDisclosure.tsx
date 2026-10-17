@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   acknowledgedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.sm,
     paddingVertical: Space.xs,
   },
   acknowledgedText: {

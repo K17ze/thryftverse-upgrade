@@ -62,7 +62,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.priceHero.size,
       fontFamily: TypographyV2.priceHero.fontFamily,
       color: colors.textPrimary,
-      marginBottom: 12 },
+      marginBottom: Space.smMd },
     subtext: {
       fontSize: TypographyV2.bodyCopy.size,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
@@ -73,7 +73,7 @@ function createStyles(colors: ThemeColors) {
     retryBtn: {
       backgroundColor: colors.textPrimary,
       paddingHorizontal: 40,
-      paddingVertical: 18,
+      paddingVertical: Space.md,
       borderRadius: Radius.xxl },
     retryBtnText: {
       color: colors.background,

@@ -251,13 +251,13 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
     bodyWrap: { flex: 1 },
     listContent: { paddingHorizontal: Space.md, paddingBottom: Space.sm, flexGrow: 1 },
     row: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: Space.sm },
-    avatarWrap: { marginRight: Space.sm, marginTop: 2 },
+    avatarWrap: { marginRight: Space.sm, marginTop: Space.xxs },
     avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: Radius.full, overflow: 'hidden' },
     avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt },
     avatarInitial: {
       fontFamily: FontFamily.semibold, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
     rowBody: { flex: 1 },
-    metaRow: { flexDirection: 'row', alignItems: 'baseline', gap: Space.xs, marginBottom: 2 },
+    metaRow: { flexDirection: 'row', alignItems: 'baseline', gap: Space.xs, marginBottom: Space.xxs },
     authorName: {
       flexShrink: 1, fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.label.size, lineHeight: TypographyV2.label.lineHeight,

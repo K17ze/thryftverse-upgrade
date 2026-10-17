@@ -409,7 +409,7 @@ const toolbarStyles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   slidersColumn: {
     gap: Space.xs,

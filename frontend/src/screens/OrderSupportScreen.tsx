@@ -331,7 +331,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
             <View style={styles.existingTicketCard}>
               <View style={styles.existingTicketRow}>
                 <Ionicons name="help-circle-outline" size={22} color={colors.brand} />
-                <View style={{ flex: 1, marginLeft: 10 }}>
+                <View style={{ flex: 1, marginLeft: Space.smMd }}>
                   <Text style={styles.existingTicketLabel}>Open support request</Text>
                   <Caption color={colors.textMuted}>{openTicket.topicLabel}</Caption>
                 </View>
@@ -727,7 +727,7 @@ function createStyles(colors: ThemeColors) {
   timelineStepSub: {
     lineHeight: TypographyV2.meta.lineHeight + 2 },
   timelineConnector: {
-    marginLeft: 14,
+    marginLeft: Space.md,
     width: StyleSheet.hairlineWidth,
     height: Space.md,
     backgroundColor: colors.border },

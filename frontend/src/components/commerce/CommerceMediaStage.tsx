@@ -1346,8 +1346,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: Space.sm,
     right: Space.md,
     backgroundColor: colors.overlay,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.xs,
     borderRadius: Radius.md },
   indexBadgePressed: {
     opacity: 0.85,

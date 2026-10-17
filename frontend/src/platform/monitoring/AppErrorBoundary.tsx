@@ -321,7 +321,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.screenTitle.size,
       fontFamily: TypographyV2.screenTitle.fontFamily,
       color: colors.textPrimary,
-      marginBottom: 12,
+      marginBottom: Space.smMd,
       textAlign: 'center' },
     subtext: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -346,7 +346,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderRadius: Radius.xl,
       width: '100%',
-      marginBottom: 12 },
+      marginBottom: Space.smMd },
     primaryBtnText: {
       color: colors.background,
       fontSize: TypographyV2.body.size,
@@ -359,7 +359,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderRadius: Radius.xl,
       width: '100%',
-      marginBottom: 12 },
+      marginBottom: Space.smMd },
     secondaryBtnText: {
       color: colors.textPrimary,
       fontSize: TypographyV2.body.size,
@@ -367,10 +367,10 @@ function createStyles(colors: ThemeColors) {
     tertiaryBtn: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 14,
+      paddingVertical: Space.md,
       borderRadius: Radius.xl,
       width: '100%',
-      marginBottom: 12 },
+      marginBottom: Space.smMd },
     tertiaryBtnText: {
       color: colors.textSecondary,
       fontSize: TypographyV2.bodyStrong.size,
@@ -378,7 +378,7 @@ function createStyles(colors: ThemeColors) {
     feedbackBtn: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 12,
+      paddingVertical: Space.smMd,
       marginTop: Space.sm },
     feedbackBtnText: {
       color: colors.textSecondary,

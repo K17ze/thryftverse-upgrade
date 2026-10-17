@@ -46,14 +46,14 @@ function createStyles(colors: ThemeColors) {
     brushTypeRow: {
       flexDirection: 'row',
       gap: Space.sm,
-      paddingBottom: 2,
+      paddingBottom: Space.xxs,
     },
     brushTypePill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
+      gap: Space.sm,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: colors.glassBg,
     },

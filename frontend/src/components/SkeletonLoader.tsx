@@ -151,8 +151,8 @@ export function ProductGridSkeleton({ columns = 2, count = 6 }: { columns?: numb
       {items.map((i) => (
         <View key={i} style={[gridStyles.card, { width: `${(100 / columns) - 3}%` }]}>
           <SkeletonLoader width="100%" height={180} borderRadius={Radius.lg} />
-          <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: 10 }} />
-          <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+          <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.smMd }} />
+          <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
         </View>
       ))}
     </View>
@@ -167,7 +167,7 @@ export function StoriesRowSkeleton({ count = 5 }: { count?: number }) {
       {items.map((i) => (
         <View key={i} style={storiesStyles.item}>
           <SkeletonLoader width={68} height={68} borderRadius={Radius.full} />
-          <SkeletonLoader width={48} height={8} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+          <SkeletonLoader width={48} height={8} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
         </View>
       ))}
     </View>
@@ -205,7 +205,7 @@ export function ProfileSkeleton() {
       </View>
       <View style={profileStyles.info}>
         <SkeletonLoader width={140} height={16} borderRadius={Radius.md} />
-        <SkeletonLoader width={100} height={12} borderRadius={Radius.sm} style={{ marginTop: 10 }} />
+        <SkeletonLoader width={100} height={12} borderRadius={Radius.sm} style={{ marginTop: Space.smMd }} />
         <View style={profileStyles.statsRow}>
           <SkeletonLoader width={60} height={28} borderRadius={Radius.md} />
           <SkeletonLoader width={60} height={28} borderRadius={Radius.md} />
@@ -219,23 +219,23 @@ export function ProfileSkeleton() {
 
 const gridStyles = StyleSheet.create({
   container: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: Space.md },
-  card: { marginBottom: 20 },
+  card: { marginBottom: Space.lg },
 });
 
 const storiesStyles = StyleSheet.create({
-  container: { flexDirection: 'row', paddingHorizontal: Space.md, gap: 14, paddingVertical: 12 },
+  container: { flexDirection: 'row', paddingHorizontal: Space.md, gap: Space.md, paddingVertical: Space.smMd },
   item: { alignItems: 'center' },
 });
 
 const convoStyles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingVertical: 14, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingVertical: Space.md, gap: Space.smMd },
   textCol: { flex: 1 },
 });
 
 const createProfileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   container: {},
-  avatarRow: { alignItems: 'flex-start', paddingHorizontal: 20, marginTop: -42 },
+  avatarRow: { alignItems: 'flex-start', paddingHorizontal: Space.lg, marginTop: -42 },
   avatar: { borderWidth: 3, borderColor: colors.background },
-  info: { paddingHorizontal: 20, marginTop: 12 },
-  statsRow: { flexDirection: 'row', gap: 14, marginTop: Space.md },
+  info: { paddingHorizontal: Space.lg, marginTop: Space.smMd },
+  statsRow: { flexDirection: 'row', gap: Space.md, marginTop: Space.md },
 });

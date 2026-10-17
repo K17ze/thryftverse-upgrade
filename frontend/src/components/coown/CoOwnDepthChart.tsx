@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   labelBlock: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Space.xs,
-    gap: 1,
+    gap: Space.xxs,
   },
   labelRow: {
     flexDirection: 'row',

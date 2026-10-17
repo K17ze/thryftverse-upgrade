@@ -8,6 +8,7 @@ import { Typography, Radius } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import type { LookApiItem } from '../../services/looksApi';
 import { isVideoUri } from '../../utils/media';
+import { Space } from '../../../../../theme/designTokens';
 
 interface ProfileLookTileProps {
   item: LookApiItem;
@@ -59,7 +60,7 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
             tagged indicator only when no video. One visual signal. */}
         {isVideo ? (
           <View style={styles.videoGlyph}>
-            <Ionicons name="play" size={10} color={colors.textPrimary} style={{ marginLeft: 1 }} />
+            <Ionicons name="play" size={10} color={colors.textPrimary} style={{ marginLeft: Space.xxs }} />
           </View>
         ) : hasTags ? (
           <View style={styles.tagGlyph} />

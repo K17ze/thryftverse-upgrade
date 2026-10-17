@@ -159,7 +159,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   },
   info: {
     flex: 1,
-    gap: 1,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,

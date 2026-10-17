@@ -104,7 +104,7 @@ function TypingDots({ color, size = 5 }: { color: string; size?: number }) {
   const s3 = useAnimatedStyle(() => ({ opacity: dot3.value }));
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
       <Reanimated.View style={[{ width: size, height: size, borderRadius: size, backgroundColor: color }, s1]} />
       <Reanimated.View style={[{ width: size, height: size, borderRadius: size, backgroundColor: color }, s2]} />
       <Reanimated.View style={[{ width: size, height: size, borderRadius: size, backgroundColor: color }, s3]} />
@@ -325,7 +325,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: {
     flex: 1,
     justifyContent: 'center',
-    gap: 2 },
+    gap: Space.xxs },
   topLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -346,7 +346,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   nameUnread: {
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   metaIcon: {
-    marginLeft: 1 },
+    marginLeft: Space.xxs },
   // Timestamp: Type.caption — quiet metadata, tabular-nums for stable layout
   time: {
     fontSize: TypographyV2.meta.size,

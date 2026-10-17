@@ -23,6 +23,7 @@ import Reanimated, {
 import { GestureDetector, type ComposedGesture, type GestureType } from 'react-native-gesture-handler';
 import { SAFE_ZONES, type CropDestination } from './cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheetStyles';
+import { Space } from '../../../../../../theme/designTokens';
 
 interface CropStageProps {
   imageUri: string;
@@ -151,13 +152,13 @@ export function CropStage({
     <View style={styles.mediaStage}>
       <View style={[styles.previewFrame, { width: displayW, height: displayH }]}>
         {imageLoadFailed ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: Space.smMd }}>
             <Text style={{ color: colors.textSecondary, fontSize: 15, textAlign: 'center' }}>
               {t('crop.loadError')}
             </Text>
             <PressScale
               onPress={onRetry}
-              style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8, backgroundColor: colors.surface }}
+              style={{ paddingHorizontal: Space.lg, paddingVertical: Space.smMd, borderRadius: 8, backgroundColor: colors.surface }}
               accessibilityLabel={t('crop.retry')}
               accessibilityHint="Retries the crop"
               accessibilityRole="button"

@@ -505,14 +505,14 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: Control.chromeCompact,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   sellerIdentity: {
     flex: 1,
     minWidth: 0,
     minHeight: Control.chromeCompact,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5 },
+    gap: Space.xs },
   sellerAvatar: {
     width: AvatarSize.inline,
     height: AvatarSize.inline,
@@ -542,7 +542,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     left: Space.sm,
     backgroundColor: colors.danger,
     paddingHorizontal: Space.sm,
-    paddingVertical: 5,
+    paddingVertical: Space.xs,
     borderRadius: Radius.md },
   conditionText: {
     fontSize: TypographyV2.meta.size,
@@ -829,7 +829,7 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
   info: {
     paddingTop: Space.xs + 2,
     paddingHorizontal: Space.xxs,
-    gap: 1 },
+    gap: Space.xxs },
   // Paid-placement disclosure — quiet text-only label above the title.
   // Server-stamped verbatim; subtle muted ink, no pill, no icon chrome.
   disclosureLabel: {

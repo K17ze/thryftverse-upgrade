@@ -238,7 +238,7 @@ function createStyles(colors: ThemeColors) {
     identity: {
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      gap: 4,
+      gap: Space.xs,
     },
     groupName: {
       maxWidth: '90%',
@@ -259,7 +259,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: Space.xs,
-      gap: 4,
+      gap: Space.xs,
     },
     descriptionText: {
       color: colors.textSecondary,
@@ -269,14 +269,14 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.metaCopy.lineHeight + 2,
     },
     descPencil: {
-      marginLeft: 2,
+      marginLeft: Space.xxs,
     },
     addDescriptionPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: Space.xs,
       paddingHorizontal: Space.sm,
-      paddingVertical: 3,
+      paddingVertical: Space.xs,
       borderRadius: Radius.full,
       backgroundColor: colors.brandSubtle,
       marginTop: Space.xs,

@@ -183,7 +183,7 @@ const createStyles = (colors: ThemeColors, width: number, height: number) => Sty
     // one token answers both themes instead of a per-theme blend.
     backgroundColor: colors.border,
   },
-  header: { alignItems: 'center', marginBottom: 12 },
+  header: { alignItems: 'center', marginBottom: Space.smMd },
   headerTitle: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, letterSpacing: 0.08 },
 
   searchContainer: {
@@ -203,7 +203,7 @@ const createStyles = (colors: ThemeColors, width: number, height: number) => Sty
   searchInput: { flex: 1, marginLeft: 10, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, letterSpacing: 0.08 },
 
   scrollList: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 100 },
+  scrollContent: { paddingHorizontal: Space.lg, paddingBottom: 100 },
 
   optionRow: {
     flexDirection: 'row',

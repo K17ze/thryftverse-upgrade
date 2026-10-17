@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   unitPriceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 5,
+    gap: Space.xs,
     minWidth: 0,
   },
   unitPrice: {
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   },
   metric: {
     minWidth: 48,
-    gap: 1,
+    gap: Space.xxs,
   },
   valueMetric: {
     flex: 1,
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   },
   performanceWrap: {
     flex: 1,
-    gap: 5,
+    gap: Space.xs,
     minWidth: 0,
   },
   performanceRow: {
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     minHeight: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     flexShrink: 0,
   },
   viewText: {

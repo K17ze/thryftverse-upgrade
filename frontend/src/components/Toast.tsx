@@ -152,7 +152,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     left: 16,
     right: 16,
     zIndex: 9999,
-    gap: 8 },
+    gap: Space.sm },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -160,9 +160,9 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     backgroundColor: colors.surfaceElevated,
     borderRadius: Radius.xl,
     paddingHorizontal: Space.md,
-    paddingVertical: 14,
+    paddingVertical: Space.md,
     borderLeftWidth: 4,
-    gap: 12,
+    gap: Space.smMd,
     ...Elevation.modal },
   message: {
     flex: 1,
@@ -175,15 +175,15 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   // Inline action — text-only, brand color. No fill/outline: a toast CTA
   // is a whisper, not a button (AGENTS.md surface budget).
   actionBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 2,
+    paddingVertical: Space.xs,
+    paddingHorizontal: Space.xxs,
     flexShrink: 0 },
   actionLabel: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   closeBtn: {
-    padding: 2 } });
+    padding: Space.xxs } });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Push permission soft-ask pre-prompt (flagship research §M4 / §2)

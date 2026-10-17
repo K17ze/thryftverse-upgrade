@@ -129,7 +129,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   metaText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

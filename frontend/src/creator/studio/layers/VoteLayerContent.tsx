@@ -6,6 +6,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { createOverlayStyles } from './layerContentShared';
+import { Space } from '../../../../../../theme/designTokens';
 
 export function VoteLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'vote' }> }) {
   const { payload } = layer;
@@ -21,12 +22,12 @@ export function VoteLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
 
   return (
     <View
-      style={[o.overlayPill, { gap: 8, minWidth: 160 }, payload.backgroundColor && { backgroundColor: payload.backgroundColor }]}
+      style={[o.overlayPill, { gap: Space.sm, minWidth: 160 }, payload.backgroundColor && { backgroundColor: payload.backgroundColor }]}
       accessibilityLabel={`Poll, ${payload.question}${hasTimer ? `, ${timerLabel} timer` : ''}`}
       accessibilityHint="Viewers vote on this poll when published"
       accessibilityRole="summary"
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
         <Text style={[o.overlayBodySemibold, { textAlign: 'center', flexShrink: 1 }]}>{payload.question}</Text>
         {hasTimer && (
           <View style={o.overlayTimerBadge}>
@@ -35,7 +36,7 @@ export function VoteLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
           </View>
         )}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: Space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
         {payload.options.map((opt) => (
           <View key={opt.id} style={o.overlayOption}>
             <Text style={[o.overlayLabel, { fontFamily: FontFamily.medium, fontSize: TypographyV2.caption.size }]} numberOfLines={1}>{opt.label}</Text>

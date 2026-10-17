@@ -625,8 +625,8 @@ const clipStyles = StyleSheet.create({
   },
   badge: {
     borderRadius: Radius.sm,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxs,
     alignItems: 'center',
     justifyContent: 'center',
   },

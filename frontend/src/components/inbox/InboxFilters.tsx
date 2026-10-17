@@ -196,9 +196,9 @@ const styles = StyleSheet.create({
   },
   unreadBadgePill: {
     borderRadius: RadiusRoleValue.pillAvatar,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    marginLeft: 6,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
+    marginLeft: Space.sm,
     minWidth: 18,
     alignItems: 'center',
     justifyContent: 'center',

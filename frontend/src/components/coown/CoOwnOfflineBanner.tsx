@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   },
   textWrap: {
     flex: 1,
-    gap: 1,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.meta.size,

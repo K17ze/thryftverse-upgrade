@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   },
   eyeToggle: {
     paddingHorizontal: Space.xs,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     marginRight: -Space.xs,
   },
   heroMasked: {
@@ -355,9 +355,9 @@ const styles = StyleSheet.create({
   safeguardChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   safeguardChipText: {

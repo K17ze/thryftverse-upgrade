@@ -998,7 +998,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: 1,
+      marginTop: Space.xxs,
     },
     traceApprovals: {
       marginTop: Space.xs,

@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
   },
   identity: {
     flex: 1,
-    gap: 4,
+    gap: Space.xs,
   },
   statusRow: {
     flexDirection: 'row',
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
   heroRow: {
     paddingTop: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 2,
+    gap: Space.xxs,
   },
   heroLabel: {
     fontSize: TypographyV2.meta.size,
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
   // ── Phase 3: stale mark badge ──
   staleBadge: {
     paddingHorizontal: Space.xs + 2,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     marginLeft: Space.xs,
   },
@@ -634,9 +634,9 @@ const styles = StyleSheet.create({
   lockupChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xs,
     paddingHorizontal: Space.xs + 2,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     marginLeft: Space.xs,
@@ -659,7 +659,7 @@ const styles = StyleSheet.create({
   settlementBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs + 1,
     borderRadius: Radius.sm,
@@ -673,7 +673,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
   },
   stateItem: {
-    gap: 2,
+    gap: Space.xxs,
     minWidth: 70,
   },
   stateLabel: {
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
   },
   markSourceCol: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   markLabel: {
     fontSize: TypographyV2.meta.size,
@@ -717,7 +717,7 @@ const styles = StyleSheet.create({
   markValueCol: {
     flex: 1,
     alignItems: 'flex-end',
-    gap: 2,
+    gap: Space.xxs,
   },
   markValueLabel: {
     fontSize: TypographyV2.meta.size,

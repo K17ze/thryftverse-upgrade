@@ -630,7 +630,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
   viewCountPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,
     paddingHorizontal: Space.xs + 2,
@@ -642,7 +642,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
   statusHighlight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     backgroundColor: colors.brand },
   cardTitle: {
     flex: 1,
@@ -653,7 +653,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     alignSelf: 'flex-start',
     borderRadius: Radius.full,
     paddingHorizontal: Space.sm,
-    paddingVertical: 3 },
+    paddingVertical: Space.xs },
   statusActive: {
     backgroundColor: colors.success },
   statusArchived: {

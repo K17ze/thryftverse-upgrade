@@ -470,7 +470,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     // dark fill ONLY for the selected chip; personalisation via the brand
     // dot, never a second fill.
     paddingHorizontal: Space.smMd,
-    paddingVertical: 6,
+    paddingVertical: Space.sm,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle,

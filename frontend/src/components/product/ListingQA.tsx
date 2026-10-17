@@ -581,8 +581,8 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'flex-end',
     gap: Space.sm },
   cancelAnswerBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12 },
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.smMd },
   cancelAnswerPressed: {
     opacity: 0.6 },
   cancelAnswerText: {
@@ -590,7 +590,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted },
   postAnswerBtn: {
-    paddingVertical: 6,
+    paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.sm,
     backgroundColor: colors.brand },

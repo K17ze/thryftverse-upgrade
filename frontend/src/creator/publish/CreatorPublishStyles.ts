@@ -93,7 +93,7 @@ function createAudienceStyles(colors: ThemeColorsType) {
       alignSelf: 'center',
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt,
-      padding: 2 },
+      padding: Space.xxs },
     audienceSegmentBtn: {
       flexDirection: 'row',
       alignItems: 'center',

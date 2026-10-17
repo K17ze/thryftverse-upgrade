@@ -70,8 +70,8 @@ export function MasonrySkeleton({
             {columnItems.map(({ height, index }) => (
               <View key={index} style={styles.card}>
                 <SkeletonLoader width="100%" height={height} borderRadius={Radius.lg} />
-                <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: 10 }} />
-                <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+                <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.smMd }} />
+                <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
               </View>
             ))}
           </View>

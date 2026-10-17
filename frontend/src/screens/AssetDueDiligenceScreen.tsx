@@ -1176,7 +1176,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.regular,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
-    marginTop: 1,
+    marginTop: Space.xxs,
   },
   // ── Documents ──
   documentList: {
@@ -1192,7 +1192,7 @@ const styles = StyleSheet.create({
   },
   documentInfo: {
     flex: 1,
-    gap: 1,
+    gap: Space.xxs,
   },
   documentTitle: {
     fontSize: TypographyV2.body.size,

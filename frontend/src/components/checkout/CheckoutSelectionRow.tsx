@@ -128,7 +128,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 3 },
   textCol: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   title: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -144,8 +144,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   alertRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 3 },
+    gap: Space.xs,
+    marginTop: Space.xs },
   warningText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -162,7 +162,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2 },
+    gap: Space.xxs },
   actionLabel: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

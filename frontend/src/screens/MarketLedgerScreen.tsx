@@ -308,7 +308,7 @@ export default function MarketLedgerScreen() {
                   <SkeletonLoader width={36} height={36} borderRadius={Radius.md} />
                   <View style={{ flex: 1, marginLeft: Space.sm }}>
                     <SkeletonLoader width="60%" height={14} borderRadius={Radius.md} />
-                    <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+                    <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
                   </View>
                 </View>
               ))}

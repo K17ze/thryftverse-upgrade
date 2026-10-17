@@ -194,7 +194,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: FontFamily.medium,
     letterSpacing: 0.1,
     color: colors.textMuted,
-    marginTop: 1 },
+    marginTop: Space.xxs },
   headerRight: {
     flexDirection: 'row',
     gap: Space.xxs },

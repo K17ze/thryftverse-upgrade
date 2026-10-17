@@ -18,7 +18,7 @@ export function BuyerProtectionSkeleton() {
           <SkeletonLoader width={48} height={48} borderRadius={Radius.full} />
           <View style={styles.coverageHeaderText}>
             <SkeletonLoader width={140} height={TypographyV2.itemTitle.size} borderRadius={Radius.sm} />
-            <SkeletonLoader width={180} height={13} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+            <SkeletonLoader width={180} height={13} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
           </View>
         </View>
         {/* Detail rows */}

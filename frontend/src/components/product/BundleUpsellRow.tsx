@@ -158,7 +158,7 @@ function createStyles(colors: ThemeColors) {
     letterSpacing: 0.2 },
   bundleCountBadge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
     backgroundColor: colors.brandSubtle },
   bundleCountText: {

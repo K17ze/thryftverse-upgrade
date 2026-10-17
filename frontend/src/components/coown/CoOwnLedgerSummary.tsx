@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
   },
   // Empty state
   emptyWrap: {
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: Space.xs,
     paddingHorizontal: Space.xs,
   },
   windowLabel: {

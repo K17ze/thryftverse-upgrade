@@ -651,9 +651,9 @@ const dossierStyles = StyleSheet.create({
   docChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    gap: Space.xs,
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.smMd,
   },
   docChipText: {
     fontSize: TypographyV2.meta.size,

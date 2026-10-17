@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm,
     gap: Space.sm },
   typeIcon: {
-    marginTop: 1 },
+    marginTop: Space.xxs },
   textColumn: {
     flex: 1,
     gap: Space.xs },

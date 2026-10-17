@@ -283,7 +283,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     previewWrap: {
       alignSelf: 'center',

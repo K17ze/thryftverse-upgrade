@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4 },
+    gap: Space.xs },
   kind: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,

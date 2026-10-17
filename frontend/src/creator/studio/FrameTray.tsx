@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.xs },
   thumbTarget: {
     alignItems: 'center',
-    gap: 2 },
+    gap: Space.xxs },
   thumb: {
     width: THUMB_WIDTH,
     height: THUMB_HEIGHT,
@@ -366,9 +366,9 @@ const styles = StyleSheet.create({
     left: 2,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
+    gap: Space.xxs,
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxs,
     borderRadius: RadiusRoleValue.compactControl },
   durationText: {
     fontSize: TypographyV2.meta.size,

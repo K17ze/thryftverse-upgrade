@@ -362,7 +362,7 @@ const createStyles = (colors: ThemeColors) =>
     titleLine: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.sm,
     },
     title: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -371,8 +371,8 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: -0.2,
     },
     statusBadge: {
-      paddingHorizontal: 6,
-      paddingVertical: 1,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
     },
     statusBadgeText: {
@@ -413,7 +413,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     itemInfo: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     itemTitle: {
       fontSize: TypographyV2.meta.size,
@@ -432,7 +432,7 @@ const createStyles = (colors: ThemeColors) =>
     trackingChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.sm,
       backgroundColor: colors.surfaceAlt,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs,
@@ -448,7 +448,7 @@ const createStyles = (colors: ThemeColors) =>
     nextStepRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: Space.xs,
     },
     nextStepText: {
       fontSize: TypographyV2.meta.size,

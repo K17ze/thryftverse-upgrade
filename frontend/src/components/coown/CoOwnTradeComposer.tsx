@@ -431,8 +431,8 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
   },
   sidePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   sideText: {
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   totalCaption: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   totalValue: {
     fontSize: TypographyV2.priceHero.size,
@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
     gap: Space.xs,
   },
   illustrativeNoteWrap: {
-    paddingBottom: 2,
+    paddingBottom: Space.xxs,
   },
   illustrativeNote: {
     fontSize: TypographyV2.meta.size,
@@ -588,7 +588,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.label.letterSpacing,
     textTransform: 'uppercase',
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   detailRow: {
     flexDirection: 'row',
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   },
   rightsChip: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   rightsChipText: {

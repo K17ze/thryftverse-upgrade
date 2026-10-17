@@ -101,7 +101,7 @@ export function ListingPublishFooter({
           accessibilityRole="button"
           accessibilityLabel="Preview listing"
         >
-          <AppIcon name="eye-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} style={{ marginRight: 6 }} />
+          <AppIcon name="eye-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} style={{ marginRight: Space.sm }} />
           <Text style={styles.previewText}>Preview</Text>
         </Pressable>
         <Pressable
@@ -130,7 +130,7 @@ export function ListingPublishFooter({
           ) : (
             <>
               {!publishDisabled && (
-                <AppIcon name="arrow-up-circle" size={18} color="textInverse" opticalCenter accessible={false} style={{ marginRight: 6 }} />
+                <AppIcon name="arrow-up-circle" size={18} color="textInverse" opticalCenter accessible={false} style={{ marginRight: Space.sm }} />
               )}
               <Text
                 style={[
@@ -159,7 +159,7 @@ function createStyles(colors: ThemeColors) {
   feedbackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Space.sm,
     paddingBottom: Space.sm },
   feedbackText: {
     flex: 1,

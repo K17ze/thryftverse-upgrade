@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: Radius.xl,
     borderTopRightRadius: Radius.xl,
     maxHeight: '85%',
-    paddingBottom: 34, // safe area
+    paddingBottom: Space.xl, // safe area
   },
   header: {
     flexDirection: 'row',
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     // borderBottomColor applied inline via colors.borderSubtle (theme token)
   },
   infoIcon: {
-    marginTop: 2 },
+    marginTop: Space.xxs },
   infoText: {
     flex: 1,
     fontFamily: FontFamily.regular,

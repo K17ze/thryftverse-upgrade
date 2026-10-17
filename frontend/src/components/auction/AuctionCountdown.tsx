@@ -163,12 +163,12 @@ export function AuctionCountdown({ text, urgent, compact, progress, stage, showP
 const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   container: {
     flexDirection: 'column',
-    gap: 4,
+    gap: Space.xs,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xs,
   },
   text: {
     fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -181,7 +181,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     letterSpacing: 0.3,
     textTransform: 'uppercase',
     opacity: 0.7,
-    marginLeft: 2,
+    marginLeft: Space.xxs,
   },
   textUrgent: {
     fontFamily: TypographyV2.display.fontFamily,

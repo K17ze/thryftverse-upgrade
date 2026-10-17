@@ -304,13 +304,13 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     letterSpacing: -0.3,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   subtitle: {
     fontSize: TypographyV2.meta.size,
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   takeawayBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Space.sm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.md,
@@ -392,17 +392,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm + 2,
     marginTop: Space.sm,
-    gap: 6,
+    gap: Space.sm,
   },
   recapTitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   recapRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
+    gap: Space.sm,
   },
   recapItem: {
     flex: 1,

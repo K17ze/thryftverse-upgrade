@@ -14,7 +14,7 @@ export function OrderDetailSkeleton() {
       <View style={styles.statusHeader}>
         <SkeletonLoader width={120} height={12} borderRadius={Radius.sm} />
         <SkeletonLoader width={80} height={20} borderRadius={Radius.md} style={{ marginTop: Space.sm }} />
-        <SkeletonLoader width="90%" height={14} borderRadius={Radius.md} style={{ marginTop: 6 }} />
+        <SkeletonLoader width="90%" height={14} borderRadius={Radius.md} style={{ marginTop: Space.sm }} />
         <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.xs }} />
       </View>
 
@@ -23,7 +23,7 @@ export function OrderDetailSkeleton() {
         <SkeletonLoader width={64} height={64} borderRadius={Radius.md} />
         <View style={styles.summaryText}>
           <SkeletonLoader width="80%" height={14} borderRadius={Radius.md} />
-          <SkeletonLoader width="50%" height={12} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+          <SkeletonLoader width="50%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
           <SkeletonLoader width="40%" height={14} borderRadius={Radius.md} style={{ marginTop: Space.sm }} />
         </View>
       </View>

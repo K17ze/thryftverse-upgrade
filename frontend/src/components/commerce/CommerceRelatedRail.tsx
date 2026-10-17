@@ -189,11 +189,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   cardSize: {
-    marginTop: 1,
+    marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
   cardMeta: {
-    marginTop: 2,
+    marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.regular },
   cardMetaStrong: {

@@ -634,9 +634,9 @@ const styles = StyleSheet.create({
   auctionBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
   },
   auctionBadgeText: {
@@ -680,7 +680,7 @@ const styles = StyleSheet.create({
   colHeaderRowStacked: {
     flexDirection: 'column',
     alignItems: 'flex-start',
-    gap: 2,
+    gap: Space.xxs,
   },
   colHeaderStacked: {
     fontSize: TypographyV2.label.size,
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
     letterSpacing: TypographyV2.meta.letterSpacing,
     paddingTop: Space.xs,
-    paddingBottom: 2,
+    paddingBottom: Space.xxs,
     paddingHorizontal: Space.xs,
   },
   sideEmptyWrap: {
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
   },
   levelStackedText: {
     zIndex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   levelPriceStacked: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 1,
+    gap: Space.xxs,
     paddingVertical: Space.xs + 2,
     paddingHorizontal: Space.sm,
   },
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingTop: Space.xs + 2,
-    paddingBottom: 2,
+    paddingBottom: Space.xxs,
     paddingHorizontal: Space.xs,
   },
   imbalanceTrack: {
@@ -882,12 +882,12 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     paddingHorizontal: Space.xs,
-    paddingTop: 2,
-    paddingBottom: 2,
+    paddingTop: Space.xxs,
+    paddingBottom: Space.xxs,
   },
   emptyBlock: {
     paddingVertical: Space.md,
-    gap: 4,
+    gap: Space.xs,
   },
   emptyText: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -931,7 +931,7 @@ const styles = StyleSheet.create({
   // Halted / closed state — flat block
   haltedBlock: {
     paddingVertical: Space.md,
-    gap: 4,
+    gap: Space.xs,
   },
   haltedTitle: {
     fontSize: TypographyV2.bodyStrong.size,

@@ -143,7 +143,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingBottom: Space.sm },
   postersScroll: {
     paddingHorizontal: Space.md,
-    paddingBottom: 2,
+    paddingBottom: Space.xxs,
     gap: Space.sm },
   posterCard: {
     width: POSTER_CARD_WIDTH },
@@ -209,7 +209,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.xxs,
     backgroundColor: colors.overlay,
     borderRadius: Radius.md,
-    paddingHorizontal: 5,
+    paddingHorizontal: Space.xs,
     paddingVertical: Space.xxs },
   frameCountBadgeText: {
     color: colors.scrimTextPrimary,
@@ -221,7 +221,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: 6,
     backgroundColor: colors.brand,
     borderRadius: Radius.md,
-    paddingHorizontal: 6,
+    paddingHorizontal: Space.sm,
     paddingVertical: Space.xxs },
   unwatchedBadgeText: {
     color: colors.textInverse,

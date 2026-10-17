@@ -409,12 +409,12 @@ const createStyles = (themed: {
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2 },
+    marginTop: Space.xxs },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: themed.textPrimary,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   subtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -559,7 +559,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: themed.textPrimary,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   toggleSub: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -609,12 +609,12 @@ const createStyles = (themed: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6 },
+    paddingVertical: Space.sm },
   summaryRowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: themed.border,
-    marginTop: 2,
-    paddingTop: 10 },
+    marginTop: Space.xxs,
+    paddingTop: Space.smMd },
   summaryLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

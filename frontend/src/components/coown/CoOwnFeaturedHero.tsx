@@ -179,7 +179,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: Space.sm,
     marginBottom: Space.sm,
   },
   unitPrice: {
@@ -214,7 +214,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   issuerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.sm,
     marginBottom: Space.sm,
   },
   issuerText: {
@@ -226,7 +226,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: Space.sm,
     backgroundColor: colors.brand,
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.md,

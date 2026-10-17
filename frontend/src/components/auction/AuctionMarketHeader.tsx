@@ -239,7 +239,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: TypographyV2.body.fontFamily,
     fontSize: TypographyV2.body.size,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: Space.xxs,
     letterSpacing: -0.3,
   },
   actions: {

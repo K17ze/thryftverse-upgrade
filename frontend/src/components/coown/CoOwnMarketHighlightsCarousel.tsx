@@ -249,7 +249,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: Space.md,
     right: Space.md,
     bottom: Space.md,
-    gap: 4,
+    gap: Space.xs,
   },
   category: {
     color: colors.scrimTextSecondary,
@@ -297,7 +297,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   availabilityGroup: {
     flex: 1,
-    gap: 5,
+    gap: Space.xs,
     minWidth: 0,
   },
   availability: {
@@ -353,7 +353,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dots: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
   },
   dot: {
     width: 4,

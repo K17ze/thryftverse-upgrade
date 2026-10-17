@@ -214,7 +214,7 @@ const likeButtonStyles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     minHeight: 28,
-    paddingHorizontal: 2,
+    paddingHorizontal: Space.xxs,
   },
   count: {
     fontSize: TypographyV2.meta.size,
@@ -427,7 +427,7 @@ function createRowStyles(colors: ThemeColors) {
       backgroundColor: colors.brandSubtle,
       borderRadius: Radius.sm,
       paddingHorizontal: Space.xs + 2,
-      paddingVertical: 1,
+      paddingVertical: Space.xxs,
     },
     authorChipText: {
       fontSize: TypographyV2.meta.size,
@@ -444,7 +444,7 @@ function createRowStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      marginTop: 2,
+      marginTop: Space.xxs,
       flexWrap: 'wrap',
     },
     time: {
@@ -461,7 +461,7 @@ function createRowStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.dangerText,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     tombstoneBody: {
       flex: 1,

@@ -367,7 +367,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center' },
   permissionContent: {
     alignItems: 'center',
-    gap: 12,
+    gap: Space.smMd,
     paddingHorizontal: 40 },
   permissionTitle: {
     fontFamily: Typography.family.semibold,
@@ -383,7 +383,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   permissionBtn: {
     marginTop: Space.md,
     paddingHorizontal: Space.lg,
-    paddingVertical: 12,
+    paddingVertical: Space.smMd,
     borderRadius: Radius.xxl,
     backgroundColor: colors.brand },
   permissionBtnText: {
@@ -393,7 +393,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   permissionSecondaryBtn: {
     marginTop: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: 10,
+    paddingVertical: Space.smMd,
     borderRadius: Radius.xxl,
     borderWidth: Stroke.standard,
     borderColor: colors.scrimTextTertiary,
@@ -418,11 +418,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: Space.smMd,
     paddingBottom: Space.sm },
   topRightControls: {
     flexDirection: 'row',
-    gap: 8 },
+    gap: Space.sm },
   topIconBtn: {
     width: 44,
     height: 44,
@@ -484,7 +484,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: 120,
     alignSelf: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: 6,
+    paddingVertical: Space.sm,
     borderRadius: Radius.xl,
     backgroundColor: colors.overlay },
   modeText: {

@@ -164,12 +164,12 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     chartPeakSubtitle: {
       fontSize: TypographyV2.caption.size,
       fontFamily: TypographyV2.caption.fontFamily,
-      marginTop: 2,
+      marginTop: Space.xxs,
     },
     chartViewToggle: {
       flexDirection: 'row',
       borderRadius: Radius.md,
-      padding: 2,
+      padding: Space.xxs,
       marginLeft: Space.sm,
     },
     chartViewToggleBtn: {
@@ -518,17 +518,17 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     productHeroDetails: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     productHeroStatusRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     statusPill: {
-      paddingHorizontal: 6,
-      paddingVertical: 2,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
     },
     statusText: {
@@ -606,7 +606,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     productStatLabel: {
       fontSize: TypographyV2.caption.size,
       fontFamily: TypographyV2.caption.fontFamily,
-      marginBottom: 4,
+      marginBottom: Space.xs,
     },
     productStatValue: {
       fontSize: TypographyV2.sectionTitle.size,
@@ -631,7 +631,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     spectrumPill: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
     },
     spectrumPillText: {
@@ -668,8 +668,8 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       transform: [{ translateX: -24 }],
     },
     spectrumPinBadge: {
-      paddingHorizontal: 6,
-      paddingVertical: 2,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
     },
     spectrumPinText: {
@@ -697,7 +697,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     compValueLabel: {
       fontSize: TypographyV2.caption.size,
       fontFamily: TypographyV2.caption.fontFamily,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     compValueNumber: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -772,7 +772,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     quickRepriceStrategy: {
       fontSize: TypographyV2.caption.size,
       fontFamily: TypographyV2.caption.fontFamily,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     velocityTag: {
       paddingHorizontal: Space.xs + 2,

@@ -149,7 +149,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     top: Space.xs + 2,
     right: Space.xs + 2,
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle },
@@ -164,7 +164,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     letterSpacing: 0.4 },
   body: {
     paddingTop: Space.sm,
-    gap: 3 },
+    gap: Space.xs },
   brand: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
@@ -180,7 +180,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2 },
+    marginTop: Space.xxs },
   bidCount: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,

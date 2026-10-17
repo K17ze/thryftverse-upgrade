@@ -49,12 +49,12 @@ export function ControlledSelect({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: {
-    marginBottom: 12 },
+    marginBottom: Space.smMd },
   label: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    marginBottom: 6 },
+    marginBottom: Space.sm },
   errorText: {
     fontSize: TypographyV2.meta.size,
     color: colors.dangerText,

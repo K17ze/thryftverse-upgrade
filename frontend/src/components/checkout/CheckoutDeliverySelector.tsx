@@ -124,7 +124,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     opacity: 0.7 },
   rowInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   optionLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -142,7 +142,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: Space.xs,
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border },

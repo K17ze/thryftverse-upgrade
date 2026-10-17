@@ -136,7 +136,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       lineHeight: TypographyV2.label.lineHeight,
       letterSpacing: TypographyV2.label.letterSpacing,
       color: colors.textMuted,
-      paddingTop: 2 },
+      paddingTop: Space.xxs },
     valueWrap: {
       flex: 1,
       flexDirection: 'row',
@@ -166,7 +166,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       lineHeight: TypographyV2.meta.lineHeight,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted,
-      paddingTop: 1 },
+      paddingTop: Space.xxs },
     importedValue: {
       flex: 1,
       fontFamily: FontFamily.regular,

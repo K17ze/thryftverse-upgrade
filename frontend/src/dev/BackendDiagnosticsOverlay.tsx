@@ -184,7 +184,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
-      gap: 2 },
+      gap: Space.xxs },
     rowLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

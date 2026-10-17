@@ -40,8 +40,8 @@ function createRecoveryStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: 10,
-      paddingTop: 50,
+      paddingVertical: Space.smMd,
+      paddingTop: Space.xxl,
       zIndex: 100,
       backgroundColor: colors.surfaceAlt,
       opacity: 0.8,
@@ -52,11 +52,11 @@ function createRecoveryStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.regular,
       color: colors.textPrimary,
-      marginLeft: 8,
+      marginLeft: Space.sm,
     },
     recoveryBtn: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
     },
     recoveryBtnText: {
       fontSize: TypographyV2.body.size,
@@ -64,8 +64,8 @@ function createRecoveryStyles(colors: ThemeColors) {
       color: colors.textPrimary,
     },
     recoveryDismiss: {
-      padding: 8,
-      marginLeft: 4,
+      padding: Space.sm,
+      marginLeft: Space.xs,
     },
   });
 }
@@ -82,7 +82,7 @@ function createStageStyles(colors: ThemeColors) {
       alignSelf: 'center',
       backgroundColor: colors.mediaOverlayScrim,
       paddingHorizontal: Space.md,
-      paddingVertical: 7,
+      paddingVertical: Space.sm,
       borderRadius: RadiusRoleValue.pillAvatar,
       zIndex: 150,
     },
@@ -203,7 +203,7 @@ function createPageSegmentStyles(colors: ThemeColors) {
     pageSegmentsRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: Space.xs,
     },
     pageSegmentTarget: {
       flex: 1,
@@ -319,7 +319,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       borderStyle: 'dashed',
       alignItems: 'center',
       justifyContent: 'flex-end',
-      paddingBottom: 4,
+      paddingBottom: Space.xs,
     },
     safeZoneBottom: {
       position: 'absolute',
@@ -331,7 +331,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       borderStyle: 'dashed',
       alignItems: 'center',
       justifyContent: 'flex-start',
-      paddingTop: 4,
+      paddingTop: Space.xs,
     },
     safeZoneContent: {
       position: 'absolute',
@@ -344,10 +344,10 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
     safeZoneLabel: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 3,
+      gap: Space.xs,
       backgroundColor: colors.mediaOverlayScrim,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
       borderRadius: RadiusRoleValue.pillAvatar,
     },
     safeZoneLabelText: {
@@ -384,12 +384,12 @@ function createBottomRailStyles(colors: ThemeColors) {
       borderRadius: Radius.xxl,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      paddingHorizontal: 2,
+      paddingHorizontal: Space.xxs,
       overflow: 'hidden',
     },
     frameBadgePill: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xs,
       borderRadius: Radius.lg,
       backgroundColor: colors.mediaOverlayScrim,
       borderWidth: StyleSheet.hairlineWidth,

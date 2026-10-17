@@ -18,7 +18,7 @@ export function ConnectedAccountsSkeleton() {
           <SkeletonLoader width={AvatarSize.md} height={AvatarSize.md} borderRadius={Radius.full} />
           <View style={styles.heroText}>
             <SkeletonLoader width={130} height={16} borderRadius={Radius.sm} />
-            <SkeletonLoader width={160} height={12} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+            <SkeletonLoader width={160} height={12} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
           </View>
         </View>
       </View>
@@ -35,7 +35,7 @@ export function ConnectedAccountsSkeleton() {
               <SkeletonLoader width={48} height={48} borderRadius={Radius.full} />
               <View style={styles.accountInfo}>
                 <SkeletonLoader width={100} height={TypographyV2.bodyStrong.size} borderRadius={Radius.sm} />
-                <SkeletonLoader width={160} height={12} borderRadius={Radius.sm} style={{ marginTop: 6 }} />
+                <SkeletonLoader width={160} height={12} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
                 <SkeletonLoader width={90} height={TypographyV2.meta.size} borderRadius={Radius.sm} style={{ marginTop: Space.xs }} />
               </View>
             </View>

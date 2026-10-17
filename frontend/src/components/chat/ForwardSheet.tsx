@@ -301,12 +301,12 @@ const createStyles = (colors: ThemeColors) =>
     },
     convInfo: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     rowSeparator: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
-      marginLeft: 44 + Space.smMd,
+      marginLeft: Space.xxl + Space.smMd,
     },
     emptyState: {
       paddingVertical: Space.xl,

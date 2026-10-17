@@ -73,7 +73,7 @@ export function ProfileSkeleton({
           </View>
 
           {/* Identity — full-width, left-aligned */}
-          <SkeletonLoader width={180} height={20} borderRadius={Radius.sm} style={{ marginBottom: 6 }} />
+          <SkeletonLoader width={180} height={20} borderRadius={Radius.sm} style={{ marginBottom: Space.sm }} />
           <SkeletonLoader width={120} height={14} borderRadius={Radius.sm} style={{ marginBottom: Space.sm }} />
           <SkeletonLoader width="100%" height={14} borderRadius={Radius.sm} style={{ marginBottom: Space.xs }} />
           <SkeletonLoader width="60%" height={14} borderRadius={Radius.sm} style={{ marginBottom: Space.xs }} />
@@ -130,7 +130,7 @@ export function ProfileSkeleton({
                   <SkeletonLoader width={36} height={36} borderRadius={Radius.full} />
                   <View style={styles.skeletonReviewIdentity}>
                     <SkeletonLoader width="50%" height={12} borderRadius={Radius.sm} />
-                    <SkeletonLoader width="30%" height={10} borderRadius={Radius.sm} style={{ marginTop: 4 }} />
+                    <SkeletonLoader width="30%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.xs }} />
                   </View>
                 </View>
               ))}

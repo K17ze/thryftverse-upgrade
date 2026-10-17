@@ -76,7 +76,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pillCompact: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    gap: 4,
+    gap: Space.xs,
     maxWidth: 130 },
   text: {
     color: colors.textSecondary,

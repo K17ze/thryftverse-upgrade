@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingTop: Space.sm,
-    gap: 4,
+    gap: Space.xs,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 3,
+    gap: Space.xs,
     minWidth: 0,
   },
   unitPrice: {
@@ -313,8 +313,8 @@ const styles = StyleSheet.create({
   marketStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
+    gap: Space.xs,
+    marginTop: Space.xxs,
   },
   marketStatusDot: {
     width: 5,
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   },
   marketPriceCol: {
     alignItems: 'flex-end',
-    gap: 1,
+    gap: Space.xxs,
     minWidth: 70,
   },
   marketPrice: {
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   },
   marketSpreadCol: {
     alignItems: 'flex-end',
-    gap: 1,
+    gap: Space.xxs,
     minWidth: 60,
   },
   marketSpreadLabel: {

@@ -543,7 +543,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       paddingHorizontal: Space.md,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.sm,
       justifyContent: 'center' },
     chipText: {
       fontSize: TypographyV2.body.size,

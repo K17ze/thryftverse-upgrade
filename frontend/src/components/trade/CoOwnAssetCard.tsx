@@ -238,7 +238,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   statLabel: {
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   statValue: {
     fontVariant: ['tabular-nums'],

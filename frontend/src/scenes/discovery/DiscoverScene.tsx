@@ -139,7 +139,7 @@ function createCategoryBarStyles(colors: ThemeColors) {
       // category chips: ~28pt chrome inside a 44pt band, hairline outline,
       // dark fill ONLY for the selected chip. Personalisation is carried by
       // the brand dot, never a second fill.
-      paddingVertical: 6,
+      paddingVertical: Space.sm,
       paddingHorizontal: Space.smMd,
       borderRadius: Radius.full,
       backgroundColor: 'transparent',

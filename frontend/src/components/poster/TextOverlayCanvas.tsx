@@ -47,6 +47,7 @@ import type {
   TextAnimation,
   TextLayer,
 } from './text/types';
+import { Space } from '../../../../../theme/designTokens';
 
 // ── Re-exports for backward compatibility ───────────────────────────────────
 export type { TextAlignment, TextAnimation, TextLayer, FontFamily };
@@ -260,11 +261,11 @@ function createStyles(colors: any) {
       left: 14,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.sm,
       backgroundColor: colors.overlay,
       borderRadius: Radius.full,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
     },
     addTextLabel: {
       color: colors.textPrimary,

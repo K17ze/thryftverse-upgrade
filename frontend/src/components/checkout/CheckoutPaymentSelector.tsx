@@ -169,11 +169,11 @@ const createStyles = (colors: any) => StyleSheet.create({
     color: colors.textPrimary },
   rowInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   methodLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6 },
+    gap: Space.sm },
   methodLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -185,8 +185,8 @@ const createStyles = (colors: any) => StyleSheet.create({
   defaultBadge: {
     backgroundColor: colors.brandSubtle,
     borderRadius: Radius.md,
-    paddingHorizontal: 6,
-    paddingVertical: 1 },
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs },
   defaultBadgeText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -218,7 +218,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: Space.xs,
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border },

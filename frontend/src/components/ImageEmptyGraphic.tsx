@@ -129,7 +129,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: Stroke.standard,
       borderColor: colors.borderSubtle },
     labelWrap: {
-      paddingHorizontal: 10,
+      paddingHorizontal: Space.smMd,
       paddingVertical: Space.xs,
       borderRadius: Radius.sm,
       backgroundColor: colors.surfaceAlt },

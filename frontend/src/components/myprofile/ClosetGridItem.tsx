@@ -249,6 +249,6 @@ function createStyles(colors: ThemeColors) {
     gridBrand: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
-      marginTop: 1,
+      marginTop: Space.xxs,
       color: colors.textSecondary } });
 }

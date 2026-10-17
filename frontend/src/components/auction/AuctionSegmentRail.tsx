@@ -121,7 +121,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   segment: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 5,
+    gap: Space.xs,
     paddingHorizontal: Space.sm + 2,
     paddingVertical: Space.sm },
   label: {

@@ -4,6 +4,7 @@ import { FieldErrors } from 'react-hook-form';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Space } from '../../../../../theme/designTokens';
 
 export interface FormErrorSummaryProps {
   errors: FieldErrors<any>;
@@ -37,18 +38,18 @@ function createStyles(colors: ThemeColors) {
   container: {
     backgroundColor: colors.dangerSubtle,
     borderRadius: Radius.lg,
-    padding: 12,
-    marginBottom: 12,
+    padding: Space.smMd,
+    marginBottom: Space.smMd,
     borderWidth: Stroke.standard,
     borderColor: colors.dangerBorder },
   title: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.dangerText,
-    marginBottom: 6 },
+    marginBottom: Space.sm },
   errorItem: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
-    marginBottom: 2 } });
+    marginBottom: Space.xxs } });
 }

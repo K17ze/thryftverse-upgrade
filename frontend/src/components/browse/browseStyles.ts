@@ -82,7 +82,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: 2 },
+      marginTop: Space.xxs },
 
     filterBar: { paddingBottom: Space.md },
     filterRow: { paddingHorizontal: Space.md, gap: Space.xs + 2, alignItems: 'center' },
@@ -195,7 +195,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
     signalSubChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: Space.xs,
       paddingHorizontal: Space.sm + 2,
       paddingVertical: Space.xs,
       borderRadius: Radius.full,

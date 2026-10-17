@@ -446,7 +446,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: 1,
+    marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing },
   // Subtle vertical divider between stats — provides visual rhythm without
   // enclosing each stat in a bordered card. Hairline width, muted color.
@@ -466,11 +466,11 @@ function createStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.screenTitle.lineHeight,
     color: colors.textPrimary,
     letterSpacing: -0.4,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
     flexShrink: 1 },
   verifiedBadge: {
     flexShrink: 0,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   username: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -500,7 +500,7 @@ function createStyles(colors: ThemeColors) {
 
   // Website
   websiteLink: {
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     marginBottom: Space.xs },
   websiteText: {
     fontSize: TypographyV2.meta.size,
@@ -510,7 +510,7 @@ function createStyles(colors: ThemeColors) {
 
   // Seller trust header — marketplace meta row + joined caption on separate lines
   trustBlock: {
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     marginBottom: Space.xs },
   trustMetaRow: {
     flexDirection: 'row',
@@ -520,7 +520,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   trustResponse: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
