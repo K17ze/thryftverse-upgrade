@@ -152,7 +152,19 @@ not "it is shipped and reachable".
 | Grid-guided composition | **7** (weak matches) | `creator/studio/CreatorCanvas.tsx` |
 | Media quality measurement | **2** (backend only) | `workers/handlers/mediaEmbeddingHandler.ts` |
 | Quote a post inside a conversation | **0** | — |
-| Live parameter / tweak panel | **0** | — |
+| Live parameter / tweak panel | **present, wired into both editors** — this row read **0** when the audit ran | `creator/tools/effects/AdjustPanel.tsx` renders `ADJUST_PARAMETERS` (exposure, contrast, saturation, temperature, tint, fade, vignette) and is reached from `creator/poster/sheetStack/EffectsSheets.tsx` and `creator/look/composer/LookBottomSurfaces.tsx`, alongside an auto-adjust control and a preset rail |
+
+**Correction to that row, recorded because publishing a wrong capability is worse than an
+unmeasured one.** The zero came from searching the references' word — `tweak` — instead of the
+word this app uses — `adjust`. Re-reading the surface at round 73 found the panel, its parameter
+registry, its auto-adjust control and its wiring in both the poster and the Look composer. What
+that re-reading *did* confirm as real gaps in this area are narrower and worth stating exactly:
+three parameters (`highlights`, `shadows`, `sharpness`) are accepted by the persisted schema and
+the export renderer but withheld from the controls, because the on-device evaluator applies a color
+matrix and a matrix cannot express luminance-conditional or convolution adjustments; and none of
+the six files in `creator/poster/sheetStack/` calls `useAppTranslation`, so whatever copy those
+sheets render is English by construction. The panel's own labels were English in twelve locales
+until `f0f534d5`, which moved them into the locale catalogue.
 
 Read as a whole: **the feature set is already close to the references on the commerce side.** What is
 missing is not features. It is three structural things — composition, reachability, and stated visual
@@ -286,9 +298,12 @@ These are the specific, locatable causes. Each one is visible to a person.
 - **Rewriting the creator in native code.** The references' native pipelines exist because they render
   camera frames continuously. This app's editor composes stills and short loops and already has a typed
   native export boundary; the evidence supports extending that boundary, not replacing the editor.
-- **A tweak panel for users.** `NativeTweakBridge` is an internal parameter-exploration tool. As a
-  *user* feature it would add controls without adding capability. As an *engineering* feature it is
-  cheap and would make the reachability problem visible in the running app.
+- **A tweak panel for users.** `NativeTweakBridge` is an internal parameter-exploration tool. This
+  bullet was written before reading this app's own adjust surface: `creator/tools/effects/AdjustPanel.tsx`
+  already gives a seller seven named parameters, an auto-adjust control and a preset rail in both
+  editors. What is missing is not a panel. It is the three parameters the panel withholds — and the
+  shader that would let the on-device evaluator express them — and the localisation `f0f534d5` has
+  now supplied for the seven it offers.
 
 ---
 

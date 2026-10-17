@@ -5952,3 +5952,156 @@ That test is worth recording because of what it proves beyond agreement-by-coinc
 2. No media-quality signal exists on either side. The backend has `sharp` and already computes derivatives, LQIP and blurhash in `lib/media/sharpPipeline.ts`, and `sharp.stats()` exposes a sharpness measure — so a truthful "this photo is soft / too small for the grid / over-compressed" advisory is buildable from what is installed. It is the next change, and it is the part a seller would see.
 3. `moodboardApi.ts:205` still returns a hardcoded demo theme card. 11 routes are still unreachable. `theme/m3ExpressiveTokens.ts` is still imported by nothing. 549 colour literals unchanged.
 4. No device, no ADB: the Profile "Rendering error" is still unconfirmed.
+## Round 73 — 2026-10-17 — The adjust panel exists; its copy existed in one language only
+
+### How this round started: an audit claim of mine was wrong
+
+Round 71's capability table published a row reading `Live parameter / tweak panel | 0`. Round 72's
+next-step list pointed at a media-quality advisory, and the standing instruction to concentrate on
+UI/UX against the reference APKs made the tweak surface the obvious place to look next — Snapchat
+names the capability (`NativeTweakBridge` in `libclient.so`), the table said this app had none.
+
+Reading the actual surface disproved my own row. `creator/tools/effects/AdjustPanel.tsx` renders
+seven sliders from a parameter registry in `creator/tools/effects/EffectPresets.ts`
+(`ADJUST_PARAMETERS`: exposure, contrast, saturation, temperature, tint, fade, vignette), reached
+from the poster through `creator/poster/sheetStack/EffectsSheets.tsx` and from the Look through
+`creator/look/composer/LookBottomSurfaces.tsx`, alongside `AutoAdjustButton` (a histogram-driven
+auto-tune) and a filter preset rail. The zero was produced by searching the references' word —
+`tweak` — instead of this app's word — `adjust`.
+
+That is recorded first because it is the kind of error this mission is meant to catch, not hide. The
+document row is corrected in place rather than quietly amended, and the narrower real gaps are
+stated where the false one used to be.
+
+### The gap the re-reading did find
+
+The panel's labels were never in the locale catalogue. `ADJUST_PARAMETERS` carried English strings
+(`{ id: 'exposure', name: 'Exposure', … }`) and `AdjustPanel.tsx` rendered them directly at
+`label={param.name}`, with its reset button label, its accessibility label, its accessibility hint
+and each slider's screen-reader hint written inline in the JSX. A grep for
+`exposure|"contrast"|"vignette"|temperature|"saturation"|"tint"|"fade"` across all thirteen locale
+files returned **no matches** — the copy existed in no language, including English. The panel was
+English for everyone using the poster or Look editor in twelve other locales.
+
+`param.name` was read in exactly one place in the app, which made the change contained.
+
+### What was built
+
+Commit `f0f534d5` — 16 files, +425 / −12.
+
+- **Parameters describe controls, not words.** Each entry now names a key in the `creator`
+  namespace (`{ id: 'exposure', titleKey: 'adjust.exposure', min: -1, max: 1, default: 0 }`) and the
+  English `name` strings are gone. A parameter list that carries its own label text is the reason
+  the drift happened; removing the field is what stops it coming back.
+- **143 locale entries added** — an `adjust` block of eleven keys (seven control names, `reset`,
+  `resetControl`, `resetControlHint`, `sliderHint`) written into all thirteen locale files.
+  Terminology follows what the photographic software in each language actually calls these controls
+  — `Belichtung / Farbtemperatur / Farbton` (Camera Raw German), `露出 / 色温度 / 色かぶり / 周辺減光`
+  (Japanese), `Экспозиция / Цветовая температура / Оттенок / Выцветание` (Russian),
+  `التعريض / التباين / التشبّع / تظليل الأطراف` (Arabic) — rather than transliterating the English
+  words. Where a term is a cognate it stays a cognate: `Sättigung`, `Vignette`, `Контраст`. The
+  `reset` wording matches strings this repository already ships for the same action in each locale
+  (`Zurücksetzen`, `Restablecer`, `Сбросить`, `Sıfırla`, `Setel ulang` were read out of existing
+  locale files rather than invented).
+- **The hint interpolates the control name** (`sliderHint: 'Adjusts {{label}}'`) instead of shipping
+  a generic sentence for seven different controls, following the existing `creator.composer.undoNamed`
+  convention already in the catalogue.
+- **Nothing changed for the people who already used it.** The English values are asserted to be the
+  strings the panel rendered before, and the seven slider ranges are asserted unchanged. `Fade` and
+  `Vignette` remain `0…1`; the five bidirectional ones remain `-1…1`.
+- The panel keeps its honest note about `highlights`, `shadows` and `sharpness` being withheld —
+  the persisted schema accepts them and the export renderer implements them, but the on-device
+  evaluator composes a color matrix and a matrix cannot express luminance-conditional or
+  convolution adjustments. A test now fails if that note is deleted, because deleting the reason is
+  how those three come back as sliders that render nothing.
+
+### A second finding: a guarantee that is not one
+
+`frontend/src/i18n/i18next.d.ts` says translation keys are type-checked against the real resource
+keys, so "a typo in a translation key is caught at compile time". `frontend/src/i18n/locales/index.ts`
+types every namespace as `Record<string, string>`:
+
+```ts
+type LocaleNamespaces = typeof enJson;
+…
+[K in AppNamespace]: Record<string, string>;
+```
+
+A `Record<string, string>` accepts any string, so `t()` accepts any key and no typo is caught. The
+header describes an intention the generated type does not implement. I wrote that claim into a
+comment in `EffectPresets.ts` mid-round, verified it against the type, and corrected the comment in
+the same round: what keeps a bad key from shipping here is the contract test, not the compiler. That
+also raises the standing weight of the recorded i18n debt (unresolvable `t()` calls): the
+capability to make that class of error impossible is one small change to `flattenedResources` away,
+and it is now the strongest argument for doing it.
+
+### Verification
+
+- **70 test files / 808 tests pass** across the new contract plus the effects, i18n, locale and
+  creator suites (`adjustPanelLocaleContract effects i18n locale creator`).
+- The new contract test (220 lines, 32 tests) asserts: every parameter names a `titleKey`; the
+  parameter list holds no label text; the ranges are unchanged; the withheld-parameter note still
+  exists; all eleven keys exist in all thirteen locales; the key sets are identical across locales;
+  the English values equal the pre-change strings; Hindi, Arabic, Japanese, Korean, Russian and
+  Chinese labels contain non-ASCII text; no non-Latin locale keeps all seven English strings; only
+  the `{{label}}` placeholder the panel actually passes appears anywhere; the panel calls
+  `useAppTranslation('creator')`, labels sliders from `t(param.titleKey)`, and contains no inline
+  `accessibilityLabel="…"` or `accessibilityHint="…"`; and no key is defined that nothing renders.
+- `npx tsc --noEmit -p tsconfig.json` reports only the pre-existing
+  `components/itemdetail/ItemDetailSheets.tsx(199,9)` `brand` error belonging to the detail-contract
+  lane. All thirteen locale files re-parse after the edit and each exposes exactly eleven new keys.
+- No device is available. The visible result — the panel rendering in twelve other languages — is
+  asserted by the locale contract and the type check. **It has not been seen on a device, and it is
+  not claimed as seen.**
+
+### How the commit was built, and the errors my own tooling caught first
+
+The locale files carry another lane's uncommitted copy work (working-tree `en.json` has a sixth
+`creator` child that is not part of this change), so the commit was again built from HEAD plus only
+this change's own hunks:
+
+1. HEAD's blobs for all thirteen locales and both source files were extracted through `cmd`
+   redirection (raw bytes, no PowerShell text mangling) and **verified byte-identical** to
+   `git rev-parse HEAD:<path>` for every one of the sixteen hashes before anything was modified.
+2. Each locale received one literal insertion at an anchor required to be unique, using **the line
+   endings of the line it joins** — the same insertion costs 410 bytes against HEAD's LF blob and
+   423 bytes against the CRLF working copy, thirteen bytes of `\r`, which is the record of that
+   detail. Each result was parsed back as JSON and checked for exactly one new `creator` child, the
+   intended key order, and that `creator.background` was still present.
+3. Both source files were rebuilt from HEAD by applying literal hunks whose anchors must appear
+   exactly once, then compared with the working tree: **identical after line-ending
+   normalisation** for both. The commit is therefore exactly the state that was tested.
+4. Staging used a scratch `GIT_INDEX_FILE` over `read-tree HEAD`; the working tree was not touched.
+
+Six defects were caught by my own tooling before any of this shipped, and all six are worth
+recording because each is a failure mode I would otherwise repeat:
+
+- the anchor was built with `\n` against CRLF files, and my uniqueness guard `first !== lastIndexOf`
+  passed a not-found anchor (`-1 === -1`) — the first run produced a garbage insertion that the JSON
+  re-parse guard caught;
+- the block builder joined key lines without commas, caught by the same re-parse;
+- a length assertion of "more than 2 characters" would have failed legitimate two-character labels
+  in compact scripts (`色温`, `暗角`); the floor was corrected to "a real label";
+- a check meant to catch carried-over English would have flagged `en` itself;
+- an assertion that quoted a two-line source comment failed because the comment wraps mid-phrase —
+  quoted fragments have to be single-line fragments;
+- the false compiler guarantee, found by checking the type instead of trusting the header, after I
+  had already written it into a comment.
+
+### What remains open, as gaps
+
+1. **`creator/poster/sheetStack/` — six files, none calls `useAppTranslation`** (`AccessibilitySheets`,
+   `MediaToolSheets`, `CropCutoutSheets`, `PageMenuSheet`, `EffectsSheets`, `TemplatePickerSheets`).
+   Whatever copy those sheets render is English by construction. Measured by grep, not by reading
+   each string; the string-level count is the first job of the next round in this area.
+2. Three parameters (`highlights`, `shadows`, `sharpness`) are real in the schema and the export
+   renderer and unreachable in the UI. Closing that needs a tone-curve/sharpen implementation in
+   the preview path (the SkSL route the code already names), and with no device its visual result
+   would be asserted, not seen — so it is deliberately not attempted this round.
+3. `i18n/locales/index.ts` types namespaces as `Record<string, string>`; deriving literal key unions
+   from `en.json` would make unresolvable `t()` calls a compile error instead of a test finding.
+4. The round-72 media-quality advisory is unchanged and still the next visible backend-backed
+   feature: the server now states the listing media policy, and nothing yet tells a seller what
+   their photo measures against it.
+5. Still carried from earlier rounds: 11 unreachable routes, `theme/m3ExpressiveTokens.ts` with no
+   importers, 549 colour literals, and the unconfirmed Profile "Rendering error" (no device, no ADB).
