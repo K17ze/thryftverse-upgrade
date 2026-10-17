@@ -6225,3 +6225,98 @@ Guards that did their work before anything shipped:
    creation lives.
 5. The compiler-side fix recorded in round 73 (literal key unions instead of `Record<string, string>`)
    would turn every item in this list from a test finding into a build failure.
+## Round 75 — 2026-10-17 — Measured what is actually translated, and found the app writes labels where the benchmark writes explanations
+
+Asked to push the REA work properly and go deeper on UI/UX and app features. No REA tools are
+registered in this session, so this round worked on the evidence REA had already produced on disk in
+`.flagship/oct13-rea` and re-measured our own catalogues against `HEAD` rather than re-asserting what
+earlier rounds had written down. Two of those earlier statements turned out to be wrong.
+
+**New document: `docs/flagship-elevation/REA-COPY-REACH-2026-10.md`.**
+
+### The measurement
+
+Thirteen locale blobs were extracted with `git show HEAD:<path>` and each verified byte-identical to
+`git rev-parse HEAD:<path>` (13/13) before a single number was produced. `.flagship/w97/re-measure-groups.mjs`
+walks a feature group, groups its keys into plural families, and asks each locale only for the forms
+this product's English source uses *and* that locale's grammar has.
+
+| group | entries a reader needs | state at HEAD |
+| --- | --- | --- |
+| `settings.resolutionCentre` | 28 | English-only in all twelve other locales — **352 missing** |
+| `offers.likers` | 24 | English-only in all twelve — **304** |
+| `messaging.orders` | 43 | **half-translated in all twelve** (29 held, 16 missing each) — **192** |
+| `filters.sizes` | 10 | English-only in all twelve — **128** |
+| `liveShopping.sections` | 6 | **complete** — 0 |
+| | | **976 entries** |
+
+### Correction one: a prior finding was a plural-rule artifact
+
+`feature-group-localisation-2026-10-15.json` reported Japanese, Korean, Chinese and Indonesian missing
+a key in `liveShopping.sections`. Those languages have one plural form; the catalogue holds
+`replay_other` and correctly omits `replay_one`. Nothing was missing. A key-name diff that ignores
+what a language's grammar can produce invents work and misdirects the next reader. Measuring families
+per locale removed it.
+
+### Correction two: "no code asks for these keys" was an artifact of how I searched
+
+The first search — for the fully qualified `messaging.orders.`, `settings.resolutionCentre.`,
+`offers.likers.` — found no call sites, only tests and four uses of a *state field* named
+`filters.sizes`. Read alone, that says 976 entries of dead catalogue. It is false:
+`ResolutionCentreScreen.tsx` makes 25 `t('resolutionCentre.…')` calls including the tab accessibility
+labels and relative dates; `ChatListingContextBar.tsx:143` calls `t('orders.repeatBuyer', { count })`
+inside `useAppTranslation('messaging')`; `OfferToLikersSheet.tsx:357` calls
+`t('offers:likers.sendCta', { count })`. `useAppTranslation` binds a namespace, so the qualified key
+never appears at the call site. This is the second time in this campaign that searching with the wrong
+vocabulary produced a capability row that was the opposite of the truth (the tweak panel read as
+absent; these read as dead). The rule now written into the document: search the form this app
+actually uses.
+
+### The finding that matters for the product
+
+Measured the same way on both sides:
+
+| | entries | sentence-like | value characters | longest string |
+| --- | --- | --- | --- | --- |
+| eBay (one split) | 18,655 | 9,601 | 2,136,230 | 31,758 |
+| Pinterest (one split) | 10,323 | 5,635 | 1,168,460 | 28,553 |
+| Depop (one split) | 5,326 | 3,024 | 318,651 | 25,153 |
+| **this app, `en.json` at HEAD** | **5,174** | **1,831** | **121,065** | **339** |
+
+Our entry count is level with Depop. Our copy is **23 characters per string** against their 60,
+eBay's 114, Pinterest's 113, and our longest string is 339 characters against theirs in the
+twenty-thousands. The catalogue is not thin; **the explanations are missing.** `Partial refund issued`
+informs a reader of an event; `{{amount}} was refunded to you. Your item stays with you.` informs them
+of a consequence, and a consequence is what a reader acts on. This is the quantitative version of the
+feedback that the edit and upload flow "feels vague": thinness of copy is a feature gap, not a styling
+problem, and it is the number to move next in the commerce surfaces.
+
+Also recorded as evidence, not as a claim: eBay carries 1,115 positional-argument strings and Pinterest
+1,037 — the benchmark composes sentences from parameters at the resource layer, which is what our
+`{{count}}` / `{{amount}}` interpolation should be doing at scale. And the references ship regional
+variants of one language (`en-GB`, `en-AU`, `en-IN`, `en-XC` …); this app ships thirteen languages and
+no regional variants. Recorded as a product decision, not fixed blind.
+
+### Left open, stated as open
+
+- `.flagship/oct13-rea/snapchat/rea-mediapipeline-classes.json` is a **provider failure record**, not
+  analysis: `code: unreadable_output`, `operation: search_android_classes`, reason "JADX class inventory
+  is duplicated or differs from the loaded class count", `retryable: false`. So the question "what is
+  Snapchat's media pipeline composed of" is unanswered here, and every Snapchat capability statement in
+  the comparison document rests on the native `libclient.so` JNI inventory instead. This host has no
+  JADX, so the route cannot be re-run locally.
+- Whether the references translate feature and preset *names*: unanswerable from this output. The
+  `arsc-*.json` files hold measurements, not string tables — a direct probe for `"Warm"`, `"Noir"`,
+  `"Done"`, `"Save"` returned zero occurrences in all four, which says the strings are not in those
+  files, not that the apps do not have them.
+- `filters.sizes` reach is unconfirmed: only `filters.size` (singular) was found at a call site. It is
+  listed as a surface whose reach still needs locating, not as work to translate.
+
+### Next unit, chosen by the evidence
+
+`__tests__/pluralFormCompleteness.test.ts` already states this repository's rule — a plural sentence's
+forms "arrive with the screen that owns them, not as isolated strings that would still be surrounded
+by English". Localising whole screens is therefore the unit of work, and the ranked order is: the
+**Resolution Centre** (one file, 28 entries × 12, includes relative dates that need per-locale
+phrasing rather than literal shortening), then **Offer to likers** (its rules are currently unreadable in twelve languages), then the **half-translated order-status vocabulary in chat**, which
+is the worst form of the defect because two languages appear inside one card.

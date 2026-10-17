@@ -168,6 +168,10 @@ effects surface was localised in `f0f534d5` (control names, reset copy) and `2cb
 filter rail, the preview labels, the intensity control, the auto-adjust chip and the no-photo state),
 which is 22 of those 785. Whatever copy the remaining surfaces render is English by construction.
 
+The copy-reach measurement — what is actually translated at HEAD, which shipped features carry
+English-only vocabulary, and how our copy volume compares with the references' sentence-level copy —
+is measured in [REA-COPY-REACH-2026-10.md](REA-COPY-REACH-2026-10.md).
+
 Read as a whole: **the feature set is already close to the references on the commerce side.** What is
 missing is not features. It is three structural things — composition, reachability, and stated visual
 language — plus a short list of genuinely absent capabilities.
