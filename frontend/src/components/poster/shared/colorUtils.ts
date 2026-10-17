@@ -5,7 +5,8 @@
  * and interpolation helpers that were previously copy-pasted across:
  *   - FilterStrip.tsx
  *   - DrawingCanvas.tsx
- *   - BackgroundPicker.tsx
+ *   - BackgroundPicker.tsx (the second background picker, now removed — the
+ *     Look background sheet is the only background surface)
  *   - CreatorAssetPicker.tsx
  *   - TextOverlayCanvas.tsx
  *   - AIAgentIntegrationScreen.tsx (withAlpha)
@@ -104,9 +105,10 @@ export function hexToRgb(hex: string): RGB | null {
 /**
  * Convert HSL values to a `#rrggbb` hex string.
  *
- * This is the canonical implementation shared by `DrawingCanvas.tsx` and
- * `BackgroundPicker.tsx`. Hue is normalised via modulo so any numeric input
- * is safe; saturation and lightness are clamped to 0–100 before scaling.
+ * This is the canonical implementation used by the drawing panels, the poster
+ * text colour picker and `creator/palette/finishPalette.ts`. Hue is normalised
+ * via modulo so any numeric input is safe; saturation and lightness are clamped
+ * to 0–100 before scaling.
  *
  * @param h - Hue (0–360, values outside are wrapped via modulo)
  * @param s - Saturation (0–100, clamped)
@@ -150,7 +152,7 @@ export function hslToHex(h: number, s: number, l: number): string {
 /**
  * Convert a `#rrggbb` or `#rgb` hex string to an HSL triplet.
  *
- * Matches the implementation in `DrawingCanvas.tsx` / `BackgroundPicker.tsx`:
+ * Matches the implementation in `DrawingCanvas.tsx`:
  * returns `{ h: 0, s: 0, l: 50 }` for invalid or non-hex input (e.g. `rgba(...)`
  * strings), and rounds each component to the nearest integer.
  *

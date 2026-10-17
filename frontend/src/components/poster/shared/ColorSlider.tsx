@@ -2,7 +2,9 @@
  * Shared ColorSlider components — flagship slider primitives.
  *
  * Replaces copy-pasted slider implementations across DrawingCanvas.tsx,
- * BackgroundPicker.tsx, and CreatorAssetPicker.tsx.
+ * CreatorAssetPicker.tsx, the poster text colour picker and the poster drawing
+ * panels. (BackgroundPicker.tsx used these too, until that second background
+ * picker was removed in favour of the one in the Look sheet.)
  *
  * Flagship pattern:
  * - Gesture.Pan() from react-native-gesture-handler
