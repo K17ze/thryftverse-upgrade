@@ -5665,3 +5665,162 @@ The remaining brief is not a token problem. The named next programme, in the ord
 2. **Iconography against the references.** The app has a semantic icon registry and a `HouseGlyphs` set; the complaint is that too many surfaces still use generic glyphs. Comparing our glyph inventory and optical sizes against the pulled reference packages is the measurement that would make that claim decidable.
 3. **The ten unreachable features**, each of which needs an entry point decided in a real surface, not a route registration.
 4. The type/cap contradiction opened by the previous round (26 role/tier combinations where a line box would not hold text at the `maxFontSizeMultiplier` the app assigns) is still open and still needs platform behaviour I have not verified.
+## Round 70 — The colour language a person actually sees, and the one that was never reachable
+
+Commit: `5d70ff0c` "Backgrounds become named materials, not brightness levels" (17 files, +715 / −23)
+Cycle stage: OBSERVE → RESEARCH → BENCHMARK → AUDIT → DIAGNOSE → DESIGN → IMPLEMENT → TEST → REGRESSION
+
+### What the instruction asked for
+
+Cross-compare the pulled APKs against this codebase and find what raises the quality of the app —
+visual language, feature depth — because "the colour usage is still very AI-made looking in my app".
+That criticism was taken literally: measure both sides, name the defect, remove it.
+
+### What the reference side actually does (Depop, 1,558 decoded visual XML files)
+
+The AXML was decoded with the AXML reader already sitting in `.flagship/oct13-rea/com.ebay.mobile/axml.py`
+because resource XML inside an APK is compiled: a text search over extracted `res/` finds nothing.
+
+| Measurement | Depop | This app (2,682 source files) |
+| --- | --- | --- |
+| Colour selectors (`<selector>`) | 357 | — |
+| Shape drawables | 263 | — |
+| Ripple drawables | 69 | — |
+| Files using a gradient | 50 = **3.2%** of painted XML | 177 gradient constructs |
+| Colour expressed as inline literals | **0** | **549 distinct literals / 1,945 occurrences**, 798 of them outside `constants/colors.ts` and `theme/` |
+| Colour resource references used | 708 distinct IDs | — |
+| Saturated hues | concentrated in the brand's bands | spread across **all twelve 30° hue bands** |
+| Decorative emoji in UI code | — | 43 lines (5 flag-only lines are legitimate content) |
+
+The reference does not have more colours. It has **fewer ways to say a colour**: state goes through
+selector drawables, press feedback through ripple drawables, and every value resolves through one
+resource table. This app has 549 ways to write a colour directly. The "AI-made" reading is not
+produced by the palette; it is produced by the *absence of a single channel* for stating one.
+
+### The named defect, found in the reachable surface
+
+`.flagship/w93/orphan-routes.mjs` found 11 routes nobody navigates to. The same failure mode exists
+inside features. `grep` for `BackgroundPicker` finds the file, its re-export, and **no importer**:
+`components/poster/background/BackgroundPicker.tsx` (434 lines) and `GradientPresets.tsx` (153 lines)
+are a second background picker that is not reachable anywhere. Its `HUE_PRESETS` is 21 hand-typed hex
+values from four different design languages (`#1a1a2e #16213e #0f3460 … #8395a7 #c8d6e5 #dfe6e9`),
+identical in both themes, with `accessibilityLabel={'Background color ' + color}` so a screen reader
+reads out `#1a1a2e`, and its gradients are the nine AI-canonical triads — Sunset `#FF6B35,#F72585,#7209B7`,
+Ocean `#0077BE,#00B4D8,#48CAE4`, Lavender, Aurora, Rose — plus new decorative uses of `antiqueGold`
+and `bronze`, which `constants/colors.ts` marks `@deprecated` and AGENTS.md §4 keeps out of creator
+surfaces.
+
+Had I improved that file, the improvement would have rendered on nobody's screen. The reachable
+surface is `creator/look/BackgroundSheet.tsx`, mounted at `LookSheetHost.tsx:195`, and its swatch
+list was:
+
+```
+SOLID_SWATCHES     White #ffffff · Black #000000 · Dark #1a1a1a · Light #f5f5f5 · Silver #e8e8e8
+GRADIENT_PRESETS   Dark to Light · Warm · Cool · Neutral · Sunset #9b0202→#F5D547 · Ocean #06489A→#215634
+```
+
+Four of the five solid names state a brightness level, one names a metal, and the gradient names
+describe colour temperature rather than a surface anyone selected for a reason. Every one of them was
+hardcoded English in a 13-locale app. This is the sentence the user was reacting to, and it was in
+front of sellers the whole time.
+
+### What was changed
+
+- **`creator/palette/finishPalette.ts`** (new, 221 lines): one palette for every creator surface that
+  offers a background. Ten grounds — ink `#0A0A0A`, graphite `#1F1F1F`, slate `#3A3A3A`, stone
+  `#5C5C5C`, bone `#F4F0E8`, paper `#FFFFFF`, forest `#215634`, moss `#2D6A4F`, wine `#5F1616`,
+  plum `#6B3245` — grouped into four families (neutral, warm, forest, wine), plus four washes that
+  stay inside one family. Each entry declares the caption ink its own luminance needs and carries a
+  written reason for existing, so the set can be argued about instead of grown.
+- **The theme rule was corrected rather than applied blindly.** Artwork is exported and published, so
+  a poster keeps its ink when the interface inverts; text drawn *on* artwork is therefore content,
+  not chrome, and resolves to `ART_CAPTIONS` (`#0A0A0A` / `#FFFFFF`) rather than to a theme token.
+  The picker sheet, its labels and its rings stay themed through `ThemeContext` as before. What was
+  wrong before was `isLightColor(color) ? '#000' : '#fff'` inline in a component.
+- **The deprecated warm accents were removed rather than explained.** `clay` and `ochre` were in the
+  first draft of the palette and were deleted when it became clear their values *are* `#8A6A3F`
+  (bronze) and `#C9A46A` (antiqueGold) — and the census found `#C9A46A` to be the most-used literal
+  in this app, 51 occurrences across 19 files. The warm family is carried by the brand's cream
+  neutrals and by darkening them (`bone-wash` runs `#F4F0E8 → #D8CEBE`), not by another gold.
+  Their names were removed from all thirteen locales too.
+- **`backgroundSheetShared.ts` / `BackgroundSections.tsx`**: the two hardcoded arrays are gone.
+  `solidSwatches(translate)` and `gradientPresets(translate)` build the options from the palette with
+  labels resolved through the existing `creator` copy namespace, keyed by stable ids instead of hex
+  values or labels.
+- **Copy**: `creator.background` — 15 keys (`none`, 10 grounds, 4 washes) — added to all thirteen
+  locales, translated as short material nouns (Tinta / Encre / Tinte / Knochenweiß / स्याही / حبر / 墨 /
+  먹 / 墨黑 / Чернила / Mürekkep / Tinta, with wash → Verlauf / Dégradé / Degradado / gradasi / ぼかし).
+  Staged as HEAD-plus-mine reconstructions so the in-flight release-localisation work already present
+  in those files was not committed by this round.
+
+### Self-caught by the test, not by me
+
+`src/__tests__/creatorFinishPaletteContract.test.ts` (8 tests, all passing) failed three times on
+first run, and each failure was a real defect in what I had just written:
+
+1. `wine` at hue 0 fell outside the declared `330–360` band — the hue wheel wraps, and the bounds
+   needed the wrapped comparison, not a wider band.
+2. The "is this real copy?" check flagged French *Graphite* — a genuine translation that legitimately
+   matches the English word. The check now compares against identifier forms only, not against English.
+3. The guard against the replaced presets matched `Dark to Light` **inside my own explanatory
+   comment**, so it was failing on documentation rather than on code.
+
+It also caught two values that cannot carry a caption:
+
+- mid grey `#8C8C8C` holds white text at **3.4:1** — below the WCAG 2.2 AA body threshold — so
+  `stone` is `#5C5C5C`, which holds it at 6.5:1;
+- `#40916C` reaches **4.0:1** against white, so `moss` uses `#2D6A4F` at 6.3:1, a value this product
+  already paints with.
+
+Both were changed in the palette rather than defended in a comment.
+
+### Verification
+
+- `npx vitest run creatorFinishPaletteContract pluralFormCompleteness i18nNamespaceBridge
+  surfaceVocabularyContract creatorToolCopy exploreReachabilityContract browseExploreEntries`
+  → **7 files, 101 tests passed**. These were the tests most likely to break from touching 13 locale
+  files; all thirteen locales parse, and each exposes 15 `creator.background` keys.
+- Removing the temporary `poster.background` block left the poster namespace intact (282 leaves;
+  the contract test asserts it stays above 250).
+- `npx tsc --noEmit` reports **one** error, and it is not this round's:
+  `components/itemdetail/ItemDetailSheets.tsx:199` passes `brand={item.brand}` to `SizeGuideSheet`,
+  which does not declare that prop. That line is added by the in-flight detail work in the working
+  tree, and it was left untouched.
+
+### Gaps stated rather than closed
+
+1. **A second, unreachable background picker still exists.** `poster/background/BackgroundPicker.tsx`
+   and `GradientPresets.tsx` have no importer. They were left in place: deleting a built but
+   unreachable surface is a product decision, not a cleanup, and the user has not decided whether the
+   poster surface is meant to have its own picker.
+2. **The Look sheet's control copy is still hardcoded English** — "Applies this background color",
+   "Choose a background photo", "Choose from library", "Opening photo library…", "Background blur
+   intensity" and eight more strings in `BackgroundSections.tsx`. Swatch names are now localised;
+   the chrome around them is not.
+3. **Contrast for text a person types themselves is unverified.** The palette guarantees AA for the
+   caption inks it produces. A person choosing an arbitrary colour through `CreatorColorPicker` can
+   still pick a caption that fails on their chosen ground, and nothing in the sheet warns them.
+4. **Colour literal count is unchanged by this round** (549). This round replaced one reachable
+   surface's values with a named set. The census target — routing colour through fewer channels, the
+   way the references route all of it through one resource table — is still open, and `creator/studio`
+   (112 literals) is where it is worst.
+
+### Isolation
+
+Seven paths belonging to the in-flight detail work (`domain/sizeGuide.ts`,
+`itemDetail/itemDetailDerived.ts`, `screens/ItemDetailScreen.tsx`,
+`__tests__/itemDetailIdentityBehavior.test.tsx`, `commerce/detail/CommerceIdentityBlock.tsx`,
+`commerce/detail/CommerceTrustDossier.tsx`, `product/SizeGuideSheet.tsx`) were staged when this round
+started. They were removed from the index so the commit contains only this round's 17 paths, and
+nothing in the working tree was modified. Five of them were re-staged by the user's own tooling
+within the same minute, at newer blob ids than when I listed them, which is why they were not
+restored by hand: their staged state is being managed actively, and the file contents are unchanged.
+
+### Method note
+
+The mistake this round avoided was also the previous round's mistake. Last time the criticism was
+"no visible UI/UX improvement", and the answer had been more numeric floors. Here the first thing
+built was a 221-line palette that would have been *correct and invisible* — the file I started
+rewriting had no importer. The order that found the defect was: census the reference's visual
+language, census this app's, then **check which surface a person can actually reach** before editing
+anything. That order is what made the change visible.
