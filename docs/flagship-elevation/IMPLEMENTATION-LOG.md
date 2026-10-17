@@ -5596,3 +5596,72 @@ round 66. The raw `FontSize` ladder still ships 30. All are counted, none are cl
   check read every changed line in the index — 620 lines across the 69 mechanically rewritten files —
   and found **0 lines that do not belong to this change**. `.flagship/` is gitignored; the audit
   scripts and their output stay local, and the durable numbers are transcribed here.
+## 17 October 2026 — the Explore tab had a search box where its features should have been, and 10 built screens nobody could reach
+
+### Why this round exists
+
+The direction of the last several rounds was challenged directly:
+
+> "EVEN AFTER these much upgradation and reverse engineering, i cant see much quality improvement in UI/UX and no indepth feature upgradation anywhere! why is that?"
+
+That criticism is correct, and the reason is a method failure rather than a measurement failure. Rounds 66–68 changed *declared numeric properties*: a touch-target token from 44 to 48 with a handful of surfaces following it, the type floor from 11 to 12 plus a 16 step, and several hundred line boxes that were derived from font sizes. All of that is real and measurable, and none of it is visible to a person using the app, because it changed the ceiling of the scale rather than anything a person opens, taps or reaches. The measurement work biased the choice of work: the pulled APKs can prove dimensions and string tables, so the rounds that could be *measured best* were the rounds about dimensions and type values, and the parts of the mission that matter most — media creation, editor depth, surfaces, features — were not measured at all and so were not worked on. A flagship product is not made of correct token values; it is made of surfaces a person can reach and features that actually do something.
+
+Two concrete defects named in the same message were worked on this round, and both turned out to be symptoms of the same structural gap.
+
+### What was measured
+
+`.flagship/w93/orphan-routes.mjs` reads every navigator in the app (`AppNavigator`, `TabNavigator`, and every file in `navigation/tabStacks/`), collects every `<Stack.Screen name="X">` registration, and then looks for any `navigate('X')`, `push('X')`, `replace('X')`, `navigate({ name: 'X' })`, nested `screen: 'X'` call site outside the declaring navigator — plus deep links, because a path in `linking.ts` is an entry point a person can genuinely follow from a share URL.
+
+- **180 routes are registered.**
+- **11 of them have no inbound navigation call and no deep link anywhere in the app.**
+
+Two of those eleven were the features the Explore tab exists to lead into. `CategoryTreeScreen` — a fully built category browser — had **no call site anywhere in the entire application**. `SavedSearchesScreen` had exactly one, inside `VisualSearchScreen`. Meanwhile the Explore tab's own root screen was declared as:
+
+```
+<Stack.Screen name="Explore" getComponent={() => require('../../screens/SearchScreen').default} />
+```
+
+`SearchScreen` sets `autoFocus: true` on an empty query and renders trending searches and taxonomy chips beneath it. So every arrival at the Explore tab produced a search sheet with recommendations in front of someone who had asked to explore. That is the "annoying search redirection" exactly as reported, and the reason it felt like a redirection is that the tab was not a browse surface at all — the browse features it was supposed to present were unreachable from it, so a search field was what stood in their place.
+
+### What changed
+
+**`2fcebfbd` — 10 files, +549/−18**
+
+- `ExploreStack.tsx`: the tab's root is `BrowseScreen`. Search remains a control inside the tab (`BrowseHeader` carries it, `UnifiedDiscovery` is registered in the root stack), and `Browse` stays registered because `CategoryDetail` pushes it with a category seed — the drill-down contract is untouched, only the entry point moved off search.
+- `BrowseExploreEntries.tsx` (new): the category tree and saved searches become entry points on the browse front surface. Copy is reused from keys that already resolve in every locale (`search.sections.browseCategories`, `search.sections.savedSearches`, `filters.categoryTreeHint`) so reaching a feature does not introduce English-only text. Glyphs come from the semantic concept registry (`explore`, `bookmark`, `forward`), not from raw glyph names.
+- `browseStyles.ts`: the four style keys that row needs, in the shared browse style factory. The 44pt figure is a stated minimum because those are tap targets; padding sets the height.
+- `BrowseHeader.tsx`: the back control now renders only when `navigation.canGoBack()` is true. As the tab root there is nothing to go back to, and a button that can't do anything is the inert chrome the mission exists to remove. It still appears when Browse is pushed from a category, where going back is the way out.
+- `ProfileStack.tsx`, `InboxStack.tsx`, and every screen in `ExploreStack.tsx` are wrapped in `ScreenErrorBoundary`. `HomeStack` already had this and the root stack had it for 30 screens; the profile tab root did not. Before this, a render failure on the profile surface had no screen-attributed fallback — the app-level boundary caught it, which cannot name the surface, and the person had no Try again or Go back.
+- Two new test files: `exploreReachabilityContract.test.ts` (5 rules) and `browseExploreEntries.test.tsx` (4 tests). The contract asserts the Explore tab does not open on a search screen, that every route the Explore stack declares has something that navigates to it, that the browse surface renders the entry points and that they navigate to the surfaces they name, that every tab-stack root is boundary-wrapped, and a **ratchet on orphaned routes**: the eleven unreachable routes are pinned in `KNOWN_ORPHANS`, so a new orphan fails the test and closing one requires editing the list.
+
+### The remaining unreachable features, named
+
+Ten of the eleven are real screens with no way in. `Create` is the one intentional case — the tab bar's centre button is documented as an action that opens a modal and deliberately never navigates.
+
+`AIPoweredListing`, `AccountSettings`, `AgeVerification`, `Appeal`, `BiometricLogin`, `KYCVerification`, `PosterArchive`, `SellerVerification`, `SustainabilityPreferences`, `ExploreCollection`.
+
+`Appeal`, `KYCVerification` and `SellerVerification` are trust and dispute surfaces. The benchmark brief asks for eBay-grade transactional trust, and the app has screens for appeals and identity verification that a person cannot reach. That is the kind of gap the earlier rounds did not look for, because it is not visible in a resource table.
+
+### Verification
+
+- Typecheck: **0 errors**.
+- New tests: **9/9** — `exploreReachabilityContract` 5, `browseExploreEntries` 4. The render test mounts the row against the real `createBrowseStyles` factory (so a missing style key fails), asserts both entry points carry `accessibilityRole="button"` with labels and the category hint, that the glyphs resolve through concepts, and that pressing each navigates to `CategoryTree` and `SavedSearches`. A second describe renders `BrowseHeader` with `canGoBack` false and asserts no back control appears, then with it true and asserts exactly one appears.
+- Existing browse, icon-contract and hit-target contracts still pass (`browseFilterContexts`, `iconographySystem`, `hitTargetPreferredContract` — 32 tests across 6 files in the targeted run).
+- Full suite in the working tree: **6 files / 20 tests failing, 4,561 passing, 2 skipped**, against 7 files / 18 tests failing and 4,518 passing at the previous recorded baseline. The failing set after this change is `brandContract` (4), `directDetailFlagshipClosure` (2), `flagshipProductionDetailPass` (1), `s21FrontendRepairs` (2), `LookOverflowMenu` (6), `useLookDetailActions` (5).
+- **Isolation, not assumption.** Three of those six — `directDetailFlagshipClosure`, `flagshipProductionDetailPass`, `s21FrontendRepairs` — pass at `36110961`, the commit immediately before this one (detached worktree, 3 files / 42 tests pass). They also pass at `2fcebfbd`, this change alone with none of the uncommitted in-flight work present (4 files: 45 pass, 1 fail, and that failure is the pre-existing brand-contract spelling assertion). They fail only in the working tree, which is `36110961` plus someone else's uncommitted edits to detail surfaces. `LookOverflowMenu` and `useLookDetailActions` were already failing at the previous baseline; `brandContract` is the known debt in `creator/plugins/CreatorToolPlugin.ts`, `creator/plugins/index.ts` and `services/listingMediaSpec.ts`. Nothing in the failing set is in browse, Explore or navigation, and nothing here is claimed to have fixed them.
+- Staging: 9 files carry only this round's work. `BrowseScreen.tsx` also carries someone else's in-flight work, so its index entry was rebuilt as HEAD+mine (+170 bytes against a 9,354-byte HEAD blob) and **the working tree was left exactly as its author wrote it** (10,363 bytes, untouched). No in-flight file was reverted, restaged or committed by this round.
+
+### What is explicitly not claimed
+
+**The profile rendering failure reported on a device was not reproduced, and is not fixed.** There is no device or ADB in this session. The static suspects were checked and are guarded: `MyProfileScreen` returns an `EmptyState` at line 262 before any unguarded dereference; `formatMemberSince` accepts `string | undefined | null`; `ProfileVisualHeader`, which the in-flight refactor deleted, is no longer referenced anywhere; the only non-null assertions in the profile path (`currentUser!.id`) are inside press handlers behind that guard. The public profile path — `UserProfileScreen`, `UserProfileResolveScreen`, `components/userprofile/*`, the same path the in-flight work is rewriting — is wrapped by the boundary in the root stack, so the "rendering error" the device showed is most likely our own fallback there. What this round changes is that a failure on the *private* profile surface now names itself and offers recovery instead of taking the tab stack down. Finding the actual throw needs the device's error text, and the boundary now reports it as `screen_error_boundary` telemetry with the message and component stack, which it did not do for that surface before.
+
+Also left inconsistent, and recorded rather than quietly kept: `e2eSmokePlan.test.ts` carries the journey marker "should open search from the Explore tab", paired with the same string in `search-flow.yml`. After this change the Explore tab does not open search — the browse surface does. The pair was not renamed because the Maestro flow cannot be run in this session, and editing a journey that an unrunnable flow asserts would make the test agree with code I have not verified end to end.
+
+### What this changes about how the next rounds work
+
+The remaining brief is not a token problem. The named next programme, in the order the criticism puts it:
+
+1. **Media creation and upload, from the Snapchat APKs already pulled.** `.flagship/oct13-rea` holds Snapchat's REA output — a 687 KB jadx package map and a 1.9 MB media-pipeline class inventory — and none of it has been mined into a feature inventory for this app. The Poster editor, upload flow, Moodboard and Look surfaces are the ones described as "vague", and the mission asks for Snapchat-grade creation: import, canvas composition, text, drawing, stickers, transforms, timeline, filters, export, publish. That is the next body of work, and it starts from the evidence already on disk.
+2. **Iconography against the references.** The app has a semantic icon registry and a `HouseGlyphs` set; the complaint is that too many surfaces still use generic glyphs. Comparing our glyph inventory and optical sizes against the pulled reference packages is the measurement that would make that claim decidable.
+3. **The ten unreachable features**, each of which needs an entry point decided in a real surface, not a route registration.
+4. The type/cap contradiction opened by the previous round (26 role/tier combinations where a line box would not hold text at the `maxFontSizeMultiplier` the app assigns) is still open and still needs platform behaviour I have not verified.
