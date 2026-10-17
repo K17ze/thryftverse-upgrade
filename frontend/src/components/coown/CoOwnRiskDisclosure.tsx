@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: 20,
+    lineHeight: TypographyV2.body.lineHeight,
   },
   expandBtn: {
     flexDirection: 'row',

@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   productTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    lineHeight: 20,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
     letterSpacing: -0.2,
   },
   productMeta: {

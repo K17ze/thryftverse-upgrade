@@ -159,7 +159,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    lineHeight: 20,
+    lineHeight: TypographyV2.body.lineHeight,
   },
   priceRow: {
     flexDirection: 'row',

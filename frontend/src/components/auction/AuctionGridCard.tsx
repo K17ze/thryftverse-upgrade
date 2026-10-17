@@ -175,7 +175,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontSize: TypographyV2.body.size,
     color: colors.textPrimary,
     letterSpacing: -0.3,
-    lineHeight: 18 },
+    lineHeight: TypographyV2.body.lineHeight },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',

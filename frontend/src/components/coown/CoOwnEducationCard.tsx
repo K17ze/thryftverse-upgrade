@@ -126,9 +126,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   topicText: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   learnMoreBtn: {
     flexDirection: 'row',

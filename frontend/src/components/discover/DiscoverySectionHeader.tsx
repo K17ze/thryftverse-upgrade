@@ -70,7 +70,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontSize: TypographyV2.priceList.size,
     color: colors.textPrimary,
     letterSpacing: -0.4,
-    lineHeight: 26 },
+    lineHeight: TypographyV2.priceList.lineHeight },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',

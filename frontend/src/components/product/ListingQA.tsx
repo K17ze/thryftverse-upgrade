@@ -523,7 +523,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted },
   qText: {
     fontSize: TypographyV2.body.size,
-    lineHeight: 19,
+    lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
     marginBottom: Space.sm },
@@ -543,8 +543,8 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.successText },
   answerText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: 18,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary },
   answerBtn: {

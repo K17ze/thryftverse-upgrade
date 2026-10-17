@@ -419,7 +419,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textSecondary,
-    lineHeight: 17 },
+    lineHeight: TypographyV2.meta.lineHeight },
   closeText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -457,7 +457,7 @@ const createStyles = (themed: {
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: themed.textPrimary,
     marginBottom: Space.xs,
-    lineHeight: 19 },
+    lineHeight: TypographyV2.bodyStrong.lineHeight },
   itemPrice: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -564,7 +564,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textMuted,
-    lineHeight: 15 },
+    lineHeight: TypographyV2.meta.lineHeight },
 
   // Expiry
   expiryRow: {
@@ -596,7 +596,7 @@ const createStyles = (themed: {
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textMuted,
     marginTop: Space.xs,
-    lineHeight: 16,
+    lineHeight: TypographyV2.meta.lineHeight,
     marginBottom: Space.lg },
 
   // Summary
@@ -635,7 +635,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textMuted,
-    lineHeight: 16 },
+    lineHeight: TypographyV2.meta.lineHeight },
 
   // Footer
   footer: {

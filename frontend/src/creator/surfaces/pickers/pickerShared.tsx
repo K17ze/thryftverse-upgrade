@@ -579,7 +579,7 @@ function createChipStyles(colors: ThemeColors) {
     // ── Text effect chips (visual preview) ──
     effectChip: { width: 56, height: 56, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: Space.sm, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', gap: 2 },
     effectChipActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.09), borderWidth: Stroke.emphasis },
-    effectChipSample: { fontFamily: TypographyV2.priceList.fontFamily, fontSize: TypographyV2.priceList.size, lineHeight: 24 },
+    effectChipSample: { fontFamily: TypographyV2.priceList.fontFamily, fontSize: TypographyV2.priceList.size, lineHeight: TypographyV2.priceList.lineHeight },
     effectChipLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
     effectChipLabelActive: { color: colors.brand },
     // ── Text animation chips (visual preview) ──

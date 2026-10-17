@@ -78,4 +78,4 @@ const styles = StyleSheet.create({
   explanation: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 15 } });
+    lineHeight: TypographyV2.meta.lineHeight } });

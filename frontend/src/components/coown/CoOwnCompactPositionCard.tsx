@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: 19,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: -0.2,
   },

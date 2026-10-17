@@ -172,7 +172,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.screenTitle.size,
     fontFamily: TypographyV2.screenTitle.fontFamily,
     color: colors.textPrimary,
-    lineHeight: 30,
+    lineHeight: TypographyV2.screenTitle.lineHeight,
     letterSpacing: -0.5,
     marginBottom: Space.xs,
   },

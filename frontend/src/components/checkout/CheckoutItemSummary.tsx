@@ -93,7 +93,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    lineHeight: 21 },
+    lineHeight: TypographyV2.body.lineHeight },
   sellerRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -200,7 +200,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: TypographyV2.body.lineHeight,
     paddingHorizontal: Space.md },
   itemRow: {
     flexDirection: 'row',
@@ -225,7 +225,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    lineHeight: 18 },
+    lineHeight: TypographyV2.body.lineHeight },
   starsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',

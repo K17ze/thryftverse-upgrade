@@ -142,9 +142,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textMuted,
     marginLeft: Space.sm },
   subtitle: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: 18 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   subtitlePending: {
     color: colors.textMuted } });

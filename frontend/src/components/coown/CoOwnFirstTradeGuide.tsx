@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 17,
+    lineHeight: TypographyV2.meta.lineHeight,
   },
   skipText: {
     fontSize: TypographyV2.body.size,
@@ -365,9 +365,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   stepBody: {
-    fontSize: TypographyV2.body.size,
+    fontSize: TypographyV2.bodyCopy.size,
     fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: 22,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     textAlign: 'center',
   },
   takeawayBox: {
@@ -382,9 +382,9 @@ const styles = StyleSheet.create({
   },
   takeawayText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   recapBox: {
     borderRadius: Radius.md,
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 16,
+    lineHeight: TypographyV2.meta.lineHeight,
   },
   stepCounter: {
     fontSize: TypographyV2.meta.size,

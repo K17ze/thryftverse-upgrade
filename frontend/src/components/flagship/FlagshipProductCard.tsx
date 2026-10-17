@@ -180,7 +180,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     letterSpacing: -0.2 },
   sellerText: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: 14,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.medium,
     color: colors.textSecondary,
     marginTop: Space.xxs },
@@ -195,6 +195,6 @@ const createStyles = (colors: any) => StyleSheet.create({
     borderColor: colors.border },
   conditionText: {
     fontSize: TypographyV2.meta.size,
-    lineHeight: 14,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.medium,
     color: colors.textSecondary } });

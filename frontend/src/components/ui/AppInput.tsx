@@ -273,8 +273,8 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
 const styles = StyleSheet.create({
   label: {
     marginBottom: 6,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: 18,
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: 0 },
   inputWrap: {
@@ -299,12 +299,12 @@ const styles = StyleSheet.create({
   helperText: {
     marginTop: 7,
     fontSize: TypographyV2.meta.size,
-    lineHeight: 16,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily },
   errorText: {
     marginTop: 7,
     fontSize: TypographyV2.meta.size,
-    lineHeight: 16,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily } });
 
 const sectionStyles = StyleSheet.create({
@@ -346,9 +346,9 @@ const sectionStyles = StyleSheet.create({
     marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 17 },
+    lineHeight: TypographyV2.meta.lineHeight },
   errorText: {
     marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 17 } });
+    lineHeight: TypographyV2.meta.lineHeight } });

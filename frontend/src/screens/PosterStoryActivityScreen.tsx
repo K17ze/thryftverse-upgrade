@@ -930,7 +930,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted },
     reactionEmoji: {
       fontSize: TypographyV2.screenTitle.size,
-      lineHeight: 24 },
+      lineHeight: TypographyV2.screenTitle.lineHeight },
     // ── Empty state ────────────────────────────────────────────────────
     emptyBody: {
       flex: 1,

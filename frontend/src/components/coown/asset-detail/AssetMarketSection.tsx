@@ -887,9 +887,9 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   depthNoticeBody: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: FontFamily.regular,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   retryLink: {
     minHeight: 44,
@@ -972,16 +972,16 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   noTradesText: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: FontFamily.regular,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   // Offline qualifier above cached tape/open-orders content — quiet meta
   // line so last-known data is never mistaken for live.
   offlineNoteText: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: FontFamily.regular,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     paddingBottom: Space.xs,
   },
   // ── Compact trading rules — flat hairline-separated rows ──
@@ -1164,9 +1164,9 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   noOpenOrdersText: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: FontFamily.regular,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     paddingVertical: Space.xs,
   },
   openOrdersLoadingRow: {

@@ -1208,7 +1208,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: Typography.family.medium,
       color: colors.textPrimary,
-      lineHeight: 16,
+      lineHeight: TypographyV2.meta.lineHeight,
     },
 
     // ── Duration Chips ──

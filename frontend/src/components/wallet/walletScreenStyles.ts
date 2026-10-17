@@ -50,7 +50,7 @@ export const walletScreenStyles = StyleSheet.create({
     marginTop: Space.xs },
   balanceUnit: {
     fontSize: TypographyV2.priceList.size,
-    lineHeight: 44,
+    lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: Typography.family.semibold },
   localFiatRow: {
     flexDirection: 'row',

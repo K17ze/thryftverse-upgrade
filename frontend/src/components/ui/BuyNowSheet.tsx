@@ -536,7 +536,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     color: colors.textSecondary,
     fontFamily: TypographyV2.body.fontFamily,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: TypographyV2.body.lineHeight,
     paddingVertical: Space.xs },
   dominantAction: {
     width: '100%',
@@ -560,10 +560,10 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     marginBottom: Space.sm },
   errorText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     color: colors.dangerText,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 18 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   actions: {
     flexDirection: 'row',
     gap: Space.sm,
@@ -612,12 +612,12 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     paddingHorizontal: Space.md },
   // R09: Unknown-outcome recovery hint
   ambiguousHint: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: Space.md,
-    lineHeight: 18 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   // ── Risk disclosure ──
   commitmentBlock: {
     gap: Space.xs / 2,

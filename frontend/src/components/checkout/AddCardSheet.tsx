@@ -264,7 +264,7 @@ const createStyles = (themed: {
     color: themed.textSecondary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.body.size,
-    lineHeight: 21,
+    lineHeight: TypographyV2.body.lineHeight,
     textAlign: 'center' },
   boundary: {
     borderColor: themed.border,
@@ -290,7 +290,7 @@ const createStyles = (themed: {
     color: themed.textSecondary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,
-    lineHeight: 17 },
+    lineHeight: TypographyV2.meta.lineHeight },
   separator: {
     backgroundColor: themed.border,
     height: StyleSheet.hairlineWidth,
@@ -308,8 +308,8 @@ const createStyles = (themed: {
   blockedText: {
     color: themed.textSecondary,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: 18 },
+    fontSize: TypographyV2.metaCopy.size,
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   policy: {
     color: themed.textMuted,
     fontFamily: Typography.family.medium,

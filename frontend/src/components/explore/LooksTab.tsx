@@ -669,7 +669,7 @@ function createStyles(colors: ThemeColors) {
     creatorText: {
       color: colors.mediaOverlayText,
       fontSize: TypographyV2.meta.size,
-      lineHeight: 16,
+      lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       flexShrink: 1 },

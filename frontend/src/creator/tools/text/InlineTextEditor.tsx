@@ -472,7 +472,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.meta.size,
     color: colors.scrimTextPrimary,
-    lineHeight: 14,
+    lineHeight: TypographyV2.meta.lineHeight,
   },
   flexSpacer: {
     flex: 1,

@@ -87,7 +87,7 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
     sliderLabel: {
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.captionElevated.size,
-      lineHeight: 18,
+      lineHeight: TypographyV2.captionElevated.lineHeight,
       color: colors.textSecondary,
     },
     sliderValue: {

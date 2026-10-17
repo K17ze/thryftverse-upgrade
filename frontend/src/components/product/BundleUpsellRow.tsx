@@ -169,7 +169,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    lineHeight: 16,
+    lineHeight: TypographyV2.meta.lineHeight,
     marginBottom: Space.sm },
   thumbRow: {
     flexDirection: 'row',

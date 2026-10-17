@@ -261,7 +261,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   title: {
     color: colors.scrimTextPrimary,
     fontSize: TypographyV2.priceList.size,
-    lineHeight: 24,
+    lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: TypographyV2.priceList.fontFamily,
     letterSpacing: -0.45,
     maxWidth: '92%',

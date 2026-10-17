@@ -87,7 +87,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: 16 },
+    lineHeight: TypographyV2.meta.lineHeight },
   endIcon: {
     flexShrink: 0,
     opacity: 0.6 },

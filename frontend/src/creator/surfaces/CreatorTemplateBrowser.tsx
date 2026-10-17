@@ -512,7 +512,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted,
-    lineHeight: 14,
+    lineHeight: TypographyV2.meta.lineHeight,
     paddingHorizontal: Space.xs },
   emptyState: {
     alignItems: 'center',

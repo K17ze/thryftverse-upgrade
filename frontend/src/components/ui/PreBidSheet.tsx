@@ -1169,10 +1169,10 @@ const createStyles = (themed: {
     marginBottom: Space.sm },
   errorText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     color: themed.danger,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: 18 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   actions: {
     flexDirection: 'row',
     gap: Space.sm,

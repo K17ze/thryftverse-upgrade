@@ -124,10 +124,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    lineHeight: 17 },
+    lineHeight: TypographyV2.meta.lineHeight },
   errorText: {
     marginTop: Space.sm,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
-    lineHeight: 17 } });
+    lineHeight: TypographyV2.meta.lineHeight } });

@@ -794,9 +794,9 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     intentCalloutText: {
       flex: 1,
-      fontSize: TypographyV2.caption.size,
+      fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.caption.fontFamily,
-      lineHeight: 16,
+      lineHeight: TypographyV2.meta.lineHeight,
     },
 
     // ── Skeleton ──

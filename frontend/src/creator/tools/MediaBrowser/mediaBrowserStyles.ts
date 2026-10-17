@@ -168,9 +168,9 @@ export function createStyles(colors: ThemeColors, thumbSize: number) {
       marginTop: Space.sm },
     stateMessage: {
       fontFamily: Typography.family.regular,
-      fontSize: TypographyV2.body.size,
+      fontSize: TypographyV2.bodyCopy.size,
       textAlign: 'center',
-      lineHeight: 22 },
+      lineHeight: TypographyV2.bodyCopy.lineHeight },
     stateBtn: {
       paddingHorizontal: Space.lg,
       height: 44,

@@ -64,12 +64,12 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       marginBottom: 12 },
     subtext: {
-      fontSize: TypographyV2.body.size,
+      fontSize: TypographyV2.bodyCopy.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: 40,
-      lineHeight: 22 },
+      lineHeight: TypographyV2.bodyCopy.lineHeight },
     retryBtn: {
       backgroundColor: colors.textPrimary,
       paddingHorizontal: 40,

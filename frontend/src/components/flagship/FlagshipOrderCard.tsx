@@ -138,7 +138,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.semibold,
     color: colors.textPrimary,
-    lineHeight: 20 },
+    lineHeight: TypographyV2.body.lineHeight },
   price: {
     fontSize: TypographyV2.priceList.size,
     fontFamily: FontFamily.bold,

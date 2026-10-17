@@ -411,7 +411,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: Typography.family.semibold,
     color: colors.textInverse,
-    lineHeight: 12 },
+    lineHeight: TypographyV2.meta.lineHeight },
   unreadBadgeTextMuted: {
     color: colors.textMuted },
   // Delivery status glyph — sits before the preview on the bottom line.

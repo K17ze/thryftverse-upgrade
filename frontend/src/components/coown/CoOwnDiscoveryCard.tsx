@@ -115,7 +115,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    lineHeight: 18,
+    lineHeight: TypographyV2.body.lineHeight,
     minHeight: 36,
   },
   priceRow: {

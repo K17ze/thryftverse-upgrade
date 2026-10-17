@@ -140,7 +140,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary,
-    lineHeight: 19 },
+    lineHeight: TypographyV2.body.lineHeight },
   alertRow: {
     flexDirection: 'row',
     alignItems: 'center',

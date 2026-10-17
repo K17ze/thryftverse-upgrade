@@ -515,9 +515,9 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   sparseChartBody: {
-    fontSize: TypographyV2.meta.size,
+    fontSize: TypographyV2.metaCopy.size,
     fontFamily: FontFamily.regular,
-    lineHeight: 18,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontVariant: ['tabular-nums'],
   },
   savedHistoryRow: {

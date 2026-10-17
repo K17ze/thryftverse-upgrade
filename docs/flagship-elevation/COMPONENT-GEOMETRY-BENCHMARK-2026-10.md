@@ -150,3 +150,96 @@ through named resources; our app ships nineteen corner radii, twenty-seven spaci
 twenty-three durations as literals while a token layer that already forbids exactly that sits
 unused. The shape half of that gap is now closed and gated by a test. The spacing, motion,
 leading and target-size halves are open.
+
+## Text pairing: a size from a role with a leading from nowhere
+
+Added after Round 76, measured the same way as the shape work, from
+`.flagship/w99/measure-leading-per-block.mjs` and `.flagship/w99/type-pairing-codemod.json`.
+
+### Why this was measured per style block
+
+An earlier count over the app found 138 occurrences of a numeric `lineHeight`, which is
+useless on its own. Widening the scan to every `lineHeight` produced 1,936 usages, and that
+number is mostly good news - it says the type scale is well adopted. But a window of ten lines
+around a declaration can blame a role that belongs to the neighbouring style key, so the real
+measurement reads **a style block as a unit**: the font size that block renders with, and the
+leading that block declares.
+
+1,885 style blocks declare a leading. Their distribution:
+
+| what the block does | count |
+| --- | --- |
+| takes both size and leading from the same published role | 1,725 |
+| writes a leading as an explicit adjustment (`metaCopy.lineHeight + 2`) | 45 |
+| **takes a size from a published role and writes its own number for the leading** | **87** |
+| pairs a literal size with a literal leading | 1 |
+| declares a leading with no size in the block | 16 |
+
+So 91.5 per cent of the app's text already comes from the design system. The defect is a
+specific one, and it is worth being exact about it: a component borrowed a role's size and then
+invented the leading. Inside that class of 87:
+
+- 25 wrote a leading tighter than the role publishes. A 32-point display title at 34 - 1.06
+  times its own size. 12-point product-card metadata at 14 - 1.17. An unread badge at 12 - 1.00,
+  where the lines of a two-word label touch each other. Card titles at 15 drawn with 19 or 20
+  where `bodyStrong` publishes 21.
+- 37 wrote a leading wider than the role they borrowed, almost all of them 12-point text at 18
+  or 14-point text at 22.
+- 25 happened to write exactly what the role already publishes, which is harmless visually and
+  still a bypass.
+
+The uncomfortable part is that **the comfortable pairings already existed as named roles.**
+`meta` publishes 12/16 for single-line chrome, `metaCopy` publishes 12/18 for running copy,
+`body` 14/20 and `bodyCopy` 14/22. The components were rebuilding those pairs by hand, mixing
+one role's size with another role's leading, and 25 of them landed below anything the design
+system publishes.
+
+### The standard applied
+
+[WCAG 2.2 SC 1.4.12 Text Spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html)
+sets line height to
+at least 1.5 times the font size as the value a **user may set**, and its Note 1 is explicit
+that authors are not required to author those values - the requirement is that content survives
+the override. So this is not a claim that every line must be 1.5×. It is the readable target a
+design system should be able to absorb, and it is why the theme's own body pairings sit at
+1.43-1.57 while its chrome pairings sit at 1.33. A title authored at 1.06 is below both the
+design system and the range a reader can adjust into without the layout breaking.
+
+### What shipped
+
+A codemod defined against HEAD, then applied identically to the working tree, sorted every
+block into three outcomes:
+
+- **Name the pair that already exists** - 48 sites across 34 files. A block drawing 12-point
+  text at 18 leading was rewritten as `TypographyV2.metaCopy.size` and
+  `TypographyV2.metaCopy.lineHeight`. Rendering does not change; the intent becomes named.
+- **Take the leading of the role whose size is being used** - 39 sites. 24 of them were tighter
+  than the design system and now are not: card titles at 15 go to 21, the display title at 32
+  goes to 38, product-card metadata at 12 goes to 16, the unread badge goes from 12 to 16, the
+  poster reaction emoji goes from 24 to 32. 15 were wider than the role they borrowed and come
+  down to that role's published pairing.
+- **No published pair exists** - 1 site, and it is a test fixture for the image-export path
+  that writes `lineHeight: 1.4` as a ratio while every style in the app writes leading in
+  points. Left alone. It is registered as an open item on the export surface rather than
+  silently converted, because the export renderer's unit is not yet known.
+
+`frontend/src/__tests__/textPairingContract.test.ts` is the gate: it reads the pairs the theme
+publishes, reads the pairings the components actually draw, and fails with the file, the line
+and the style key for any pairing the design system does not publish and no register entry
+explains. It also refuses to pass if the roles the mapping depends on (`meta`, `metaCopy`,
+`body`, `bodyCopy`, `display`, `screenTitle`, `bodyStrong`) disappear from the theme - a
+codemod that renames into a scale is only safe while that scale exists.
+
+Four tests pass, the shape contract from the previous round still passes, and `tsc --noEmit`
+exits 0, which independently proves that every role name the rewrite wrote is real.
+
+### Limits, stated plainly
+
+Changing a leading changes vertical layout, and there is no device here. Titles in fixed-height
+rows are the places where a raised leading could cause truncation, and nothing in this
+repository proves it does or does not. The direction is defensible - each resulting value is one
+the design system publishes for that exact size - but the visual result is unverified, and the
+campaign still has no device validation. The single literal-size-with-literal-leading block and
+the 16 blocks that declare a leading with no size in the same block are unexamined; the second
+group is probably a shared style spread across a parent and child block, which the per-block
+method cannot see.

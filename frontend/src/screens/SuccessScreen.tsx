@@ -305,7 +305,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: Space.lg },
 
   title: { fontSize: TypographyV2.priceHero.size, fontFamily: TypographyV2.priceHero.fontFamily, color: colors.textPrimary, marginBottom: Space.smMd, textAlign: 'center' },
-  subtitle: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
+  subtitle: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textSecondary, textAlign: 'center', lineHeight: TypographyV2.bodyStrong.lineHeight },
 
   orderCardWrap: { width: '100%', marginTop: Space.lg },
   orderCard: {

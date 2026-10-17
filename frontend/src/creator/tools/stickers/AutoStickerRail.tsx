@@ -134,8 +134,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center' } as ViewStyle,
     emoji: {
-      fontSize: TypographyV2.hero.size,
-      lineHeight: 32 } as TextStyle,
+      fontSize: TypographyV2.priceHero.size,
+      lineHeight: TypographyV2.priceHero.lineHeight } as TextStyle,
     emptyState: {
       alignItems: 'center',
       justifyContent: 'center',

@@ -288,7 +288,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.textPrimary,
-    lineHeight: 20,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
   },
   // Bottom row: context (left) + total (right) — scannable financial summary
   bottomRow: {

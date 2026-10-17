@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
     letterSpacing: -0.2,
-    lineHeight: 17 },
+    lineHeight: TypographyV2.meta.lineHeight },
   message: {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,

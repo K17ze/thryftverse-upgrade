@@ -205,6 +205,6 @@ function createStyles(colors: ThemeColors) {
     brushPillText: {
       fontFamily: FontFamily.medium,
       fontSize: TypographyV2.captionElevated.size,
-      lineHeight: 18,
+      lineHeight: TypographyV2.captionElevated.lineHeight,
       color: colors.textSecondary } });
 }

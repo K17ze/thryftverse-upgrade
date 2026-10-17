@@ -130,7 +130,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontSize: TypographyV2.meta.size,
     color: colors.textPrimary,
     letterSpacing: -0.2,
-    lineHeight: 16 },
+    lineHeight: TypographyV2.meta.lineHeight },
   time: {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,

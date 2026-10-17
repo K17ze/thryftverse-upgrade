@@ -379,7 +379,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     color: colors.scrimTextSecondary,
     textAlign: 'center',
-    lineHeight: 20 },
+    lineHeight: TypographyV2.body.lineHeight },
   permissionBtn: {
     marginTop: Space.md,
     paddingHorizontal: Space.lg,

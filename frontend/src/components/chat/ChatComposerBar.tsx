@@ -318,7 +318,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
-    lineHeight: 16 },
+    lineHeight: TypographyV2.meta.lineHeight },
   cautionBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -339,7 +339,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.warningText,
-    lineHeight: 16 },
+    lineHeight: TypographyV2.meta.lineHeight },
   attachmentStrip: {
     maxHeight: 48 },
   attachmentStripContent: {

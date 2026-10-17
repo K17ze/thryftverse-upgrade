@@ -329,14 +329,14 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: Space.xl,
-      lineHeight: 21 },
+      lineHeight: TypographyV2.bodyStrong.lineHeight },
     devMessage: {
-      fontSize: TypographyV2.meta.size,
+      fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.dangerText,
       textAlign: 'center',
       marginBottom: Space.lg,
-      lineHeight: 18,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       opacity: 0.8 },
     primaryBtn: {
       flexDirection: 'row',
