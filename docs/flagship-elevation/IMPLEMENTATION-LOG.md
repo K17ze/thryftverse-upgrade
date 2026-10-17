@@ -6105,3 +6105,123 @@ recording because each is a failure mode I would otherwise repeat:
    their photo measures against it.
 5. Still carried from earlier rounds: 11 unreachable routes, `theme/m3ExpressiveTokens.ts` with no
    importers, 549 colour literals, and the unconfirmed Profile "Rendering error" (no device, no ADB).
+## Round 74 — 2026-10-17 — The effects surface spoke one language; now it speaks thirteen
+
+### What this round fixed
+
+Round 73 moved the seven adjust sliders into the locale catalogue. That exposed a worse shape
+immediately around it: the panel *containing* those translated sliders was still English. A reader in
+Paris got "Effets" as a translated label in an untranslated panel titled `Effects`, with an English
+`Filter presets` rail, English `Style effects` entry, English per-photo preview descriptions and an
+English `Done` beside a French `Réinitialiser`. Half a translated surface is worse for comprehension
+than either language on its own, because the reader cannot tell which vocabulary the product is using.
+
+The measured inventory, obtained by searching the effects module and both call sites for literal
+control copy:
+
+| surface | strings that were literals |
+| --- | --- |
+| `creator/poster/sheetStack/EffectsSheets.tsx` | panel title, close hint, Style effects label + hint |
+| `creator/look/composer/LookBottomSurfaces.tsx` | panel title (two branches), Done label + hint + text, Style effects label + hint, empty-state `Select a photo` |
+| `creator/tools/effects/EffectPreviewRail.tsx` | rail label, long rail hint (swipe / press-and-hold), intensity label + hint |
+| `creator/tools/effects/EffectPreviewThumb.tsx` | `No filter`, `${preset.name} filter preview`, `Removes any applied filter`, `Applies the ${preset.name} filter to your photo` |
+| `creator/tools/effects/AutoAdjustButton.tsx` | chip text, a11y label, four a11y hints |
+
+**`2cbf92de`** — 19 files, +580 / −27. A `creator.effects` block of **20 keys in all thirteen
+locales (260 entries)**, and five files wired to `useAppTranslation('creator')`.
+
+Terminology follows what the photographic software in each language calls these controls —
+`Filter-Vorgaben` / `Filterintensität` (Lightroom German), `Préréglages` / `Intensité` (French),
+`Пресеты` / `Интенсивность` (Russian), `プリセット` / `強度` (Japanese), `滤镜预设` / `滤镜强度`
+(Chinese), `필터 프리셋` / `필터 강도` (Korean), `الإعدادات المسبقة` / `شدة الفلتر` (Arabic) — and
+the two per-preset strings interpolate the name (`{{name}}`), because the surface passes it.
+
+### Two decisions worth stating rather than leaving implicit
+
+**Filter preset names stay English, deliberately.** `Original`, `Warm`, `Cool`, `Vivid`, `Vintage`,
+`Mono`, `Noir`, `Fade`, `Dramatic`, `Soft`, `Golden`, `Forest`, `Crimson`, `Azure` are fourteen
+display names rendered by the preview rail. They name a specific look, they are carried by persisted
+documents, and the references treat comparable names as data rather than chrome. **Names are data,
+chrome is UI** — the same ruling already applied to real typeface names, and applied the other way
+in round 73 for control labels. Recorded so the next reader does not "finish" the localisation by
+translating product names.
+
+**`effects.done` is not a new translation.** It is read from the `creator.crop.done` value each
+locale already ships — `Listo`, `Terminé`, `Fertig`, `完了`, `완료`, `Готово`, `Bitti`, `完成`,
+`Selesai`, `पूर्ण`, `تم`, `Concluído` — so one action in one product keeps one word per language
+instead of acquiring a synonym per panel. A test asserts that equality in all thirteen files, which
+is what keeps the copy coherent as more surfaces are localised.
+
+### A gap this pass surfaced rather than created
+
+`AutoAdjustButton` has a busy state (`Analyzing…`, a spinner) and an `Enhance`/curated-preset
+branch. **No call site can produce them**: the only two `<AutoAdjustButton` sites —
+`EffectsSheets.tsx:121` and `LookBottomSurfaces.tsx:278` — pass neither `isLoading` nor
+`isRealAnalysis`. Meanwhile the work that control starts is genuinely asynchronous:
+`usePosterEffects.ts:330` and `useLookEffects.ts:243` are `async` and `await computeAutoAdjust(...)`.
+
+So the shipped behaviour is: the reader presses `Auto`, the chip gives no busy feedback while real
+pixel analysis runs, and it flips to `Applied` when the promise settles. The capability exists in the
+component and is not wired to the thing it describes. Per the mission's rule against copy for states
+that do not occur, the unreachable strings were **left untranslated** and the component comment now
+states why; the product fix (report the async work as a busy state) is the next unit in this surface
+and is listed as such rather than claimed as done.
+
+### Verification
+
+- **71 test files / 820 tests pass** across the new contract plus the effects, i18n, locale and
+  creator suites (up from 70 files / 808 tests — the new contract adds 12).
+- The contract test asserts: identical key sets across all thirteen locales; the English baseline
+  equal to the exact strings the surface rendered before (so a localisation pass cannot silently
+  reword the product); labels written in each locale's own script; `{{name}}` present **only** in the
+  two keys the surface passes a name to, in every locale; no stray interpolation syntax elsewhere;
+  `effects.done === creator.crop.done` in all thirteen; **every key defined is rendered somewhere
+  and every key rendered is defined** (no orphan copy, no unresolvable key); the replaced literals
+  are gone from all five files; and the honest comment about the unreachable branches is present.
+- `tsc` reports only the pre-existing `ItemDetailSheets.tsx(199,9)` `brand` error from the
+  detail-contract lane.
+- A line-by-line read of the diff confirmed 45 insertions / 27 deletions across the five files, every
+  one translation wiring, and nothing belonging to another lane.
+
+### How the commit was built, and what the tooling caught first
+
+Again built from HEAD plus only this change's own hunks: 13 locale blobs extracted through `cmd`
+redirection and verified byte-identical to `HEAD:<path>` (13/13) before any edit; the five source
+files confirmed clean against HEAD before editing, so the committed content equals the tested
+content; a 19-file tree written over `read-tree HEAD` in a scratch index.
+
+Guards that did their work before anything shipped:
+
+- the block was joined without a comma after the inserted object — a first child needs a comma before
+  its successor; caught by `JSON.parse` at position 141980 (`Expected ',' or '}' … line 3429`);
+- the guard for "pre-existing children survived" assumed the children HEAD has, and HEAD's `en.json`
+  has no `creator.composer` (that child is uncommitted work in another lane) — the guard was
+  rewritten to read the surviving names from the input rather than from an assumption;
+- **the files are not uniformly formatted**: the working tree indents `creator` children with three
+  spaces where HEAD uses four. An insertion written at an assumed depth is a corrupt file that still
+  looks plausible to a reader. The script now reads the indentation from the line it joins and
+  refuses to insert when that depth is implausible;
+- the empty-state string `Select a photo` was found only after noticing that the Look renders the
+  effects panel in a second branch (`!selectedMediaLayer`) — the duplicate-anchor rejection from the
+  edit tool ("old_string matched 2 times") is what surfaced the second surface, and both branches now
+  share the same keys;
+- a guard in the follow-up script rejected a line-ending check written against the wrong token
+  (`}` instead of `"`), and a test assertion quoted a comment containing backticks it did not match.
+
+### What is open in this area, in order
+
+1. **The Auto control's busy state** — the async work is real, the feedback is not wired
+   (`isLoading` is never passed). Six strings in this component are unreachable copy because of it.
+2. **The Style-effects browser** (`AIEffectBrowserSheet.tsx`, `AIEffectGrid.tsx`): 11 more literal
+   strings, including `label="Intensity"`, an `Apply effect`/`Remove effect` pair, tab labels
+   composed into a11y text (`${tab.label} effects`) and a capability-badge hint. Left whole, not
+   half-done.
+3. **The tool rails** (`creator/poster/posterToolRailConfig.ts:368`, `creator/look/lookSourceTray/…`)
+   carry their own English labels and hints for the same controls — `mk('auto', 'Auto', … 'Applies
+   one-tap color correction')`. Different surface, next unit.
+4. The wider measured class: **785** literal `accessibilityLabel=` / `accessibilityHint=` / `title=` /
+   `label=` occurrences across `frontend/src/creator/**` (250 shown, capped by the search limit). The
+   creator is the least localised part of this app, and it is where the product's flagship claim about
+   creation lives.
+5. The compiler-side fix recorded in round 73 (literal key unions instead of `Record<string, string>`)
+   would turn every item in this list from a test finding into a build failure.

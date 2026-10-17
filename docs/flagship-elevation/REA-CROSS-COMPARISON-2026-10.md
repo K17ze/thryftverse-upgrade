@@ -161,10 +161,12 @@ registry, its auto-adjust control and its wiring in both the poster and the Look
 that re-reading *did* confirm as real gaps in this area are narrower and worth stating exactly:
 three parameters (`highlights`, `shadows`, `sharpness`) are accepted by the persisted schema and
 the export renderer but withheld from the controls, because the on-device evaluator applies a color
-matrix and a matrix cannot express luminance-conditional or convolution adjustments; and none of
-the six files in `creator/poster/sheetStack/` calls `useAppTranslation`, so whatever copy those
-sheets render is English by construction. The panel's own labels were English in twelve locales
-until `f0f534d5`, which moved them into the locale catalogue.
+matrix and a matrix cannot express luminance-conditional or convolution adjustments; and the creator
+is the least localised part of this app — a search for `accessibilityLabel="…"`, `accessibilityHint="…"`,
+`title="…"` and `label="…"` written as literals across `creator/**` returns **785 occurrences**. The
+effects surface was localised in `f0f534d5` (control names, reset copy) and `2cbf92de` (the panel, the
+filter rail, the preview labels, the intensity control, the auto-adjust chip and the no-photo state),
+which is 22 of those 785. Whatever copy the remaining surfaces render is English by construction.
 
 Read as a whole: **the feature set is already close to the references on the commerce side.** What is
 missing is not features. It is three structural things — composition, reachability, and stated visual
