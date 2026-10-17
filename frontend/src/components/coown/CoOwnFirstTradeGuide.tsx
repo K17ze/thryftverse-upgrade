@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   },
   stepBody: {
     fontSize: TypographyV2.bodyCopy.size,
-    fontFamily: TypographyV2.body.fontFamily,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
     lineHeight: TypographyV2.bodyCopy.lineHeight,
     textAlign: 'center',
   },
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
   takeawayText: {
     flex: 1,
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   recapBox: {

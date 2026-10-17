@@ -332,7 +332,7 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.bodyStrong.lineHeight },
     devMessage: {
       fontSize: TypographyV2.metaCopy.size,
-      fontFamily: TypographyV2.meta.fontFamily,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.dangerText,
       textAlign: 'center',
       marginBottom: Space.lg,

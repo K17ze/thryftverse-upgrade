@@ -65,7 +65,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 12 },
     subtext: {
       fontSize: TypographyV2.bodyCopy.size,
-      fontFamily: TypographyV2.body.fontFamily,
+      fontFamily: TypographyV2.bodyCopy.fontFamily,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: 40,

@@ -143,7 +143,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginLeft: Space.sm },
   subtitle: {
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary,
     lineHeight: TypographyV2.metaCopy.lineHeight },
   subtitlePending: {

@@ -895,8 +895,8 @@ const styles = StyleSheet.create({
   },
   emptyHint: {
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
     lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   // RFQ state — flat block
@@ -911,8 +911,8 @@ const styles = StyleSheet.create({
   },
   rfqSubtitle: {
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
     lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   rfqBtn: {
@@ -940,8 +940,8 @@ const styles = StyleSheet.create({
   },
   haltedSubtitle: {
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    letterSpacing: TypographyV2.metaCopy.letterSpacing,
     lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   bookWrap: {

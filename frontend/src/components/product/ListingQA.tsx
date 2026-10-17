@@ -545,7 +545,7 @@ function createStyles(colors: ThemeColors) {
   answerText: {
     fontSize: TypographyV2.metaCopy.size,
     lineHeight: TypographyV2.metaCopy.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary },
   answerBtn: {
     flexDirection: 'row',

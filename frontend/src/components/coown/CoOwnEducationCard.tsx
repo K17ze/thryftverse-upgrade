@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   },
   topicText: {
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   learnMoreBtn: {

@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     fontSize: TypographyV2.metaCopy.size,
     lineHeight: TypographyV2.metaCopy.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: 0 },
   inputWrap: {
     paddingHorizontal: 14,

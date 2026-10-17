@@ -562,7 +562,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     flex: 1,
     fontSize: TypographyV2.metaCopy.size,
     color: colors.dangerText,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     lineHeight: TypographyV2.metaCopy.lineHeight },
   actions: {
     flexDirection: 'row',
@@ -613,7 +613,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   // R09: Unknown-outcome recovery hint
   ambiguousHint: {
     fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: Space.md,
