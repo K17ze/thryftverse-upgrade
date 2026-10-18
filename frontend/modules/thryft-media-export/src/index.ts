@@ -34,6 +34,8 @@ import type { DrawingStroke } from './drawingGeometry';
 import { loadDrawingEmojiResources } from './drawingEmojiResources';
 import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
+import { drawHashtagLayer } from './stickerChipRenderer';
+import { HASHTAG_CHIP } from './stickerChipGeometry';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
   ExportIntentRequest,
@@ -797,6 +799,10 @@ async function loadTextStyleTypefaces(
       .filter((l) => l.type === 'text' && !l.hidden && l.opacity > 0 && (l.payload.opacity ?? 1) > 0)
       .map((l) => resolveTextTypography(l.payload, 360).fontId),
   );
+  // The hashtag pill is set in the medium face, which is what the `meta`
+  // role the composer uses for it resolves to. A face has to be loaded
+  // before anything is drawn in it, a sticker no less than a caption.
+  if (layers.some((l) => l.type === 'hashtag' && !l.hidden && l.opacity > 0)) stylesNeeded.add(HASHTAG_CHIP.fontId);
   try {
     for (const style of stylesNeeded) {
       const loadModule = TEXT_FONT_MODULES[style];
@@ -1007,7 +1013,14 @@ export async function jsExportImage(
 
   onProgress?.(0.1);
 
-  const visibleLayers = page.layers.filter((layer) => !layer.hidden).sort((a, b) => a.zIndex - b.zIndex);
+  /* A layer that paints nothing is not a layer. The gate in
+   * `imageResources.ts` skips anything at zero opacity because it draws
+   * nothing into the frame, and the draw switch below refuses any kind it
+   * has no case for. The two sides have to use one rule, or an invisible
+   * sticker becomes an export that fails for a reason nobody can say. */
+  const visibleLayers = page.layers
+    .filter((layer) => !layer.hidden && layer.opacity > 0 && (layer.payload.opacity ?? 1) > 0)
+    .sort((a, b) => a.zIndex - b.zIndex);
   const images = await loadImageResources(collectImageResources(doc, visibleLayers), loadSkImage, (image) => image.dispose());
   let surface: SkSurface | null = null;
   let snapshot: SkImage | null = null;
@@ -1057,9 +1070,17 @@ export async function jsExportImage(
         case 'draw':
           drawDrawingLayer(canvas, layer, canvasW, canvasH, emojiResources);
           break;
-        // Unsupported visible objects are rejected before rendering starts.
-        default:
+        case 'hashtag':
+          // A sticker the person placed is either drawn or the export
+          // refuses before it starts; it is never dropped from the frame.
+          drawHashtagLayer(canvas, layer, canvasW, canvasH, typefaces);
           break;
+        // The layer gate in `imageResources.ts` refuses anything this switch
+        // cannot draw, so arriving here means the two tables disagree about
+        // what this renderer can do. That is a defect in this module, and it
+        // must not become a frame that quietly lost a sticker someone placed.
+        default:
+          throw new Error(`jsExportImage: no renderer for layer type ${layer.type}.`);
       }
 
       onProgress?.(progress);

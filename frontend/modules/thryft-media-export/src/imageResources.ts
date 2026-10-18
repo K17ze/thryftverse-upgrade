@@ -1,4 +1,5 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
+import { hashtagChipText } from './stickerChipGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -29,6 +30,10 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     if (layer.type === 'draw' && Array.isArray(layer.payload.strokes)
       && layer.payload.strokes.some(stroke => stroke?.tool === 'emoji'
         && !getDrawingEmojiArtwork(stroke.emoji ?? '', stroke.emojiArtworkId))) return true;
+    // A hashtag pill is a rounded rectangle and one line of text, both of
+    // which this renderer can draw; what it cannot draw is a pill with
+    // nothing written on it, so that is what is refused.
+    if (layer.type === 'hashtag') return hashtagChipText(layer.payload) === null;
     return !(['media', 'text', 'decorative', 'draw'].includes(layer.type)
       && (layer.type !== 'media' || layer.payload.mediaType !== 'video'));
   });
