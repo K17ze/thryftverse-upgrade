@@ -6824,3 +6824,69 @@ of it.
 
 **Method note.** Two defects came from one habit: using "was this authored?" as a switch over fields the
 document owns. The fix that matters is not the second gate removal, it is the contract that stops the third.
+
+## Round 81 - one caption, three line-break widths: the text box inset was copied three times
+
+Round 80 closed a flag that two renderers were allowed to ignore. The line directly below it in the same
+function carried the same shape of defect, and this one changed where text breaks.
+
+**The number.** Every text renderer computes the width a paragraph is laid out to as *box width minus the
+inset it reserves around the glyphs*. That inset decides line breaks. It existed three times, with three
+values, and nothing related them:
+
+| path | inset it reserved |
+| --- | --- |
+| the canvas the caption is composed on — `TextLayerContent.tsx` container padding | `Space.smMd / Space.sm` = **12/8**, applied whether or not the document states one |
+| the on-device export — `textRenderer.ts` → `paragraph.layout(width - paddingX * 2)` | `?? 10`, `?? 6` |
+| the server render on publish — `creatorTextRenderer.ts` (HEAD) → Pango `width - paddingX * 2` | `10`, `6` |
+
+The values the product *publishes* are a fourth set, and the correct one: `paddingX: z.number().min(0).default(8)`,
+`paddingY … default(4)`, `radius … default(4)` in the text-layer schema; the same three numbers written out by
+`migrations.ts` when it turns a legacy `backgroundColor` into a `background`; and the same again on the API
+schema in `routes/creatorDocuments.ts`. The defaults were reached exactly where the document is thinnest — a
+caption with no `background` object at all, which is the ordinary caption. So one unadorned caption wrapped at
+12/8 on the screen it was edited on, 10/6 in the exported frame, and 10/6 in the published image, and a
+document that *did* carry padding (any layer built by the schema or the migration) was still drawn inside a
+box the canvas had inset by 12/8.
+
+**What shipped** — `c093b9ba`, 4 files, +119/−6:
+
+- `textTypography.ts` — `TEXT_BOX_DEFAULTS = { paddingX: 8, paddingY: 4, radius: 4 }`, published in the shared
+  text module, documented as the value the schema and the migration already write.
+- `textRenderer.ts` — the on-device renderer reads the inset from it instead of carrying 10/6.
+- `imageExportRendering.test.ts` — asserts the layout width, not just the paint call: a box 0.8 of a 1080-wide
+  frame at unit 3 reserves 8 per side, so the paragraph is laid out at 864 − 48; and a document stating
+  `paddingX: 20` is still laid out at its own padding, so the default never overrides a document. The existing
+  authored-text case moved from 480 to 492 and the glyph origin from 300 to 294 — the behaviour changed on
+  purpose, and that test is what proves it.
+- `textRenderParityContract.test.ts` (extended, now 6 tests) — the published numbers must equal the schema
+  defaults and the migration's numbers; no renderer may keep an inset literal; the canvas must draw with the
+  same inset its commit-time fit sizes the box with, while still honouring a per-layer value; and the server
+  renderer is read from this contract as well as from the server's own parity test, so the rule survives that
+  lane reworking its files.
+
+**Changed in the working tree, not committed here.** The parallel lane owns the files where the other two
+copies live, and they are new files not yet in the history: `textLayerFit.ts` (`TEXT_LAYER_PAD_X/Y` now
+derive from `TEXT_BOX_DEFAULTS` instead of `Space.smMd/Space.sm`) with its expectation updated from 24/16 to
+16/8, `TextLayerContent.tsx` which reads those constants, the backend `textTypography.ts` mirror which now
+publishes the same inset, and `creatorTextRenderer.ts` which imports it instead of repeating 8/4. Those edits
+are in the tree and the suites below ran against them; they are deliberately not in my commit so the lane's
+work stays its own. The committed contract is what makes them hard to undo.
+
+**Verification.** `npx tsc --noEmit` exit 0 in the frontend and exit 0 in `backend/api`. Targeted frontend:
+`textRenderParityContract`, `imageExportRendering`, `textLayerFit`, `textExportParity`, `videoExportAdapter`,
+`textTypography.test`, `textFaceParityContract`, `mediaExportService`, `drawingExportUnits`,
+`useLookVideoSave`, `mediaReferences` — 12 files, 143 tests passing. Backend: `textTypographyParity` +
+`creatorTextRenderer` — 28 tests passing, Node only, no Docker started. Full frontend suite: 330 files /
+4,812 tests, 4 files failing — `controlBoxContract`, `coownFinancialReadability`,
+`discoveryFailureAttribution`, `pluralFormCompleteness`; a grep over `src/__tests__/*.test.tsx` finds no
+import of anything in this slice, and `hitAreaDerivationContract` and `spacingGridContract` went green in the
+same window as the lane worked on them. No device exists here: nothing is claimed about how a caption looks.
+
+**Registry.** `text-box-inset-three-way` recorded closed (P1) with the three values and where they were.
+`native-text-overlay-has-no-typeface` and `no-device-validation` remain open, and the second one is why the
+last sentence of every one of these records says the same thing.
+
+**Method note.** Three copies of one number, none of them wrong-looking, is the failure mode this campaign
+keeps meeting. The fix is not the value, it is that the value now has one name and a test that reads every
+copy.
