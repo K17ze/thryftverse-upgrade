@@ -6890,3 +6890,66 @@ last sentence of every one of these records says the same thing.
 **Method note.** Three copies of one number, none of them wrong-looking, is the failure mode this campaign
 keeps meeting. The fix is not the value, it is that the value now has one name and a test that reads every
 copy.
+
+## Round 82 - the on-device video save was burning in layers its own record has no field for
+
+Continued from the same seam, one pipeline further along: the image export was fixed in Rounds 79-81; this is
+the video overlay, where the drawing is done by the platform compositor instead of Skia.
+
+**What the reading found.** `VideoTextOverlay` (`VideoExportModule.nitro.ts:62-87`) carries a box, a flat
+colour, a font size, an opacity, a rotation and an alignment. It has no typeface field, no padding, no radius,
+no outline, no shadow and no text decoration. The two compositors are exactly as limited as the record:
+`VideoOverlayCompositor.swift:197-214` fills the overlay rect and calls `attributed.draw(in: rect)` with
+`UIFont.systemFont(ofSize:weight:.semibold)`; `VideoOverlayFactory.kt:100-169` applies `AbsoluteSizeSpan`, a
+`BackgroundColorSpan` or a flat bitmap fill, and no underline span and no outline. The plan admitted any layer
+that passed `canRenderStaticLayers`, so the saved video silently dropped the things the record cannot carry:
+
+| what the user composed | what the no-Skia path produced |
+| --- | --- |
+| a caption on a background box | a square, unpadded rectangle (`radius` 4 and the 8/4 inset exist in every other renderer) |
+| an outline, a shadow, an underline | none of them |
+| a caption coloured through the canonical `fill` field | **white** — the adapter read `p.textColor ?? '#ffffff'` only, while the preview, the Skia exporter and the server renderer all read `fill` first |
+| a caption with a face the document froze | the system face (already refused at `videoExportAdapter:235` — the policy existed, its coverage did not) |
+
+**What shipped** — `4c1130f0`, 2 files, +131/−3:
+
+- `videoExportAdapter.ts` — `nativeTextOverlayCanDraw()` gates `planSingleClipVideo` when the faithful Skia
+  raster is not available, so the refusal happens while the save is still an offer, not after the user tapped
+  it. The cause is the existing `overlay_unsupported`, whose copy in `useLookVideoSave.ts:112-115` already
+  tells the user publishing will render them — no new copy, no new UI state.
+- `videoExportAdapter.ts` — `overlayTextColour()` resolves the caption colour the way every other renderer
+  does (`fill`, then the legacy `textColor`, then white, which is what `UIColor(hex:) ?? .white` and
+  `parseColor(hex, Color.WHITE)` fall back to) and carries the fill's alpha in the overlay `opacity` that both
+  compositors already apply (`setAlpha` / `setAlphaScale`) instead of into an eight-digit hex neither
+  platform's parser is known to accept.
+- `textExportParity.test.ts` — 8 new cases: the cause named for a background box, the legacy background
+  field, an outline, a shadow, an underline and a frozen face; a plain caption still accepted; the overlay
+  colour matching the document's fill and its opacity carrying the alpha; a legacy hex string still arriving;
+  an unparseable colour falling back to white.
+
+**Deliberate trade-off.** Where Skia is unavailable, a Look whose caption sits on a background box is now
+*refused* for the on-device save instead of saved wrong. The alternative — keep burning it in — keeps a
+caption whose box lost its padding and its corners, which is the same class of defect the last three rounds
+were about. `videoExportAdapter` prefers a named refusal over a frame the user did not compose, and this one
+routes to a path that does render them.
+
+**Verification.** `npx tsc --noEmit` exit 0. Targeted: `textExportParity`, `videoExportAdapter`,
+`imageExportRendering`, `mediaExportService` and `mediaExportService.videoSave` — 5 files, 85 tests passing.
+Full frontend suite: 330 files / 4,822 tests, **4 files / 26 tests failing — unchanged from before this
+change**: `controlBoxContract`, `coownFinancialReadability`, `discoveryFailureAttribution`,
+`pluralFormCompleteness`, none of which imports anything in this slice. Not run: backend suites (no backend
+file changed), and no device exists here, so the two compositors were read as source and never executed —
+nothing is claimed about pixels in a saved video.
+
+**Separation.** `videoExportAdapter.ts` is also being edited in the parallel lane, so the commit is its HEAD
+blob plus this slice's six anchored edits, rebuilt by `.flagship/w104/apply-overlay-capability-edits.mjs`.
+`git diff --no-index` between that build and the working copy shows only their `yieldToUi` helper and its
+call site — 15 lines, unchanged from the last round's isolation check.
+
+**Registry.** `video-overlay-burns-in-what-it-cannot-draw` recorded closed (P1). `native-text-overlay-has-no-typeface`
+moved from open to **mitigated**: the wrong face is no longer substituted for one the document chose, but the
+capability itself still needs a font id on the Nitro record, bundled faces loaded on iOS and Android, Nitrogen
+regeneration and a native build — none of which this environment can run.
+
+**Method note.** A plan that answers "what does the document contain?" when the question is "what can the
+destination draw?" produces exports that quietly drop features. The fix is the second question, written down.
