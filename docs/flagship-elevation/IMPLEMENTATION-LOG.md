@@ -6765,3 +6765,62 @@ sheet-radius contradiction, the stroke grammar, motion durations and the copy re
 
 **Method note.** The gap was found by following one value through every place that consumes it, not by
 scanning for a category. Where a value has one definition and four readers, the audit is the readers.
+
+## Round 80 - the same document feature was switched off in two of four text renderers
+
+Continued from Round 79 on the same seam: one document, four renderers. Fixing the size exposed the next
+gate in the same lines of code, and it was the same mistake one field away.
+
+**What the reading found.** `underline` is declared on the text payload
+(`frontend/src/creator/core/projectStore/composition/layers.ts`), it is accepted from the API
+(`backend/api/src/routes/creatorDocuments.ts:102`), and a migrated or imported document can carry it on a
+layer that never went through the app's authoring flow. Four renderers read that payload:
+
+| renderer | what it did with `underline` |
+| --- | --- |
+| canvas the user composes on — `TextLayerContent.tsx:140` | gated: `authored && payload.underline` |
+| sheet the user edits in — `InlineTextEditor.tsx:454` | payload only ✓ |
+| on-device export — `textRenderer.ts:50` | gated: `fontReferenceWidth !== undefined && p.underline` |
+| server render on publish — `creatorTextRenderer.ts:75` | payload only ✓ |
+
+So a caption that was underlined while it was being edited, and underlined when published, was **not**
+underlined on the canvas it was composed on or in the frame exported on the device. Round 79's defect was
+the identical shape one line above: `layer.scale` gated on authorship, drawing a scaled box with unscaled
+glyphs.
+
+**What shipped** — `8c06f366`, 4 files, +123/−2:
+
+- `TextLayerContent.tsx`, `textRenderer.ts` — both gates removed. The flag is read from the payload by all
+  four, as the edit sheet and the server already did.
+- `frontend/src/__tests__/textRenderParityContract.test.ts` (new, 3 tests) — names the four renderers, so a
+  fifth one has to be added to the list before it can disagree quietly; fails on any expression that gates a
+  payload-owned field (`underline|bold|italic|stroke|shadow|background|alignment|letterSpacing|lineHeight|fontSize`)
+  behind `fontReferenceWidth !== undefined`; asserts each of the four reads `underline` from the payload and
+  that the schema really owns the field. `fontReferenceWidth` stays legitimate exactly where it belongs — as
+  the argument to `resolveTextTypography`, which is the one place the legacy-versus-authored split is allowed
+  to live.
+- `imageExportRendering.test.ts` — a behavioural case, not a text match: a legacy layer asking for an
+  underline now reaches the export renderer with `decoration: 'underline'`.
+
+**Verification.** `npx tsc --noEmit` exits 0. Targeted run: `textRenderParityContract`, `textExportParity`,
+`videoExportAdapter`, `imageExportRendering` — 4 files, 55 tests passing. Backend:
+`creatorTextRenderer.test.ts` — 19 tests passing, run in Node, no Docker, nothing started for it. Full
+frontend suite: 330 files / 4,809 tests, 4 files / 8 tests failing — `controlBoxContract`,
+`coownFinancialReadability` (3), `hitAreaDerivationContract`, `spacingGridContract`. None of the four
+imports anything in this slice. Two of them are about this theme's own `Control`/`HitSlop` presets and one
+names a file the working-tree lane created; that lane currently holds ~1,400 modified paths and is editing
+`theme/designTokens.ts` and `TextLayerContent.tsx` (it replaced the padding literals there with named
+constants — a separate change, not folded into this commit).
+
+**Separation, because the lane is busy.** The commit is HEAD blobs plus this slice's hunks.
+`TextLayerContent.tsx` is the one touched file where the two lanes overlap, so it was rebuilt from its HEAD
+blob with this slice's single edit applied; `git show --stat` reports 7 lines for it, not the 8 added and 2
+removed that the working copy carries.
+
+**Registry.** `text-render-authored-gates` recorded as closed (P1) with the four-way table and the test that
+holds it. Still open in this area: `native-text-overlay-has-no-typeface` (the native overlay record has no
+font field, so a burned-in overlay is drawn in the platform face), and `no-device-validation` (P0) above all
+of it.
+
+**Method note.** Two defects came from one habit: using "was this authored?" as a switch over fields the
+document owns. The fix that matters is not the second gate removal, it is the contract that stops the third.
