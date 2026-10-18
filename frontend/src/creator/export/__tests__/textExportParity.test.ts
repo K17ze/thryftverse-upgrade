@@ -164,3 +164,76 @@ describe('a text layer nothing can draw is refused before the work starts', () =
     expect(planSingleClipVideo(doc([mediaLayer(), legacyTextLayer()]), 'page_1').ok).toBe(true);
   });
 });
+
+/**
+ * With Skia mocked unavailable — the configuration where the overlay record is
+ * assembled by hand and the platform compositor does the drawing — only what
+ * `VideoTextOverlay` can carry may be burned in. iOS fills a rectangle and
+ * draws a string; Android rasterises a string onto a rectangle. Neither pads
+ * or rounds a background, draws an outline or a shadow, or underlines. The
+ * alternative to refusing them is a saved video whose caption lost the thing
+ * the user added, which this file's whole subject is against.
+ */
+describe('only what the platform compositor can draw is burned in', () => {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['a background box', { background: { color: { r: 0.42, g: 0.196, b: 0.27, a: 1 }, radius: 4, paddingX: 8, paddingY: 4 } }],
+    ['the legacy background field', { backgroundColor: '#6B3245' }],
+    ['an outline', { stroke: { color: { r: 0, g: 0, b: 0, a: 1 }, width: 2 } }],
+    ['a shadow', { shadow: { color: { r: 0, g: 0, b: 0, a: 0.6 }, blur: 4, offsetX: 0, offsetY: 2 } }],
+    ['an underline', { underline: true }],
+    ['a frozen face', { fontReferenceWidth: 720, fontFamilyId: 'BebasNeue_400Regular', fontSize: 24 }],
+  ];
+  for (const [label, additions] of cases) {
+    it(`refuses a caption carrying ${label} rather than saving one without it`, async () => {
+      const layer = legacyTextLayer({
+        payload: { text: 'Hello', alignment: 'center', opacity: 1, textStyle: 'poster', ...additions },
+      });
+      expect(planSingleClipVideo(doc([mediaLayer(), layer]), 'page_1'))
+        .toEqual({ ok: false, cause: 'overlay_unsupported' });
+      await expect(buildSingleClipVideoRequest(doc([mediaLayer(), layer]), 'page_1', OUTPUT, 'n1'))
+        .resolves.toEqual({ ok: false, cause: 'overlay_unsupported' });
+    });
+  }
+
+  it('colours the overlay from the document, the way every other renderer does', async () => {
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), legacyTextLayer({
+        payload: { text: 'Hello', alignment: 'center', opacity: 1, textStyle: 'poster',
+          fill: { r: 0.42, g: 0.196, b: 0.27, a: 0.5 } },
+      })]), 'page_1', OUTPUT, 'n2');
+    if (!built.ok) throw new Error(`expected an accepted request, got ${built.cause}`);
+    const overlay = textOverlay(built.request.overlays);
+    expect(overlay).toBeDefined();
+    // The canonical `fill` beats the default white, as it does in the preview
+    // (`payload.fill ? toRgbaString(payload.fill) : payload.textColor`), the
+    // Skia exporter and the server renderer. Before this the overlay read
+    // `p.textColor ?? '#ffffff'` only, so a caption whose colour lives in the
+    // field the editor writes came back white.
+    expect(overlay!.textColor).toMatch(/^#[0-9a-f]{6}$/);
+    const channels = [1, 3, 5].map((i) => parseInt(overlay!.textColor.slice(i, i + 2), 16) / 255);
+    expect(channels[0]).toBeCloseTo(0.42, 2);
+    expect(channels[1]).toBeCloseTo(0.196, 2);
+    expect(channels[2]).toBeCloseTo(0.27, 2);
+    // Its alpha goes to the opacity both compositors apply — `setAlpha` on
+    // iOS, `setAlphaScale` on Android — rather than into an eight-digit hex
+    // neither platform parser is known to accept.
+    expect(overlay!.opacity).toBeCloseTo(0.5, 9);
+  });
+
+  it('a legacy colour string still reaches the overlay as a colour', async () => {
+    const built = await buildSingleClipVideoRequest(doc([mediaLayer(), legacyTextLayer()]), 'page_1', OUTPUT, 'n3');
+    if (!built.ok) throw new Error('a plain legacy caption must still burn in');
+    expect(textOverlay(built.request.overlays)?.textColor).toBe('#ffffff');
+    expect(textOverlay(built.request.overlays)?.opacity).toBeCloseTo(1, 9);
+  });
+
+  it('falls back to white when nothing can parse the colour, as both compositors do', async () => {
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), legacyTextLayer({
+        payload: { text: 'Hello', alignment: 'center', opacity: 1, textStyle: 'poster', textColor: 'not-a-colour' },
+      })]), 'page_1', OUTPUT, 'n4');
+    if (!built.ok) throw new Error('expected acceptance');
+    expect(textOverlay(built.request.overlays)?.textColor).toBe('#ffffff');
+    expect(textOverlay(built.request.overlays)?.opacity).toBeCloseTo(1, 9);
+  });
+});

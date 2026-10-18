@@ -43,6 +43,8 @@ import type {
   VideoOverlay,
 } from '../../../modules/thryft-video-export/src';
 import { canRenderStaticLayers } from '../../../modules/thryft-media-export/src/imageResources';
+import { parseHexToColor } from '../color/ColorParser';
+import { toHexString } from '../color/ColorMath';
 import {
   resolveTextTypography,
   TEXT_REFERENCE_WIDTH,
@@ -136,6 +138,48 @@ function textTypographyIsRenderable(layer: CreatorLayer): boolean {
   }
 }
 
+type TextOverlayPayload = Extract<CreatorLayer, { type: 'text' }>['payload'];
+
+/**
+ * Whether the platform compositor can draw this text layer at all. Without
+ * Skia the only burn-in path is iOS `VideoOverlayCompositor` / Android
+ * `VideoOverlayFactory`, and `VideoTextOverlay` carries a box, a flat colour,
+ * a font size, an opacity, a rotation and an alignment — nothing else. There
+ * is no typeface field (registered as `native-text-overlay-has-no-typeface`),
+ * and neither compositor pads or rounds a background, draws an outline, or
+ * applies an underline. A layer asking for any of those stays on the paths
+ * that can draw them — the Skia raster below, or the server render — because
+ * a saved video whose caption lost its box, its outline or its underline is
+ * not the frame the user composed, and the refusal this returns already
+ * points at publishing, which does render them.
+ */
+function nativeTextOverlayCanDraw(layer: CreatorLayer): boolean {
+  if (layer.type !== 'text') return false;
+  const p = layer.payload;
+  if (p.fontReferenceWidth !== undefined) return false;
+  if (p.background !== undefined || p.backgroundColor !== undefined) return false;
+  if (p.stroke !== undefined || p.shadow !== undefined || p.underline) return false;
+  return true;
+}
+
+/**
+ * The colour a platform colour parser accepts, plus the alpha that colour
+ * cannot carry. Both compositors apply the overlay's own opacity
+ * (`context.setAlpha` / `setAlphaScale`), so a fill's alpha travels there
+ * rather than into an 8-digit hex that one of the two platform parsers may
+ * not accept. The order matches every other renderer — the canonical `fill`,
+ * then the legacy `textColor` — and a colour nothing can parse becomes white,
+ * which is exactly what `UIColor(hex:) ?? .white` and
+ * `parseColor(hex, Color.WHITE)` fall back to.
+ */
+function overlayTextColour(p: TextOverlayPayload): { hex: string; alpha: number } {
+  const colour = p.fill ?? (p.textColor ? parseHexToColor(p.textColor) : null);
+  if (!colour) return { hex: '#ffffff', alpha: 1 };
+  const hex = toHexString(colour).toLowerCase();
+  const alpha = Math.max(0, Math.min(1, colour.a));
+  return { hex: hex.length === 9 ? hex.slice(0, 7) : hex, alpha };
+}
+
 /**
  * Decide, from the document alone, whether the single-clip native path can
  * express this composition. No module probe and no I/O: the caller combines
@@ -192,6 +236,13 @@ export function planSingleClipVideo(
   if (overlayLayers.some((layer) => !textTypographyIsRenderable(layer))) {
     return { ok: false, cause: 'overlay_unsupported' };
   }
+  // The faithful overlay path is the Skia raster in `buildSingleClipVideoRequest`.
+  // Where that is not available, only the layers the platform compositor can
+  // actually draw may be burned in; the rest are refused here, while the save
+  // is still an offer, rather than saved as a frame the user did not compose.
+  if (!isJsExportAvailable() && overlayLayers.some((layer) => !nativeTextOverlayCanDraw(layer))) {
+    return { ok: false, cause: 'overlay_unsupported' };
+  }
 
   return { ok: true, mediaLayer, overlayLayers };
 }
@@ -236,6 +287,7 @@ export async function buildSingleClipVideoRequest(
       for (const layer of overlayLayers) {
         if (layer.type !== 'text') continue;
         const p = layer.payload;
+        const colour = overlayTextColour(p);
         overlays.push({
           id: layer.id,
           kind: 'text',
@@ -246,7 +298,7 @@ export async function buildSingleClipVideoRequest(
           width: layer.width * layer.scale,
           height: layer.height * layer.scale,
           rotationDeg: layer.rotation,
-          opacity: layer.opacity * (p.opacity ?? 1),
+          opacity: layer.opacity * (p.opacity ?? 1) * colour.alpha,
           text: p.text ?? '',
           /* The same resolver the preview (`TextLayerContent`), the backend
            * renderer (`creatorTextRenderer`) and the Skia exporter
@@ -264,8 +316,11 @@ export async function buildSingleClipVideoRequest(
            * canvas the user composed: a 9:16 clip at 1080 wide renders text
            * against the 360-point authoring reference everywhere else. */
           fontSize: Math.max(1, resolveTextTypography(p, output.width, layer.scale).fontSize),
-          textColor: p.textColor ?? '#ffffff',
-          backgroundColor: p.backgroundColor,
+          textColor: colour.hex,
+          // The record can fill a rectangle but cannot pad or round it, so a
+          // caption carrying a background box is refused by
+          // `nativeTextOverlayCanDraw` before it reaches here.
+          backgroundColor: undefined,
           alignment: p.alignment === 'justify' ? 'center' : p.alignment,
         });
       }
