@@ -237,6 +237,23 @@ describe('offscreen image export contract', () => {
     expect(state.providerDispose).toHaveBeenCalledOnce();
   });
 
+  it('scales a historical text layer by the layer scale the canvas applies to it', async () => {
+    // No `fontReferenceWidth`, so the size comes from the published style —
+    // the same thing `TextLayerContent` composes on screen. `layerScalesContent`
+    // reports that a text layer's content scales with the layer, the preview
+    // applies that through the container transform, and the backend passes
+    // `layer.scale` into the resolver; drawing 1.5x box with 1.0x glyphs here
+    // is what made an exported frame disagree with the editor.
+    const legacy = { ...layer(), type: 'text', scale: 1.5,
+      payload: { text: 'Historical caption', textStyle: 'clean', alignment: 'center', opacity: 1 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [legacy] }] }), 'page', intent, 'legacy');
+    expect(state.fontRegister).toHaveBeenCalledWith(expect.objectContaining({ uri: 'font://1' }), 'Inter_400Regular');
+    expect(state.paragraphStyle).toHaveBeenCalledWith(expect.objectContaining({
+      fontSize: 15 * (1080 / 360) * 1.5, heightMultiplier: 1.35, letterSpacing: 0,
+      fontFamilies: ['Inter_400Regular'],
+    }), undefined);
+  });
+
   it('renders an explicit GIF still frame with contain geometry and rejects a missing still', async () => {
     const gif = { ...layer('gif'), type: 'gif', payload: { gifUrl: 'file:///animated.gif', stillUrl: 'file:///still.png', opacity: 1 } };
     const doc = { ...document(), pages: [{ id: 'page', layers: [gif] }] };

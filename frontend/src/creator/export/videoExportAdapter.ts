@@ -44,6 +44,11 @@ import type {
 } from '../../../modules/thryft-video-export/src';
 import { canRenderStaticLayers } from '../../../modules/thryft-media-export/src/imageResources';
 import {
+  resolveTextTypography,
+  TEXT_REFERENCE_WIDTH,
+  type TextTypographyPayload,
+} from '../../../modules/thryft-media-export/src/textTypography';
+import {
   isJsExportAvailable,
   jsExportImage,
   type ExportIntentRequest,
@@ -105,6 +110,33 @@ function isLocalFileUri(uri: string): boolean {
 }
 
 /**
+ * Ask the typography resolver whether it can resolve this layer at all,
+ * without asking it for a size. The probe canvas is the authoring reference
+ * width at scale 1, because only the resolver's two failure conditions — a
+ * style id that is not in the published table, an authoring width outside the
+ * supported range — can be answered here, and neither depends on the frame
+ * the export will render into.
+ *
+ * Both overlay paths call `resolveTextTypography` while drawing. If a layer
+ * reaches them unresolvable, the throw happens after the user has already
+ * tapped Save, which is the one shape this file's contract forbids: a
+ * refusal must be a named cause returned before the work starts.
+ */
+function textTypographyIsRenderable(layer: CreatorLayer): boolean {
+  if (layer.type !== 'text') return true;
+  try {
+    resolveTextTypography(
+      layer.payload as unknown as TextTypographyPayload,
+      TEXT_REFERENCE_WIDTH,
+      1,
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Decide, from the document alone, whether the single-clip native path can
  * express this composition. No module probe and no I/O: the caller combines
  * this with `isVideoExportAvailable()` (is the pipeline linked) and with the
@@ -157,6 +189,9 @@ export function planSingleClipVideo(
   // Still-image sticker rendering is not an animated video overlay.
   if (overlayLayers.some((layer) => layer.type === 'gif')) return { ok: false, cause: 'gif_overlay' };
   if (!canRenderStaticLayers(overlayLayers)) return { ok: false, cause: 'overlay_unsupported' };
+  if (overlayLayers.some((layer) => !textTypographyIsRenderable(layer))) {
+    return { ok: false, cause: 'overlay_unsupported' };
+  }
 
   return { ok: true, mediaLayer, overlayLayers };
 }
@@ -188,9 +223,14 @@ export async function buildSingleClipVideoRequest(
       if (overlayLayers.some((layer) => layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined)) {
         return { ok: false, cause: 'overlay_unsupported' };
       }
-      // Without Skia the only native overlay path is text — and even that
-      // only covers plain text layers. Anything else can't be represented;
-      // the backend render keeps full fidelity.
+      // Without Skia the only native overlay path is text. The overlay
+      // record it accepts (`VideoTextOverlay`) carries a size, a colour and
+      // an alignment, but no typeface — the native compositor draws with the
+      // platform face (`UIFont.systemFont` semibold on iOS, the default
+      // typeface on Android). So a layer whose document froze an explicit
+      // face stays on the Skia or backend path rather than coming back in
+      // the wrong letterforms, and only the layers whose appearance the
+      // system face can approximate are burned in here.
       const allText = overlayLayers.every((l) => l.type === 'text');
       if (!allText) return { ok: false, cause: 'overlay_unsupported' };
       for (const layer of overlayLayers) {
@@ -208,12 +248,22 @@ export async function buildSingleClipVideoRequest(
           rotationDeg: layer.rotation,
           opacity: layer.opacity * (p.opacity ?? 1),
           text: p.text ?? '',
-          // fontSize is authored against a 1080-wide reference canvas —
-          // scale to the output frame (matches compositionRenderer.ts:
-          // `fontSizeRaw * (canvasWidth / 1080)`).
-          fontSize: p.fontSize != null
-            ? Math.round(p.fontSize * (output.width / 1080))
-            : Math.round(layer.height * layer.scale * output.height * 0.7),
+          /* The same resolver the preview (`TextLayerContent`), the backend
+           * renderer (`creatorTextRenderer`) and the Skia exporter
+           * (`textRenderer`) call. Legacy layers resolve from the published
+           * text style, authored layers from the metrics frozen in the
+           * document, and `layer.scale` belongs to the result because a text
+           * layer's content scales with the layer.
+           *
+           * The number is in output-frame pixels: the native overlay draws it
+           * through `AbsoluteSizeSpan(size, true)` on Android and
+           * `UIFont.systemFont(ofSize:)` on iOS, both of which take an
+           * absolute size, not a fraction of the frame. Deriving it from the
+           * layer box (`height x scale x frameHeight x 0.7`) or from an
+           * invented 1080 reference made the saved video disagree with the
+           * canvas the user composed: a 9:16 clip at 1080 wide renders text
+           * against the 360-point authoring reference everywhere else. */
+          fontSize: Math.max(1, resolveTextTypography(p, output.width, layer.scale).fontSize),
           textColor: p.textColor ?? '#ffffff',
           backgroundColor: p.backgroundColor,
           alignment: p.alignment === 'justify' ? 'center' : p.alignment,

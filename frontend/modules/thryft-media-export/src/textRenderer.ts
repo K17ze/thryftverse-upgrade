@@ -19,7 +19,16 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
   typefaces: Map<string, SkTypeface>): void {
   const p = layer.payload;
   if (!p.text || layer.opacity <= 0 || (p.opacity ?? 1) <= 0) return;
-  const typography = resolveTextTypography(p, canvasWidth, p.fontReferenceWidth !== undefined ? layer.scale : 1);
+  /* One scale rule, shared by every renderer of the same document.
+   * `layerScalesContent()` in the editor reports that a text layer's content
+   * scales with the layer, and the preview applies that through the container
+   * transform (`LayerRenderer`); the backend passes `layer.scale` straight
+   * into this resolver (`creatorTextRenderer`). Taking the scale only for
+   * authored payloads left a legacy layer at `scale: 1.6` drawing a 1.6x box
+   * with 1.0x glyphs here — the box line below already multiplies by
+   * `layer.scale` — so the exported frame disagreed with the canvas the user
+   * actually composed. */
+  const typography = resolveTextTypography(p, canvasWidth, layer.scale);
   const typeface = typefaces.get(typography.fontId);
   if (!typeface) throw new Error('The selected font is not ready for export.');
   const provider = Skia.TypefaceFontProvider.Make();
