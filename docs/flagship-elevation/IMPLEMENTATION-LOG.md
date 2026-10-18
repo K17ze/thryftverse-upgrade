@@ -6680,3 +6680,88 @@ still no device here, which is why the 188 sized-box cases were deliberately not
   (`sheetDialog 12` beside `Radius.sheet = 20`), `borderWidth: 1.5` in `AppIconButton` against the
   stroke grammar, motion durations scattered across 85 uses and 23 values, and the copy reach gap
   (976 entries).
+
+## Round 79 - four renderers read one text layer, and three of them made it a different size
+
+The unit came from the goal's own architecture test: an exported frame must reflect the document the
+user edited. That is a contract with four call sites in this repository, and reading them answered the
+question completely.
+
+**Reference evidence used, stated honestly.** `.flagship/oct13-rea/snapchat/partial-editor-candidates.json`
+(446 candidate rows, `acceptedSearch: false`, `authority: "analyst-inference from retained class rows"`)
+contains `com.snap.content.snapdoc.impl.export.job.SnapExportJob` — an export job that lives under a
+document package rather than a renderer package. That is a class-name inference, and it agrees with the
+shape this repository already has; it is not evidence about Snapchat's implementation, and nothing was
+transplanted. The decisive evidence was our own source: the preview, the backend renderer, the Skia
+exporter and the on-device video overlay are four readings of the same layer, and they disagreed.
+
+**What the reading found.** `resolveTextTypography(payload, canvasWidth, scale)`
+(`frontend/modules/thryft-media-export/src/textTypography.ts`) is the single definition of a text size:
+legacy layers resolve from the published style at a 360-point authoring reference, authored layers from the
+metrics frozen in the document, and `unitScale = canvasWidth / referenceWidth × scale`.
+
+- The preview composes through that resolver and then multiplies the container transform by `layer.scale`
+  (`LayerRenderer`), because `layerScalesContent()` reports that a text layer's content scales with the
+  layer — its own tests assert true for both legacy and authored text.
+- The backend passes `layer.scale` into the resolver unconditionally (`creatorTextRenderer.ts:55`).
+- The Skia exporter took the scale **only for authored payloads** (`textRenderer.ts:22`) while the very
+  next line multiplied the box by `layer.scale`. A historical layer at `scale: 1.6` therefore drew a 1.6×
+  box containing 1.0× glyphs.
+- The on-device video overlay had a private rule of its own: `fontSize × (output.width / 1080)` with a
+  comment claiming that matched `compositionRenderer.ts`, which uses `TEXT_REFERENCE_WIDTH = 360`; and for
+  the payloads that path actually receives — historical layers with no `fontSize` — it fell back to
+  `layer.height × layer.scale × output.height × 0.7`, a number derived from the box rather than from the
+  style the editor renders with. On a 1080-wide clip that is a third of the size every other renderer
+  draws.
+
+**What shipped** — `a1167ff0`, 4 files, +252/−10:
+
+- `frontend/modules/thryft-media-export/src/textRenderer.ts` — one line: resolve with `layer.scale`
+  for every text layer, the rule the preview and the backend already follow.
+- `frontend/src/creator/export/videoExportAdapter.ts` — the native overlay's size now comes from
+  `Math.max(1, resolveTextTypography(p, output.width, layer.scale).fontSize)`, which is the number the
+  overlay contract documents as "font size in output-frame pixels"; the 1080 reference and the
+  box-derived fallback are gone. The comment now names the real limit of that path instead of a wrong
+  one.
+- `planSingleClipVideo` answers an unresolvable text layer with `overlay_unsupported` before any work
+  starts. Both overlay paths call the resolver while drawing, and the resolver throws for a style id that
+  is not published and for an authoring width outside its range; a throw after the user tapped Save is
+  the one shape that file's contract forbids. The cause is reused rather than added, so the copy in
+  `useLookVideoSave.compositionRefusalCopy` already covers it.
+- Tests: `frontend/src/creator/export/__tests__/textExportParity.test.ts` (new, 8 tests) asserts the
+  resolver is proportional to the frame it is drawn into, that it applies the layer scale exactly as the
+  preview multiplies it, that the native overlay carries that size for a legacy layer at `scale: 1.5`,
+  that the geometry follows the same rule, that an authored face is refused rather than drawn in the
+  system face, and that two unresolvable documents are refused by name. `imageExportRendering.test.ts`
+  gains a case that pins the Skia path at `15 × (1080 / 360) × 1.5 = 67.5` where it used to draw 45.
+
+**Verification.** `npx tsc --noEmit` exits 0. The blast radius ran as its own pass — 15 files, 156 tests
+passing: the export adapter and image-rendering suites, both `mediaExportService` suites,
+`textTypography.test.ts`, `textFaceParityContract`, `useLookVideoSave`, the drawing/drawing-export units,
+`mediaReferences`, `filterMatrixAgreement`, `useCreatorFont`, the emoji-artwork and drawing-migration
+suites. Full suite: 331 files, 4,821 tests, 5 files failing (9 tests) — `controlBoxContract`,
+`coownFinancialReadability`, `exploreReachabilityContract`, `hitAreaDerivationContract`,
+`spacingGridContract`. None of those five imports anything in this slice; all five sit in the working-tree
+lane that currently holds 1,403 modified paths, and `spacingGridContract` names a file that lane created
+(`components/flagship/skeleton/SkeletonLayouts.tsx:902`). One `tsc` failure appeared mid-round in
+`creator/capture/CreatorCamera.tsx` (`composerActions` missing from `CameraReviewOverlayProps`) and cleared
+when that lane completed its own edit; it was not a file in this slice and was not touched here.
+
+**Closed and opened in the registry.** `export-text-unit-unknown` is closed with the mechanism written
+down: `lineHeight` is a leading *ratio* in `TEXT_STYLES`, `resolveTextTypography` passes it through
+unscaled, Skia takes it as `heightMultiplier`, the backend converts the same ratio into points as
+`(lineHeight − 1) × fontSize`, and the fixture's `1.4` is correct. Registered in its place:
+`native-text-overlay-has-no-typeface` (P2, open) — `VideoTextOverlay` has no font field, so the native
+compositor draws with the platform face (`VideoOverlayCompositor.swift:209` `UIFont.systemFont` semibold,
+`VideoOverlayFactory.kt:100,155` `AbsoluteSizeSpan` and the default typeface). The adapter keeps authored
+faces off that path by cause name. Size parity on that path is now tested; face parity is not testable
+without a device and is not claimed.
+
+**Limits.** No device exists here, so nothing about how a saved clip actually looks is asserted — the
+claim in this round is arithmetic agreement between four renderers of one document, and each of those
+claims is a test. The overlay geometry is unchanged, which means a scaled layer can still extend past the
+frame and be clipped; that behaviour predates this round and was not evaluated. 343 `hitSlop` patches, the
+sheet-radius contradiction, the stroke grammar, motion durations and the copy reach remain open.
+
+**Method note.** The gap was found by following one value through every place that consumes it, not by
+scanning for a category. Where a value has one definition and four readers, the audit is the readers.
