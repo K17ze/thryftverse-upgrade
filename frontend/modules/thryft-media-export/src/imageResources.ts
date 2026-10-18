@@ -54,11 +54,18 @@ export class ImageExportResourceError extends Error {
 /** Why the static renderer declines a composition, named at the point it
  * declines it. Both messages are the ones this file has always thrown — the
  * change is that a caller can tell the two apart instead of matching a
- * sentence, and can say which of them happened. */
+ * sentence, and can say which of them happened.
+ *
+ * `layerTypes` carries the layer types the refusal was about, because the
+ * caller is the surface that has to explain the refusal to a person and this
+ * module is not the place that knows what a layer is called. */
 export type ImageExportCapabilityCause = 'unsupported_layers' | 'video_frame';
 
 export class ImageExportCapabilityError extends Error {
-  constructor(public readonly cause: ImageExportCapabilityCause) {
+  constructor(
+    public readonly cause: ImageExportCapabilityCause,
+    public readonly layerTypes: readonly string[] = [],
+  ) {
     super(cause === 'video_frame'
       ? 'A video frame requires the native video export pipeline.'
       : 'This composition needs the full export renderer. Its layers have been preserved.');
@@ -84,8 +91,9 @@ export function backgroundImageUri(document: ImageResourceDocument): string | un
 
 /** Every visible media source and mask must decode before rendering begins. */
 export function collectImageResources(document: ImageResourceDocument, layers: ImageResourceLayer[]): ExportImageResource[] {
-  if (unsupportedStaticLayers(layers).length > 0) {
-    throw new ImageExportCapabilityError('unsupported_layers');
+  const refused = unsupportedStaticLayers(layers);
+  if (refused.length > 0) {
+    throw new ImageExportCapabilityError('unsupported_layers', refused.map((layer) => layer.type));
   }
   const resources: ExportImageResource[] = [];
   const background = document.canvas.background;
@@ -99,7 +107,7 @@ export function collectImageResources(document: ImageResourceDocument, layers: I
     if (layer.type === 'media') {
       if ((layer.payload.opacity ?? 1) <= 0) continue;
       if (layer.payload.mediaType === 'video') {
-        throw new ImageExportCapabilityError('video_frame');
+        throw new ImageExportCapabilityError('video_frame', [layer.type]);
       }
       if (!layer.payload.mediaUri) throw new ImageExportResourceError('media');
       resources.push({ key: `media:${layer.id}`, role: 'media', uri: layer.payload.mediaUri });

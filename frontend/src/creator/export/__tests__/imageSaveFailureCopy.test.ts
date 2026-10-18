@@ -49,6 +49,7 @@ import {
   type ImageResourceLayer,
 } from '../../../../modules/thryft-media-export/src/imageResources';
 import { imageSaveFailureCopy } from '../mediaExportService';
+import { layerTypeLabel } from '../../shared/layerUtils';
 
 type Background = ImageResourceDocument['canvas']['background'];
 
@@ -176,19 +177,101 @@ describe('the sentences themselves', () => {
   });
 });
 
-describe('both draft-export surfaces use it', () => {
+describe('a refusal names the kinds it refused', () => {
+  it('uses the layer names the composer already publishes', () => {
+    const layers = [
+      layer({ id: 'vote-1', type: 'vote', payload: {} }),
+      layer({ id: 'countdown-1', type: 'countdown', payload: {} }),
+    ];
+    const error = thrownBy(() => collectImageResources(documentWith(), layers)) as ImageExportCapabilityError;
+    expect(error.cause).toBe('unsupported_layers');
+    expect(error.layerTypes).toEqual(['vote', 'countdown']);
+
+    const copy = imageSaveFailureCopy(error, 'poster');
+    expect(copy).not.toBeNull();
+    // Not a second vocabulary: these are the labels the layers list and the
+    // accessibility sheets read, from `creator/shared/layerUtils.ts`.
+    expect(copy).toContain(layerTypeLabel('vote', 'poster'));
+    expect(copy).toContain(layerTypeLabel('countdown', 'poster'));
+    expect(copy).toContain('nothing in your frame was changed');
+    // A person is told what the app calls the thing, not what the document
+    // calls it internally.
+    expect(copy).not.toMatch(/\bvote\b|\bcountdown\b/);
+  });
+
+  it('follows the vocabulary of the document that failed', () => {
+    const frame = [layer({
+      id: 'clip-1',
+      type: 'media',
+      payload: { mediaUri: 'file:///v.mp4', mediaType: 'video' },
+    })];
+    const error = thrownBy(() => collectImageResources(documentWith(), frame)) as ImageExportCapabilityError;
+    expect(error.layerTypes).toEqual(['media']);
+    // A poster calls this layer Media, a Look calls it Photo. The sentence uses
+    // whichever name the person's own composer would show them.
+    expect(imageSaveFailureCopy(error, 'poster')).toContain(`(${layerTypeLabel('media', 'poster')})`);
+    expect(imageSaveFailureCopy(error, 'look')).toContain(`(${layerTypeLabel('media', 'look')})`);
+  });
+
+  it('stays a sentence when several kinds are refused, and says each one once', () => {
+    const many = ['vote', 'quiz', 'question', 'countdown', 'location'].map((type, index) => (
+      layer({ id: `l-${index}`, type, payload: {} })
+    ));
+    const error = thrownBy(() => collectImageResources(documentWith(), many)) as ImageExportCapabilityError;
+    const copy = imageSaveFailureCopy(error, 'poster');
+    expect(copy).not.toBeNull();
+    expect(copy).toContain('+3 more');
+    expect((copy as string).split('(').length - 1).toBe(1);
+    expect((copy as string).length).toBeLessThanOrEqual(140);
+
+    const twice = [layer({ id: 'p-1', type: 'vote', payload: {} }), layer({ id: 'p-2', type: 'vote', payload: {} })];
+    const repeated = thrownBy(() => collectImageResources(documentWith(), twice)) as ImageExportCapabilityError;
+    expect(repeated.layerTypes).toEqual(['vote', 'vote']);
+    expect(imageSaveFailureCopy(repeated, 'poster')).toContain(`(${layerTypeLabel('vote', 'poster')})`);
+    expect(imageSaveFailureCopy(repeated, 'poster')).not.toContain('more');
+  });
+
+  it('an unknown kind is described as a layer, never by its internal name', () => {
+    const error = thrownBy(() => (
+      collectImageResources(documentWith(), [layer({ id: 'future-1', type: 'holodeck', payload: {} })])
+    )) as ImageExportCapabilityError;
+    expect(error.layerTypes).toEqual(['holodeck']);
+    // A kind this table has never seen still gets the published fallback word
+    // for its document, and never the token from the document itself.
+    expect(imageSaveFailureCopy(error, 'poster')).toContain(layerTypeLabel('holodeck' as never, 'poster'));
+    expect(imageSaveFailureCopy(error, 'poster')).not.toContain('holodeck');
+    expect(imageSaveFailureCopy(error, 'look')).toContain(layerTypeLabel('holodeck' as never, 'look'));
+  });
+
+  it('names the kinds even when the error arrived without its class identity', () => {
+    const foreign = Object.assign(
+      new Error('This composition needs the full export renderer. Its layers have been preserved.'),
+      { name: 'ImageExportCapabilityError', cause: 'unsupported_layers', layerTypes: ['quiz'] },
+    );
+    expect(foreign).not.toBeInstanceOf(ImageExportCapabilityError);
+    expect(imageSaveFailureCopy(foreign, 'poster')).toContain(layerTypeLabel('quiz', 'poster'));
+  });
+
+  it('a refusal that carries no kinds keeps the plain sentence', () => {
+    const copy = imageSaveFailureCopy(new ImageExportCapabilityError('unsupported_layers'));
+    expect(copy).toBe('This frame has layers the on-device export cannot draw — nothing in your frame was changed.');
+    expect(copy).not.toContain('(');
+  });
+});
+
+describe('both draft-export surfaces name a failure in their own vocabulary', () => {
   const surfaces = [
-    '../../look/composer/useLookDraftExport.ts',
-    '../../poster/usePosterDraftExport.ts',
+    { relative: '../../look/composer/useLookDraftExport.ts', context: 'look' },
+    { relative: '../../poster/usePosterDraftExport.ts', context: 'poster' },
   ];
 
-  for (const relative of surfaces) {
+  for (const { relative, context } of surfaces) {
     it(`${relative.split('/').pop()} names a typed failure before falling back`, () => {
       const source = readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
       expect(source).toContain('imageSaveFailureCopy,');
-      const named = source.indexOf('imageSaveFailureCopy(err)');
+      const named = source.search(new RegExp(`imageSaveFailureCopy\\(err, '${context}'\\)`));
       const fallback = source.indexOf("show('Could not export ");
-      expect(named).toBeGreaterThan(-1);
+      expect(named).toBeGreaterThanOrEqual(0);
       expect(fallback).toBeGreaterThan(-1);
       expect(named).toBeLessThan(fallback);
     });

@@ -90,7 +90,7 @@ export function usePosterDraftExport({
       haptic.medium();
     } catch (err) {
       console.warn('[PosterComposer] draft export failed', err);
-      const named = imageSaveFailureCopy(err);
+      const named = imageSaveFailureCopy(err, 'poster');
       if (named) {
         show(named, 'error');
         return;

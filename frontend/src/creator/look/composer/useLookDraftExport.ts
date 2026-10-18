@@ -56,7 +56,7 @@ export function useLookDraftExport({
       haptic.medium();
     } catch (err) {
       console.warn('[LookComposer] draft export failed', err);
-      const named = imageSaveFailureCopy(err);
+      const named = imageSaveFailureCopy(err, 'look');
       if (named) {
         show(named, 'error');
         return;

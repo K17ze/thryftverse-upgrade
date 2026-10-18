@@ -48,6 +48,7 @@ import {
   ImageExportResourceError,
   type ImageExportCapabilityCause,
 } from '../../../modules/thryft-media-export/src/imageResources';
+import { layerTypeLabel } from '../shared/layerUtils';
 
 // ── Intent presets ───────────────────────────────────────────────────
 
@@ -224,12 +225,32 @@ export function isImageExportAvailable(
 // wording instead of being handed a cause that did not happen.
 type ImageSaveFailureCause = ImageExportResourceError['role'] | ImageExportCapabilityCause;
 
+/** The kinds a refusal was about, in the words the composer already uses for
+ * them. `layerTypeLabel` is the published table the layers list and the
+ * accessibility sheets read; writing a second vocabulary here would name the
+ * thing on a person's frame something other than what the app calls it.
+ * Two names are shown, then a count, so the sentence stays a sentence. */
+function namedLayerKinds(layerTypes: readonly string[], context: 'poster' | 'look'): string {
+  const names: string[] = [];
+  for (const type of layerTypes) {
+    const label = layerTypeLabel(type as Parameters<typeof layerTypeLabel>[0], context);
+    if (!names.includes(label)) names.push(label);
+  }
+  if (names.length === 0) return '';
+  const shown = names.slice(0, 2);
+  const rest = names.length - shown.length;
+  return ` (${shown.join(', ')}${rest > 0 ? `, +${rest} more` : ''})`;
+}
+
+function unsupportedLayersCopy(kinds: string): string {
+  return `This frame has layers the on-device export cannot draw${kinds} — nothing in your frame was changed.`;
+}
 const IMAGE_SAVE_FAILURE_COPY: Record<ImageSaveFailureCause, string> = {
   background: 'The background in this frame is no longer on this device — add it again to save a copy.',
   media: 'A photo in this frame is no longer on this device — add it again to save a copy.',
   mask: 'The cutout for this frame is still being prepared — try again in a moment.',
   video_frame: 'This frame is a video — use Save video to keep it as one.',
-  unsupported_layers: 'This frame has layers the on-device export cannot draw — nothing in your frame was changed.',
+  unsupported_layers: unsupportedLayersCopy(''),
 };
 
 function isImageSaveFailureCause(value: unknown): value is ImageSaveFailureCause {
@@ -239,19 +260,29 @@ function isImageSaveFailureCause(value: unknown): value is ImageSaveFailureCause
 
 /** The sentence for a failed on-device image save, or null when the failure is
  * not one this service recognises. */
-export function imageSaveFailureCopy(error: unknown): string | null {
+export function imageSaveFailureCopy(
+  error: unknown,
+  context: 'poster' | 'look' = 'poster',
+): string | null {
   let cause: unknown;
+  let kinds: readonly string[] = [];
   if (error instanceof ImageExportResourceError) cause = error.role;
-  else if (error instanceof ImageExportCapabilityError) cause = error.cause;
+  else if (error instanceof ImageExportCapabilityError) { cause = error.cause; kinds = error.layerTypes; }
   else if (error && typeof error === 'object') {
     // The media-export module can be loaded twice through different entry
     // points, so the same error can arrive without the class identity. The
     // tags it carries still say which failure it is.
-    const shape = error as { name?: unknown; role?: unknown; cause?: unknown };
+    const shape = error as { name?: unknown; role?: unknown; cause?: unknown; layerTypes?: unknown };
     if (shape.name === 'ImageExportResourceError') cause = shape.role;
-    else if (shape.name === 'ImageExportCapabilityError') cause = shape.cause;
+    else if (shape.name === 'ImageExportCapabilityError') {
+      cause = shape.cause;
+      if (Array.isArray(shape.layerTypes)) kinds = shape.layerTypes.filter((t) => typeof t === 'string');
+    }
   }
-  return isImageSaveFailureCause(cause) ? IMAGE_SAVE_FAILURE_COPY[cause] : null;
+  if (!isImageSaveFailureCause(cause)) return null;
+  return cause === 'unsupported_layers'
+    ? unsupportedLayersCopy(namedLayerKinds(kinds, context))
+    : IMAGE_SAVE_FAILURE_COPY[cause];
 }
 
 export interface ExportOptions {
