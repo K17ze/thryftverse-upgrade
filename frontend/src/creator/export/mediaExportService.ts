@@ -42,7 +42,12 @@ import {
   planSingleClipVideo,
   type OnDeviceVideoSaveCause,
 } from './videoExportAdapter';
-import { canRenderStaticLayers } from '../../../modules/thryft-media-export/src/imageResources';
+import {
+  canRenderStaticLayers,
+  ImageExportCapabilityError,
+  ImageExportResourceError,
+  type ImageExportCapabilityCause,
+} from '../../../modules/thryft-media-export/src/imageResources';
 
 // ── Intent presets ───────────────────────────────────────────────────
 
@@ -203,6 +208,50 @@ export function isImageExportAvailable(
   return mediaLayers.every(
     (l) => l.type === 'media' && l.payload.mediaType !== 'video',
   );
+}
+
+// ── On-device image save: the named failure ──────────────────────────────
+//
+// The video half of this service names every refusal it can reach
+// (`OnDeviceVideoSaveCause`, and `videoSaveFailureCopy` in `useLookVideoSave.ts`
+// gives each cause its own sentence, none of them "something went wrong"). The
+// image half throws five distinct causes — a background, a photo or a mask that
+// will not load, a frame that is a video, a composition carrying layers the
+// static renderer does not draw — and both draft-export surfaces answered all
+// five with "Could not export look" / "Could not export frame". The causes were
+// already typed here and in imageResources.ts; this maps them to what a person
+// can act on. Anything unrecognised returns null so a surface keeps its own
+// wording instead of being handed a cause that did not happen.
+type ImageSaveFailureCause = ImageExportResourceError['role'] | ImageExportCapabilityCause;
+
+const IMAGE_SAVE_FAILURE_COPY: Record<ImageSaveFailureCause, string> = {
+  background: 'The background in this frame is no longer on this device — add it again to save a copy.',
+  media: 'A photo in this frame is no longer on this device — add it again to save a copy.',
+  mask: 'The cutout for this frame is still being prepared — try again in a moment.',
+  video_frame: 'This frame is a video — use Save video to keep it as one.',
+  unsupported_layers: 'This frame has layers the on-device export cannot draw — nothing in your frame was changed.',
+};
+
+function isImageSaveFailureCause(value: unknown): value is ImageSaveFailureCause {
+  return value === 'background' || value === 'media' || value === 'mask'
+    || value === 'video_frame' || value === 'unsupported_layers';
+}
+
+/** The sentence for a failed on-device image save, or null when the failure is
+ * not one this service recognises. */
+export function imageSaveFailureCopy(error: unknown): string | null {
+  let cause: unknown;
+  if (error instanceof ImageExportResourceError) cause = error.role;
+  else if (error instanceof ImageExportCapabilityError) cause = error.cause;
+  else if (error && typeof error === 'object') {
+    // The media-export module can be loaded twice through different entry
+    // points, so the same error can arrive without the class identity. The
+    // tags it carries still say which failure it is.
+    const shape = error as { name?: unknown; role?: unknown; cause?: unknown };
+    if (shape.name === 'ImageExportResourceError') cause = shape.role;
+    else if (shape.name === 'ImageExportCapabilityError') cause = shape.cause;
+  }
+  return isImageSaveFailureCause(cause) ? IMAGE_SAVE_FAILURE_COPY[cause] : null;
 }
 
 export interface ExportOptions {

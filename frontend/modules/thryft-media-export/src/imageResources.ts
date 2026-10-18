@@ -14,19 +14,28 @@ export interface ImageResourceDocument {
   assetRegistry?: Record<string, { uri: string }>;
 }
 
-/** A static export must include every visible authored object. Unsupported
- * stickers/adjustment layers use the server renderer, never a partial PNG. */
-export function canRenderStaticLayers(layers: ImageResourceLayer[]): boolean {
-  return layers.every((layer) => {
-    if (layer.hidden || layer.opacity <= 0 || (layer.payload.opacity ?? 1) <= 0) return true;
-    if (layer.maskRef && layer.type !== 'media' && layer.type !== 'gif') return false;
-    if (layer.type === 'gif') return typeof layer.payload.stillUrl === 'string' && layer.payload.stillUrl.length > 0;
+/** The visible authored objects a static render cannot draw. Unsupported
+ * stickers/adjustment layers use the server renderer, never a partial PNG.
+ *
+ * This list is the single answer behind both questions this file gets asked:
+ * the boolean a surface checks before it offers an export, and the reason a
+ * render refuses. Splitting them into two predicates is how a surface offers
+ * an export the renderer then refuses. */
+export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageResourceLayer[] {
+  return layers.filter((layer) => {
+    if (layer.hidden || layer.opacity <= 0 || (layer.payload.opacity ?? 1) <= 0) return false;
+    if (layer.maskRef && layer.type !== 'media' && layer.type !== 'gif') return true;
+    if (layer.type === 'gif') return !(typeof layer.payload.stillUrl === 'string' && layer.payload.stillUrl.length > 0);
     if (layer.type === 'draw' && Array.isArray(layer.payload.strokes)
       && layer.payload.strokes.some(stroke => stroke?.tool === 'emoji'
-        && !getDrawingEmojiArtwork(stroke.emoji ?? '', stroke.emojiArtworkId))) return false;
-    return ['media', 'text', 'decorative', 'draw'].includes(layer.type)
-      && (layer.type !== 'media' || layer.payload.mediaType !== 'video');
+        && !getDrawingEmojiArtwork(stroke.emoji ?? '', stroke.emojiArtworkId))) return true;
+    return !(['media', 'text', 'decorative', 'draw'].includes(layer.type)
+      && (layer.type !== 'media' || layer.payload.mediaType !== 'video'));
   });
+}
+
+export function canRenderStaticLayers(layers: ImageResourceLayer[]): boolean {
+  return unsupportedStaticLayers(layers).length === 0;
 }
 
 export interface ExportImageResource {
@@ -39,6 +48,21 @@ export class ImageExportResourceError extends Error {
   constructor(public readonly role: ExportImageResource['role']) {
     super(`The ${role} could not be loaded for export. Try again after it finishes loading.`);
     this.name = 'ImageExportResourceError';
+  }
+}
+
+/** Why the static renderer declines a composition, named at the point it
+ * declines it. Both messages are the ones this file has always thrown — the
+ * change is that a caller can tell the two apart instead of matching a
+ * sentence, and can say which of them happened. */
+export type ImageExportCapabilityCause = 'unsupported_layers' | 'video_frame';
+
+export class ImageExportCapabilityError extends Error {
+  constructor(public readonly cause: ImageExportCapabilityCause) {
+    super(cause === 'video_frame'
+      ? 'A video frame requires the native video export pipeline.'
+      : 'This composition needs the full export renderer. Its layers have been preserved.');
+    this.name = 'ImageExportCapabilityError';
   }
 }
 
@@ -60,8 +84,8 @@ export function backgroundImageUri(document: ImageResourceDocument): string | un
 
 /** Every visible media source and mask must decode before rendering begins. */
 export function collectImageResources(document: ImageResourceDocument, layers: ImageResourceLayer[]): ExportImageResource[] {
-  if (!canRenderStaticLayers(layers)) {
-    throw new Error('This composition needs the full export renderer. Its layers have been preserved.');
+  if (unsupportedStaticLayers(layers).length > 0) {
+    throw new ImageExportCapabilityError('unsupported_layers');
   }
   const resources: ExportImageResource[] = [];
   const background = document.canvas.background;
@@ -75,7 +99,7 @@ export function collectImageResources(document: ImageResourceDocument, layers: I
     if (layer.type === 'media') {
       if ((layer.payload.opacity ?? 1) <= 0) continue;
       if (layer.payload.mediaType === 'video') {
-        throw new Error('A video frame requires the native video export pipeline.');
+        throw new ImageExportCapabilityError('video_frame');
       }
       if (!layer.payload.mediaUri) throw new ImageExportResourceError('media');
       resources.push({ key: `media:${layer.id}`, role: 'media', uri: layer.payload.mediaUri });

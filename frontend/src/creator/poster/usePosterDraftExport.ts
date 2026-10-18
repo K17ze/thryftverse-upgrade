@@ -15,6 +15,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import {
   exportDocumentImage,
   isImageExportAvailable,
+  imageSaveFailureCopy,
 } from '../export/mediaExportService';
 import type { CreatorDocument, CreatorPage } from '../core/projectStore/composition';
 import type { ToastOptions, ToastType } from '../../context/ToastContext';
@@ -89,6 +90,11 @@ export function usePosterDraftExport({
       haptic.medium();
     } catch (err) {
       console.warn('[PosterComposer] draft export failed', err);
+      const named = imageSaveFailureCopy(err);
+      if (named) {
+        show(named, 'error');
+        return;
+      }
       show('Could not export frame', 'error');
     } finally {
       isExportingRef.current = false;
