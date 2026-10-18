@@ -231,8 +231,12 @@ describe('offscreen image export contract', () => {
     expect(state.fontRegister).toHaveBeenCalledWith(expect.objectContaining({ uri: 'font://2' }), 'Inter_700Bold_Italic');
     expect(state.paragraphStyle).toHaveBeenCalledWith(expect.objectContaining({ fontSize: 60, heightMultiplier: 1.4,
       letterSpacing: 3, decoration: 'underline', fontFamilies: ['Inter_700Bold_Italic'] }), undefined);
-    expect(state.paragraphLayout).toHaveBeenCalledWith(480);
-    expect(state.paragraphPaint).toHaveBeenCalledWith(expect.anything(), 300, 635);
+    // Box 540 wide with the published inset (8 * unit 3 = 24) reserved on each
+    // side: 492, and the glyphs start 24 inside the box edge. Before this the
+    // export reserved 10 per side and laid the same text out at 480 inside a
+    // box the canvas had wrapped at a different width.
+    expect(state.paragraphLayout).toHaveBeenCalledWith(492);
+    expect(state.paragraphPaint).toHaveBeenCalledWith(expect.anything(), 294, 635);
     expect(state.paragraphDispose).toHaveBeenCalledOnce();
     expect(state.providerDispose).toHaveBeenCalledOnce();
   });
@@ -252,6 +256,30 @@ describe('offscreen image export contract', () => {
       fontSize: 15 * (1080 / 360) * 1.5, heightMultiplier: 1.35, letterSpacing: 0,
       fontFamilies: ['Inter_400Regular'],
     }), undefined);
+  });
+
+  it('wraps a caption at the width the canvas wraps it at, not at a renderer-local inset', async () => {
+    // The width handed to `paragraph.layout` is the box minus the inset
+    // reserved around the text, and it is the number that decides where a
+    // caption breaks. The canvas, the server renderer and this one now take
+    // that inset from one published place (`TEXT_BOX_DEFAULTS`, whose values
+    // are the document schema's own defaults). Case: a box 0.8 of a
+    // 1080-wide frame at scale 1, with unit 3 (= 1080 / 360) and the default
+    // inset of 8, so the layout width is 864 - 48.
+    const caption = { ...layer('caption'), type: 'text', width: 0.8, height: 0.12,
+      payload: { text: 'A caption with nothing behind it at all', textStyle: 'clean', alignment: 'center', opacity: 1 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [caption] }] }), 'page', intent, 'inset');
+    const [layoutWidth] = state.paragraphLayout.mock.calls[0];
+    expect(layoutWidth).toBeCloseTo(0.8 * 1080 - 2 * 8 * 3, 6);
+
+    // The document still wins over the default: a layer that states its own
+    // padding is laid out at that padding, not at the shared one.
+    const boxed = { ...caption, payload: { ...caption.payload,
+      background: { color: { r: 0, g: 0, b: 0, a: 1 }, radius: 4, paddingX: 20, paddingY: 10 } } };
+    state.paragraphLayout.mockClear();
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [boxed] }] }), 'page', intent, 'inset-boxed');
+    const [boxedWidth] = state.paragraphLayout.mock.calls[0];
+    expect(boxedWidth).toBeCloseTo(0.8 * 1080 - 2 * 20 * 3, 6);
   });
 
   it('draws the underline a document asks for on a layer that was never authored', async () => {

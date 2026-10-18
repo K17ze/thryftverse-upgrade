@@ -94,3 +94,60 @@ describe('a text renderer may not gate a document feature on authorship', () => 
       .toMatch(/underline: z\.boolean\(\)\.optional\(\)/);
   });
 });
+
+/**
+ * The inset reserved between a text layer's box edge and the glyphs laid out
+ * inside it is subtracted from the box to get the width a paragraph wraps to.
+ * Three renderers each had their own copy — 12/8 on the canvas, 10/6 in the
+ * on-device export, 10/6 on the server — so one caption with nothing behind
+ * it (no `background`, the ordinary case) broke across different lines
+ * depending on which renderer drew it. The published value is the one the
+ * document schema already defaults to, and the migration that turns a legacy
+ * `backgroundColor` into a `background` already writes.
+ */
+describe('the inset a text box reserves is published once', () => {
+  const shared = read('frontend/modules/thryft-media-export/src/textTypography.ts');
+  const device = read('frontend/modules/thryft-media-export/src/textRenderer.ts');
+  const fit = read('frontend/src/creator/studio/layers/textLayerFit.ts');
+  const canvas = read('frontend/src/creator/studio/layers/TextLayerContent.tsx');
+
+  it('publishes one inset, at the value the document schema itself defaults to', () => {
+    expect(shared).toMatch(/export const TEXT_BOX_DEFAULTS = \{ paddingX: 8, paddingY: 4, radius: 4 \} as const;/);
+    const schema = read('frontend/src/creator/core/projectStore/composition/layers.ts');
+    expect(schema).toMatch(/radius: z\.number\(\)\.min\(0\)\.default\(4\)/);
+    expect(schema).toMatch(/paddingX: z\.number\(\)\.min\(0\)\.default\(8\)/);
+    expect(schema).toMatch(/paddingY: z\.number\(\)\.min\(0\)\.default\(4\)/);
+    // And the migration that gives a legacy caption a background writes the
+    // same numbers, so a historical document is not a special case.
+    expect(read('frontend/src/creator/core/projectStore/composition/migrations.ts'))
+      .toMatch(/radius: 4,\s*\n\s*paddingX: 8,\s*\n\s*paddingY: 4,/);
+  });
+
+  it('no renderer keeps a private copy of it', () => {
+    expect(device).toMatch(/p\.background\?\.paddingX \?\? TEXT_BOX_DEFAULTS\.paddingX/);
+    expect(device).toMatch(/p\.background\?\.paddingY \?\? TEXT_BOX_DEFAULTS\.paddingY/);
+    expect(device).toMatch(/p\.background\?\.radius \?\? TEXT_BOX_DEFAULTS\.radius/);
+    expect(fit).toMatch(/export const TEXT_LAYER_PAD_X = TEXT_BOX_DEFAULTS\.paddingX/);
+    expect(fit).toMatch(/export const TEXT_LAYER_PAD_Y = TEXT_BOX_DEFAULTS\.paddingY/);
+    // The canvas draws with the same inset the commit-time fit sizes the box
+    // with, and still lets the document override it per layer.
+    expect(canvas).toMatch(/TEXT_LAYER_PAD_X \* unitScale/);
+    expect(canvas).toMatch(/payload\.background\.paddingX \* unitScale/);
+    for (const [name, source] of [['export renderer', device], ['fit helper', fit]] as const) {
+      const own = source.match(/padding[XY] \?\? \d+/g) ?? [];
+      expect(own, `${name} carries its own inset literal again: ${own.join(', ')}`).toEqual([]);
+    }
+  });
+
+  it('the server renderer that publishes the document keeps the same inset', () => {
+    // Read from this contract rather than from the server's own parity test,
+    // so the rule holds even if that test is reworked. The server may name the
+    // published constant or state the published numbers, but it may not carry
+    // a third copy of them.
+    const server = read('backend/api/src/lib/media/creatorTextRenderer.ts');
+    const namesIt = /TEXT_BOX_DEFAULTS\.paddingX/.test(server);
+    const numbers = [...server.matchAll(/number\(background\?\.paddingX,\s*(\d+)\)/g)].map((m) => Number(m[1]));
+    expect(namesIt || numbers, 'the server text renderer neither names the published inset nor states it').toBe(true);
+    if (!namesIt) expect(numbers).toEqual([8]);
+  });
+});

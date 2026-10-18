@@ -1,6 +1,6 @@
 import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign, TextDecoration, type SkCanvas,
   type SkTypeface, type SkTextStyle, type SkParagraph } from '@shopify/react-native-skia';
-import { resolveTextTypography, type TextTypographyPayload } from './textTypography';
+import { resolveTextTypography, TEXT_BOX_DEFAULTS, type TextTypographyPayload } from './textTypography';
 
 type Color = { r: number; g: number; b: number; a: number };
 export interface TextRenderLayer {
@@ -38,8 +38,14 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
   const cx = layer.x * canvasWidth, cy = layer.y * canvasHeight;
   const x = cx - width / 2, y = cy - height / 2;
   const unit = typography.unitScale;
-  const paddingX = (p.background?.paddingX ?? 10) * unit;
-  const paddingY = (p.background?.paddingY ?? 6) * unit;
+  /* The inset is a layout number: it is subtracted from the box to give the
+   * width this paragraph is wrapped to, so it has to be the same inset the
+   * canvas reserves and the server reserves (`TEXT_BOX_DEFAULTS`, whose values
+   * are the document schema's own defaults). A caption with no background used
+   * to reserve 10/6 here and 12/8 on the canvas, which set the same text at
+   * different line breaks in the exported frame than in the editor. */
+  const paddingX = (p.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * unit;
+  const paddingY = (p.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * unit;
   const textWidth = Math.max(1, width - paddingX * 2);
   const text = typography.uppercase ? p.text.toUpperCase() : p.text;
   const align = p.alignment === 'left' ? TextAlign.Left : p.alignment === 'right' ? TextAlign.Right
@@ -66,7 +72,7 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
     if (p.background || p.backgroundColor) {
       const background = Skia.Paint(); background.setAntiAlias(true);
       background.setColor(Skia.Color(p.background ? rgba(p.background.color) : p.backgroundColor!));
-      const radius = (p.background?.radius ?? 4) * unit;
+      const radius = (p.background?.radius ?? TEXT_BOX_DEFAULTS.radius) * unit;
       canvas.drawRRect({ rect: { x, y, width, height }, rx: radius, ry: radius }, background);
       background.dispose();
     }

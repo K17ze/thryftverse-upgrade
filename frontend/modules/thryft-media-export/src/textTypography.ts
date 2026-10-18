@@ -3,6 +3,28 @@
 export const TEXT_REFERENCE_WIDTH = 360;
 
 /**
+ * The inset a text renderer leaves between a text layer's box edge and the
+ * glyphs it lays out inside that box.
+ *
+ * This is a layout number, not a decoration: it is subtracted from the box to
+ * get the width the paragraph is wrapped to, so every renderer of the same
+ * document has to agree on it or the same caption breaks across different
+ * lines depending on which renderer draws it. 8/4/4 is the value this product
+ * already publishes — `z.number().min(0).default(8)` on the text layer schema
+ * (`creator/core/projectStore/composition/layers.ts`), `paddingX: 8,
+ * paddingY: 4` in the payload migration (`composition/migrations.ts`) and the
+ * same defaults on the API schema (`backend/api/src/routes/creatorDocuments.ts`)
+ * — so a background produced by any of those paths arrives carrying them.
+ *
+ * What these defaults cover is the two cases those paths do not: a layer with
+ * no `background` at all, which is an ordinary caption with nothing behind it,
+ * and a background written without the padding fields. Before this was named,
+ * a caption with no background reserved 12/8 on the canvas it was composed on
+ * and 10/6 in both output renderers, so one caption wrapped at three widths.
+ */
+export const TEXT_BOX_DEFAULTS = { paddingX: 8, paddingY: 4, radius: 4 } as const;
+
+/**
  * One face per text style.
  *
  * These ids are stored in people's documents, so they are not renamed. What
