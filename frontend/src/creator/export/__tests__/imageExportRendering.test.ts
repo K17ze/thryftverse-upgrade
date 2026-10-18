@@ -254,6 +254,20 @@ describe('offscreen image export contract', () => {
     }), undefined);
   });
 
+  it('draws the underline a document asks for on a layer that was never authored', async () => {
+    // The flag lives on the text payload, not on the authoring record. The
+    // edit surface (`InlineTextEditor`) and the server renderer
+    // (`creatorTextRenderer`) paint it from the payload alone; reading it
+    // only from layers that carry an `fontReferenceWidth` left a migrated or
+    // imported document underlined in one renderer and not another.
+    const legacy = { ...layer(), type: 'text',
+      payload: { text: 'Underlined caption', textStyle: 'clean', underline: true, alignment: 'center', opacity: 1 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [legacy] }] }), 'page', intent, 'underline');
+    expect(state.paragraphStyle).toHaveBeenCalledWith(expect.objectContaining({
+      fontFamilies: ['Inter_400Regular'], decoration: 'underline',
+    }), undefined);
+  });
+
   it('renders an explicit GIF still frame with contain geometry and rejects a missing still', async () => {
     const gif = { ...layer('gif'), type: 'gif', payload: { gifUrl: 'file:///animated.gif', stillUrl: 'file:///still.png', opacity: 1 } };
     const doc = { ...document(), pages: [{ id: 'page', layers: [gif] }] };

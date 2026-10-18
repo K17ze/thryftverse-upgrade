@@ -136,7 +136,12 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
     { fontFamily: typography.fontId, fontSize: typography.fontSize,
       lineHeight: typography.fontSize * typography.lineHeight, letterSpacing: typography.letterSpacing,
       textTransform: typography.uppercase ? 'uppercase' : 'none',
-      textDecorationLine: authored && payload.underline ? 'underline' : 'none', includeFontPadding: false },
+      // Underline is a property of the text, not of how it was authored: the
+      // edit surface (`InlineTextEditor`) and the server renderer
+      // (`creatorTextRenderer`) both paint it from the payload alone, so a
+      // layer that never went through the authoring flow used to lose its
+      // underline on the canvas while the sheet next to it showed one.
+      textDecorationLine: payload.underline ? 'underline' : 'none', includeFontPadding: false },
     payload.alignment ? { textAlign: payload.alignment } : null,
   ].filter(Boolean) as TextStyle[];
 

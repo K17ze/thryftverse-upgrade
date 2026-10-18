@@ -46,8 +46,14 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
     : p.alignment === 'justify' ? TextAlign.Justify : TextAlign.Center;
   const style: SkTextStyle = { fontFamilies: [typography.fontId], fontSize: typography.fontSize,
     heightMultiplier: typography.lineHeight, letterSpacing: typography.letterSpacing,
+    // Underline belongs to the text, not to how it was authored. The text
+    // editor paints it from the payload (`InlineTextEditor`), the backend
+    // paints it from the payload (`creatorTextRenderer`), and the document
+    // schema carries it on every text layer — a layer that has never been
+    // through the authoring flow (an imported document, a migrated historical
+    // layer) asked for an underline here and got none.
     color: Skia.Color(p.fill ? rgba(p.fill) : p.textColor ?? '#ffffff'),
-    decoration: p.fontReferenceWidth !== undefined && p.underline ? TextDecoration.Underline : TextDecoration.NoDecoration,
+    decoration: p.underline ? TextDecoration.Underline : TextDecoration.NoDecoration,
     ...(p.shadow ? { shadows: [{ color: Skia.Color(rgba(p.shadow.color)), blurRadius: p.shadow.blur * unit,
       offset: { x: p.shadow.offsetX * unit, y: p.shadow.offsetY * unit } }] } : {}) };
   const paragraphs: SkParagraph[] = [];
